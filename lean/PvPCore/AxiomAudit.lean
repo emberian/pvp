@@ -13,6 +13,7 @@ import PvPCore.SensitivityBounds
 import PvPCore.CatalyticMonogamy
 import PvPCore.KrylovSquier
 import PvPCore.GaloisJW4
+import PvPCore.Crystallographic
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -170,3 +171,26 @@ import PvPCore.GaloisJW4
 #print axioms PvPCore.jw4_annihilates_all_e
 #print axioms PvPCore.jw4_markov_trace_zero
 #print axioms PvPCore.jw4_in_markov_radical
+
+-- Pillar 9: Crystallographic Galois Degree Dichotomy & SU(p, q) Signature Flips
+#print axioms PvPCore.qDimInt_pair
+#print axioms PvPCore.qDimOddDiv_2_factored
+#print axioms PvPCore.qDimOddDiv_3_factored
+#print axioms PvPCore.qDimCoeffsPair_spec
+#print axioms PvPCore.open_unitary_int_trichotomy
+#print axioms PvPCore.monic_rat_root_den_eq_one
+#print axioms PvPCore.monic_rat_root_is_int
+#print axioms PvPCore.monic_rat_root_in_unitary_interval
+#print axioms PvPCore.monic_poly_no_rat_root_in_unitary_interval
+#print axioms PvPCore.crystallographic_all_levels_dichotomy
+#print axioms PvPCore.crystallographic_all_levels_dichotomy_unreduced
+#print axioms PvPCore.P5_no_rat_root
+#print axioms PvPCore.P7_no_rat_root
+#print axioms PvPCore.P8_no_rat_root
+#print axioms PvPCore.crystallographic_classification_r3_to_r8
+#print axioms PvPCore.ZFib.toZeta10_qdim
+#print axioms PvPCore.ZFib.golden_galois_signature_flip
+#print axioms PvPCore.dyadic_r8_roots_and_flip
+#print axioms PvPCore.su11_signature_flip_r5
+#print axioms PvPCore.su_indefinite_r7
+#print axioms PvPCore.su11_signature_flip_r8
