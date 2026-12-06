@@ -17,6 +17,7 @@ import PvPCore.CatalyticMonogamy
 import PvPCore.KrylovSquier
 import PvPCore.GaloisJW4
 import PvPCore.Crystallographic
+import PvPCore.PositivMonotone
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -243,3 +244,44 @@ import PvPCore.Crystallographic
 -- TL_4 structure constants and Jones-Wenzl
 #print axioms PvPCore.scMul_assoc
 #print axioms PvPCore.tl4Const_assoc
+
+-- Pillar 10: Householder GoI contraction, Archimedean kills, Diophantine octagon, & minor sde monotone
+#print axioms PvPCore.finSum_succ
+#print axioms PvPCore.finSum_perm
+#print axioms PvPCore.int_sq_eq_two_sq
+#print axioms PvPCore.DyadicQ.instLinearOrderedCommRing
+#print axioms PvPCore.contractWire0_householderLift
+#print axioms PvPCore.contractWire0_eq_execGoI_1wire
+#print axioms PvPCore.householderLift_orthogonal_left
+#print axioms PvPCore.householderLift_orthogonal_right
+#print axioms PvPCore.householderReflection_eq_conj_diag
+#print axioms PvPCore.householder_reflection_lift_factorization
+#print axioms PvPCore.householder_17_32gates_factorization
+#print axioms PvPCore.motifM4_blockDiag
+#print axioms PvPCore.deficitM4_blockDiag
+#print axioms PvPCore.motifM4_signedPerm_left
+#print axioms PvPCore.motifM4_signedPerm_right
+#print axioms PvPCore.deficitM4_signedPerm_eq_zero
+#print axioms PvPCore.motifM4_swapCol0
+#print axioms PvPCore.lie_tangent_bulk_first_variation
+#print axioms PvPCore.motifM4_rational_kill_m3_to_2
+#print axioms PvPCore.motifM4_rational_kill_m3_to_2_ordered
+#print axioms PvPCore.motifM4_dyadic_householder_kill_k16
+#print axioms PvPCore.even_of_sq_sum_mod8
+#print axioms PvPCore.diophantine_octagon_descent
+#print axioms PvPCore.dyadic_unit_circle_finite_octagon
+#print axioms PvPCore.dyadic_unit_sphere_S2_nontrivial
+#print axioms PvPCore.deficitM4_monotone_on_dyadic_O2
+#print axioms PvPCore.deficitM4_hadamard2_continuous_circle_fails
+#print axioms PvPCore.deficitCrown8_id2_sos
+#print axioms PvPCore.deficitCrown8_hadamard2_sos
+#print axioms PvPCore.Dyadic.sde_add_le_max
+#print axioms PvPCore.Dyadic.sde_neg
+#print axioms PvPCore.Dyadic.sde_sub_le_max
+#print axioms PvPCore.Dyadic.sde_mul_le_add
+#print axioms PvPCore.matDet_two
+#print axioms PvPCore.det_rank1_border_identity
+#print axioms PvPCore.DyadicQ.mk_matDet
+#print axioms PvPCore.minor_sde_monotone_contractWire0
+#print axioms PvPCore.integral_dyadic_ortho_row_is_signed_basis
+#print axioms PvPCore.integral_dyadic_ortho_entries_pm1
