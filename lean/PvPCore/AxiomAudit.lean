@@ -11,6 +11,7 @@ import PvPCore.FinGoI
 import PvPCore.Catalytic
 import PvPCore.SensitivityBounds
 import PvPCore.CatalyticMonogamy
+import PvPCore.KrylovSquier
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -115,3 +116,22 @@ import PvPCore.CatalyticMonogamy
 #print axioms PvPCore.chAndTree_correct
 #print axioms PvPCore.chAndTree_orthogonal
 #print axioms PvPCore.chAndTree_restores_catalyst
+
+-- Pillar 7: HHL Clock Krylov Collapse, Hankel Blindness, & Squier H^2 Cohomology
+#print axioms PvPCore.clockMat_lightcone_propagation
+#print axioms PvPCore.hhl_hankel_blind_le_two_T
+#print axioms PvPCore.hhl_hankel_odd_zero_le_two_T
+#print axioms PvPCore.hhl_hankel_first_split_two_T_succ
+#print axioms PvPCore.scaled_projector_e0_norm_sq
+#print axioms PvPCore.two_projector_krylov_invariant
+#print axioms PvPCore.fk_clock_krylov_invariant
+#print axioms PvPCore.fk_clock_mat_pow_in_span
+#print axioms PvPCore.fk_history_conjugated_krylov_invariant
+#print axioms PvPCore.coboundary_holonomy_trivial
+#print axioms PvPCore.squier_sphere_frustrates_coboundary
+#print axioms PvPCore.idemp_a4_is_sphere
+#print axioms PvPCore.idemp_a4_frustrated_witness
+#print axioms PvPCore.idemp_a4_simplicial_flat
+#print axioms PvPCore.scalar_curvature_loop_no_invertible_connection
+#print axioms PvPCore.frustrated_sphere_no_invertible_connection
+#print axioms PvPCore.frustrated_sphere_no_orthogonal_dyadic_connection
