@@ -136,7 +136,7 @@ def encodePair {S C : Nat} (p : Fin S × Fin C) : Fin (S * C) :=
 
 /-- Decoding `Fin (S * C) → Fin S × Fin C` for `C > 0`. -/
 def decodePair {S C : Nat} (hC : 0 < C) (idx : Fin (S * C)) : Fin S × Fin C :=
-  (⟨idx.val / C, Nat.div_lt_of_lt_mul (Nat.mul_comm S C ▸ idx.isLt)⟩,
+  (⟨idx.val / C, (Nat.div_lt_iff_lt_mul hC).mpr idx.isLt⟩,
    ⟨idx.val % C, Nat.mod_lt idx.val hC⟩)
 
 theorem decodePair_encodePair {S C : Nat} (hC : 0 < C) (p : Fin S × Fin C) :
@@ -479,10 +479,12 @@ theorem ctrlH4_dqc1_witness :
     (dqc1NormZTrace 1 ctrlH4 ≈ Dyadic.half) := by
   decide
 
-/-- Certified separation between quantum and classical DQC1 on `1` clean + `1` catalytic qubit:
-    NO classical reversible permutation `P : PermProd 2 2` can achieve unnormalized DQC1
-    acceptance `1/2` (every classical permutation produces an integer in `{0, 1, 2}`),
-    whereas the orthogonal quantum operator `ctrlH4` achieves `1/2`! -/
+/-- Fractional-amplitude witness at `C = 2` (one clean + one catalytic qubit): every classical
+    reversible permutation `P : PermProd 2 2` has an integer unnormalized DQC1 count in
+    `{0, 1, 2}`, so none equals the value `1/2` attained by the orthogonal operator `ctrlH4`.
+    This separates unnormalized counts only: the normalized acceptance `1/4` of `ctrlH4` is also
+    attained classically, and `ctrlH4` is not catalytic (its clean output depends on the
+    catalyst state), so this is not a catalytic separation. -/
 theorem no_classical_perm_matches_ctrlH4 :
     ¬ ∃ P : PermProd 2 2,
         dqc1AcceptRaw 2 (permMatProd (by omega) P) ≈ Dyadic.half := by

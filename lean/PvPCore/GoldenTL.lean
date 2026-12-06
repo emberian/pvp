@@ -75,13 +75,21 @@ def pow (x : Zeta10) : Nat → Zeta10
   | 0 => one
   | k + 1 => mul (pow x k) x
 
+/-- Componentwise `Zeta10` identities: split every `Zeta10` local into its four `Int`
+    coordinates, unfold the operations, and close each coordinate with `poly_ring_r`. -/
+macro "z10_ring" : tactic => `(tactic| (
+  cases_type Zeta10
+  try simp only [Zeta10.add, Zeta10.neg, Zeta10.sub, Zeta10.mul, Zeta10.zero, Zeta10.one,
+    Zeta10.conj, Zeta10.galoisTau, Zeta10.mk.injEq]
+  repeat' (first | apply And.intro | exact True.intro | poly_ring_r)))
+
 -- Commutative ring axioms for `Zeta10`
 
 theorem add_comm (x y : Zeta10) : add x y = add y x := by
-  cases x; cases y; simp only [add, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem add_assoc (x y z : Zeta10) : add (add x y) z = add x (add y z) := by
-  cases x; cases y; cases z; simp only [add, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem zero_add (x : Zeta10) : add zero x = x := by
   cases x; simp [add, zero]
@@ -90,16 +98,16 @@ theorem add_zero (x : Zeta10) : add x zero = x := by
   cases x; simp [add, zero]
 
 theorem add_neg (x : Zeta10) : add x (neg x) = zero := by
-  cases x; simp only [add, neg, zero, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem neg_add (x : Zeta10) : add (neg x) x = zero := by
-  cases x; simp only [add, neg, zero, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem mul_comm (x y : Zeta10) : mul x y = mul y x := by
-  cases x; cases y; simp only [mul, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem mul_assoc (x y z : Zeta10) : mul (mul x y) z = mul x (mul y z) := by
-  cases x; cases y; cases z; simp only [mul, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem one_mul (x : Zeta10) : mul one x = x := by
   cases x; simp [mul, one]
@@ -114,10 +122,27 @@ theorem mul_zero (x : Zeta10) : mul x zero = zero := by
   cases x; simp [mul, zero]
 
 theorem left_distrib (x y z : Zeta10) : mul x (add y z) = add (mul x y) (mul x z) := by
-  cases x; cases y; cases z; simp only [mul, add, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem right_distrib (x y z : Zeta10) : mul (add x y) z = add (mul x z) (mul y z) := by
-  cases x; cases y; cases z; simp only [mul, add, Zeta10.mk.injEq]; grind
+  z10_ring
+
+theorem sub_eq_add_neg (x y : Zeta10) : sub x y = add x (neg y) := by z10_ring
+
+end Zeta10
+
+instance : CommRingOps Zeta10 where
+  add_comm := Zeta10.add_comm
+  add_assoc := Zeta10.add_assoc
+  zero_add := Zeta10.zero_add
+  add_neg := Zeta10.add_neg
+  sub_eq_add_neg := Zeta10.sub_eq_add_neg
+  mul_comm := Zeta10.mul_comm
+  mul_assoc := Zeta10.mul_assoc
+  one_mul := Zeta10.one_mul
+  left_distrib := Zeta10.left_distrib
+
+namespace Zeta10
 
 -- Cyclotomic, golden ratio, and Kauffman bracket identities
 
@@ -148,13 +173,13 @@ theorem kauffman_artin_coeff_zero :
 -- Complex conjugation homomorphism
 
 theorem conj_involutive (x : Zeta10) : conj (conj x) = x := by
-  cases x; simp only [conj, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem conj_add (x y : Zeta10) : conj (add x y) = add (conj x) (conj y) := by
-  cases x; cases y; simp only [conj, add, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem conj_mul (x y : Zeta10) : conj (mul x y) = mul (conj x) (conj y) := by
-  cases x; cases y; simp only [conj, mul, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem conj_phi : conj phi = phi := rfl
 
@@ -169,19 +194,19 @@ theorem galoisTau_one : galoisTau one = one := rfl
 theorem galoisTau_zeta : galoisTau zeta = pow zeta 3 := rfl
 
 theorem galoisTau_add (x y : Zeta10) : galoisTau (add x y) = add (galoisTau x) (galoisTau y) := by
-  cases x; cases y; simp only [galoisTau, add, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem galoisTau_neg (x : Zeta10) : galoisTau (neg x) = neg (galoisTau x) := by
-  cases x; simp only [galoisTau, neg, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem galoisTau_sub (x y : Zeta10) : galoisTau (sub x y) = sub (galoisTau x) (galoisTau y) := by
-  cases x; cases y; simp only [galoisTau, sub, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem galoisTau_mul (x y : Zeta10) : galoisTau (mul x y) = mul (galoisTau x) (galoisTau y) := by
-  cases x; cases y; simp only [galoisTau, mul, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem galoisTau_sq_eq_conj (x : Zeta10) : galoisTau (galoisTau x) = conj x := by
-  cases x; simp only [galoisTau, conj, Zeta10.mk.injEq]; grind
+  z10_ring
 
 theorem galoisTau_pow4 (x : Zeta10) :
     galoisTau (galoisTau (galoisTau (galoisTau x))) = x := by
@@ -443,104 +468,6 @@ end Zeta10Algebra
 
 /-! ### Concrete Matrix Algebra Instance `Zeta10Algebra (Mat n n Zeta10)` -/
 
-private theorem finSum_z10_zero {n : Nat} : finSum (fun _ : Fin n => (0 : Zeta10)) = 0 := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [finSum]
-      rw [ih]
-      exact Zeta10.add_zero _
-
-private theorem finSum_z10_congr {n : Nat} {f g : Fin n → Zeta10} (h : ∀ i, f i = g i) :
-    finSum f = finSum g := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [finSum]
-      rw [ih (fun i => h i.castSucc), h (Fin.last n)]
-
-private theorem finSum_z10_add {n : Nat} (f g : Fin n → Zeta10) :
-    finSum (fun i => f i + g i) = finSum f + finSum g := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [finSum]
-      rw [ih (fun i => f i.castSucc) (fun i => g i.castSucc)]
-      change Zeta10.add (Zeta10.add (finSum _) (finSum _)) (Zeta10.add (f _) (g _)) =
-        Zeta10.add (Zeta10.add (finSum _) (f _)) (Zeta10.add (finSum _) (g _))
-      rw [Zeta10.add_assoc, Zeta10.add_assoc]
-      congr 1
-      rw [← Zeta10.add_assoc (finSum _), Zeta10.add_comm (finSum _), Zeta10.add_assoc]
-
-private theorem finSum_z10_mul_left {n : Nat} (c : Zeta10) (f : Fin n → Zeta10) :
-    finSum (fun i => c * f i) = c * finSum f := by
-  induction n with
-  | zero => exact (Zeta10.mul_zero c).symm
-  | succ n ih =>
-      simp only [finSum]
-      rw [ih (fun i => f i.castSucc)]
-      exact (Zeta10.left_distrib c _ _).symm
-
-private theorem finSum_z10_mul_right {n : Nat} (f : Fin n → Zeta10) (c : Zeta10) :
-    finSum (fun i => f i * c) = finSum f * c := by
-  induction n with
-  | zero => exact (Zeta10.zero_mul c).symm
-  | succ n ih =>
-      simp only [finSum]
-      rw [ih (fun i => f i.castSucc)]
-      exact (Zeta10.right_distrib _ _ c).symm
-
-private theorem finSum_z10_comm {m n : Nat} (f : Fin m → Fin n → Zeta10) :
-    finSum (fun i => finSum (fun j => f i j)) = finSum (fun j => finSum (fun i => f i j)) := by
-  induction m with
-  | zero =>
-      simp only [finSum]
-      exact finSum_z10_zero.symm
-  | succ m ih =>
-      simp only [finSum]
-      rw [ih (fun i j => f i.castSucc j)]
-      exact (finSum_z10_add _ _).symm
-
-private theorem finSum_z10_single {n : Nat} (k : Fin n) (v : Zeta10) :
-    finSum (fun i : Fin n => if i = k then v else (0 : Zeta10)) = v := by
-  induction n with
-  | zero => exact Fin.elim0 k
-  | succ n ih =>
-      simp only [finSum]
-      refine Fin.lastCases ?_ ?_ k
-      · have hzero : finSum (fun i : Fin n => if i.castSucc = Fin.last n then v else (0 : Zeta10)) = 0 := by
-          have : (fun i : Fin n => if i.castSucc = Fin.last n then v else (0 : Zeta10)) = (fun _ => 0) := by
-            funext i
-            have hne : i.castSucc ≠ Fin.last n := by
-              intro h; have hv := congrArg Fin.val h; simp at hv; omega
-            simp [hne]
-          rw [this]
-          exact finSum_z10_zero
-        rw [hzero]
-        simp only [↓reduceIte]
-        exact Zeta10.zero_add v
-      · intro j
-        have hne : Fin.last n ≠ j.castSucc := by
-          intro h; have hv := congrArg Fin.val h; simp at hv; omega
-        simp only [hne, ↓reduceIte]
-        have hcongr : (fun i : Fin n => if i.castSucc = j.castSucc then v else (0 : Zeta10)) =
-            (fun i : Fin n => if i = j then v else (0 : Zeta10)) := by
-          funext i; simp [Fin.castSucc_inj]
-        rw [hcongr, ih j]
-        exact Zeta10.add_zero v
-
-private theorem finSum_z10_single_right {n : Nat} (k : Fin n) (v : Zeta10) :
-    finSum (fun i : Fin n => if k = i then v else (0 : Zeta10)) = v := by
-  have h : (fun i : Fin n => if k = i then v else (0 : Zeta10)) =
-      (fun i : Fin n => if i = k then v else (0 : Zeta10)) := by
-    funext i
-    by_cases hki : k = i
-    · subst hki; simp
-    · have hik : i ≠ k := fun h => hki h.symm
-      simp [hki, hik]
-  rw [h]
-  exact finSum_z10_single k v
-
 /-- Every finite square matrix ring `Mat n n Zeta10` is a `Zeta10Algebra`,
     automatically inheriting `kauffman_braid_mul_inv`, `kauffman_artin_braid`, and `jw2_idempotent`. -/
 instance instZeta10AlgebraMat (n : Nat) : Zeta10Algebra (Mat n n Zeta10) where
@@ -552,83 +479,18 @@ instance instZeta10AlgebraMat (n : Nat) : Zeta10Algebra (Mat n n Zeta10) where
   add_assoc A B C := by funext i j; exact Zeta10.add_assoc _ _ _
   add_comm A B := by funext i j; exact Zeta10.add_comm _ _
   zero_add A := by funext i j; exact Zeta10.zero_add _
-  mul_assoc A B C := by
-    funext i j
-    simp only [matMul]
-    calc finSum (fun l : Fin n => finSum (fun k : Fin n => A i k * B k l) * C l j)
-        = finSum (fun l : Fin n => finSum (fun k : Fin n => A i k * B k l * C l j)) := by
-            apply finSum_z10_congr; intro l
-            exact (finSum_z10_mul_right _ _).symm
-      _ = finSum (fun k : Fin n => finSum (fun l : Fin n => A i k * B k l * C l j)) :=
-            finSum_z10_comm _
-      _ = finSum (fun k : Fin n => finSum (fun l : Fin n => A i k * (B k l * C l j))) := by
-            apply finSum_z10_congr; intro k
-            apply finSum_z10_congr; intro l
-            exact Zeta10.mul_assoc _ _ _
-      _ = finSum (fun k : Fin n => A i k * finSum (fun l : Fin n => B k l * C l j)) := by
-            apply finSum_z10_congr; intro k
-            exact finSum_z10_mul_left _ _
-  one_mul A := by
-    funext i j
-    simp only [matMul, matId]
-    have h : (fun l : Fin n => (if i = l then (1 : Zeta10) else 0) * A l j) =
-        (fun l : Fin n => if i = l then A i j else 0) := by
-      funext l
-      by_cases hil : i = l
-      · subst hil; simp only [↓reduceIte]; exact Zeta10.one_mul _
-      · simp only [hil, ↓reduceIte]; exact Zeta10.zero_mul _
-    rw [h]
-    exact finSum_z10_single_right i (A i j)
-  mul_one A := by
-    funext i j
-    simp only [matMul, matId]
-    have h : (fun l : Fin n => A i l * (if l = j then (1 : Zeta10) else 0)) =
-        (fun l : Fin n => if l = j then A i j else 0) := by
-      funext l
-      by_cases hlj : l = j
-      · subst hlj; simp only [↓reduceIte]; exact Zeta10.mul_one _
-      · simp only [hlj, ↓reduceIte]; exact Zeta10.mul_zero _
-    rw [h]
-    exact finSum_z10_single j (A i j)
-  left_distrib A B C := by
-    funext i j
-    simp only [matMul, matAdd]
-    have h : (fun l : Fin n => A i l * (B l j + C l j)) =
-        (fun l : Fin n => A i l * B l j + A i l * C l j) := by
-      funext l; exact Zeta10.left_distrib _ _ _
-    rw [h]
-    exact finSum_z10_add _ _
-  right_distrib A B C := by
-    funext i j
-    simp only [matMul, matAdd]
-    have h : (fun l : Fin n => (A i l + B i l) * C l j) =
-        (fun l : Fin n => A i l * C l j + B i l * C l j) := by
-      funext l; exact Zeta10.right_distrib _ _ _
-    rw [h]
-    exact finSum_z10_add _ _
+  mul_assoc := matMul_assoc
+  one_mul := matMul_id_left
+  mul_one := matMul_id_right
+  left_distrib := matMul_add_right
+  right_distrib := matMul_add_left
   smul_zero r := by funext i j; exact Zeta10.mul_zero r
   zero_smul A := by funext i j; exact Zeta10.zero_mul (A i j)
   one_smul A := by funext i j; exact Zeta10.one_mul (A i j)
   smul_add r A B := by funext i j; exact Zeta10.left_distrib r (A i j) (B i j)
   add_smul r s A := by funext i j; exact Zeta10.right_distrib r s (A i j)
   mul_smul r s A := by funext i j; exact Zeta10.mul_assoc r s (A i j)
-  smul_mul_assoc r A B := by
-    funext i j
-    simp only [matMul, matScale]
-    have h : (fun l : Fin n => r * A i l * B l j) =
-        (fun l : Fin n => r * (A i l * B l j)) := by
-      funext l; exact Zeta10.mul_assoc _ _ _
-    rw [h]
-    exact finSum_z10_mul_left r _
-  mul_smul_comm r A B := by
-    funext i j
-    simp only [matMul, matScale]
-    have h : (fun l : Fin n => A i l * (r * B l j)) =
-        (fun l : Fin n => r * (A i l * B l j)) := by
-      funext l
-      change Zeta10.mul (A i l) (Zeta10.mul r (B l j)) = Zeta10.mul r (Zeta10.mul (A i l) (B l j))
-      rw [← Zeta10.mul_assoc, Zeta10.mul_comm (A i l) r, Zeta10.mul_assoc]
-    rw [h]
-    exact finSum_z10_mul_left r _
+  smul_mul_assoc := matMul_scale_left
+  mul_smul_comm := matMul_scale_right
 
 end PvPCore

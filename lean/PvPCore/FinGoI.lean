@@ -25,23 +25,6 @@ instance {n : Nat} (M : Mat n n Dyadic) : Decidable (IsStrictlyLower M) := by
   unfold IsStrictlyLower
   infer_instance
 
-theorem matMul_id_left_dyadic {m n : Nat} (M : Mat m n Dyadic) :
-    MatEquiv (matMul (matId m) M) M := by
-  intro i j
-  simp only [matMul, matId]
-  have hcongr : ∀ l : Fin m,
-      (if i = l then Dyadic.one else Dyadic.zero) * M l j ≈
-      (if l = i then M i j else Dyadic.zero) := by
-    intro l
-    by_cases hli : l = i
-    · subst hli
-      simp only [↓reduceIte]
-      exact Dyadic.one_mul (M l j)
-    · have hil : i ≠ l := fun h => hli h.symm
-      simp only [hil, hli, ↓reduceIte]
-      exact Dyadic.zero_mul (M l j)
-  exact Dyadic.equiv_trans (finSum_dyadic_congr hcongr) (finSum_dyadic_single i (M i j))
-
 /-- Inductive shift lemma: for strictly lower-triangular `M`, `(M^k)_{i,j} ≈ 0`
     whenever `i < j + k` (for all `k ≥ 1`). -/
 theorem strictlyLower_pow_zero {n : Nat} (M : Mat n n Dyadic) (hM : IsStrictlyLower M) :
@@ -665,44 +648,6 @@ def execGoI1qInt {d e : Nat} (U : Mat (d + e) (d + e) Nat) (A : Mat d d Int) : M
   matAdd (matNatToInt (block22 U))
     (matMul (matMul (matNatToInt (block21 U)) A) (matNatToInt (block12 U)))
 
-private theorem finSum_int_zero {n : Nat} : finSum (fun _ : Fin n => (0 : Int)) = 0 := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp [finSum, ih]
-
-private theorem finSum_int_congr {n : Nat} {f g : Fin n → Int} (h : ∀ i, f i = g i) :
-    finSum f = finSum g := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [finSum]
-      rw [ih (fun i => h i.castSucc), h (Fin.last n)]
-
-private theorem finSum_int_single {n : Nat} (k : Fin n) (v : Int) :
-    finSum (fun i : Fin n => if i = k then v else (0 : Int)) = v := by
-  induction n with
-  | zero => exact Fin.elim0 k
-  | succ n ih =>
-      simp only [finSum]
-      refine Fin.lastCases ?_ ?_ k
-      · have hzero : finSum (fun i : Fin n => if i.castSucc = Fin.last n then v else (0 : Int)) = 0 := by
-          have : (fun i : Fin n => if i.castSucc = Fin.last n then v else (0 : Int)) = (fun _ => 0) := by
-            funext i
-            have hne : i.castSucc ≠ Fin.last n := by
-              intro h; have hv := congrArg Fin.val h; simp at hv; omega
-            simp [hne]
-          rw [this, finSum_int_zero]
-        rw [hzero]; simp
-      · intro j
-        have hne : Fin.last n ≠ j.castSucc := by
-          intro h; have hv := congrArg Fin.val h; simp at hv; omega
-        simp only [hne, ↓reduceIte, Int.add_zero]
-        have hcongr : (fun i : Fin n => if i.castSucc = j.castSucc then v else (0 : Int)) =
-            (fun i : Fin n => if i = j then v else (0 : Int)) := by
-          funext i; simp [Fin.castSucc_inj]
-        rw [hcongr]
-        exact ih j
-
 /-- Evaluate `execGoI1qInt U (diagInt s) r j` explicitly as `U22 r j + sum_l U21 r l * s l * U12 l j`. -/
 private theorem execGoI1qInt_diag_eval {d e : Nat} (U : Mat (d + e) (d + e) Nat)
     (s : Fin d → Int) (r j : Fin e) :
@@ -711,7 +656,7 @@ private theorem execGoI1qInt_diag_eval {d e : Nat} (U : Mat (d + e) (d + e) Nat)
       finSum (fun l : Fin d => Int.ofNat (block21 U r l) * s l * Int.ofNat (block12 U l j)) := by
   unfold execGoI1qInt matAdd matMul matNatToInt diagInt
   congr 1
-  apply finSum_int_congr
+  apply finSum_congr
   intro l
   have hinner : finSum (fun k : Fin d => Int.ofNat (block21 U r k) * (if k = l then s k else 0)) =
       Int.ofNat (block21 U r l) * s l := by
@@ -722,7 +667,7 @@ private theorem execGoI1qInt_diag_eval {d e : Nat} (U : Mat (d + e) (d + e) Nat)
       · subst hkl; simp
       · simp [hkl]
     rw [h]
-    exact finSum_int_single l _
+    exact finSum_single l _
   change finSum (fun k : Fin d => Int.ofNat (block21 U r k) * (if k = l then s k else 0)) *
       Int.ofNat (block12 U l j) =
       Int.ofNat (block21 U r l) * s l * Int.ofNat (block12 U l j)
@@ -756,9 +701,9 @@ theorem classical_subperm_1q_blind_to_sign_oracles {d e : Nat}
           cases hs
         omega
       have hz1 : finSum (fun l : Fin d => Int.ofNat (block21 U r l) * s l * Int.ofNat (block12 U l j)) = 0 := by
-        rw [finSum_int_congr (g := fun _ => (0 : Int)) (fun l => by simp [hall0 l]), finSum_int_zero]
+        rw [finSum_congr (g := fun _ => (0 : Int)) (fun l => by simp [hall0 l]), finSum_zero]
       have hz2 : finSum (fun l : Fin d => Int.ofNat (block21 U r l) * 1 * Int.ofNat (block12 U l j)) = 0 := by
-        rw [finSum_int_congr (g := fun _ => (0 : Int)) (fun l => by simp [hall0 l]), finSum_int_zero]
+        rw [finSum_congr (g := fun _ => (0 : Int)) (fun l => by simp [hall0 l]), finSum_zero]
       rw [hz1, hz2]
   | some l0 =>
       have hl0 : block12 U l0 j = 1 :=
@@ -787,7 +732,7 @@ theorem classical_subperm_1q_blind_to_sign_oracles {d e : Nat}
           · subst hll; simp [hl0]
           · simp [hll, hother l hll]
         rw [h]
-        exact finSum_int_single l0 _
+        exact finSum_single l0 _
       rw [h22_zero, collapse s, collapse (fun _ => 1)]
       have hsl : s l0 * s l0 = 1 := hs l0
       grind
@@ -821,9 +766,11 @@ theorem exhaustive_subperm_1q_2x2_cannot_separate_decide :
        execGoI1qInt (matOfCols4 c0 c1 c2 c3) oracleZInt 1 0) := by
   decide
 
-/-- Corollary (No Classical `{0, 1}` SubPerm Conduct Matches `U_Q`'s 1-Query Separation):
-    No `IsSubPerm` `(2 + 2) × (2 + 2)` conduct `U` can map `|0>` to probability `1` on `|0>`
-    under `I_2` and probability `1` on `|1>` under `Z`. -/
+/-- Phase-oracle invisibility for `{0, 1}` sub-permutation GoI: no `IsSubPerm` conduct
+    `U : (2 + 2) × (2 + 2)` querying a diagonal phase oracle once can distinguish `I_2` from `Z`
+    on `|0>` (it would need probability `1` under `I_2` and `0` under `Z`). This is a statement
+    about the diagonal `±1` phase-oracle model, which a sub-permutation cannot see; with the
+    standard bit oracle `|x, b> ↦ |x, b ⊕ f(x)>` a single classical query separates the two. -/
 theorem no_classical_subperm_separates_I2_vs_Z_1q :
     ¬ ∃ U : Mat (2 + 2) (2 + 2) Nat,
         IsSubPerm U ∧

@@ -1,8 +1,11 @@
 /-
   PvPCore/Dyadic.lean
-  Exact Giles-Selinger dyadic ring Z[1/sqrt(2)], finite matrix primitives,
-  and machine-checked orthogonality of Hadamard, CNOT, and Toffoli gates.
+  Exact Giles-Selinger dyadic ring Z[1/sqrt(2)]: representations, the quotient ring `DyadicQ`,
+  the canonical form `reduce` (equality in `DyadicQ` is decided by `toQ`), smallest denominator
+  exponents `sde`, and orthogonality of Hadamard, CNOT, and Toffoli gates.
 -/
+
+import PvPCore.Tactics
 
 namespace PvPCore
 
@@ -49,17 +52,16 @@ theorem equiv_refl (x : Dyadic) : equiv x x :=
 theorem equiv_symm {x y : Dyadic} (h : equiv x y) : equiv y x :=
   ⟨h.1.symm, h.2.symm⟩
 
-private theorem int_mul_cancel_right {p q r : Int} (hr : r ≠ 0) (h : p * r = q * r) : p = q :=
-  Int.eq_of_mul_eq_mul_right hr h
+/-- Transitivity of one cross-multiplied component, cancelling the nonzero middle scale `q`. -/
+private theorem cross_trans {a b c p q r : Int} (hq : q ≠ 0)
+    (h1 : a * q = b * p) (h2 : b * r = c * q) : a * r = c * p := by
+  apply Int.eq_of_mul_eq_mul_right hq
+  calc a * r * q = (a * q) * r := by poly_ring_r
+    _ = (b * r) * p := by rw [h1]; poly_ring_r
+    _ = c * p * q := by rw [h2]; poly_ring_r
 
-theorem equiv_trans {x y z : Dyadic} (hxy : equiv x y) (hyz : equiv y z) : equiv x z := by
-  constructor
-  · have h1 : x.a * pow2Int z.k * pow2Int y.k = z.a * pow2Int x.k * pow2Int y.k := by
-      have ha1 := hxy.1; have ha2 := hyz.1; grind
-    exact int_mul_cancel_right (pow2Int_ne_zero y.k) h1
-  · have h2 : x.b * pow2Int z.k * pow2Int y.k = z.b * pow2Int x.k * pow2Int y.k := by
-      have hb1 := hxy.2; have hb2 := hyz.2; grind
-    exact int_mul_cancel_right (pow2Int_ne_zero y.k) h2
+theorem equiv_trans {x y z : Dyadic} (hxy : equiv x y) (hyz : equiv y z) : equiv x z :=
+  ⟨cross_trans (pow2Int_ne_zero y.k) hxy.1 hyz.1, cross_trans (pow2Int_ne_zero y.k) hxy.2 hyz.2⟩
 
 instance : Setoid Dyadic where
   r := equiv
@@ -69,6 +71,10 @@ instance : DecidableRel (α := Dyadic) (· ≈ ·) := fun x y =>
   inferInstanceAs (Decidable (equiv x y))
 
 theorem equiv_iff (x y : Dyadic) : (x ≈ y) ↔ equiv x y := Iff.rfl
+
+/-- `calc` chains for `equiv` and `≈`. -/
+instance : Trans equiv equiv equiv := ⟨equiv_trans⟩
+instance : @Trans Dyadic Dyadic Dyadic (· ≈ ·) (· ≈ ·) (· ≈ ·) := ⟨equiv_trans⟩
 
 /-- Constants and embeddings. -/
 def zero : Dyadic := ⟨0, 0, 0⟩
@@ -127,13 +133,14 @@ theorem reduceLoop_equiv (a b : Int) (k : Nat) : reduceLoop a b k ≈ ⟨a, b, k
       split
       · rename_i heven
         refine equiv_trans (ih (a / 2) (b / 2)) ?_
-        have hpow : pow2Int (k + 1) = pow2Int k * 2 := by
-          rw [pow2Int_add]; rfl
+        have hpow : pow2Int (k + 1) = pow2Int k * 2 := pow2Int_add k 1
         have ha : 2 * (a / 2) = a := by omega
         have hb : 2 * (b / 2) = b := by omega
         constructor <;> dsimp only <;> rw [hpow]
-        · grind
-        · grind
+        · conv => rhs; rw [← ha]
+          poly_ring_r
+        · conv => rhs; rw [← hb]
+          poly_ring_r
       · exact equiv_refl _
 
 theorem reduce_equiv (x : Dyadic) : reduce x ≈ x := by
@@ -159,36 +166,13 @@ theorem add_spec (x y : Dyadic) :
   unfold add
   split
   · rename_i hle
-    have hsplit : y.k = x.k + (y.k - x.k) := (Nat.add_sub_of_le hle).symm
     have hpow : pow2Int y.k = pow2Int x.k * pow2Int (y.k - x.k) := by
-      conv => lhs; rw [hsplit]
-      exact pow2Int_add x.k (y.k - x.k)
-    have hpow2 : pow2Int (x.k + y.k) = pow2Int x.k * pow2Int y.k := pow2Int_add x.k y.k
-    constructor <;> dsimp only <;> rw [hpow2]
-    · rw [Int.add_mul, Int.add_mul]
-      congr 1
-      · rw [hpow]; grind
-      · grind
-    · rw [Int.add_mul, Int.add_mul]
-      congr 1
-      · rw [hpow]; grind
-      · grind
+      rw [← pow2Int_add, Nat.add_sub_of_le hle]
+    constructor <;> dsimp only <;> rw [pow2Int_add x.k y.k, hpow] <;> poly_ring_r
   · rename_i hgt
-    have hle : y.k ≤ x.k := Nat.le_of_not_ge hgt
-    have hsplit : x.k = y.k + (x.k - y.k) := (Nat.add_sub_of_le hle).symm
     have hpow : pow2Int x.k = pow2Int y.k * pow2Int (x.k - y.k) := by
-      conv => lhs; rw [hsplit]
-      exact pow2Int_add y.k (x.k - y.k)
-    have hpow2 : pow2Int (x.k + y.k) = pow2Int x.k * pow2Int y.k := pow2Int_add x.k y.k
-    constructor <;> dsimp only <;> rw [hpow2]
-    · rw [Int.add_mul, Int.add_mul]
-      congr 1
-      · grind
-      · rw [hpow]; grind
-    · rw [Int.add_mul, Int.add_mul]
-      congr 1
-      · grind
-      · rw [hpow]; grind
+      rw [← pow2Int_add, Nat.add_sub_of_le (Nat.le_of_not_ge hgt)]
+    constructor <;> dsimp only <;> rw [pow2Int_add x.k y.k, hpow] <;> poly_ring_r
 
 -- Congruence laws for ring operations modulo `equiv`
 
@@ -197,12 +181,21 @@ theorem neg_congr {x y : Dyadic} (h : x ≈ y) : neg x ≈ neg y := by
   · rw [Int.neg_mul, Int.neg_mul, h.1]
   · rw [Int.neg_mul, Int.neg_mul, h.2]
 
+/-- Congruence of a cross-multiplied sum under component-wise cross-multiplied equalities. -/
+private theorem add_cross {a1 a2 c1 c2 p1 p2 q1 q2 : Int}
+    (h1 : a1 * p2 = a2 * p1) (h2 : c1 * q2 = c2 * q1) :
+    (a1 * q1 + c1 * p1) * (p2 * q2) = (a2 * q2 + c2 * p2) * (p1 * q1) := by
+  calc (a1 * q1 + c1 * p1) * (p2 * q2) = (a1 * p2) * (q1 * q2) + (c1 * q2) * (p1 * p2) := by
+        poly_ring_r
+    _ = (a2 * p1) * (q1 * q2) + (c2 * q1) * (p1 * p2) := by rw [h1, h2]
+    _ = (a2 * q2 + c2 * p2) * (p1 * q1) := by poly_ring_r
+
 theorem add_congr {x1 x2 y1 y2 : Dyadic} (hx : x1 ≈ x2) (hy : y1 ≈ y2) :
     add x1 y1 ≈ add x2 y2 := by
   refine equiv_trans (add_spec x1 y1) (equiv_trans ?_ (equiv_symm (add_spec x2 y2)))
   constructor <;> dsimp only <;> rw [pow2Int_add, pow2Int_add]
-  · have h1 := hx.1; have h2 := hy.1; grind
-  · have h1 := hx.2; have h2 := hy.2; grind
+  · exact add_cross hx.1 hy.1
+  · exact add_cross hx.2 hy.2
 
 theorem sub_congr {x1 x2 y1 y2 : Dyadic} (hx : x1 ≈ x2) (hy : y1 ≈ y2) :
     sub x1 y1 ≈ sub x2 y2 :=
@@ -211,20 +204,32 @@ theorem sub_congr {x1 x2 y1 y2 : Dyadic} (hx : x1 ≈ x2) (hy : y1 ≈ y2) :
 theorem mul_congr {x1 x2 y1 y2 : Dyadic} (hx : x1 ≈ x2) (hy : y1 ≈ y2) :
     mul x1 y1 ≈ mul x2 y2 := by
   constructor <;> dsimp [mul] <;> rw [pow2Int_add, pow2Int_add]
-  · have hxa := hx.1; have hxb := hx.2; have hya := hy.1; have hyb := hy.2; grind
-  · have hxa := hx.1; have hxb := hx.2; have hya := hy.1; have hyb := hy.2; grind
+  · calc (x1.a * y1.a + 2 * x1.b * y1.b) * (pow2Int x2.k * pow2Int y2.k)
+          = (x1.a * pow2Int x2.k) * (y1.a * pow2Int y2.k)
+            + 2 * (x1.b * pow2Int x2.k) * (y1.b * pow2Int y2.k) := by poly_ring_r
+        _ = (x2.a * pow2Int x1.k) * (y2.a * pow2Int y1.k)
+            + 2 * (x2.b * pow2Int x1.k) * (y2.b * pow2Int y1.k) := by
+          rw [hx.1, hx.2, hy.1, hy.2]
+        _ = (x2.a * y2.a + 2 * x2.b * y2.b) * (pow2Int x1.k * pow2Int y1.k) := by poly_ring_r
+  · calc (x1.a * y1.b + x1.b * y1.a) * (pow2Int x2.k * pow2Int y2.k)
+          = (x1.a * pow2Int x2.k) * (y1.b * pow2Int y2.k)
+            + (x1.b * pow2Int x2.k) * (y1.a * pow2Int y2.k) := by poly_ring_r
+        _ = (x2.a * pow2Int x1.k) * (y2.b * pow2Int y1.k)
+            + (x2.b * pow2Int x1.k) * (y2.a * pow2Int y1.k) := by
+          rw [hx.1, hx.2, hy.1, hy.2]
+        _ = (x2.a * y2.b + x2.b * y2.a) * (pow2Int x1.k * pow2Int y1.k) := by poly_ring_r
 
 -- Commutative ring axioms modulo `equiv`
 
 theorem add_comm (x y : Dyadic) : add x y ≈ add y x := by
   refine equiv_trans (add_spec x y) (equiv_trans ?_ (equiv_symm (add_spec y x)))
-  constructor <;> dsimp only <;> rw [pow2Int_add, pow2Int_add] <;> grind
+  constructor <;> dsimp only <;> rw [pow2Int_add, pow2Int_add] <;> poly_ring_r
 
 theorem add_assoc (x y z : Dyadic) : add (add x y) z ≈ add x (add y z) := by
   have hL := equiv_trans (add_congr (add_spec x y) (equiv_refl z)) (add_spec _ z)
   have hR := equiv_trans (add_congr (equiv_refl x) (add_spec y z)) (add_spec x _)
   refine equiv_trans hL (equiv_trans ?_ (equiv_symm hR))
-  constructor <;> dsimp only <;> simp only [pow2Int_add] <;> grind
+  constructor <;> dsimp only <;> simp only [pow2Int_add] <;> poly_ring_r
 
 theorem zero_add (x : Dyadic) : add zero x ≈ x := by
   refine equiv_trans (add_spec zero x) ?_
@@ -235,16 +240,16 @@ theorem add_zero (x : Dyadic) : add x zero ≈ x :=
 
 theorem add_neg (x : Dyadic) : add x (neg x) ≈ zero := by
   refine equiv_trans (add_spec x (neg x)) ?_
-  constructor <;> dsimp [neg, zero] <;> simp [pow2Int_zero] <;> grind
+  constructor <;> dsimp [neg, zero] <;> simp [pow2Int_zero] <;> poly_ring_r
 
 theorem neg_add (x : Dyadic) : add (neg x) x ≈ zero :=
   equiv_trans (add_comm (neg x) x) (add_neg x)
 
 theorem mul_comm (x y : Dyadic) : mul x y ≈ mul y x := by
-  constructor <;> dsimp [mul] <;> rw [pow2Int_add, pow2Int_add] <;> grind
+  constructor <;> dsimp [mul] <;> rw [pow2Int_add, pow2Int_add] <;> poly_ring_r
 
 theorem mul_assoc (x y z : Dyadic) : mul (mul x y) z ≈ mul x (mul y z) := by
-  constructor <;> dsimp [mul] <;> simp only [pow2Int_add] <;> grind
+  constructor <;> dsimp [mul] <;> simp only [pow2Int_add] <;> poly_ring_r
 
 theorem one_mul (x : Dyadic) : mul one x ≈ x := by
   constructor <;> dsimp [mul, one] <;> simp
@@ -263,7 +268,7 @@ theorem left_distrib (x y z : Dyadic) :
   have hL := mul_congr (equiv_refl x) (add_spec y z)
   have hR := add_spec (mul x y) (mul x z)
   refine equiv_trans hL (equiv_trans ?_ (equiv_symm hR))
-  constructor <;> dsimp [mul] <;> simp only [pow2Int_add] <;> grind
+  constructor <;> dsimp [mul] <;> simp only [pow2Int_add] <;> poly_ring_r
 
 theorem right_distrib (x y z : Dyadic) :
     mul (add x y) z ≈ add (mul x z) (mul y z) := by
@@ -334,49 +339,6 @@ theorem sub_of_equiv_zero {x y : Dyadic} (h : sub x y ≈ zero) : x ≈ y := by
 
 end Dyadic
 
-/-! ### Finite Sums and Finite Matrices -/
-
-/-- Structural finite sum over `Fin n`. -/
-def finSum {R : Type} [Zero R] [Add R] : {n : Nat} → (Fin n → R) → R
-  | 0, _ => 0
-  | n + 1, f => finSum (fun i : Fin n => f i.castSucc) + f (Fin.last n)
-
-/-- Finite `m × n` matrix over `R`. -/
-abbrev Mat (m n : Nat) (R : Type) := Fin m → Fin n → R
-
-def matZero (m n : Nat) {R : Type} [Zero R] : Mat m n R :=
-  fun _ _ => 0
-
-def matId (n : Nat) {R : Type} [Zero R] [One R] : Mat n n R :=
-  fun i j => if i = j then 1 else 0
-
-def matAdd {m n : Nat} {R : Type} [Add R] (A B : Mat m n R) : Mat m n R :=
-  fun i j => A i j + B i j
-
-def matSub {m n : Nat} {R : Type} [Sub R] (A B : Mat m n R) : Mat m n R :=
-  fun i j => A i j - B i j
-
-def matNeg {m n : Nat} {R : Type} [Neg R] (A : Mat m n R) : Mat m n R :=
-  fun i j => -(A i j)
-
-def matScale {m n : Nat} {R : Type} [Mul R] (c : R) (A : Mat m n R) : Mat m n R :=
-  fun i j => c * A i j
-
-def matMul {m k n : Nat} {R : Type} [Zero R] [Add R] [Mul R]
-    (A : Mat m k R) (B : Mat k n R) : Mat m n R :=
-  fun i j => finSum (fun l : Fin k => A i l * B l j)
-
-def transpose {m n : Nat} {R : Type} (A : Mat m n R) : Mat n m R :=
-  fun i j => A j i
-
-def matTrace {n : Nat} {R : Type} [Zero R] [Add R] (A : Mat n n R) : R :=
-  finSum (fun i : Fin n => A i i)
-
-def matPow {n : Nat} {R : Type} [Zero R] [One R] [Add R] [Mul R]
-    (A : Mat n n R) : Nat → Mat n n R
-  | 0 => matId n
-  | k + 1 => matMul (matPow A k) A
-
 /-- Entrywise equivalence on `Dyadic` matrices. -/
 def MatEquiv {m n : Nat} (A B : Mat m n Dyadic) : Prop :=
   ∀ i : Fin m, ∀ j : Fin n, A i j ≈ B i j
@@ -395,13 +357,10 @@ theorem MatEquiv.trans {m n : Nat} {A B C : Mat m n Dyadic}
     (h1 : MatEquiv A B) (h2 : MatEquiv B C) : MatEquiv A C :=
   fun i j => Dyadic.equiv_trans (h1 i j) (h2 i j)
 
-/-! ### Reusable `finSum` and Matrix Lemmas over `Nat` and `Dyadic` -/
+/-- `calc` chains for `MatEquiv`. -/
+instance {m n : Nat} : Trans (@MatEquiv m n) (@MatEquiv m n) (@MatEquiv m n) := ⟨MatEquiv.trans⟩
 
-private theorem fin_castSucc_ne_last {n : Nat} (i : Fin n) : i.castSucc ≠ Fin.last n := by
-  intro h
-  have hv := congrArg Fin.val h
-  simp only [Fin.val_castSucc, Fin.val_last] at hv
-  omega
+/-! ### Reusable `finSum` and Matrix Lemmas over `Nat` and `Dyadic` -/
 
 theorem finSum_nat_zero {n : Nat} : finSum (fun _ : Fin n => (0 : Nat)) = 0 := by
   induction n with
@@ -451,6 +410,14 @@ theorem finSum_nat_comm {m n : Nat} (f : Fin m → Fin n → Nat) :
       rw [ih (fun i j => f i.castSucc j)]
       rw [← finSum_nat_add]
 
+/-- Sum of a constant `v` across `Fin n` equals `n * v`. -/
+theorem finSum_nat_const (n v : Nat) : finSum (fun _ : Fin n => v) = n * v := by
+  induction n with
+  | zero => simp [finSum]
+  | succ k ih =>
+      simp only [finSum, ih]
+      rw [Nat.succ_mul]
+
 theorem finSum_nat_le {n : Nat} {f g : Fin n → Nat} (h : ∀ i, f i ≤ g i) :
     finSum f ≤ finSum g := by
   induction n with
@@ -483,13 +450,13 @@ theorem finSum_nat_single {n : Nat} (k : Fin n) (v : Nat) :
       · have hzero : finSum (fun i : Fin n => if i.castSucc = Fin.last n then v else 0) = 0 := by
           have : (fun i : Fin n => if i.castSucc = Fin.last n then v else 0) = (fun _ => 0) := by
             funext i
-            have hne := fin_castSucc_ne_last i
+            have hne := Fin.castSucc_ne_last i
             simp [hne]
           rw [this, finSum_nat_zero]
         rw [hzero]
         simp
       · intro j
-        have hne : Fin.last n ≠ j.castSucc := (fin_castSucc_ne_last j).symm
+        have hne : Fin.last n ≠ j.castSucc := (Fin.castSucc_ne_last j).symm
         simp only [hne, ↓reduceIte, Nat.add_zero]
         have hcongr : (fun i : Fin n => if i.castSucc = j.castSucc then v else 0) =
             (fun i : Fin n => if i = j then v else 0) := by
@@ -608,18 +575,6 @@ theorem matMul_add_right_nat {m k n : Nat}
   simp only [matMul, matAdd, Nat.add_mul]
   exact finSum_nat_add _ _
 
-theorem transpose_transpose {m n : Nat} {R : Type} (A : Mat m n R) :
-    transpose (transpose A) = A := rfl
-
-theorem transpose_matId {n : Nat} {R : Type} [Zero R] [One R] :
-    transpose (matId n (R := R)) = matId n := by
-  funext i j
-  simp only [transpose, matId]
-  by_cases h : i = j
-  · subst h; simp
-  · have h' : j ≠ i := fun heq => h heq.symm
-    simp [h, h']
-
 theorem transpose_matAdd_nat {m n : Nat} (A B : Mat m n Nat) :
     transpose (matAdd A B) = matAdd (transpose A) (transpose B) := rfl
 
@@ -698,14 +653,14 @@ theorem finSum_dyadic_single {n : Nat} (k : Fin n) (v : Dyadic) :
           have : (fun i : Fin n => if i.castSucc = Fin.last n then v else Dyadic.zero) =
               (fun _ => Dyadic.zero) := by
             funext i
-            have hne := fin_castSucc_ne_last i
+            have hne := Fin.castSucc_ne_last i
             simp [hne]
           rw [this]
           exact finSum_dyadic_zero
         simp only [↓reduceIte]
         exact Dyadic.equiv_trans (Dyadic.add_congr hzero (Dyadic.equiv_refl v)) (Dyadic.zero_add v)
       · intro j
-        have hne : Fin.last n ≠ j.castSucc := (fin_castSucc_ne_last j).symm
+        have hne : Fin.last n ≠ j.castSucc := (Fin.castSucc_ne_last j).symm
         simp only [hne, ↓reduceIte]
         have hcongr : (fun i : Fin n => if i.castSucc = j.castSucc then v else Dyadic.zero) =
             (fun i : Fin n => if i = j then v else Dyadic.zero) := by
@@ -802,5 +757,429 @@ theorem toffoli8_involutive :
 theorem mixed_parity_sum_closed :
     MatEquiv (matMul (matAdd (matId 2) hadamard2) (matSub (matId 2) hadamard2)) (matZero 2 2) := by
   decide
+
+/-! ### The Quotient Ring `DyadicQ = Z[1/sqrt(2)]` -/
+
+/-- `Z[1/sqrt(2)]` as the quotient of `Dyadic` representations by `≈`; here ring identities are
+    genuine equalities, so every `CommRingOps` theorem applies to Hadamard-containing circuits. -/
+abbrev DyadicQ : Type := Quotient (inferInstance : Setoid Dyadic)
+
+namespace DyadicQ
+
+/-- The class of a representation. -/
+def mk (x : Dyadic) : DyadicQ := Quotient.mk _ x
+
+theorem mk_eq_mk_iff (x y : Dyadic) : mk x = mk y ↔ x ≈ y :=
+  ⟨Quotient.exact, Quotient.sound⟩
+
+theorem ind {p : DyadicQ → Prop} (h : ∀ x, p (mk x)) (q : DyadicQ) : p q :=
+  Quotient.ind h q
+
+instance : DecidableEq DyadicQ := fun p q =>
+  Quotient.recOnSubsingleton₂ p q (fun x y =>
+    if h : x ≈ y then isTrue (Quotient.sound h) else isFalse (fun e => h (Quotient.exact e)))
+
+instance : Zero DyadicQ := ⟨mk Dyadic.zero⟩
+instance : One DyadicQ := ⟨mk Dyadic.one⟩
+/-- Lift a congruent binary `Dyadic` operation to the quotient. -/
+def lift₂ (f : Dyadic → Dyadic → Dyadic)
+    (hf : ∀ a1 b1 a2 b2 : Dyadic, a1 ≈ a2 → b1 ≈ b2 → f a1 b1 ≈ f a2 b2) :
+    DyadicQ → DyadicQ → DyadicQ :=
+  Quotient.lift₂ (fun x y => mk (f x y)) (fun a1 b1 a2 b2 ha hb => Quotient.sound (hf a1 b1 a2 b2 ha hb))
+
+instance : Add DyadicQ := ⟨lift₂ Dyadic.add (fun _ _ _ _ ha hb => Dyadic.add_congr ha hb)⟩
+instance : Neg DyadicQ :=
+  ⟨Quotient.lift (fun x => mk (Dyadic.neg x)) (fun _ _ h => Quotient.sound (Dyadic.neg_congr h))⟩
+instance : Sub DyadicQ := ⟨lift₂ Dyadic.sub (fun _ _ _ _ ha hb => Dyadic.sub_congr ha hb)⟩
+instance : Mul DyadicQ := ⟨lift₂ Dyadic.mul (fun _ _ _ _ ha hb => Dyadic.mul_congr ha hb)⟩
+
+theorem mk_zero : mk Dyadic.zero = 0 := rfl
+theorem mk_one : mk Dyadic.one = 1 := rfl
+theorem mk_add (x y : Dyadic) : mk (Dyadic.add x y) = mk x + mk y := rfl
+theorem mk_neg (x : Dyadic) : mk (Dyadic.neg x) = -mk x := rfl
+theorem mk_sub (x y : Dyadic) : mk (Dyadic.sub x y) = mk x - mk y := rfl
+theorem mk_mul (x y : Dyadic) : mk (Dyadic.mul x y) = mk x * mk y := rfl
+theorem mk_add' (x y : Dyadic) : mk (x + y) = mk x + mk y := rfl
+theorem mk_neg' (x : Dyadic) : mk (-x) = -mk x := rfl
+theorem mk_sub' (x y : Dyadic) : mk (x - y) = mk x - mk y := rfl
+theorem mk_mul' (x y : Dyadic) : mk (x * y) = mk x * mk y := rfl
+
+instance : CommRingOps DyadicQ where
+  add_comm := by
+    intro p q; induction p using ind; induction q using ind
+    exact Quotient.sound (Dyadic.add_comm _ _)
+  add_assoc := by
+    intro p q r; induction p using ind; induction q using ind; induction r using ind
+    exact Quotient.sound (Dyadic.add_assoc _ _ _)
+  zero_add := by
+    intro p; induction p using ind
+    exact Quotient.sound (Dyadic.zero_add _)
+  add_neg := by
+    intro p; induction p using ind
+    exact Quotient.sound (Dyadic.add_neg _)
+  sub_eq_add_neg := by
+    intro p q; induction p using ind; induction q using ind
+    rfl
+  mul_comm := by
+    intro p q; induction p using ind; induction q using ind
+    exact Quotient.sound (Dyadic.mul_comm _ _)
+  mul_assoc := by
+    intro p q r; induction p using ind; induction q using ind; induction r using ind
+    exact Quotient.sound (Dyadic.mul_assoc _ _ _)
+  one_mul := by
+    intro p; induction p using ind
+    exact Quotient.sound (Dyadic.one_mul _)
+  left_distrib := by
+    intro p q r; induction p using ind; induction q using ind; induction r using ind
+    exact Quotient.sound (Dyadic.left_distrib _ _ _)
+
+/-- Entrywise image of a `Dyadic` matrix in `DyadicQ`. -/
+def matMk {m n : Nat} (A : Mat m n Dyadic) : Mat m n DyadicQ := fun i j => mk (A i j)
+
+theorem matMk_eq_iff {m n : Nat} (A B : Mat m n Dyadic) : matMk A = matMk B ↔ MatEquiv A B := by
+  constructor
+  · intro h i j
+    exact (mk_eq_mk_iff _ _).mp (congrFun (congrFun h i) j)
+  · intro h
+    funext i j
+    exact (mk_eq_mk_iff _ _).mpr (h i j)
+
+theorem finSum_mk {n : Nat} (f : Fin n → Dyadic) : mk (finSum f) = finSum (fun i => mk (f i)) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+      show mk (Dyadic.add (finSum _) _) = _
+      rw [mk_add, ih]
+      rfl
+
+theorem matMk_matMul {m k n : Nat} (A : Mat m k Dyadic) (B : Mat k n Dyadic) :
+    matMk (matMul A B) = matMul (matMk A) (matMk B) := by
+  funext i j
+  exact finSum_mk _
+
+theorem matMk_matId {n : Nat} : matMk (matId n : Mat n n Dyadic) = matId n := by
+  funext i j
+  simp only [matMk, matId]
+  split <;> rfl
+
+theorem matMk_transpose {m n : Nat} (A : Mat m n Dyadic) :
+    matMk (transpose A) = transpose (matMk A) := rfl
+
+end DyadicQ
+
+/-! ### `Dyadic` Matrix Algebra Modulo `MatEquiv` (transported from `DyadicQ`) -/
+
+theorem matMul_dyadic_congr {m k n : Nat} {A1 A2 : Mat m k Dyadic} {B1 B2 : Mat k n Dyadic}
+    (hA : MatEquiv A1 A2) (hB : MatEquiv B1 B2) :
+    MatEquiv (matMul A1 B1) (matMul A2 B2) := by
+  intro i j
+  exact finSum_dyadic_congr (fun l => Dyadic.mul_congr (hA i l) (hB l j))
+
+theorem transpose_dyadic_congr {m n : Nat} {A1 A2 : Mat m n Dyadic} (hA : MatEquiv A1 A2) :
+    MatEquiv (transpose A1) (transpose A2) :=
+  fun i j => hA j i
+
+theorem matMul_id_left_dyadic {m n : Nat} (M : Mat m n Dyadic) :
+    MatEquiv (matMul (matId m) M) M := by
+  rw [← DyadicQ.matMk_eq_iff, DyadicQ.matMk_matMul, DyadicQ.matMk_matId, matMul_id_left]
+
+theorem matMul_id_right_dyadic {m n : Nat} (M : Mat m n Dyadic) :
+    MatEquiv (matMul M (matId n)) M := by
+  rw [← DyadicQ.matMk_eq_iff, DyadicQ.matMk_matMul, DyadicQ.matMk_matId, matMul_id_right]
+
+theorem matMul_assoc_dyadic {a b c d : Nat}
+    (A : Mat a b Dyadic) (B : Mat b c Dyadic) (C : Mat c d Dyadic) :
+    MatEquiv (matMul (matMul A B) C) (matMul A (matMul B C)) := by
+  rw [← DyadicQ.matMk_eq_iff, DyadicQ.matMk_matMul, DyadicQ.matMk_matMul, DyadicQ.matMk_matMul,
+    DyadicQ.matMk_matMul, matMul_assoc]
+
+/-- Prove `x ≈ y` for `Dyadic` terms built from ring operations by passing to the quotient
+    ring `DyadicQ` and normalizing there with `poly_ring_r`. -/
+macro "dyadic_ring" : tactic => `(tactic| (
+  apply (DyadicQ.mk_eq_mk_iff _ _).mp
+  simp only [DyadicQ.mk_add, DyadicQ.mk_sub, DyadicQ.mk_neg, DyadicQ.mk_mul, DyadicQ.mk_zero,
+    DyadicQ.mk_one, DyadicQ.mk_add', DyadicQ.mk_sub', DyadicQ.mk_neg', DyadicQ.mk_mul']
+  poly_ring_r))
+
+/-! ### Canonical Forms, the `toQ` Certificate, and Smallest Denominator Exponents -/
+
+namespace Dyadic
+
+/-! ### Powers of two -/
+
+theorem pow2Int_succ (k : Nat) : pow2Int (k + 1) = pow2Int k * 2 := pow2Int_add k 1
+
+theorem pow2Int_dvd_pow2Int {j k : Nat} (h : j ≤ k) : pow2Int j ∣ pow2Int k :=
+  ⟨pow2Int (k - j), by rw [← pow2Int_add, Nat.add_sub_of_le h]⟩
+
+/-- For odd `u`, `2^k ∣ 2^m * u` holds exactly when `k ≤ m`. -/
+theorem pow2Int_dvd_pow2Int_mul_odd_iff {k m : Nat} {u : Int} (hu : u % 2 ≠ 0) :
+    pow2Int k ∣ pow2Int m * u ↔ k ≤ m := by
+  constructor
+  · intro h
+    refine Nat.le_of_not_gt fun hlt => hu ?_
+    obtain ⟨c, hc⟩ := Int.dvd_trans (pow2Int_dvd_pow2Int (Nat.succ_le_of_lt hlt)) h
+    rw [pow2Int_succ, Int.mul_assoc] at hc
+    rw [Int.eq_of_mul_eq_mul_left (pow2Int_ne_zero m) hc]
+    exact Int.mul_emod_right 2 c
+  · intro h
+    exact Int.dvd_trans (pow2Int_dvd_pow2Int h) (Int.dvd_mul_right _ u)
+
+/-! ### Reduced representations -/
+
+/-- A representation is reduced when its exponent is `0` or `a` and `b` are not both even.
+    `zero = ⟨0, 0, 0⟩` is the only reduced representation of `0`. -/
+def IsReduced (r : Dyadic) : Prop :=
+  r.k = 0 ∨ ¬(r.a % 2 = 0 ∧ r.b % 2 = 0)
+
+theorem reduceLoop_isReduced (a b : Int) (k : Nat) : IsReduced (reduceLoop a b k) := by
+  induction k generalizing a b with
+  | zero => exact Or.inl rfl
+  | succ k ih =>
+      simp only [reduceLoop]
+      split
+      · exact ih _ _
+      · rename_i h
+        exact Or.inr h
+
+theorem reduce_isReduced (x : Dyadic) : IsReduced (reduce x) := by
+  unfold reduce
+  split
+  · exact Or.inl rfl
+  · exact reduceLoop_isReduced _ _ _
+
+/-- If `r ≈ s` and `r` has the smaller exponent, then both integer parts of `s` are even. -/
+private theorem even_of_equiv_of_lt {r s : Dyadic} (h : r ≈ s) (hlt : r.k < s.k) :
+    s.a % 2 = 0 ∧ s.b % 2 = 0 := by
+  have hpow : pow2Int s.k = pow2Int r.k * (pow2Int (s.k - (r.k + 1)) * 2) := by
+    rw [← pow2Int_succ, ← pow2Int_add]
+    congr 1
+    omega
+  have key : ∀ {u v : Int}, u * pow2Int s.k = v * pow2Int r.k → v % 2 = 0 := by
+    intro u v huv
+    rw [hpow] at huv
+    have : v = u * pow2Int (s.k - (r.k + 1)) * 2 := by
+      apply Int.eq_of_mul_eq_mul_right (pow2Int_ne_zero r.k)
+      rw [← huv]
+      poly_ring_r
+    rw [this]
+    exact Int.mul_emod_left _ 2
+  exact ⟨key h.1, key h.2⟩
+
+/-- Two equivalent reduced representations are equal. -/
+theorem eq_of_equiv_of_isReduced {r s : Dyadic} (hr : IsReduced r) (hs : IsReduced s)
+    (h : r ≈ s) : r = s := by
+  have hk : r.k = s.k := by
+    rcases Nat.lt_trichotomy r.k s.k with hlt | heq | hgt
+    · rcases hs with hs0 | hsodd
+      · exact absurd hlt (hs0 ▸ Nat.not_lt_zero _)
+      · exact absurd (even_of_equiv_of_lt h hlt) hsodd
+    · exact heq
+    · rcases hr with hr0 | hrodd
+      · exact absurd hgt (hr0 ▸ Nat.not_lt_zero _)
+      · exact absurd (even_of_equiv_of_lt (equiv_symm h) hgt) hrodd
+  obtain ⟨ra, rb, rk⟩ := r
+  obtain ⟨sa, sb, sk⟩ := s
+  obtain ⟨ha, hb⟩ := h
+  dsimp only at hk ha hb
+  subst hk
+  rw [Int.eq_of_mul_eq_mul_right (pow2Int_ne_zero rk) ha,
+    Int.eq_of_mul_eq_mul_right (pow2Int_ne_zero rk) hb]
+
+/-- `reduce` is a canonical form for `≈`. -/
+theorem equiv_iff_reduce_eq {x y : Dyadic} : x ≈ y ↔ reduce x = reduce y := by
+  constructor
+  · intro h
+    exact eq_of_equiv_of_isReduced (reduce_isReduced x) (reduce_isReduced y)
+      (equiv_trans (reduce_equiv x) (equiv_trans h (equiv_symm (reduce_equiv y))))
+  · intro h
+    have hx := equiv_symm (reduce_equiv x)
+    rw [h] at hx
+    exact equiv_trans hx (reduce_equiv y)
+
+theorem reduce_eq_self_of_isReduced {r : Dyadic} (hr : IsReduced r) : reduce r = r :=
+  eq_of_equiv_of_isReduced (reduce_isReduced r) hr (reduce_equiv r)
+
+theorem reduce_reduce (x : Dyadic) : reduce (reduce x) = reduce x :=
+  reduce_eq_self_of_isReduced (reduce_isReduced x)
+
+/-- Computable certificate for `≈`: the integer triple `(a, b, k)` of the reduced form. -/
+def toQ (x : Dyadic) : Int × Int × Nat :=
+  let r := reduce x
+  (r.a, r.b, r.k)
+
+theorem toQ_eq_iff {x y : Dyadic} : toQ x = toQ y ↔ x ≈ y := by
+  rw [equiv_iff_reduce_eq]
+  unfold toQ
+  generalize reduce x = r
+  generalize reduce y = s
+  obtain ⟨ra, rb, rk⟩ := r
+  obtain ⟨sa, sb, sk⟩ := s
+  constructor
+  · intro h
+    cases h
+    rfl
+  · intro h
+    cases h
+    rfl
+
+/-! ### Smallest denominator exponent -/
+
+/-- `sqrt(2)^n` in closed form: `2^m` for `n = 2m` and `2^m * sqrt(2)` for `n = 2m + 1`. -/
+def sqrt2Pow (n : Nat) : Dyadic :=
+  if n % 2 = 0 then ⟨pow2Int (n / 2), 0, 0⟩ else ⟨0, pow2Int (n / 2), 0⟩
+
+theorem sqrt2Pow_zero : sqrt2Pow 0 = one := rfl
+
+theorem sqrt2Pow_succ (n : Nat) : sqrt2Pow (n + 1) ≈ mul sqrt2 (sqrt2Pow n) := by
+  unfold sqrt2Pow
+  rcases Nat.mod_two_eq_zero_or_one n with h | h
+  · have h1 : (n + 1) % 2 ≠ 0 := by omega
+    have h2 : (n + 1) / 2 = n / 2 := by omega
+    simp only [h, h1, h2, ↓reduceIte]
+    constructor <;> dsimp [mul, sqrt2] <;> poly_ring_r
+  · have h1 : (n + 1) % 2 = 0 := by omega
+    have h2 : (n + 1) / 2 = n / 2 + 1 := by omega
+    simp only [h, h1, h2, Nat.one_ne_zero, ↓reduceIte, pow2Int_succ]
+    constructor <;> dsimp [mul, sqrt2] <;> poly_ring_r
+
+/-- Membership in `Z[sqrt(2)]`: equivalent to a representation with exponent `0`. -/
+def IsIntegral (x : Dyadic) : Prop :=
+  ∃ a b : Int, x ≈ ⟨a, b, 0⟩
+
+theorem isIntegral_iff_dvd {x : Dyadic} :
+    IsIntegral x ↔ pow2Int x.k ∣ x.a ∧ pow2Int x.k ∣ x.b := by
+  constructor
+  · rintro ⟨a, b, ha, hb⟩
+    rw [pow2Int_zero, Int.mul_one] at ha hb
+    exact ⟨⟨a, by rw [ha, Int.mul_comm]⟩, ⟨b, by rw [hb, Int.mul_comm]⟩⟩
+  · rintro ⟨⟨a, ha⟩, ⟨b, hb⟩⟩
+    refine ⟨a, b, ?_, ?_⟩ <;> dsimp only <;> rw [pow2Int_zero, Int.mul_one, Int.mul_comm]
+    · exact ha
+    · exact hb
+
+instance (x : Dyadic) : Decidable (IsIntegral x) :=
+  decidable_of_iff _ isIntegral_iff_dvd.symm
+
+theorem IsIntegral.congr {x y : Dyadic} (h : x ≈ y) (hx : IsIntegral x) : IsIntegral y := by
+  obtain ⟨a, b, hab⟩ := hx
+  exact ⟨a, b, equiv_trans (equiv_symm h) hab⟩
+
+/-- `sde` on a reduced representation. -/
+private theorem sde_eq_of_reduce {x r : Dyadic} (h : reduce x = r) :
+    sde x = if r.k = 0 then 0 else if r.a % 2 = 0 then 2 * r.k - 1 else 2 * r.k := by
+  unfold sde
+  rw [h]
+
+/-- Core of `sde_spec` on a reduced representation. -/
+private theorem isIntegral_sqrt2Pow_mul_iff {r : Dyadic} (hr : IsReduced r) (n : Nat) :
+    IsIntegral (mul (sqrt2Pow n) r) ↔
+      (if r.k = 0 then 0 else if r.a % 2 = 0 then 2 * r.k - 1 else 2 * r.k) ≤ n := by
+  obtain ⟨a, b, k⟩ := r
+  rw [isIntegral_iff_dvd]
+  unfold sqrt2Pow
+  obtain ⟨m, rfl | rfl⟩ : ∃ m, n = 2 * m ∨ n = 2 * m + 1 := ⟨n / 2, by omega⟩
+  · have h1 : 2 * m % 2 = 0 := by omega
+    have h2 : 2 * m / 2 = m := by omega
+    simp only [h1, h2, ↓reduceIte, mul, Nat.zero_add, Int.mul_zero, Int.zero_mul, Int.add_zero]
+    rcases Nat.eq_zero_or_pos k with hk | hk
+    · subst hk
+      simp only [↓reduceIte, Nat.zero_le, iff_true, pow2Int_zero]
+      exact ⟨Int.one_dvd _, Int.one_dvd _⟩
+    · have hk0 : k ≠ 0 := Nat.pos_iff_ne_zero.mp hk
+      have hodd : ¬(a % 2 = 0 ∧ b % 2 = 0) := hr.resolve_left hk0
+      simp only [hk0, ↓reduceIte]
+      have hgoal : (pow2Int k ∣ pow2Int m * a ∧ pow2Int k ∣ pow2Int m * b) ↔ k ≤ m := by
+        by_cases ha : a % 2 = 0
+        · have hb : b % 2 ≠ 0 := fun hb => hodd ⟨ha, hb⟩
+          rw [pow2Int_dvd_pow2Int_mul_odd_iff hb]
+          exact ⟨fun h => h.2, fun h =>
+            ⟨Int.dvd_trans (pow2Int_dvd_pow2Int h) (Int.dvd_mul_right _ a), h⟩⟩
+        · rw [pow2Int_dvd_pow2Int_mul_odd_iff ha]
+          exact ⟨fun h => h.1, fun h =>
+            ⟨h, Int.dvd_trans (pow2Int_dvd_pow2Int h) (Int.dvd_mul_right _ b)⟩⟩
+      rw [hgoal]
+      split <;> (constructor <;> intro <;> omega)
+  · have h1 : (2 * m + 1) % 2 ≠ 0 := by omega
+    have h2 : (2 * m + 1) / 2 = m := by omega
+    simp only [h1, h2, ↓reduceIte, mul, Nat.zero_add, Int.zero_mul, Int.zero_add]
+    have h2b : 2 * pow2Int m * b = pow2Int (m + 1) * b := by
+      rw [pow2Int_succ]; poly_ring_r
+    rw [h2b]
+    rcases Nat.eq_zero_or_pos k with hk | hk
+    · subst hk
+      simp only [↓reduceIte, Nat.zero_le, iff_true, pow2Int_zero]
+      exact ⟨Int.one_dvd _, Int.one_dvd _⟩
+    · have hk0 : k ≠ 0 := Nat.pos_iff_ne_zero.mp hk
+      have hodd : ¬(a % 2 = 0 ∧ b % 2 = 0) := hr.resolve_left hk0
+      simp only [hk0, ↓reduceIte]
+      by_cases ha : a % 2 = 0
+      · have hb : b % 2 ≠ 0 := fun hb => hodd ⟨ha, hb⟩
+        have ha' : pow2Int m * a = pow2Int (m + 1) * (a / 2) := by
+          rw [pow2Int_succ]
+          conv => lhs; rw [← Int.mul_ediv_cancel' (Int.dvd_of_emod_eq_zero ha)]
+          poly_ring_r
+        rw [ha', pow2Int_dvd_pow2Int_mul_odd_iff hb]
+        simp only [ha, ↓reduceIte]
+        constructor
+        · intro h; omega
+        · intro h
+          have h' : k ≤ m + 1 := by omega
+          exact ⟨h', Int.dvd_trans (pow2Int_dvd_pow2Int h') (Int.dvd_mul_right _ _)⟩
+      · rw [pow2Int_dvd_pow2Int_mul_odd_iff ha]
+        simp only [ha, ↓reduceIte]
+        constructor
+        · intro h; omega
+        · intro h
+          have h' : k ≤ m := by omega
+          exact ⟨Int.dvd_trans (pow2Int_dvd_pow2Int (Nat.le_succ_of_le h'))
+            (Int.dvd_mul_right _ _), h'⟩
+
+/-- `sde x` is the smallest denominator exponent of `x` with respect to `sqrt(2)`:
+    `sqrt(2)^n * x ∈ Z[sqrt(2)]` exactly when `sde x ≤ n`. -/
+theorem sde_spec (x : Dyadic) (n : Nat) : IsIntegral (mul (sqrt2Pow n) x) ↔ sde x ≤ n := by
+  have hx : mul (sqrt2Pow n) x ≈ mul (sqrt2Pow n) (reduce x) :=
+    mul_congr (equiv_refl _) (equiv_symm (reduce_equiv x))
+  rw [sde_eq_of_reduce rfl, ← isIntegral_sqrt2Pow_mul_iff (reduce_isReduced x) n]
+  exact ⟨IsIntegral.congr hx, IsIntegral.congr (equiv_symm hx)⟩
+
+theorem isIntegral_sqrt2Pow_sde_mul (x : Dyadic) : IsIntegral (mul (sqrt2Pow (sde x)) x) :=
+  (sde_spec x (sde x)).mpr (Nat.le_refl _)
+
+theorem sde_congr {x y : Dyadic} (h : x ≈ y) : sde x = sde y := by
+  unfold sde
+  rw [equiv_iff_reduce_eq.mp h]
+
+theorem sde_zero_of_k_zero {x : Dyadic} (hk : x.k = 0) : sde x = 0 := by
+  rw [sde_eq_of_reduce (reduce_eq_self_of_isReduced (Or.inl hk))]
+  simp only [hk, ↓reduceIte]
+
+/-- `sde x = 0` exactly when `x ∈ Z[sqrt(2)]`. -/
+theorem sde_eq_zero_iff_isIntegral (x : Dyadic) : sde x = 0 ↔ IsIntegral x := by
+  have h := sde_spec x 0
+  rw [sqrt2Pow_zero, Nat.le_zero] at h
+  rw [← h]
+  exact ⟨IsIntegral.congr (one_mul x), IsIntegral.congr (equiv_symm (one_mul x))⟩
+
+end Dyadic
+
+namespace DyadicQ
+
+/-- The canonical-form certificate lifted to the quotient. -/
+def toQ : DyadicQ → Int × Int × Nat :=
+  Quotient.lift Dyadic.toQ (fun _ _ h => Dyadic.toQ_eq_iff.mpr h)
+
+theorem toQ_mk (x : Dyadic) : toQ (mk x) = Dyadic.toQ x := rfl
+
+/-- Equality in `DyadicQ` is decided by the computable canonical form. -/
+theorem mk_eq_mk_iff_toQ (x y : Dyadic) : mk x = mk y ↔ Dyadic.toQ x = Dyadic.toQ y := by
+  rw [mk_eq_mk_iff, Dyadic.toQ_eq_iff]
+
+theorem toQ_injective {p q : DyadicQ} (h : toQ p = toQ q) : p = q := by
+  induction p using ind
+  induction q using ind
+  exact (mk_eq_mk_iff_toQ _ _).mpr h
+
+end DyadicQ
 
 end PvPCore
