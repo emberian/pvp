@@ -1,234 +1,469 @@
 /-
   PvPCore/SensitivityBounds.lean
-  Zero-sorry formalization of:
-  1. Clean-Space Hessian Monogamy Obstruction (Neon 2 Theorem A3 algebraic core):
-     No 1-clean-qubit catalytic circuit (arbitrary catalyst size `c` and query count `q`)
-     can realize a positive-definite Hessian of rank >= 3 over `ℂ` (2x3 / 2x4 Jacobian)
-     or rank >= 2 over `ℝ` (1x2 Jacobian), blocking catalytic compression of Quantum OR trees.
-  2. Bounded-Error Quantum Catalytic Space-Time Trade-Offs (generalizing Shao, arXiv:2611.26231):
-     From the `s`-clean-qubit tracial Hölder coordinate-sensitivity bound and Bernstein
-     derivative double-counting, `L_{1,2}(p) <= T^2 * 2^s`, forcing `C * T^2 * 2^s >= sqrtN`
-     on 2-Forrelation and `3 * T * 2^s >= N` on `OR_N` across all `BQCSPACE[s, c]` algorithms.
+  Hypercube calculus behind the bounded-error clean-space sensitivity trade-offs
+  (Shao's DQC_s sensitivity bound, arXiv:2611.26231, applied to `s` clean + `c` catalytic qubits).
+
+  1. Boolean cube sums, coordinate flips and the unnormalized Walsh-Fourier transform over
+     `BoolCubeFn N := (Fin N → Bool) → Int`, with the exact derivative identities:
+     the plain edge difference kills every Walsh coefficient whose mask misses `i` and doubles
+     (with sign `-2`) the others; the sign-twisted difference moves level 2 to level 1,
+     `walshCoeff (twistDeriv f i) {j} = -2 * walshCoeff f {i, j}`.
+  2. The exact ordered-pair double count and Shao's Proposition 5.3 level-2 step: a level-1
+     bound on each twisted derivative bounds the level-2 Walsh weight.
+  3. The `OR_N` combinatorial step: a per-edge bound `|p(x ⊕ e_i) - p(x)| ≤ 4 T 2^s / N`
+     (the edge form of the tracial Hölder estimate `|∂_i p| ≤ 2 T 2^s / N`) forces `N ≤ 12 T 2^s`.
+  4. The coordinate projectors `P_i = |i⟩⟨i|_m ⊗ I` on `2^(s+c)` dimensions have trace
+     `2^(s+c-m)`, so the `2^c` catalyst dimension cancels against `ρ₀ = |0^s⟩⟨0^s| ⊗ I / 2^c`.
 -/
 
 import PvPCore.Dyadic
 
 namespace PvPCore
 
-/-! ### Part 1: Clean-Space Hessian Monogamy Obstruction (Sum-of-Squares Jacobian Rank) -/
+open CommRingOps
 
-/-- Exact integer matrix multiplication on `Mat m p Int` and `Mat p n Int`. -/
-def matMulInt {m p n : Nat} (A : Mat m p Int) (B : Mat p n Int) : Mat m n Int :=
-  fun i j =>
-    let rec go : (k : Nat) → (Fin k → Int) → Int
-      | 0, _ => 0
-      | k + 1, f => go k (fun idx => f idx.castSucc) + f (Fin.last k)
-    go p (fun k => A i k * B k j)
+/-! ### Boolean cube sums -/
 
-def matIdInt (n : Nat) : Mat n n Int :=
-  fun i j => if i = j then 1 else 0
+/-- Integer-valued function on the Boolean cube `{0,1}^N`. -/
+abbrev BoolCubeFn (N : Nat) := (Fin N → Bool) → Int
 
-/-- Over `ℝ` (`Toffoli + H`), `s = 1` clean qubit gives `r = 1` amplitude coordinate (`1 x m` Jacobian).
-    No `1 x 2` integer Jacobian `J` can satisfy `J^T * J = c • I_2` for `c > 0` (2-branch `SO(2)^2` OR). -/
-theorem no_one_by_two_orthogonal_gram_int
-    (J : Mat 1 2 Int) (c : Int) (hc : 0 < c)
-    (hgram : ∀ p q : Fin 2, matMulInt (transpose J) J p q = if p = q then c else 0) :
-    False := by
-  have h00 : J 0 0 * J 0 0 = c := by
-    have := hgram 0 0
-    simpa [matMulInt, matMulInt.go, transpose] using this
-  have h11 : J 0 1 * J 0 1 = c := by
-    have := hgram 1 1
-    simpa [matMulInt, matMulInt.go, transpose] using this
-  have h01 : J 0 0 * J 0 1 = 0 := by
-    have := hgram 0 1
-    have hne : (0 : Fin 2) ≠ 1 := by decide
-    simpa [matMulInt, matMulInt.go, transpose, hne] using this
-  cases Int.mul_eq_zero.mp h01 with
-  | inl h0 =>
-      rw [h0] at h00
-      omega
-  | inr h1 =>
-      rw [h1] at h11
-      omega
+/-- Extend a point of `{0,1}^N` by a last coordinate `b`. -/
+def bsnoc {N : Nat} (x : Fin N → Bool) (b : Bool) : Fin (N + 1) → Bool :=
+  fun k => if h : k.val < N then x ⟨k.val, h⟩ else b
 
-/-- Over `ℂ` (`U(2^{1+c})`), `s = 1` clean qubit gives `2r = 2` real coordinates (`2 x m` Jacobian).
-    No `2 x 3` integer Jacobian `J` can satisfy `J^T * J = c • I_3` for `c > 0`. -/
-theorem no_two_by_three_orthogonal_gram_int
-    (J : Mat 2 3 Int) (c : Int) (hc : 0 < c)
-    (hgram : ∀ p q : Fin 3, matMulInt (transpose J) J p q = if p = q then c else 0) :
-    False := by
-  let a0 := J 0 0; let b0 := J 1 0
-  let a1 := J 0 1; let b1 := J 1 1
-  let a2 := J 0 2; let b2 := J 1 2
-  have h00 : 0 + a0 * a0 + b0 * b0 = c := by
-    simpa [matMulInt, matMulInt.go, transpose, a0, b0] using hgram 0 0
-  have h11 : 0 + a1 * a1 + b1 * b1 = c := by
-    simpa [matMulInt, matMulInt.go, transpose, a1, b1] using hgram 1 1
-  have h22 : 0 + a2 * a2 + b2 * b2 = c := by
-    simpa [matMulInt, matMulInt.go, transpose, a2, b2] using hgram 2 2
-  have h01 : 0 + a0 * a1 + b0 * b1 = 0 := by
-    have hne : (0 : Fin 3) ≠ 1 := by decide
-    simpa [matMulInt, matMulInt.go, transpose, hne, a0, b0, a1, b1] using hgram 0 1
-  have h02 : 0 + a0 * a2 + b0 * b2 = 0 := by
-    have hne : (0 : Fin 3) ≠ 2 := by decide
-    simpa [matMulInt, matMulInt.go, transpose, hne, a0, b0, a2, b2] using hgram 0 2
-  have h12 : 0 + a1 * a2 + b1 * b2 = 0 := by
-    have hne : (1 : Fin 3) ≠ 2 := by decide
-    simpa [matMulInt, matMulInt.go, transpose, hne, a1, b1, a2, b2] using hgram 1 2
-  -- Brahmagupta-Fibonacci 2-square determinant identity:
-  -- (a0*b1 - b0*a1)^2 = (a0^2 + b0^2)(a1^2 + b1^2) - (a0*a1 + b0*b1)^2 = c^2 > 0
-  let D : Int := a0 * b1 - b0 * a1
-  have hD_sq : D * D = (a0 * a0 + b0 * b0) * (a1 * a1 + b1 * b1) - (a0 * a1 + b0 * b1) * (a0 * a1 + b0 * b1) := by
-    dsimp [D]
-    -- Pure distributive ring check via Int.sub/add/mul associativity & commutativity:
-    have : (a0 * b1 - b0 * a1) * (a0 * b1 - b0 * a1) + (a0 * a1 + b0 * b1) * (a0 * a1 + b0 * b1)
-         = (a0 * a0 + b0 * b0) * (a1 * a1 + b1 * b1) := by
-      calc (a0 * b1 - b0 * a1) * (a0 * b1 - b0 * a1) + (a0 * a1 + b0 * b1) * (a0 * a1 + b0 * b1)
-          = a0 * b1 * (a0 * b1) - a0 * b1 * (b0 * a1) - b0 * a1 * (a0 * b1) + b0 * a1 * (b0 * a1)
-            + (a0 * a1 * (a0 * a1) + a0 * a1 * (b0 * b1) + b0 * b1 * (a0 * a1) + b0 * b1 * (b0 * b1)) := by
-              simp only [Int.sub_mul, Int.mul_sub, Int.add_mul, Int.mul_add]
-              omega
-        _ = (a0 * a0) * (b1 * b1) + (b0 * b0) * (a1 * a1) + (a0 * a0) * (a1 * a1) + (b0 * b0) * (b1 * b1) := by
-              have e1 : a0 * b1 * (a0 * b1) = (a0 * a0) * (b1 * b1) := by ac_rfl
-              have e2 : b0 * a1 * (b0 * a1) = (b0 * b0) * (a1 * a1) := by ac_rfl
-              have e3 : a0 * a1 * (a0 * a1) = (a0 * a0) * (a1 * a1) := by ac_rfl
-              have e4 : b0 * b1 * (b0 * b1) = (b0 * b0) * (b1 * b1) := by ac_rfl
-              have c1 : a0 * b1 * (b0 * a1) = a0 * a1 * (b0 * b1) := by ac_rfl
-              have c2 : b0 * a1 * (a0 * b1) = b0 * b1 * (a0 * a1) := by ac_rfl
-              rw [e1, e2, e3, e4, c1, c2]
-              omega
-        _ = (a0 * a0 + b0 * b0) * (a1 * a1 + b1 * b1) := by
-              simp only [Int.add_mul, Int.mul_add]
-              omega
-    omega
-  have hc0 : a0 * a0 + b0 * b0 = c := by omega
-  have hc1 : a1 * a1 + b1 * b1 = c := by omega
-  have hz01 : a0 * a1 + b0 * b1 = 0 := by omega
-  have hD_pos : D ≠ 0 := by
-    intro hD0
-    rw [hD0, hc0, hc1, hz01] at hD_sq
-    have hcc : 0 < c * c := Int.mul_pos hc hc
-    omega
-  -- Cramér elimination on column 2: D * a2 = b1*(a0*a2 + b0*b2) - b0*(a1*a2 + b1*b2) = 0
-  have hDa2 : D * a2 = b1 * (a0 * a2 + b0 * b2) - b0 * (a1 * a2 + b1 * b2) := by
-    dsimp [D]
-    simp only [Int.sub_mul, Int.mul_add]
-    have k1 : a0 * b1 * a2 = b1 * (a0 * a2) := by ac_rfl
-    have k2 : b0 * a1 * a2 = b0 * (a1 * a2) := by ac_rfl
-    have k3 : b1 * (b0 * b2) = b0 * (b1 * b2) := by ac_rfl
-    rw [k1, k2, k3]
-    omega
-  have hDb2 : D * b2 = a0 * (a1 * a2 + b1 * b2) - a1 * (a0 * a2 + b0 * b2) := by
-    dsimp [D]
-    simp only [Int.sub_mul, Int.mul_add]
-    have k1 : a0 * b1 * b2 = a0 * (b1 * b2) := by ac_rfl
-    have k2 : b0 * a1 * b2 = a1 * (b0 * b2) := by ac_rfl
-    have k3 : a0 * (a1 * a2) = a1 * (a0 * a2) := by ac_rfl
-    rw [k1, k2, k3]
-    omega
-  have hz02 : a0 * a2 + b0 * b2 = 0 := by omega
-  have hz12 : a1 * a2 + b1 * b2 = 0 := by omega
-  rw [hz02, hz12] at hDa2 hDb2
-  have ha2 : a2 = 0 := by
-    cases Int.mul_eq_zero.mp (by omega : D * a2 = 0) with
-    | inl h => exact False.elim (hD_pos h)
-    | inr h => exact h
-  have hb2 : b2 = 0 := by
-    cases Int.mul_eq_zero.mp (by omega : D * b2 = 0) with
-    | inl h => exact False.elim (hD_pos h)
-    | inr h => exact h
-  rw [ha2, hb2] at h22
+/-- Sum over all `2^N` points of the cube, splitting on the last coordinate. -/
+def cubeSum {R : Type} [Zero R] [Add R] : {N : Nat} → ((Fin N → Bool) → R) → R
+  | 0, f => f (fun k => k.elim0)
+  | _ + 1, f => cubeSum (fun x => f (bsnoc x false)) + cubeSum (fun x => f (bsnoc x true))
+
+/-- `x ⊕ e_i`: flip coordinate `i`. -/
+def flipBit {N : Nat} (x : Fin N → Bool) (i : Fin N) : Fin N → Bool :=
+  fun k => if k = i then !x k else x k
+
+/-- The indicator mask of `{i}` (equivalently the cube point `e_i`). -/
+def singleMask {N : Nat} (i : Fin N) : Fin N → Bool := fun k => decide (k = i)
+
+/-- The indicator mask of `{i, j}`. -/
+def pairMask {N : Nat} (i j : Fin N) : Fin N → Bool := fun k => decide (k = i) || decide (k = j)
+
+theorem bsnoc_castSucc {N : Nat} (x : Fin N → Bool) (b : Bool) (j : Fin N) :
+    bsnoc x b j.castSucc = x j := by
+  simp [bsnoc, Fin.val_castSucc, j.isLt]
+
+theorem bsnoc_last {N : Nat} (x : Fin N → Bool) (b : Bool) : bsnoc x b (Fin.last N) = b := by
+  simp [bsnoc]
+
+theorem flipBit_flipBit {N : Nat} (x : Fin N → Bool) (i : Fin N) :
+    flipBit (flipBit x i) i = x := by
+  funext k
+  by_cases h : k = i <;> simp [flipBit, h]
+
+theorem flipBit_bsnoc_last {N : Nat} (y : Fin N → Bool) (b : Bool) :
+    flipBit (bsnoc y b) (Fin.last N) = bsnoc y (!b) := by
+  funext k
+  refine Fin.lastCases ?_ (fun j => ?_) k
+  · simp [flipBit, bsnoc_last]
+  · simp [flipBit, bsnoc_castSucc, Fin.castSucc_ne_last j]
+
+theorem flipBit_bsnoc_castSucc {N : Nat} (y : Fin N → Bool) (b : Bool) (j : Fin N) :
+    flipBit (bsnoc y b) j.castSucc = bsnoc (flipBit y j) b := by
+  funext k
+  refine Fin.lastCases ?_ (fun l => ?_) k
+  · simp [flipBit, bsnoc_last, (Fin.castSucc_ne_last j).symm]
+  · by_cases h : l = j
+    · subst h; simp [flipBit, bsnoc_castSucc]
+    · simp [flipBit, bsnoc_castSucc, h, Fin.castSucc_inj]
+
+section CubeSum
+
+variable {R : Type} [CommRingOps R]
+
+theorem cubeSum_add {N : Nat} (f g : (Fin N → Bool) → R) :
+    cubeSum (fun x => f x + g x) = cubeSum f + cubeSum g := by
+  induction N with
+  | zero => rfl
+  | succ N ih =>
+      simp only [cubeSum]
+      rw [ih, ih, add_add_add_comm]
+
+theorem cubeSum_neg {N : Nat} (f : (Fin N → Bool) → R) :
+    cubeSum (fun x => -f x) = -cubeSum f := by
+  induction N with
+  | zero => rfl
+  | succ N ih =>
+      simp only [cubeSum]
+      rw [ih, ih, neg_add_distrib]
+
+theorem cubeSum_sub {N : Nat} (f g : (Fin N → Bool) → R) :
+    cubeSum (fun x => f x - g x) = cubeSum f - cubeSum g := by
+  have h : (fun x => f x - g x) = (fun x => f x + -g x) := funext fun x => sub_eq_add_neg _ _
+  rw [h, cubeSum_add, cubeSum_neg, sub_eq_add_neg]
+
+theorem cubeSum_mul_left {N : Nat} (c : R) (f : (Fin N → Bool) → R) :
+    cubeSum (fun x => c * f x) = c * cubeSum f := by
+  induction N with
+  | zero => rfl
+  | succ N ih =>
+      simp only [cubeSum]
+      rw [ih, ih, left_distrib]
+
+/-- The cube sum is invariant under the involution `x ↦ x ⊕ e_i`. -/
+theorem cubeSum_flip {N : Nat} (g : (Fin N → Bool) → R) (i : Fin N) :
+    cubeSum (fun x => g (flipBit x i)) = cubeSum g := by
+  induction N with
+  | zero => exact i.elim0
+  | succ N ih =>
+      simp only [cubeSum]
+      refine Fin.lastCases ?_ (fun j => ?_) i
+      · simp only [flipBit_bsnoc_last, Bool.not_false, Bool.not_true]
+        exact add_comm _ _
+      · simp only [flipBit_bsnoc_castSucc]
+        rw [ih (fun y => g (bsnoc y false)) j, ih (fun y => g (bsnoc y true)) j]
+
+end CubeSum
+
+/-! ### Walsh characters -/
+
+/-- `|S ∧ x|`: the number of coordinates set in both `S` and `x`. -/
+def andCount {N : Nat} (S x : Fin N → Bool) : Nat :=
+  finSum (fun k => if S k && x k then 1 else 0)
+
+/-- Walsh character `χ_S(x) = (-1)^{|S ∧ x|}`. -/
+def walshChar {N : Nat} (S x : Fin N → Bool) : Int := (-1) ^ andCount S x
+
+/-- `(-1)^b` for a bit `b`. -/
+def bsign (b : Bool) : Int := if b then -1 else 1
+
+/-- Unnormalized Walsh-Fourier coefficient `Σ_x χ_S(x) f(x)` (equal to `2^N f̂(S)`). -/
+def walshCoeff {N : Nat} (f : BoolCubeFn N) (S : Fin N → Bool) : Int :=
+  cubeSum (fun x => walshChar S x * f x)
+
+/-- Edge difference `f(x ⊕ e_i) - f(x)`. -/
+def discDeriv {N : Nat} (f : BoolCubeFn N) (i : Fin N) : BoolCubeFn N :=
+  fun x => f (flipBit x i) - f x
+
+/-- Sign-twisted edge difference `(-1)^{x_i} (f(x ⊕ e_i) - f(x))`, which equals `-2 ∂_i f(x)` for
+    the Boolean derivative `∂_i f(x) = (f(x^{i←0}) - f(x^{i←1})) / 2`. -/
+def twistDeriv {N : Nat} (f : BoolCubeFn N) (i : Fin N) : BoolCubeFn N :=
+  fun x => bsign (x i) * discDeriv f i x
+
+/-- Pull out the `i`-th term of a natural-number `finSum`. -/
+theorem finSum_nat_extract {n : Nat} (g : Fin n → Nat) (i : Fin n) :
+    finSum g = g i + finSum (fun k => if k = i then 0 else g k) := by
+  rw [← finSum_nat_single i (g i), ← finSum_nat_add]
+  apply finSum_nat_congr
+  intro k
+  by_cases h : k = i
+  · subst h; simp
+  · simp [h]
+
+theorem andCount_flip {N : Nat} (S x : Fin N → Bool) (i : Fin N) :
+    andCount S (flipBit x i) + (if S i && x i then 1 else 0) =
+      andCount S x + (if S i && !x i then 1 else 0) := by
+  unfold andCount
+  rw [finSum_nat_extract _ i, finSum_nat_extract (fun k => if S k && x k then 1 else 0) i]
+  have hrest : finSum (fun k => if k = i then 0 else if (S k && flipBit x i k) then 1 else 0) =
+      finSum (fun k => if k = i then 0 else if (S k && x k) then 1 else 0) :=
+    finSum_nat_congr (fun k => by by_cases h : k = i <;> simp [h, flipBit])
+  rw [hrest]
+  simp only [flipBit, ↓reduceIte]
   omega
 
-/-- Immediate Corollary (2-Branch Non-Clifford Quantum OR No-Compression at `s = 1` Clean Qubit):
-    On `SU(2)^2`, the 2-branch Quantum OR Hessian at `(I, I)` is proportional to `I_4` (`m = 4`).
-    No `2 x 4` Jacobian (corresponding to `s = 1` clean qubit + ANY `c >= 0` catalytic qubits)
-    can realize `J^T * J = c • I_4` (`c > 0`). -/
-theorem no_s1_catalytic_quantum_or_hessian_int
-    (J : Mat 2 4 Int) (c : Int) (hc : 0 < c)
-    (hgram : ∀ p q : Fin 4, matMulInt (transpose J) J p q = if p = q then c else 0) :
-    False := by
-  let J3 : Mat 2 3 Int := fun i p => J i ⟨p.val, by omega⟩
-  apply no_two_by_three_orthogonal_gram_int J3 c hc
-  intro p q
-  let p4 : Fin 4 := ⟨p.val, by omega⟩
-  let q4 : Fin 4 := ⟨q.val, by omega⟩
-  have h := hgram p4 q4
-  have hpq : (p4 = q4) ↔ (p = q) := by
-    constructor
-    · intro heq; exact Fin.ext (by simpa [p4, q4] using congrArg (fun x : Fin 4 => x.val) heq)
-    · intro heq; subst heq; rfl
-  simpa [J3, p4, q4, matMulInt, matMulInt.go, transpose, hpq] using h
+theorem neg_one_pow_add_two_mul (a d : Nat) : (-1 : Int) ^ (a + 2 * d) = (-1) ^ a := by
+  rw [Int.pow_add, Int.pow_mul, show (-1 : Int) ^ 2 = 1 from rfl, Int.one_pow, Int.mul_one]
 
-/-! ### Part 2: Bounded-Error `BQCSPACE[s, c]` Space-Time Trade-Offs (via Shao, arXiv:2611.26231) -/
+theorem walshChar_flip {N : Nat} (S x : Fin N → Bool) (i : Fin N) :
+    walshChar S (flipBit x i) = bsign (S i) * walshChar S x := by
+  have h := andCount_flip S x i
+  unfold walshChar bsign
+  cases hS : S i <;> cases hx : x i <;> simp only [hS, hx] at h ⊢ <;> simp at h
+  · rw [h]; simp
+  · rw [h]; simp
+  · rw [h, Int.pow_succ]; simp [Int.mul_comm]
+  · rw [← h, Int.pow_succ]; simp [Int.mul_comm]
 
-/-- Sum of a constant `v` across `Fin n` equals `n * v`. -/
-theorem finSum_nat_const (n v : Nat) : finSum (fun _ : Fin n => v) = n * v := by
+/-- `|S ∧ x| + |T ∧ x| = |(S ⊕ T) ∧ x| + 2 |S ∧ T ∧ x|`. -/
+theorem andCount_add {N : Nat} (S T x : Fin N → Bool) :
+    andCount S x + andCount T x =
+      andCount (fun k => xor (S k) (T k)) x + 2 * andCount (fun k => S k && T k) x := by
+  unfold andCount
+  rw [← finSum_nat_add, ← finSum_nat_mul_left, ← finSum_nat_add]
+  apply finSum_nat_congr
+  intro k
+  have key : ∀ a b c : Bool, ((if a && c then 1 else 0) + (if b && c then 1 else 0) : Nat) =
+      (if xor a b && c then 1 else 0) + 2 * (if a && b && c then 1 else 0) := by decide
+  exact key (S k) (T k) (x k)
+
+/-- Characters multiply by symmetric difference of masks. -/
+theorem walshChar_mul {N : Nat} (S T x : Fin N → Bool) :
+    walshChar S x * walshChar T x = walshChar (fun k => xor (S k) (T k)) x := by
+  unfold walshChar
+  rw [← Int.pow_add, andCount_add, neg_one_pow_add_two_mul]
+
+theorem walshChar_singleMask {N : Nat} (i : Fin N) (x : Fin N → Bool) :
+    walshChar (singleMask i) x = bsign (x i) := by
+  have hc : andCount (singleMask i) x = if x i then 1 else 0 := by
+    unfold andCount
+    rw [← finSum_nat_single i (if x i then 1 else 0)]
+    apply finSum_nat_congr
+    intro k
+    by_cases h : k = i
+    · subst h; simp [singleMask]
+    · simp [singleMask, h]
+  unfold walshChar bsign
+  rw [hc]
+  cases x i <;> rfl
+
+theorem xor_singleMask {N : Nat} {i j : Fin N} (hij : i ≠ j) :
+    (fun k => xor (singleMask j k) (singleMask i k)) = pairMask i j := by
+  funext k
+  by_cases hi : k = i
+  · subst hi; simp [singleMask, pairMask, hij]
+  · by_cases hj : k = j
+    · subst hj; simp [singleMask, pairMask, hi]
+    · simp [singleMask, pairMask, hi, hj]
+
+theorem pairMask_comm {N : Nat} (i j : Fin N) : pairMask i j = pairMask j i := by
+  funext k
+  simp [pairMask, Bool.or_comm]
+
+/-! ### Exact derivative identities -/
+
+/-- The plain edge difference multiplies `walshCoeff f S` by `(-1)^{S_i} - 1`. -/
+theorem walshCoeff_discDeriv {N : Nat} (f : BoolCubeFn N) (i : Fin N) (S : Fin N → Bool) :
+    walshCoeff (discDeriv f i) S = (bsign (S i) - 1) * walshCoeff f S := by
+  unfold walshCoeff discDeriv
+  have hshift : cubeSum (fun x => walshChar S x * f (flipBit x i)) =
+      bsign (S i) * cubeSum (fun x => walshChar S x * f x) := by
+    have h := cubeSum_flip (fun y => walshChar S (flipBit y i) * f y) i
+    simp only [flipBit_flipBit] at h
+    rw [h, ← cubeSum_mul_left]
+    congr 1
+    funext y
+    rw [walshChar_flip, CommRingOps.mul_assoc]
+  have hsplit : (fun x => walshChar S x * (f (flipBit x i) - f x)) =
+      (fun x => walshChar S x * f (flipBit x i) - walshChar S x * f x) :=
+    funext fun x => CommRingOps.mul_sub _ _ _
+  rw [hsplit, cubeSum_sub, hshift, CommRingOps.sub_mul, CommRingOps.one_mul]
+
+/-- On a mask containing `i`, the edge difference contributes `-2 * walshCoeff f S`. -/
+theorem walshCoeff_discDeriv_of_mem {N : Nat} (f : BoolCubeFn N) {i : Fin N}
+    {S : Fin N → Bool} (hS : S i = true) :
+    walshCoeff (discDeriv f i) S = -2 * walshCoeff f S := by
+  rw [walshCoeff_discDeriv, hS]; rfl
+
+/-- On a mask missing `i`, the edge difference has zero Walsh coefficient; in particular
+    `walshCoeff (discDeriv f i) (singleMask j) = 0` for `j ≠ i`. -/
+theorem walshCoeff_discDeriv_of_not_mem {N : Nat} (f : BoolCubeFn N) {i : Fin N}
+    {S : Fin N → Bool} (hS : S i = false) :
+    walshCoeff (discDeriv f i) S = 0 := by
+  rw [walshCoeff_discDeriv, hS]; exact CommRingOps.zero_mul _
+
+/-- Level-2 to level-1: the twisted derivative in direction `i` carries the pair coefficient
+    `{i, j}` onto the singleton `{j}`, with factor `-2`. -/
+theorem walsh_level2_derivative_identity {N : Nat} (f : BoolCubeFn N) {i j : Fin N}
+    (hij : i ≠ j) :
+    walshCoeff (twistDeriv f i) (singleMask j) = -2 * walshCoeff f (pairMask i j) := by
+  have h : walshCoeff (twistDeriv f i) (singleMask j) = walshCoeff (discDeriv f i) (pairMask i j) := by
+    unfold walshCoeff twistDeriv
+    congr 1
+    funext x
+    rw [← walshChar_singleMask i x, ← CommRingOps.mul_assoc, walshChar_mul, xor_singleMask hij]
+  rw [h, walshCoeff_discDeriv_of_mem]
+  simp [pairMask]
+
+/-! ### Double counting and the level-2 bound -/
+
+/-- Off-diagonal double sum of a symmetric array is twice its strict upper triangle. -/
+theorem finSum_nat_offDiag_symm {n : Nat} (a : Fin n → Fin n → Nat)
+    (hsym : ∀ i j, a i j = a j i) :
+    finSum (fun i => finSum (fun j => if j = i then 0 else a i j)) =
+      2 * finSum (fun i => finSum (fun j => if i < j then a i j else 0)) := by
+  have hpt : ∀ i j : Fin n, (if j = i then 0 else a i j) =
+      (if i < j then a i j else 0) + (if j < i then a j i else 0) := by
+    intro i j
+    rw [hsym i j]
+    by_cases h1 : j = i
+    · subst h1; simp [Fin.lt_irrefl]
+    · by_cases h2 : i < j
+      · have : ¬ j < i := fun h => Fin.lt_asymm h h2
+        simp [h1, h2, this, hsym]
+      · have : j < i := by
+          have := Fin.val_ne_of_ne h1
+          simp only [Fin.lt_def] at h2 ⊢; omega
+        simp [h1, h2, this, hsym]
+  rw [finSum_nat_congr (fun i => finSum_nat_congr (hpt i))]
+  rw [finSum_nat_congr (fun i => finSum_nat_add _ _), finSum_nat_add]
+  rw [finSum_nat_comm (fun i j => if j < i then a j i else 0)]
+  omega
+
+/-- Exact double count: each unordered pair `{i, j}` appears twice among ordered pairs, and
+    each appearance carries the factor `|-2| = 2` from `walsh_level2_derivative_identity`. -/
+theorem walsh_level2_derivative_double_count {N : Nat} (f : BoolCubeFn N) :
+    finSum (fun i : Fin N => finSum (fun j : Fin N =>
+        if j = i then 0 else (walshCoeff (twistDeriv f i) (singleMask j)).natAbs)) =
+      4 * finSum (fun i : Fin N => finSum (fun j : Fin N =>
+        if i < j then (walshCoeff f (pairMask i j)).natAbs else 0)) := by
+  have hpt : ∀ i j : Fin N,
+      (if j = i then 0 else (walshCoeff (twistDeriv f i) (singleMask j)).natAbs) =
+        (if j = i then 0 else 2 * (walshCoeff f (pairMask i j)).natAbs) := by
+    intro i j
+    by_cases h : j = i
+    · simp [h]
+    · simp only [h, ↓reduceIte]
+      rw [walsh_level2_derivative_identity f (Ne.symm h), Int.natAbs_mul]
+      rfl
+  rw [finSum_nat_congr (fun i => finSum_nat_congr (hpt i))]
+  rw [finSum_nat_offDiag_symm (fun i j => 2 * (walshCoeff f (pairMask i j)).natAbs)
+    (fun i j => by rw [pairMask_comm])]
+  have hin : ∀ i : Fin N, finSum (fun j : Fin N =>
+      if i < j then 2 * (walshCoeff f (pairMask i j)).natAbs else 0) =
+        2 * finSum (fun j : Fin N => if i < j then (walshCoeff f (pairMask i j)).natAbs else 0) := by
+    intro i
+    rw [← finSum_nat_mul_left]
+    apply finSum_nat_congr
+    intro j
+    by_cases h : i < j <;> simp [h]
+  rw [finSum_nat_congr hin, finSum_nat_mul_left]
+  omega
+
+/-- Level-2 step of Shao's Proposition 5.3. The hypothesis `hB` is a level-1 bound on each
+    twisted derivative, `Σ_{j ≠ i} |walshCoeff (twistDeriv f i) {j}| ≤ B i`; in the quantum
+    application it is supplied by Bernstein's inequality (degree of `∂_i p`) composed with the
+    tracial Hölder sup-norm bound on `∂_i p`. The conclusion is the level-2 Walsh weight bound
+    `4 · Σ_{i<j} |walshCoeff f {i, j}| ≤ Σ_i B i`, proved from the exact identities above. -/
+theorem shao_prop53_level2_bound {N : Nat} (f : BoolCubeFn N) (B : Fin N → Nat)
+    (hB : ∀ i : Fin N, finSum (fun j : Fin N =>
+        if j = i then 0 else (walshCoeff (twistDeriv f i) (singleMask j)).natAbs) ≤ B i) :
+    4 * finSum (fun i : Fin N => finSum (fun j : Fin N =>
+        if i < j then (walshCoeff f (pairMask i j)).natAbs else 0)) ≤ finSum B := by
+  rw [← walsh_level2_derivative_double_count]
+  exact finSum_nat_le hB
+
+/-! ### The `OR_N` trade-off -/
+
+theorem flipBit_zero {N : Nat} (i : Fin N) : flipBit (fun _ => false) i = singleMask i := by
+  funext k
+  by_cases h : k = i <;> simp [flipBit, singleMask, h]
+
+/-- Bounded-error `OR_N` space-time trade-off, `N ≤ 12 · T · 2^s`.
+    `f = D · p` is the scaled acceptance polynomial on the cube: `p(0) ≤ 1/3` (`h0`) and
+    `p(e_i) ≥ 2/3` (`h1`). The edge bound `hedge`, `|p(x ⊕ e_i) - p(x)| ≤ 4 T 2^s / N`, is what the
+    `s`-clean-qubit tracial Hölder estimate `|∂_i p| ≤ 2 T 2^s / N` supplies (an edge has length 2
+    in `±1` coordinates). This theorem is the combinatorial step from that estimate to `OR_N`. -/
+theorem boolean_or_sensitivity_tradeoff {N T s : Nat} {D : Int} (f : BoolCubeFn N)
+    (hN : 0 < N) (hD : 0 < D)
+    (h0 : 3 * f (fun _ => false) ≤ D)
+    (h1 : ∀ i : Fin N, 2 * D ≤ 3 * f (singleMask i))
+    (hedge : ∀ (x : Fin N → Bool) (i : Fin N),
+      (N : Int) * ((f (flipBit x i) - f x).natAbs : Int) ≤ 4 * T * 2 ^ s * D) :
+    N ≤ 12 * T * 2 ^ s := by
+  let i0 : Fin N := ⟨0, hN⟩
+  have he := hedge (fun _ => false) i0
+  rw [flipBit_zero] at he
+  have hgap : D ≤ 3 * ((f (singleMask i0) - f (fun _ => false)).natAbs : Int) := by
+    have := Int.le_natAbs (a := f (singleMask i0) - f (fun _ => false))
+    have := h1 i0
+    omega
+  have hNn : (0 : Int) ≤ N := Int.natCast_nonneg N
+  have hmul : (N : Int) * D ≤ ((12 * T * 2 ^ s : Nat) : Int) * D := by
+    calc (N : Int) * D
+        ≤ (N : Int) * (3 * ((f (singleMask i0) - f (fun _ => false)).natAbs : Int)) :=
+          Int.mul_le_mul_of_nonneg_left hgap hNn
+      _ = 3 * ((N : Int) * ((f (singleMask i0) - f (fun _ => false)).natAbs : Int)) := by
+          poly_ring_r
+      _ ≤ 3 * (4 * T * 2 ^ s * D) := Int.mul_le_mul_of_nonneg_left he (by decide)
+      _ = ((12 * T * 2 ^ s : Nat) : Int) * D := by push_cast; poly_ring_r
+  exact Int.ofNat_le.mp (Int.le_of_mul_le_mul_right hmul hD)
+
+/-! ### Catalytic oracle projectors -/
+
+/-- Diagonal coordinate projector `P_i = |i⟩⟨i|_m ⊗ I_{2^(n-m)}` on `2^n` dimensions: basis
+    state `k` is kept exactly when its top `m` bits equal `i`. -/
+def coordProj (n m : Nat) (i : Fin (2 ^ m)) : Mat (2 ^ n) (2 ^ n) Int :=
+  fun k l => if k = l ∧ k.val / 2 ^ (n - m) = i.val then 1 else 0
+
+/-- Number of `k < n` in the window `[lo, hi)`. -/
+theorem finSum_window (n lo hi : Nat) (hlh : lo ≤ hi) :
+    finSum (fun k : Fin n => if lo ≤ k.val ∧ k.val < hi then (1 : Int) else 0) =
+      (min hi n : Nat) - (min lo n : Nat) := by
   induction n with
   | zero => simp [finSum]
-  | succ k ih =>
-      simp only [finSum, ih]
-      rw [Nat.succ_mul]
+  | succ n ih =>
+      simp only [finSum, Fin.val_castSucc, Fin.val_last]
+      rw [ih]
+      by_cases h1 : lo ≤ n
+      · by_cases h2 : n < hi
+        · simp only [h1, h2, and_self, ↓reduceIte]; omega
+        · simp only [h2, and_false, ↓reduceIte]; omega
+      · simp only [h1, false_and, ↓reduceIte]; omega
 
-/-- Bounded-error `OR_N` space-time lower bound for `s` clean qubits + arbitrary `c` catalytic qubits:
-    If every coordinate `i : Fin N` (`N > 0`) satisfies the `+-1/3` OR sensitivity `N <= D_i`
-    and the `s`-clean-qubit tracial Hölder bound `D_i <= 3 * T * 2^s` (where `D_i = 3 * N * |∂_i p|`),
-    then `N <= 3 * T * 2^s`. -/
-theorem bqcspace_or_tradeoff_nat
-    {N T s : Nat} (hN : 0 < N) (D : Fin N → Nat)
-    (hor_gap : ∀ i : Fin N, N ≤ D i)
-    (hholder : ∀ i : Fin N, D i ≤ 3 * T * (2 ^ s)) :
-    N ≤ 3 * T * (2 ^ s) := by
-  let i0 : Fin N := ⟨0, hN⟩
-  exact Nat.le_trans (hor_gap i0) (hholder i0)
+theorem coordProj_trace {n m : Nat} (hm : m ≤ n) (i : Fin (2 ^ m)) :
+    matTrace (coordProj n m i) = 2 ^ (n - m) := by
+  have hb : 0 < 2 ^ (n - m) := Nat.two_pow_pos _
+  have hdim : 2 ^ n = 2 ^ m * 2 ^ (n - m) := by
+    rw [← Nat.pow_add, Nat.add_sub_cancel' hm]
+  unfold matTrace coordProj
+  have hcongr : ∀ k : Fin (2 ^ n),
+      (if k = k ∧ k.val / 2 ^ (n - m) = i.val then (1 : Int) else 0) =
+        (if i.val * 2 ^ (n - m) ≤ k.val ∧ k.val < i.val * 2 ^ (n - m) + 2 ^ (n - m)
+          then 1 else 0) := by
+    intro k
+    have hiff : k.val / 2 ^ (n - m) = i.val ↔
+        i.val * 2 ^ (n - m) ≤ k.val ∧ k.val < i.val * 2 ^ (n - m) + 2 ^ (n - m) := by
+      constructor
+      · intro h
+        refine ⟨(Nat.le_div_iff_mul_le hb).mp (Nat.le_of_eq h.symm), ?_⟩
+        have := (Nat.div_lt_iff_lt_mul hb).mp (show k.val / 2 ^ (n - m) < i.val + 1 by omega)
+        rwa [Nat.succ_mul] at this
+      · intro ⟨h1, h2⟩
+        have hlo := (Nat.le_div_iff_mul_le hb).mpr h1
+        have hhi := (Nat.div_lt_iff_lt_mul hb).mpr
+          (show k.val < (i.val + 1) * 2 ^ (n - m) by rw [Nat.succ_mul]; exact h2)
+        omega
+    simp only [true_and, hiff]
+  rw [finSum_congr hcongr, finSum_window _ _ _ (Nat.le_add_right _ _)]
+  have hi : i.val * 2 ^ (n - m) + 2 ^ (n - m) ≤ 2 ^ n := by
+    rw [hdim, ← Nat.succ_mul]
+    exact Nat.mul_le_mul_right _ i.isLt
+  rw [Nat.min_eq_left hi, Nat.min_eq_left (Nat.le_trans (Nat.le_add_right _ _) hi),
+    Int.natCast_add, Int.add_comm, Int.add_sub_cancel, Int.natCast_pow]
+  rfl
 
-/-- Level-2 Fourier growth bound for `s` clean qubits + arbitrary `c` catalytic qubits:
-    Given `2N` variables (`N > 0`), scaled level-2 weight `L12`, scaled derivative level-1 weights `L11`,
-    and scaled derivative sup-norms `M` (scaled by `4N`):
-      - Double counting: `2 * (4 * N * L12) = finSum L11`,
-      - Bernstein's inequality (degree `d <= 2T`): `L11 i <= d * M i`,
-      - `s`-clean-qubit tracial Hölder bound: `M i <= d * 2^s` and `d <= 2 * T`?
-        Note: for `T`-query algorithms on `2N` variables, `deg(p) <= 2T` and `4N * ||∂_i p||_∞ <= 2T * 2^s`,
-        so with `d = 2T`: `(d - 1) * (4N * ||∂_i p||_∞) <= (2T) * (2T * 2^s) = 4 * T^2 * 2^s`,
-        giving `8 * N * L12 <= 2 * N * (4 * T^2 * 2^s) = 8 * N * (T^2 * 2^s)`, hence `L12 <= T^2 * 2^s`! -/
-theorem bqcspace_level2_fourier_bound_nat
-    {N T s L12 : Nat} (hN : 0 < N)
-    (L11 M : Fin (2 * N) → Nat)
-    (hcount : 8 * N * L12 = finSum L11)
-    (hbernstein : ∀ i : Fin (2 * N), L11 i ≤ (2 * T) * M i)
-    (hholder : ∀ i : Fin (2 * N), M i ≤ 2 * T * (2 ^ s)) :
-    L12 ≤ T * T * (2 ^ s) := by
-  have hpointwise : ∀ i : Fin (2 * N), L11 i ≤ 4 * (T * T * (2 ^ s)) := by
-    intro i
-    calc L11 i ≤ (2 * T) * M i := hbernstein i
-      _ ≤ (2 * T) * (2 * T * (2 ^ s)) := Nat.mul_le_mul_left (2 * T) (hholder i)
-      _ = 4 * (T * T * (2 ^ s)) := by
-          have : (2 * T) * (2 * T * (2 ^ s)) = (2 * 2) * (T * T * (2 ^ s)) := by ac_rfl
-          simpa using this
-  have hsum : finSum L11 ≤ (2 * N) * (4 * (T * T * (2 ^ s))) := by
-    calc finSum L11 ≤ finSum (fun _ : Fin (2 * N) => 4 * (T * T * (2 ^ s))) := finSum_nat_le hpointwise
-      _ = (2 * N) * (4 * (T * T * (2 ^ s))) := finSum_nat_const (2 * N) _
-  rw [← hcount] at hsum
-  have hrhs : (2 * N) * (4 * (T * T * (2 ^ s))) = (8 * N) * (T * T * (2 ^ s)) := by
-    have : (2 * N) * (4 * (T * T * (2 ^ s))) = ((2 * 4) * N) * (T * T * (2 ^ s)) := by ac_rfl
-    simpa using this
-  rw [hrhs] at hsum
-  have h8N : 0 < 8 * N := by omega
-  exact Nat.le_of_mul_le_mul_left hsum h8N
+/-- Each `P_i` is idempotent. -/
+theorem coordProj_idem {n m : Nat} (i : Fin (2 ^ m)) :
+    matMul (coordProj n m i) (coordProj n m i) = coordProj n m i := by
+  funext k l
+  unfold matMul
+  rw [finSum_eq_single k (fun j hj => by simp [coordProj, Ne.symm hj])]
+  by_cases h : k = l ∧ k.val / 2 ^ (n - m) = i.val
+  · obtain ⟨rfl, h2⟩ := h; simp [coordProj, h2]
+  · simp only [coordProj, true_and]
+    by_cases h2 : k.val / 2 ^ (n - m) = i.val
+    · have : k ≠ l := fun e => h ⟨e, h2⟩
+      simp [h2, this]
+    · simp [h2]
 
-/-- Full Bounded-Error 2-Forrelation Catalytic Space-Time Trade-Off (`BQCSPACE[s, c]`):
-    Combining `bqcspace_level2_fourier_bound_nat` with the Girish-Raz-Zhan Forrelation
-    distinguishing bound `sqrtN <= C * L12` forces `sqrtN <= C * (T * T * 2^s)`. -/
-theorem bqcspace_forrelation_tradeoff_nat
-    {N sqrtN C T s L12 : Nat} (hN : 0 < N)
-    (L11 M : Fin (2 * N) → Nat)
-    (hcount : 8 * N * L12 = finSum L11)
-    (hbernstein : ∀ i : Fin (2 * N), L11 i ≤ (2 * T) * M i)
-    (hholder : ∀ i : Fin (2 * N), M i ≤ 2 * T * (2 ^ s))
-    (hgrz : sqrtN ≤ C * L12) :
-    sqrtN ≤ C * (T * T * (2 ^ s)) := by
-  have hl12 := bqcspace_level2_fourier_bound_nat hN L11 M hcount hbernstein hholder
-  exact Nat.le_trans hgrz (Nat.mul_le_mul_left C hl12)
+/-- The `P_i` resolve the identity: `Σ_i P_i = I`. -/
+theorem coordProj_sum {n m : Nat} (hm : m ≤ n) (k l : Fin (2 ^ n)) :
+    finSum (fun i : Fin (2 ^ m) => coordProj n m i k l) = matId (2 ^ n) k l := by
+  have hb : 0 < 2 ^ (n - m) := Nat.two_pow_pos _
+  have hdim : 2 ^ n = 2 ^ m * 2 ^ (n - m) := by
+    rw [← Nat.pow_add, Nat.add_sub_cancel' hm]
+  have hlt : k.val / 2 ^ (n - m) < 2 ^ m := by
+    rw [Nat.div_lt_iff_lt_mul hb, ← hdim]; exact k.isLt
+  by_cases h : k = l
+  · subst h
+    rw [finSum_eq_single ⟨k.val / 2 ^ (n - m), hlt⟩ (fun j hj => by
+      simp only [coordProj, true_and]
+      have : k.val / 2 ^ (n - m) ≠ j.val := fun e => hj (Fin.ext e.symm)
+      simp [this])]
+    simp [coordProj, matId]
+  · simp [coordProj, matId, h, finSum_zero]
+/-- The catalyst dimension cancels: `2^m · Tr(P_i) = 2^s · 2^c` for every address `i` of
+    `m ≤ s + c` bits, so `Tr(P_i ρ₀)`-type terms with `‖ρ₀‖_op = 2^{-c}` carry no `2^c` factor. -/
+theorem catalytic_oracle_trace_cancel {s c m : Nat} (hm : m ≤ s + c) (i : Fin (2 ^ m)) :
+    2 ^ m * matTrace (coordProj (s + c) m i) = 2 ^ s * 2 ^ c := by
+  rw [coordProj_trace hm, ← Int.pow_add, ← Int.pow_add, Nat.add_sub_cancel' hm]
 
 end PvPCore

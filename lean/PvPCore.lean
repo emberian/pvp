@@ -1,3 +1,5 @@
+import PvPCore.Algebra
+import PvPCore.Tactics
 import PvPCore.Dyadic
 import PvPCore.GoldenTL
 import PvPCore.FinGoI
@@ -5,6 +7,7 @@ import PvPCore.Catalytic
 import PvPCore.SensitivityBounds
 import PvPCore.CatalyticMonogamy
 import PvPCore.KrylovSquier
+import PvPCore.ZPhi
 import PvPCore.GaloisJW4
 import PvPCore.Crystallographic
 import PvPCore.AxiomAudit

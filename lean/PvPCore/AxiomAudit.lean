@@ -5,7 +5,10 @@
   (or zero axioms for fully constructive proofs) with zero `sorryAx` and zero custom axioms.
 -/
 
+import PvPCore.Algebra
+import PvPCore.Tactics
 import PvPCore.Dyadic
+import PvPCore.ZPhi
 import PvPCore.GoldenTL
 import PvPCore.FinGoI
 import PvPCore.Catalytic
@@ -77,23 +80,16 @@ import PvPCore.Crystallographic
 -- Pillar 5: Clean-Space Hessian Monogamy & Bounded-Error BQCSPACE Sensitivity Trade-Offs
 #print axioms PvPCore.no_one_by_two_orthogonal_gram_int
 #print axioms PvPCore.no_two_by_three_orthogonal_gram_int
-#print axioms PvPCore.no_s1_catalytic_quantum_or_hessian_int
-#print axioms PvPCore.bqcspace_or_tradeoff_nat
-#print axioms PvPCore.bqcspace_level2_fourier_bound_nat
-#print axioms PvPCore.bqcspace_forrelation_tradeoff_nat
+#print axioms PvPCore.no_two_by_four_orthogonal_gram_int
 
 -- Pillar 6: Arbitrary-Rank Hessian Monogamy, BCKLS Disjoint Trajectories, & Specht Decoupling
 #print axioms PvPCore.exists_nonzero_kernel_int
 #print axioms PvPCore.quadForm_gram_eq_sum_sq
-#print axioms PvPCore.no_r_by_r_succ_pos_diag_gram_int
 #print axioms PvPCore.no_r_by_m_pos_diag_gram_int
-#print axioms PvPCore.no_r_by_m_scalar_gram_int
-#print axioms PvPCore.no_r_by_r_succ_scalar_gram_int
-#print axioms PvPCore.no_quantum_or_tree_jacobian_lt
-#print axioms PvPCore.quantum_or_tree_clean_space_bound
-#print axioms PvPCore.quantum_or_tree_jacobian_tight
-#print axioms PvPCore.real_quantum_or_tree_clean_space_bound
-#print axioms PvPCore.quantum_or_general_clean_space_bound
+#print axioms PvPCore.gram_rank_bound
+#print axioms PvPCore.gram_rank_bound_tight
+#print axioms PvPCore.gram_rank_bound_real_amplitudes
+#print axioms PvPCore.gram_rank_bound_product
 #print axioms PvPCore.bckls_trajectory_injective
 #print axioms PvPCore.bckls_trajectories_disjoint
 #print axioms PvPCore.bckls_trajectory_nodup
@@ -121,9 +117,9 @@ import PvPCore.Crystallographic
 
 -- Pillar 7: HHL Clock Krylov Collapse, Hankel Blindness, & Squier H^2 Cohomology
 #print axioms PvPCore.clockMat_lightcone_propagation
-#print axioms PvPCore.hhl_hankel_blind_le_two_T
-#print axioms PvPCore.hhl_hankel_odd_zero_le_two_T
-#print axioms PvPCore.hhl_hankel_first_split_two_T_succ
+#print axioms PvPCore.clockMat_return_blind_le_two_T
+#print axioms PvPCore.clockMat_return_odd_zero
+#print axioms PvPCore.clockMat_return_first_split
 #print axioms PvPCore.scaled_projector_e0_norm_sq
 #print axioms PvPCore.two_projector_krylov_invariant
 #print axioms PvPCore.fk_clock_krylov_invariant
@@ -188,9 +184,62 @@ import PvPCore.Crystallographic
 #print axioms PvPCore.P7_no_rat_root
 #print axioms PvPCore.P8_no_rat_root
 #print axioms PvPCore.crystallographic_classification_r3_to_r8
-#print axioms PvPCore.ZFib.toZeta10_qdim
-#print axioms PvPCore.ZFib.golden_galois_signature_flip
+#print axioms PvPCore.ZPhi.toZeta10_qdim
+#print axioms PvPCore.ZPhi.golden_galois_signature_flip
 #print axioms PvPCore.dyadic_r8_roots_and_flip
 #print axioms PvPCore.su11_signature_flip_r5
 #print axioms PvPCore.su_indefinite_r7
 #print axioms PvPCore.su11_signature_flip_r8
+
+-- Consolidation: shared algebra, reflective normalizer, canonical forms
+#print axioms PvPCore.matMul_assoc
+#print axioms PvPCore.transpose_matPow
+#print axioms PvPCore.Poly.PExpr.eq_of_check
+#print axioms PvPCore.DyadicQ.instCommRingOps
+#print axioms PvPCore.Dyadic.equiv_trans
+#print axioms PvPCore.Dyadic.equiv_iff_reduce_eq
+#print axioms PvPCore.Dyadic.toQ_eq_iff
+#print axioms PvPCore.DyadicQ.mk_eq_mk_iff_toQ
+#print axioms PvPCore.DyadicQ.toQ_injective
+#print axioms PvPCore.Dyadic.sde_spec
+#print axioms PvPCore.Dyadic.sde_eq_zero_iff_isIntegral
+#print axioms PvPCore.matMul_assoc_dyadic
+#print axioms PvPCore.ZPhi.instCommRingOps
+#print axioms PvPCore.ZPhi.instLinearOrderedCommRing
+#print axioms PvPCore.ZPhi.norm_eq_zero_iff
+
+-- Gram monogamy over ordered rings, Hessian factorization, OR trees, classical 2-wire bound
+#print axioms PvPCore.exists_nonzero_kernel_ordered_ring
+#print axioms PvPCore.no_r_by_m_pos_diag_gram_ordered_ring
+#print axioms PvPCore.no_r_by_m_scalar_gram_ordered_ring
+#print axioms PvPCore.no_one_by_two_orthogonal_gram_int
+#print axioms PvPCore.no_two_by_three_orthogonal_gram_int
+#print axioms PvPCore.sum_sq_hessian_eq_two_gram
+#print axioms PvPCore.no_pos_diag_hessian_sum_sq
+#print axioms PvPCore.chOrTree_correct
+#print axioms PvPCore.chOrTree_restores_catalyst
+#print axioms PvPCore.no_s4_classical_2wire_catalytic_and
+#print axioms PvPCore.classical_2wire_xor
+
+-- Hypercube calculus, exact Walsh-Fourier identities, projector trace cancellation
+#print axioms PvPCore.boolean_or_sensitivity_tradeoff
+#print axioms PvPCore.walshCoeff_discDeriv
+#print axioms PvPCore.walsh_level2_derivative_identity
+#print axioms PvPCore.walsh_level2_derivative_double_count
+#print axioms PvPCore.shao_prop53_level2_bound
+#print axioms PvPCore.catalytic_oracle_trace_cancel
+#print axioms PvPCore.coordProj_sum
+
+-- Feynman-Kitaev over commutative rings, Squier 3-complexes
+#print axioms PvPCore.fk_circuit_krylov_invariant
+#print axioms PvPCore.fk_orthogonal_dyadic_circuit_krylov_invariant
+#print axioms PvPCore.fk_hadamard_circuit_krylov_invariant
+#print axioms PvPCore.fk_fibonacci_braid_krylov_invariant
+#print axioms PvPCore.idemp_a4_sphere_is_boundary
+#print axioms PvPCore.idemp_a4_cycles_are_boundaries
+#print axioms PvPCore.idemp_a4_cocycles_are_coboundaries
+#print axioms PvPCore.twoTetra_H2_nonzero
+
+-- TL_4 structure constants and Jones-Wenzl
+#print axioms PvPCore.scMul_assoc
+#print axioms PvPCore.tl4Const_assoc

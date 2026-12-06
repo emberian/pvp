@@ -1,0 +1,399 @@
+/-
+  PvPCore/Tactics.lean
+  A reflective, `Classical.choice`-free commutative-ring normalizer `poly_ring_r` over any
+  `CommRingOps R`: both sides are reified into a sparse multivariate polynomial expression,
+  expanded to `(exponent vector, Int coefficient)` monomials, collected, and their difference is
+  checked to vanish by kernel evaluation. `cases_type T` splits structure-typed locals, so
+  componentwise identities (`z10_ring`, `zphi_ring`) reduce to `Int` instances of `poly_ring_r`;
+  `dyadic_ring` (in `Dyadic.lean`) proves identities modulo `≈` through the quotient `DyadicQ`.
+-/
+
+import Lean
+import PvPCore.Algebra
+
+namespace PvPCore
+
+open CommRingOps
+
+/-! ### Powers -/
+
+/-- Natural powers in a `CommRingOps` ring. -/
+def npow {R : Type} [CommRingOps R] (x : R) : Nat → R
+  | 0 => 1
+  | n + 1 => npow x n * x
+
+theorem npow_add {R : Type} [CommRingOps R] (x : R) (m n : Nat) :
+    npow x (m + n) = npow x m * npow x n := by
+  induction n with
+  | zero => show npow x m = npow x m * 1; rw [mul_one]
+  | succ n ih =>
+      show npow x (m + n) * x = npow x m * (npow x n * x)
+      rw [ih, mul_assoc]
+
+/-- `Int` powers agree with `npow`. -/
+theorem int_pow_eq_npow (x : Int) (k : Nat) : x ^ k = npow x k := by
+  induction k with
+  | zero => exact Int.pow_zero x
+  | succ k ih => rw [Int.pow_succ, ih]; rfl
+
+namespace Poly
+
+/-! ### Reflected expressions -/
+
+/-- Syntax of commutative-ring expressions over atoms indexed by `Nat`. -/
+inductive PExpr where
+  | atom (i : Nat)
+  | natCast (n : Nat)
+  | intCast (z : Int)
+  | ofNatLit (n : Nat)
+  | zero
+  | one
+  | add (a b : PExpr)
+  | sub (a b : PExpr)
+  | neg (a : PExpr)
+  | mul (a b : PExpr)
+  | pow (a : PExpr) (k : Nat)
+
+variable {R : Type} [CommRingOps R]
+
+/-- Denotation of a reflected expression, atoms read from `ctx` (default `0`). -/
+def PExpr.denote (ctx : List R) : PExpr → R
+  | .atom i => ctx.getD i 0
+  | .natCast n => CommRingOps.natCast n
+  | .intCast z => CommRingOps.intCast z
+  | .ofNatLit n => CommRingOps.intCast (n : Int)
+  | .zero => 0
+  | .one => 1
+  | .add a b => a.denote ctx + b.denote ctx
+  | .sub a b => a.denote ctx - b.denote ctx
+  | .neg a => -a.denote ctx
+  | .mul a b => a.denote ctx * b.denote ctx
+  | .pow a k => npow (a.denote ctx) k
+
+/-! ### Sparse polynomials: lists of `(exponent vector, coefficient)` -/
+
+abbrev Mono := List Nat
+abbrev SPoly := List (Mono × Int)
+
+/-- Product of monomials: pointwise sum of exponent vectors. -/
+def monoMul : Mono → Mono → Mono
+  | [], m => m
+  | m, [] => m
+  | a :: m, b :: m' => (a + b) :: monoMul m m'
+
+/-- Monomial of the `i`-th atom. -/
+def monoAtom : Nat → Mono
+  | 0 => [1]
+  | i + 1 => 0 :: monoAtom i
+
+def evalMono : List R → Mono → R
+  | _, [] => 1
+  | ctx, e :: m => npow (ctx.headD 0) e * evalMono ctx.tail m
+
+/-- Horner-free evaluation of a sparse polynomial. -/
+def evalPolyR (ctx : List R) : SPoly → R
+  | [] => 0
+  | (m, c) :: p => intCast c * evalMono ctx m + evalPolyR ctx p
+
+def scale (c : Int) (p : SPoly) : SPoly := p.map (fun t => (t.1, c * t.2))
+
+def mulMono (m : Mono) (c : Int) (p : SPoly) : SPoly := p.map (fun t => (monoMul m t.1, c * t.2))
+
+def pmul : SPoly → SPoly → SPoly
+  | [], _ => []
+  | (m, c) :: p, q => mulMono m c q ++ pmul p q
+
+def ppow (p : SPoly) : Nat → SPoly
+  | 0 => [([], 1)]
+  | k + 1 => pmul (ppow p k) p
+
+/-- Expansion of a reflected expression. -/
+def PExpr.toPoly : PExpr → SPoly
+  | .atom i => [(monoAtom i, 1)]
+  | .natCast n => [([], (n : Int))]
+  | .intCast z => [([], z)]
+  | .ofNatLit n => [([], (n : Int))]
+  | .zero => []
+  | .one => [([], 1)]
+  | .add a b => a.toPoly ++ b.toPoly
+  | .sub a b => a.toPoly ++ scale (-1) b.toPoly
+  | .neg a => scale (-1) a.toPoly
+  | .mul a b => pmul a.toPoly b.toPoly
+  | .pow a k => ppow a.toPoly k
+
+/-- Insert a term, merging with an equal monomial. -/
+def insertTerm (t : Mono × Int) : SPoly → SPoly
+  | [] => [t]
+  | s :: p => if s.1 = t.1 then (s.1, s.2 + t.2) :: p else s :: insertTerm t p
+
+def collect : SPoly → SPoly
+  | [] => []
+  | t :: p => insertTerm t (collect p)
+
+/-- The decision procedure: `e1 - e2` collects to the zero polynomial. -/
+def check (e1 e2 : PExpr) : Bool :=
+  (collect (e1.toPoly ++ scale (-1) e2.toPoly)).all (fun t => decide (t.2 = 0))
+
+/-! ### Soundness -/
+
+theorem evalPolyR_append (ctx : List R) (p q : SPoly) :
+    evalPolyR ctx (p ++ q) = evalPolyR ctx p + evalPolyR ctx q := by
+  induction p with
+  | nil => show evalPolyR ctx q = 0 + _; rw [zero_add]
+  | cons t p ih =>
+      show _ + evalPolyR ctx (p ++ q) = (_ + evalPolyR ctx p) + _
+      rw [ih, add_assoc]
+
+theorem evalPolyR_scale (ctx : List R) (c : Int) (p : SPoly) :
+    evalPolyR ctx (scale c p) = intCast c * evalPolyR ctx p := by
+  induction p with
+  | nil => exact (mul_zero _).symm
+  | cons t p ih =>
+      show intCast (c * t.2) * _ + evalPolyR ctx (scale c p) = _
+      rw [ih, intCast_mul, mul_assoc, ← left_distrib]
+      rfl
+
+theorem evalMono_monoMul (ctx : List R) (m m' : Mono) :
+    evalMono ctx (monoMul m m') = evalMono ctx m * evalMono ctx m' := by
+  induction m generalizing ctx m' with
+  | nil => exact (one_mul _).symm
+  | cons a m ih =>
+      cases m' with
+      | nil => exact (mul_one _).symm
+      | cons b m' =>
+          show npow _ (a + b) * evalMono _ (monoMul m m') = (npow _ a * _) * (npow _ b * _)
+          rw [npow_add, ih, mul_assoc, mul_assoc, mul_left_comm (evalMono _ m)]
+
+theorem evalPolyR_mulMono (ctx : List R) (m : Mono) (c : Int) (p : SPoly) :
+    evalPolyR ctx (mulMono m c p) = intCast c * evalMono ctx m * evalPolyR ctx p := by
+  induction p with
+  | nil => exact (mul_zero _).symm
+  | cons t p ih =>
+      show intCast (c * t.2) * evalMono ctx (monoMul m t.1) + evalPolyR ctx (mulMono m c p) = _
+      show _ = intCast c * evalMono ctx m * (intCast t.2 * evalMono ctx t.1 + evalPolyR ctx p)
+      rw [ih, intCast_mul, evalMono_monoMul, left_distrib]
+      congr 1
+      rw [mul_assoc, mul_assoc, mul_left_comm (intCast t.2) (evalMono ctx m)]
+
+theorem evalPolyR_pmul (ctx : List R) (p q : SPoly) :
+    evalPolyR ctx (pmul p q) = evalPolyR ctx p * evalPolyR ctx q := by
+  induction p with
+  | nil => exact (zero_mul _).symm
+  | cons t p ih =>
+      show evalPolyR ctx (mulMono t.1 t.2 q ++ pmul p q) = _
+      rw [evalPolyR_append, evalPolyR_mulMono, ih, ← right_distrib]
+      rfl
+
+theorem evalPolyR_ppow (ctx : List R) (p : SPoly) (k : Nat) :
+    evalPolyR ctx (ppow p k) = npow (evalPolyR ctx p) k := by
+  induction k with
+  | zero =>
+      show intCast 1 * 1 + 0 = (1 : R)
+      rw [add_zero, mul_one, intCast_one]
+  | succ k ih =>
+      show evalPolyR ctx (pmul (ppow p k) p) = _
+      rw [evalPolyR_pmul, ih]
+      rfl
+
+theorem evalMono_monoAtom (ctx : List R) (i : Nat) : evalMono ctx (monoAtom i) = ctx.getD i 0 := by
+  induction i generalizing ctx with
+  | zero =>
+      show npow (ctx.headD 0) 1 * 1 = _
+      rw [mul_one]
+      show 1 * ctx.headD 0 = _
+      rw [one_mul]
+      cases ctx <;> rfl
+  | succ i ih =>
+      show npow (ctx.headD 0) 0 * evalMono ctx.tail (monoAtom i) = _
+      rw [ih]
+      show 1 * _ = _
+      rw [one_mul]
+      cases ctx <;> rfl
+
+theorem toPoly_sound (ctx : List R) (e : PExpr) : evalPolyR ctx e.toPoly = e.denote ctx := by
+  induction e with
+  | atom i =>
+      show intCast 1 * evalMono ctx (monoAtom i) + 0 = _
+      rw [add_zero, intCast_one, one_mul, evalMono_monoAtom]; rfl
+  | natCast n =>
+      show intCast (n : Int) * 1 + 0 = _
+      rw [add_zero, mul_one]; rfl
+  | intCast z =>
+      show intCast z * 1 + 0 = _
+      rw [add_zero, mul_one]; rfl
+  | ofNatLit n =>
+      show intCast (n : Int) * 1 + 0 = _
+      rw [add_zero, mul_one]; rfl
+  | zero => rfl
+  | one =>
+      show intCast 1 * 1 + 0 = (1 : R)
+      rw [add_zero, mul_one, intCast_one]
+  | add a b iha ihb =>
+      show evalPolyR ctx (a.toPoly ++ b.toPoly) = _
+      rw [evalPolyR_append, iha, ihb]; rfl
+  | sub a b iha ihb =>
+      show evalPolyR ctx (a.toPoly ++ scale (-1) b.toPoly) = _
+      rw [evalPolyR_append, evalPolyR_scale, iha, ihb, intCast_neg, intCast_one,
+        ← neg_eq_neg_one_mul, ← sub_eq_add_neg]; rfl
+  | neg a iha =>
+      show evalPolyR ctx (scale (-1) a.toPoly) = _
+      rw [evalPolyR_scale, iha, intCast_neg, intCast_one, ← neg_eq_neg_one_mul]; rfl
+  | mul a b iha ihb =>
+      show evalPolyR ctx (pmul a.toPoly b.toPoly) = _
+      rw [evalPolyR_pmul, iha, ihb]; rfl
+  | pow a k iha =>
+      show evalPolyR ctx (ppow a.toPoly k) = _
+      rw [evalPolyR_ppow, iha]; rfl
+
+theorem evalPolyR_insertTerm (ctx : List R) (t : Mono × Int) (p : SPoly) :
+    evalPolyR ctx (insertTerm t p) = evalPolyR ctx (t :: p) := by
+  induction p with
+  | nil => rfl
+  | cons s p ih =>
+      unfold insertTerm
+      split
+      · rename_i hm
+        show intCast (s.2 + t.2) * evalMono ctx s.1 + evalPolyR ctx p =
+          intCast t.2 * evalMono ctx t.1 + (intCast s.2 * evalMono ctx s.1 + evalPolyR ctx p)
+        rw [hm, intCast_add, right_distrib, add_comm (intCast s.2 * _), add_assoc]
+      · show intCast s.2 * evalMono ctx s.1 + evalPolyR ctx (insertTerm t p) =
+          intCast t.2 * evalMono ctx t.1 + (intCast s.2 * evalMono ctx s.1 + evalPolyR ctx p)
+        rw [ih]
+        exact add_left_comm _ _ _
+
+theorem evalPolyR_collect (ctx : List R) (p : SPoly) :
+    evalPolyR ctx (collect p) = evalPolyR ctx p := by
+  induction p with
+  | nil => rfl
+  | cons t p ih =>
+      show evalPolyR ctx (insertTerm t (collect p)) = _
+      rw [evalPolyR_insertTerm]
+      show _ + evalPolyR ctx (collect p) = _
+      rw [ih]; rfl
+
+theorem evalPolyR_eq_zero_of_all (ctx : List R) (p : SPoly)
+    (h : p.all (fun t => decide (t.2 = 0)) = true) : evalPolyR ctx p = 0 := by
+  induction p with
+  | nil => rfl
+  | cons t p ih =>
+      have h' : (decide (t.2 = 0) && p.all (fun t => decide (t.2 = 0))) = true := h
+      cases ht : decide (t.2 = 0) with
+      | false => rw [ht] at h'; exact Bool.noConfusion h'
+      | true =>
+          rw [ht] at h'
+          show intCast t.2 * _ + evalPolyR ctx p = 0
+          rw [of_decide_eq_true ht, ih h', intCast_zero, zero_mul, add_zero]
+
+/-- Soundness of the decision procedure. -/
+theorem PExpr.eq_of_check (ctx : List R) (e1 e2 : PExpr) (h : check e1 e2 = true) :
+    e1.denote ctx = e2.denote ctx := by
+  have h0 := evalPolyR_eq_zero_of_all ctx _ h
+  rw [evalPolyR_collect, evalPolyR_append, evalPolyR_scale, toPoly_sound, toPoly_sound,
+    intCast_neg, intCast_one, ← neg_eq_neg_one_mul, ← sub_eq_add_neg, sub_eq_zero_iff] at h0
+  exact h0
+
+/-! ### Reification -/
+
+open Lean Meta Elab Tactic
+
+/-- Reify a ring expression, collecting atoms up to reducible defeq. -/
+partial def reify (e : Expr) : StateT (Array Expr) MetaM Expr := do
+  let e ← instantiateMVars e
+  match e.getAppFnArgs with
+  | (``HAdd.hAdd, #[_, _, _, _, a, b]) =>
+      return mkApp2 (mkConst ``PExpr.add) (← reify a) (← reify b)
+  | (``HSub.hSub, #[_, _, _, _, a, b]) =>
+      return mkApp2 (mkConst ``PExpr.sub) (← reify a) (← reify b)
+  | (``HMul.hMul, #[_, _, _, _, a, b]) =>
+      return mkApp2 (mkConst ``PExpr.mul) (← reify a) (← reify b)
+  | (``Neg.neg, #[_, _, a]) =>
+      return mkApp (mkConst ``PExpr.neg) (← reify a)
+  | (``HPow.hPow, #[_, _, _, _, a, k]) =>
+      match k.nat? with
+      | some n => return mkApp2 (mkConst ``PExpr.pow) (← reify a) (mkNatLit n)
+      | none => atom e
+  | (``PvPCore.npow, #[_, _, a, k]) =>
+      match k.nat? with
+      | some n => return mkApp2 (mkConst ``PExpr.pow) (← reify a) (mkNatLit n)
+      | none => atom e
+  | (``OfNat.ofNat, #[_, n, _]) =>
+      match n.rawNatLit? with
+      | some 0 => return mkConst ``PExpr.zero
+      | some 1 => return mkConst ``PExpr.one
+      | some k => return mkApp (mkConst ``PExpr.ofNatLit) (mkNatLit k)
+      | none => atom e
+  | (``Zero.zero, #[_, _]) => return mkConst ``PExpr.zero
+  | (``One.one, #[_, _]) => return mkConst ``PExpr.one
+  | (``CommRingOps.natCast, #[_, _, n]) =>
+      match n.nat? with
+      | some k => return mkApp (mkConst ``PExpr.natCast) (mkNatLit k)
+      | none => atom e
+  | (``CommRingOps.intCast, #[_, _, z]) =>
+      match z.int? with
+      | some k => return mkApp (mkConst ``PExpr.intCast) (toExpr k)
+      | none => atom e
+  | _ => atom e
+where
+  atom (e : Expr) : StateT (Array Expr) MetaM Expr := do
+    let atoms ← get
+    for h : i in [0:atoms.size] do
+      if ← withReducible (isDefEq atoms[i] e) then
+        return mkApp (mkConst ``PExpr.atom) (mkNatLit i)
+    set (atoms.push e)
+    return mkApp (mkConst ``PExpr.atom) (mkNatLit atoms.size)
+
+/-- Core of `poly_ring_r` (no preprocessing). -/
+elab "poly_ring_core" : tactic => withMainContext do
+  let goal ← getMainGoal
+  let tgt ← whnfR (← instantiateMVars (← goal.getType))
+  let some (ty, lhs, rhs) := tgt.eq? | throwError "poly_ring_r: goal is not an equality"
+  let ((e1, e2), atoms) ← (do return (← reify lhs, ← reify rhs)).run #[]
+  let ctx ← mkListLit ty atoms.toList
+  let inst ← synthInstance (mkApp (mkConst ``CommRingOps) ty)
+  let chk := mkApp2 (mkConst ``check) e1 e2
+  let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  unless ← withAtLeastTransparency .default (isDefEq chk (mkConst ``Bool.true)) do
+    throwError "poly_ring_r: the two sides are not equal as polynomials"
+  let pf := mkAppN (mkConst ``PExpr.eq_of_check) #[ty, inst, ctx, e1, e2, hchk]
+  let pfTy ← inferType pf
+  unless ← isDefEq pfTy tgt do
+    throwError "poly_ring_r: reified identity does not match the goal{indentExpr pfTy}"
+  goal.assign pf
+
+end Poly
+
+/-- Close a goal `lhs = rhs` in any `CommRingOps` ring by reflective normalization. Literal
+    `Int` powers `x ^ k` are first unfolded into products. -/
+macro "poly_ring_r" : tactic =>
+  `(tactic| ((try simp only [int_pow_eq_npow]); poly_ring_core))
+
+/-! ### Structure-componentwise and setoid ring tactics -/
+
+open Lean Meta Elab Tactic
+
+/-- Split every local hypothesis of structure type `T` into its fields. -/
+elab "cases_type " t:ident : tactic => do
+  let n ← realizeGlobalConstNoOverload t
+  let rec loop (fuel : Nat) (g : MVarId) : MetaM MVarId := do
+    match fuel with
+    | 0 => return g
+    | fuel + 1 =>
+      let found ← g.withContext do
+        let mut r : Option FVarId := none
+        for ldecl in (← getLCtx) do
+          if ldecl.isImplementationDetail then continue
+          let ty ← whnfR (← instantiateMVars ldecl.type)
+          if ty.isConstOf n then
+            r := some ldecl.fvarId
+            break
+        return r
+      match found with
+      | none => return g
+      | some fv =>
+          let subgoals ← g.cases fv
+          if h : subgoals.size = 1 then loop fuel subgoals[0].mvarId else return g
+  let g ← loop 64 (← getMainGoal)
+  replaceMainGoal [g]
+
+
+end PvPCore
