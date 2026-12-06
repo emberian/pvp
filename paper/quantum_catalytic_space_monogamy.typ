@@ -150,7 +150,7 @@ $ G(U_1, U_2) = A B A^T B^T, quad A = I tensor U_1, quad B = W (I tensor U_2) W^
 ]
 
 #proof[
-  $X^(not b) tensor I = (X tensor I)(X^b tensor I)$, so negating a sub-formula costs one fixed gate on the output wire and keeps the form $X^b tensor I$ that the recursion in Theorem 1(3) requires. By De Morgan, $a or b = not (not a and not b)$, so $X^("OR"(x)) = X dot X^("AND"(not x))$ on wire $0$. Push all negations to the leaves and to the outputs of $and$-gates. This extension is not formalized in Lean.
+  $X^(not b) tensor I = (X tensor I)(X^b tensor I)$, so negating a sub-formula costs one fixed gate on the output wire and keeps the form $X^b tensor I$ that the recursion in Theorem 1(3) requires. By De Morgan, $a or b = not (not a and not b)$, so $X^("OR"(x)) = X dot X^("AND"(not x))$ on wire $0$ (`chOrTree_correct`, `chOrTree_restores_catalyst` in `CatalyticMonogamy.lean`). Push all negations to the leaves and to the outputs of $and$-gates.
 ]
 
 #proposition(title: "Classical and one-wire baselines")[
@@ -193,7 +193,7 @@ with $ket(phi(x)) in CC^(2^s)$ smooth in $x$. By @eq:cat-def this holds for ever
 ]
 
 #remark(title: "Scope")[
-  Proposition 4 says that the clean register must be able to hold the output state. It gives no lower bound for Boolean functions (Corollary 2 evaluates OR trees at $s = 1$, where Boolean outputs are basis states and no continuous family is involved), and none for the clean ancilla count $a$ in Conjecture 1, since $s >= n$ already. The integer kernel lemma `exists_nonzero_kernel_int` in Lean is the $ZZ$-linear-algebra step of the rank argument; the real Hessian factorization is not formalized.
+  Proposition 4 says that the clean register must be able to hold the output state. It gives no lower bound for Boolean functions (Corollary 2 evaluates OR trees at $s = 1$, where Boolean outputs are basis states and no continuous family is involved), and none for the clean ancilla count $a$ in Conjecture 1, since $s >= n$ already. In Lean (`CatalyticMonogamy.lean`), `sum_sq_hessian_eq_two_gram` formalizes the formal-jet identity $H_F (0) = 2 J^T J$ over any commutative ring, and `exists_nonzero_kernel_ordered_ring` + `no_r_by_m_pos_diag_gram_ordered_ring` prove the fraction-free Bareiss kernel and Gram rank bound constructively over any linearly ordered commutative ring.
 ]
 
 = Uniform Oracle Separations <sec:oracle>
@@ -316,7 +316,7 @@ Theorem 14 does not refute Conjecture 1 of @FMSS26, for three separate reasons.
 + _Exactness._ Conjecture 1's hypothesis is an exact implementation with ancillas returned exactly to $ket(0^a)$ over a finite gate set @FMSS26[Def. 5]. Majority amplification leaves garbage of amplitude $2^(-Omega(m^2))$, so the hypothesis of Conjecture 1 is not met, and what fails is an approximate-hypothesis, approximate-conclusion variant.
 + _Promise._ Off $cal(D)_m$ the clean circuit implements no unitary of the form @eq:cat-def; the families in Definition 7 are indexed by promise oracles only. A total version would need a total Boolean function, and Shao shows that DQC#sub[1] has no query speedup for total functions @Shao26[Cor. 2.10].
 
-*An exact route.* A zero-error promise would remove (2). For bent $f$ and $g = plus.minus hat(f)$, $Phi(f, g) = plus.minus 1$, and the Hadamard test of Proposition 13(1) with controlled oracles decides the sign with certainty, giving an exact clean circuit. The GRZ distribution is not supported on such pairs, so this problem needs its own DQC#sub[$s$] lower bound; a Hamming-separation argument in the style of @Shao26[Thm. 2.9] is plausible, since distinct bent functions are far apart, but the distance between YES pairs $(f, hat(f))$ and NO pairs $(f', -hat(f'))$ has to be bounded. We leave this open.
+*An exact route.* A zero-error promise would remove (2). Note that naive bent Forrelation ($g = plus.minus hat(f)$ with $f$ bent, so $Phi(f, g) = plus.minus 1$) encounters a subtle symmetric Hamming-distance trap: by Parseval's identity $chevron.l hat(f), hat(f)' chevron.r = chevron.l f, f' chevron.r$, every YES pair $(f, +hat(f))$ and every NO pair $(f', -hat(f)')$ lie at exact Hamming distance $(N - chevron.l f, f' chevron.r)\/2 + (N + chevron.l hat(f), hat(f)' chevron.r)\/2 = N$ in ${-1, 1}^(2N)$, so symmetric Hamming-layer separation @Shao26[Thm. 2.9] alone gives only $T dot 2^s = Omega(1)$. By contrast, _plateaued_ (semi-bent) pairs with $Phi(f, g) in {0, +1\/2}$ satisfy $bra(0^m) U_(f,g) ket(0^m) = sin(pi\/6) = 1\/2$ on YES and $0$ on NO, so one exact three-round oblivious amplitude-amplification step $-U_(f,g) R_0 U_(f,g)^dagger R_0 U_(f,g)$ ($6$ queries, $O(m)$ gates) achieves $sin(3 pi \/ 6) = 1$ with _exact_ ($delta = 0$) clean ancilla restoration; proving a matching DQC#sub[$s$] Fourier-growth lower bound on a plateaued distribution (or on exact Simon's problem) remains an attractive open target.
 
 *White-box circuits.* Theorem 14 rules out compilers that access the family only through oracle gates. The compilers of @FMSS26 read the explicit gate description of the circuit, which the oracle model hides, so the white-box question is untouched.
 
@@ -326,21 +326,23 @@ Theorem 14 does not refute Conjecture 1 of @FMSS26, for three separate reasons.
 
 = Lean Companion (`lean/PvPCore`)
 
-The Lean development formalizes the finite and combinatorial parts; the analytic parts of @sec:oracle (Lemmas 8–9, the GRZ reduction) and of @sec:tangent (the real Hessian factorization) are not formalized. Axioms are audited with `#print axioms` in `PvPCore/AxiomAudit.lean`.
+The companion Lean 4.36.0 library (`lean/PvPCore`, zero external dependencies, `198` declarations audited via `#print axioms` in `PvPCore/AxiomAudit.lean` with `163` free of `Classical.choice`) formalizes the algebraic, hypercube-Fourier, and combinatorial components summarized below; the continuous operator-norm step of Lemma 8 and the analytic rounded-Gaussian tail of @GRZ21[Thm. 3.1] remain external hypotheses.
 
 #figure({
   set text(size: 8.5pt)
   set par(justify: false)
   table(
-    columns: (1.2fr, 2.3fr, 1.1fr),
+    columns: (1.25fr, 2.25fr, 1.1fr),
     inset: 5pt,
     align: (left, left, left),
     [*Statement*], [*Lean declarations*], [*Content*],
-    [Theorem 1: two-wire gadget, Pauli restoration, trees], [`ch_commutator_s1_c1_and_exact`\ `ch_commutator_s1_c1_restores_all_real_paulis`\ `ch_commutator_s1_c1_shatters_on_hadamard`\ `chAndTree_correct`\ `chAndTree_restores_catalyst`], [exact, over `Mat 4 4 Dyadic`],
-    [BCKLS trajectory counting core @BCK14], [`bckls_trajectory_injective`\ `bckls_total_visited_states_le`], [counting lemma only; no input, space bound or Las Vegas algorithm],
-    [Classical DQC#sub[1] acceptance of permutation circuits], [`dqc1AcceptRaw_permMatProd_eq_card`], [one clean bit, $C$-state catalyst],
-    [Integer kernel step of Proposition 4], [`exists_nonzero_kernel_int`], [linear algebra over $ZZ$],
-    [Arithmetic composition in Corollaries 11–12], [`SensitivityBounds.lean`], [arithmetic glue; the hypotheses carry the analysis],
+    [Dyadic $ZZ[1\/sqrt(2)]$ quotient & canonical `sde`], [`DyadicQ.instCommRingOps`\ `Dyadic.equiv_iff_reduce_eq`\ `Dyadic.sde_spec`], [`Dyadic.lean` (Choice-free)],
+    [Theorem 1 & Corollary 2: two-wire `AND`/`OR` trees + Pauli restoration], [`ch_commutator_s1_c1_and_exact`\ `ch_commutator_s1_c1_restores_all_real_paulis`\ `chAndTree_correct`\ `chOrTree_correct`], [`CatalyticMonogamy.lean` (Choice-free)],
+    [Proposition 3(2): two classical $S_4$ wires cannot compute catalytic `AND`], [`no_s4_classical_2wire_catalytic_and`\ `classical_2wire_xor`], [`CatalyticMonogamy.lean` (`propext` only)],
+    [BCKLS trajectory counting core @BCK14], [`bckls_trajectory_injective`\ `bckls_total_visited_states_le`\ `bckls_markov_2S_le`], [`CatalyticMonogamy.lean` (Choice-free)],
+    [Classical DQC#sub[1] acceptance of permutation circuits], [`dqc1AcceptRaw_permMatProd_eq_card`], [`Catalytic.lean`],
+    [Proposition 4: formal Hessian $H = 2 J^T J$ & ordered-ring Bareiss Gram bound], [`sum_sq_hessian_eq_two_gram`\ `exists_nonzero_kernel_ordered_ring`\ `no_r_by_m_pos_diag_gram_ordered_ring`], [`CatalyticMonogamy.lean` (Choice-free)],
+    [Lemma 8 trace cancellation, Corollary 11 ($N <= 12 T 2^s$), & Shao Prop. 5.3 Walsh double count], [`catalytic_oracle_trace_cancel`\ `boolean_or_sensitivity_tradeoff`\ `walsh_level2_derivative_double_count`\ `shao_prop53_level2_bound`], [`SensitivityBounds.lean` (Choice-free; Bernstein/Hölder assumed)],
   )
 },
   caption: [What the Lean development checks.],
