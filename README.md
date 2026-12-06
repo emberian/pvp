@@ -12,6 +12,10 @@ Exact algebraic, spectral, and catalytic complexity probes at the boundary of cl
 - **`goi_monotone.py`**: Exact Redheffer star-product composition associativity (`Comp(U, V)`), Z3 and Lean 4 Zero-Branching `{0,1}` sub-permutation closure proofs, Order-2 Forrelation / Deutsch–Jozsa separations, 4th-moment $O(d)$ Weingarten directional-oracle echo bounds ($A \oplus A^T$ vs. forward-only $A \otimes I_m$), and automated CEGIS $\pm 1/6$-robust monotone certification (`notes/goi_monotone_findings.md`).
 - **`whitebox_pvp.py`**: Adversarial white-box dequantizer vs. obfuscator games on Circuit Forrelation (proving Coset-Collapse `BPP` reduction + 5 ms DAG linear-cone recovery on Maiorana–McFarland, countered by 2-share ISW masking and flat-subspace-free Dillon Partial Spread $\mathcal{PS}_{ap}$ duals over $\mathbb{F}_{2^m}$) and scrambled `{Toffoli, H}` Loschmidt echoes (`notes/whitebox_findings.md`).
 
+## Zero-`sorry` Lean 4 Kernel (`lean/PvPCore/`)
+
+Self-contained Lean 4.36.0 formalization (zero external dependencies, zero `sorry`s, 51 `#print axioms`-audited theorems across `Dyadic.lean`, `GoldenTL.lean`, `FinGoI.lean`, and `Catalytic.lean`).
+
 ## Verification
 
 ```bash
@@ -20,4 +24,5 @@ PYTHONPATH=src python3 tests/test_tl_probe.py
 PYTHONPATH=src python3 tests/test_catalytic_probe.py
 PYTHONPATH=src python3 tests/test_goi_monotone.py
 PYTHONPATH=src python3 tests/test_whitebox_pvp.py
+cd lean && lake build
 ```
