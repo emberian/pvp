@@ -1,0 +1,19 @@
+# pvp
+
+Exact algebraic, spectral, and catalytic complexity probes at the boundary of classical reversible computation (`P` / `CL`) and quantum interference (`PromiseBQP` / `QCL` / `DQC1`).
+
+## Core Substrates (`src/pvp_core/`)
+
+- **`dyadic.py`**: Exact Giles–Selinger ring $\mathbb{Z}[1/\sqrt{2}]$ (`(a + b\sqrt{2}) / 2^k`) and orthogonal / `{0,1}` sub-permutation matrix arithmetic (`Dyadic`, `DyadicMat`), closed under mixed-parity sums and Schur complements.
+- **`goi.py`**: Block-partitioned finitary Geometry of Interaction (`exec_goi_dyadic`, `exec_goi_float`) with explicit nilpotency verification on internal feedback loops, plus exact `DQC1` normalized trace evaluation (`dqc1_trace_dyadic`).
+- **`tl_fib.py`**: Exact cyclotomic integer ring $\mathbb{Z}[\zeta_{10}]$ (`Zeta10`), planar Catalan Temperley–Lieb algebra $TL_n(\phi)$ at $\delta = \phi = \frac{1+\sqrt{5}}{2}$, exact algebraic-integer 4-strand Jones–Wenzl projector $JW_4$, and unitary $A_4$ path-model Fibonacci braid representations (`FibonacciRep`).
+- **`tl_probe.py`**: Bipartite golden-chain MPO simulator, Dehornoy handle reduction, cyclic symbolic $TL_n(\phi)/\langle JW_4\rangle$ normalizer, and Galois-hyperbolic $\Delta(2,3,10) \subset SU(1,1)$ near-kernel / 5-strand Jordan-block benchmarks (`notes/tl_jw4_findings.md`).
+- **`catalytic_probe.py`**: Constructive $O(4, \mathbb{Z}[1/\sqrt{2}])$ catalytic commutator gadgets (`s=1, c=1` phase-free `AND` tree evaluator), Hessian-rank clean-space monogamy / no-compression bounds for non-Clifford quantum trees, and Z3-verified Specht-sector decoupling / `DQC1_Toffoli` trace proofs (`notes/catalytic_findings.md`).
+
+## Verification
+
+```bash
+PYTHONPATH=src python3 tests/test_core.py
+PYTHONPATH=src python3 tests/test_tl_probe.py
+PYTHONPATH=src python3 tests/test_catalytic_probe.py
+```
