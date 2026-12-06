@@ -343,7 +343,7 @@ The companion Lean 4.36.0 library (`lean/PvPCore`, zero external dependencies, `
     [Classical DQC#sub[1] acceptance of permutation circuits], [`dqc1AcceptRaw_permMatProd_eq_card`], [`Catalytic.lean`],
     [Proposition 4: formal Hessian $H = 2 J^T J$ & ordered-ring Bareiss Gram bound], [`sum_sq_hessian_eq_two_gram`\ `exists_nonzero_kernel_ordered_ring`\ `no_r_by_m_pos_diag_gram_ordered_ring`], [`CatalyticMonogamy.lean` (Choice-free)],
     [Lemma 8 trace cancellation, Corollary 11 ($N <= 12 T 2^s$), & Shao Prop. 5.3 Walsh double count], [`catalytic_oracle_trace_cancel`\ `boolean_or_sensitivity_tradeoff`\ `walsh_level2_derivative_double_count`\ `shao_prop53_level2_bound`], [`SensitivityBounds.lean` (Choice-free; Bernstein/Hölder assumed)],
-    [§4.4 exact Chebyshev-$T_3$ amplification, bent-shift orthogonality, & $\delta' = 0$ basis convexity], [`chebyshev_T3_exact_amplification_yes`\ `cleanConjZ4_exact_phase_cancel`\ `bent_shift_forrelation_zero`\ `exact_catalytic_requires_every_basis_state`], [`ExactSpaceCollapse.lean` (Choice-free)],
+    [§4.4 exact Chebyshev-$T_3$ amplification, bent-shift orthogonality, & $delta' = 0$ basis convexity], [`chebyshev_T3_exact_amplification_yes`\ `cleanConjZ4_exact_phase_cancel`\ `bent_shift_forrelation_zero`\ `exact_catalytic_requires_every_basis_state`], [`ExactSpaceCollapse.lean` (Choice-free)],
   )
 },
   caption: [What the Lean development checks.],
