@@ -1,0 +1,22 @@
+name = "PvPBridge"
+defaultTargets = ["PvPBridge"]
+platformIndependent = true
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+maxSynthPendingDepth = 3
+warn.sorry = true
+
+[[require]]
+name = "PvPCore"
+path = "../lean"
+
+[[require]]
+name = "PaperLib"
+git = "https://github.com/google-deepmind/formal-papers.git"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "PvPBridge"
