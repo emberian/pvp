@@ -1,28 +1,26 @@
-"""Wave-2 P vs. PromiseBQP Frontier Probes:
-1. Kloosterman-Schoof / Elliptic-Curve White-Box Forrelation:
-   For ANY n (including odd primes n = 5, 7, 11, 13 where GF(2^n) has ZERO proper subfields
-   and ZERO partial spreads!), let f(z) = (-1)^{Tr(z^{2^n - 2})} on GF(2^n).
-   By Lachaud-Wolfmann (1987), its exact Walsh transform at b in GF(2^n)* equals:
-       W_f(b) = #E_{b^2}(GF(2^n)) - 2^n
-   for the ordinary elliptic curve E_a : y^2 + x*y = x^3 + a, which is computable in
-   deterministic poly(n) classical gates via Schoof's / Satoh's 2-adic AGM point-counting
-   algorithm! By Katz-Deligne Sato-Tate equidistribution, setting g(y) = sgn(W_f(T^{-1} y))
-   yields an explicit poly(n)-size white-box circuit pair (C_f, C_g) with:
-     - Exact Forrelation Phi_{f, g} -> 8 / (3 * pi) ~= 0.848826 > 2/3,
-     - ZERO flat 2-planes (0 / C(2^n - 1, 2) second-derivative zeros at prime n = 7!),
-     - Asymmetric number-theoretic circuit syntax (GF(2^n) inversion vs. elliptic-curve
-       Frobenius trace), defeating symmetric gate-matching and subspace dequantizers.
+"""Kloosterman / elliptic-curve Forrelation pairs and the triple-island functional Psi_BQP.
 
-2. The Triple-Island Obstruction Functional Psi_BQP(U):
-   Three distinct classical polynomial-time islands sit inside O(2^n, R):
-     (I)   Classical Reversible / MASA {Toffoli, CNOT, X} -> zero L1 branching,
-     (II)  Clifford {H, CNOT, Z} (Gottesman-Knill)        -> zero Pauli-spectrum Rényi-2 magic,
-     (III) 1D Matchgates / Free Fermions (Valiant)        -> zero Majorana non-Gaussianity.
-   We construct and verify the exact product functional
-       Psi_BQP(U) = Branching(U) * Magic_M2(U) * NonGaussianity(U)
-   proving Psi_BQP(U) == 0 identically on ALL THREE classical P-simulable gate islands
-   while jumping strictly > 0 on universal {Toffoli, H} echoes, Kloosterman Forrelation,
-   and 2D confluent matchgate grids.
+1. Kloosterman Forrelation pair.
+   f(z) = (-1)^{Tr(z^{2^n - 2})} on GF(2^n). By Lachaud-Wolfmann (1987) its Walsh transform at
+   b in GF(2^n)* is W_f(b) = #E_{b^2}(GF(2^n)) - 2^n for E_a : y^2 + x*y = x^3 + a.
+   With g(y) = sgn(W_f(T^{-1} y)), Phi(f, g) approaches 8/(3*pi) ~ 0.8488 numerically
+   (Sato-Tate heuristics); the pair has zero flat 2-planes at n = 6, 7 (exhaustive).
+
+   The same point counts make the UNMASKED pair classically easy:
+   Phi = E_y[W_f(y) g(y) / 2^{n/2}], each sample bounded by Hasse-Weil (|.| <= 2 + 2^{-n/2})
+   and computable in poly(n) by Schoof/SEA or Satoh's AGM, so Hoeffding with O(1/eps^2)
+   samples decides the promise in BPP (`estimate_forrelation_via_point_counting`).
+   Any remaining hardness has to come from hiding the basis, e.g. secret
+   (A_1, A_2) in GL(n, F_2)^2 on the wires; this module does not implement such masking.
+
+2. Triple-island functional
+       Psi_BQP(U) = Branching(U) * Magic_M2(U) * NonGaussianity(U),
+   one factor vanishing on each of three classically simulable families
+   (monomial / classical-reversible, Clifford, 1D matchgate). Psi_BQP == 0 on those families
+   as written, but it is basis-dependent and it is NOT a simulability witness: it is
+   positive on product circuits (T (x) H gives 0.043, H (x) H (x) T gives 0.346). See
+   `artin_schreier_otoc.psi_bqp_inv_entangled` for the orbit-invariant, entanglement-gated
+   variant and its remaining counterexamples.
 """
 
 from __future__ import annotations
@@ -177,8 +175,9 @@ def build_kloosterman_schoof_pair(
       - F(z) = Tr_{GF(2^n)/GF(2)}(z^{2^n - 2}),  f(z) = (-1)^{F(z)}
       - b(y) = T^{-1}(y) xor shift_delta
       - g(y) = +1 if b == 0 else sgn(#E_{b^2}(GF(2^n)) - 2^n)
-    At shift_delta == 0 (YES), Phi_{f, g} -> 8 / (3 * pi) ~= 0.848826.
-    At shift_delta != 0 (NO), |Phi_{f, g}| = O(2^{-n/2}).
+    At shift_delta == 0 (YES), Phi_{f, g} ~ 8 / (3 * pi) ~= 0.848826 numerically.
+    At shift_delta != 0, Phi is small but erratic (0.166, 0.053, 0.0125 at n = 7, 10, 12) and
+    is not a valid Aaronson-Ambainis NO instance; use `random_permutation_no_instance`.
     """
     poly = PRIM_POLYS[n]
     N = 1 << n
@@ -322,7 +321,7 @@ class TripleIslandProfile:
     branching_excess: float  # ||U||_{inf->inf} - 1  (== 0 iff signed permutation / MASA normalizer)
     channel_magic_m2: float  # -log2( (1/4^n) sum_{P, Q} (|Tr(P U Q U^dag)| / 2^n)^4 )  (== 0 iff Clifford)
     majorana_leakage: float  # 1 - (1/(2n)) sum_{a,b} (|Tr(c_a U c_b U^dag)| / 2^n)^2  (== 0 iff Matchgate/Gaussian)
-    psi_bqp_product: float   # Product of all three: == 0 on ALL three classical P islands, > 0 on BQP!
+    psi_bqp_product: float   # Product of all three: == 0 on the three islands; > 0 elsewhere, including simulable products
 
 
 def evaluate_triple_island_functional(name: str, U: np.ndarray) -> TripleIslandProfile:
@@ -372,3 +371,174 @@ def evaluate_triple_island_functional(name: str, U: np.ndarray) -> TripleIslandP
         majorana_leakage=maj_leak,
         psi_bqp_product=psi,
     )
+
+
+# ---------------------------------------------------------------------------
+# Part 3: Classical dequantization of unmasked Kloosterman Forrelation
+# ---------------------------------------------------------------------------
+#
+# Phi(f, g) = 2^{-3n/2} sum_y W_f(y) g(y) = E_y[ (W_f(y) / 2^{n/2}) g(y) ] for uniform y.
+# For f(z) = (-1)^{Tr(a z^{-1})}, W_f at trace coordinate b is #E_{(ab)^2}(GF(2^n)) - 2^n
+# (Lachaud-Wolfmann), and Hasse-Weil gives |W_f(b)| <= 1 + 2^{n/2+1}, so every sample lies in
+# [-B, B] with B = 2 + 2^{-n/2}. Hoeffding: M = O(B^2 / eps^2 * log(1/delta)) samples estimate
+# Phi to +-eps, and each sample costs one point count, which Schoof/SEA or Satoh's AGM do in
+# poly(n) time. So the unmasked promise problem is in BPP. Hardness, if any, has to come from
+# hiding the basis map y -> b (e.g. secret (A_1, A_2) in GL(n, F_2)^2 applied to the wires).
+
+
+@dataclass
+class GF2nTables:
+    n: int
+    poly: int
+    exp: np.ndarray    # exp[k] = alpha^k, k in [0, 2^n - 2]
+    log: np.ndarray    # log[alpha^k] = k (log[0] unused)
+    trace: np.ndarray  # absolute trace Tr: GF(2^n) -> GF(2)
+
+
+def gf2n_tables(n: int, poly: int | None = None) -> GF2nTables:
+    poly = PRIM_POLYS[n] if poly is None else poly
+    N = 1 << n
+    exp = np.zeros(N - 1, dtype=np.int64)
+    log = np.zeros(N, dtype=np.int64)
+    cur = 1
+    for k in range(N - 1):
+        exp[k] = cur
+        log[cur] = k
+        cur = gf2n_mul(cur, 2, n, poly)
+    if cur != 1:
+        raise ValueError("polynomial is not primitive")
+    return GF2nTables(n=n, poly=poly, exp=exp, log=log, trace=gf2n_trace_table(n, poly))
+
+
+def elliptic_curve_point_count_fast(a: int, tables: GF2nTables) -> int:
+    """Same count as `elliptic_curve_point_count_char2`, vectorized with log/antilog tables.
+
+    Still O(2^n) work; it stands in for a poly(n) point counter (Schoof/SEA, Satoh AGM).
+    """
+    if a == 0:
+        raise ValueError("a must be nonzero")
+    N = 1 << tables.n
+    order = N - 1
+    xs = np.arange(1, N, dtype=np.int64)
+    # a * x^{-2} = alpha^{log a - 2 log x}
+    t = tables.exp[(tables.log[a] - 2 * tables.log[xs]) % order]
+    rhs = xs ^ t
+    return int(2 + 2 * np.count_nonzero(tables.trace[rhs] == 0))
+
+
+def standard_to_trace_coordinates(n: int) -> np.ndarray:
+    """Map y (standard dot-product basis) -> b with Tr(b z) = z . y, i.e. b = T^{-1} y."""
+    poly = PRIM_POLYS[n]
+    T_inv = gf2_mat_inv(gf2n_trace_matrix(n, poly))
+    N = 1 << n
+    out = np.zeros(N, dtype=np.int64)
+    for y in range(N):
+        out[y] = bits_lsb_to_int((T_inv @ int_to_bits_lsb(y, n)) & 1)
+    return out
+
+
+def kloosterman_walsh_via_point_counting(b: int, a_coef: int, tables: GF2nTables) -> int:
+    """W_f(b) for f(z) = (-1)^{Tr(a_coef * z^{-1})}, b in trace coordinates, by one point count."""
+    if b == 0:
+        return 0  # sum_z (-1)^{Tr(a/z)} = 1 + sum_{u != 0} (-1)^{Tr u} = 0
+    ab = gf2n_mul(a_coef, b, tables.n, tables.poly)
+    return elliptic_curve_point_count_fast(gf2n_mul(ab, ab, tables.n, tables.poly), tables) - (1 << tables.n)
+
+
+@dataclass
+class ForrelationEstimate:
+    estimate: float
+    num_samples: int
+    sample_bound: float       # B with every sample in [-B, B]
+    hoeffding_halfwidth: float  # eps with P(|est - Phi| > eps) <= 0.01
+
+
+def estimate_forrelation_via_point_counting(
+    g_func,
+    n: int,
+    a_coef: int = 1,
+    num_samples: int = 400,
+    rng: np.random.Generator | None = None,
+    y_to_b: np.ndarray | None = None,
+) -> ForrelationEstimate:
+    """Classical Hoeffding estimator of Phi(f, g) for f(z) = (-1)^{Tr(a_coef z^{-1})}.
+
+    Draws y_1..y_M uniformly, evaluates W_f(y_j) by one point count each and g(y_j) by one
+    query, and returns (1/M) sum_j W_f(y_j) g(y_j) / 2^{n/2}. `y_to_b` is the basis map from the
+    standard coordinates of g to trace coordinates; it defaults to the unmasked map b = T^{-1} y.
+    """
+    if rng is None:
+        rng = np.random.default_rng()
+    tables = gf2n_tables(n)
+    if y_to_b is None:
+        y_to_b = standard_to_trace_coordinates(n)
+    N = 1 << n
+    scale = 2.0 ** (n / 2)
+    ys = rng.integers(0, N, size=num_samples)
+    total = 0.0
+    for y in ys:
+        w = kloosterman_walsh_via_point_counting(int(y_to_b[int(y)]), a_coef, tables)
+        total += (w / scale) * float(g_func(int(y)))
+    bound = 2.0 + 2.0 ** (-n / 2)
+    halfwidth = bound * math.sqrt(2.0 * math.log(2.0 / 0.01) / num_samples)
+    return ForrelationEstimate(
+        estimate=total / num_samples,
+        num_samples=num_samples,
+        sample_bound=bound,
+        hoeffding_halfwidth=halfwidth,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Part 4: Promise thresholds and valid NO instances
+# ---------------------------------------------------------------------------
+#
+# Aaronson-Ambainis promise:      YES Phi >= 3/5,      NO |Phi| <= 1/100.
+# Girish-Raz-Zhan (single copy):  YES Phi >= eps/2,    NO Phi <= eps/4,   eps = 1/(60 ln N).
+# The fixed-shift NO pair (shift_delta = 1) has Phi = 0.166, 0.053, 0.0125 at n = 7, 10, 12,
+# so it is not an AA NO instance at any tested n. Random relabelings of g are.
+
+AA_YES_THRESHOLD = 3.0 / 5.0
+AA_NO_THRESHOLD = 1.0 / 100.0
+
+
+def grz_epsilon(n: int) -> float:
+    return 1.0 / (60.0 * math.log(float(1 << n)))
+
+
+def satisfies_aa_promise(phi: float) -> str | None:
+    if phi >= AA_YES_THRESHOLD:
+        return "YES"
+    if abs(phi) <= AA_NO_THRESHOLD:
+        return "NO"
+    return None
+
+
+def satisfies_grz_promise(phi: float, n: int) -> str | None:
+    eps = grz_epsilon(n)
+    if phi >= eps / 2:
+        return "YES"
+    if phi <= eps / 4:
+        return "NO"
+    return None
+
+
+def random_permutation_no_instance(
+    f_pm1: np.ndarray,
+    g_pm1: np.ndarray,
+    rng: np.random.Generator,
+    max_abs_phi: float | None = None,
+    max_tries: int = 1000,
+) -> tuple[np.ndarray, float]:
+    """NO baseline g_NO = g o pi for a uniformly random permutation pi of {0,1}^n.
+
+    g_NO keeps the value distribution of g, and E[Phi(f, g_NO)^2] <= 1/N + O(1/N^2), so
+    |Phi| = O(2^{-n/2}) typically. With `max_abs_phi`, resample until |Phi| <= max_abs_phi
+    (rejection sampling from the NO side of a promise); raises if max_tries is exhausted.
+    """
+    for _ in range(max_tries):
+        g_no = g_pm1[rng.permutation(g_pm1.shape[0])]
+        phi = exact_forrelation(f_pm1, g_no)
+        if max_abs_phi is None or abs(phi) <= max_abs_phi:
+            return g_no, phi
+    raise RuntimeError("no NO instance found within max_tries")

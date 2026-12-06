@@ -42,6 +42,10 @@ from pvp_core.artin_schreier_otoc import (
     kron_all,
     laurent_key_entropy_bits,
     local_clifford_min_branching,
+    min_operator_entanglement,
+    operator_schmidt_entropy,
+    psi_bqp_4factor,
+    psi_bqp_inv_entangled,
     qubit_perm_matrix,
     random_gl_n_matrix,
     usp_haar_trace_moments,
@@ -374,6 +378,62 @@ def test_otoc_theorems_and_continuous_local_invariance() -> None:
     assert abs(otoc_rot.bipartite_op_ent_min - otoc_fast.bipartite_op_ent_min) < 1e-11
 
 
+def test_entanglement_gated_psi_4factor() -> None:
+    """The 3-factor Psi_inv is positive on tensor products of single-qubit gates; gating by the
+    minimum single-qubit-vs-rest operator Schmidt entropy removes them. The gated functional is
+    still a necessary-condition filter, not a simulability witness (block products fool it).
+    """
+    # Operator Schmidt entropy calibration: CNOT = 1 bit, SWAP = 2 bits, product = 0.
+    cnot = np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0]], dtype=np.complex128)
+    swap = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 0], [0, 0, 0, 1]], dtype=np.complex128)
+    assert abs(operator_schmidt_entropy(cnot, (0,)) - 1.0) < 1e-12
+    assert abs(operator_schmidt_entropy(swap, (0,)) - 2.0) < 1e-12
+    H2 = np.array([[1, 1], [1, -1]], dtype=np.complex128) / math.sqrt(2.0)
+    T2 = np.diag([1.0, np.exp(1j * math.pi / 4)]).astype(np.complex128)
+    assert operator_schmidt_entropy(np.kron(H2, T2), (0,)) == 0.0
+
+    # Product counterexample to the 3-factor functional: (T H T)^{(x)3}.
+    tht = T2 @ H2 @ T2
+    U_prod = kron_all([tht, tht, tht])
+    p_prod = psi_bqp_inv_entangled(U_prod, "(THT)^3")
+    assert p_prod.psi_inv > 2.5            # 3-factor functional is fooled
+    assert p_prod.min_op_entanglement == 0.0
+    assert p_prod.psi_4factor == 0.0
+    # (H T H)^{(x)3} is diagonal in the X basis, so the 3-factor functional already scores it 0.
+    hth = H2 @ T2 @ H2
+    assert psi_bqp_inv_entangled(kron_all([hth, hth, hth])).psi_inv == 0.0
+    # A generic Euler-angle product also fools the 3-factor functional and is removed by the gate.
+    def rz(t: float) -> np.ndarray:
+        return np.diag([np.exp(-0.5j * t), np.exp(0.5j * t)])
+    def ry(t: float) -> np.ndarray:
+        return np.array([[math.cos(t / 2), -math.sin(t / 2)], [math.sin(t / 2), math.cos(t / 2)]], dtype=np.complex128)
+    g = rz(0.3) @ ry(0.7) @ rz(1.1)
+    p_gen = psi_bqp_inv_entangled(kron_all([g, g, g]))
+    assert p_gen.psi_inv > 0.3 and p_gen.psi_4factor == 0.0
+
+    # Entangling universal {Toffoli, H} circuits and the 2D matchgate triangle stay strictly positive.
+    zoo = dict(build_spoofing_and_benchmark_zoo_3q())
+    for name in ("BQP: H3 Toff H3 Toff", "BQP: H3 Toff H3 CNOT Toff", "2D/Triangle Matchgate"):
+        val = psi_bqp_4factor(zoo[name], n_qubits=3)
+        assert val > 1.0, f"{name}: {val}"
+    # Every classical island stays at 0.
+    for name in ("Classical Toffoli+CNOT+X", "Clifford H3 + CNOT_02", "Clifford Deep CZ-H3-CZ",
+                 "1D Matchgate (0,1,2)", "SPOOF 1: H3 @ Toffoli @ H3", "SPOOF 2: Perm Match (0,2,1)"):
+        assert psi_bqp_4factor(zoo[name], n_qubits=3) == 0.0
+
+    # Known limit: G (x) G on disjoint qubit pairs (simulable block by block) fools the
+    # single-qubit gate; the all-cuts gate removes it.
+    rng = np.random.default_rng(1)
+    Zg = rng.standard_normal((4, 4)) + 1j * rng.standard_normal((4, 4))
+    Qg, Rg = np.linalg.qr(Zg)
+    G = Qg @ np.diag(np.diag(Rg) / np.abs(np.diag(Rg)))
+    U_blocks = np.kron(G, G)
+    assert psi_bqp_4factor(U_blocks, n_qubits=4, cuts="single") > 1.0
+    ent_all, cut = min_operator_entanglement(U_blocks, cuts="all")
+    assert ent_all == 0.0 and cut == (0, 1)
+    assert psi_bqp_4factor(U_blocks, n_qubits=4, cuts="all") == 0.0
+
+
 if __name__ == "__main__":
     test_bare_kloosterman_ai_and_feng_liao_yang_attack()
     print("[PASS] test_bare_kloosterman_ai_and_feng_liao_yang_attack")
@@ -391,4 +451,6 @@ if __name__ == "__main__":
     print("[PASS] test_4q_grid_and_composite_vs_prime_forrelation")
     test_otoc_theorems_and_continuous_local_invariance()
     print("[PASS] test_otoc_theorems_and_continuous_local_invariance")
+    test_entanglement_gated_psi_4factor()
+    print("[PASS] test_entanglement_gated_psi_4factor")
     print("ALL ARTIN-SCHREIER & BASIS-FREE OTOC TESTS PASSED!")

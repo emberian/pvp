@@ -1,6 +1,6 @@
 # Repaired FinGoI Monotones, Directional Oracles (`A` vs `A^T`), and Lean 4 Theorems
 
-This report records exact algebraic proofs, Z3 `QF_LIA` exhaustive certificates, Lean 4.36.0 mechanized proofs, concrete Order-2 separation witnesses, directional oracle obstructions, and CEGIS monotone falsification results for Finitary Geometry of Interaction (`FinGoI`) over exact $\mathbb{Z}[1/\sqrt{2}]$ matrices (`DyadicMat`).
+This report records exact algebraic proofs, Z3 `QF_LIA` exhaustive certificates, Lean 4.36.0 mechanized proofs, concrete Order-2 query-separation witnesses, directional oracle bounds, and empirical CEGIS monotone search results for Finitary Geometry of Interaction (`FinGoI`) over exact $\mathbb{Z}[1/\sqrt{2}]$ matrices (`DyadicMat`).
 
 All executable implementations and verification tests live in `src/pvp_core/goi_monotone.py` and `tests/test_goi_monotone.py`.
 
@@ -46,7 +46,7 @@ Let $T_{-1} = U_{22}$ and $T_k = U_{21} A (U_{11} A)^k U_{12}$ for $k \ge 0$. Ea
 - *Row uniqueness*: Observe exact transpose duality $\mathrm{Ex}_K(U, A)^T = \mathrm{Ex}_K(U^T, A^T)$ (since $(A^T U_{11}^T)^k A^T = A^T (U_{11}^T A^T)^k$). Applying the column property to the sub-permutations $(U^T, A^T)$ yields row sums $\le 1$ for $\mathrm{Ex}_K(U, A)$. $\blacksquare$
 
 **Formal & Automated Certificates**:
-- **Lean 4.36.0** (Section 4): Mechanically proved for **all** $(d_{\mathrm{int}}, d_{\mathrm{ext}}, K : \mathbb{N})$ with zero `sorry` (`FinGoI.subperm_execGoI`, axioms `[propext, Quot.sound]`).
+- **Lean 4.36.0** (Section 4): Proved for **all** $(d_{\mathrm{int}}, d_{\mathrm{ext}}, K : \mathbb{N})$ (`execGoINat_isSubPerm` in `lean/PvPCore/FinGoI.lean`, axioms `[propext, Quot.sound]`).
 - **Z3 `QF_LIA` exhaustive proofs** (`z3_prove_zero_branching`, `z3_prove_signed_subperm_closure`): Certified `UNSAT` (zero counterexamples across all matrices with exact unbounded integer arithmetic) for:
   - `{0, 1}` sub-permutations & full permutations: $(d_{\mathrm{int}}, d_{\mathrm{ext}}) \in \{(1, 2), (2, 2), (3, 2), (3, 3)\}$.
   - `{-1, 0, +1}` signed sub-permutations: $(d_{\mathrm{int}}, d_{\mathrm{ext}}) \in \{(2, 2), (3, 2)\}$.
@@ -73,7 +73,7 @@ Counting oracle copies $k$ in $O_f \otimes I_k$ **without** bounding the interna
 | **$n=3$ High-Forrelation** (128 YES vs 128 NO, $\Phi = \pm 1/\sqrt{2}$; max $\Phi = 5\sqrt{2}/8 \approx 0.8839$ at $f = \mathrm{AND}_3$) | **$q = 1$** (`build_1query_forrelation_conduct(3)`): exact `Dyadic(0, 5, 3)` $= 5\sqrt{2}/8 \approx 0.8839 > 2/3$ | On 128-vs-128 zero-free subset: $q=1$: `0.000`; $q=2$: `0.3125`; $q=3$: **`0.6250 < 2/3`**; $q=4$: `0.8750`. Needs **$q \ge 4$** for gap $\ge 2/3$. |
 | **$n=4$ Bent-Dual Forrelation** (ALL 896 YES $\Phi=+1$ vs 896 NO $\Phi=-1$) | **$q = 1$**: exact $\langle Z_0 \rangle = \pm 1$, **`prob_gap = 1.000`** (error 0) | $q=1$: `0.000`; $q=2$: **`0.250`** ($= 2^{-n/2}$); $q=3$: **`0.500 < 2/3`**; $q=4$: `0.7143` ($5/7$). Needs **$q \ge 4$** for gap $\ge 2/3$. |
 | **General Even $n = 2m$ Bent-Dual** (all bent $f$) | **$q = 1$**: exact `prob_gap = 1.000` | Exact affine-invariance proof: $q=1 \implies \text{gap} = 0$; $q=2 \implies \text{gap} = \mathbf{2^{-n/2}}$ identically! |
-| **General $n$-Qubit 2-Forrelation** ($N = 2^n$, Aaronson-Ambainis) | **$q = 1$**: gap $\ge 2/3$ (exact `DyadicMat` conduct `U_Forr`) | **$q = \Omega(2^{n/2} / n)$** randomized classical queries (Aaronson-Ambainis STOC 2015) |
+| **General $n$-Qubit 2-Forrelation** ($N = 2^n$, Aaronson-Ambainis promise: YES $\Phi \ge 3/5$, NO $\lvert\Phi\rvert \le 1/100$) | **$q = 1$** per run (exact `DyadicMat` conduct `U_Forr`); $O(1)$ repetitions reach error $\le 1/3$ | **$q = \Omega(2^{n/2} / n)$** randomized classical queries (Aaronson-Ambainis STOC 2015) |
 | **General $n$-Qubit Deutsch-Jozsa** (constant vs balanced, zero-error) | **$q = 1$** (`build_1query_deutsch_jozsa_conduct(n)`): exact $\pm 1$ vs $0$ | **$q = 2^{n-1} + 1$** deterministic classical queries ($n=2: 3$; $n=3: 5$) |
 
 **Exact 2-Query Affine-Invariance Identity for Bent-Dual Forrelation**:
@@ -90,7 +90,9 @@ $$U_{\mathrm{echo}} = \begin{pmatrix} 0 & 0 & I_d \\ B & 0 & 0 \\ 0 & I_d & 0 \e
 
 We establish **two complementary obstructions** separating $A \oplus A^T$ ($k = 2$) from forward-only $A \otimes I_m$:
 
-#### Obstruction 1: Operator-Synthesis Weingarten Ceiling over $O(d)$
+#### Obstruction 1: Haar-Averaged Linear-Overlap Bound over $O(d)$
+
+The quantity bounded here is the Haar-averaged linear overlap $\frac{1}{d}\mathbb{E}_{A}[\mathrm{Tr}(\mathrm{target}(A)^T \mathrm{Ex}(U, A \otimes I_m))]$, not a worst-case fidelity: a conduct can match the target well on some $A$ while the average stays small. The 4th-moment formula below was checked against Haar-$O(d)$ Monte Carlo at $d = 4, 6$.
 1. **1-Query Transposition ($A \mapsto A^T$)**: Using $\mathbb{E}_{A \in O(d)}[A_{ij} A_{kl}] = \frac{1}{d}\delta_{ik}\delta_{jl}$ (which holds identically on the finite exact dyadic hyperoctahedral group $B_d = \{\pm 1\}^d \rtimes S_d$), every 1-query forward-only contractive FinGoI conduct $\mathrm{Ex}(U, A \otimes I_m) = U_{22} + \sum_{r=1}^m L_r A R_r$ satisfies:
    $$\frac{1}{d}\mathbb{E}_{A \in O(d)}\!\left[\mathrm{Tr}\bigl(A \cdot \mathrm{Ex}(U, A \otimes I_m)\bigr)\right] = \frac{1}{d^2}\sum_{r=1}^m \mathrm{Tr}(L_r^T R_r) \le \frac{1}{d^2}\sqrt{d}\sqrt{d} = \frac{1}{d}.$$
 2. **2-Query Reflective Echo ($A \mapsto A^T B A$)** for any symmetric traceless orthogonal $B \in O(d)$ ($\mathrm{Tr}(B) = 0, B = B^T, B^2 = I$):
@@ -98,12 +100,14 @@ We establish **two complementary obstructions** separating $A \oplus A^T$ ($k = 
    - Degree-0 and degree-1 terms vanish identically by $\mathrm{Tr}(B) = 0$ and $A \mapsto -A$ parity symmetry.
    - Exact $O(d)$ 4th-moment Weingarten evaluation reduces the 9 index pairings to 3 surviving contractions (`weingarten_echo_fidelity_exact`):
      $$\frac{1}{d}\mathbb{E}_{O(d)}\!\left[\mathrm{Tr}\bigl((A^T B A)^T \mathrm{Ex}(U, A \otimes I_m)\bigr)\right] = \frac{1}{d(d-1)(d+2)}\sum_{r,s=1}^m \Bigl[\mathrm{Tr}(R_s)\mathrm{Tr}(L_r B M_{rs}^T) + \mathrm{Tr}(R_s^T L_r B M_{rs}^T) - \frac{2}{d}\mathrm{Tr}(R_s^T M_{rs} B L_r^T)\Bigr].$$
-   - Using $\|\vec{e}\|_2 \le d$ (where $e_s = \mathrm{Tr}(R_s)$), $\|\mathcal{L}\|_F, \|\mathcal{R}\|_F \le \sqrt{d}$, and the $m$-independent partial-transpose operator-norm bound $\|\widetilde{M}\|_{\mathrm{op}} \le d \|M\|_{\mathrm{op}} \le d$, each of the three sums has magnitude $\le d^2$, yielding the **exact $m$-independent ceiling** (`weingarten_echo_upper_bound`):
+   - Using $\|\vec{e}\|_2 \le d$ (where $e_s = \mathrm{Tr}(R_s)$), $\|\mathcal{L}\|_F, \|\mathcal{R}\|_F \le \sqrt{d}$, and the $m$-independent partial-transpose operator-norm bound $\|\widetilde{M}\|_{\mathrm{op}} \le d \|M\|_{\mathrm{op}} \le d$, each of the three sums has magnitude $\le d^2$, yielding the **$m$-independent bound** (`weingarten_echo_upper_bound`):
      $$\left|\frac{1}{d}\mathbb{E}_{A \in O(d)}\!\left[\mathrm{Tr}\bigl((A^T B A)^T \mathrm{Ex}(U, A \otimes I_m)\bigr)\right]\right| \le \frac{2(d + 1)}{(d - 1)(d + 2)} = O\!\left(\frac{1}{d}\right).$$
    - Concrete values: $d = 4 \implies \le \frac{5}{9} \approx 0.5556 < 2/3$; $d = 8 \implies \le \frac{9}{35} \approx 0.2571$; $d = 16 \implies \le \frac{17}{135} \approx 0.1259$ (vs exact **`1.000`** with $A \oplus A^T$).
    - **Tightness within a factor of 2**: Both the 1-copy conduct $A B A$ and the Choi-Jamiolkowski teleportation protocol `eval_cj_forward_echo` ($\mathrm{Ex}(U_{\mathrm{CJ}}, A \otimes I_{2d^2}) = \frac{1}{d} A^T B A$) achieve normalized fidelity **exactly $1/d$**.
 
 #### Obstruction 2: Full Born-Rule Decision Separation (Reflective-Echo Sibling Parity)
+
+The $\Omega(\sqrt{d})$ bound below is the standard BBBV hybrid argument (folklore for permutation-inversion-type tasks), applied to this task.
 Because Born measurement $|\langle y | \mathrm{Ex}(U, A) | x \rangle|^2$ already puts $A^T$ on the bra side, single matrix elements $\langle x | A^T B A | y \rangle$ are measurable in 1 forward query. To defeat **all** forward-only quantum algorithms (including arbitrary Born-rule measurements and ancillas), define the **Sibling-Parity Task** on $A \in S_d \subset O(d)$ (even $d = 2^n \ge 4$) with fixed LSB-flip $B = I_{d/2} \otimes X$:
 - Let $x^* = (A^T B A)(0) = A^{-1}(A(0) \oplus 1)$, promised $x^* \in \{2, \dots, d - 1\}$ (balanced: $(d-2)/2$ even vs $(d-2)/2$ odd). Decide whether $x^*$ is even (YES) or odd (NO).
 - **With $A \oplus A^T$ ($k = 2$ queries)**: $\mathrm{Ex}(U_{\mathrm{echo}}, A \oplus A^T) |0\rangle = |x^*\rangle$ decides the parity with **exact probability $1.0$** (`gap = 1.0`, error $0$).
@@ -116,6 +120,8 @@ Because Born measurement $|\langle y | \mathrm{Ex}(U, A) | x \rangle|^2$ already
 
 ## 3. Automated CEGIS Monotone Search & $\pm 1/6$ Robustness
 
+**Every surviving candidate scores Clifford $H^{\otimes n}$ maximally.** $H^{\otimes n}$ is classically simulable (Gottesman–Knill), yet it attains the largest `l1_row_norm` ($2^{n/2}$) and `subperm_frob_dist` / `signed_subperm_frob_dist` ($1$) values in the table. These functionals measure distance from the classical MASA normalizer (signed permutations), not quantum computational hardness, and none of them separates `P` from `PromiseBQP`.
+
 We evaluate 10 candidate functionals across a randomized classical MASA suite (`X^n`, `{Toffoli, CNOT, X}` circuits, Bennett compute-copy-uncompute, `!`-multiplexing $C \otimes I_2$, and nilpotent GoI executions $\mathrm{Ex}(C, A)$) and adversarial $\pm 1/6$ operator-norm perturbations of $H^{\otimes 4}$ and executed 1-query Forrelation $\mathrm{Ex}(U_{\mathrm{Forr}}, O_{f,g})$ (`run_cegis_monotone_search(seed=2026)`):
 
 | Candidate Functional | CEGIS Verdict | Classical Max (Witness) | Exact $H^{\otimes 4}$ | $\pm 1/6$ Perturbed $H^{\otimes 4}$ Min | $\pm 1/6$ Perturbed Forrelation ($n=3$) Min |
@@ -125,11 +131,11 @@ We evaluate 10 candidate functionals across a randomized classical MASA suite (`
 | `nuclear_norm_normalized` ($\frac{1}{N}\|M\|_*$) | **FALSIFIED (NO SEP.)** | `1.0000` (`X^2`) | `1.0000` | `0.8333` | `0.8333` |
 | `gamma2_norm` ($\gamma_2(M)$) | **FALSIFIED (NO SEP.)** | `1.0000` (`X^2`) | `1.0000` | `0.8333` | `0.8333` |
 | `dyadic_sde` ($\mathrm{sde}(M)$) | **FALSIFIED (NOISE)** | `0.0000` (all) | `4.0000` | `0.0000` (discontinuous) | `0.0000` |
-| **`l1_row_norm`** ($\|M\|_{\infty \to \infty}$) | **CERTIFIED ROBUST** | **`1.0000`** | **`4.0000`** | **`3.3333`** ($\ge \frac{5}{6}\cdot 4$) | **`2.8957`** |
-| **`avg_l1_norm`** ($\frac{1}{N}\sum_{i,j} |M_{ij}|$) | **CERTIFIED ROBUST** | **`1.0000`** | **`4.0000`** | **`3.3333`** ($\ge \frac{5}{6}\cdot 4$) | **`2.7916`** |
-| **`subperm_frob_dist`** ($d_F(M, \mathcal{C}_N)$) | **CERTIFIED ROBUST** | **`0.0000`** | **`1.0000`** | **`0.8333`** ($\ge 5/6$) | **`0.8139`** |
-| **`signed_subperm_frob_dist`** ($d_F(M, \mathcal{B}_N)$) | **CERTIFIED ROBUST** | **`0.0000`** | **`1.0000`** | **`0.8333`** ($\ge 5/6$) | **`0.7940`** |
-| **`subperm_trace_dist_lb`** ($d_{\mathrm{tr}}(M, \mathcal{C}_N)$) | **CERTIFIED ROBUST** | **`0.0000`** | **`0.7500`** | **`0.5833`** ($\ge \frac{5}{6} - \frac{1}{4}$) | **`0.3295`** |
+| **`l1_row_norm`** ($\|M\|_{\infty \to \infty}$) | **SURVIVED (empirical)** | **`1.0000`** | **`4.0000`** | **`3.3333`** ($\ge \frac{5}{6}\cdot 4$) | **`2.8957`** |
+| **`avg_l1_norm`** ($\frac{1}{N}\sum_{i,j} |M_{ij}|$) | **SURVIVED (empirical)** | **`1.0000`** | **`4.0000`** | **`3.3333`** ($\ge \frac{5}{6}\cdot 4$) | **`2.7916`** |
+| **`subperm_frob_dist`** ($d_F(M, \mathcal{C}_N)$) | **SURVIVED (empirical)** | **`0.0000`** | **`1.0000`** | **`0.8333`** ($\ge 5/6$) | **`0.8139`** |
+| **`signed_subperm_frob_dist`** ($d_F(M, \mathcal{B}_N)$) | **SURVIVED (empirical)** | **`0.0000`** | **`1.0000`** | **`0.8333`** ($\ge 5/6$) | **`0.7940`** |
+| **`subperm_trace_dist_lb`** ($d_{\mathrm{tr}}(M, \mathcal{C}_N)$) | **SURVIVED (empirical)** | **`0.0000`** | **`0.7500`** | **`0.5833`** ($\ge \frac{5}{6} - \frac{1}{4}$) | **`0.3295`** |
 
 ### Key Analytical Proofs for Falsifications and Survivors
 
@@ -149,13 +155,13 @@ We evaluate 10 candidate functionals across a randomized classical MASA suite (`
 CEGIS also caught a striking concrete instance of why single-input / fixed-oracle evaluation cannot directly support a matrix monotone:
 - **Tier 1 (Single-Input Evaluation $\langle 0^n | U | 0^n \rangle$ and Fixed-Oracle Collapse)**: For a fixed $n=2$ bent function $f(x_1, x_2) = x_1 x_2$, the executed 2-query Self-Forrelation matrix $M_{\mathrm{Forr}}(f, f) = H^{\otimes 2} D_f H^{\otimes 2} D_f H^{\otimes 2} = \mathrm{SWAP}\cdot\mathrm{CZ}$ is a **signed permutation** with `l1_row_norm == 1` and `d_F_signed == 0`! Moreover, for any single Boolean decision output on $|0^n\rangle$, a 1-gate classical lookup ($I$ or $X_0$) matches $\langle 0 | U | 0^n \rangle$ with overlap $1$.
 - **Tier 2 (First-Order Full-Matrix Conduct Approximation $\|M - U\|_{\mathrm{op}} \le 1/6$)**: Across all $2^n$ computational inputs simultaneously, coherent unitaries like $H^{\otimes n}$ (and the unexecuted 1-query Forrelation conduct $U_{\mathrm{Forr}}$ itself, which has `l1_row_norm` $= 2^{(n+2)/2}$ and `d_F_signed == 1`) are exponentially/constantly separated from $\mathcal{C}_N$ and $\mathcal{B}_N$ under $\pm 1/6$ noise. However, a cleanly Bennett-uncomputed `PromiseBQP` decision unitary $U_{\mathrm{clean}} |x, 0\rangle = |x, L(x)\rangle$ has an end-to-end matrix inside $\mathcal{C}_{2^n}$ (polynomial quantum circuit size vs possibly exponential classical circuit size), so a first-order monotone on the *final* uncomputed matrix alone does not separate `P` from `PromiseBQP`.
-- **Tier 3 (Order-2 Conduct Monotone $\Phi^{(2)}_{\mathcal{A}}(U) = \sup_{A \in \mathcal{A}} \Phi(\mathrm{Ex}(U, A))$ & Query-Stratified Separation)**: Evaluating over an oracle family $\mathcal{A} \subseteq \mathcal{C}_{d_{\mathrm{int}}}$ binds Investigations 1, 2, and 3 together: by Theorem 1.2 (Zero-Branching), every classical MASA conduct $C$ satisfies $\mathrm{l1\_row}^{(2)}_{\mathcal{A}}(C) \le 1$ and $d_F^{(2)}(C) = 0$ and collapses to a $q$-query randomized decision tree, whereas quantum conducts ($U_{\mathrm{Forr}}$, $U_{\mathrm{SF}}$) maintain $\Phi^{(2)}_{\mathcal{A}}(U) \ge 2^{n/2}$ (robust under $\pm 1/6$ noise) and achieve $q = 1$ vs $\Omega(2^{n/2}/n)$ separation on 1-bit decision outputs.
+- **Tier 3 (Order-2 Conduct Monotone $\Phi^{(2)}_{\mathcal{A}}(U) = \sup_{A \in \mathcal{A}} \Phi(\mathrm{Ex}(U, A))$ & Query-Stratified Separation)**: Evaluating over an oracle family $\mathcal{A} \subseteq \mathcal{C}_{d_{\mathrm{int}}}$ binds Investigations 1, 2, and 3 together: by Theorem 1.2 (Zero-Branching), every classical MASA conduct $C$ satisfies $\mathrm{l1\_row}^{(2)}_{\mathcal{A}}(C) \le 1$ and $d_F^{(2)}(C) = 0$ and collapses to a $q$-query randomized decision tree, whereas quantum conducts ($U_{\mathrm{Forr}}$, $U_{\mathrm{SF}}$) maintain $\Phi^{(2)}_{\mathcal{A}}(U) \ge 2^{n/2}$ (robust under $\pm 1/6$ noise) and achieve the Aaronson–Ambainis $q = 1$ vs $\Omega(2^{n/2}/n)$ query separation on 1-bit decision outputs. The large $\Phi^{(2)}$ value is shared by Clifford conducts such as $H^{\otimes n}$, so it is the query bound, not the monotone, that carries the separation.
 
 ---
 
 ## 4. Verified Lean 4.36.0 Proof & Blueprint Signatures
 
-The Zero-Branching Theorem (`FinGoI.subperm_execGoI`) below was **mechanically compiled and verified in Lean 4.36.0** with **zero `sorry`** and axioms `[propext, Quot.sound]` (constructive, no Mathlib dependency required for the core combinatorial theorem), followed by typechecked blueprint signatures for the Mathlib-backed analytic theorems.
+The Zero-Branching Theorem was compiled in Lean 4.36.0 with axioms `[propext, Quot.sound]` (no Mathlib dependency); the standalone sketch below calls it `subperm_execGoI`, and in `lean/PvPCore/FinGoI.lean` it is `execGoINat_isSubPerm` (all dimensions), which is the module's genuine general content. The same module's `classical_subperm_1q_blind_to_sign_oracles` and `no_classical_subperm_separates_I2_vs_Z_1q` show that diagonal $\pm 1$ phase oracles are invisible to sub-permutation GoI. That is not a classical-vs-quantum separation: a classical machine given the standard bit-flip oracle separates $I_2$ from $Z$ with one query. The blueprint signatures for the Mathlib-backed analytic theorems follow.
 
 ```lean
 namespace FinGoI
@@ -210,7 +216,7 @@ structure IsSubPerm {m n : Nat} (M : Mat Int m n) : Prop where
   row_unique : ∀ i j₁ j₂, M i j₁ = 1 → M i j₂ = 1 → j₁ = j₂
   col_unique : ∀ i₁ i₂ j, M i₁ j = 1 → M i₂ j = 1 → i₁ = i₂
 
--- Mechanically verified in Lean 4.36.0 (zero sorry; axioms: [propext, Quot.sound]):
+-- Verified in Lean 4.36.0 (axioms: [propext, Quot.sound]):
 -- theorem execGoI_transpose {dInt dExt : Nat}
 --     (U : Mat Int (dInt + dExt) (dInt + dExt)) (A : Mat Int dInt dInt) (K : Nat) :
 --     (execGoI U A K).transpose = execGoI U.transpose A.transpose K

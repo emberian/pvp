@@ -6,22 +6,24 @@ Probe 1 — Algebraic Immunity, Annihilators, and Higher-Genus Artin-Schreier Fo
      dim Ann_d(1 xor h) via uint64 bit-packed GF(2) Reed-Muller evaluation matrices,
      plus explicit annihilator witness reconstruction and GL(n, F_2) affine invariance.
   2. Explicit Feng-Liao-Yang / Nawaz-Gong-Gupta annihilator attack on bare Kloosterman
-     h_Kloos(z) = Tr(z^{2^n - 2}), confirming exact sub-optimal scaling
-     AI(h_Kloos) = ceil(2*sqrt(n)) - 2 (strictly dropping below ceil(n/2) at
-     n = 9, 11, 12, ...), with O(n) key entropy mod GL(n, F_2).
+     h_Kloos(z) = Tr(z^{2^n - 2}). Feng-Liao-Yang give the UPPER bound
+     AI(h_Kloos) <= ceil(2*sqrt(n)) - 2; we observe it holds with equality for n = 5..12
+     (below ceil(n/2) at n = 9, 11, 12). Equality beyond n = 12 is not claimed.
   3. Laurent Artin-Schreier curves w^2 + w = L(z) + b*z with
      L(z) = sum_{j=1}^k a_j z^{-(2j-1)} + sum_{j=1}^m c_j z^{2j-1}:
        - Exact point-counting identity W_L(b) = #C_{L,b}(GF(2^n)) - 2^n (computable in
          deterministic O~(g^5 n^3) = poly(n) via Denef-Vercauteren / Lauder-Wan 2-adic
          Monsky-Washnitzer cohomology),
-       - Katz-Sarnak USp(2g) -> Gaussian Forrelation limit sqrt(2/pi) ~= 0.797885 > 2/3
-         and 4th moment E[X^4] -> 3.0 (distinct from g=1 Sato-Tate 8/(3*pi) ~= 0.848826
-         and E[X^4] -> 2.0),
-       - Zero flat 2-planes, Theta(k*n) bits of key entropy, and restoration of exact
-         optimal AI = ceil(n/2) across n = 5..12 (once balanced on odd n).
+       - numerically Phi ~ sqrt(2/pi) ~= 0.797885 and E[X^4] ~ 3.0, consistent with a
+         large-genus Gaussian limit (USp(2g) monodromy in characteristic 2 is a heuristic
+         here, not proved), versus g=1 Sato-Tate 8/(3*pi) ~= 0.848826, E[X^4] -> 2.0,
+       - Zero flat 2-planes, Theta(k*n) bits of key entropy, and optimal AI = ceil(n/2)
+         across n = 5..12 (once balanced on odd n). Like the elliptic case, the unmasked
+         pair is classically estimable by point counting the curves C_{L,b}.
   4. Carlet-Feng optimal-AI indicator function: achieves AI = ceil(n/2) and high
-     Phi_{f, sgn(f_hat)} > 0.80, but lacks polynomial-size white-box circuits for both
-     f (discrete log in GF(2^n)*) and sgn(f_hat) (incomplete character sum).
+     Phi_{f, sgn(f_hat)} > 0.80. Its natural circuit needs discrete log in GF(2^n)*
+     (quasi-polynomial classically); we know no poly-size circuit for f or sgn(f_hat),
+     which is not a proof that none exists.
 
 Probe 2 — Basis-Free / Orbit-Invariant Upgrade Psi_BQP_inv(U) & OTOC Cumulants:
   1. Concrete spoofing counterexamples that fool naive computational-basis Psi_BQP:
@@ -45,6 +47,12 @@ Probe 2 — Basis-Free / Orbit-Invariant Upgrade Psi_BQP_inv(U) & OTOC Cumulants
        - Exact Voiculescu mixed 4th free cumulant kappa_4(U P U^dag, Q, U P U^dag, Q) = O_U(P,Q) - 2 T_{P,Q}(U),
        - U(2)^{otimes n} x U(2)^{otimes n} x S_n invariant local-Pauli OTOC and bipartite
          operator entanglement 1 - OTOC_{A|B}(U).
+  4. Psi_BQP_inv is still positive on tensor products of generic single-qubit gates
+     ((T H T)^{(x)3} scores ~2.55). `psi_bqp_inv_entangled` multiplies it by
+     min_q S_op^{(q)}(U), the least single-qubit-vs-rest operator Schmidt entropy, which sends
+     those products to 0. It remains a necessary-condition filter: disjoint 2-qubit blocks
+     G (x) G fool the single-qubit gate (cuts="all" removes them), and shallow or
+     low-treewidth simulable circuits are entangled across every cut.
 """
 
 from __future__ import annotations
@@ -1175,3 +1183,117 @@ def build_benchmark_zoo_4q() -> list[tuple[str, np.ndarray]]:
         ("4q Deep Clifford CZ-H4-CZ", U_cliff4_deep),
         ("4q Kloosterman Forr (comp)", U_forr4),
     ]
+
+
+# =============================================================================
+# Part 4: Entanglement-gated Psi_BQP_inv (4-factor) and its known limits
+# =============================================================================
+
+
+def operator_schmidt_entropy(U: np.ndarray, subsystem_a: tuple[int, ...]) -> float:
+    """Operator Schmidt entropy (bits) of U across the cut A | B, A = `subsystem_a`.
+
+    Writes U = sum_k s_k A_k (x) B_k with Hilbert-Schmidt-orthonormal A_k, B_k
+    (the singular values of the realigned matrix), sets p_k = s_k^2 / Tr(U^dag U)
+    and returns -sum_k p_k log2 p_k. It vanishes exactly when U = A (x) B is a
+    product across the cut. Qubit 0 is the most significant tensor factor.
+    """
+    U_c = np.asarray(U, dtype=np.complex128)
+    dim = U_c.shape[0]
+    n = dim.bit_length() - 1
+    a_set = sorted(set(subsystem_a))
+    b_set = [q for q in range(n) if q not in a_set]
+    if not a_set or not b_set:
+        return 0.0
+    da, db = 1 << len(a_set), 1 << len(b_set)
+    # U[i_0..i_{n-1}, j_0..j_{n-1}] -> R[(i_A, j_A), (i_B, j_B)]
+    t = U_c.reshape([2] * (2 * n))
+    out_axes_a = a_set
+    in_axes_a = [n + q for q in a_set]
+    out_axes_b = b_set
+    in_axes_b = [n + q for q in b_set]
+    R = np.transpose(t, out_axes_a + in_axes_a + out_axes_b + in_axes_b).reshape(da * da, db * db)
+    s = np.linalg.svd(R, compute_uv=False)
+    w = s**2
+    total = float(np.sum(w))
+    p = w[w > 1e-14 * total] / total
+    ent = float(-np.sum(p * np.log2(p)))
+    return 0.0 if ent < 1e-10 else ent
+
+
+def min_operator_entanglement(U: np.ndarray, cuts: str = "single") -> tuple[float, tuple[int, ...]]:
+    """Minimum operator Schmidt entropy over a family of cuts, and the minimizing side A.
+
+    cuts="single": the n cuts {q} | rest (single-qubit-vs-rest).
+    cuts="all":    every nontrivial unordered bipartition A | B, each listed once by the side A
+                   that omits qubit n-1 (2^{n-1} - 1 cuts).
+    """
+    dim = np.asarray(U).shape[0]
+    n = dim.bit_length() - 1
+    if cuts == "single":
+        families = [(q,) for q in range(n)]
+    elif cuts == "all":
+        families = [
+            tuple(q for q in range(n) if (mask >> q) & 1)
+            for mask in range(1, 1 << n)
+            if not (mask >> (n - 1)) & 1  # one representative per unordered cut
+        ]
+    else:
+        raise ValueError("cuts must be 'single' or 'all'")
+    best = (math.inf, ())
+    for a in families:
+        e = operator_schmidt_entropy(U, a)
+        if e < best[0]:
+            best = (e, a)
+    return best
+
+
+@dataclass
+class EntangledInvariantProfile:
+    name: str
+    psi_inv: float               # 3-factor Br_inv * M_2 * Mj_inv
+    min_op_entanglement: float   # min over the chosen cut family of S_op
+    argmin_cut: tuple[int, ...]
+    cuts: str
+    psi_4factor: float           # psi_inv * min_op_entanglement
+
+
+def psi_bqp_inv_entangled(
+    U: np.ndarray, name: str = "", cuts: str = "single", exact_clifford: bool = True
+) -> EntangledInvariantProfile:
+    """4-factor functional Psi_BQP^inv(U) * min_cut S_op(U).
+
+    The 3-factor Psi_BQP^inv is positive on tensor products of generic single-qubit gates,
+    e.g. (T H T)^{(x)3} scores ~2.55, although such circuits are trivially simulable.
+    Gating by the minimum single-qubit-vs-rest operator Schmidt entropy sends every circuit
+    that leaves some qubit unentangled to exactly 0.
+
+    This is a filter of necessary conditions, not a simulability witness. With cuts="single",
+    a product of two entangling 2-qubit blocks on disjoint pairs still scores > 0; cuts="all"
+    removes every circuit that factorizes across some bipartition, but constant-depth and
+    low-treewidth circuits (classically simulable) are entangled across every cut and still
+    score > 0. A circuit that leaves one qubit idle scores 0 regardless of what it does elsewhere.
+    """
+    prof = evaluate_invariant_triple_functional(
+        name, U, exact_clifford=exact_clifford, compute_otoc=False
+    )
+    ent, cut = min_operator_entanglement(U, cuts=cuts)
+    psi4 = prof.psi_inv * ent
+    if abs(psi4) < 1e-12:
+        psi4 = 0.0
+    return EntangledInvariantProfile(
+        name=name,
+        psi_inv=prof.psi_inv,
+        min_op_entanglement=ent,
+        argmin_cut=cut,
+        cuts=cuts,
+        psi_4factor=psi4,
+    )
+
+
+def psi_bqp_4factor(U: np.ndarray, n_qubits: int | None = None, cuts: str = "single") -> float:
+    """Scalar value of `psi_bqp_inv_entangled` (n_qubits is checked against U's dimension)."""
+    dim = np.asarray(U).shape[0]
+    if n_qubits is not None and dim != (1 << n_qubits):
+        raise ValueError(f"U has dimension {dim}, expected 2^{n_qubits}")
+    return psi_bqp_inv_entangled(U, cuts=cuts).psi_4factor

@@ -1,5 +1,5 @@
 #set document(
-  title: "Clean-Purity Monogamy and the Relativized Failure of Quantum Catalytic Space Collapse",
+  title: "Limits on Quantum Catalytic Space Collapse: Uniform Oracle Separations and Two-Qubit Commutator Trees",
   author: "Ember Arlynx",
 )
 
@@ -23,6 +23,8 @@
 #set math.equation(numbering: "(1)")
 
 #let tensor = $⊗$
+#let ket(x) = $|#x chevron.r$
+#let bra(x) = $chevron.l #x|$
 #let thmcounter = counter("thm")
 
 #let thmbox(kind, title, body) = block(
@@ -34,13 +36,15 @@
   below: 0.9em,
 )[
   #thmcounter.step()
-  *#kind #context thmcounter.display()#if title != none [ (#title)].* #emph(body)
+  *#kind #context thmcounter.display()#if title != none [ (#title)].* #body
 ]
 
 #let theorem(title: none, body) = thmbox("Theorem", title, body)
+#let lemma(title: none, body) = thmbox("Lemma", title, body)
 #let proposition(title: none, body) = thmbox("Proposition", title, body)
 #let corollary(title: none, body) = thmbox("Corollary", title, body)
 #let definition(title: none, body) = thmbox("Definition", title, body)
+#let example(title: none, body) = thmbox("Example", title, body)
 #let remark(title: none, body) = block(
   width: 100%,
   above: 0.7em,
@@ -57,13 +61,14 @@
 ]
 
 #align(center)[
-  #text(size: 16.5pt, weight: "bold")[
-    Clean-Purity Monogamy and the Relativized Failure of Quantum Catalytic Space Collapse
+  #text(size: 16pt, weight: "bold")[
+    Limits on Quantum Catalytic Space Collapse:\
+    Uniform Oracle Separations and Two-Qubit Commutator Trees
   ]
   #v(0.6em)
   #text(size: 11pt)[Ember Arlynx]
   #v(0.2em)
-  #text(size: 9.5pt, fill: luma(90))[December 2026 — Mechanized Companion Artifact: `lean/PvPCore` (Lean 4.36.0, zero `sorry`)]
+  #text(size: 9.5pt, fill: luma(90))[December 2026 · companion Lean 4 development: `lean/PvPCore`]
 ]
 
 #v(0.8em)
@@ -73,160 +78,272 @@
   fill: luma(246),
   radius: 3pt,
 )[
-  *Abstract.* Can quantum circuits replace initialized ("clean") auxiliary workspace with uninitialized ("catalytic") qubits whose arbitrary state—and external entanglement—must be restored at the end of the computation? Folkertsma, Mertz, Strelchuk, and Subramanian @FMSS26 recently proved that all Clifford circuits, semi-Clifford circuits, and fixed-level diagonal gates in the Clifford hierarchy achieve full logarithmic depth reduction with *zero* clean auxiliary qubits ($s = 0$), and posed *Conjecture 1 (Space Collapse)*: whether every universal quantum circuit of size $T$ and clean auxiliary space $a$ admits a polynomial-size catalytic implementation without clean auxiliary workspace.
+  *Abstract.* Folkertsma, Mertz, Strelchuk and Subramanian @FMSS26 showed that Clifford, semi-Clifford and fixed-level diagonal Clifford-hierarchy circuits have fast catalytic implementations with no clean ancillas, and conjectured (their Conjecture 1, _space collapse_) that every circuit of size $T_0$ with $a$ clean ancillas has a catalytic implementation of size $"poly"(T_0)$. We record three facts about the limits of this conjecture.
 
-  We establish a sharp two-sided boundary across the Clifford/non-Clifford divide, accompanied by a self-contained, zero-`sorry` Lean 4.36.0 formalization (`PvPCore`). On the constructive side, we show that even $s = 1$ clean qubit and $c = 1$ catalytic qubit ($2$ qubits total) strictly outperform classical reversible catalysis at identical space: a $4$-query Controlled-Hadamard commutator over $O(4, ZZ[1/sqrt(2)])$ evaluates arbitrary height-$h$ binary `AND` trees with exact Pauli-basis restoration, whereas classical $S_4 = "AGL"(2, FF_2)$ permutations are affine-locked. On the obstruction side, we prove *Clean-Purity Monogamy* in both exact and bounded-error regimes:
-  1. *Exact Unitary Regime ($epsilon = 0$):* For any circuit on $s$ clean qubits and *arbitrary* $c >= 0$ catalytic qubits satisfying exact catalytic restoration, every rank-$r$ clean observable ($r <= 2^s - 1$) has real Hessian rank at most $2r <= 2(2^s - 1)$ at every zero, forcing $s >= h + 1$ clean qubits on height-$h$ binary non-Clifford Quantum OR trees independently of both $c$ and gate count $T$.
-  2. *Bounded-Error & Black-Box Regime:* Extending Shao's tracial sensitivity framework @Shao26 to $s$ clean and $c$ catalytic qubits—even when $m - s$ of an $m$-qubit phase oracle's address wires are supplied directly by the catalytic register—we show via Schatten-$1$/Hölder duality that the $2^c$ catalyst dimension cancels identically: $|partial_(x_i) p(x)| <= 2 T dot 2^(s - m)$ and $L_(1,2)(p) <= T^2 dot 2^s$. Consequently, $2$-Forrelation requires $T = Omega(2^((m - 2s)/4))$ queries, refuting the black-box relativization of Folkertsma et al.'s Space Collapse Conjecture (even without depth restrictions) and proving that Williams's classical $"TIME"[t] subset.eq "SPACE"[O(sqrt(t log t))]$ compression @Wil25 cannot relativize to wide linear-gate quantum circuits ($"BQTIME"[t]^O subset.eq.not "BQCSPACE"[o(t), infinity]^O$).
+  + *Uniform relativized approximate space collapse fails.* Relative to _controlled_ phase oracles for 2-Forrelation under the Girish–Raz–Zhan promise, the one-qubit family $U_O = Z^("Forr"(O))$ has clean oracle circuits of size $T_0 = Theta(m^5)$, depth $O(log m)$ and $Theta(m^5)$ clean ancillas with error $2^(-Omega(m^2))$. Every catalytic oracle circuit with $s$ clean qubits and any number $c$ of catalytic qubits that implements $U_O$ to operator error $1\/6$ on all promise oracles makes $T$ queries with $T^2 dot 2^s = Omega(2^(m\/2))$; at $s = O(1)$, $T = 2^(Omega(T_0^(1\/5)))$. The lower bound is Shao's DQC#sub[1] sensitivity bound @Shao26 in its DQC#sub[$s$] form (his Remark 2.2), transferred to catalytic machines by convexity over the maximally mixed catalyst and combined with the Fourier-growth reduction of Girish, Raz and Zhan @GRZ21. Conjecture 1 itself, which is non-uniform and exact, is not refuted; @sec:gap explains the gap.
+  + *Two-wire commutator trees.* One clean and one catalytic qubit evaluate every De Morgan formula of depth $h$ exactly, as the phase-exact unitary $X^(f(x)) tensor I$, with $4^h$ bit-flip queries and gates over $ZZ[1\/sqrt(2)]$. This is a phase-exact, catalytic form of the Barrington @Bar89 and Ablayev–Moore–Pollett @AMP02 constructions. With bit-flip queries, one wire (quantum, phase-exact) or two classical wires compute only $FF_2$-affine functions; three classical wires suffice.
+  + *Output tangent rank.* Under exact restoration, the clean register carries a pure state, so a smooth state-preparation family has Hessian rank at most $2(2^s - 1) = dim_RR CC P^(2^s - 1)$ at a zero of any acceptance observable. This bounds the clean _output_ register, tightly, and says nothing about the clean ancillas of Conjecture 1.
 ]
 
 = Introduction
 
-Auxiliary workspace is a foundational resource in both classical and quantum circuit synthesis, trading additional memory for parallel depth reduction or succinct intermediate state representation. Standard quantum circuit compilers assume that auxiliary qubits are *clean*—initialized in $|0 chevron.r$—whereas physical processors frequently hold idle qubits storing live entangled states that cannot be erased. In the *catalytic* model introduced classically by Buhrman, Cleve, Koucký, Loff, and Speelman @BCK14 and lifted to quantum computation by Buhrman et al. @BFM25, an algorithm acts on an $s$-qubit clean register $cal(H)_S$ (initialized in $|0^s chevron.r$ or holding an $n$-qubit input $|psi chevron.r$) alongside a $c$-qubit catalytic work register $cal(H)_C$ in an *arbitrary* unknown state $|tau chevron.r$, subject to the restoration requirement
-$ C (|psi chevron.r_S tensor |tau chevron.r_C) = (U |psi chevron.r_S) tensor |tau chevron.r_C quad forall |psi chevron.r_S in cal(H)_S, forall |tau chevron.r_C in cal(H)_C. $ <eq:cat-def>
-
-Classically, catalytic memory exhibits dramatic compression power: determinant and shortest distance admit simultaneous sublinear/near-linear catalytic space and polynomial time @CDS26, and Cook–Mertz tree evaluation underpins Williams's theorem $"DTIME"[t] subset.eq "DSPACE"[O(sqrt(t log t))]$ @Wil25. Quantumly, Folkertsma, Mertz, Strelchuk, and Subramanian @FMSS26 recently demonstrated that every $n$-qubit Clifford circuit, semi-Clifford unitary, and fixed-level diagonal gate in the Clifford hierarchy $cal(C)_k$ admits an $O(log n)$-depth catalytic compilation using *zero* clean auxiliary qubits. Motivated by these collapses, Section 1.3 of @FMSS26 poses the following central open problem:
+In the catalytic model of Buhrman, Cleve, Koucký, Loff and Speelman @BCK14, lifted to quantum computation by Buhrman et al. @BFM25, a computation has a clean register (initialized, or holding the input) and a catalytic register in an arbitrary unknown state that must be returned intact. For unitary synthesis, Folkertsma et al. @FMSS26[Def. 5] require of a circuit $C$ implementing an $n$-qubit unitary $U$ with a catalytic work register $W$:
+$ C (ket(psi)_I tensor ket(tau)_W) = (U ket(psi)_I) tensor ket(tau)_W quad "for all" ket(psi)_I, ket(tau)_W, quad "i.e." quad C = U tensor I_W, $ <eq:cat-def>
+possibly up to one global phase $e^(i theta)$ independent of input and work state. They prove that every $n$-qubit Clifford circuit, semi-Clifford unitary and fixed-level diagonal gate in the Clifford hierarchy has an $O(log n)$-depth catalytic implementation with no clean ancillas, and ask whether this extends to all circuits:
 
 #block(
   inset: (x: 12pt, y: 7pt),
   stroke: (left: 1.5pt + luma(120)),
 )[
-  *Conjecture 1 of Folkertsma–Mertz–Strelchuk–Subramanian @FMSS26 (Space Collapse).* _Every $n$-qubit unitary $U$ with a size $T_0$, depth $d$, clean auxiliary space $a$ implementation over a universal gate set $cal(G)$ has a corresponding catalytic implementation (with zero clean auxiliary qubits) of size $"poly"(T_0)$, depth $d dot "polylog"(T_0)$, and catalytic space $"poly"(n, T_0, a)$._
+  *Conjecture 1 of @FMSS26 (space collapse).* _Every $n$-qubit unitary $U$ with a size $T_0$, depth $d$, space $a$ implementation over a universal gate set $cal(G)$ has a corresponding catalytic implementation of size $"poly"(T_0)$, depth $d dot "polylog"(T_0)$, and catalytic space $"poly"(n, T_0, a)$._
 ]
 
-In this paper we prove that once computation crosses from the Clifford hierarchy and polynomial-dimension logspace linear algebra into universal non-Clifford fan-in, clean Hilbert-space purity satisfies a strict *monogamy law* that catalytic registers cannot bypass. Specifically:
-- *Black-box / relativized Space Collapse fails exponentially* (even dropping the depth bound completely and allowing unbounded catalytic space $c -> infinity$ and bounded-error approximation).
-- *Exact unitary catalytic synthesis ($epsilon = 0$)* obeys a finite-dimensional real Hessian-rank ceiling $"rank"_RR H_F(x_0) <= 2(2^s - 1)$ independent of $c$ and gate count $T$, forcing $s >= h + 1$ clean qubits on height-$h$ Quantum OR trees.
-- *Constant-space quantum catalysis ($s = 1, c = 1$) nonetheless strictly beats classical reversible space* on classical binary `AND` trees via non-commuting Giles–Selinger @GS13 orthogonal commutators over $ZZ[1/sqrt(2)]$.
+(We write $T_0$ for what @FMSS26 calls the size $s$, and reserve $s$ for clean qubits.) Here "space $a$ implementation" means _exact_ implementation with $a$ clean ancillas returned exactly to $ket(0^a)$, over a fixed finite gate set of bounded fan-in.
+
+*Results.* @tab:summary summarizes what we prove; the paragraphs below give the precise status of each item.
 
 #figure(
   table(
-    columns: (1.5fr, 1.4fr, 1.5fr, 1.5fr),
+    columns: (1.45fr, 1.2fr, 1.55fr, 1.1fr),
     inset: 6pt,
     align: (left, left, left, left),
-    [*Computational Regime*], [*Clean Space $s$*], [*Catalytic Power*], [*Governing Mechanism*],
-    [Clifford, Semi-Clifford, Fixed $cal(C)_k$ @FMSS26], [$a = 0$ clean ancillas], [Full $O(log n)$-depth collapse], [Finite-degree $FF_2$ phase cancellation],
-    [Quantum Logspace ($"PromiseBQL"$) + @CDS26], [$O(log N)$ classical], [$"PromiseBQL" subset.eq "PromiseCLP"$], [$O(N)$-dim unitary via $"Det" in "CLP"$],
-    [Exact $s = 1, c = 1$ `CH`-Commutator (§2)], [$s = 1$ clean qubit], [Arbitrary height-$h$ classical `AND` tree], [$O(4, ZZ[1/sqrt(2)]) backslash S_4$ commutator],
-    [Universal Non-Clifford / Oracle (§3–§4)], [$s >= h+1$ (exact); $T^2 2^s = Omega(2^(m/2))$], [*Exponential barrier* (for all $c >= 0$)], [Hessian rank $<= 2(2^s - 1)$ & Schatten-$1$/Hölder cancellation],
+    [*Setting*], [*Clean resources*], [*What catalysis achieves*], [*Source*],
+    [Clifford, semi-Clifford, fixed $cal(C)_k$ diagonal], [$a = 0$], [$O(log n)$-depth catalytic implementation], [@FMSS26],
+    [De Morgan formulas of depth $h$, bit-flip queries], [$s = 1$, $c = 1$ qubit; or $3$ classical bits], [exact, $4^h$ queries (phase-exact needs $>= 2$ wires)], [@sec:trees; @Bar89 @AMP02],
+    [Uniform oracle families, controlled phase oracles], [any $c$], [$T^2 2^s = Omega(2^(m\/2))$ vs. clean $T_0 = Theta(m^5)$], [@sec:oracle; @Shao26 @GRZ21],
+    [Exact pure-state output families], [$s$ clean output qubits], [tangent rank $<= 2(2^s - 1)$, tight], [@sec:tangent],
   ),
-  caption: [Four-regime phase diagram of quantum and classical catalytic space established in this work and recent literature.],
-) <tab:phase>
+  caption: [Summary. $s$ counts all clean qubits, including input/output qubits; $c$ counts catalytic qubits.],
+) <tab:summary>
 
-= Constructive Constant-Space Quantum Catalysis vs. Classical Decoupling
++ *Uniform oracle separation (@sec:oracle).* The technique is not new. Restoration is never used in the lower bound: a catalytic algorithm that is correct for every computational-basis catalyst is correct on the maximally mixed catalyst, which is the DQC#sub[$s$] query model with $s$ clean qubits. Shao @Shao26[Thm. 2.4] proves the coordinate-sensitivity bound for DQC#sub[1], with the oracle allowed to act on the maximally mixed register, and notes the extra factor $2^k$ for DQC#sub[$k$] @Shao26[Rem. 2.2]; Girish @Gir26 obtained Fourier-growth bounds for DQC#sub[$k$]. Our contribution is the framing: a precise uniform, relativized, approximate version of space collapse (Definition 7) and the parameter bookkeeping that refutes it, including the oracle model under which the upper and lower bounds concern the same promise problem.
++ *Commutator trees (@sec:trees).* The commutator method is Barrington's @Bar89 (see also Ben-Or and Cleve @BOC92), and one-qubit quantum branching programs already accept $"NC"^1$ exactly @AMP02. What we add is a phase-exact catalytic version on two real wires, machine-checked in Lean, and the small observation that phase-exactness forces at least two wires.
++ *Output tangent rank (@sec:tangent).* A dimension count. We include it because it is the correct form of a bound that is easy to misstate: it constrains the clean output register of continuous state-preparation families, not Boolean computations (item 2 evaluates OR trees at $s = 1$) and not clean ancillas.
 
-Before proving our impossibility theorems, we show that quantum catalysis is genuinely non-trivial at constant clean memory ($s = 1, c = 1$) and isolate why classical permutation gates fail in the same regime.
+= Two-Wire Commutator Trees <sec:trees>
 
-== Specht Zero-Sum Decoupling & BCKLS Trajectory Bounds for Classical Gates
+*Model.* There are two wires: wire $0$ is clean (it starts in $ket(0)$ and holds the output) and wire $1$ is catalytic (it starts in an arbitrary state $ket(tau)$, possibly entangled with an outside register). The input $x in {0, 1}^N$ is accessed through _bit-flip query gates_ $X_w^(x_i)$ on a wire $w$, each of unit cost; since $X^2 = I$, inverse queries are queries. All other gates are fixed real orthogonal matrices over $ZZ[1\/sqrt(2)]$.
 
-Let $cal(H)_S tensor cal(H)_C tilde.equiv CC^2 tensor CC^C$ represent $1$ clean bit/qubit paired with a $C$-state catalyst ($C = 2^c$). Any classical reversible circuit acts as a permutation matrix $P in S_(2 C)$. Decompose $RR^C = RR bold(1)_C ⊕ V_"Specht"$, where $V_"Specht" = {v in RR^C : sum_(tau = 0)^(C-1) v_tau = 0}$ is the $(C - 1)$-dimensional zero-sum Specht module.
+*The gadget.* Let $"CH"_(0,1) = ket(0) bra(0) tensor I + ket(1) bra(1) tensor H$ and
+$ W = (H tensor I) dot "CH"_(0,1) dot (H tensor I) = ket(+) bra(+) tensor I + ket(-) bra(-) tensor H, $
+a symmetric orthogonal involution. For real $2 times 2$ matrices $U_1, U_2$ define the group commutator
+$ G(U_1, U_2) = A B A^T B^T, quad A = I tensor U_1, quad B = W (I tensor U_2) W^T. $
 
-#proposition(title: "Specht Decoupling & BCKLS Halting; CatalyticMonogamy.lean")[
-  1. For every permutation $P in S_(2 C)$, the Heisenberg observable $P^T (Z_0 tensor I_C) P$ remains strictly diagonal with diagonal entries in ${plus.minus 1}$, locking its trace over $I_2 tensor (I_C / C)$ to rational cardinality counts (`dqc1ZTraceRaw_permMatProd_eq`).
-  2. Under exact catalytic output invariance ($f(b, tau) = g(b)$ independent of $tau$), every classical trajectory decouples identically from $V_"Specht"$ (`strictlyCatalytic_specht_decoupled`).
-  3. In any deterministic catalytic machine with $S$ clean states and $C$ catalyst states restoring $tau$ upon halting at first-hit step $T(tau)$, the map $(tau, t) |-> "state"(tau, t)$ ($0 <= t <= T(tau)$) is globally injective into $S times C$, yielding $sum_(tau) (T(tau) + 1) <= S C$, existence of a fast catalyst $T(tau_*) < S$, and the Las Vegas Markov bound $2 dot |{tau : T(tau) >= 2 S}| <= C$ (`bckls_expected_halting_time_le`, `bckls_markov_2S_le`).
-]
-
-== Exact $2$-Qubit Quantum Catalytic `AND` Tree (`chAndTree_correct`)
-
-At $s = 1, c = 1$ ($2$ total wires), the classical reversible group $S_4 = "AGL"(2, FF_2)$ consists exclusively of affine transformations over $FF_2$, making nonlinear `AND` impossible without dirtying the catalyst. Passing to the exact Giles–Selinger dyadic orthogonal group $O(4, ZZ[1/sqrt(2)])$ breaks this affine barrier:
-
-#theorem(title: "Constant-Space Quantum Catalytic AND Tree; CatalyticMonogamy.lean")[
-  Let $"CH"_(0,1) = |0 chevron.r chevron.l 0| tensor I_2 + |1 chevron.r chevron.l 1| tensor H$ and conjugate by $H tensor I_2$ mixed with $"SWAP"$ to form the symmetric orthogonal involution $W = "SWAP" dot (H tensor I_2) dot "CH"_(0,1) dot (H tensor I_2) dot "SWAP" in O(4, ZZ[1/sqrt(2)])$. For any Boolean inputs $x_1, x_2 in {0, 1}$ given as bit-flip gates $I_2 tensor X^(x_i)$ on wire $1$, the $4$-query group commutator
-  $ G(x_1, x_2) := (I_2 tensor X^(x_1)) dot W (I_2 tensor X^(x_2)) W^T dot (I_2 tensor X^(x_1)) dot W (I_2 tensor X^(x_2)) W^T $
-  satisfies $G(x_1, x_2) = X^(x_1 and x_2) tensor I_2$ *exactly* over $ZZ[1/sqrt(2)]$, restores all $16$ real two-qubit Pauli operators on the catalyst wire (`ch_commutator_s1_c1_restores_all_real_paulis`), and recursively evaluates arbitrary height-$h$ binary `AND` trees on $2^h$ variables using *only $s = 1$ clean qubit and $c = 1$ catalytic qubit* (`chAndTree_correct`, `chAndTree_restores_catalyst`).
-]
-
-#proof[
-  Direct calculation in $ZZ[1/sqrt(2)]$ (mechanically verified by kernel reduction over `Mat 4 4 Dyadic` in `CatalyticMonogamy.lean`) shows $W^T = W$, $W^2 = I_4$, and $W (I_2 tensor X) W = "CNOT"_(1 -> 0) dot "CZ"_(0,1)$ up to wire order; taking the group commutator with $I_2 tensor X^(x_1)$ cancels the diagonal phase kickback when $x_1 = 0$ or $x_2 = 0$ and leaves $X tensor I_2$ exclusively when $x_1 = x_2 = 1$. Since wire $0$ and wire $1$ play symmetric roles once swapped, recursively replacing leaf queries $I_2 tensor X^(x_i)$ by height-$(h-1)$ commutators swapped onto wire $1$ preserves exact tensor-product decoupling $X^("TreeAND"(x)) tensor I_2$ at every level $h >= 1$.
-]
-
-*Why doesn't this collapse arbitrary quantum trees to $O(1)$ clean qubits?* Because the `CH` commutator requires its sub-circuits to act as diagonal/permutation involutions in a *single* shared basis: inserting an intermediate Hadamard gate shatters catalytic restoration (`ch_commutator_s1_c1_shatters_on_hadamard`). Section 3 proves that this obstruction is universal.
-
-= Exact Unitary Clean-Purity Monogamy ($epsilon = 0$)
-
-Consider now any parameterized family of circuits $C(x)$ ($x in RR^K$) acting on $s$ clean qubits $cal(H)_S$ ($dim cal(H)_S = 2^s$) and *arbitrary* $c >= 0$ catalytic qubits $cal(H)_C$ ($dim cal(H)_C = 2^c$) that satisfy exact catalytic restoration at $|0^s chevron.r$:
-$ C(x) (|0^s chevron.r_S tensor |tau chevron.r_C) = |phi.alt(x) chevron.r_S tensor |tau chevron.r_C quad forall |tau chevron.r_C in cal(H)_C, forall x in RR^K, $ <eq:exact-rest>
-with unit vector $|phi.alt(x) chevron.r_S in CC^(2^s)$ smooth in $x$. Note that @eq:cat-def immediately implies @eq:exact-rest upon setting $|psi chevron.r_S = |0^s chevron.r_S$, with *zero restriction* on the catalyst size $c$ or total gate count $T$.
-
-#theorem(title: "Arbitrary-Rank Clean-Space Hessian Monogamy; CatalyticMonogamy.lean")[
-  Suppose $C(x)$ satisfies @eq:exact-rest on $s$ clean qubits and $c >= 0$ catalytic qubits, and let $Pi_S$ be any Hermitian projector of rank $r$ on $cal(H)_S$ orthogonal to $|phi.alt(x_0) chevron.r$ ($1 <= r <= 2^s - 1$), defining the acceptance observable $F(x) := chevron.l phi.alt(x) | Pi_S | phi.alt(x) chevron.r >= 0$ with $F(x_0) = 0$. Then the real $K times K$ Hessian matrix $H_F (x_0) = (partial^2 F / partial x_p partial x_q)_(x = x_0)$ factors as $H_F (x_0) = 2 J^T J$ for a real $(2 r) times K$ Jacobian $J$, forcing
-  $ "rank"_RR H_F (x_0) <= 2 r <= 2 (2^s - 1) $
-  independently of $c$ and $T$. In particular, no circuit with $2(2^s - 1) < K$ can realize a non-degenerate positive diagonal Hessian $H_F (x_0) = "diag"(d_1, ..., d_K)$ ($d_p > 0$).
+#theorem(title: [Two-wire AND gadget and trees; `CatalyticMonogamy.lean`])[
+  + For all $x_1, x_2 in {0, 1}$, $G(X^(x_1), X^(x_2)) = X^(x_1 and x_2) tensor I$ exactly (`ch_commutator_s1_c1_and_exact`).
+  + For each of the $16$ pairs $(P_1, P_2) in {I, X, Z, X Z}^2$ of single-qubit real Pauli matrices, $G(P_1, P_2)$ restores the catalyst: $G(P_1, P_2) (ket(0) tensor ket(tau)) = ket(phi) tensor ket(tau)$ for a fixed $ket(phi)$ and all $ket(tau)$ (`ch_commutator_s1_c1_restores_all_real_paulis`). Restoration fails for $G(H, X)$ and $G(X, H)$ (`ch_commutator_s1_c1_shatters_on_hadamard`).
+  + Define $cal(T)_0 (x) = X^(x_0) tensor I$ and, for $x = (x_L, x_R) in {0,1}^(2^h) times {0,1}^(2^h)$,
+    $ cal(T)_(h+1)(x) = A B A^T B^T, $
+    with $A = "SWAP" dot cal(T)_h (x_L) dot "SWAP"$ and $B = W dot "SWAP" dot cal(T)_h (x_R) dot "SWAP" dot W^T$.
+    Then $cal(T)_h (x) = X^("AND"(x)) tensor I$ for every $h$ and every $x in {0,1}^(2^h)$ (`chAndTree_correct`), the catalyst is restored (`chAndTree_restores_catalyst`), and $cal(T)_h$ makes exactly $4^h = N^2$ queries for $N = 2^h$ leaves.
 ]
 
 #proof[
-  Because $|tau chevron.r_C$ factors out identically in @eq:exact-rest, tracing out $cal(H)_C$ leaves the pure state $|phi.alt(x) chevron.r in CC^(2^s)$. Choosing an orthonormal basis of $r$ eigenvectors for $Pi_S$, we write $F(x) = sum_(alpha = 1)^r |f_alpha (x)|^2 = sum_(alpha = 1)^r ("Re" f_alpha (x))^2 + ("Im" f_alpha (x))^2$ with $f_alpha (x_0) = 0$. Differentiating twice at $x_0$, all second-derivative terms $f_alpha (x_0) partial^2 bar(f)_alpha (x_0)$ vanish identically, leaving $H_F (x_0) = 2 J^T J$ where $J in RR^(2r times K)$ stacks $nabla "Re" f_alpha (x_0)$ and $nabla "Im" f_alpha (x_0)$. Whenever $2r < K$, constructive Bareiss/Schur Gaussian elimination over $ZZ$ (or $RR$) produces a nonzero vector $v != 0$ with $J v = 0$ (`exists_nonzero_kernel_int`, proved in `CatalyticMonogamy.lean` without `Classical.choice`), yielding $v^T H_F (x_0) v = 2 norm(J v)_2^2 = 0$, contradicting $sum_p d_p v_p^2 > 0$ (`no_r_by_m_pos_diag_gram_int`).
+  (1) If $x_1 = 0$ or $x_2 = 0$, one of $A, B$ is the identity and the commutator is $I$. Otherwise $B = W (I tensor X) W = ket(+) bra(+) tensor X + ket(-) bra(-) tensor Z$ (as $H X H = Z$), so
+  $ A B A^T B^T = ket(+) bra(+) tensor X X X X + ket(-) bra(-) tensor X Z X Z = ket(+) bra(+) tensor I - ket(-) bra(-) tensor I = X tensor I. $
+  (2) In general $G(P_1, P_2) = ket(+) bra(+) tensor [P_1, P_2] + ket(-) bra(-) tensor [P_1, H P_2 H]$ with $[P, Q] = P Q P^(-1) Q^(-1)$. Conjugation by $H$ maps real Paulis to real Paulis up to sign, and the group commutator of two Paulis is $plus.minus I$, so $G(P_1, P_2) = (sigma_+ ket(+) bra(+) + sigma_- ket(-) bra(-)) tensor I$ with $sigma_plus.minus in {plus.minus 1}$. For $H$ the commutator $[X, H]$ is not scalar. All three items are also checked over `Mat 4 4 Dyadic` by kernel evaluation.
+  (3) By induction, $cal(T)_h (x_L) = X^(a) tensor I$ and $cal(T)_h (x_R) = X^(b) tensor I$ with $a = "AND"(x_L)$, $b = "AND"(x_R)$. Conjugating by $"SWAP"$ gives $A = I tensor X^a$ and $B = W (I tensor X^b) W^T$, and (1) applies. Each of $A, A^T, B, B^T$ contains one copy of a height-$h$ tree, so the query count $Q$ satisfies $Q(h+1) = 4 Q(h)$ and $Q(0) = 1$. Queries act on wire $0$ or wire $1$ according to the parity of their depth; the output is always on wire $0$.
 ]
 
-Applying Theorem 3 to the height-$h$ binary Quantum OR tree on $2^h$ two-qubit / SU(2) leaf gates ($K = 3 dot 2^h$ real parameters, or $K = 2 dot (2^(h+1) - 1)$ non-degenerate quadratic modes across the internal binary fan-in nodes, where $F(0) = 0$ and $H_F (0) succ 0$ on $2(2^(h+1) - 1)$ orthogonal directions) yields:
-
-#corollary(title: "Zero Catalytic Compression for Exact Quantum OR Trees; quantum_or_tree_clean_space_bound")[
-  Every exact quantum catalytic implementation of the height-$h$ binary Quantum OR tree requires $2(2^s - 1) >= 2(2^(h+1) - 1)$, hence
-  $ s >= h + 1 $
-  clean qubits, regardless of how many catalytic qubits $c$ or gates $T$ are permitted. Moreover, $s = h + 1$ with $c = 0$ is tight (`quantum_or_tree_jacobian_tight`).
-]
-
-= Bounded-Error $"BQCSPACE"$ Lower Bounds & Relativized Space Collapse Failure
-
-A natural objection to §3 is that @FMSS26 allows bounded-error or $epsilon$-approximate synthesis (as in their Theorem 2 for $epsilon$-approximate multi-qubit Toffoli), where exact decoupling @eq:exact-rest might be relaxed. Worse still, when clean space $s$ is smaller than an $m$-qubit phase oracle's width ($s < m$), the oracle $O_x = "diag"((-1)^(x_i))_(i in {0,1}^m)$ *must* take $m - s$ of its address wires directly from the catalytic register $cal(H)_C$. Does catalytic addressing inflate query sensitivity by $2^c$?
-
-We prove that the $2^c$ catalyst Hilbert dimension *cancels identically* in Schatten-$1$/$infinity$ duality.
-
-#theorem(title: "Catalytic Tracial Sensitivity & Space-Time Trade-Off; SensitivityBounds.lean")[
-  Let $C^O_x$ be any quantum algorithm on $s$ clean qubits and $c$ catalytic qubits ($s + c >= m$) making $T$ queries to an $m$-qubit phase oracle $O_x$ ($N = 2^m$, $x in {-1, +1}^N$, where $O_x$ acts on $m$ wires spanning clean and catalytic registers). Suppose that for every basis state $|tau chevron.r in {0, 1}^c$, $C^O_x$ accepts $x in cal(Y)_"YES"$ with probability $>= 2/3$ and $x in cal(Y)_"NO"$ with probability $<= 1/3$. Initializing the catalyst in the maximally mixed state $rho_0 = |0^s chevron.r chevron.l 0^s| tensor (I_(2^c) / 2^c)$ preserves this $>= 2/3$ vs. $<= 1/3$ acceptance gap without measuring catalyst restoration, and its multilinear acceptance polynomial $p : [-1, 1]^N -> [0, 1]$ of degree $<= 2 T$ satisfies:
-  1. *Coordinate Derivative Cap:* For every $i in [N]$ and $z in [-1, 1]^N$, $|partial_(z_i) p(z)| <= (2 T dot 2^s) / N$, so $max_(z in {-1,1}^N) sum_(i=1)^N |partial_(z_i) p(z)| <= 2 T dot 2^s$.
-  2. *Level-$2$ Fourier Weight Cap:* $L_(1,2)(p) := sum_(|S| = 2) |hat(p)(S)| <= O(T^2 dot 2^s)$.
-  3. *Unconditional $"BQCSPACE"[s, c]$ Trade-Offs:*
-     $ T dot 2^s = Omega(N) " on " "OR"_N, wide T^2 dot 2^s = Omega(sqrt(N)) " on " 2"-Forrelation" $
-     (`bqcspace_or_tradeoff_nat`, `bqcspace_forrelation_tradeoff_nat`), for *all* $c >= 0$.
+#corollary(title: "De Morgan formulas")[
+  Let $f$ be computed by a formula of depth $h$ with fan-in-$2$ $and$/$or$ gates whose leaves are literals $x_i$ or $not x_i$. Then the same two-wire construction, with additional fixed gates $X tensor I$, implements $X^(f(x)) tensor I$ exactly with $4^h$ queries, $s = 1$ and $c = 1$. In particular OR trees of every height, and every function in $"NC"^1$ (formula depth $O(log n)$), are computed with $"poly"(n)$ queries.
 ]
 
 #proof[
-  Write $p(z) = "Tr"(M U_T O(z) U_(T-1) dots.c O(z) U_0 rho_0 U_0^dagger dots.c U_T^dagger)$ where $0 <= M <= I_(2^(s+c))$ is the output measurement projector and $O(z) = sum_(i=0)^(N-1) z_i P_i$ with $P_i = |i chevron.r chevron.l i|_m tensor I_(2^(s+c-m))$. Notice two simultaneous facts:
-  - The initial state satisfies operator-norm bound $norm(rho_0)_"op" = 2^(-c)$.
-  - Each $m$-qubit coordinate projector acts trivially on the remaining $s + c - m$ wires, so its Schatten-$1$ (trace) norm is $norm(P_i)_1 = 2^(s + c - m) = 2^(s + c) / N$.
-  Differentiating $p(z)$ with respect to $z_i$ via the $2 T$-term product rule (cycling $P_i$ to the front of each trace term and bounding the remaining product of unitaries, contractions $norm(O(z))_"op" <= 1$, $norm(M)_"op" <= 1$, and $rho_0$ in operator norm via Hölder's inequality $|"Tr"(P_i A)| <= norm(P_i)_1 norm(A)_"op"$), the $2^c$ factors cancel identically:
-  $ |partial_(z_i) p(z)| <= 2 T dot norm(P_i)_1 dot norm(rho_0)_"op" = 2 T dot 2^(s + c - m) dot 2^(-c) = (2 T dot 2^s) / N. $
-  Summing over $i in [N]$ gives $sum_i |partial_(z_i) p(z)| <= 2 T dot 2^s$. Integrating along coordinate edges on $"OR"_N$ yields $1/3 <= 2 T dot 2^s / N$ (`bqcspace_or_tradeoff_nat`). For $2$-Forrelation @AA15, plugging the sensitivity cap $S := 2 T dot 2^s$ and degree $d <= 2 T$ into Shao's level-$2$ Fourier inequality @Shao26 ($L_(1,2)(p) <= O(d dot S) = O(T^2 dot 2^s)$) against the Aaronson–Ambainis Forrelation gap $Omega(1) <= L_(1,2)(p) / sqrt(N)$ yields $T^2 dot 2^s = Omega(sqrt(N))$ (`bqcspace_forrelation_tradeoff_nat`).
+  $X^(not b) tensor I = (X tensor I)(X^b tensor I)$, so negating a sub-formula costs one fixed gate on the output wire and keeps the form $X^b tensor I$ that the recursion in Theorem 1(3) requires. By De Morgan, $a or b = not (not a and not b)$, so $X^("OR"(x)) = X dot X^("AND"(not x))$ on wire $0$. Push all negations to the leaves and to the outputs of $and$-gates. This extension is not formalized in Lean.
 ]
 
-== Relativized Refutation of Quantum Space Collapse (`arXiv:2609.40144`, Conjecture 1)
-
-We now connect Theorem 5 directly to Conjecture 1 of Folkertsma, Mertz, Strelchuk, and Subramanian @FMSS26 and Williams's classical time-space compression @Wil25.
-
-#corollary(title: "Relativized Failure of Quantum Space Collapse & Sublinear Time-Space Compression")[
-  1. *Wide Linear-Gate Time-Space Barrier:* Relative to the $2$-Forrelation phase oracle $O = (O_f, O_g)$ on $m$ wires ($N = 2^m$), $2$-Forrelation lies in $"BQTIME"[O(m)]^O$ using $s = m$ clean qubits and $c = 0$ catalytic qubits, yet requires $s = Omega(m)$ clean qubits for every $"poly"(m)$-time quantum catalytic algorithm regardless of $c$:
-     $ "BQTIME"[t]^O subset.eq.not "BQCSPACE"[o(t), infinity]^O quad (t = Theta(m)). $
-  2. *Black-Box Refutation of Space Collapse (@FMSS26, Conjecture 1):* For every $m >= 1$ and target diamond-norm error $epsilon = 2^(-m^2)$, there exists an oracle-relative family of $1$-qubit unitaries $U_(f,g) = Z^("Forr"(f,g)) in U(2)$ ($n = 1$ input qubit) implementable to accuracy $epsilon$ in circuit size $T_0 = O(m^3)$, depth $O(log m)$, and $a = O(m^3)$ *clean* auxiliary qubits (via $O(m^2)$ parallel $2$-Forrelation copies, majority phase kickback onto the $1$-qubit input, and Bennett uncomputation), such that *every* catalytic circuit on $n = 1$ input qubit and *arbitrary* $c >= 0$ catalytic qubits approximating $U_(f,g) tensor I_(2^c)$ within operator error $<= 1/6$ (even up to an arbitrary oracle-dependent global phase $e^(i theta)$, cf. @FMSS26[Lemma 4]) requires
-     $ T = Omega(2^(m / 4)) = 2^(Omega(T_0^(1/3))) $
-     gates/queries—exponentially violating $"poly"(T_0)$ even with no depth bound and unlimited catalytic space.
+#proposition(title: "Classical and one-wire baselines")[
+  In the bit-flip query model:
+  + _One wire._ If a circuit on one qubit (arbitrary fixed gates in $U(2)$) satisfies $U_x = e^(i theta) X^(f(x))$ for all $x$, with $theta$ independent of $x$, then $f$ is affine over $FF_2$.
+  + _Two classical wires._ Every circuit of fixed permutations of ${0,1}^2$ and bit-flip queries computes a map $z |-> L z + c(x)$ with $L$ fixed and $c$ affine in $x$ over $FF_2$; so $X^(f(x)) tensor I$ requires $f$ affine.
+  + _Three classical wires._ There are fixed permutations $pi, rho, sigma$ of ${0,1}^3$ with $sigma [pi X_0^(x_1) pi^(-1), rho X_0^(x_2) rho^(-1)] sigma^(-1) = X_0^(x_1 and x_2)$, so the recursion of Theorem 1(3) works with three classical wires and the same $4^h$ queries.
 ]
 
-#remark(title: "What Remains Open in White-Box Unrelativized Circuits")[
-  As emphasized by Blanc, Docter, Strassle, and Tan @BDST26 and Aaronson, Bouland, Docter, and Nehoran @ABDN26, black-box phase-oracle separations rule out *relativizing* compilers (note that @FMSS26's Clifford compiler is black-box in the symplectic matrix and uses algebraic cancellation that cannot extend across non-Clifford Hadamard-phase alternations). In the *white-box* unrelativized setting—where an $n$-qubit circuit of polynomial size $T_0 = "poly"(n)$ already acts on $n$ clean input qubits—eliminating $a = "poly"(n)$ extra clean auxiliary qubits down to $a = 0$ (leaving the $n$ input qubits themselves clean) hits $s_"clean" = n$, where $2^n$ clean Hilbert dimension is already present! Thus, for $n$-input-qubit unitaries with $a = "poly"(n)$ ancillas, our clean-purity wall rules out compressing total clean qubits *below* the active unitary rank (such as $n = O(1)$ output wires with $a = m$ clean ancillas), while pinpointing the exact regime $n = Theta(a)$ where white-box algebraic structure would have to carry any surviving catalytic depth compiler.
+#proof[
+  (1) $det U_x = det(V_0) dots.c det(V_T) dot (-1)^(sum_j x_(i_j))$ where $x_(i_1), x_(i_2), dots$ are the queried variables, while $det(e^(i theta) X^(f(x))) = e^(2 i theta) (-1)^(f(x))$. Hence $(-1)^(f(x))$ equals a constant times $(-1)^(sum_j x_(i_j))$, and $f$ is affine. (2) $S_4 = "AGL"(2, FF_2)$, so every fixed gate is affine, queries are translations, and compositions of affine maps with translations have a fixed linear part and a translation affine in $x$. (3) All fixed-point-free involutions of ${0,1}^3$ are conjugate in $S_8$, and $X_0$ is one. The dihedral group $D_4$ of order $8$ acts regularly on $8$ points; two generating reflections $a, b$ act without fixed points, $a b$ is a rotation of order $4$ (two $4$-cycles), and $[a, b] = (a b)^2$ is again a fixed-point-free involution. Choose $pi, rho$ with $pi X_0 pi^(-1) = a$, $rho X_0 rho^(-1) = b$, and $sigma$ conjugating $(a b)^2$ to $X_0$.
 ]
 
-= Mechanized Verification Index (`lean/PvPCore`)
+So the two-wire gadget is not a separation in query cost from classical reversible computation. The quantum gain is one wire: two quantum wires against three classical ones, at identical query cost. One qubit evaluates $"NC"^1$ exactly only up to an input-dependent phase @AMP02, and by Proposition 3(1) that phase cannot be removed on one wire. Barrington's theorem @Bar89 and its register-machine form @BOC92 are the classical antecedents; in our two-wire gadget the non-solvable group is supplied by $O(4)$ rather than $S_5$.
 
-All finite-dimensional algebraic, polynomial, and combinatorial theorems in this paper are mechanically checked in *Lean 4.36.0* (`lean/PvPCore/`, zero external dependencies, zero `sorryAx`, audited via `#print axioms` in `PvPCore/AxiomAudit.lean`):
+= Output Tangent Rank Under Exact Restoration <sec:tangent>
 
-#figure(
+Consider a family of circuits $C(x)$, $x in RR^K$, on $s$ clean and $c$ catalytic qubits that restores the catalyst exactly on the clean input $ket(0^s)$:
+$ C(x) (ket(0^s) tensor ket(tau)) = ket(phi(x)) tensor ket(tau) quad "for all" ket(tau) "and all" x, $ <eq:exact-rest>
+with $ket(phi(x)) in CC^(2^s)$ smooth in $x$. By @eq:cat-def this holds for every exact catalytic implementation, with $ket(phi(x)) = U(x) ket(0^s)$. In the terms of @FMSS26, $s = n + a$ counts input/output qubits together with clean ancillas.
+
+#proposition(title: "Tangent rank")[
+  Let $Pi$ be an orthogonal projector of rank $r$ on $CC^(2^s)$ with $Pi ket(phi(x_0)) = 0$, and $F(x) = bra(phi(x)) Pi ket(phi(x))$. Then $H_F (x_0) = 2 J^T J$ for a real $2r times K$ matrix $J$, so
+  $ "rank" H_F (x_0) <= 2 r <= 2(2^s - 1) = dim_RR CC P^(2^s - 1), $
+  independently of $c$ and of the gate count.
+]
+
+#proof[
+  Choose an orthonormal basis $e_1, dots, e_r$ of the range of $Pi$ and write $F = sum_alpha |f_alpha|^2$ with $f_alpha = chevron.l e_alpha | phi(x) chevron.r$ and $f_alpha (x_0) = 0$. Differentiating $("Re" f_alpha)^2 + ("Im" f_alpha)^2$ twice at $x_0$, the terms containing $f_alpha (x_0)$ vanish, leaving $H_F (x_0) = 2 J^T J$ where the rows of $J$ are $nabla "Re" f_alpha (x_0)$ and $nabla "Im" f_alpha (x_0)$. Since $e_alpha perp phi(x_0)$, these rows are coordinates of the tangent vector of $[phi]$ in $T_([phi(x_0)]) CC P^(2^s - 1)$.
+]
+
+#example(title: "Star circuits; the bound is tight")[
+  Let $K <= 2^s - 1$ and label basis states $ket(0), ket(1), dots, ket(K)$ of the clean register. Let $R_k (theta) = exp(theta (ket(k) bra(0) - ket(0) bra(k)))$ be the real Givens rotation and $tilde(R)_k (theta) = exp(i theta (ket(k) bra(0) + ket(0) bra(k)))$ the imaginary one in the plane $(0, k)$, and set
+  $ ket(phi(x, y)) = tilde(R)_K (y_K) R_K (x_K) dots.c tilde(R)_1 (y_1) R_1 (x_1) ket(0), quad Pi = I - ket(0) bra(0). $
+  Then $F(x, y) = 1 - product_(k=1)^K (cos^2 x_k cos^2 y_k + sin^2 x_k sin^2 y_k)$ and $H_F (0) = 2 I_(2K)$. With only real rotations, $F(x) = 1 - product_k cos^2 x_k$ and $H_F (0) = 2 I_K$. Any family satisfying @eq:exact-rest that reproduces this $2K$-parameter family therefore needs $2^s - 1 >= K$, whatever $c$ is; at $K = 2^s - 1$ the bound of Proposition 4 is attained.
+]
+
+#proof[
+  The rotations in plane $(0, k)$ act only on $ket(0)$ and $ket(k)$, and the amplitude on $ket(k)$ is zero before step $k$. If the amplitude on $ket(0)$ is $alpha$ before step $k$, then after $R_k (x_k)$ it is $alpha cos x_k$ (with $alpha sin x_k$ on $ket(k)$), and after $tilde(R)_k (y_k)$ it is $alpha (cos x_k cos y_k + i sin x_k sin y_k)$. Multiplying the squared moduli gives $F$, and $cos^2 x cos^2 y + sin^2 x sin^2 y = 1 - x^2 - y^2 + O(|(x, y)|^4)$.
+]
+
+#remark(title: "Scope")[
+  Proposition 4 says that the clean register must be able to hold the output state. It gives no lower bound for Boolean functions (Corollary 2 evaluates OR trees at $s = 1$, where Boolean outputs are basis states and no continuous family is involved), and none for the clean ancilla count $a$ in Conjecture 1, since $s >= n$ already. The integer kernel lemma `exists_nonzero_kernel_int` in Lean is the $ZZ$-linear-algebra step of the rank argument; the real Hessian factorization is not formalized.
+]
+
+= Uniform Oracle Separations <sec:oracle>
+
+== Oracle model and the uniform conjecture
+
+Let $N = 2^m$. For $x in {-1, 1}^N$ we use Shao's controlled phase oracle @Shao26[eq. (2.1)]
+$ O_x = ket(0) bra(0) tensor I + ket(1) bra(1) tensor sum_(i=0)^(N-1) x_i ket(i) bra(i), $
+acting on one control wire and $m$ address wires, and we extend it to $z in [-1, 1]^N$ by the same formula. Then $norm(O(z))_"op" <= 1$ and $partial O(z) \/ partial z_i = P_i := ket(1) bra(1) tensor ket(i) bra(i)$. For 2-Forrelation the input is a pair $(f, g) in {-1,1}^N times {-1,1}^N$, accessed through the two oracles $O_f$ and $O_g$. Circuits use gates from a fixed finite universal set $cal(G)$ of bounded fan-in, together with oracle gates on $m + 1$ wires of unit cost; the oracle gates are the only wide gates. The controlled form matters: with the uncontrolled oracle $"diag"(x_i)$, $O_(-x) = -O_x$ is a global phase, every algorithm accepts $(f, g)$ and $(-f, g)$ with the same probability, and since $Phi(-f, g) = -Phi(f, g)$ the YES and NO cases of the promise below cannot be told apart. (On how the type of oracle access changes query complexity, see @ABDN26.)
+
+For $f, g in {-1,1}^N$ let $Phi(f, g) = N^(-1) f^T H^(tensor m) g$ with normalized $H$. Following @GRZ21 and @Shao26[§5], fix $epsilon = 1 \/ (60 ln N)$ and the promise
+$ "YES": Phi(f, g) >= epsilon\/2, quad quad "NO": Phi(f, g) <= epsilon\/4, $ <eq:grz>
+and let $cal(D)_m subset {-1,1}^(2N)$ be the set of pairs satisfying @eq:grz. Write $"Forr"(f, g) = 1$ on YES and $0$ on NO.
+
+#definition(title: "Oracle families and their implementations")[
+  Let $cal(D)$ be a promise set of oracles and ${U_O}_(O in cal(D))$ a family of $n$-qubit unitaries.
+  + A _clean_ oracle circuit $A^((dot))$ with $a$ clean ancillas $delta$-implements the family if for every $O in cal(D)$ and every $ket(psi)$, $norm(A^O (ket(psi) ket(0^a)) - (U_O ket(psi)) ket(0^a)) <= delta$.
+  + A _catalytic_ oracle circuit $B^((dot))$ on the $n$ input qubits and $c$ catalytic qubits, with no clean ancillas, $delta$-implements the family if for every $O in cal(D)$ there is a phase $theta_O$ with $norm(B^O - e^(i theta_O) U_O tensor I_(2^c))_"op" <= delta$.
+]
+
+#definition(title: "Uniform relativized approximate space collapse")[
+  For a function $delta$ and a constant $delta'$, _URASC$(delta, delta')$_ is the statement: there is a polynomial $q$ such that, for every promise set $cal(D)$ and every family ${U_O}_(O in cal(D))$ that has a clean oracle circuit of size $T_0$ which $delta(T_0)$-implements it, there is a catalytic oracle circuit of size $q(T_0)$, of any depth and with any number of catalytic qubits, which $delta'$-implements it.
+]
+
+This weakens Conjecture 1 in three directions (no depth bound, approximate conclusion, unbounded catalytic space) and strengthens it in one: a single catalytic circuit must work for all oracles in the promise set. Some uniformity is necessary for an oracle statement to say anything. For each _fixed_ oracle, $U_(f,g) = Z^("Forr"(f,g))$ is $I$ or $Z$, and both have trivial catalytic implementations with no queries at all. Conjecture 1 quantifies over unitaries, one at a time, so it is not refuted by an oracle family; see @sec:gap.
+
+== The sensitivity bound for catalytic machines
+
+Fix a circuit $B$ on $s$ clean and $c$ catalytic qubits ($s + c >= m + 1$) with $T$ oracle gates, each $O_f$ or $O_g$ on any $m + 1$ wires, followed by a two-outcome measurement ${M, I - M}$. Let
+$ rho_0 = ket(0^s) bra(0^s) tensor I_(2^c) \/ 2^c, quad q(z) = "Tr"(M U(z) rho_0 U(z)^dagger), quad U(z) = V_T O(z) V_(T-1) dots.c V_1 O(z) V_0, $
+where each $O(z)$ is $O_f$ or $O_g$ evaluated at the corresponding half of $z in [-1, 1]^(2N)$.
+
+#lemma(title: "Trace polynomial")[
+  $q$ is a real polynomial of degree at most $2T$ in $z$; it is in general not multilinear (a coordinate can occur on both sides of $rho_0$ and in several queries). For every coordinate $i$ and every $z in [-1, 1]^(2N)$,
+  $ |partial q \/ partial z_i (z)| <= 2 T dot norm(P_i)_1 dot norm(rho_0)_"op" <= 2 T dot 2^(s+c-m) dot 2^(-c) = (2 T dot 2^s) / N. $
+]
+
+#proof[
+  By the product rule, $partial q \/ partial z_i$ is a sum of at most $2T$ terms, one for each occurrence of $O(z)$ in $U(z)$ or $U(z)^dagger$, in which that occurrence is replaced by $P_i$ (tensored with the identity on the other $s + c - m - 1$ wires). By cyclicity each term is $"Tr"(P_i Y)$ where $Y$ is a product of unitaries, contractions $O(z)$, $M$, and one copy of $rho_0$, so $norm(Y)_"op" <= norm(rho_0)_"op" = 2^(-c)$. Hölder's inequality gives $|"Tr"(P_i Y)| <= norm(P_i)_1 norm(Y)_"op"$, and $norm(P_i)_1 = 2^(s+c-m-1) <= 2^(s+c-m)$. The $2^c$ cancels. (Keeping the factor $1\/2$ from the control projector improves every constant below by $2$.)
+]
+
+#lemma(title: "Multilinearization")[
+  Let $p$ be the multilinear polynomial with $p = q$ on ${-1, 1}^(2N)$. Then $deg p <= 2T$, and for every $i$ and every $x in {-1, 1}^(2N)$ the Boolean derivative satisfies
+  $ partial_i p(x) := (p(x^(i <- +1)) - p(x^(i <- -1))) / 2 = 1/2 integral_(-1)^1 (partial q) / (partial z_i) (x^(i <- t)) dif t, quad "so" quad |partial_i p(x)| <= (2 T dot 2^s) / N. $
+  The bound holds for every restriction of $p$ (fixing some coordinates to $plus.minus 1$), and on all of $[-1, 1]^(2N)$, since $partial_i p$ is multilinear and its value at an interior point is an average of its values on the cube.
+]
+
+#proof[
+  Reducing $z_i^2 |-> 1$ does not increase degree. The middle identity is the fundamental theorem of calculus along the edge from $x^(i <- -1)$ to $x^(i <- +1)$, which has length $2$; apply Lemma 8 at each point of the edge.
+]
+
+#theorem(title: [Shao's bound in DQC#sub[$s$] form, for catalytic machines])[
+  Suppose that for every computational-basis catalyst state $ket(tau)$, $B$ accepts every YES input with probability at least $2\/3$ and every NO input with probability at most $1\/3$. (Restoration of the catalyst is not needed.) Then the acceptance probability $p$ of $B$ started in $rho_0$ is a multilinear polynomial on ${-1,1}^(2N)$ with $deg p <= 2T$, $0 <= p <= 1$, $p >= 2\/3$ on YES, $p <= 1\/3$ on NO, and $max_i norm(partial_i p_rho)_oo <= 2 T dot 2^s \/ N$ for every restriction $rho$.
+]
+
+#proof[
+  $rho_0$ is the uniform average of $ket(0^s) bra(0^s) tensor ket(tau) bra(tau)$ over basis states $tau$, so acceptance on $rho_0$ is the average of the acceptance probabilities, and the promise gap survives. The rest is Lemmas 8 and 9.
+]
+
+This is Shao's Theorem 2.4 @Shao26 in the form of his Remark 2.2 (factor $2^s$ for $s$ clean qubits), stated on the acceptance-probability scale; Shao's output bias is $2p - 1$ (up to sign), whose derivatives are twice ours. His model already lets the oracle act on maximally mixed wires.
+
+#corollary(title: [$"OR"_N$])[
+  For a single controlled oracle $O_x$, $x in {-1,1}^N$, let $"OR"_N (x) = 1$ iff some $x_i = -1$. A catalytic algorithm as in Theorem 10 deciding $"OR"_N$ satisfies $N <= 12 T dot 2^s$.
+]
+
+#proof[
+  At $x = bold(1)$ we have $p(bold(1)) <= 1\/3$ and $p(bold(1)^(i <- -1)) >= 2\/3$, so $|partial_i p(bold(1))| >= (2\/3 - 1\/3)\/2 = 1\/6$. Lemma 9 (with one oracle of $N$ coordinates) gives $1\/6 <= 2 T dot 2^s \/ N$.
+]
+
+#corollary(title: "2-Forrelation")[
+  A catalytic algorithm as in Theorem 10 deciding the promise @eq:grz satisfies $T^2 dot 2^s = Omega(sqrt(N)) = Omega(2^(m\/2))$, i.e. $T = Omega(2^((m - 2s)\/4))$.
+]
+
+#proof[
+  Let $tilde(p) = 1 - 2p$, so $tilde(p) in [-1, 1]$, $tilde(p) >= 1\/3$ on NO and $tilde(p) <= -1\/3$ on YES, $deg tilde(p) <= 2T$, and $norm(partial_i tilde(p)_rho)_oo <= 4 T dot 2^s \/ N =: sigma$ for every restriction $rho$ and every $i in [2N]$. Following @Shao26[Prop. 5.3]: for every restriction, $2 L_(1,2)(tilde(p)_rho) = sum_i L_(1,1)(partial_i tilde(p)_rho) <= sum_i (2T - 1) norm(partial_i tilde(p)_rho)_oo <= 2N (2T - 1) sigma$, using @Shao26[Lemma 5.2] ($L_(1,1)(q) <= deg(q) norm(q)_oo$). Hence $L_(1,2)(tilde(p)_rho) <= 8 T^2 dot 2^s$ for _every_ restriction $rho$. This uniformity is what the reduction needs, and it holds because Lemma 9 bounds each coordinate derivative in sup-norm over the whole cube, not just their sum at one point. The Fourier-growth reduction of Girish, Raz and Zhan @GRZ21[Thm. 3.1], as specialized in @Shao26[proof of Thm. 5.6], gives $|EE_U tilde(p) - EE_G tilde(p)| <= O(T^2 dot 2^s \/ sqrt(N)) + o(N^(-1\/2))$, where $U$ is uniform on ${-1,1}^(2N)$ and $G$ is the rounded Forrelation distribution @GRZ21[Def. 2.10]. By @GRZ21[Lemma 2.11], $U$ lies in NO and $G$ in YES with probability $1 - O(N^(-6))$, so the left side is at least $2\/3 - O(N^(-6))$.
+]
+
+The two corollaries are consistent with the clean baselines: Grover gives $T = O(sqrt(N))$ for $"OR"_N$ with $s = m + O(1)$, and the bound $N <= 12 T 2^s$ is then slack, as it must be.
+
+== The clean upper bound
+
+#proposition(title: "Clean circuits for the Forrelation phase")[
+  + _(Hadamard test.)_ Prepare a control qubit in $ket(+)$ and $m$ wires in $ket(+^m)$; apply controlled-$O_g$, controlled-$H^(tensor m)$, controlled-$O_f$ (one query to each oracle; the oracles' own control wire is the test's control); apply $H$ to the control and accept on outcome $0$. The acceptance probability is $(1 + Phi(f, g))\/2$, using $m + 1$ qubits and $O(m)$ gates.
+  + _(Amplified phase.)_ Run $k = Theta(m^4)$ copies of (1) coherently in parallel, compute the threshold bit $t = [sum_j b_j > k(1\/2 + 3 epsilon\/16)]$ of the $k$ control outcomes into a fresh qubit with a carry-save adder tree, apply $"CZ"$ between $t$ and the input qubit, and uncompute everything @Ben89. This is a clean oracle circuit on $n = 1$ input qubit with $a = Theta(m^5)$ clean ancillas, size $T_0 = Theta(m^5)$, $2k = Theta(m^4)$ queries and depth $O(log m)$ that $2^(-m^2\/2 + 1)$-implements ${Z^("Forr"(f,g))}_((f,g) in cal(D)_m)$.
+]
+
+#proof[
+  (1) The test estimates $"Re" bra(+^m) O_f H^(tensor m) O_g ket(+^m) = N^(-1) f^T H^(tensor m) g = Phi(f, g)$. (2) Per copy, acceptance is at least $1\/2 + epsilon\/4$ on YES and at most $1\/2 + epsilon\/8$ on NO; the threshold sits $epsilon\/16$ from both. Hoeffding bounds the probability $delta_0$ that $t != "Forr"$ by $exp(-2k (epsilon\/16)^2) = exp(-k epsilon^2 \/ 128)$, which is at most $2^(-m^2)$ once $k >= 128 ln 2 dot m^2 \/ epsilon^2 = Theta(m^4)$, because $epsilon = 1\/(60 m ln 2) = Theta(1\/m)$. Write the state after computing the copies and $t$ as $ket(Gamma) + ket(Beta)$, where $ket(Beta)$, the component with $t != "Forr"$, has $norm(ket(Beta))^2 <= delta_0$. After the controlled phase the output differs from $(Z^("Forr") ket(psi)) (ket(Gamma) + ket(Beta))$ by at most $norm(Z - I) norm(ket(Beta)) <= 2 sqrt(delta_0)$, and uncomputation maps the latter to $(Z^("Forr") ket(psi)) ket(0^a)$. Sizes: $k$ copies of $O(m)$ gates and $m + 1$ qubits, plus $O(k)$ adders and ancillas; doubling for uncomputation. Depth: the controlled $H^(tensor m)$ fans its control out through a CNOT tree of depth $O(log m)$, the oracle layers have depth $1$, and the adder tree has depth $O(log k) = O(log m)$.
+]
+
+== Main theorem
+
+#theorem(title: "Uniform relativized approximate space collapse fails")[
+  For every $m$ the family ${Z^("Forr"(f,g))}_((f,g) in cal(D)_m)$ on one qubit has a clean oracle circuit of size $T_0 = Theta(m^5)$, depth $O(log m)$, $Theta(m^5)$ clean ancillas and error $2^(-Omega(m^2))$ (Proposition 13). Every catalytic oracle circuit that $1\/6$-implements it, with any number $c$ of catalytic qubits, makes
+  $ T = Omega(2^(m\/4)) = 2^(Omega(T_0^(1\/5))) $
+  queries. More generally, a circuit using $s$ clean qubits in total (the input qubit together with $s - 1$ clean ancillas) needs $T^2 dot 2^s = Omega(2^(m\/2))$, so polynomial size forces $s >= m\/2 - O(log m)$. Hence URASC$(delta, 1\/6)$ is false already for $delta(T_0) = 2^(-Omega(T_0^(2\/5)))$, and therefore for every larger $delta$ too (a larger $delta$ admits more families into the hypothesis).
+]
+
+#proof[
+  Given $B$, prepare the input qubit in $ket(+)$ and the catalyst in any basis state $ket(tau)$, run $B^O$, apply $H$ to the input qubit and measure; output $1$ on outcome $1$. Ideally the input qubit ends in $Z^("Forr") ket(+)$, up to the global phase $e^(i theta_O)$, which does not affect the measurement. The actual state is within $1\/6$ of the ideal one, so the correct outcome has probability at least $(1 - 1\/6)^2 = 25\/36 > 2\/3$ for every $tau$. This is an algorithm as in Theorem 10 with $s$ clean qubits ($s = 1$ when $B$ has no clean ancillas), and Corollary 12 applies.
+]
+
+#corollary(title: "Time versus catalytic space")[
+  Adopt the circuit model of Buhrman et al. @BFM25[Def. 15], in which $"BQCSPACE"_C [s, c]$ machines are quantum circuits of length $2^(O(s))$, relativized by adding the oracle gates. By the standard diagonalization over input lengths there is an oracle $O$ relative to which the Forrelation promise problem lies in $"BQTIME"[O(m^3)]^O$ ($Theta(m^2)$ sequential Hadamard tests on $m + O(log m)$ qubits) but not in $"BQCSPACE"_C [s, c]^O$ for any $s = o(m)$ and any $c$. In time-space terms, catalytic algorithms of time $"poly"(m)$ need $s >= m\/2 - O(log m)$ clean qubits, whatever $c$ is.
+]
+
+#proof[
+  With $s = o(m)$ the circuit length is $T <= 2^(O(s)) = 2^(o(m))$, so $T^2 2^s = 2^(o(m))$, contradicting Corollary 12 for large $m$. The upper bound repeats test (1) of Proposition 13 $Theta(1\/epsilon^2) = Theta(m^2)$ times.
+]
+
+#remark(title: "Relation to Williams")[
+  Williams' simulation $"TIME"[t] subset.eq "SPACE"[O(sqrt(t log t))]$ is non-relativizing, as he notes @Wil25[§5], and his Theorem 5.1 relativizes only for oracle queries of length at most $sqrt(t log t)$. Corollary 15 is not in tension with such a length-restricted statement: with $t = Theta(m^3)$, query length $m = t^(1\/3)$ is below $sqrt(t log t)$, and our space bound $s = Omega(t^(1\/3))$ is below the $sqrt(t log t)$ a length-restricted simulation would use. The difference from the classical wide-query observation is only in the mechanism: a classical machine with $o(m)$ space cannot write an $m$-bit query, whereas a catalytic quantum machine can address the oracle from its catalytic register, so the bound must come from the sensitivity argument.
+]
+
+== Why Conjecture 1 itself survives <sec:gap>
+
+Theorem 14 does not refute Conjecture 1 of @FMSS26, for three separate reasons.
+
++ _Uniformity._ Conjecture 1 quantifies over individual unitaries. Relative to any fixed oracle the target is $I$ or $Z$.
++ _Exactness._ Conjecture 1's hypothesis is an exact implementation with ancillas returned exactly to $ket(0^a)$ over a finite gate set @FMSS26[Def. 5]. Majority amplification leaves garbage of amplitude $2^(-Omega(m^2))$, so the hypothesis of Conjecture 1 is not met, and what fails is an approximate-hypothesis, approximate-conclusion variant.
++ _Promise._ Off $cal(D)_m$ the clean circuit implements no unitary of the form @eq:cat-def; the families in Definition 7 are indexed by promise oracles only. A total version would need a total Boolean function, and Shao shows that DQC#sub[1] has no query speedup for total functions @Shao26[Cor. 2.10].
+
+*An exact route.* A zero-error promise would remove (2). For bent $f$ and $g = plus.minus hat(f)$, $Phi(f, g) = plus.minus 1$, and the Hadamard test of Proposition 13(1) with controlled oracles decides the sign with certainty, giving an exact clean circuit. The GRZ distribution is not supported on such pairs, so this problem needs its own DQC#sub[$s$] lower bound; a Hamming-separation argument in the style of @Shao26[Thm. 2.9] is plausible, since distinct bent functions are far apart, but the distance between YES pairs $(f, hat(f))$ and NO pairs $(f', -hat(f'))$ has to be bounded. We leave this open.
+
+*White-box circuits.* Theorem 14 rules out compilers that access the family only through oracle gates. The compilers of @FMSS26 read the explicit gate description of the circuit, which the oracle model hides, so the white-box question is untouched.
+
+#remark(title: "Catalytic logspace and quantum logspace")[
+  Chakraborty, Datta and Shandilya @CDS26 place the determinant in catalytic space with polynomial time. Composing this with the reduction of bounded-error quantum logspace to determinants of well-conditioned matrices @TaS13 @FR21 would suggest $"PromiseBQL" subset.eq "PromiseCLP"$, but this composition requires control of the conditioning, the entry precision, complex entries and the promise gap through the reduction, and we have not carried it out. We make no claim about it.
+]
+
+= Lean Companion (`lean/PvPCore`)
+
+The Lean development formalizes the finite and combinatorial parts; the analytic parts of @sec:oracle (Lemmas 8–9, the GRZ reduction) and of @sec:tangent (the real Hessian factorization) are not formalized. Axioms are audited with `#print axioms` in `PvPCore/AxiomAudit.lean`.
+
+#figure({
+  set text(size: 8.5pt)
+  set par(justify: false)
   table(
-    columns: (1.5fr, 1.9fr, 1.4fr),
-    inset: 5.5pt,
+    columns: (1.2fr, 2.3fr, 1.1fr),
+    inset: 5pt,
     align: (left, left, left),
-    [*Paper Result*], [*Lean 4 Theorem Identifier*], [*Module & Axioms*],
-    [Dyadic $ZZ[1/sqrt(2)]$ closure & gate orthogonality], [`Dyadic.*`, `hadamard2_orthogonal`, `toffoli8_orthogonal`], [`Dyadic.lean` (std)],
-    [Classical `DQC1` cardinality collapse], [`dqc1AcceptRaw_permMatProd_eq_card`, `no_classical_perm_matches_ctrlH4`], [`Catalytic.lean` (std)],
-    [Specht decoupling & Heisenberg diagonalization], [`perm_heisenberg_z0_diagonal`, `strictlyCatalytic_specht_decoupled`], [`CatalyticMonogamy.lean` (std)],
-    [BCKLS disjoint trajectories & Markov tail], [`bckls_trajectory_injective`, `bckls_expected_halting_time_le`, `bckls_markov_2S_le`], [`CatalyticMonogamy.lean` (std)],
-    [Exact $s=1, c=1$ `CH`-commutator `AND` tree], [`ch_commutator_s1_c1_and_exact`, `chAndTree_correct`, `chAndTree_restores_catalyst`], [`CatalyticMonogamy.lean` (std)],
-    [Constructive $r times (r+1)$ integer kernel & Gram no-go], [`exists_nonzero_kernel_int`, `no_r_by_m_pos_diag_gram_int`], [`CatalyticMonogamy.lean` (no `Choice`)],
-    [Height-$h$ Quantum OR $s >= h+1$ & tightness], [`quantum_or_tree_clean_space_bound`, `quantum_or_tree_jacobian_tight`], [`CatalyticMonogamy.lean` (no `Choice`)],
-    [Bounded-error `BQCSPACE` OR & $2$-Forrelation bounds], [`bqcspace_or_tradeoff_nat`, `bqcspace_forrelation_tradeoff_nat`], [`SensitivityBounds.lean` (no `Choice`)],
-  ),
-  caption: [Correspondence between mathematical theorems and `#print axioms`-verified Lean 4.36.0 declarations.],
+    [*Statement*], [*Lean declarations*], [*Content*],
+    [Theorem 1: two-wire gadget, Pauli restoration, trees], [`ch_commutator_s1_c1_and_exact`\ `ch_commutator_s1_c1_restores_all_real_paulis`\ `ch_commutator_s1_c1_shatters_on_hadamard`\ `chAndTree_correct`\ `chAndTree_restores_catalyst`], [exact, over `Mat 4 4 Dyadic`],
+    [BCKLS trajectory counting core @BCK14], [`bckls_trajectory_injective`\ `bckls_total_visited_states_le`], [counting lemma only; no input, space bound or Las Vegas algorithm],
+    [Classical DQC#sub[1] acceptance of permutation circuits], [`dqc1AcceptRaw_permMatProd_eq_card`], [one clean bit, $C$-state catalyst],
+    [Integer kernel step of Proposition 4], [`exists_nonzero_kernel_int`], [linear algebra over $ZZ$],
+    [Arithmetic composition in Corollaries 11–12], [`SensitivityBounds.lean`], [arithmetic glue; the hypotheses carry the analysis],
+  )
+},
+  caption: [What the Lean development checks.],
 )
 
 #bibliography("refs.bib", title: "References", style: "association-for-computing-machinery")

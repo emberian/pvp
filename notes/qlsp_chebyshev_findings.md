@@ -9,7 +9,7 @@
 
 We investigate the exact computational boundary between white-box symbolic Chebyshev inversion and `PromiseBQP`-complete sparse matrix inversion (`QLSP` / HHL) in the full-rank regime where $\|A\|_{\mathrm{op}} = 1$, $\|A^{-1}\|_{\mathrm{op}} = \kappa \le \mathrm{poly}(n)$, and $\|A\|_F = \Theta(2^{n/2})$ (strictly outside Ewin Tang's low-Frobenius dequantization regime).
 
-Our theoretical proofs and numerical experiments across $n = 6 \dots 12$ qubits establish four concrete results:
+Theorems 1–3 below are proved; the truncation results (item 3) are experiments with one heuristic (computational-basis or Pauli top-$M$ truncation of the Chebyshev recurrence) across $n = 6 \dots 12$ qubits:
 
 1. **Exact Polynomial Krylov Collapse of `PromiseBQP`-Complete HHL Matrices (Theorems 1–2):**  
    For **every** $n$-qubit $T$-gate quantum circuit $U = U_T \cdots U_1$ over $\{\mathrm{Toffoli}, H\}$ and **every** orthogonal readout projector $\Pi_{\mathrm{read}}$ (both rank-1 $|0^n\rangle\langle 0^n|$ and single-qubit $|1\rangle\langle 1|_0 \otimes I_{n-1}$), the exact Krylov subspace $\mathcal{K}(A_{\mathrm{FK}}, e_0) = \mathrm{span}\{A_{\mathrm{FK}}^k e_0 : k \ge 0\}$ of the $(T+1)2^n \times (T+1)2^n$ Feynman-Kitaev / HHL clock matrix has dimension **at most $2(T+1)$** — completely independent of $2^n$:
@@ -24,8 +24,8 @@ Our theoretical proofs and numerical experiments across $n = 6 \dots 12$ qubits 
 
 3. **Three-Regime Phase Diagram for White-Box Symbolic Chebyshev Truncation ($n = 6 \dots 12$):**
    - **Regime I — Generic Gapped Frustrated 2-Local Pauli Hamiltonians** ($A = \alpha I + \beta H_{\mathrm{local}}$, $\kappa \in \{4, 8, 16\}$): Despite full rank $\|A\|_F = \Theta(2^{n/2})$, **computational-basis top-$M$ Chebyshev truncation succeeds with tiny budget** ($M = 64$, i.e. $1.56\%$ of $2^{12}$, achieves $0.52\%$ relative error at $n=12, \kappa=16$ for bulk-energy $|0^n\rangle$, and $M = 256$ achieves $0.57\%$ even when $|0^n\rangle$ is aligned near the spectral gap edge $\lambda_{\min} = 1/\kappa$). Local Lieb-Robinson / Green's-function decay keeps $A^{-1}|0^n\rangle$ concentrated in a low-Hamming-weight ball around $|0^n\rangle$. **Pauli-propagation truncation is $10\times\text{--}100\times$ worse** at equal budget because operator space ($4^n$) wastes capacity tracking off-origin $Z$-strings and global operator growth.
-   - **Regime II — Bipartite Signed-Pauli Expander Walk `QLSP` Matrices** ($A = \alpha Z_0 + \beta X_0 \otimes M$, indefinite spectrum in $[-1, -1/\kappa]\cup[1/\kappa, 1]$): Rapid delocalization across $2^n$ vertices ($|w_k(x)| \sim 2^{-n/2}$) defeats **both** state-space and Pauli-space truncation. At $n = 12, \kappa = 16$, keeping $M = 1024$ states ($25\%$ of $2^{12}$) still yields $38.4\%$ error (despite $91.5\%$ per-step L2 mass retention!), and Pauli top-$M_p = 1024$ blows up to $116.1\%$ error. Required budget scales as $M = \Theta(2^n)$.
-   - **Regime III — `PromiseBQP`-Complete HHL Loschmidt-Echo Clock Matrices** ($A_{\mathrm{hop}}$ on $U = V^\dagger V = I$, $p = 1$, exact Krylov dim $= T+1$): Even though both $|0\rangle|0^n\rangle$ and $|T\rangle U|0^n\rangle = |T\rangle|0^n\rangle$ are 1-sparse, the Chebyshev wavepacket must traverse midpoint slices where $|V_t 0^n\rangle$ disperses to $\sim 2^{-n/2}$. On non-Clifford CCZ-hypergraph echoes at $n = 10$ ($2^{10}=1024$, $T=55$, $\kappa=51.23$, $d=863$), even giving **per-slice** budget $M_s = 512$ ($50\%$ of $2^{10}$ on every clock slice — $28{,}672$ states!) triggers catastrophic Chebyshev-Green's-function blowup ($2260.8\%$ relative error, $\hat{y} = -23.57$ vs $-0.9985$), and $M_s = 768$ ($75\%$ per slice!) still has $25.4\%$ error.
+   - **Regime II — Bipartite Signed-Pauli Expander Walk `QLSP` Matrices** ($A = \alpha Z_0 + \beta X_0 \otimes M$, indefinite spectrum in $[-1, -1/\kappa]\cup[1/\kappa, 1]$): Rapid delocalization across $2^n$ vertices ($|w_k(x)| \sim 2^{-n/2}$) defeats **both** state-space and Pauli-space truncation. At $n = 12, \kappa = 16$, keeping $M = 1024$ states ($25\%$ of $2^{12}$) still yields $38.4\%$ error (despite $91.5\%$ per-step L2 mass retention!), and Pauli top-$M_p = 1024$ blows up to $116.1\%$ error. Over $n = 6 \dots 12$ the budget this heuristic needs grows roughly like a constant fraction of $2^n$; $M = \Theta(2^n)$ is an extrapolation for this one heuristic, not a lower bound.
+   - **Regime III — HHL Loschmidt-Echo Clock Matrices** ($A_{\mathrm{hop}}$ on $U = V^\dagger V = I$, $p = 1$, exact Krylov dim $= T+1$): These instances are $V^\dagger V$ echoes whose answer $p = 1$ is known in advance, so they test the truncation heuristic, not the hardness of the problem. Even though both $|0\rangle|0^n\rangle$ and $|T\rangle U|0^n\rangle = |T\rangle|0^n\rangle$ are 1-sparse, the Chebyshev wavepacket must traverse midpoint slices where $|V_t 0^n\rangle$ disperses to $\sim 2^{-n/2}$. On non-Clifford CCZ-hypergraph echoes at $n = 10$ ($2^{10}=1024$, $T=55$, $\kappa=51.23$, $d=863$), even giving **per-slice** budget $M_s = 512$ ($50\%$ of $2^{10}$ on every clock slice — $28{,}672$ states!) triggers catastrophic Chebyshev-Green's-function blowup ($2260.8\%$ relative error, $\hat{y} = -23.57$ vs $-0.9985$), and $M_s = 768$ ($75\%$ per slice!) still has $25.4\%$ error.
 
 ---
 
@@ -99,7 +99,7 @@ Conjugating $\mathcal{A}_{\mathrm{Dirac, lin}}$ by $\mathrm{diag}(W, W)$ transfo
 
 ---
 
-### 1.4 Theorems 2 & 3: Closed-Form Lanczos Tridiagonalization & Hankel Moment Obstruction
+### 1.4 Theorems 2 & 3: Closed-Form Lanczos Tridiagonalization & Hankel Moment Circuit-Blindness
 
 **Theorem 2 (Exact Lanczos Tridiagonal Matrix of $A_{\mathrm{hop}}$).**  
 For $0 < p < 1$, running exact Lanczos on $(A_{\mathrm{hop}}, e_0)$ produces orthonormal basis vectors:
@@ -117,16 +117,16 @@ $$T_{\mathrm{Lanczos}}(A_{\mathrm{hop}}) = \frac{1}{c} \begin{pmatrix}
 
 **Proof.** Direct substitution: for $0 \le t < T$, $A_{\mathrm{hop}} q_t = \frac{1}{c} q_{t-1} + \frac{1}{c} q_{t+1}$ gives $\alpha_t = 0, \beta_{t+1} = 1/c$. At $t = T$, writing $|\psi_T\rangle = \sqrt{p} V_T|u_+\rangle + \sqrt{1-p} V_T|u_-\rangle$ and $|\psi_T^\perp\rangle = \sqrt{1-p} V_T|u_+\rangle - \sqrt{p} V_T|u_-\rangle$, we have $\Pi_{\mathrm{read}}|\psi_T\rangle = \sqrt{p} V_T|u_+\rangle = p|\psi_T\rangle + \sqrt{p(1-p)}|\psi_T^\perp\rangle$, giving $\alpha_T = \frac{\gamma}{c} p$, $\beta_{T+1} = \frac{\gamma}{c}\sqrt{p(1-p)}$, and $q_{T+1} = |T\rangle \otimes |\psi_T^\perp\rangle$. At $j = T+1$, $\Pi_{\mathrm{read}}|\psi_T^\perp\rangle = \sqrt{1-p} V_T|u_+\rangle = \sqrt{p(1-p)}|\psi_T\rangle + (1-p)|\psi_T^\perp\rangle$, giving $\alpha_{T+1} = \frac{\gamma}{c}(1-p)$ and launching the orthogonal return wave $q_{T+1+s} = |T-s\rangle \otimes V_{T-s}|\psi_0^\perp\rangle$ (orthogonal to $q_{T-s}$ at every slice $t = T-s$ since $\langle 0^n | \psi_0^\perp \rangle = 0$), which reflects cleanly off $t = 0$ with $r_{2T+1} = 0$. $\blacksquare$
 
-**Theorem 3 (Exact Hankel Moment Obstruction).**  
+**Theorem 3 (Exact Hankel Moment Circuit-Blindness).**  
 For all $m \ge 0$, the Hankel moment $\mu_m := \langle e_0 | A_{\mathrm{hop}}^m | e_0 \rangle = p (\widetilde{A}_+^m)_{0,0} + (1-p)(\widetilde{A}_-^m)_{0,0}$ satisfies:
 1. **Complete circuit blindness for $m \le 2T$:** Every walk from $t=0$ to $t=0$ visiting the self-loop at $t=T$ has length $\ge 2T+1$. Hence $(\widetilde{A}_+^m)_{0,0} = (\widetilde{A}_-^m)_{0,0}$ for all $m \le 2T$, so $\mu_0, \dots, \mu_{2T}$ are **identically independent of $U$** (and $\mu_{2r+1} = 0$ for all $2r+1 \le 2T$ since $P_{T+1}$ is bipartite).
 2. **Exponentially attenuated first circuit-dependent moment at $m = 2T+1$:** The unique length-$(2T+1)$ walk from $0$ to $0$ using the readout self-loop is $0 \to 1 \to \dots \to T \xrightarrow{\gamma} T \to \dots \to 0$, giving:
    $$\mu_{2T+1} = \frac{\gamma}{c^{2T+1}} \, p \approx \gamma \, 2^{-(2T+1)} p.$$
 
 **Why Polynomial Krylov Dimension Does Not Collapse `PromiseBQP` to `P`:**
-- **Lanczos obstruction:** Lanczos needs only $2(T+1) = O(T)$ steps, yet the entire $2^n$-path quantum interference probability $p = \|\Pi_{\mathrm{read}} U |0^n\rangle\|^2$ is distilled into the single inner product $\alpha_T = \langle q_T | A_{\mathrm{hop}} | q_T \rangle = \frac{\gamma}{c} p$ (and $\beta_{T+1} = \frac{\gamma}{c}\sqrt{p(1-p)}$). Forming $q_t = |t\rangle \otimes V_t |0^n\rangle$ literally requires simulating the full $2^n$-amplitude quantum state through midpoint slices where amplitudes disperse to $\sim 2^{-n/2}$.
-- **Monomial / Monte Carlo walk obstruction:** Because $\mu_m$ vanishes identically for odd $m \le 2T$ and scales as $c^{-(2T+1)} \approx 2^{-(2T+1)} p$ at $m = 2T+1$, no polynomial-sample random-walk estimator of $(A_{\mathrm{hop}}^m)_{0,0}$ can resolve $p$ from noise.
-- **Chebyshev truncation obstruction:** The odd Chebyshev polynomial $p(A) = \sum_{j=0}^{j_0} c_j T_{2j+1}(A)$ of degree $d = O(\kappa \log 1/\varepsilon) = O(T \log 1/\varepsilon)$ overcomes the $2^{-2T}$ monomial attenuation via the $2^{k-1}$ Chebyshev leading coefficient — **at the exact price** of requiring phase-coherent cancellations across all $2^n$ midpoint basis states of size $\sim 2^{-n/2}$. Any basis truncation below $M = \Theta(2^n)$ breaks cancellation and triggers either signal extinction (small $M$) or $10\times\text{--}140\times$ Chebyshev-Green's-function blowup (intermediate $M$).
+- **Lanczos:** Lanczos needs only $2(T+1) = O(T)$ steps, yet the entire $2^n$-path quantum interference probability $p = \|\Pi_{\mathrm{read}} U |0^n\rangle\|^2$ is distilled into the single inner product $\alpha_T = \langle q_T | A_{\mathrm{hop}} | q_T \rangle = \frac{\gamma}{c} p$ (and $\beta_{T+1} = \frac{\gamma}{c}\sqrt{p(1-p)}$). Forming $q_t = |t\rangle \otimes V_t |0^n\rangle$ literally requires simulating the full $2^n$-amplitude quantum state through midpoint slices where amplitudes disperse to $\sim 2^{-n/2}$.
+- **Monomial attenuation (a normalization effect):** $\mu_{2T+1} = \gamma c^{-(2T+1)} p$ is exponentially small only because $A_{\mathrm{hop}}$ is normalized to $\|A\|_{\mathrm{op}} = 1$ with $c \approx 2$; $(c A_{\mathrm{hop}})^{2T+1}_{0,0} = \gamma p$. This is not by itself an obstruction to Monte Carlo estimation; the real difficulty for path-sampling estimators is the sign problem of the $2^n$-path sum.
+- **Chebyshev truncation:** The odd Chebyshev polynomial $p(A) = \sum_{j=0}^{j_0} c_j T_{2j+1}(A)$ of degree $d = O(\kappa \log(\kappa/\varepsilon)) = O(T \log(T/\varepsilon))$ (Childs–Kothari–Somma) overcomes the $2^{-2T}$ monomial attenuation via the $2^{k-1}$ Chebyshev leading coefficient — **at the exact price** of requiring phase-coherent cancellations across all $2^n$ midpoint basis states of size $\sim 2^{-n/2}$. In the experiments of §2, top-$M$ basis truncation well below $2^n$ breaks this cancellation and gives either signal extinction (small $M$) or $10\times\text{--}140\times$ Chebyshev-Green's-function blowup (intermediate $M$). This is an observation about that heuristic.
 
 ---
 
@@ -186,7 +186,7 @@ Indefinite spectrum in $[-1, -1/\kappa] \cup [1/\kappa, 1]$ with $A = \alpha Z_0
 
 ---
 
-### Table 3: Exact Krylov Collapse, Tridiagonal Agreement & Hankel Moment Obstruction on HHL Clock Matrices
+### Table 3: Exact Krylov Collapse, Tridiagonal Agreement & Hankel Moment Circuit-Blindness on HHL Clock Matrices
 
 Verified via full-reorthogonalization Lanczos (`analyze_krylov_structure`, $\gamma = 0.5$) across hopping ($\kappa = \Theta(T)$), Laplacian ($\kappa = \Theta(T^2)$, $\beta_{\mathrm{in}} \in \{0, 1\}$), and linear-overlap Dirac ($\kappa = \Theta(T)$) modes.
 
@@ -208,7 +208,7 @@ Verified via full-reorthogonalization Lanczos (`analyze_krylov_structure`, $\gam
 | 10 | 55 | 114,688 | `CCZ-echo(H0)`, Dirac-linear | $\alpha = +0.17678$ | **224** / 224 | 72.9 | — | $7.8 \times 10^{-16}$ | $< 10^{-14}$ |
 | 12 | 45 | **188,416** | `echo(I)` / `echo(H0)`, hopping | $1.0$ / $0.5$ | **46** / **92** | 42.18 | $1.3 \times 10^{-15}$ | $< 10^{-14}$ | $< 10^{-15}$ |
 
-**Exact Hankel Moment Obstruction Verification (`echo(I)` vs `chaotic`):**
+**Exact Hankel Moment Circuit-Blindness Verification (`echo(I)` vs `chaotic`):**
 
 | $n$ | $T$ | $\max_{m \le 2T} |\mu_m^{\mathrm{echo}} - \mu_m^{\mathrm{chaotic}}|$ | First Split $m = 2T+1$ | Actual $\Delta\mu_{2T+1}$ | Exact Theory $\frac{\gamma}{c^{2T+1}} \Delta p$ |
 |---:|---:|---:|---:|---:|---:|
@@ -221,9 +221,9 @@ In addition, at $n = 3, T = 5$, `test_dyadic_exact_hhl_hopping_and_moments` veri
 
 ---
 
-### Table 4: The Exact $2^{-n/2}$ Midpoint Dispersion Wall on HHL Loschmidt Echo (`YES`, $p = 1$)
+### Table 4: $2^{-n/2}$ Midpoint Dispersion on HHL Loschmidt Echo (`YES`, $p = 1$)
 
-Every instance below has **1-sparse** endpoints ($|0\rangle|0^n\rangle$ and $|T\rangle U|0^n\rangle = |T\rangle|0^n\rangle$), exact Krylov dimension $T+1$, and exact $(A_{\mathrm{hop}}^{-1} e_0)_0 \approx -0.998$. Even when given a generous **per-clock-slice** top-$M_s$ budget (retaining $f \cdot 2^n$ states on *every* clock slice, eliminating clock starvation completely!), computational-basis Chebyshev contraction fails catastrophically until $f \to 100\%$:
+These are $V^\dagger V$ echoes with $p = 1$ known in advance; they measure how top-$M$ truncation behaves, not how hard the instances are. Every instance below has **1-sparse** endpoints ($|0\rangle|0^n\rangle$ and $|T\rangle U|0^n\rangle = |T\rangle|0^n\rangle$), exact Krylov dimension $T+1$, and exact $(A_{\mathrm{hop}}^{-1} e_0)_0 \approx -0.998$. Even when given a generous **per-clock-slice** top-$M_s$ budget (retaining $f \cdot 2^n$ states on *every* clock slice, eliminating clock starvation completely!), computational-basis top-$M$ Chebyshev contraction fails until $f \to 100\%$:
 
 #### 4A. Non-Clifford CCZ-Hypergraph Echo ($U = V^\dagger V = I$, $\varepsilon = 10^{-2}$, `peak_eff = 2^n`, `min_slice_max_amp = 2^{-n/2}`)
 
@@ -250,4 +250,4 @@ Every instance below has **1-sparse** endpoints ($|0\rangle|0^n\rangle$ and $|T\
 1. **Low Krylov Dimension $\neq$ Classical Tractability:**  
    Unlike low-Frobenius matrices (where Tang's sample-and-query dequantization succeeds via low effective rank), the `PromiseBQP`-complete HHL clock matrix $A_{\mathrm{FK}}$ ALREADY has **polynomial Krylov dimension $\le 2(T+1)$** — yet stays `PromiseBQP`-complete because its Krylov vectors $q_t = |t\rangle \otimes V_t |0^n\rangle$ are maximally delocalized quantum states whose single scalar overlap $p = \langle q_T | (|T\rangle\langle T| \otimes \Pi_{\mathrm{read}}) | q_T \rangle$ encodes the entire quantum computation.
 2. **Sharp Separation Within Full-Rank ($\|A\|_F = \Theta(2^{n/2})$) `QLSP`:**  
-   Full Frobenius norm alone does not make white-box `QLSP` classically hard: gapped 2-local Pauli Hamiltonians with $\kappa = O(1)$ remain classically tractable via computational-basis top-$M$ Chebyshev contraction (even near the spectral edge $\lambda_{\min} = 1/\kappa$) due to local Green's-function decay. Classical symbolic Chebyshev contraction only hits an exponential $\Theta(2^n)$ wall once the walk delocalizes coherently across $2^n$ states at amplitudes $\sim 2^{-n/2}$ (non-commuting bipartite expanders and HHL clock-echo circuits), where the Chebyshev recurrence's $O(\kappa \log 1/\varepsilon)$ amplification turns sub-exponential pruning into either total signal extinction or $10\times\text{--}140\times$ oscillatory blowup.
+   Full Frobenius norm alone does not make white-box `QLSP` classically hard: gapped 2-local Pauli Hamiltonians with $\kappa = O(1)$ remain classically tractable via computational-basis top-$M$ Chebyshev contraction (even near the spectral edge $\lambda_{\min} = 1/\kappa$) due to local Green's-function decay. Top-$M$ Chebyshev truncation needs budgets that grow with $2^n$ over the tested range once the walk delocalizes coherently across $2^n$ states at amplitudes $\sim 2^{-n/2}$ (non-commuting bipartite expanders and HHL clock-echo circuits), where the Chebyshev recurrence's $O(\kappa \log(\kappa/\varepsilon))$ degree amplifies pruning error into either signal extinction or $10\times\text{--}140\times$ oscillatory blowup. This is evidence about one heuristic, not a classical lower bound.

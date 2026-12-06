@@ -16,6 +16,17 @@ from pvp_core.kloosterman_triple import (
     elliptic_curve_point_count_char2,
     analyze_kloosterman_schoof,
     evaluate_triple_island_functional,
+    AA_NO_THRESHOLD,
+    AA_YES_THRESHOLD,
+    build_kloosterman_schoof_pair,
+    elliptic_curve_point_count_fast,
+    estimate_forrelation_via_point_counting,
+    exact_forrelation,
+    gf2n_tables,
+    grz_epsilon,
+    random_permutation_no_instance,
+    satisfies_aa_promise,
+    satisfies_grz_promise,
 )
 
 
@@ -36,13 +47,15 @@ def test_lachaud_wolfmann_elliptic_curve_identity() -> None:
 def test_kloosterman_prime_field_immunity_and_sato_tate() -> None:
     """At prime n = 7 (zero proper subfields, zero partial spreads!):
     1. Exact Forrelation Phi_{f, g} > 0.83 (approaching 8/(3*pi) ~= 0.8488 > 2/3),
-    2. Shifted NO pair drops near 0 (|Phi| < 0.15),
+    2. The fixed-shift pair has small Phi, but it is NOT an Aaronson-Ambainis NO instance
+       (|Phi| > 1/100 at every tested n); see test_random_permutation_no_baseline for valid ones.
     3. Exhaustively ZERO flat 2-planes (0 / 8,001 pairs {u, v} satisfy D_u D_v F == 0)!,
     4. Non-constant Sato-Tate spectrum (>= 6 distinct Walsh magnitudes).
     """
     res7 = analyze_kloosterman_schoof(7)
     assert res7.forrelation_yes > 0.83
-    assert abs(res7.forrelation_shifted_no) < 0.20  # O(2^{-n/2}), well below 1/3 NO promise
+    assert abs(res7.forrelation_shifted_no) < 0.20
+    assert satisfies_aa_promise(res7.forrelation_shifted_no) is None  # neither YES nor NO
     assert res7.flat_2plane_count == 0
     assert res7.total_2plane_pairs == (127 * 126) // 2
     assert res7.distinct_walsh_magnitudes >= 6
@@ -56,6 +69,7 @@ def test_kloosterman_prime_field_immunity_and_sato_tate() -> None:
     target = 8.0 / (3.0 * math.pi)
     assert abs(res10.forrelation_yes - target) < 0.01
     assert abs(res10.forrelation_shifted_no) < 0.06
+    assert satisfies_aa_promise(res10.forrelation_shifted_no) is None
     assert res10.distinct_walsh_magnitudes >= 15
 
 
@@ -113,8 +127,72 @@ def test_triple_island_obstruction_functional() -> None:
     assert p_bqp.psi_bqp_product > 0.25
 
 
+def test_point_counting_estimator_dequantizes_unmasked_forrelation() -> None:
+    """With the basis map y -> b known, Phi = E_y[W_f(y) g(y) / 2^{n/2}] and each W_f(y) is one
+    elliptic-curve point count (poly(n) by Schoof/SEA), bounded by Hasse-Weil |W_f/2^{n/2}| <= 2 + 2^{-n/2}.
+    So O(1) samples decide the Aaronson-Ambainis promise classically.
+    """
+    for n in (5, 7, 9):
+        tb = gf2n_tables(n)
+        poly = PRIM_POLYS[n]
+        tr = gf2n_trace_table(n, poly)
+        for a in range(1, 1 << n):
+            assert elliptic_curve_point_count_fast(a, tb) == elliptic_curve_point_count_char2(a, n, poly, tr=tr)
+
+    threshold = (AA_YES_THRESHOLD + AA_NO_THRESHOLD) / 2.0
+    for n in (7, 10, 12):
+        _, f, g_yes = build_kloosterman_schoof_pair(n, shift_delta=0)
+        g_no, phi_no = random_permutation_no_instance(f, g_yes, np.random.default_rng(n), max_abs_phi=AA_NO_THRESHOLD)
+        phi_yes = exact_forrelation(f, g_yes)
+        assert satisfies_aa_promise(phi_yes) == "YES" and satisfies_aa_promise(phi_no) == "NO"
+        rng = np.random.default_rng(1000 + n)
+        est_yes = estimate_forrelation_via_point_counting(lambda y: g_yes[y], n, num_samples=600, rng=rng)
+        est_no = estimate_forrelation_via_point_counting(lambda y: g_no[y], n, num_samples=600, rng=rng)
+        # Hoeffding half-width at 99% confidence is below the promise half-gap
+        assert est_yes.hoeffding_halfwidth < threshold - AA_NO_THRESHOLD
+        assert abs(est_yes.estimate - phi_yes) <= est_yes.hoeffding_halfwidth
+        assert abs(est_no.estimate - phi_no) <= est_no.hoeffding_halfwidth
+        assert est_yes.estimate > threshold > est_no.estimate
+
+    # A secret relabeling of the wires breaks the estimator: with the wrong basis map the
+    # samples decorrelate from g and the YES instance is no longer recognized.
+    n = 10
+    _, f, g_yes = build_kloosterman_schoof_pair(n, shift_delta=0)
+    wrong_map = np.random.default_rng(7).permutation(1 << n)
+    est_wrong = estimate_forrelation_via_point_counting(
+        lambda y: g_yes[y], n, num_samples=500, rng=np.random.default_rng(3), y_to_b=wrong_map
+    )
+    assert est_wrong.estimate < threshold
+
+
+def test_random_permutation_no_baseline() -> None:
+    """Random relabelings g o pi give |Phi_NO| = O(2^{-n/2}). The fixed shift is erratic: it misses
+    AA's 1/100 at n = 5..10 and 12 (Phi = 0.0125 at n = 12) and happens to meet it at n = 11 (0.0069).
+    """
+    for n in (5, 6, 7, 8, 9, 10, 12):
+        _, f_s, g_s = build_kloosterman_schoof_pair(n, shift_delta=1)
+        assert satisfies_aa_promise(exact_forrelation(f_s, g_s)) is None
+    for n in (11, 12):
+        _, f, g_yes = build_kloosterman_schoof_pair(n, shift_delta=0)
+        phis = [abs(random_permutation_no_instance(f, g_yes, np.random.default_rng(s))[1]) for s in range(20)]
+        assert float(np.mean(phis)) <= 1.5 * 2.0 ** (-n / 2)
+        _, phi_no = random_permutation_no_instance(f, g_yes, np.random.default_rng(99), max_abs_phi=AA_NO_THRESHOLD)
+        assert abs(phi_no) < 0.01
+        assert satisfies_aa_promise(phi_no) == "NO"
+        # GRZ single-copy promise: NO means Phi <= eps/4 with eps = 1/(60 ln N)
+        _, phi_grz = random_permutation_no_instance(
+            f, g_yes, np.random.default_rng(5), max_abs_phi=None
+        )
+        eps = grz_epsilon(n)
+        assert satisfies_grz_promise(exact_forrelation(f, g_yes), n) == "YES"
+        assert satisfies_grz_promise(-abs(phi_grz), n) == "NO"
+        assert eps / 4 < AA_NO_THRESHOLD
+
+
 if __name__ == "__main__":
     test_lachaud_wolfmann_elliptic_curve_identity()
     test_kloosterman_prime_field_immunity_and_sato_tate()
     test_triple_island_obstruction_functional()
+    test_point_counting_estimator_dequantizes_unmasked_forrelation()
+    test_random_permutation_no_baseline()
     print("ALL KLOOSTERMAN & TRIPLE-ISLAND TESTS PASSED!")
