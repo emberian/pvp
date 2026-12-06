@@ -1,0 +1,7 @@
+[package]
+name = "pvp-core-rs"
+version = "0.1.0"
+edition = "2024"
+description = "Zero-dependency native Rust bit-sliced algebra and circuit engine"
+
+[dependencies]
