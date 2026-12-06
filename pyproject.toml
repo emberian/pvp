@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pvp-core"
+version = "0.1.0"
+description = "Exact algebraic core for P vs PromiseBQP / Catalytic / GoI / TL_n(phi) probes"
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+where = ["src"]
