@@ -10,6 +10,7 @@ Exact algebraic, spectral, and catalytic complexity probes at the boundary of cl
 - **`tl_probe.py`**: Bipartite golden-chain MPO simulator, Dehornoy handle reduction, cyclic symbolic $TL_n(\phi)/\langle JW_4\rangle$ normalizer, and Galois-hyperbolic $\Delta(2,3,10) \subset SU(1,1)$ near-kernel / 5-strand Jordan-block benchmarks (`notes/tl_jw4_findings.md`).
 - **`catalytic_probe.py`**: Constructive $O(4, \mathbb{Z}[1/\sqrt{2}])$ catalytic commutator gadgets (`s=1, c=1` phase-free `AND` tree evaluator), Hessian-rank clean-space monogamy / no-compression bounds for non-Clifford quantum trees, and Z3-verified Specht-sector decoupling / `DQC1_Toffoli` trace proofs (`notes/catalytic_findings.md`).
 - **`goi_monotone.py`**: Exact Redheffer star-product composition associativity (`Comp(U, V)`), Z3 and Lean 4 Zero-Branching `{0,1}` sub-permutation closure proofs, Order-2 Forrelation / Deutsch–Jozsa separations, 4th-moment $O(d)$ Weingarten directional-oracle echo bounds ($A \oplus A^T$ vs. forward-only $A \otimes I_m$), and automated CEGIS $\pm 1/6$-robust monotone certification (`notes/goi_monotone_findings.md`).
+- **`whitebox_pvp.py`**: Adversarial white-box dequantizer vs. obfuscator games on Circuit Forrelation (proving Coset-Collapse `BPP` reduction + 5 ms DAG linear-cone recovery on Maiorana–McFarland, countered by 2-share ISW masking and flat-subspace-free Dillon Partial Spread $\mathcal{PS}_{ap}$ duals over $\mathbb{F}_{2^m}$) and scrambled `{Toffoli, H}` Loschmidt echoes (`notes/whitebox_findings.md`).
 
 ## Verification
 
@@ -18,4 +19,5 @@ PYTHONPATH=src python3 tests/test_core.py
 PYTHONPATH=src python3 tests/test_tl_probe.py
 PYTHONPATH=src python3 tests/test_catalytic_probe.py
 PYTHONPATH=src python3 tests/test_goi_monotone.py
+PYTHONPATH=src python3 tests/test_whitebox_pvp.py
 ```
