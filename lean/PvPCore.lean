@@ -11,4 +11,7 @@ import PvPCore.ZPhi
 import PvPCore.GaloisJW4
 import PvPCore.Crystallographic
 import PvPCore.PositivMonotone
+import PvPCore.ExactSpaceCollapse
+import PvPCore.TotalSearchMQ
+import PvPCore.CubicPhase
 import PvPCore.AxiomAudit

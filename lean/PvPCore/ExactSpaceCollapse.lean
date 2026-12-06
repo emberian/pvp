@@ -493,13 +493,6 @@ theorem xorVec_bsnoc {m : Nat} (x t : Fin m → Bool) (bx bt : Bool) :
   · simp [xorVec, bsnoc_last]
   · simp [xorVec, bsnoc_castSucc]
 
-theorem bsnoc_eta {m : Nat} (t : Fin (m + 1) → Bool) :
-    bsnoc (fun j : Fin m => t j.castSucc) (t (Fin.last m)) = t := by
-  funext k
-  refine Fin.lastCases ?_ (fun j => ?_) k
-  · simp [bsnoc_last]
-  · simp [bsnoc_castSucc]
-
 /-- Reindexing `cubeSum` by any XOR translation `x ↦ x ⊕ t` leaves the sum unchanged. -/
 theorem cubeSum_xorShift {R : Type} [CommRingOps R] :
     ∀ {m : Nat} (g : (Fin m → Bool) → R) (t : Fin m → Bool),

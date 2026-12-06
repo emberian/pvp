@@ -18,6 +18,9 @@ import PvPCore.KrylovSquier
 import PvPCore.GaloisJW4
 import PvPCore.Crystallographic
 import PvPCore.PositivMonotone
+import PvPCore.ExactSpaceCollapse
+import PvPCore.TotalSearchMQ
+import PvPCore.CubicPhase
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -285,3 +288,72 @@ import PvPCore.PositivMonotone
 #print axioms PvPCore.minor_sde_monotone_contractWire0
 #print axioms PvPCore.integral_dyadic_ortho_row_is_signed_basis
 #print axioms PvPCore.integral_dyadic_ortho_entries_pm1
+
+-- Pillar 11: Exact space collapse (Chebyshev-T3, bent-shift orthogonality) & k-design impostor hierarchy
+#print axioms PvPCore.chebyshev_T3_unit_norm
+#print axioms PvPCore.chebyshev_T3_at_quarter_sq
+#print axioms PvPCore.chebyshevT3Mat_orthogonal
+#print axioms PvPCore.chebyshevT3Mat_col0_decomp
+#print axioms PvPCore.cleanConjZ4_exact_phase_cancel
+#print axioms PvPCore.cleanConjZ4_exact_orth_identity
+#print axioms PvPCore.chebyshev_T3_exact_amplification_yes
+#print axioms PvPCore.chebyshev_T3_exact_amplification_no
+#print axioms PvPCore.bent_shift_forrelation_zero
+#print axioms PvPCore.bent_shift_forrelation_yes
+#print axioms PvPCore.walshCoeff_xorShift
+#print axioms PvPCore.exact_catalytic_requires_every_basis_state
+#print axioms PvPCore.no_degree1_sym_matrix_dj
+#print axioms PvPCore.pauli_exact_1design
+#print axioms PvPCore.pauli_snaps_at_k2
+#print axioms PvPCore.r6_qutrit_cl1_impostor_moments
+#print axioms PvPCore.clifford_stabilizer_exact_3design
+#print axioms PvPCore.clifford_stabilizer_snaps_at_k4
+#print axioms PvPCore.d4_clifford_and_witting_4design_barrier
+#print axioms PvPCore.twoO_exact_3design_snaps_k4
+#print axioms PvPCore.twoI_exact_5design_and_k6_snap_zphi
+
+-- Pillar 12: Mask-free TFNP total search (Yamakawa-Zhandry) & Kipnis-Patarin isotropic MQ collapse
+#print axioms PvPCore.quadratic_affine_on_isotropic_pair
+#print axioms PvPCore.IsQuadratic.comp_linear
+#print axioms PvPCore.IsQuadratic_iff_T3_zero
+#print axioms PvPCore.IsQuadratic.B_shift_invariant
+#print axioms PvPCore.IsQuadratic.eval_linComb
+#print axioms PvPCore.IsQuadratic_iff_exists_evalQuadForm
+#print axioms PvPCore.quadratic_linearizes_on_isotropic_span
+#print axioms PvPCore.quadratic_linearizes_on_isotropic_coset
+#print axioms PvPCore.simultaneous_quadratic_system_linearizes
+#print axioms PvPCore.exists_nonzero_kernel_f2
+#print axioms PvPCore.exists_common_isotropic_subspace_f2
+#print axioms PvPCore.exists_n_dim_isotropic_subspace_of_sq_le
+#print axioms PvPCore.reed_solomon_pinned_isotropic_subspace
+#print axioms PvPCore.cubicAnd3_pairwise_isotropic_yet_non_affine
+#print axioms PvPCore.high_degree_andAll_isotropic_yet_non_affine
+#print axioms PvPCore.dual_subspace_walsh_vanishes_of_violator
+#print axioms PvPCore.dual_subspace_walsh_on_primal
+#print axioms PvPCore.yzPostQftAmp_factorizes
+#print axioms PvPCore.yzPostQftAmp_vanishes_outside_code
+#print axioms PvPCore.yzPostQftAmp_on_primal_codeword
+#print axioms PvPCore.walshTransformInt_parseval
+#print axioms PvPCore.hashWalsh_nonzero_error_mass
+#print axioms PvPCore.concrete_mq_2x4_isotropic_witness
+#print axioms PvPCore.concrete_yz_parity4_interference_witness
+
+-- Pillar 13: Cubic F_2 phase-hypergraphs, alternating radical law, coPromiseBQP refutation hierarchy, & Gold APN
+#print axioms PvPCore.deriv2_self_zero
+#print axioms PvPCore.trilinear_radical_contains_dir
+#print axioms PvPCore.cubic_deriv1_is_quadratic
+#print axioms PvPCore.cubic_forrelation_polarization_blind_to_hadamard
+#print axioms PvPCore.phaseSum_sq_eq_cubeSum_deriv1
+#print axioms PvPCore.phaseSum_eq_zero_of_involution
+#print axioms PvPCore.phaseSum_eq_zero_of_shift_flip
+#print axioms PvPCore.phaseSum_eq_zero_of_affine_involution
+#print axioms PvPCore.no_shift_flips_P_no_shift
+#print axioms PvPCore.affine_involution_flips_P_no_shift
+#print axioms PvPCore.rm26_no_annihilator_of_not_P_no_affine
+#print axioms PvPCore.no_affine_bijection_flips_P_no_affine
+#print axioms PvPCore.one_sandwich_path_sum
+#print axioms PvPCore.two_sandwich_cubic_forrelation
+#print axioms PvPCore.evalDiagCircuitMat_eq_compileDiagCircuit
+#print axioms PvPCore.gold_cubic_forrelation_unit_amplitude
+#print axioms PvPCore.goldBent10_all_nonzero_shifts_balanced
+#print axioms PvPCore.goldBent10_walsh_sq_eq_1024

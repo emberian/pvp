@@ -55,6 +55,7 @@
 -/
 
 import PvPCore.SensitivityBounds
+import PvPCore.TotalSearchMQ
 
 namespace PvPCore
 
@@ -62,18 +63,8 @@ open CommRingOps
 
 /-! ### Section 1: `F_2^v` Vector Calculus & Constructive Cube Quantifiers -/
 
-/-- All-zero bitstring `0 ∈ F_2^v`. -/
-def vecZero {v : Nat} : Fin v → Bool := fun _ => false
-
-/-- Coordinatewise XOR `x ⊕ y` on `F_2^v`. -/
-def vecXor {v : Nat} (x y : Fin v → Bool) : Fin v → Bool := fun i => xor (x i) (y i)
-
-theorem bsnoc_eta {v : Nat} (x : Fin (v + 1) → Bool) :
-    bsnoc (fun j : Fin v => x j.castSucc) (x (Fin.last v)) = x := by
-  funext k
-  refine Fin.lastCases ?_ (fun j => ?_) k
-  · exact bsnoc_last _ _
-  · exact bsnoc_castSucc _ _ j
+/-- All-zero bitstring `0 ∈ F_2^v` (alias for shared `zeroVec`). -/
+abbrev vecZero {v : Nat} : Fin v → Bool := zeroVec
 
 theorem bsnoc_zero (v : Nat) : bsnoc (vecZero (v := v)) false = vecZero := by
   funext k
@@ -181,28 +172,6 @@ private theorem xor_eq_false_iff (a b : Bool) : xor a b = false ↔ a = b := by
 
 private theorem xor_eq_true_iff_not (a b : Bool) : xor a b = true ↔ a = !b := by
   cases a <;> cases b <;> decide
-
-theorem vecXor_comm {v : Nat} (x y : Fin v → Bool) : vecXor x y = vecXor y x :=
-  funext (fun i => xor_comm_b (x i) (y i))
-
-theorem vecXor_assoc {v : Nat} (x y z : Fin v → Bool) :
-    vecXor (vecXor x y) z = vecXor x (vecXor y z) :=
-  funext (fun i => xor_assoc_b (x i) (y i) (z i))
-
-theorem vecXor_zero_right {v : Nat} (x : Fin v → Bool) : vecXor x vecZero = x :=
-  funext (fun i => xor_false_right_b (x i))
-
-theorem vecXor_zero_left {v : Nat} (x : Fin v → Bool) : vecXor vecZero x = x :=
-  funext (fun i => xor_false_left_b (x i))
-
-theorem vecXor_self {v : Nat} (x : Fin v → Bool) : vecXor x x = vecZero :=
-  funext (fun i => xor_self_b (x i))
-
-theorem vecXor_cancel_right {v : Nat} (x a : Fin v → Bool) : vecXor (vecXor x a) a = x :=
-  funext (fun i => xor_xor_cancel_right (x i) (a i))
-
-theorem vecXor_cancel_left {v : Nat} (a x : Fin v → Bool) : vecXor a (vecXor a x) = x :=
-  funext (fun i => xor_xor_cancel_left (a i) (x i))
 
 theorem vecXor_right_comm {v : Nat} (x a b : Fin v → Bool) :
     vecXor (vecXor x a) b = vecXor (vecXor x b) a := by
@@ -889,7 +858,7 @@ def affineMap {v : Nat} (A : Fin v → Fin v → Bool) (a : Fin v → Bool)
 theorem matVecF2_zero {m n : Nat} (A : Fin m → Fin n → Bool) :
     matVecF2 A vecZero = vecZero := by
   funext i
-  unfold matVecF2 vecZero
+  unfold matVecF2 vecZero zeroVec
   have h : (fun j : Fin n => A i j && false) = (fun _ => false) := by
     funext j; cases A i j <;> rfl
   rw [h, finXor_const_false]
@@ -1046,7 +1015,7 @@ def evalRM26 (coeffs : Fin 22 → Bool) (y : Fin 6 → Bool) : Bool :=
   finXor (fun k : Fin 22 => coeffs k && monoRM26 k y)
 
 theorem evalRM26_zero (y : Fin 6 → Bool) : evalRM26 vecZero y = false := by
-  unfold evalRM26 vecZero
+  unfold evalRM26 vecZero zeroVec
   simp only [Bool.false_and, finXor_const_false]
 
 /-- Expand the product `(c1 ⊕ ⨁_i l1_i y_i) && (c2 ⊕ ⨁_j l2_j y_j)` of ANY two affine forms on
@@ -1281,7 +1250,7 @@ theorem bitVecDot_comm {n : Nat} (x y : Fin n → Bool) : bitVecDot x y = bitVec
   exact Bool.and_comm _ _
 
 theorem bitVecDot_zero_left {n : Nat} (y : Fin n → Bool) : bitVecDot vecZero y = false := by
-  unfold bitVecDot vecZero
+  unfold bitVecDot vecZero zeroVec
   simp only [Bool.false_and, finXor_const_false]
 
 theorem bitVecDot_zero_right {n : Nat} (x : Fin n → Bool) : bitVecDot x vecZero = false := by

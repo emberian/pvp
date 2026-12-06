@@ -53,6 +53,13 @@ theorem bsnoc_castSucc {N : Nat} (x : Fin N → Bool) (b : Bool) (j : Fin N) :
 theorem bsnoc_last {N : Nat} (x : Fin N → Bool) (b : Bool) : bsnoc x b (Fin.last N) = b := by
   simp [bsnoc]
 
+theorem bsnoc_eta {N : Nat} (x : Fin (N + 1) → Bool) :
+    bsnoc (fun j : Fin N => x j.castSucc) (x (Fin.last N)) = x := by
+  funext k
+  refine Fin.lastCases ?_ (fun j => ?_) k
+  · exact bsnoc_last _ _
+  · exact bsnoc_castSucc _ _ j
+
 theorem flipBit_flipBit {N : Nat} (x : Fin N → Bool) (i : Fin N) :
     flipBit (flipBit x i) i = x := by
   funext k
