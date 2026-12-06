@@ -12,6 +12,7 @@ import PvPCore.Catalytic
 import PvPCore.SensitivityBounds
 import PvPCore.CatalyticMonogamy
 import PvPCore.KrylovSquier
+import PvPCore.GaloisJW4
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -135,3 +136,37 @@ import PvPCore.KrylovSquier
 #print axioms PvPCore.scalar_curvature_loop_no_invertible_connection
 #print axioms PvPCore.frustrated_sphere_no_invertible_connection
 #print axioms PvPCore.frustrated_sphere_no_orthogonal_dyadic_connection
+
+-- Pillar 8: Z[phi] Galois-Hyperbolic Norm Floor & Exact 14-Diagram TL_4(phi) / JW_4 Radical
+#print axioms PvPCore.ZPhi.toZeta10_mul
+#print axioms PvPCore.ZPhi.toZeta10_injective
+#print axioms PvPCore.ZPhi.toZeta10_conj
+#print axioms PvPCore.ZPhi.mul_conj_eq_norm
+#print axioms PvPCore.ZPhi.norm_mul
+#print axioms PvPCore.ZPhi.norm_eq_zero_iff
+#print axioms PvPCore.ZPhi.galois_hyperbolic_floor
+#print axioms PvPCore.ZPhi.galois_hyperbolic_floor_zeta10
+#print axioms PvPCore.ZPhi.isPos_trichotomy
+#print axioms PvPCore.ZPhi.tr_w1_norm
+#print axioms PvPCore.ZPhi.tr_w1_conj_sub2_gt_29
+#print axioms PvPCore.ZPhi.tr_sk0_norm
+#print axioms PvPCore.ZPhi.tr_sk0_conj_sub2_gt_199
+#print axioms PvPCore.Mat2Z10.evalBraid_preserves_H
+#print axioms PvPCore.Mat2Z10.evalBraid_tau_preserves_HTau
+#print axioms PvPCore.Mat2Z10.w1Word_trace_eq
+#print axioms PvPCore.Mat2Z10.skPair0Word_trace_eq
+#print axioms PvPCore.Zeta10Algebra.kauffman_sigma_pow10_eq_one
+#print axioms PvPCore.diag4_isPlanar
+#print axioms PvPCore.diag4_injective
+#print axioms PvPCore.mulDiag4_sound
+#print axioms PvPCore.mulDiag4_assoc
+#print axioms PvPCore.tl4_e_sq
+#print axioms PvPCore.tl4_jones_rel
+#print axioms PvPCore.traceLoops4_id_and_e
+#print axioms PvPCore.tl4_braid_relations
+#print axioms PvPCore.jw4_nonzero
+#print axioms PvPCore.jw4_idempotent
+#print axioms PvPCore.jw4_central
+#print axioms PvPCore.jw4_annihilates_all_e
+#print axioms PvPCore.jw4_markov_trace_zero
+#print axioms PvPCore.jw4_in_markov_radical

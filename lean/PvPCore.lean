@@ -5,4 +5,5 @@ import PvPCore.Catalytic
 import PvPCore.SensitivityBounds
 import PvPCore.CatalyticMonogamy
 import PvPCore.KrylovSquier
+import PvPCore.GaloisJW4
 import PvPCore.AxiomAudit
