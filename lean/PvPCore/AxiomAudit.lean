@@ -288,6 +288,12 @@ import PvPCore.CubicPhase
 #print axioms PvPCore.minor_sde_monotone_contractWire0
 #print axioms PvPCore.integral_dyadic_ortho_row_is_signed_basis
 #print axioms PvPCore.integral_dyadic_ortho_entries_pm1
+#print axioms PvPCore.pythagorean_345_sde_zero_yet_non_perm
+#print axioms PvPCore.matDet_borderedMat
+#print axioms PvPCore.det_redheffer_nonzero_loop_identity
+#print axioms PvPCore.det_redheffer_minor_identity
+#print axioms PvPCore.redheffer_common_denom_bound
+#print axioms PvPCore.redheffer_prime_birth_7_to_13
 
 -- Pillar 11: Exact space collapse (Chebyshev-T3, bent-shift orthogonality) & k-design impostor hierarchy
 #print axioms PvPCore.chebyshev_T3_unit_norm
@@ -311,6 +317,13 @@ import PvPCore.CubicPhase
 #print axioms PvPCore.d4_clifford_and_witting_4design_barrier
 #print axioms PvPCore.twoO_exact_3design_snaps_k4
 #print axioms PvPCore.twoI_exact_5design_and_k6_snap_zphi
+#print axioms PvPCore.dictator_sensitivity_tradeoff
+#print axioms PvPCore.ctrlDiagOracle_orthogonal
+#print axioms PvPCore.ctrlDiag_clean_zero_exact
+#print axioms PvPCore.bent_deriv_walsh_vanishes_off_hyperplane
+#print axioms PvPCore.matTrace_mul_comm
+#print axioms PvPCore.dqc1_four_query_self_dual_trace
+#print axioms PvPCore.dqc1_self_dual_bent_shift_leak
 
 -- Pillar 12: Mask-free TFNP total search (Yamakawa-Zhandry) & Kipnis-Patarin isotropic MQ collapse
 #print axioms PvPCore.quadratic_affine_on_isotropic_pair

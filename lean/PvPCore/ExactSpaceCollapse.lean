@@ -37,11 +37,22 @@
        and binary icosahedral `2I ⊂ SU(2)` over `Z[φ]`: exact unitary **5-design** matching
        Catalan Haar moments `C₁..₅ = 1, 2, 5, 14, 42` in `Z[φ]` and snapping by `+1` at
        `k = 6` (`F₆(2I) = 133 > 132 = C₆`).
+  5. Two-Rung Total/Exact Separation, Bent Hyperplane Vanishing, & 4-Query `DQC₁` Self-Duality Trap:
+     - Rung 1 (`URASC(0, 1/6)` on total `Dictator₀`): 1-query exact (`δ = 0`) clean ancilla
+       restoration `ctrlDiag_clean_zero_exact` on all `{-1, 1}^N` vs. `N ≤ 12 T · 2^s`
+       catalytic lower bound `dictator_sensitivity_tradeoff`.
+     - Directional-derivative bent Walsh hyperplane vanishing `bent_deriv_walsh_vanishes_off_hyperplane`:
+       whenever `dotBool z w = true`, `∑_x χ_w(x) f(x ⊕ z) f(x) = 0`.
+     - 4-query `DQC₁` self-dual trace identity `dqc1_four_query_self_dual_trace` &
+       `dqc1_self_dual_bent_shift_leak`: for flat-magnitude symmetric Hadamard `H` with `H² = cN · I`
+       and `V = H D_g H D_f H`, `Tr(V²) = cN² h_sq (∑_x f(x) g(x))²`, certifying why unmasked
+       self-dual bent seeds leak `(2^m)²` in 4 `DQC₁` queries prior to contragredient `GL(m, F₂)` masking.
 -/
 
 import PvPCore.SensitivityBounds
 import PvPCore.CatalyticMonogamy
 import PvPCore.ZPhi
+import PvPCore.TotalSearchMQ
 
 namespace PvPCore
 
@@ -830,5 +841,275 @@ theorem twoI_exact_5design_and_k6_snap_zphi :
   decide
 
 end ImpostorCartography
+
+/-! ### Part 5: Total Exact Dictator Separation, Bent Hyperplane Vanishing, & 4-Query `DQC₁` Self-Dual Trace -/
+
+section DictatorAndSelfDualTrap
+
+open CommRingOps
+
+/-- **Total Exact Dictator Catalytic Lower Bound (`dictator_sensitivity_tradeoff`)**:
+    For `Dictator₀(x) = x₀` defined on **all** `x ∈ {0, 1}^N` (no promise), any scaled acceptance
+    polynomial `f = D · p` satisfying `p(x) ≤ 1/3` when `x₀ = false`, `p(x) ≥ 2/3` when `x₀ = true`,
+    and the `s`-clean-qubit edge sensitivity bound `N · |f(x ⊕ e₀) - f(x)| ≤ 4 T 2^s D` obeys
+    `N ≤ 12 · T · 2^s`. -/
+theorem dictator_sensitivity_tradeoff {N T s : Nat} {D : Int} (f : BoolCubeFn N)
+    (hN : 0 < N) (hD : 0 < D)
+    (hfalse : ∀ x : Fin N → Bool, x ⟨0, hN⟩ = false → 3 * f x ≤ D)
+    (htrue : ∀ x : Fin N → Bool, x ⟨0, hN⟩ = true → 2 * D ≤ 3 * f x)
+    (hedge : ∀ x : Fin N → Bool,
+      (N : Int) * ((f (flipBit x ⟨0, hN⟩) - f x).natAbs : Int) ≤ 4 * T * 2 ^ s * D) :
+    N ≤ 12 * T * 2 ^ s := by
+  let i0 : Fin N := ⟨0, hN⟩
+  let x0 : Fin N → Bool := fun _ => false
+  have hx0 : x0 i0 = false := rfl
+  have hx1 : flipBit x0 i0 i0 = true := by simp [flipBit, x0]
+  have h0 := hfalse x0 hx0
+  have h1 := htrue (flipBit x0 i0) hx1
+  have he := hedge x0
+  have hgap : D ≤ 3 * ((f (flipBit x0 i0) - f x0).natAbs : Int) := by
+    have := Int.le_natAbs (a := f (flipBit x0 i0) - f x0)
+    omega
+  have hNn : (0 : Int) ≤ N := Int.natCast_nonneg N
+  have hmul : (N : Int) * D ≤ ((12 * T * 2 ^ s : Nat) : Int) * D := by
+    calc (N : Int) * D
+        ≤ (N : Int) * (3 * ((f (flipBit x0 i0) - f x0).natAbs : Int)) :=
+          Int.mul_le_mul_of_nonneg_left hgap hNn
+      _ = 3 * ((N : Int) * ((f (flipBit x0 i0) - f x0).natAbs : Int)) := by poly_ring_r
+      _ ≤ 3 * (4 * T * 2 ^ s * D) := Int.mul_le_mul_of_nonneg_left he (by decide)
+      _ = ((12 * T * 2 ^ s : Nat) : Int) * D := by push_cast; poly_ring_r
+  exact Int.ofNat_le.mp (Int.le_of_mul_le_mul_right hmul hD)
+
+/-- Controlled phase oracle `O_d = |0⟩⟨0| ⊗ I_N + |1⟩⟨1| ⊗ diag(d)` on `Fin 2 × Fin N`
+    (encoded in `Fin (2 * N)` via `encodePair`/`decodePair`). -/
+def ctrlDiagOracle {N : Nat} {R : Type} [Zero R] [One R] (hN : 0 < N) (d : Fin N → R) :
+    Mat (2 * N) (2 * N) R :=
+  fun p q =>
+    if p = q then
+      if (decodePair hN p).1.val = 0 then 1 else d (decodePair hN p).2
+    else 0
+
+/-- Clean initial state `|ψ⟩ ⊗ |0^m⟩` on `Fin 2 × Fin N` (`0^m` represented by `⟨0, hN⟩`). -/
+def cleanZeroVec {N : Nat} {R : Type} [Zero R] (hN : 0 < N) (ψ : Fin 2 → R) :
+    Fin (2 * N) → R :=
+  fun q => if (decodePair hN q).2 = ⟨0, hN⟩ then ψ (decodePair hN q).1 else 0
+
+/-- Orthogonality of `ctrlDiagOracle` for **every** total phase table `d ∈ {-1, 1}^N`. -/
+theorem ctrlDiagOracle_orthogonal {N : Nat} {R : Type} [CommRingOps R]
+    (hN : 0 < N) {d : Fin N → R} (hd : ∀ a : Fin N, d a * d a = 1) :
+    matMul (transpose (ctrlDiagOracle hN d)) (ctrlDiagOracle hN d) = matId (2 * N) := by
+  funext i j
+  unfold matMul transpose ctrlDiagOracle matId
+  rcases Decidable.em (i = j) with hij | hij
+  · subst hij
+    simp only [↓reduceIte]
+    rw [finSum_eq_single i (fun l hli => by simp [hli, zero_mul])]
+    simp only [↓reduceIte]
+    rcases Decidable.em ((decodePair hN i).1.val = 0) with hz | hnz
+    · simp only [hz, ↓reduceIte]; exact one_mul 1
+    · simp only [hnz, ↓reduceIte]; exact hd (decodePair hN i).2
+  · simp only [hij, ↓reduceIte]
+    refine finSum_eq_zero (fun l => ?_)
+    rcases Decidable.em (l = i) with hli | hli
+    · subst hli; simp [hij, mul_zero]
+    · simp [hli, zero_mul]
+
+/-- **1-Query Exact Clean Restoration for Total Dictator (`ctrlDiag_clean_zero_exact`)**:
+    For **every** `d : Fin N → R` (total, no promise) and **every** 1-qubit input vector
+    `ψ : Fin 2 → R`, one application of `ctrlDiagOracle hN d` to `|ψ⟩ ⊗ |0^m⟩` produces
+    `(diag(1, d₀) |ψ⟩) ⊗ |0^m⟩` with **zero ancilla garbage** (`δ = 0`) and **zero non-oracle gates**. -/
+theorem ctrlDiag_clean_zero_exact {N : Nat} {R : Type} [CommRingOps R]
+    (hN : 0 < N) (d : Fin N → R) (ψ : Fin 2 → R) :
+    (∀ (b b' : Fin 2) (a' : Fin N),
+      ctrlDiagOracle hN d (encodePair (b', a')) (encodePair (b, ⟨0, hN⟩)) =
+        if b' = b ∧ a' = ⟨0, hN⟩ then (if b.val = 0 then 1 else d ⟨0, hN⟩) else 0) ∧
+    (fun p : Fin (2 * N) =>
+      finSum (fun q : Fin (2 * N) => ctrlDiagOracle hN d p q * cleanZeroVec hN ψ q)) =
+      cleanZeroVec hN (fun b : Fin 2 => if b.val = 0 then ψ 0 else d ⟨0, hN⟩ * ψ 1) := by
+  refine ⟨?_, ?_⟩
+  · intro b b' a'
+    unfold ctrlDiagOracle
+    rcases Decidable.em ((b', a') = (b, (⟨0, hN⟩ : Fin N))) with hpair | hpair
+    · injection hpair with hb ha
+      subst hb; subst ha
+      simp only [and_self, ↓reduceIte, decodePair_encodePair hN]
+    · have henc : encodePair (b', a') ≠ encodePair (b, ⟨0, hN⟩) :=
+        fun h => hpair (encodePair_injective hN h)
+      have hand : ¬ (b' = b ∧ a' = ⟨0, hN⟩) :=
+        fun ⟨hb, ha⟩ => hpair (Prod.ext hb ha)
+      simp only [henc, hand, ↓reduceIte]
+  · funext p
+    rw [finSum_eq_single p (fun q hqp => by
+      unfold ctrlDiagOracle
+      simp [Ne.symm hqp, zero_mul])]
+    unfold ctrlDiagOracle cleanZeroVec
+    simp only [↓reduceIte]
+    rcases Decidable.em ((decodePair hN p).2 = ⟨0, hN⟩) with ha | ha
+    · simp only [ha, ↓reduceIte]
+      rcases hb : (decodePair hN p).1 with ⟨bv, hbv⟩
+      match bv with
+      | 0 =>
+          have hb0 : (⟨0, hbv⟩ : Fin 2) = 0 := rfl
+          rw [hb0]
+          change (1 : R) * ψ 0 = ψ 0
+          exact one_mul (ψ 0)
+      | 1 =>
+          have hb1 : (⟨1, hbv⟩ : Fin 2) = 1 := rfl
+          rw [hb1]
+          rfl
+      | n + 2 => exact False.elim (Nat.not_lt_zero n (Nat.lt_of_add_lt_add_right hbv))
+    · simp only [ha, ↓reduceIte, mul_zero]
+
+private theorem neg_one_pow_finSum_ite :
+    ∀ {m : Nat} (g : Fin m → Bool),
+      (-1 : Int) ^ finSum (fun k : Fin m => if g k then 1 else 0) =
+        if boolParity g then -1 else 1
+  | 0, _ => rfl
+  | m + 1, g => by
+      simp only [finSum, boolParity]
+      rw [Int.pow_add, neg_one_pow_finSum_ite (fun j : Fin m => g j.castSucc)]
+      have hstep : ∀ b1 b2 : Bool,
+          (if b1 then (-1 : Int) else 1) * (-1) ^ (if b2 then 1 else 0) =
+            if xor b1 b2 then -1 else 1 := by decide
+      exact hstep (boolParity (fun j : Fin m => g j.castSucc)) (g (Fin.last m))
+
+theorem walshChar_eq_if_dotBool {m : Nat} (w z : Fin m → Bool) :
+    walshChar w z = if dotBool z w then -1 else 1 := by
+  rw [dotBool_comm z w]
+  unfold walshChar andCount dotBool
+  exact neg_one_pow_finSum_ite (fun k => w k && z k)
+
+/-- **Directional-Derivative Bent Hyperplane Vanishing (`bent_deriv_walsh_vanishes_off_hyperplane`)**:
+    For **every** `f : (Fin m → Bool) → Int` and **every** shift `z` and frequency `w` with
+    `dotBool z w = true` (`z · w = 1 mod 2`), the Walsh coefficient of the autocorrelation
+    slice `x ↦ f(x ⊕ z) f(x)` at `w` vanishes identically:
+    `∑_x (-1)^{w · x} f(x ⊕ z) f(x) = 0` (via the involution `x ↦ x ⊕ z` negating `χ_w(x)`
+    while leaving `f(x ⊕ z) f(x)` invariant). -/
+theorem bent_deriv_walsh_vanishes_off_hyperplane {m : Nat}
+    (f : BoolCubeFn m) {z w : Fin m → Bool} (hzw : dotBool z w = true) :
+    cubeSum (fun x => walshChar w x * (f (xorVec x z) * f x)) = 0 := by
+  have hwz : walshChar w z = -1 := by
+    rw [walshChar_eq_if_dotBool, hzw]
+    rfl
+  let term : BoolCubeFn m := fun x => walshChar w x * (f (xorVec x z) * f x)
+  have hshift := cubeSum_xorShift term z
+  have hneg : (fun x => term (xorVec x z)) = (fun x => -term x) := by
+    funext x
+    dsimp only [term]
+    rw [walshChar_xor_right, hwz, xorVec_involutive]
+    poly_ring_r
+  rw [hneg, cubeSum_neg] at hshift
+  have hdouble : cubeSum term + cubeSum term = 0 := by
+    calc cubeSum term + cubeSum term
+        = -cubeSum term + cubeSum term := by conv => lhs; arg 1; rw [← hshift]
+      _ = 0 := CommRingOps.neg_add _
+  exact eq_zero_of_add_self_eq_zero hdouble
+
+/-- Diagonal `M × M` matrix `diagMat d` with diagonal entries `d : Fin M → R`. -/
+def diagMat {M : Nat} {R : Type} [Zero R] (d : Fin M → R) : Mat M M R :=
+  fun i j => if i = j then d i else 0
+
+section DQC1FourQueryTrace
+
+variable {R : Type} [CommRingOps R]
+
+/-- Cyclicity of matrix trace over any `CommRingOps R`: `Tr(A B) = Tr(B A)`. -/
+theorem matTrace_mul_comm {M K : Nat} (A : Mat M K R) (B : Mat K M R) :
+    matTrace (matMul A B) = matTrace (matMul B A) := by
+  unfold matTrace matMul
+  rw [finSum_comm]
+  exact finSum_congr (fun l => finSum_congr (fun i => mul_comm (A i l) (B l i)))
+
+private theorem matTrace_scale {M : Nat} (c : R) (A : Mat M M R) :
+    matTrace (matScale c A) = c * matTrace A := by
+  unfold matTrace matScale
+  exact finSum_mul_left c (fun i => A i i)
+
+private theorem diagMat_mul_left {M K : Nat} (d : Fin M → R) (A : Mat M K R) :
+    matMul (diagMat d) A = fun i j => d i * A i j := by
+  funext i j
+  unfold matMul diagMat
+  rw [finSum_eq_single i (fun l hli => by simp [Ne.symm hli, zero_mul])]
+  simp
+
+private theorem diagMat_mul_right {M K : Nat} (A : Mat M K R) (d : Fin K → R) :
+    matMul A (diagMat d) = fun i j => A i j * d j := by
+  funext i j
+  unfold matMul diagMat
+  rw [finSum_eq_single j (fun l hlj => by simp [hlj, mul_zero])]
+  simp
+
+/-- **4-Query `DQC₁` Self-Dual Bent Trace Identity (`dqc1_four_query_self_dual_trace`)**:
+    Over **any** `CommRingOps R` and for **any** `M : Nat`, if `H : Mat M M R` satisfies
+    `H² = cN · I_M` and has flat off/on-diagonal entry products `H_{i,j} H_{j,i} = h_sq`
+    (e.g. `cN = 2^m, h_sq = 1` for unnormalized `±1` Walsh-Hadamard, or `cN = 1, h_sq = 2^{-m}`
+    for normalized `W = H^{⊗m}`), then for `V = H D_g H D_f H`, the 4-query trace `Tr(V²)` equals
+    `(cN² · h_sq) · (∑_i f_i g_i)²`. -/
+theorem dqc1_four_query_self_dual_trace {M : Nat}
+    (H : Mat M M R) (cN h_sq : R)
+    (hH2 : matMul H H = matScale cN (matId M))
+    (hflat : ∀ i j : Fin M, H i j * H j i = h_sq)
+    (f g : Fin M → R) :
+    let V : Mat M M R := matMul H (matMul (diagMat g) (matMul H (matMul (diagMat f) H)))
+    matTrace (matMul V V) =
+      (cN * cN * h_sq) * (finSum (fun i => f i * g i) * finSum (fun i => f i * g i)) := by
+  intro V
+  let X : Mat M M R := matMul (diagMat g) (matMul H (matMul (diagMat f) H))
+  have hcyc : matTrace (matMul V V) = matTrace (matMul (matMul X V) H) := by
+    change matTrace (matMul (matMul H X) V) = _
+    rw [matMul_assoc H X V]
+    exact matTrace_mul_comm H (matMul X V)
+  have hXVH : matMul (matMul X V) H =
+      matScale cN (matScale cN
+        (matMul (diagMat g) (matMul H (matMul (diagMat f)
+          (matMul (diagMat g) (matMul H (diagMat f))))))) := by
+    simp only [X, V, matMul_assoc]
+    rw [← matMul_assoc H H (matMul (diagMat g) _), hH2]
+    simp only [matMul_scale_left, matMul_scale_right, matMul_id_left, matMul_id_right]
+  rw [hcyc, hXVH, matTrace_scale, matTrace_scale]
+  let Core : Mat M M R :=
+    matMul (diagMat g) (matMul H (matMul (diagMat f)
+      (matMul (diagMat g) (matMul H (diagMat f)))))
+  have hcore_trace : matTrace Core =
+      h_sq * (finSum (fun i => f i * g i) * finSum (fun j => f j * g j)) := by
+    dsimp only [Core]
+    rw [diagMat_mul_right H f, diagMat_mul_left g, diagMat_mul_left f, diagMat_mul_left g]
+    unfold matTrace matMul
+    have hinner : ∀ i : Fin M,
+        g i * finSum (fun j : Fin M => H i j * (f j * (g j * (H j i * f i)))) =
+          h_sq * ((f i * g i) * finSum (fun j : Fin M => f j * g j)) := by
+      intro i
+      rw [← finSum_mul_left, ← finSum_mul_left, ← finSum_mul_left]
+      apply finSum_congr
+      intro j
+      calc g i * (H i j * (f j * (g j * (H j i * f i))))
+          = (H i j * H j i) * ((f i * g i) * (f j * g j)) := by poly_ring_r
+        _ = h_sq * ((f i * g i) * (f j * g j)) := by rw [hflat i j]
+    rw [finSum_congr hinner, finSum_mul_left, ← finSum_mul_right]
+  change cN * (cN * matTrace Core) = _
+  rw [hcore_trace]
+  poly_ring_r
+
+end DQC1FourQueryTrace
+
+/-- **Self-Dual Bent-Shift Leak (`dqc1_self_dual_bent_shift_leak`)**:
+    When a bent function is self-dual (`f_hat = f`, with `f(x)² = 1`), the squared correlation
+    `(∑_x f(x) g_s(x))²` governing `Tr(V_{f, g_s}²)` equals `(2^m)²` on YES (`s = 0^m`,
+    normalized `2^{-m} Tr(V²) = 1`) and `0` on every NO shift (`s ≠ 0^m`), certifying why
+    unmasked self-dual seeds admit a 4-query `DQC₁` distinguisher unless masked by contragredient
+    `(A, A⁻ᵀ) ∈ GL(m, F₂)`. -/
+theorem dqc1_self_dual_bent_shift_leak {m : Nat} (f : BoolCubeFn m)
+    (hbent : ∀ x : Fin m → Bool, f x * f x = 1) :
+    (cubeSum (fun x => f x * bentShiftDual f (fun _ => false) x) *
+      cubeSum (fun x => f x * bentShiftDual f (fun _ => false) x) = (2 ^ m) * (2 ^ m)) ∧
+    (∀ s : Fin m → Bool, s ≠ (fun _ => false) →
+      cubeSum (fun x => f x * bentShiftDual f s x) *
+        cubeSum (fun x => f x * bentShiftDual f s x) = 0) := by
+  refine ⟨?_, ?_⟩
+  · rw [bent_shift_forrelation_yes f hbent]
+  · intro s hs
+    rw [bent_shift_forrelation_zero f hbent hs, Int.zero_mul]
+
+end DictatorAndSelfDualTrap
 
 end PvPCore

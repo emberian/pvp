@@ -2,8 +2,10 @@
   PvPCore/PositivMonotone.lean
   Exact Householder wire-contraction algebra, Archimedean fourth-moment polynomial counterexamples
   (Lie-tangent first variation, rational m=3->2 kill, dyadic 17->16 Householder doubling kill,
-  vs. Diophantine octagon finiteness and O(2, Z[1/sqrt(2)]) slice monotonicity), and the
-  non-Archimedean sqrt(2)-adic minor valuation monotone over Finitary Geometry of Interaction.
+  vs. Diophantine octagon finiteness and O(2, Z[1/sqrt(2)]) slice monotonicity), the
+  non-Archimedean sqrt(2)-adic minor valuation monotone over Finitary Geometry of Interaction,
+  and the general nonzero-self-loop Redheffer minor identity, odd-prime Z[1/5] blind-spot,
+  common-denominator bound, and prime-birth (7 -> 13) witnesses.
 -/
 
 import PvPCore.Catalytic
@@ -3466,5 +3468,258 @@ theorem integral_dyadic_ortho_entries_pm1 {m : Nat} (U : Mat m m Dyadic)
   have hr := hred_eq i j
   rw [hb0] at hr
   exact hr
+
+/-! ### Section 6: Odd-Prime Blind Spot & General Nonzero Self-Loop Redheffer Minor Identity -/
+
+/-- Cleared Pythagorean rotation `5 * R_{3,4,5} = [[3, -4], [4, 3]]` over `Int`. -/
+def pythagorean345Cleared : Mat 2 2 Int :=
+  fun i j => match i.val, j.val with
+    | 0, 0 => 3
+    | 0, 1 => -4
+    | 1, 0 => 4
+    | 1, 1 => 3
+    | _, _ => 0
+
+/-- **Odd-Prime `ℤ[1/5]` Blind-Spot Theorem (`pythagorean_345_sde_zero_yet_non_perm`)**:
+    `5 * R_{3,4,5} = [[3, -4], [4, 3]]` satisfies `(5 R)^T (5 R) = 25 I_2` and `det(5 R) = 25`
+    with odd denominator prime `5` (`gcd(5, 2) = 1`); lifted to `Dyadic`, every entry has
+    `sde = 0` (`2`-adically integral) even though `R_{3,4,5} ∈ SO(2, ℤ[1/5])` has non-monomial
+    numerators `3, ±4 ∉ {-1, 0, 1}`, motivating multi-prime Bruhat-Tits / common-denominator height. -/
+theorem pythagorean_345_sde_zero_yet_non_perm :
+    matMul (transpose pythagorean345Cleared) pythagorean345Cleared = matScale (25 : Int) (matId 2) ∧
+      matMul pythagorean345Cleared (transpose pythagorean345Cleared) = matScale (25 : Int) (matId 2) ∧
+      matDet pythagorean345Cleared = 25 ∧
+      Nat.gcd 5 2 = 1 ∧
+      (∀ i j : Fin 2, Dyadic.sde (Dyadic.ofInt (pythagorean345Cleared i j)) = 0) ∧
+      (pythagorean345Cleared 0 0 ≠ -1 ∧ pythagorean345Cleared 0 0 ≠ 0 ∧ pythagorean345Cleared 0 0 ≠ 1) := by
+  refine ⟨?_, ?_, by decide, by decide, by decide, by decide⟩
+  · funext i j; revert i j; decide
+  · funext i j; revert i j; decide
+
+/-- General `(d + 1) × (d + 1)` bordered matrix `[[u00, r^T], [c, W]]` with arbitrary top-left
+    entry `u00` (reducing to `borderRank1 r c W` when `u00 = 0`). -/
+def borderedMat {d : Nat} {R : Type} (u00 : R) (r c : Fin d → R) (W : Mat d d R) :
+    Mat (d + 1) (d + 1) R :=
+  Fin.cases (Fin.cases u00 r) (fun i => Fin.cases (c i) (fun j => W i j))
+
+/-- Single-wire Redheffer / Schur-complement contraction with nonzero self-loop `U 0 0 = u00`
+    and inverse `u_inv` satisfying `(1 - U 0 0) * u_inv = 1`:
+    `(contractWire0Loop u_inv U)_{i, j} = U_{i+1, j+1} + u_inv * U_{i+1, 0} * U_{0, j+1}`. -/
+def contractWire0Loop {k : Nat} {R : Type} [Add R] [Mul R]
+    (u_inv : R) (U : Mat (k + 1) (k + 1) R) : Mat k k R :=
+  fun i j => U i.succ j.succ + u_inv * U i.succ 0 * U 0 j.succ
+
+section RedhefferNonzeroLoop
+
+variable {R : Type} [CommRingOps R]
+
+/-- Scaling column `0` of an `(n + 1) × (n + 1)` matrix by `α` scales `matDet` by `α`. -/
+private theorem matDet_scale_col0 :
+    ∀ {n : Nat} (α : R) (M : Mat (n + 1) (n + 1) R),
+      matDet (fun a b => Fin.cases (α * M a 0) (fun j => M a j.succ) b) = α * matDet M
+  | 0, α, M => by
+      rw [matDet_one, matDet_one]
+      rfl
+  | m + 1, α, M => by
+      let M' : Mat (m + 2) (m + 2) R := fun a b => Fin.cases (α * M a 0) (fun j => M a j.succ) b
+      change matDet M' = α * matDet M
+      conv => lhs; unfold matDet; rw [finSum_succ]
+      conv => rhs; arg 2; unfold matDet; rw [finSum_succ]
+      have h0 : eraseRowCol M' 0 0 = eraseRowCol M 0 0 := by
+        funext a b
+        dsimp only [eraseRowCol, M']
+        rw [skipIdx_zero a, skipIdx_zero b]
+        rfl
+      have hM'00 : M' 0 0 = α * M 0 0 := rfl
+      have hterm0 : altSign (0 : Fin (m + 2)).val * M' 0 0 * matDet (eraseRowCol M' 0 0) =
+          α * (altSign (0 : Fin (m + 2)).val * M 0 0 * matDet (eraseRowCol M 0 0)) := by
+        rw [h0, hM'00]
+        poly_ring_r
+      have hsucc : ∀ k : Fin (m + 1),
+          altSign k.succ.val * M' 0 k.succ * matDet (eraseRowCol M' 0 k.succ) =
+          α * (altSign k.succ.val * M 0 k.succ * matDet (eraseRowCol M 0 k.succ)) := by
+        intro k
+        have herase : eraseRowCol M' 0 k.succ =
+            (fun a b => Fin.cases (α * eraseRowCol M 0 k.succ a 0)
+              (fun j => eraseRowCol M 0 k.succ a j.succ) b) := by
+          funext a b
+          dsimp only [eraseRowCol, M']
+          rw [skipIdx_zero a]
+          refine Fin.cases ?_ ?_ b
+          · rw [skipIdx_succ_zero]; rfl
+          · intro j
+            simp only [Fin.cases_succ, skipIdx_succ_succ]
+        have hent : M' 0 k.succ = M 0 k.succ := rfl
+        rw [hent, herase, matDet_scale_col0 α (eraseRowCol M 0 k.succ)]
+        poly_ring_r
+      rw [hterm0, finSum_congr hsucc, finSum_mul_left, ← left_distrib]
+
+/-- Scaling the column vector `c` in `borderRank1 r c W` scales `matDet` linearly. -/
+theorem matDet_borderRank1_scale_col {d : Nat} (α : R) (r c : Fin d → R) (W : Mat d d R) :
+    matDet (borderRank1 r (fun i => α * c i) W) = α * matDet (borderRank1 r c W) := by
+  have heq : borderRank1 r (fun i => α * c i) W =
+      (fun a b => Fin.cases (α * borderRank1 r c W a 0)
+        (fun j => borderRank1 r c W a j.succ) b) := by
+    funext a b
+    refine Fin.cases ?_ ?_ a
+    · refine Fin.cases ?_ ?_ b
+      · change (0 : R) = α * 0
+        exact (mul_zero α).symm
+      · intro j; rfl
+    · intro i
+      refine Fin.cases ?_ ?_ b
+      · rfl
+      · intro j; rfl
+  rw [heq]
+  exact matDet_scale_col0 α (borderRank1 r c W)
+
+/-- Laplace decomposition of `borderedMat u00 r c W` along `(0, 0)`:
+    `det [[u00, r^T], [c, W]] = u00 * det W + det [[0, r^T], [c, W]]`. -/
+theorem matDet_borderedMat {d : Nat} (u00 : R) (r c : Fin d → R) (W : Mat d d R) :
+    matDet (borderedMat u00 r c W) = u00 * matDet W + matDet (borderRank1 r c W) := by
+  conv => lhs; unfold matDet
+  conv => rhs; arg 2; unfold matDet
+  rw [finSum_succ, finSum_succ]
+  have he0 : eraseRowCol (borderedMat u00 r c W) 0 0 = W := by
+    funext i j
+    dsimp only [eraseRowCol, borderedMat]
+    rw [skipIdx_zero i, skipIdx_zero j]
+    rfl
+  have hb0 : altSign (0 : Fin (d + 1)).val * borderRank1 r c W 0 0 *
+      matDet (eraseRowCol (borderRank1 r c W) 0 0) = 0 := by
+    change altSign 0 * 0 * _ = 0
+    poly_ring_r
+  have h0 : altSign (0 : Fin (d + 1)).val * borderedMat u00 r c W 0 0 *
+      matDet (eraseRowCol (borderedMat u00 r c W) 0 0) = u00 * matDet W := by
+    rw [he0]
+    change 1 * u00 * matDet W = u00 * matDet W
+    poly_ring_r
+  have hrest : ∀ k : Fin d,
+      altSign k.succ.val * borderedMat u00 r c W 0 k.succ *
+        matDet (eraseRowCol (borderedMat u00 r c W) 0 k.succ) =
+      altSign k.succ.val * borderRank1 r c W 0 k.succ *
+        matDet (eraseRowCol (borderRank1 r c W) 0 k.succ) := by
+    intro k
+    have herase : eraseRowCol (borderedMat u00 r c W) 0 k.succ =
+        eraseRowCol (borderRank1 r c W) 0 k.succ := by
+      funext i j
+      dsimp only [eraseRowCol]
+      rw [skipIdx_zero i]
+      rfl
+    rw [herase]
+    rfl
+  rw [h0, hb0, zero_add, finSum_congr hrest]
+
+/-- **Universal Nonzero Self-Loop Redheffer Minor Identity (`det_redheffer_nonzero_loop_identity`)**:
+    Over **any** `CommRingOps R` and for **all** `d : Nat`, if `(1 - u00) * u_inv = 1` and
+    `V_{i,j} = W_{i,j} + u_inv * c_i * r_j`, then `(1 - u00)^1` (first power for **all** `d`!)
+    clears the determinant denominator:
+    `(1 - u00) * det V = (1 - u00) * det W - det [[0, r^T], [c, W]] = det W - det [[u00, r^T], [c, W]]`. -/
+theorem det_redheffer_nonzero_loop_identity {d : Nat}
+    (u00 u_inv : R) (hu : (1 - u00) * u_inv = 1)
+    (W : Mat d d R) (c r : Fin d → R) :
+    let V : Mat d d R := fun i j => W i j + u_inv * c i * r j
+    (1 - u00) * matDet V = (1 - u00) * matDet W - matDet (borderRank1 r c W) ∧
+      (1 - u00) * matDet V = matDet W - matDet (borderedMat u00 r c W) := by
+  dsimp only
+  have hV : (fun i j : Fin d => W i j + u_inv * c i * r j) =
+      (fun i j : Fin d => W i j + (u_inv * c i) * r j) := rfl
+  have h1 : (1 - u00) * matDet (fun i j => W i j + (u_inv * c i) * r j) =
+      (1 - u00) * matDet W - matDet (borderRank1 r c W) := by
+    rw [det_rank1_border_identity W (fun i => u_inv * c i) r,
+      matDet_borderRank1_scale_col u_inv r c W]
+    calc (1 - u00) * (matDet W - u_inv * matDet (borderRank1 r c W))
+        = (1 - u00) * matDet W - ((1 - u00) * u_inv) * matDet (borderRank1 r c W) := by poly_ring_r
+      _ = (1 - u00) * matDet W - 1 * matDet (borderRank1 r c W) := by rw [hu]
+      _ = (1 - u00) * matDet W - matDet (borderRank1 r c W) := by poly_ring_r
+  refine ⟨h1, ?_⟩
+  rw [h1, matDet_borderedMat]
+  poly_ring_r
+
+/-- Submatrix minor form of `det_redheffer_nonzero_loop_identity` for `contractWire0Loop`:
+    every `d × d` minor `subMat (contractWire0Loop u_inv U) rowMap colMap` satisfies
+    `(1 - U 0 0) * det(V_{I,J}) = det(U_{I',J'}) - det(U_{{0}∪I', {0}∪J'})`. -/
+theorem det_redheffer_minor_identity {k d : Nat}
+    (U : Mat (k + 1) (k + 1) R) (u_inv : R) (hu : (1 - U 0 0) * u_inv = 1)
+    (rowMap colMap : Fin d → Fin k) :
+    let rMap0 : Fin d → Fin (k + 1) := fun i => (rowMap i).succ
+    let cMap0 : Fin d → Fin (k + 1) := fun j => (colMap j).succ
+    let rMapB : Fin (d + 1) → Fin (k + 1) := Fin.cases 0 rMap0
+    let cMapB : Fin (d + 1) → Fin (k + 1) := Fin.cases 0 cMap0
+    (1 - U 0 0) * matDet (subMat (contractWire0Loop u_inv U) rowMap colMap) =
+      matDet (subMat U rMap0 cMap0) - matDet (subMat U rMapB cMapB) := by
+  intro rMap0 cMap0 rMapB cMapB
+  let W : Mat d d R := subMat U rMap0 cMap0
+  let c : Fin d → R := fun i => U (rowMap i).succ 0
+  let r : Fin d → R := fun j => U 0 (colMap j).succ
+  have hV : subMat (contractWire0Loop u_inv U) rowMap colMap =
+      (fun i j => W i j + u_inv * c i * r j) := rfl
+  have hB : subMat U rMapB cMapB = borderedMat (U 0 0) r c W := by
+    funext a b
+    refine Fin.cases ?_ ?_ a <;> refine Fin.cases ?_ ?_ b <;> intros <;> rfl
+  rw [hV, hB]
+  exact (det_redheffer_nonzero_loop_identity (U 0 0) u_inv hu W c r).2
+
+/-- **Global Common-Denominator Clearing Bound (`redheffer_common_denom_bound`)**:
+    If `D` clears `u00` (`D * u00 = D_u00`), `det W` (`D * det W = N_W`), and
+    `det [[u00, r^T], [c, W]]` (`D * det U_border = N_B`), then `D' = D - D_u00` clears
+    `det V` with exact numerator `N_W - N_B`: `(D - D_u00) * det V = N_W - N_B`. -/
+theorem redheffer_common_denom_bound {d : Nat}
+    (u00 u_inv D D_u00 N_W N_B : R)
+    (hu : (1 - u00) * u_inv = 1)
+    (W : Mat d d R) (c r : Fin d → R)
+    (hDu : D * u00 = D_u00)
+    (hDW : D * matDet W = N_W)
+    (hDB : D * matDet (borderedMat u00 r c W) = N_B) :
+    (D - D_u00) * matDet (fun i j => W i j + u_inv * c i * r j) = N_W - N_B := by
+  have hid := (det_redheffer_nonzero_loop_identity u00 u_inv hu W c r).2
+  calc (D - D_u00) * matDet (fun i j => W i j + u_inv * c i * r j)
+      = (D - D * u00) * matDet (fun i j => W i j + u_inv * c i * r j) := by rw [hDu]
+    _ = D * ((1 - u00) * matDet (fun i j => W i j + u_inv * c i * r j)) := by poly_ring_r
+    _ = D * (matDet W - matDet (borderedMat u00 r c W)) := by rw [hid]
+    _ = D * matDet W - D * matDet (borderedMat u00 r c W) := by poly_ring_r
+    _ = N_W - N_B := by rw [hDW, hDB]
+
+end RedhefferNonzeroLoop
+
+/-- Euler-Rodrigues orthogonal matrix cleared by `7` (`U = (1/7) eulerRodrigues7 ∈ SO(3, ℤ[1/7])`):
+    `[[-6, 3, 2], [3, 2, 6], [2, 6, -3]]`. -/
+def eulerRodrigues7 : Mat 3 3 Int :=
+  fun i j => match i.val, j.val with
+    | 0, 0 => -6 | 0, 1 => 3  | 0, 2 => 2
+    | 1, 0 => 3  | 1, 1 => 2  | 1, 2 => 6
+    | 2, 0 => 2  | 2, 1 => 6  | 2, 2 => -3
+    | _, _ => 0
+
+/-- Redheffer contraction of `(1/7) eulerRodrigues7` across wire `0` (`u00 = -6/7`, `1 - u00 = 13/7`),
+    cleared by the newly born prime `13 = 7 - (-6)`: `13 * V = [[5, 12], [12, -5]]`. -/
+def redhefferCleared13 : Mat 2 2 Int :=
+  fun i j => match i.val, j.val with
+    | 0, 0 => 5  | 0, 1 => 12
+    | 1, 0 => 12 | 1, 1 => -5
+    | _, _ => 0
+
+/-- **Prime-Birth Theorem (`redheffer_prime_birth_7_to_13`)**:
+    Contracting wire `0` of `U = (1/7) eulerRodrigues7 ∈ SO(3, ℤ[1/7])` (where `u00 = -6/7 ≠ 0`
+    and every `1 × 1`, `2 × 2`, and `3 × 3` minor of `U` is cleared by `D = 7`) yields
+    `V = (1/13) [[5, 12], [12, -5]] ∈ O(2, ℤ[1/13])` with `(13 V)^T (13 V) = 169 I_2`,
+    `det(13 V) = -169`, `D' = 7 - (-6) = 13 ≤ 2 * 7`, and `gcd(13, 7) = 1` — proving that
+    nonzero self-loops birth fresh odd primes `p | (D - D_u00)` outside the input support while
+    obeying the global `D' = D - D_u00` common-denominator bound. -/
+theorem redheffer_prime_birth_7_to_13 :
+    matMul (transpose eulerRodrigues7) eulerRodrigues7 = matScale (49 : Int) (matId 3) ∧
+      matDet eulerRodrigues7 = 343 ∧
+      (∀ i j : Fin 2,
+        7 * redhefferCleared13 i j =
+          13 * eulerRodrigues7 i.succ j.succ + eulerRodrigues7 i.succ 0 * eulerRodrigues7 0 j.succ) ∧
+      matMul (transpose redhefferCleared13) redhefferCleared13 = matScale (169 : Int) (matId 2) ∧
+      matDet redhefferCleared13 = -169 ∧
+      (7 : Int) - (-6) = 13 ∧
+      Nat.gcd 13 7 = 1 ∧
+      Nat.gcd 5 13 = 1 ∧
+      Nat.gcd 12 13 = 1 := by
+  refine ⟨?_, by decide, by decide, ?_, by decide, by decide, by decide, by decide, by decide⟩
+  · funext i j; revert i j; decide
+  · funext i j; revert i j; decide
 
 end PvPCore
