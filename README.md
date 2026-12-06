@@ -11,6 +11,8 @@ Exact algebraic, spectral, and catalytic complexity probes at the boundary of cl
 - **`catalytic_probe.py`**: Constructive $O(4, \mathbb{Z}[1/\sqrt{2}])$ catalytic commutator gadgets (`s=1, c=1` phase-free `AND` tree evaluator), Hessian-rank clean-space monogamy / no-compression bounds for non-Clifford quantum trees, and Z3-verified Specht-sector decoupling / `DQC1_Toffoli` trace proofs (`notes/catalytic_findings.md`).
 - **`goi_monotone.py`**: Exact Redheffer star-product composition associativity (`Comp(U, V)`), Z3 and Lean 4 Zero-Branching `{0,1}` sub-permutation closure proofs, Order-2 Forrelation / Deutsch–Jozsa separations, 4th-moment $O(d)$ Weingarten directional-oracle echo bounds ($A \oplus A^T$ vs. forward-only $A \otimes I_m$), and automated CEGIS $\pm 1/6$-robust monotone certification (`notes/goi_monotone_findings.md`).
 - **`whitebox_pvp.py`**: Adversarial white-box dequantizer vs. obfuscator games on Circuit Forrelation (proving Coset-Collapse `BPP` reduction + 5 ms DAG linear-cone recovery on Maiorana–McFarland, countered by 2-share ISW masking and flat-subspace-free Dillon Partial Spread $\mathcal{PS}_{ap}$ duals over $\mathbb{F}_{2^m}$) and scrambled `{Toffoli, H}` Loschmidt echoes (`notes/whitebox_findings.md`).
+- **`qlsp_chebyshev.py`**: Exact $\dim \mathcal{K}(A_{\mathrm{FK}}, e_0) \le 2(T+1)$ Krylov collapse and closed-form Lanczos / Hankel moment anatomy of `PromiseBQP`-complete HHL clock matrices, plus symbolic Chebyshev contraction across gapped local Pauli Hamiltonians vs. bipartite expanders and Loschmidt echoes (`notes/qlsp_chebyshev_findings.md`).
+- **`multiway_squier.py`**: Oriented multiway rewriting homology $H_2(D(R), \mathbb{Z}_2)$, Z3 UNSAT-core Squier 2-sphere extraction, exact `DyadicMat` coined multiway quantum walks, Knuth–Bendix $H_1 \to H_2$ topological surgery, and 1D matchgate vs. 2D confluent echo entanglement phase transitions (`notes/multiway_squier_findings.md`).
 
 ## Zero-`sorry` Lean 4 Kernel (`lean/PvPCore/`)
 
@@ -24,5 +26,7 @@ PYTHONPATH=src python3 tests/test_tl_probe.py
 PYTHONPATH=src python3 tests/test_catalytic_probe.py
 PYTHONPATH=src python3 tests/test_goi_monotone.py
 PYTHONPATH=src python3 tests/test_whitebox_pvp.py
+PYTHONPATH=src python3 tests/test_qlsp_chebyshev.py
+PYTHONPATH=src python3 tests/test_multiway_squier.py
 cd lean && lake build
 ```
