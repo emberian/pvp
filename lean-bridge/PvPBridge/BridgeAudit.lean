@@ -1,0 +1,53 @@
+/-
+  PvPBridge/BridgeAudit.lean
+  Kernel axiom audit across all flagship dual-layer bridge theorems in `PvPBridge`.
+  Every declaration must depend strictly on standard Lean 4 axioms
+  (`propext`, `Classical.choice`, `Quot.sound`) with zero `sorryAx`, zero `Lean.ofReduceBool`,
+  and zero custom `.megatheoremAx` axioms.
+-/
+
+import PvPBridge.DyadicCrtBQL
+import PvPBridge.CatalyticQuantumBridge
+import PvPBridge.BentDesignBridge
+
+-- Module 1: DyadicCrtBQL (ZSqrt2 / DyadicQ CommRing, regular rep, bi-diagonal Cramer minors, Primorial CRT)
+#print axioms PvPCore.ZSqrt2.instCommRing
+#print axioms PvPCore.instCommRingDyadicQ
+#print axioms PvPBridge.zsqrt2ToDyadicQ_injective
+#print axioms PvPBridge.range_zsqrt2ToDyadicQ_eq_isIntegral
+#print axioms PvPBridge.zsqrt2ToMat2_injective
+#print axioms PvPBridge.det_zsqrt2ToMat2
+#print axioms PvPBridge.trace_zsqrt2ToMat2
+#print axioms PvPBridge.bqlHistoryMat_mul_inv
+#print axioms PvPBridge.bqlHistoryInv_mul_mat
+#print axioms PvPBridge.det_bqlHistoryMat
+#print axioms PvPBridge.adjugate_bqlHistoryMat
+#print axioms PvPBridge.stepProd_eq_bqlHistoryMat_adjugate
+#print axioms PvPBridge.stepProd_eq_signed_submatrix_det
+#print axioms PvPBridge.signed_minor_primorial_crt_exact
+#print axioms PvPBridge.promiseBQL_acceptance_threshold_iff
+
+-- Module 2: CatalyticQuantumBridge (BCKLS14 over ZSqrt2, ZSqrt2 -> Z compiler, Hadamard eigenstates & RealEncoding)
+#print axioms PvPBridge.zsqrt2_program_exec_inv_left
+#print axioms PvPBridge.zsqrt2_program_exec_inv_right
+#print axioms PvPBridge.zsqrt2BilinearCommProg_computes
+#print axioms PvPBridge.exec_compileZSqrt2Program
+#print axioms PvPBridge.compileZSqrt2Program_preserves_catalytic_restoration
+#print axioms PvPBridge.norm_antiCatalystQubit
+#print axioms PvPBridge.eval_hadamard_antiCatalystQubit
+#print axioms PvPBridge.catalystQubit_spectral_orthogonality
+#print axioms PvPBridge.hadamard_placedGate_realSimulates
+#print axioms PvPBridge.kitaev_eigenstate_vs_pvpcore_commutator_catalysis
+
+-- Module 3: BentDesignBridge (Universal Bent Hyperplane Law, ZPhi -> R, 2I 5-design Catalan bridge)
+#print axioms PvPCore.instCommRingZPhi
+#print axioms PvPBridge.dotBool_eq_true_iff_dotProduct_eq_one
+#print axioms PvPBridge.walshHadamardInt_firstDeriv_eq_zero_of_dotProduct_eq_one
+#print axioms PvPBridge.isBentZMod2_iff_forall_ne_zero_walshHadamardInt_firstDeriv_zero
+#print axioms PvPBridge.walshHadamardTransform_boolDirDeriv_eq_zero_of_dotBool
+#print axioms PvPBridge.isBentFunction_iff_forall_ne_zero_walshHadamardTransform_boolDirDeriv_zero
+#print axioms PvPBridge.bent_boolDirDeriv_walsh_vanishes_hyperplane_and_zero
+#print axioms PvPBridge.goldenRatioReal_sq
+#print axioms PvPBridge.zphiToReal_injective
+#print axioms PvPBridge.twoI_real_catalan_moments_and_design_bridge
+#print axioms PvPBridge.twoI_ensemble_is_5design_not_6design

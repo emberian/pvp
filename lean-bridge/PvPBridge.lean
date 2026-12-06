@@ -1,0 +1,10 @@
+/-
+  PvPBridge.lean
+  Dual-layer formal bridge connecting `PvPCore` (zero-dependency constructive algebraic & quantum
+  complexity core) with `PaperLib`, `CslibFrontier`, `TauCeti`, and `Mathlib` on Lean v4.36.0.
+-/
+
+import PvPBridge.DyadicCrtBQL
+import PvPBridge.CatalyticQuantumBridge
+import PvPBridge.BentDesignBridge
+import PvPBridge.BridgeAudit
