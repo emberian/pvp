@@ -1,0 +1,6 @@
+name = "PvPCore"
+version = "0.1.0"
+defaultTargets = ["PvPCore"]
+
+[[lean_lib]]
+name = "PvPCore"
