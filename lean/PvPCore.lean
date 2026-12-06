@@ -14,4 +14,8 @@ import PvPCore.PositivMonotone
 import PvPCore.ExactSpaceCollapse
 import PvPCore.TotalSearchMQ
 import PvPCore.CubicPhase
+import PvPCore.Syntax
+import PvPCore.MetaCAPP
+import PvPCore.WAYCatalytic
+import PvPCore.KoszulGoI
 import PvPCore.AxiomAudit

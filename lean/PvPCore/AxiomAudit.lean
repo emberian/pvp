@@ -21,6 +21,10 @@ import PvPCore.PositivMonotone
 import PvPCore.ExactSpaceCollapse
 import PvPCore.TotalSearchMQ
 import PvPCore.CubicPhase
+import PvPCore.Syntax
+import PvPCore.MetaCAPP
+import PvPCore.WAYCatalytic
+import PvPCore.KoszulGoI
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -370,3 +374,150 @@ import PvPCore.CubicPhase
 #print axioms PvPCore.gold_cubic_forrelation_unit_amplitude
 #print axioms PvPCore.goldBent10_all_nonzero_shifts_balanced
 #print axioms PvPCore.goldBent10_walsh_sq_eq_1024
+
+-- Pillar 14: Multi-qubit syntax, catalytic subroutine contracts, path-gap & Cramer PromiseBQL -> PromiseCLP
+#print axioms PvPCore.QReg.Disjoint.symm
+#print axioms PvPCore.QReg.comp_assoc
+#print axioms PvPCore.basisBits_basisIndex
+#print axioms PvPCore.basisIndex_basisBits
+#print axioms PvPCore.evalGateMat_matches_concrete_gates
+#print axioms PvPCore.evalGateMat_orthogonal
+#print axioms PvPCore.evalCircuitMat_append
+#print axioms PvPCore.evalCircuitMat_reverse_eq_transpose
+#print axioms PvPCore.evalCircuitMat_orthogonal
+#print axioms PvPCore.RealizesClean.toCatalytic
+#print axioms PvPCore.RealizesCatalytic.seq
+#print axioms PvPCore.RealizesCatalytic.inv
+#print axioms PvPCore.RealizesCatalytic.circuit_reverse
+#print axioms PvPCore.evalCircuitMat_eq_pathGap
+#print axioms PvPCore.evalCircuitMat_eq_scaled_intPathGap
+#print axioms PvPCore.pathGapMat_orthogonal
+#print axioms PvPCore.evalCircuitMat_born_scaled_int_bound
+#print axioms PvPCore.zsqrt2Block_id
+#print axioms PvPCore.zsqrt2Block_add
+#print axioms PvPCore.zsqrt2Block_mul
+#print axioms PvPCore.twiceCircuitAB_eval
+#print axioms PvPCore.evalCircuitMat_4pow_sq_eq_zsqrt2
+#print axioms PvPCore.matDet_lowerTriangular_unit
+#print axioms PvPCore.matDet_eq_zero_of_row_eq
+#print axioms PvPCore.matMul_adjugate_right
+#print axioms PvPCore.cramer_unit_det_inv_eq_adjugate
+#print axioms PvPCore.cramer_unit_det_entry
+#print axioms PvPCore.bidiag_det_eq_one
+#print axioms PvPCore.bidiag_mul_lowerInverse_eq_id
+#print axioms PvPCore.bidiag_cramer_iterated_prod
+#print axioms PvPCore.circuitZSqrt2Blocks_iteratedProd
+#print axioms PvPCore.bql_circuit_cramer_minor
+
+-- Pillar 15: MetaCAPP vs. PromiseGap algebra, 2-design midpoint variance cliff, & hybrid off-promise blindness
+#print axioms PvPCore.sq_le_sq_of_absLe
+#print axioms PvPCore.offPromise_not_inPromiseGap
+#print axioms PvPCore.CAPPOracle.toPromiseGapOracle
+#print axioms PvPCore.capp_derandomizes_promise_gap
+#print axioms PvPCore.capp_derandomizes_bpp
+#print axioms PvPCore.capp_search_to_decision_step
+#print axioms PvPCore.capp_search_to_decision_chain
+#print axioms PvPCore.capp_conditional_step_cross_bound
+#print axioms PvPCore.capp_prefix_conditional_sampling
+#print axioms PvPCore.cInner_normSq_le_one_of_unit
+#print axioms PvPCore.real_inner_sq_le_one_of_unit
+#print axioms PvPCore.pauli_plus_hadamard_1q_is_exact_2design
+#print axioms PvPCore.dyadic_octagon_1q_is_exact_real_2design
+#print axioms PvPCore.real_octagon_has_nonzero_bell_term
+#print axioms PvPCore.midpoint_1cut_unbiased
+#print axioms PvPCore.one_design_overlap_norm_sum
+#print axioms PvPCore.midpoint_1cut_second_moment_exact
+#print axioms PvPCore.midpoint_1cut_second_moment_lt_two
+#print axioms PvPCore.midpoint_1cut_real_unbiased
+#print axioms PvPCore.midpoint_1cut_real_second_moment_exact
+#print axioms PvPCore.midpoint_1cut_real_second_moment_lt_three
+#print axioms PvPCore.multi_cut_2_unbiased
+#print axioms PvPCore.multi_cut_2_second_moment_exact
+#print axioms PvPCore.multi_cut_variance_exponential_blowup
+#print axioms PvPCore.multi_cut_r_moment_closed_form
+#print axioms PvPCore.multi_cut_r_exponential_lower_bound
+#print axioms PvPCore.hybrid_gate_verification_soundness
+#print axioms PvPCore.capp_hybrid_rejects_cheating_prover
+#print axioms PvPCore.echo_circuits_exact
+#print axioms PvPCore.half_in_offPromiseZone
+#print axioms PvPCore.promise_gap_blind_at_midpoint
+
+-- Pillar 16: Wigner-Araki-Yanase obstructions, Åberg marginal catalysis lock, battery drain, & dual-rail DFS
+#print axioms PvPCore.finSum_prod_encodePair
+#print axioms PvPCore.matKron_mul
+#print axioms PvPCore.transpose_matKron
+#print axioms PvPCore.matKron_id
+#print axioms PvPCore.matTrace_matKron
+#print axioms PvPCore.matVec_matKron
+#print axioms PvPCore.ketDot_vecKron
+#print axioms PvPCore.matTrace_partialTraceCat
+#print axioms PvPCore.matTrace_partialTraceSys
+#print axioms PvPCore.partialTraceCat_matKron
+#print axioms PvPCore.partialTraceSys_matKron
+#print axioms PvPCore.trace_matKron_id_right
+#print axioms PvPCore.trace_matKron_id_left
+#print axioms PvPCore.trace_additiveCharge_decomp
+#print axioms PvPCore.conserved_charge_trace_invariant
+#print axioms PvPCore.way_product_state_expectation_eq
+#print axioms PvPCore.symm_eq_zero_of_basis_and_pair_quad
+#print axioms PvPCore.way_product_catalysis_pullback_eq
+#print axioms PvPCore.way_product_catalysis_commutes
+#print axioms PvPCore.no_exact_catalytic_hadamard_any_finite_catalyst
+#print axioms PvPCore.no_exact_catalytic_hadamard_under_conserved_Z
+#print axioms PvPCore.partialTraceCat_gram
+#print axioms PvPCore.partialTraceCat_conj_kron_gram
+#print axioms PvPCore.conserved_charge_marginal_balance
+#print axioms PvPCore.aberg_marginal_catalysis_locks_first_moment
+#print axioms PvPCore.finSum_sq_eq_zero_iff
+#print axioms PvPCore.gram_diag_zero_vanish
+#print axioms PvPCore.aberg_extremal_eigenstate_frozen
+#print axioms PvPCore.aberg_unique_max_eigenstate_frozen
+#print axioms PvPCore.aberg_no_marginal_catalytic_hadamard
+#print axioms PvPCore.way_battery_drain_bound
+#print axioms PvPCore.way_battery_min_l1_drift
+#print axioms PvPCore.cyclicShiftMat_orthogonal
+#print axioms PvPCore.cyclicShift_conserves_charge_away_from_boundary
+#print axioms PvPCore.abergLadderUnitary_commutes_charge
+#print axioms PvPCore.abergLadderUnitary_orthogonal
+#print axioms PvPCore.aberg_ladder_general_drift
+#print axioms PvPCore.aberg_ladder_uniform_drift_exact
+#print axioms PvPCore.way_battery_drain_tight_aberg_ladder
+#print axioms PvPCore.aberg_hadamard_ladder_drift_exact
+#print axioms PvPCore.dual_rail_dfs_exact_hadamard
+
+-- Pillar 17: Z_2-graded super-algebra, Koszul braiding, superselection GoI, & 4-Majorana matchgate Pfaffians
+#print axioms PvPCore.isEvenMat_iff_comm_parityDiag
+#print axioms PvPCore.isOddMat_iff_anticomm_parityDiag
+#print axioms PvPCore.IsEvenMat.mul_even
+#print axioms PvPCore.IsOddMat.mul_odd_is_even
+#print axioms PvPCore.IsEvenMat.mul_odd_is_odd
+#print axioms PvPCore.superTrace_even_comm_zero
+#print axioms PvPCore.superTrace_odd_anticomm_zero
+#print axioms PvPCore.superTrace_superComm_zero
+#print axioms PvPCore.koszulTensor_interchange
+#print axioms PvPCore.koszulTensor_distant_exchange
+#print axioms PvPCore.koszulTensor_distant_odd_anticommute
+#print axioms PvPCore.koszulSwap_involutive
+#print axioms PvPCore.koszulSwap_orthogonal
+#print axioms PvPCore.koszulSwap_even
+#print axioms PvPCore.koszulSwap_yang_baxter
+#print axioms PvPCore.koszulSwap_hexagon
+#print axioms PvPCore.contractWire0_preserves_even
+#print axioms PvPCore.contractWire0Loop_preserves_even
+#print axioms PvPCore.execGoIR_preserves_even
+#print axioms PvPCore.execGoI_preserves_even
+#print axioms PvPCore.majorana4_odd
+#print axioms PvPCore.majorana4_hermitian
+#print axioms PvPCore.majorana4_clifford_anticomm
+#print axioms PvPCore.majorana4_chiral_parity
+#print axioms PvPCore.majoranaBraid_unitary
+#print axioms PvPCore.majoranaBraid_ivanov_exchange
+#print axioms PvPCore.majoranaBraid_artin
+#print axioms PvPCore.majoranaBraid_isMatchgate
+#print axioms PvPCore.matchgate_pfaffian_identity
+#print axioms PvPCore.matchgate_group_closure
+#print axioms PvPCore.matchgate_wick_pfaffian_zero
+#print axioms PvPCore.fswap_is_matchgate
+#print axioms PvPCore.bosonic_swap_mul_fswap_eq_cz
+#print axioms PvPCore.bosonic_swap_breaks_matchgate
+#print axioms PvPCore.fswap_linear_vs_bosonic_swap_cubic_majorana

@@ -319,7 +319,7 @@ private theorem mat_prod_ext {m1 m2 n1 n2 : Nat} {α : Type} {M N : Mat (m1 * m2
 private theorem finSum_cast_eq {a b : Nat} {R : Type} [Zero R] [Add R]
     (h : a = b) (g : Fin b → R) : finSum g = finSum (fun x : Fin a => g (Fin.cast h x)) := by subst h; rfl
 
-theorem finSum_prod {m1 m2 : Nat} {R : Type} [CommRingOps R] (f : Fin (m1 * m2) → R) :
+private theorem finSum_prod {m1 m2 : Nat} {R : Type} [CommRingOps R] (f : Fin (m1 * m2) → R) :
     finSum f = finSum (fun i : Fin m1 => finSum (fun j : Fin m2 => f (encodePair (i, j)))) := by
   induction m1 with
   | zero => exact finSum_eq_zero (fun idx => Fin.elim0 (Fin.cast (Nat.zero_mul m2) idx))

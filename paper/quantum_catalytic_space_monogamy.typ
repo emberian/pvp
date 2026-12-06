@@ -350,7 +350,7 @@ Taken together, Theorems 13 and 15 narrow the defenses of @FMSS26[Conjecture 1] 
 
 = Lean Companion (`lean/PvPCore`)
 
-The companion Lean 4.36.0 library (`lean/PvPCore`, zero external dependencies, `313` declarations audited via `#print axioms` in `PvPCore/AxiomAudit.lean` with `278` free of `Classical.choice`) formalizes the algebraic, hypercube-Fourier, and combinatorial components summarized below; the continuous operator-norm step of Lemma 8 and the analytic rounded-Gaussian tail of @GRZ21[Thm. 3.1] remain external hypotheses.
+The companion Lean 4.36.0 library (`lean/PvPCore`, `21` modules, zero external dependencies, `452` declarations audited via `#print axioms` in `PvPCore/AxiomAudit.lean` with `417` free of `Classical.choice`, paired with `lean-bridge/PvPBridge` linking Proposition 17's Chinese-remainder recovery and `BCKLS` register programs to `PaperLib` and `CslibFrontier`) formalizes the algebraic, hypercube-Fourier, and combinatorial components summarized below; the continuous operator-norm step of Lemma 8 and the analytic rounded-Gaussian tail of @GRZ21[Thm. 3.1] remain external hypotheses.
 
 #figure({
   set text(size: 8.5pt)
