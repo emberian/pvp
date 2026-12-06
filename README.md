@@ -13,10 +13,11 @@ Exact algebraic, spectral, and catalytic complexity probes at the boundary of cl
 - **`whitebox_pvp.py`**: Adversarial white-box dequantizer vs. obfuscator games on Circuit Forrelation (proving Coset-Collapse `BPP` reduction + 5 ms DAG linear-cone recovery on Maiorana–McFarland, countered by 2-share ISW masking and flat-subspace-free Dillon Partial Spread $\mathcal{PS}_{ap}$ duals over $\mathbb{F}_{2^m}$) and scrambled `{Toffoli, H}` Loschmidt echoes (`notes/whitebox_findings.md`).
 - **`qlsp_chebyshev.py`**: Exact $\dim \mathcal{K}(A_{\mathrm{FK}}, e_0) \le 2(T+1)$ Krylov collapse and closed-form Lanczos / Hankel moment anatomy of `PromiseBQP`-complete HHL clock matrices, plus symbolic Chebyshev contraction across gapped local Pauli Hamiltonians vs. bipartite expanders and Loschmidt echoes (`notes/qlsp_chebyshev_findings.md`).
 - **`multiway_squier.py`**: Oriented multiway rewriting homology $H_2(D(R), \mathbb{Z}_2)$, Z3 UNSAT-core Squier 2-sphere extraction, exact `DyadicMat` coined multiway quantum walks, Knuth–Bendix $H_1 \to H_2$ topological surgery, and 1D matchgate vs. 2D confluent echo entanglement phase transitions (`notes/multiway_squier_findings.md`).
+- **`kloosterman_triple.py`**: **Kloosterman–Schoof Elliptic-Curve White-Box Forrelation** ($W_f(b) = \#E_{b^2}(\mathbb{F}_{2^n}) - 2^n$, $\Phi_{f,g} \to \frac{8}{3\pi} \approx 0.8488$ with zero flat 2-planes even at odd prime $n$!) and the **Triple-Island Obstruction Functional** $\Psi_{\mathsf{BQP}}(U)$ vanishing across Classical Reversible, Clifford, and 1D Matchgate `P`-islands (`notes/p_vs_bqp_synthesis.md`).
 
 ## Zero-`sorry` Lean 4 Kernel (`lean/PvPCore/`)
 
-Self-contained Lean 4.36.0 formalization (zero external dependencies, zero `sorry`s, 51 `#print axioms`-audited theorems across `Dyadic.lean`, `GoldenTL.lean`, `FinGoI.lean`, and `Catalytic.lean`).
+Self-contained Lean 4.36.0 formalization (zero external dependencies, zero `sorry`s, 57 `#print axioms`-audited theorems across `Dyadic.lean`, `GoldenTL.lean`, `FinGoI.lean`, `Catalytic.lean`, and `SensitivityBounds.lean`).
 
 ## Verification
 
@@ -28,5 +29,6 @@ PYTHONPATH=src python3 tests/test_goi_monotone.py
 PYTHONPATH=src python3 tests/test_whitebox_pvp.py
 PYTHONPATH=src python3 tests/test_qlsp_chebyshev.py
 PYTHONPATH=src python3 tests/test_multiway_squier.py
+PYTHONPATH=src python3 tests/test_kloosterman_triple.py
 cd lean && lake build
 ```

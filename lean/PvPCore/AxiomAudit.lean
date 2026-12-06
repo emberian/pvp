@@ -9,6 +9,7 @@ import PvPCore.Dyadic
 import PvPCore.GoldenTL
 import PvPCore.FinGoI
 import PvPCore.Catalytic
+import PvPCore.SensitivityBounds
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -68,3 +69,11 @@ import PvPCore.Catalytic
 #print axioms PvPCore.ctrlH4_orthogonal
 #print axioms PvPCore.ctrlH4_dqc1_witness
 #print axioms PvPCore.no_classical_perm_matches_ctrlH4
+
+-- Pillar 5: Clean-Space Hessian Monogamy & Bounded-Error BQCSPACE Sensitivity Trade-Offs
+#print axioms PvPCore.no_one_by_two_orthogonal_gram_int
+#print axioms PvPCore.no_two_by_three_orthogonal_gram_int
+#print axioms PvPCore.no_s1_catalytic_quantum_or_hessian_int
+#print axioms PvPCore.bqcspace_or_tradeoff_nat
+#print axioms PvPCore.bqcspace_level2_fourier_bound_nat
+#print axioms PvPCore.bqcspace_forrelation_tradeoff_nat
