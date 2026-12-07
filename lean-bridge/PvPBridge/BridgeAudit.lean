@@ -10,6 +10,7 @@ import PvPBridge.DyadicCrtBQL
 import PvPBridge.CatalyticQuantumBridge
 import PvPBridge.BentDesignBridge
 import PvPBridge.KolmogorovEFIBridge
+import PvPBridge.NaturalProofsBridge
 import PvPBridge.QuantumMCSPBridge
 
 -- Module 1: DyadicCrtBQL (ZSqrt2 / DyadicQ CommRing, regular rep, bi-diagonal Cramer minors, Primorial CRT)
@@ -67,6 +68,22 @@ import PvPBridge.QuantumMCSPBridge
 #print axioms PvPBridge.pvp_matTrace_eq_matrix_trace
 #print axioms PvPBridge.pvp_matMul_eq_matrix_mul
 #print axioms PvPBridge.dyadic_efi_marginals_matrix_bridge
+
+-- Module 5: NaturalProofsBridge (Diagonal phase-oracle embedding, stabilizer flatness, PvPCore <-> CslibFrontier Razborov-Rudich pullback)
+#print axioms PvPBridge.phaseEmbed_injective
+#print axioms PvPBridge.phaseEmbed_orthogonal
+#print axioms PvPBridge.phaseEmbed_mul_eq_xor
+#print axioms PvPBridge.pvp_finSum_eq_univ_sum
+#print axioms PvPBridge.phaseEmbed_ipr4Sum_and_deficitM4
+#print axioms PvPBridge.acceptCount_allPhaseOracles_eq_ncard
+#print axioms PvPBridge.pvpcore_barrier_on_phase_oracles
+#print axioms PvPBridge.phasePullback_disjoint
+#print axioms PvPBridge.phasePullback_ncard_eq
+#print axioms PvPBridge.phasePullback_isLarge_iff
+#print axioms PvPBridge.phasePullback_isUseful_PPoly_iff
+#print axioms PvPBridge.phasePullback_isUseful_of_promise
+#print axioms PvPBridge.phasePullback_isNatural_PPoly_of_diag_recognizer
+#print axioms PvPBridge.unitary_phase_pullback_natural_barrier
 
 -- Module 6: QuantumMCSPBridge (Circuit finsets, <=16b sparse quantum anticheckers, GapMCSP magnification, & OPS19 majority sharpness)
 #print axioms PvPBridge.mem_circuitFinsetLe

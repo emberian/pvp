@@ -21,4 +21,5 @@ import PvPCore.KoszulGoI
 import PvPCore.QuantumMCSP
 import PvPCore.QuantumKolmogorovEFI
 import PvPCore.TensorIdempotence
+import PvPCore.QuantumNaturalProofs
 import PvPCore.AxiomAudit

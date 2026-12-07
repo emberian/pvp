@@ -28,6 +28,7 @@ import PvPCore.KoszulGoI
 import PvPCore.QuantumMCSP
 import PvPCore.QuantumKolmogorovEFI
 import PvPCore.TensorIdempotence
+import PvPCore.QuantumNaturalProofs
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -632,3 +633,55 @@ import PvPCore.TensorIdempotence
 #print axioms PvPCore.idempVanishPoly_support_card_int
 #print axioms PvPCore.idempVanishPoly_nonzero_formal_yet_zero_on_cube
 
+-- Pillar 21: Quantum natural proofs barrier (arXiv:2610.06826), Lipschitz magic trap, & O(3, Z[1/sqrt(2)]) 2-adic evasion
+#print axioms PvPCore.acceptCount_le_card
+#print axioms PvPCore.acceptCount_eq_zero_of_forall_false
+#print axioms PvPCore.acceptCount_add_neg
+#print axioms PvPCore.isConstructiveOnTrunc_of_margin
+#print axioms PvPCore.disjoint_of_constructive_refl
+#print axioms PvPCore.acceptCount_ge_of_yes_witnesses
+#print axioms PvPCore.unitary_natural_proofs_barrier
+#print axioms PvPCore.unitary_natural_proofs_barrier_of_large
+#print axioms PvPCore.cNormSq_scaleStatePhase_of_unit
+#print axioms PvPCore.state_pral_natural_proofs_barrier
+#print axioms PvPCore.magic_rung_natural_barrier
+#print axioms PvPCore.relaxed_net_two_step_decomp
+#print axioms PvPCore.absLe_mul
+#print axioms PvPCore.absLe_one_of_sq_le_one
+#print axioms PvPCore.finSum_absLe
+#print axioms PvPCore.ortho_entries_bounded_by_one
+#print axioms PvPCore.lInfClose_triangle
+#print axioms PvPCore.lInfClose_mul_bounded_left
+#print axioms PvPCore.lInfClose_mul_bounded_right
+#print axioms PvPCore.relaxed_net_two_step_lInf_bound
+#print axioms PvPCore.sq_diff_lipschitz_bound
+#print axioms PvPCore.pow4_diff_lipschitz_bound
+#print axioms PvPCore.ipr4Sum_lipschitz_on_bounded
+#print axioms PvPCore.ipr4Sum_lipschitz_on_orthogonal
+#print axioms PvPCore.ipr4_threshold_is_constructive_on_trunc
+#print axioms PvPCore.ipr4_threshold_trapped_by_natural_barrier
+#print axioms PvPCore.sdeQ_add_le_max
+#print axioms PvPCore.sdeQ_mul_le_add
+#print axioms PvPCore.maxEntrySde_matMul_le_add
+#print axioms PvPCore.dyadic_O2_sde_bounded_by_one
+#print axioms PvPCore.rot3DyadicQ_orthogonal
+#print axioms PvPCore.rot3Pow_orthogonal
+#print axioms PvPCore.rot3DyadicQ_cayley_hamilton
+#print axioms PvPCore.matTrace_rot3Pow_recurrence
+#print axioms PvPCore.chebRot3_odd_of_pos
+#print axioms PvPCore.matTrace_rot3Pow_closed_form
+#print axioms PvPCore.sdeQ_matTrace_rot3Pow
+#print axioms PvPCore.rot3Pow_sde_strict_growth
+#print axioms PvPCore.rot3Pow_injective
+#print axioms PvPCore.unbounded_sde_on_O3_dyadic
+#print axioms PvPCore.rot4Pow_orthogonal_and_sde
+#print axioms PvPCore.dyadic_identity_perturbation_unbounded_sde
+#print axioms PvPCore.natSqrt_spec
+#print axioms PvPCore.intFloorSqrt2_spec
+#print axioms PvPCore.sdeQ_roundDyadic_le
+#print axioms PvPCore.sde_not_tau_invariant_on_O3
+#print axioms PvPCore.roundDyadic_floor_bracket
+#print axioms PvPCore.roundDyadicInt_bounds_of_absLe_one
+#print axioms PvPCore.finPigeonholePair_spec
+#print axioms PvPCore.evasionWitnessO3_spec
+#print axioms PvPCore.sde_evades_unitary_natural_proofs_on_O3
