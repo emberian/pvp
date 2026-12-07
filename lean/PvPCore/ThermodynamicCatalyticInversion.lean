@@ -22,8 +22,10 @@
            (`tci_skin_hadamard_parity_separation`).
          * Simultaneous dominance (`tci_bqskincl_strictly_dominates_both_cl_and_qcl`): on the product
            oracle `O_match × f_skin`, the operational `BQSkinCL` machine
-           (`tci_productBQSkinCL_correct`) solves the joint XOR task with zero error and exact bulk
-           restoration at uniform horizon `M + 3`, while both `CL` and exact coherent `QCL` fail.
+           (`tci_productBQSkinCL_correct`, skin dimension `2^m · 12`, sweep counter compressed into
+           the bulk catalyst by `tci_sweepMachine`) solves the joint XOR task with zero error and
+           exact bulk restoration at uniform horizon `2M + 3` with average halting time at most `3`,
+           while both `CL` and exact coherent `QCL` with the same skin dimension fail.
     2. Exact 4-Pass Streaming `IP_2(x, y)` Catalytic Upper Bound (`tci_four_pass_catalytic_ip2_exact`):
          * 1 clean bit + `N` classical catalytic bits, 4 reversible CNOT/Toffoli passes, exact
            `τ_final = τ_0` restoration and exact `acc_final = ip2(x, y)` for all `N, x, y, τ_0`.
@@ -1186,13 +1188,13 @@ theorem stepCPTP_cProjKetCP (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
   rw [cConj_cProjKetCP, cConj_cProjKetCP, tci_cMatVec_matMul]
 
 /-- Running branches advance by `stepU`: if the skin vector `ψ` carries no halted amplitude and
-    `stepU (ψ ⊗ |τ⟩) = ψ' ⊗ |τ⟩`, one operational step maps `|ψ⟩⟨ψ| ⊗ |τ⟩⟨τ|` to
-    `|ψ'⟩⟨ψ'| ⊗ |τ⟩⟨τ|`. -/
+    `stepU (ψ ⊗ |τ⟩) = ψ' ⊗ |τ'⟩`, one operational step maps `|ψ⟩⟨ψ| ⊗ |τ⟩⟨τ|` to
+    `|ψ'⟩⟨ψ'| ⊗ |τ'⟩⟨τ'|`. -/
 theorem stepCPTP_running (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
-    (ψ ψ' : Fin dSkin → ComplexPair R) (τ : Fin dBulk)
+    (ψ ψ' : Fin dSkin → ComplexPair R) (τ τ' : Fin dBulk)
     (hRun : ∀ s, M.isHalted s = true → ψ s = 0)
-    (hU : cMatVec M.stepU (vecKron ψ (stdKet τ)) = vecKron ψ' (stdKet τ)) :
-    M.stepCPTP (cProjKetCP (vecKron ψ (stdKet τ))) = cProjKetCP (vecKron ψ' (stdKet τ)) := by
+    (hU : cMatVec M.stepU (vecKron ψ (stdKet τ)) = vecKron ψ' (stdKet τ')) :
+    M.stepCPTP (cProjKetCP (vecKron ψ (stdKet τ))) = cProjKetCP (vecKron ψ' (stdKet τ')) := by
   rw [stepCPTP_cProjKetCP, tci_haltMask_vecKron, tci_haltMask_vecKron]
   have h1 : (fun s => if M.isHalted s = true then ψ s else 0) = fun _ => 0 := by
     funext s
@@ -1207,8 +1209,8 @@ theorem stepCPTP_running (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
   have hz : vecKron (fun _ : Fin dSkin => (0 : ComplexPair R)) (stdKet τ) = fun _ => 0 := by
     funext i; unfold vecKron; exact zero_mul _
   rw [h1, h2, hU, hz, tci_cProjKetCP_zero]
-  have hadd : matAdd (fun _ _ => (0 : ComplexPair R)) (cProjKetCP (vecKron ψ' (stdKet τ))) =
-      cProjKetCP (vecKron ψ' (stdKet τ)) := by
+  have hadd : matAdd (fun _ _ => (0 : ComplexPair R)) (cProjKetCP (vecKron ψ' (stdKet τ'))) =
+      cProjKetCP (vecKron ψ' (stdKet τ')) := by
     funext r c; unfold matAdd; exact zero_add _
   rw [hadd, tci_bulkPinch_proj_vecKron_stdKet]
 
@@ -2691,15 +2693,6 @@ theorem tci_skinDJ_support {m : Nat} (f : (Fin m → Bool) → Bool) (hP : tci_D
 def tci_bulkDecode {N0 M : Nat} (τ : Fin (N0 + M)) : Fin N0 ⊕ Fin M :=
   if h : τ.val < N0 then Sum.inl ⟨τ.val, h⟩ else Sum.inr ⟨τ.val - N0, by have := τ.isLt; omega⟩
 
-/-- Query schedule of the product-oracle controller on clock `Fin (M + 4)`:
-    clock `0` runs the skin Deutsch–Jozsa unitary (no bulk query), clock `1` queries `O_ans` on the
-    bulk configuration itself, and clock `2 + r` (`r ≤ M`) queries `O_ans` on the sweep point `r`. -/
-def tci_prodSchedule {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M) (τ : Fin (N0 + M))
-    (k : Fin (M + 4)) : Option Bool :=
-  if k.val = 1 then O.oAns (tci_bulkDecode τ)
-  else if h : 2 ≤ k.val ∧ k.val - 2 ≤ M then O.oAns (Sum.inl ⟨k.val - 2, by omega⟩)
-  else none
-
 /-- First index `< n` at which `f` is `true` (`n` if there is none). -/
 def tci_firstTrue (f : Nat → Bool) : Nat → Nat
   | 0 => 0
@@ -2750,153 +2743,1143 @@ theorem tci_oAns_some_eq {N0 M : Nat} (O : OracleSlice N0 M) (x : Fin N0 ⊕ Fin
       | none => rw [hm] at h; exact (Option.some.inj h).symm
       | some _ => rw [hm] at h; simp at h
 
+/-! ##### In-bulk reversible sweep controller
+
+The controller below has a constant number of classical skin states. The sweep counter is stored
+inside the bulk catalyst: every matched bulk configuration (`O_ans(τ) = ⊥`) is compressed through
+the matching into a pair `(c, s) : Fin 2 × Fin M`, which frees an in-bulk counter
+`r : Fin (M + 1)`; the triple is packed into the first `2M(M+1)` bulk indices. -/
+
+/-- Encoding `Fin N0 ⊕ Fin M → Fin (N0 + M)`, inverse to `tci_bulkDecode`. -/
+def tci_bulkEncode {N0 M : Nat} : Fin N0 ⊕ Fin M → Fin (N0 + M)
+  | Sum.inl u => ⟨u.val, by have := u.isLt; omega⟩
+  | Sum.inr s => ⟨N0 + s.val, by have := s.isLt; omega⟩
+
+theorem tci_bulkDecode_encode {N0 M : Nat} (x : Fin N0 ⊕ Fin M) :
+    tci_bulkDecode (tci_bulkEncode x) = x := by
+  cases x with
+  | inl u =>
+      unfold tci_bulkEncode tci_bulkDecode
+      rw [tci_dite_pos u.isLt]
+  | inr s =>
+      unfold tci_bulkEncode tci_bulkDecode
+      rw [tci_dite_neg (show ¬ (N0 + s.val < N0) by omega)]
+      exact congrArg Sum.inr (Fin.ext (show N0 + s.val - N0 = s.val by omega))
+
+theorem tci_bulkEncode_decode {N0 M : Nat} (τ : Fin (N0 + M)) :
+    tci_bulkEncode (tci_bulkDecode τ) = τ := by
+  unfold tci_bulkDecode
+  by_cases h : τ.val < N0
+  · rw [tci_dite_pos h]; rfl
+  · rw [tci_dite_neg h]
+    exact Fin.ext (show N0 + (τ.val - N0) = τ.val by omega)
+
+/-- Packed-counter region: the first `2M(M+1)` bulk indices. -/
+def tci_packBulk {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (i : Fin ((2 * M) * (M + 1))) : Fin (N0 + M) :=
+  ⟨i.val, Nat.lt_of_lt_of_le i.isLt hPack⟩
+
+def tci_unpackBulk {N0 M : Nat} (τ : Fin (N0 + M)) : Option (Fin ((2 * M) * (M + 1))) :=
+  if h : τ.val < (2 * M) * (M + 1) then some ⟨τ.val, h⟩ else none
+
+theorem tci_unpackBulk_pack {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (i : Fin ((2 * M) * (M + 1))) : tci_unpackBulk (tci_packBulk hPack i) = some i := by
+  unfold tci_unpackBulk tci_packBulk
+  rw [tci_dite_pos i.isLt]
+
+theorem tci_packBulk_of_unpack {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    {τ : Fin (N0 + M)} {i : Fin ((2 * M) * (M + 1))} (h : tci_unpackBulk τ = some i) :
+    tci_packBulk hPack i = τ := by
+  unfold tci_unpackBulk at h
+  by_cases hl : τ.val < (2 * M) * (M + 1)
+  · rw [tci_dite_pos hl] at h
+    have h' := Option.some.inj h
+    subst h'; rfl
+  · rw [tci_dite_neg hl] at h; cases h
+
+/-- Packed bulk index `(c, s, r)` with `cs = (c, s) : Fin (2 * M)` and in-bulk counter `r`. -/
+def tci_sweepPack {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (cs : Fin (2 * M)) (r : Fin (M + 1)) : Fin (N0 + M) :=
+  tci_packBulk hPack (encodePair (cs, r))
+
+theorem tci_unpackBulk_sweepPack {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (cs : Fin (2 * M)) (r : Fin (M + 1)) :
+    tci_unpackBulk (tci_sweepPack hPack cs r) = some (encodePair (cs, r)) :=
+  tci_unpackBulk_pack hPack _
+
+/-- Answer oracle on the sweep point `r` (`⊥` outside `Fin N0`). -/
+def tci_sweepQuery {N0 M : Nat} (O : OracleSlice N0 M) (r : Nat) : Option Bool :=
+  if h : r < N0 then O.oAns (Sum.inl ⟨r, h⟩) else none
+
 /-- Sweep predicate: the sweep point `r` is unmatched (`O_ans (inl r) ≠ ⊥`). -/
 def tci_sweepHit {N0 M : Nat} (O : OracleSlice N0 M) (r : Nat) : Bool :=
-  if h : r < N0 then (O.oAns (Sum.inl ⟨r, h⟩)).isSome else false
+  (tci_sweepQuery O r).isSome
 
-/-- Clock value of the first nonempty query of the product controller on bulk branch `τ`:
-    `1` if `O_ans(τ) ≠ ⊥`, otherwise `2 + r*` for the first unmatched sweep point `r*`. -/
-def tci_productFirstHit {N0 M : Nat} (O : OracleSlice N0 M) (τ : Fin (N0 + M)) : Nat :=
-  if (O.oAns (tci_bulkDecode τ)).isSome then 1 else 2 + tci_firstTrue (tci_sweepHit O) (M + 1)
+theorem tci_sweepQuery_some_eq {N0 M : Nat} (O : OracleSlice N0 M) (r : Nat) (b : Bool)
+    (h : tci_sweepQuery O r = some b) : b = O.a_bit := by
+  unfold tci_sweepQuery at h
+  by_cases hr : r < N0
+  · rw [tci_dite_pos hr] at h; exact tci_oAns_some_eq O _ b h
+  · rw [tci_dite_neg hr] at h; cases h
 
-/-- Branch-dependent halting time of the product controller on bulk branch `τ`. -/
-def tci_productHaltTime {N0 M : Nat} (O : OracleSlice N0 M) (τ : Fin (N0 + M)) : Nat :=
-  tci_productFirstHit O τ + 1
-
-theorem tci_firstTrue_sweep_lt {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M) :
-    tci_firstTrue (tci_sweepHit O) (M + 1) < M + 1 := by
-  obtain ⟨r, hr⟩ := O.exists_unmatched_in_prefix hMN
-  apply tci_firstTrue_lt _ _ r.val r.isLt
-  unfold tci_sweepHit
-  rw [tci_dite_pos (by omega), hr]; rfl
-
-theorem tci_productFirstHit_le {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M)
-    (τ : Fin (N0 + M)) : tci_productFirstHit O τ + 1 ≤ M + 3 := by
-  have h := tci_firstTrue_sweep_lt hMN O
-  unfold tci_productFirstHit
-  by_cases hs : (O.oAns (tci_bulkDecode τ)).isSome = true
-  · rw [tci_ite_pos hs]; omega
-  · rw [tci_ite_neg hs]; omega
-
-theorem tci_sweepHit_some {N0 M : Nat} (O : OracleSlice N0 M) (r : Nat) (hr : r < N0)
-    (h : tci_sweepHit O r = true) : O.oAns (Sum.inl ⟨r, hr⟩) = some O.a_bit := by
+theorem tci_sweepQuery_of_hit {N0 M : Nat} (O : OracleSlice N0 M) (r : Nat)
+    (h : tci_sweepHit O r = true) : tci_sweepQuery O r = some O.a_bit := by
   unfold tci_sweepHit at h
-  rw [tci_dite_pos hr] at h
-  cases hx : O.oAns (Sum.inl ⟨r, hr⟩) with
-  | none => rw [hx] at h; exact Bool.noConfusion h
-  | some b => rw [tci_oAns_some_eq O _ b hx]
+  cases hq : tci_sweepQuery O r with
+  | none => rw [hq] at h; exact Bool.noConfusion h
+  | some b => rw [tci_sweepQuery_some_eq O r b hq]
 
-theorem tci_prodSchedule_none {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M)
-    (τ : Fin (N0 + M)) (k : Fin (M + 4)) (hk : k.val < tci_productFirstHit O τ) :
-    tci_prodSchedule hMN O τ k = none := by
-  obtain ⟨_, hpre, _⟩ := tci_firstTrue_spec (tci_sweepHit O) (M + 1)
-  unfold tci_productFirstHit at hk
-  unfold tci_prodSchedule
-  by_cases hs : (O.oAns (tci_bulkDecode τ)).isSome = true
-  · rw [tci_ite_pos hs] at hk
-    rw [tci_ite_neg (by omega), tci_dite_neg (by omega)]
-  · rw [tci_ite_neg hs] at hk
-    by_cases h1 : k.val = 1
-    · rw [tci_ite_pos h1]
-      cases h : O.oAns (tci_bulkDecode τ) with
-      | none => rfl
-      | some _ => rw [h] at hs; exact absurd rfl hs
-    · rw [tci_ite_neg h1]
-      by_cases h2 : 2 ≤ k.val ∧ k.val - 2 ≤ M
-      · rw [tci_dite_pos h2]
-        have hh := hpre (k.val - 2) (by omega)
-        unfold tci_sweepHit at hh
-        rw [tci_dite_pos (by omega)] at hh
-        cases h : O.oAns (Sum.inl ⟨k.val - 2, by omega⟩) with
-        | none => rfl
-        | some _ => rw [h] at hh; exact Bool.noConfusion hh
-      · rw [tci_dite_neg h2]
+theorem tci_sweepQuery_of_miss {N0 M : Nat} (O : OracleSlice N0 M) (r : Nat)
+    (h : tci_sweepHit O r = false) : tci_sweepQuery O r = none := by
+  unfold tci_sweepHit at h
+  cases hq : tci_sweepQuery O r with
+  | none => rfl
+  | some b => rw [hq] at h; exact Bool.noConfusion h
 
-theorem tci_prodSchedule_hit {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M)
-    (τ : Fin (N0 + M)) (k : Fin (M + 4)) (hk : k.val = tci_productFirstHit O τ) :
-    tci_prodSchedule hMN O τ k = some O.a_bit := by
-  have hlt := tci_firstTrue_sweep_lt hMN O
-  obtain ⟨_, _, hfirst⟩ := tci_firstTrue_spec (tci_sweepHit O) (M + 1)
-  unfold tci_productFirstHit at hk
-  unfold tci_prodSchedule
-  by_cases hs : (O.oAns (tci_bulkDecode τ)).isSome = true
-  · rw [tci_ite_pos hs] at hk
-    rw [tci_ite_pos hk]
-    cases h : O.oAns (tci_bulkDecode τ) with
-    | none => rw [h] at hs; exact Bool.noConfusion hs
-    | some b => rw [tci_oAns_some_eq O _ b h]
-  · rw [tci_ite_neg hs] at hk
-    have hne1 : k.val ≠ 1 := by omega
-    have hrange : 2 ≤ k.val ∧ k.val - 2 ≤ M := ⟨by omega, by omega⟩
-    rw [tci_ite_neg hne1, tci_dite_pos hrange]
-    have hh := tci_sweepHit_some O _ (by omega) (hfirst hlt)
-    have hcongr : (⟨k.val - 2, by omega⟩ : Fin N0) =
-        ⟨tci_firstTrue (tci_sweepHit O) (M + 1), by omega⟩ :=
-      Fin.ext (show k.val - 2 = tci_firstTrue (tci_sweepHit O) (M + 1) by omega)
-    rw [hcongr]; exact hh
+/-- First unmatched sweep point `r* = min {r ≤ M : O_ans (inl r) ≠ ⊥}`. -/
+def tci_sweepFirst {N0 M : Nat} (O : OracleSlice N0 M) : Nat :=
+  tci_firstTrue (tci_sweepHit O) (M + 1)
+
+theorem tci_sweepFirst_le {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M) :
+    tci_sweepFirst O ≤ M := by
+  obtain ⟨r, hr⟩ := O.exists_unmatched_in_prefix hMN
+  have h := tci_firstTrue_lt (tci_sweepHit O) (M + 1) r.val r.isLt (by
+    unfold tci_sweepHit tci_sweepQuery
+    rw [tci_dite_pos (show r.val < N0 by omega), hr]; rfl)
+  unfold tci_sweepFirst; omega
+
+theorem tci_sweepFirst_hit {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M) :
+    tci_sweepQuery O (tci_sweepFirst O) = some O.a_bit := by
+  have hle := tci_sweepFirst_le hMN O
+  exact tci_sweepQuery_of_hit O _ ((tci_firstTrue_spec _ _).2.2 (by unfold tci_sweepFirst at hle; omega))
+
+theorem tci_sweepFirst_miss {N0 M : Nat} (O : OracleSlice N0 M) (r : Nat) (hr : r < tci_sweepFirst O) :
+    tci_sweepQuery O r = none :=
+  tci_sweepQuery_of_miss O r ((tci_firstTrue_spec _ _).2.1 r hr)
+
+/-- In-place compression of a matched bulk configuration: `inr s ↦ (0, s)` and
+    `inl u ↦ (1, φ(u))` for matched `u`; unmatched configurations have no image. -/
+def tci_compress {N0 M : Nat} (O : OracleSlice N0 M) (τ : Fin (N0 + M)) : Option (Fin (2 * M)) :=
+  match tci_bulkDecode τ with
+  | Sum.inr s => some (encodePair ((0 : Fin 2), s))
+  | Sum.inl u =>
+      match O.matchMap u with
+      | some s => some (encodePair ((1 : Fin 2), s))
+      | none => none
+
+/-- Uncompression `(0, s) ↦ inr s` and `(1, s) ↦ inl φ⁻¹(s)`. -/
+def tci_uncompress {N0 M : Nat} (O : OracleSlice N0 M) (cs : Fin (2 * M)) : Option (Fin (N0 + M)) :=
+  if (splitIdx cs).1.val = 0 then some (tci_bulkEncode (Sum.inr (splitIdx cs).2))
+  else
+    match O.invMatch (splitIdx cs).2 with
+    | some u => some (tci_bulkEncode (Sum.inl u))
+    | none => none
+
+theorem tci_compress_iff {N0 M : Nat} (O : OracleSlice N0 M) (τ : Fin (N0 + M)) (cs : Fin (2 * M)) :
+    tci_compress O τ = some cs ↔ tci_uncompress O cs = some τ := by
+  constructor
+  · intro h
+    unfold tci_compress at h
+    have hτ : τ = tci_bulkEncode (tci_bulkDecode τ) := (tci_bulkEncode_decode τ).symm
+    generalize tci_bulkDecode τ = x at h hτ
+    subst hτ
+    cases x with
+    | inr s =>
+        have hcs := (Option.some.inj h).symm
+        subst hcs
+        unfold tci_uncompress
+        rw [splitIdx_encodePair]; rfl
+    | inl u =>
+        cases hm : O.matchMap u with
+        | none => simp only [hm] at h; cases h
+        | some s =>
+            simp only [hm, Option.some.injEq] at h
+            subst h
+            unfold tci_uncompress
+            rw [splitIdx_encodePair, tci_ite_neg (show (1 : Fin 2).val ≠ 0 by decide)]
+            simp only [O.match_inv u s hm]
+  · intro h
+    unfold tci_uncompress at h
+    have hcs : cs = encodePair ((splitIdx cs).1, (splitIdx cs).2) := (encodePair_splitIdx cs).symm
+    generalize (splitIdx cs).1 = c at h hcs
+    generalize (splitIdx cs).2 = s at h hcs
+    subst hcs
+    by_cases hc : c.val = 0
+    · rw [tci_ite_pos hc] at h
+      have hτ := (Option.some.inj h)
+      subst hτ
+      unfold tci_compress
+      rw [tci_bulkDecode_encode]
+      have hc0 : c = 0 := Fin.ext hc
+      subst hc0; rfl
+    · rw [tci_ite_neg hc] at h
+      cases hi : O.invMatch s with
+      | none => rw [hi] at h; simp at h
+      | some u =>
+          rw [hi] at h
+          have hτ := (Option.some.inj h)
+          subst hτ
+          unfold tci_compress
+          rw [tci_bulkDecode_encode]
+          have hc1 : c = 1 := Fin.ext (by have := c.isLt; show c.val = 1; omega)
+          subst hc1
+          simp only [O.inv_match s u hi]
+
+theorem tci_compress_none {N0 M : Nat} (O : OracleSlice N0 M) (τ : Fin (N0 + M))
+    (h : tci_compress O τ = none) : O.oAns (tci_bulkDecode τ) = some O.a_bit := by
+  unfold tci_compress at h
+  generalize tci_bulkDecode τ = x at h ⊢
+  cases x with
+  | inr s => cases h
+  | inl u =>
+      cases hm : O.matchMap u with
+      | none => simp only [OracleSlice.oAns, hm]
+      | some s => simp only [hm] at h; cases h
+
+/-- Controller phases: start, forward sweep, backward sweep carrying the answer, halted. -/
+inductive TciSweepPhase where
+  | start
+  | fwd
+  | bwd (a : Bool)
+  | halt (a : Bool)
+  deriving DecidableEq
+
+def TciSweepPhase.idx : TciSweepPhase → Fin 6
+  | .start => 0
+  | .fwd => 1
+  | .bwd false => 2
+  | .bwd true => 3
+  | .halt false => 4
+  | .halt true => 5
+
+def TciSweepPhase.ofIdx (i : Fin 6) : TciSweepPhase :=
+  match i.val with
+  | 0 => .start
+  | 1 => .fwd
+  | 2 => .bwd false
+  | 3 => .bwd true
+  | 4 => .halt false
+  | _ => .halt true
+
+theorem TciSweepPhase.ofIdx_idx (p : TciSweepPhase) : TciSweepPhase.ofIdx p.idx = p := by
+  cases p with
+  | start => rfl
+  | fwd => rfl
+  | bwd a => cases a <;> rfl
+  | halt a => cases a <;> rfl
+
+theorem TciSweepPhase.idx_ofIdx (i : Fin 6) : (TciSweepPhase.ofIdx i).idx = i := by
+  revert i; decide
+
+def TciSweepPhase.isHalt : TciSweepPhase → Bool
+  | .halt _ => true
+  | _ => false
+
+/-- Successor relation of the in-bulk sweep controller on `(phase, bulk)`. -/
+def tci_sweepSucc {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M) :
+    TciSweepPhase × Fin (N0 + M) → Option (TciSweepPhase × Fin (N0 + M))
+  | (.start, τ) =>
+      match tci_compress O τ with
+      | some cs => some (.fwd, tci_sweepPack hPack cs 0)
+      | none =>
+          match O.oAns (tci_bulkDecode τ) with
+          | some a => some (.halt a, τ)
+          | none => none
+  | (.fwd, τ) =>
+      match tci_unpackBulk τ with
+      | none => none
+      | some i =>
+          match tci_sweepQuery O (splitIdx i).2.val with
+          | some a => some (.bwd a, τ)
+          | none =>
+              if h : (splitIdx i).2.val < M then
+                some (.fwd, tci_sweepPack hPack (splitIdx i).1 ⟨(splitIdx i).2.val + 1, by omega⟩)
+              else none
+  | (.bwd a, τ) =>
+      match tci_unpackBulk τ with
+      | none => none
+      | some i =>
+          if (splitIdx i).2.val = 0 then
+            match tci_uncompress O (splitIdx i).1 with
+            | some τ0 => some (.halt a, τ0)
+            | none => none
+          else
+            match tci_sweepQuery O ((splitIdx i).2.val - 1) with
+            | none => some (.bwd a, tci_sweepPack hPack (splitIdx i).1
+                ⟨(splitIdx i).2.val - 1, by have := (splitIdx i).2.isLt; omega⟩)
+            | some _ => none
+  | (.halt _, _) => none
+
+/-- Predecessor relation of the in-bulk sweep controller (inverse of `tci_sweepSucc`). -/
+def tci_sweepPred {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M) :
+    TciSweepPhase × Fin (N0 + M) → Option (TciSweepPhase × Fin (N0 + M))
+  | (.start, _) => none
+  | (.fwd, τ) =>
+      match tci_unpackBulk τ with
+      | none => none
+      | some i =>
+          if (splitIdx i).2.val = 0 then
+            match tci_uncompress O (splitIdx i).1 with
+            | some τ0 => some (.start, τ0)
+            | none => none
+          else
+            match tci_sweepQuery O ((splitIdx i).2.val - 1) with
+            | none => some (.fwd, tci_sweepPack hPack (splitIdx i).1
+                ⟨(splitIdx i).2.val - 1, by have := (splitIdx i).2.isLt; omega⟩)
+            | some _ => none
+  | (.bwd a, τ) =>
+      match tci_unpackBulk τ with
+      | none => none
+      | some i =>
+          match tci_sweepQuery O (splitIdx i).2.val with
+          | some a' => if a' = a then some (.fwd, τ) else none
+          | none =>
+              if h : (splitIdx i).2.val < M then
+                some (.bwd a, tci_sweepPack hPack (splitIdx i).1 ⟨(splitIdx i).2.val + 1, by omega⟩)
+              else none
+  | (.halt a, τ) =>
+      match tci_compress O τ with
+      | some cs => some (.bwd a, tci_sweepPack hPack cs 0)
+      | none =>
+          match O.oAns (tci_bulkDecode τ) with
+          | some a' => if a' = a then some (.start, τ) else none
+          | none => none
+
+theorem tci_sweepSucc_pred {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (x y : TciSweepPhase × Fin (N0 + M)) (h : tci_sweepSucc hPack O x = some y) :
+    tci_sweepPred hPack O y = some x := by
+  rcases x with ⟨ph, τ⟩
+  cases ph with
+  | start =>
+      simp only [tci_sweepSucc] at h
+      cases hc : tci_compress O τ with
+      | some cs =>
+          simp only [hc, Option.some.injEq] at h
+          subst h
+          have hu := (tci_compress_iff O τ cs).1 hc
+          simp [tci_sweepPred, tci_sweepPack, tci_unpackBulk_pack, splitIdx_encodePair, hu]
+      | none =>
+          simp only [hc] at h
+          cases ho : O.oAns (tci_bulkDecode τ) with
+          | none => simp only [ho] at h; cases h
+          | some a =>
+              simp only [ho, Option.some.injEq] at h
+              subst h
+              simp [tci_sweepPred, hc, ho]
+  | fwd =>
+      simp only [tci_sweepSucc] at h
+      cases hu : tci_unpackBulk τ with
+      | none => simp only [hu] at h; cases h
+      | some i =>
+          have hτ := tci_packBulk_of_unpack hPack hu
+          subst hτ
+          obtain ⟨⟨cs, r⟩, rfl⟩ : ∃ p, i = encodePair p := ⟨splitIdx i, (encodePair_splitIdx i).symm⟩
+          simp only [tci_unpackBulk_pack, splitIdx_encodePair] at h
+          cases hq : tci_sweepQuery O r.val with
+          | some a =>
+              simp only [hq, Option.some.injEq] at h
+              subst h
+              simp [tci_sweepPred, tci_unpackBulk_pack, splitIdx_encodePair, hq]
+          | none =>
+              simp only [hq] at h
+              by_cases hr : r.val < M
+              · simp only [hr, ↓reduceDIte, Option.some.injEq] at h
+                subst h
+                simp [tci_sweepPred, tci_sweepPack, tci_unpackBulk_pack, splitIdx_encodePair, hq]
+              · simp only [hr, ↓reduceDIte] at h; cases h
+  | bwd a =>
+      simp only [tci_sweepSucc] at h
+      cases hu : tci_unpackBulk τ with
+      | none => simp only [hu] at h; cases h
+      | some i =>
+          have hτ := tci_packBulk_of_unpack hPack hu
+          subst hτ
+          obtain ⟨⟨cs, r⟩, rfl⟩ : ∃ p, i = encodePair p := ⟨splitIdx i, (encodePair_splitIdx i).symm⟩
+          simp only [tci_unpackBulk_pack, splitIdx_encodePair] at h
+          by_cases hr0 : r.val = 0
+          · simp only [hr0, ↓reduceIte] at h
+            cases hun : tci_uncompress O cs with
+            | none => simp only [hun] at h; cases h
+            | some τ0 =>
+                simp only [hun, Option.some.injEq] at h
+                subst h
+                have hc := (tci_compress_iff O τ0 cs).2 hun
+                have hr : r = 0 := Fin.ext hr0
+                subst hr
+                simp [tci_sweepPred, hc, tci_sweepPack]
+          · simp only [hr0, ↓reduceIte] at h
+            cases hq : tci_sweepQuery O (r.val - 1) with
+            | some _ => simp only [hq] at h; cases h
+            | none =>
+                simp only [hq, Option.some.injEq] at h
+                subst h
+                have hlt : r.val - 1 < M := by have := r.isLt; omega
+                have hr1 : r.val - 1 + 1 = r.val := by omega
+                simp [tci_sweepPred, tci_sweepPack, tci_unpackBulk_pack, splitIdx_encodePair, hq, hlt,
+                  hr1]
+  | halt a => simp [tci_sweepSucc] at h
+
+theorem tci_sweepPred_succ {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (x y : TciSweepPhase × Fin (N0 + M)) (h : tci_sweepPred hPack O y = some x) :
+    tci_sweepSucc hPack O x = some y := by
+  rcases y with ⟨ph, τ⟩
+  cases ph with
+  | start => simp [tci_sweepPred] at h
+  | fwd =>
+      simp only [tci_sweepPred] at h
+      cases hu : tci_unpackBulk τ with
+      | none => simp only [hu] at h; cases h
+      | some i =>
+          have hτ := tci_packBulk_of_unpack hPack hu
+          subst hτ
+          obtain ⟨⟨cs, r⟩, rfl⟩ : ∃ p, i = encodePair p := ⟨splitIdx i, (encodePair_splitIdx i).symm⟩
+          simp only [tci_unpackBulk_pack, splitIdx_encodePair] at h
+          by_cases hr0 : r.val = 0
+          · simp only [hr0, ↓reduceIte] at h
+            cases hun : tci_uncompress O cs with
+            | none => simp only [hun] at h; cases h
+            | some τ0 =>
+                simp only [hun, Option.some.injEq] at h
+                subst h
+                have hc := (tci_compress_iff O τ0 cs).2 hun
+                have hr : r = 0 := Fin.ext hr0
+                subst hr
+                simp [tci_sweepSucc, hc, tci_sweepPack]
+          · simp only [hr0, ↓reduceIte] at h
+            cases hq : tci_sweepQuery O (r.val - 1) with
+            | some _ => simp only [hq] at h; cases h
+            | none =>
+                simp only [hq, Option.some.injEq] at h
+                subst h
+                have hlt : r.val - 1 < M := by have := r.isLt; omega
+                have hr1 : r.val - 1 + 1 = r.val := by omega
+                simp [tci_sweepSucc, tci_sweepPack, tci_unpackBulk_pack, splitIdx_encodePair, hq, hlt,
+                  hr1]
+  | bwd a =>
+      simp only [tci_sweepPred] at h
+      cases hu : tci_unpackBulk τ with
+      | none => simp only [hu] at h; cases h
+      | some i =>
+          have hτ := tci_packBulk_of_unpack hPack hu
+          subst hτ
+          obtain ⟨⟨cs, r⟩, rfl⟩ : ∃ p, i = encodePair p := ⟨splitIdx i, (encodePair_splitIdx i).symm⟩
+          simp only [tci_unpackBulk_pack, splitIdx_encodePair] at h
+          cases hq : tci_sweepQuery O r.val with
+          | some a' =>
+              simp only [hq] at h
+              by_cases ha : a' = a
+              · subst ha
+                simp only [↓reduceIte, Option.some.injEq] at h
+                subst h
+                simp [tci_sweepSucc, tci_unpackBulk_pack, splitIdx_encodePair, hq]
+              · simp only [ha, ↓reduceIte] at h; cases h
+          | none =>
+              simp only [hq] at h
+              by_cases hr : r.val < M
+              · simp only [hr, ↓reduceDIte, Option.some.injEq] at h
+                subst h
+                simp [tci_sweepSucc, tci_sweepPack, tci_unpackBulk_pack, splitIdx_encodePair, hq]
+              · simp only [hr, ↓reduceDIte] at h; cases h
+  | halt a =>
+      simp only [tci_sweepPred] at h
+      cases hc : tci_compress O τ with
+      | some cs =>
+          simp only [hc, Option.some.injEq] at h
+          subst h
+          have hu := (tci_compress_iff O τ cs).1 hc
+          simp [tci_sweepSucc, tci_sweepPack, tci_unpackBulk_pack, splitIdx_encodePair, hu]
+      | none =>
+          simp only [hc] at h
+          cases ho : O.oAns (tci_bulkDecode τ) with
+          | none => simp only [ho] at h; cases h
+          | some a' =>
+              simp only [ho] at h
+              by_cases ha : a' = a
+              · subst ha
+                simp only [↓reduceIte, Option.some.injEq] at h
+                subst h
+                simp [tci_sweepSucc, hc, ho]
+              · simp only [ha, ↓reduceIte] at h; cases h
+
+theorem tci_sweepSucc_ne_start {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (O : OracleSlice N0 M) (x y : TciSweepPhase × Fin (N0 + M))
+    (h : tci_sweepSucc hPack O x = some y) : y.1 ≠ .start := by
+  intro hy
+  have hp := tci_sweepSucc_pred hPack O x y h
+  rcases y with ⟨p, τ⟩
+  simp only at hy
+  subst hy
+  simp [tci_sweepPred] at hp
+
+/-- Half-step involution pairing `(x, false)` with `(succ x, true)`; unpaired states are fixed. -/
+def tci_sweepIota {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M) :
+    (TciSweepPhase × Fin (N0 + M)) × Bool → (TciSweepPhase × Fin (N0 + M)) × Bool
+  | (x, false) =>
+      match tci_sweepSucc hPack O x with
+      | some y => (y, true)
+      | none => (x, false)
+  | (y, true) =>
+      match tci_sweepPred hPack O y with
+      | some x => (x, false)
+      | none => (y, true)
+
+theorem tci_sweepIota_invol {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (O : OracleSlice N0 M) (z : (TciSweepPhase × Fin (N0 + M)) × Bool) :
+    tci_sweepIota hPack O (tci_sweepIota hPack O z) = z := by
+  rcases z with ⟨x, b⟩
+  cases b
+  · cases hs : tci_sweepSucc hPack O x with
+    | some y => simp [tci_sweepIota, hs, tci_sweepSucc_pred hPack O x y hs]
+    | none => simp [tci_sweepIota, hs]
+  · cases hp : tci_sweepPred hPack O x with
+    | some w => simp [tci_sweepIota, hp, tci_sweepPred_succ hPack O w x hp]
+    | none => simp [tci_sweepIota, hp]
+
+/-- One reversible controller step: the half-step involution followed by the flip of the
+    half-step bit. On a chain state `(x, false)` with `succ x = y` it gives `(y, false)`. -/
+def tci_sweepStep {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (z : (TciSweepPhase × Fin (N0 + M)) × Bool) : (TciSweepPhase × Fin (N0 + M)) × Bool :=
+  ((tci_sweepIota hPack O z).1, !(tci_sweepIota hPack O z).2)
+
+def tci_sweepStepInv {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (z : (TciSweepPhase × Fin (N0 + M)) × Bool) : (TciSweepPhase × Fin (N0 + M)) × Bool :=
+  tci_sweepIota hPack O (z.1, !z.2)
+
+theorem tci_sweepStep_inv {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (O : OracleSlice N0 M) (z : (TciSweepPhase × Fin (N0 + M)) × Bool) :
+    tci_sweepStep hPack O (tci_sweepStepInv hPack O z) = z := by
+  unfold tci_sweepStep tci_sweepStepInv
+  rw [tci_sweepIota_invol]
+  cases z with
+  | mk x b => cases b <;> rfl
+
+theorem tci_sweepStepInv_step {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (O : OracleSlice N0 M) (z : (TciSweepPhase × Fin (N0 + M)) × Bool) :
+    tci_sweepStepInv hPack O (tci_sweepStep hPack O z) = z := by
+  unfold tci_sweepStep tci_sweepStepInv
+  simp only [Bool.not_not]
+  exact tci_sweepIota_invol hPack O z
+
+theorem tci_sweepStep_of_succ {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (O : OracleSlice N0 M) (x y : TciSweepPhase × Fin (N0 + M))
+    (h : tci_sweepSucc hPack O x = some y) : tci_sweepStep hPack O (x, false) = (y, false) := by
+  simp [tci_sweepStep, tci_sweepIota, h]
+
+/-- Classical skin control register `Fin (6 * 2)`: controller phase and half-step bit. -/
+def tci_sweepCtrlDec (c : Fin (6 * 2)) : TciSweepPhase × Bool :=
+  (TciSweepPhase.ofIdx (splitIdx c).1, decide ((splitIdx c).2.val = 1))
+
+def tci_sweepCtrlEnc (p : TciSweepPhase) (b : Bool) : Fin (6 * 2) :=
+  encodePair (p.idx, if b then 1 else 0)
+
+theorem tci_sweepCtrlDec_enc (p : TciSweepPhase) (b : Bool) :
+    tci_sweepCtrlDec (tci_sweepCtrlEnc p b) = (p, b) := by
+  unfold tci_sweepCtrlDec tci_sweepCtrlEnc
+  rw [splitIdx_encodePair, TciSweepPhase.ofIdx_idx]
+  cases b <;> rfl
+
+theorem tci_sweepCtrlEnc_dec (c : Fin (6 * 2)) :
+    tci_sweepCtrlEnc (tci_sweepCtrlDec c).1 (tci_sweepCtrlDec c).2 = c := by
+  unfold tci_sweepCtrlDec tci_sweepCtrlEnc
+  have hb : ∀ i : Fin 2, (if decide (i.val = 1) = true then (1 : Fin 2) else 0) = i := by decide
+  simp only [TciSweepPhase.idx_ofIdx, hb]
+  exact encodePair_splitIdx c
+
+/-- Permutation of the classical configuration `Fin (6 * 2) × Fin (N0 + M)`. -/
+def tci_sweepG {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (cb : Fin (6 * 2) × Fin (N0 + M)) : Fin (6 * 2) × Fin (N0 + M) :=
+  let z := tci_sweepStep hPack O (((tci_sweepCtrlDec cb.1).1, cb.2), (tci_sweepCtrlDec cb.1).2)
+  (tci_sweepCtrlEnc z.1.1 z.2, z.1.2)
+
+def tci_sweepGinv {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (cb : Fin (6 * 2) × Fin (N0 + M)) : Fin (6 * 2) × Fin (N0 + M) :=
+  let z := tci_sweepStepInv hPack O (((tci_sweepCtrlDec cb.1).1, cb.2), (tci_sweepCtrlDec cb.1).2)
+  (tci_sweepCtrlEnc z.1.1 z.2, z.1.2)
+
+theorem tci_sweepG_inv {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (cb : Fin (6 * 2) × Fin (N0 + M)) : tci_sweepG hPack O (tci_sweepGinv hPack O cb) = cb := by
+  unfold tci_sweepG tci_sweepGinv
+  have heta : ∀ z : (TciSweepPhase × Fin (N0 + M)) × Bool, ((z.1.1, z.1.2), z.2) = z := fun _ => rfl
+  have heta2 : ∀ z : Fin (6 * 2) × Fin (N0 + M), (z.1, z.2) = z := fun _ => rfl
+  simp only [tci_sweepCtrlDec_enc, heta, tci_sweepStep_inv, tci_sweepCtrlEnc_dec, heta2]
+
+theorem tci_sweepGinv_G {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (cb : Fin (6 * 2) × Fin (N0 + M)) : tci_sweepGinv hPack O (tci_sweepG hPack O cb) = cb := by
+  unfold tci_sweepG tci_sweepGinv
+  have heta : ∀ z : (TciSweepPhase × Fin (N0 + M)) × Bool, ((z.1.1, z.1.2), z.2) = z := fun _ => rfl
+  have heta2 : ∀ z : Fin (6 * 2) × Fin (N0 + M), (z.1, z.2) = z := fun _ => rfl
+  simp only [tci_sweepCtrlDec_enc, heta, tci_sweepStepInv_step, tci_sweepCtrlEnc_dec, heta2]
+
+/-- Configuration-controlled permutation unitary on `(H_W ⊗ H_C) ⊗ H_B`:
+    `|w, c, b⟩ ↦ (V_{c,b} |w⟩) ⊗ |g (c, b)⟩` for a bijection `g` of `Fin C × Fin B`. -/
+def tci_permCtrl2 {R : Type} [CommRingOps R] {W C B : Nat} (g : Fin C × Fin B → Fin C × Fin B)
+    (V : Fin C → Fin B → Mat W W (ComplexPair R)) : Mat ((W * C) * B) ((W * C) * B) (ComplexPair R) :=
+  fun r c =>
+    if ((splitIdx (splitIdx r).1).2, (splitIdx r).2) = g ((splitIdx (splitIdx c).1).2, (splitIdx c).2)
+    then V (splitIdx (splitIdx c).1).2 (splitIdx c).2 (splitIdx (splitIdx r).1).1 (splitIdx (splitIdx c).1).1
+    else 0
+
+theorem tci_permCtrl2_encodePair {R : Type} [CommRingOps R] {W C B : Nat}
+    (g : Fin C × Fin B → Fin C × Fin B) (V : Fin C → Fin B → Mat W W (ComplexPair R))
+    (w1 w2 : Fin W) (c1 c2 : Fin C) (b1 b2 : Fin B) :
+    tci_permCtrl2 g V (encodePair (encodePair (w1, c1), b1)) (encodePair (encodePair (w2, c2), b2)) =
+      if (c1, b1) = g (c2, b2) then V c2 b2 w1 w2 else 0 := by
+  simp only [tci_permCtrl2, splitIdx_encodePair]
+
+private theorem tci_finSum_triple {R : Type} [CommRingOps R] {W C B : Nat}
+    (f : Fin ((W * C) * B) → R) :
+    finSum f = finSum (fun w : Fin W => finSum (fun c : Fin C => finSum (fun b : Fin B =>
+      f (encodePair (encodePair (w, c), b))))) := by
+  rw [finSum_prod_encodePair, finSum_prod_encodePair]
+
+theorem tci_permCtrl2_cMatVec {R : Type} [CommRingOps R] {W C B : Nat}
+    (g : Fin C × Fin B → Fin C × Fin B) (V : Fin C → Fin B → Mat W W (ComplexPair R))
+    (ψ : Fin W → ComplexPair R) (c : Fin C) (b : Fin B) :
+    cMatVec (tci_permCtrl2 g V) (vecKron (vecKron ψ (stdKet c)) (stdKet b)) =
+      vecKron (vecKron (cMatVec (V c b) ψ) (stdKet (g (c, b)).1)) (stdKet (g (c, b)).2) := by
+  apply vec_prod_ext; intro s1 b1
+  obtain ⟨⟨w1, c1⟩, rfl⟩ : ∃ p, s1 = encodePair p := ⟨splitIdx s1, (encodePair_splitIdx s1).symm⟩
+  · unfold cMatVec
+    rw [tci_finSum_triple]
+    simp only [tci_permCtrl2_encodePair, vecKron_encodePair]
+    rw [finSum_congr (fun w2 => finSum_eq_single c (fun c2 hc2 => finSum_eq_zero (fun b2 => by
+      unfold stdKet; rw [tci_ite_neg hc2, mul_zero, zero_mul, mul_zero])))]
+    rw [finSum_congr (fun w2 => finSum_eq_single b (fun b2 hb2 => by
+      unfold stdKet; rw [tci_ite_neg hb2, mul_zero, mul_zero]))]
+    unfold stdKet
+    by_cases hg : (c1, b1) = g (c, b)
+    · have h1 : c1 = (g (c, b)).1 := congrArg Prod.fst hg
+      have h2 : b1 = (g (c, b)).2 := congrArg Prod.snd hg
+      rw [tci_ite_pos h1, tci_ite_pos h2, mul_one, mul_one]
+      exact finSum_congr (fun w2 => by rw [tci_ite_pos hg, tci_ite_pos rfl, tci_ite_pos rfl,
+        mul_one, mul_one])
+    · rw [finSum_eq_zero (fun w2 => by rw [tci_ite_neg hg, zero_mul])]
+      by_cases h1 : c1 = (g (c, b)).1
+      · have h2 : b1 ≠ (g (c, b)).2 := fun h2 => hg (by rw [h1, h2])
+        rw [tci_ite_neg h2, mul_zero]
+      · rw [tci_ite_neg h1, mul_zero, zero_mul]
+
+theorem tci_permCtrl2_unitary {R : Type} [CommRingOps R] {W C B : Nat}
+    (g ginv : Fin C × Fin B → Fin C × Fin B)
+    (hgl : ∀ x, ginv (g x) = x) (hgr : ∀ x, g (ginv x) = x)
+    (V : Fin C → Fin B → Mat W W (ComplexPair R)) (hV : ∀ c b, IsUnitaryMat (V c b)) :
+    IsUnitaryMat (tci_permCtrl2 g V) := by
+  have hginj : ∀ x y, g x = g y → x = y := fun x y h => by rw [← hgl x, h, hgl]
+  have hId : ∀ (w1 w2 : Fin W) (c1 c2 : Fin C) (b1 b2 : Fin B),
+      (matId ((W * C) * B) : Mat ((W * C) * B) ((W * C) * B) (ComplexPair R))
+        (encodePair (encodePair (w1, c1), b1)) (encodePair (encodePair (w2, c2), b2)) =
+        if (c1, b1) = (c2, b2) then (matId W : Mat W W (ComplexPair R)) w1 w2 else 0 := by
+    intro w1 w2 c1 c2 b1 b2
+    unfold matId
+    by_cases hcb : (c1, b1) = (c2, b2)
+    · have hc : c1 = c2 := congrArg Prod.fst hcb
+      have hb : b1 = b2 := congrArg Prod.snd hcb
+      subst hc hb
+      rw [tci_ite_pos rfl]
+      by_cases hw : w1 = w2
+      · subst hw; rw [tci_ite_pos rfl, tci_ite_pos rfl]
+      · have hne : encodePair (encodePair (w1, c1), b1) ≠ encodePair (encodePair (w2, c1), b1) :=
+          fun h => hw (congrArg Prod.fst (encodePair_inj (congrArg Prod.fst (encodePair_inj h))))
+        rw [tci_ite_neg hne, tci_ite_neg hw]
+    · have hne : encodePair (encodePair (w1, c1), b1) ≠ encodePair (encodePair (w2, c2), b2) := by
+        intro h
+        have h1 := encodePair_inj h
+        have h2 := encodePair_inj (congrArg Prod.fst h1)
+        have hc : c1 = c2 := congrArg Prod.snd h2
+        have hb : b1 = b2 := congrArg Prod.snd h1
+        exact hcb (by rw [hc, hb])
+      rw [tci_ite_neg hne, tci_ite_neg hcb]
+  have hext : ∀ (X Y : Mat ((W * C) * B) ((W * C) * B) (ComplexPair R)),
+      (∀ w1 w2 c1 c2 b1 b2, X (encodePair (encodePair (w1, c1), b1))
+        (encodePair (encodePair (w2, c2), b2)) = Y (encodePair (encodePair (w1, c1), b1))
+        (encodePair (encodePair (w2, c2), b2))) → X = Y := by
+    intro X Y h
+    funext r c
+    obtain ⟨⟨s1, b1⟩, rfl⟩ : ∃ p, r = encodePair p := ⟨splitIdx r, (encodePair_splitIdx r).symm⟩
+    obtain ⟨⟨s2, b2⟩, rfl⟩ : ∃ p, c = encodePair p := ⟨splitIdx c, (encodePair_splitIdx c).symm⟩
+    obtain ⟨⟨w1, c1⟩, rfl⟩ : ∃ p, s1 = encodePair p := ⟨splitIdx s1, (encodePair_splitIdx s1).symm⟩
+    obtain ⟨⟨w2, c2⟩, rfl⟩ : ∃ p, s2 = encodePair p := ⟨splitIdx s2, (encodePair_splitIdx s2).symm⟩
+    exact h _ _ _ _ _ _
+  constructor
+  · apply hext; intro w1 w2 c1 c2 b1 b2
+    rw [hId]
+    unfold matMul cAdjoint
+    rw [tci_finSum_triple]
+    simp only [tci_permCtrl2_encodePair]
+    rw [finSum_congr (fun w => finSum_eq_single (g (c1, b1)).1 (fun c hc => finSum_eq_zero (fun b => by
+      have hne : (c, b) ≠ g (c1, b1) := fun h => hc (congrArg Prod.fst h)
+      rw [tci_ite_neg hne, tci_conj_zero, zero_mul])))]
+    rw [finSum_congr (fun w => finSum_eq_single (g (c1, b1)).2 (fun b hb => by
+      have hne : ((g (c1, b1)).1, b) ≠ g (c1, b1) := fun h => hb (congrArg Prod.snd h)
+      rw [tci_ite_neg hne, tci_conj_zero, zero_mul]))]
+    by_cases hcb : (c1, b1) = (c2, b2)
+    · have hc : c1 = c2 := congrArg Prod.fst hcb
+      have hb : b1 = b2 := congrArg Prod.snd hcb
+      subst hc hb
+      rw [tci_ite_pos rfl, ← (hV c1 b1).1]
+      unfold matMul cAdjoint
+      exact finSum_congr (fun w => by rw [tci_ite_pos rfl, tci_ite_pos rfl])
+    · have hg : ((g (c1, b1)).1, (g (c1, b1)).2) ≠ g (c2, b2) := fun h => hcb (hginj _ _ h)
+      rw [tci_ite_neg hcb]
+      exact finSum_eq_zero (fun w => by rw [tci_ite_neg hg, mul_zero])
+  · apply hext; intro w1 w2 c1 c2 b1 b2
+    rw [hId]
+    unfold matMul cAdjoint
+    rw [tci_finSum_triple]
+    simp only [tci_permCtrl2_encodePair]
+    rw [finSum_congr (fun w => finSum_eq_single (ginv (c1, b1)).1 (fun c hc => finSum_eq_zero (fun b => by
+      have hne : (c1, b1) ≠ g (c, b) := fun h => hc (by rw [h, hgl])
+      rw [tci_ite_neg hne, zero_mul])))]
+    rw [finSum_congr (fun w => finSum_eq_single (ginv (c1, b1)).2 (fun b hb => by
+      have hne : (c1, b1) ≠ g ((ginv (c1, b1)).1, b) := fun h => hb (by
+        have := congrArg ginv h; rw [hgl] at this; exact (congrArg Prod.snd this).symm)
+      rw [tci_ite_neg hne, zero_mul]))]
+    have hgg : g ((ginv (c1, b1)).1, (ginv (c1, b1)).2) = (c1, b1) := hgr (c1, b1)
+    by_cases hcb : (c1, b1) = (c2, b2)
+    · have hc : c1 = c2 := congrArg Prod.fst hcb
+      have hb : b1 = b2 := congrArg Prod.snd hcb
+      subst hc hb
+      rw [tci_ite_pos rfl, ← (hV (ginv (c1, b1)).1 (ginv (c1, b1)).2).2]
+      unfold matMul cAdjoint
+      exact finSum_congr (fun w => by rw [hgg, tci_ite_pos rfl, tci_ite_pos rfl])
+    · rw [tci_ite_neg hcb]
+      exact finSum_eq_zero (fun w => by
+        rw [hgg, tci_ite_neg (p := (c2, b2) = (c1, b1)) (fun h => hcb h.symm), tci_conj_zero,
+          mul_zero])
+
+/-- In-bulk sweep controller as an operational stepwise `BQSkinCL` machine with skin
+    `work ⊗ control`, `control = Fin (6 * 2)` (phase and half-step bit). The work unitary `Uw` is
+    applied in phase `start`; the classical part of each step is the permutation `tci_sweepG` of
+    `control × bulk`. A branch is halted in the phases `halt a`; acceptance is
+    `(phase = halt true) xor wAcc(work)`. -/
+def tci_sweepMachine {R : Type} [CommRingOps R] {N0 M W : Nat}
+    (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (Uw : Mat W W (ComplexPair R)) (hUw : IsUnitaryMat Uw) (wAcc : Fin W → Bool) :
+    TciStepwiseBQSkinCLMachine (W * (6 * 2)) (N0 + M) R where
+  stepU := tci_permCtrl2 (tci_sweepG hPack O)
+    (fun c _ => if (tci_sweepCtrlDec c).1 = .start then Uw else matId W)
+  stepU_unitary := tci_permCtrl2_unitary _ (tci_sweepGinv hPack O) (tci_sweepGinv_G hPack O)
+    (tci_sweepG_inv hPack O) _ (fun c _ => by
+      by_cases h : (tci_sweepCtrlDec c).1 = .start
+      · rw [tci_ite_pos h]; exact hUw
+      · rw [tci_ite_neg h]; exact isUnitaryMat_id W)
+  isHalted s := (tci_sweepCtrlDec (splitIdx s).2).1.isHalt
+  accepts s := xor (decide ((tci_sweepCtrlDec (splitIdx s).2).1 = .halt true)) (wAcc (splitIdx s).1)
+
+/-- Skin vector `w ⊗ |phase p, half-step 0⟩`. -/
+def tci_sweepSkinVec {R : Type} [CommRingOps R] {W : Nat} (w : Fin W → ComplexPair R)
+    (p : TciSweepPhase) : Fin (W * (6 * 2)) → ComplexPair R :=
+  vecKron w (stdKet (tci_sweepCtrlEnc p false))
+
+theorem tci_sweepMachine_stepU {R : Type} [CommRingOps R] {N0 M W : Nat}
+    (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (Uw : Mat W W (ComplexPair R)) (hUw : IsUnitaryMat Uw) (wAcc : Fin W → Bool)
+    (w : Fin W → ComplexPair R) (x y : TciSweepPhase × Fin (N0 + M))
+    (h : tci_sweepSucc hPack O x = some y) :
+    cMatVec (tci_sweepMachine hPack O Uw hUw wAcc).stepU
+        (vecKron (tci_sweepSkinVec w x.1) (stdKet x.2)) =
+      vecKron (tci_sweepSkinVec (cMatVec (if x.1 = .start then Uw else matId W) w) y.1)
+        (stdKet y.2) := by
+  show cMatVec (tci_permCtrl2 _ _) _ = _
+  unfold tci_sweepSkinVec
+  rw [tci_permCtrl2_cMatVec]
+  have hG : tci_sweepG hPack O (tci_sweepCtrlEnc x.1 false, x.2) = (tci_sweepCtrlEnc y.1 false, y.2) := by
+    unfold tci_sweepG
+    simp only [tci_sweepCtrlDec_enc]
+    rw [tci_sweepStep_of_succ hPack O x y h]
+  rw [hG, tci_sweepCtrlDec_enc]
+
+theorem tci_sweepMachine_running_support {R : Type} [CommRingOps R] {N0 M W : Nat}
+    (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (Uw : Mat W W (ComplexPair R)) (hUw : IsUnitaryMat Uw) (wAcc : Fin W → Bool)
+    (w : Fin W → ComplexPair R) (p : TciSweepPhase) (hp : p.isHalt = false) :
+    ∀ s, (tci_sweepMachine hPack O Uw hUw wAcc).isHalted s = true → tci_sweepSkinVec w p s = 0 := by
+  intro s hs
+  unfold tci_sweepSkinVec vecKron stdKet
+  have hne : (splitIdx s).2 ≠ tci_sweepCtrlEnc p false := fun h => by
+    have hs' : (tci_sweepCtrlDec (splitIdx s).2).1.isHalt = true := hs
+    rw [h, tci_sweepCtrlDec_enc] at hs'
+    rw [hp] at hs'; exact Bool.noConfusion hs'
+  rw [tci_ite_neg hne, mul_zero]
+
+theorem tci_sweepMachine_halted_support {R : Type} [CommRingOps R] {N0 M W : Nat}
+    (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (Uw : Mat W W (ComplexPair R)) (hUw : IsUnitaryMat Uw) (wAcc : Fin W → Bool)
+    (w : Fin W → ComplexPair R) (a : Bool) :
+    ∀ s, (tci_sweepMachine hPack O Uw hUw wAcc).isHalted s = false →
+      tci_sweepSkinVec w (.halt a) s = 0 := by
+  intro s hs
+  unfold tci_sweepSkinVec vecKron stdKet
+  have hne : (splitIdx s).2 ≠ tci_sweepCtrlEnc (.halt a) false := fun h => by
+    have hs' : (tci_sweepCtrlDec (splitIdx s).2).1.isHalt = false := hs
+    rw [h, tci_sweepCtrlDec_enc] at hs'
+    exact Bool.noConfusion hs'
+  rw [tci_ite_neg hne, mul_zero]
+
+/-- Chain execution: along a successor chain `f 0 → f 1 → ⋯ → f T` starting in phase `start`, the
+    operational machine follows the chain exactly; the work register carries `Uw w0` after the
+    first step. -/
+theorem tci_sweepMachine_chain {R : Type} [CommRingOps R] {N0 M W : Nat}
+    (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (Uw : Mat W W (ComplexPair R)) (hUw : IsUnitaryMat Uw) (wAcc : Fin W → Bool)
+    (w0 : Fin W → ComplexPair R) (f : Nat → TciSweepPhase × Fin (N0 + M)) (T : Nat)
+    (h0 : (f 0).1 = .start)
+    (hstep : ∀ t, t < T → tci_sweepSucc hPack O (f t) = some (f (t + 1))) :
+    ∀ t, t ≤ T →
+      (tci_sweepMachine hPack O Uw hUw wAcc).runCPTP t
+          (cProjKetCP (vecKron (tci_sweepSkinVec w0 (f 0).1) (stdKet (f 0).2))) =
+        cProjKetCP (vecKron (tci_sweepSkinVec (if t = 0 then w0 else cMatVec Uw w0) (f t).1)
+          (stdKet (f t).2)) := by
+  intro t
+  induction t with
+  | zero => intro _; rfl
+  | succ t ih =>
+      intro ht
+      show (tci_sweepMachine hPack O Uw hUw wAcc).stepCPTP
+        ((tci_sweepMachine hPack O Uw hUw wAcc).runCPTP t _) = _
+      rw [ih (by omega)]
+      have hs := hstep t (by omega)
+      have hnh : (f t).1.isHalt = false := by
+        cases hp : (f t).1 with
+        | halt a =>
+            rcases hf : f t with ⟨p, τ⟩
+            rw [hf] at hs hp; simp only at hp; subst hp
+            simp [tci_sweepSucc] at hs
+        | _ => rfl
+      apply TciStepwiseBQSkinCLMachine.stepCPTP_running
+      · exact tci_sweepMachine_running_support hPack O Uw hUw wAcc _ _ hnh
+      · rw [tci_sweepMachine_stepU hPack O Uw hUw wAcc _ (f t) (f (t + 1)) hs]
+        congr 2
+        rw [tci_ite_neg (Nat.succ_ne_zero t)]
+        by_cases ht0 : t = 0
+        · subst ht0; rw [tci_ite_pos h0, tci_ite_pos rfl]
+        · have hns : (f t).1 ≠ .start := by
+            have := tci_sweepSucc_ne_start hPack O (f (t - 1)) (f t)
+              (by have := hstep (t - 1) (by omega); rwa [show t - 1 + 1 = t by omega] at this)
+            exact this
+          rw [tci_ite_neg hns, tci_ite_neg ht0, tci_cMatVec_matId]
+
+/-- Halting time of the in-bulk sweep controller on bulk branch `τ`: `1` if `τ` is unmatched
+    (answered directly), and `2 r* + 3` if `τ` is matched (compress, forward sweep to the first
+    unmatched point `r*`, backward sweep, uncompress). -/
+def tci_sweepHaltTime {N0 M : Nat} (O : OracleSlice N0 M) (τ : Fin (N0 + M)) : Nat :=
+  match tci_compress O τ with
+  | none => 1
+  | some _ => 2 * tci_sweepFirst O + 3
+
+theorem tci_sweepHaltTime_le {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M)
+    (τ : Fin (N0 + M)) : tci_sweepHaltTime O τ ≤ 2 * M + 3 := by
+  have := tci_sweepFirst_le hMN O
+  unfold tci_sweepHaltTime
+  cases tci_compress O τ <;> simp only <;> omega
+
+/-- Packed index with counter `min n M`. -/
+def tci_sweepPackN {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (cs : Fin (2 * M))
+    (n : Nat) : Fin (N0 + M) :=
+  tci_sweepPack hPack cs ⟨min n M, by omega⟩
+
+theorem tci_unpackBulk_sweepPackN {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (cs : Fin (2 * M)) (n : Nat) (hn : n ≤ M) :
+    tci_unpackBulk (tci_sweepPackN hPack cs n) = some (encodePair (cs, ⟨n, by omega⟩)) := by
+  unfold tci_sweepPackN
+  rw [tci_unpackBulk_sweepPack]
+  have hm : min n M = n := Nat.min_eq_left hn
+  have hfin : (⟨min n M, by omega⟩ : Fin (M + 1)) = ⟨n, by omega⟩ := Fin.ext hm
+  rw [hfin]
+
+theorem tci_sweepPackN_eq {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (cs : Fin (2 * M)) (n : Nat) (hn : n < M + 1) :
+    tci_sweepPack hPack cs ⟨n, hn⟩ = tci_sweepPackN hPack cs n := by
+  unfold tci_sweepPackN
+  have hm : min n M = n := Nat.min_eq_left (by omega)
+  congr 1; exact Fin.ext hm.symm
+
+/-- Branch trajectory of the in-bulk sweep controller. -/
+def tci_sweepTraj {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (τ : Fin (N0 + M)) (t : Nat) : TciSweepPhase × Fin (N0 + M) :=
+  match tci_compress O τ with
+  | none => if t = 0 then (.start, τ) else (.halt O.a_bit, τ)
+  | some cs =>
+      if t = 0 then (.start, τ)
+      else if t ≤ tci_sweepFirst O + 1 then (.fwd, tci_sweepPackN hPack cs (t - 1))
+      else if t ≤ 2 * tci_sweepFirst O + 2 then
+        (.bwd O.a_bit, tci_sweepPackN hPack cs (2 * tci_sweepFirst O + 2 - t))
+      else (.halt O.a_bit, τ)
+
+theorem tci_sweepTraj_step {N0 M : Nat} (hMN : M < N0) (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (O : OracleSlice N0 M) (τ : Fin (N0 + M)) :
+    ∀ t, t < tci_sweepHaltTime O τ →
+      tci_sweepSucc hPack O (tci_sweepTraj hPack O τ t) = some (tci_sweepTraj hPack O τ (t + 1)) := by
+  intro t ht
+  have hle := tci_sweepFirst_le hMN O
+  have hhit := tci_sweepFirst_hit hMN O
+  unfold tci_sweepHaltTime at ht
+  unfold tci_sweepTraj
+  cases hc : tci_compress O τ with
+  | none =>
+      simp only [hc] at ht
+      have h0 : t = 0 := by omega
+      subst h0
+      simp [tci_sweepSucc, hc, tci_compress_none O τ hc]
+  | some cs =>
+      simp only [hc] at ht
+      simp only
+      generalize hr : tci_sweepFirst O = r at hle hhit ht
+      have hmiss : ∀ j, j < r → tci_sweepQuery O j = none := fun j hj =>
+        tci_sweepFirst_miss O j (by omega)
+      by_cases h0 : t = 0
+      · subst h0
+        rw [tci_ite_pos rfl, tci_ite_neg (Nat.succ_ne_zero 0), tci_ite_pos (by omega)]
+        simp only [tci_sweepSucc, hc]
+        rw [show 0 + 1 - 1 = 0 from rfl, ← tci_sweepPackN_eq hPack cs 0 (by omega)]
+        rfl
+      · rw [tci_ite_neg h0, tci_ite_neg (Nat.succ_ne_zero t)]
+        by_cases h1 : t ≤ r
+        · -- forward advance
+          rw [tci_ite_pos (show t ≤ r + 1 by omega), tci_ite_pos (show t + 1 ≤ r + 1 by omega)]
+          simp only [tci_sweepSucc, tci_unpackBulk_sweepPackN hPack cs (t - 1) (by omega),
+            splitIdx_encodePair, hmiss (t - 1) (by omega)]
+          rw [tci_dite_pos (show t - 1 < M by omega)]
+          rw [tci_sweepPackN_eq hPack cs (t - 1 + 1) (by omega), show t - 1 + 1 = t + 1 - 1 by omega]
+        · by_cases h2 : t = r + 1
+          · -- turn
+            subst h2
+            rw [tci_ite_pos (Nat.le_refl _), tci_ite_neg (show ¬ (r + 1 + 1 ≤ r + 1) by omega),
+              tci_ite_pos (show r + 1 + 1 ≤ 2 * r + 2 by omega)]
+            rw [show r + 1 - 1 = r by omega, show 2 * r + 2 - (r + 1 + 1) = r by omega]
+            simp only [tci_sweepSucc, tci_unpackBulk_sweepPackN hPack cs r hle,
+              splitIdx_encodePair, hhit]
+          · by_cases h3 : t ≤ 2 * r + 1
+            · -- backward step
+              rw [tci_ite_neg (show ¬ (t ≤ r + 1) by omega), tci_ite_pos (show t ≤ 2 * r + 2 by omega),
+                tci_ite_neg (show ¬ (t + 1 ≤ r + 1) by omega),
+                tci_ite_pos (show t + 1 ≤ 2 * r + 2 by omega)]
+              simp only [tci_sweepSucc,
+                tci_unpackBulk_sweepPackN hPack cs (2 * r + 2 - t) (by omega), splitIdx_encodePair]
+              rw [tci_ite_neg (show ¬ (2 * r + 2 - t = 0) by omega)]
+              simp only [hmiss (2 * r + 2 - t - 1) (by omega)]
+              rw [tci_sweepPackN_eq hPack cs (2 * r + 2 - t - 1) (by omega),
+                show 2 * r + 2 - t - 1 = 2 * r + 2 - (t + 1) by omega]
+            · -- uncompress and halt
+              have h4 : t = 2 * r + 2 := by omega
+              subst h4
+              rw [tci_ite_neg (show ¬ (2 * r + 2 ≤ r + 1) by omega), tci_ite_pos (Nat.le_refl _),
+                tci_ite_neg (show ¬ (2 * r + 2 + 1 ≤ r + 1) by omega),
+                tci_ite_neg (show ¬ (2 * r + 2 + 1 ≤ 2 * r + 2) by omega)]
+              rw [Nat.sub_self]
+              simp only [tci_sweepSucc, tci_unpackBulk_sweepPackN hPack cs 0 (Nat.zero_le _),
+                splitIdx_encodePair, ↓reduceIte, (tci_compress_iff O τ cs).1 hc]
+
+theorem tci_sweepTraj_zero {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (O : OracleSlice N0 M) (τ : Fin (N0 + M)) : tci_sweepTraj hPack O τ 0 = (.start, τ) := by
+  unfold tci_sweepTraj
+  cases tci_compress O τ <;> rfl
+
+theorem tci_sweepTraj_last {N0 M : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (O : OracleSlice N0 M) (τ : Fin (N0 + M)) :
+    tci_sweepTraj hPack O τ (tci_sweepHaltTime O τ) = (.halt O.a_bit, τ) := by
+  unfold tci_sweepTraj tci_sweepHaltTime
+  cases tci_compress O τ with
+  | none => rfl
+  | some cs =>
+      simp only
+      rw [tci_ite_neg (Nat.succ_ne_zero _), tci_ite_neg (by omega), tci_ite_neg (by omega)]
+
+/-- Every branch reaches the halted product state `Uw w0 ⊗ |halt a_bit⟩ ⊗ |τ⟩` at its own time
+    `tci_sweepHaltTime τ`, with the bulk configuration `τ` restored. -/
+theorem tci_sweepMachine_reach {R : Type} [CommRingOps R] {N0 M W : Nat} (hMN : M < N0)
+    (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (Uw : Mat W W (ComplexPair R)) (hUw : IsUnitaryMat Uw) (wAcc : Fin W → Bool)
+    (w0 : Fin W → ComplexPair R) (τ : Fin (N0 + M)) :
+    (tci_sweepMachine hPack O Uw hUw wAcc).runCPTP (tci_sweepHaltTime O τ)
+        (cProjKetCP (vecKron (tci_sweepSkinVec w0 .start) (stdKet τ))) =
+      cProjKetCP (vecKron (tci_sweepSkinVec (cMatVec Uw w0) (.halt O.a_bit)) (stdKet τ)) := by
+  have h := tci_sweepMachine_chain hPack O Uw hUw wAcc w0 (tci_sweepTraj hPack O τ)
+    (tci_sweepHaltTime O τ) (by rw [tci_sweepTraj_zero]) (tci_sweepTraj_step hMN hPack O τ)
+    (tci_sweepHaltTime O τ) (Nat.le_refl _)
+  rw [tci_sweepTraj_zero, tci_sweepTraj_last] at h
+  have hT : tci_sweepHaltTime O τ ≠ 0 := by
+    unfold tci_sweepHaltTime; cases tci_compress O τ <;> simp only <;> omega
+  rw [tci_ite_neg hT] at h
+  exact h
+
+/-- **Uniform-horizon correctness of the in-bulk sweep controller (`tci_sweepMachine_correct`)**.
+    The skin is `Fin W ⊗ Fin (6 * 2)`, independent of `M`. Every branch `τ` halts at
+    `tci_sweepHaltTime τ ≤ 2M + 3` in `Uw|a0⟩ ⊗ |halt a_bit⟩ ⊗ |τ⟩`; at the uniform horizon
+    `2M + 3` every bulk-diagonal mixture is restored with all mass halted, and the accepting mass is
+    the trace exactly when `a_bit xor wAns = true`. -/
+theorem tci_sweepMachine_correct {R : Type} [CommRingOps R] {N0 M W : Nat} (hMN : M < N0)
+    (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : OracleSlice N0 M)
+    (Uw : Mat W W (ComplexPair R)) (hUw : IsUnitaryMat Uw) (wAcc : Fin W → Bool)
+    (a0 : Fin W) (wAns : Bool) (hW : ∀ a, wAcc a = !wAns → cMatVec Uw (stdKet a0) a = 0) :
+    let Mach := tci_sweepMachine hPack O Uw hUw wAcc
+    let s0 : Fin (W * (6 * 2)) := encodePair (a0, tci_sweepCtrlEnc .start false)
+    let ψH := tci_sweepSkinVec (cMatVec Uw (stdKet a0)) (.halt O.a_bit)
+    (∀ τ : Fin (N0 + M), tci_sweepHaltTime O τ ≤ 2 * M + 3 ∧
+      Mach.runCPTP (tci_sweepHaltTime O τ)
+          (matKron (cProjKetCP (stdKet s0)) (cProjKetCP (stdKet τ : Fin (N0 + M) → ComplexPair R))) =
+        matKron (cProjKetCP ψH) (cProjKetCP (stdKet τ : Fin (N0 + M) → ComplexPair R))) ∧
+    ∀ p : Fin (N0 + M) → ComplexPair R,
+      let ρ0 := tci_bulkDiagState p (fun _ => cProjKetCP (stdKet s0 : Fin (W * (6 * 2)) → ComplexPair R))
+      let ρT := Mach.runCPTP (2 * M + 3) ρ0
+      ρT = tci_bulkDiagState p (fun _ => cProjKetCP ψH) ∧
+      tci_bulkPinch ρT = ρT ∧
+      partialTraceSys ρT = partialTraceSys ρ0 ∧
+      Mach.haltMass ρT = matTrace ρ0 ∧
+      Mach.acceptMass ρT = (if xor O.a_bit wAns then matTrace ρ0 else 0) := by
+  intro Mach s0 ψH
+  have hs0 : (stdKet s0 : Fin (W * (6 * 2)) → ComplexPair R) =
+      tci_sweepSkinVec (stdKet a0) .start := by
+    show stdKet (encodePair (a0, _)) = _
+    rw [tci_stdKet_encodePair]; rfl
+  have hReach : ∀ τ : Fin (N0 + M),
+      Mach.runCPTP (tci_sweepHaltTime O τ)
+          (matKron (cProjKetCP (stdKet s0)) (cProjKetCP (stdKet τ : Fin (N0 + M) → ComplexPair R))) =
+        matKron (cProjKetCP ψH) (cProjKetCP (stdKet τ : Fin (N0 + M) → ComplexPair R)) := by
+    intro τ
+    rw [matKron_cProjKetCP, matKron_cProjKetCP, hs0]
+    exact tci_sweepMachine_reach hMN hPack O Uw hUw wAcc (stdKet a0) τ
+  have hAns : ∀ (τ : Fin (N0 + M)) s, Mach.accepts s = !(xor O.a_bit wAns) → ψH s = 0 := by
+    intro τ s hs
+    show tci_sweepSkinVec _ _ s = 0
+    unfold tci_sweepSkinVec vecKron
+    by_cases hc : (splitIdx s).2 = tci_sweepCtrlEnc (.halt O.a_bit) false
+    · have hacc : Mach.accepts s = xor O.a_bit (wAcc (splitIdx s).1) := by
+        show xor (decide ((tci_sweepCtrlDec (splitIdx s).2).1 = .halt true)) (wAcc (splitIdx s).1) = _
+        rw [hc, tci_sweepCtrlDec_enc]
+        cases O.a_bit <;> rfl
+      rw [hacc] at hs
+      have hw : wAcc (splitIdx s).1 = !wAns := by
+        cases ha : O.a_bit <;> cases wAns <;> cases h : wAcc (splitIdx s).1 <;> simp_all
+      rw [hW _ hw, zero_mul]
+    · unfold stdKet; rw [tci_ite_neg hc, mul_zero]
+  refine ⟨fun τ => ⟨tci_sweepHaltTime_le hMN O τ, hReach τ⟩, fun p => ?_⟩
+  exact tci_stepwise_bqskincl_uniform_horizon_restores Mach s0 (fun _ => ψH) (tci_sweepHaltTime O)
+    (2 * M + 3) (xor O.a_bit wAns) (tci_sweepHaltTime_le hMN O) hReach
+    (fun _ => tci_sweepMachine_halted_support hPack O Uw hUw wAcc _ _) hAns p
+
+/-- Average halting time of the in-bulk sweep controller: at most `2M` bulk configurations are
+    matched, so `∑_τ T(τ) ≤ (N0 + M) + (2M + 2) · 2M`. -/
+theorem tci_sweepHaltTime_sum_le {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M) :
+    htFinSumNat (fun τ => tci_sweepHaltTime O τ) ≤ (N0 + M) + (2 * M + 2) * (2 * M) := by
+  let len : Fin (N0 + M) → Nat := fun τ => if (tci_compress O τ).isSome then 1 else 0
+  have hsome : ∀ τ (t : Fin (len τ)), (tci_compress O τ).isSome = true := by
+    intro τ t
+    have ht := t.isLt
+    by_cases h : (tci_compress O τ).isSome = true
+    · exact h
+    · have h0 : len τ = 0 := by show (if _ then 1 else 0) = 0; rw [tci_ite_neg h]
+      omega
+  let emit : (τ : Fin (N0 + M)) → Fin (len τ) → Fin (2 * M) :=
+    fun τ t => (tci_compress O τ).get (hsome τ t)
+  have hlen1 : ∀ τ, len τ ≤ 1 := by
+    intro τ; show (if _ then 1 else 0) ≤ 1
+    by_cases h : (tci_compress O τ).isSome = true
+    · rw [tci_ite_pos h]; exact Nat.le_refl 1
+    · rw [tci_ite_neg h]; omega
+  have hcnt : htFinSumNat len ≤ 2 * M := by
+    apply htDisjoint_segments_sum_le len emit
+    intro τ1 τ2 t1 t2 heq
+    have hc1 : tci_compress O τ1 = some (emit τ1 t1) := (Option.some_get (hsome τ1 t1)).symm
+    have hc2 : tci_compress O τ2 = some (emit τ2 t2) := (Option.some_get (hsome τ2 t2)).symm
+    have hu1 := (tci_compress_iff O τ1 _).1 hc1
+    have hu2 := (tci_compress_iff O τ2 _).1 hc2
+    rw [heq, hu2] at hu1
+    refine ⟨(Option.some.inj hu1).symm, ?_⟩
+    have := t1.isLt; have := t2.isLt; have := hlen1 τ1; have := hlen1 τ2
+    omega
+  have hle := tci_sweepFirst_le hMN O
+  have hpt : ∀ τ, tci_sweepHaltTime O τ ≤ 1 + (2 * M + 2) * len τ := by
+    intro τ
+    show _ ≤ 1 + (2 * M + 2) * (if (tci_compress O τ).isSome then 1 else 0)
+    unfold tci_sweepHaltTime
+    cases tci_compress O τ with
+    | none => simp only; omega
+    | some _ =>
+        simp only [Option.isSome_some, ↓reduceIte, Nat.mul_one]
+        omega
+  calc htFinSumNat (fun τ => tci_sweepHaltTime O τ)
+      ≤ htFinSumNat (fun τ => 1 + (2 * M + 2) * len τ) := htFinSumNat_le hpt
+    _ = (N0 + M) * 1 + (2 * M + 2) * htFinSumNat len := by
+        rw [htFinSumNat_add, htFinSumNat_const, htFinSumNat_mul_left]
+    _ ≤ (N0 + M) + (2 * M + 2) * (2 * M) := by
+        rw [Nat.mul_one]; exact Nat.add_le_add_left (Nat.mul_le_mul_left _ hcnt) _
 
 /-- Explicit operational stepwise `BQSkinCL` machine for the product oracle `(O_match, f_skin)`:
-    the clocked skin controller with work register `2^m` (the Deutsch–Jozsa skin qubits, acted on
-    once by `U_DJ(f_skin)` at clock `0`), clock `Fin (M + 4)`, and query schedule
-    `tci_prodSchedule`. The bulk catalyst `Fin (N0 + M)` is read but never written; each branch
-    halts at its own time `tci_productHaltTime ≤ M + 3`. -/
-def tci_productBQSkinCLMachine {N0 M m : Nat} (hMN : M < N0) (O : TciProductOracle N0 M m) :
-    TciStepwiseBQSkinCLMachine (2 ^ m * ((M + 4) * 3)) (N0 + M) DyadicQ :=
-  tci_clockedSkinMachine (tci_skinDJUnitary O.skinOracle) (tci_skinDJUnitary_unitary _)
-    (fun a => decide (a = zeroIdx m)) (tci_prodSchedule hMN O.matchOracle)
+    the in-bulk sweep controller with work register `2^m` (the Deutsch–Jozsa skin qubits, acted
+    on once by `U_DJ(f_skin)` in phase `start`). The skin has dimension `2^m · 12`, independent of
+    `M`; the sweep counter lives in the bulk catalyst `Fin (N0 + M)`. -/
+def tci_productBQSkinCLMachine {N0 M m : Nat} (hPack : (2 * M) * (M + 1) ≤ N0 + M)
+    (O : TciProductOracle N0 M m) : TciStepwiseBQSkinCLMachine (2 ^ m * (6 * 2)) (N0 + M) DyadicQ :=
+  tci_sweepMachine hPack O.matchOracle (tci_skinDJUnitary O.skinOracle) (tci_skinDJUnitary_unitary _)
+    (fun a => decide (a = zeroIdx m))
 
-/-- Initial skin basis index `|0^m⟩ ⊗ |clock 0, running⟩` of the product controller. -/
-def tci_productStart (m M : Nat) : Fin (2 ^ m * ((M + 4) * 3)) :=
-  encodePair (zeroIdx m, encodePair ((⟨0, by omega⟩ : Fin (M + 4)), (0 : Fin 3)))
+/-- Initial skin basis index `|0^m⟩ ⊗ |start, half-step 0⟩` of the product controller. -/
+def tci_productStart (m : Nat) : Fin (2 ^ m * (6 * 2)) :=
+  encodePair (zeroIdx m, tci_sweepCtrlEnc .start false)
 
-/-- Halted skin vector of branch `τ`: `U_DJ(f_skin)|0^m⟩ ⊗ |clock T(τ), status a_bit⟩`. -/
-def tci_productHaltSkin {N0 M m : Nat} (hMN : M < N0) (O : TciProductOracle N0 M m)
-    (τ : Fin (N0 + M)) : Fin (2 ^ m * ((M + 4) * 3)) → ComplexPair DyadicQ :=
-  tci_clkSkinVec (cMatVec (tci_skinDJUnitary O.skinOracle) (stdKet (zeroIdx m)))
-    ⟨tci_productFirstHit O.matchOracle τ + 1,
-      Nat.lt_of_le_of_lt (tci_productFirstHit_le hMN O.matchOracle τ) (Nat.lt_succ_self _)⟩
-    (tci_statusCode (some O.matchOracle.a_bit))
+/-- Halted skin vector `U_DJ(f_skin)|0^m⟩ ⊗ |halt a_bit⟩`, common to all bulk branches. -/
+def tci_productHaltSkin {N0 M m : Nat} (O : TciProductOracle N0 M m) :
+    Fin (2 ^ m * (6 * 2)) → ComplexPair DyadicQ :=
+  tci_sweepSkinVec (cMatVec (tci_skinDJUnitary O.skinOracle) (stdKet (zeroIdx m)))
+    (.halt O.matchOracle.a_bit)
 
 /-- **Operational correctness of the product-oracle `BQSkinCL` machine
     (`tci_productBQSkinCL_correct`)**: under the Deutsch–Jozsa promise, the step unitary is unitary;
-    every bulk branch `τ` halts at its own time `tci_productHaltTime τ ≤ M + 3` in the product state
-    `U_DJ|0^m⟩ ⊗ |clock, a_bit⟩ ⊗ |τ⟩`; and at the uniform horizon `M + 3` every bulk-diagonal
-    mixture `∑_τ p_τ |s0⟩⟨s0| ⊗ |τ⟩⟨τ|` is mapped to a bulk-diagonal state with the same bulk marginal,
-    all mass halted, and accepting mass equal to the trace exactly when `tci_jointBit O = true`. -/
-theorem tci_productBQSkinCL_correct {N0 M m : Nat} (hMN : M < N0) (O : TciProductOracle N0 M m)
-    (hP : tci_jointPromise O) :
-    let Mach := tci_productBQSkinCLMachine hMN O
-    let s0 := tci_productStart m M
+    every bulk branch `τ` halts at its own time `tci_sweepHaltTime τ ≤ 2M + 3` in the product state
+    `U_DJ|0^m⟩ ⊗ |halt a_bit⟩ ⊗ |τ⟩`; and at the uniform horizon `2M + 3` every bulk-diagonal
+    mixture is mapped to a bulk-diagonal state with the same bulk marginal, all mass halted, and
+    accepting mass equal to the trace exactly when `tci_jointBit O = true`. -/
+theorem tci_productBQSkinCL_correct {N0 M m : Nat} (hMN : M < N0)
+    (hPack : (2 * M) * (M + 1) ≤ N0 + M) (O : TciProductOracle N0 M m) (hP : tci_jointPromise O) :
+    let Mach := tci_productBQSkinCLMachine hPack O
+    let s0 := tci_productStart m
     IsUnitaryMat Mach.stepU ∧
-    (∀ τ : Fin (N0 + M), tci_productHaltTime O.matchOracle τ ≤ M + 3 ∧
-      Mach.runCPTP (tci_productHaltTime O.matchOracle τ)
+    (∀ τ : Fin (N0 + M), tci_sweepHaltTime O.matchOracle τ ≤ 2 * M + 3 ∧
+      Mach.runCPTP (tci_sweepHaltTime O.matchOracle τ)
           (matKron (cProjKetCP (stdKet s0)) (cProjKetCP (stdKet τ))) =
-        matKron (cProjKetCP (tci_productHaltSkin hMN O τ)) (cProjKetCP (stdKet τ))) ∧
+        matKron (cProjKetCP (tci_productHaltSkin O)) (cProjKetCP (stdKet τ))) ∧
     ∀ p : Fin (N0 + M) → ComplexPair DyadicQ,
       let ρ0 := tci_bulkDiagState p (fun _ => cProjKetCP (stdKet s0))
-      let ρT := Mach.runCPTP (M + 3) ρ0
-      ρT = tci_bulkDiagState p (fun τ => cProjKetCP (tci_productHaltSkin hMN O τ)) ∧
+      let ρT := Mach.runCPTP (2 * M + 3) ρ0
+      ρT = tci_bulkDiagState p (fun _ => cProjKetCP (tci_productHaltSkin O)) ∧
       tci_bulkPinch ρT = ρT ∧
       partialTraceSys ρT = partialTraceSys ρ0 ∧
       Mach.haltMass ρT = matTrace ρ0 ∧
       Mach.acceptMass ρT = (if tci_jointBit O then matTrace ρ0 else 0) := by
   intro Mach s0
-  have hW := tci_skinDJ_support O.skinOracle hP
-  have hNone := fun τ k hk => tci_prodSchedule_none hMN O.matchOracle τ k hk
-  have hHit := fun τ k hk => tci_prodSchedule_hit hMN O.matchOracle τ k hk
-  have hs0 : (stdKet s0 : Fin (2 ^ m * ((M + 4) * 3)) → ComplexPair DyadicQ) =
-      tci_clkSkinVec (stdKet (zeroIdx m)) ⟨0, by omega⟩ 0 := by
-    show stdKet (encodePair (zeroIdx m, _)) = _
-    rw [tci_stdKet_encodePair]; rfl
-  refine ⟨Mach.stepU_unitary, fun τ => ⟨tci_productFirstHit_le hMN _ τ, ?_⟩, fun p => ?_⟩
-  · rw [matKron_cProjKetCP, matKron_cProjKetCP, hs0]
-    exact (tci_clockedSkin_trajectory _ _ _ _ τ (stdKet (zeroIdx m))
-      (tci_productFirstHit O.matchOracle τ) O.matchOracle.a_bit
-      (Nat.lt_of_le_of_lt (tci_productFirstHit_le hMN _ τ) (Nat.lt_succ_self _))
-      (hNone τ) (hHit τ)).2
-  · exact tci_clockedSkin_uniform_horizon _ _ _ _ (zeroIdx m) (tci_djBit O.skinOracle) hW
-      O.matchOracle.a_bit (fun τ => tci_productFirstHit O.matchOracle τ) (M + 3) (by omega)
-      (fun τ => tci_productFirstHit_le hMN _ τ) hNone hHit p
+  have h := tci_sweepMachine_correct hMN hPack O.matchOracle (tci_skinDJUnitary O.skinOracle)
+    (tci_skinDJUnitary_unitary _) (fun a => decide (a = zeroIdx m)) (zeroIdx m)
+    (tci_djBit O.skinOracle) (tci_skinDJ_support O.skinOracle hP)
+  exact ⟨Mach.stepU_unitary, h.1, h.2⟩
+
+/-- Packing and averaging arithmetic for `N0 = 2^(4n) - 2^n`, `M = 2^n`, `n ≥ 1`:
+    `2M(M+1) ≤ N0 + M` and `(2M + 2) · 2M ≤ 2 (N0 + M)`. -/
+theorem tci_sweep_arith (n : Nat) (hn : 1 ≤ n) :
+    (2 * 2 ^ n) * (2 ^ n + 1) ≤ (2 ^ (4 * n) - 2 ^ n) + 2 ^ n ∧
+    (2 * 2 ^ n + 2) * (2 * 2 ^ n) ≤ 2 * ((2 ^ (4 * n) - 2 ^ n) + 2 ^ n) := by
+  have hK : 2 ≤ 2 ^ n := by
+    have := Nat.pow_le_pow_right (show 0 < 2 by omega) hn
+    simpa using this
+  generalize hKdef : 2 ^ n = K at hK
+  have h4 : 2 ^ (4 * n) = (K * K) * (K * K) := by
+    rw [show 4 * n = (n + n) + (n + n) by omega, Nat.pow_add, Nat.pow_add, hKdef]
+  rw [h4]
+  have hA : 4 ≤ K * K := Nat.mul_le_mul hK hK
+  generalize hAdef : K * K = A at hA
+  have hAA : 4 * A ≤ A * A := Nat.mul_le_mul_right A hA
+  have hKA : K ≤ A := by rw [← hAdef]; exact Nat.le_mul_of_pos_left K (by omega)
+  have hsub : A * A - K + K = A * A := Nat.sub_add_cancel (by omega)
+  rw [hsub]
+  have e1 : (2 * K) * (K + 1) = 2 * A + 2 * K := by
+    rw [← hAdef, Nat.mul_add, Nat.mul_one, Nat.mul_assoc]
+  have e2 : (2 * K + 2) * (2 * K) = 4 * A + 4 * K := by
+    rw [← hAdef, Nat.add_mul, show 2 * K * (2 * K) = 4 * (K * K) by
+      rw [Nat.mul_assoc, Nat.mul_left_comm K 2 K, ← Nat.mul_assoc]]
+    omega
+  rw [e1, e2]
+  constructor <;> omega
+
 
 /-- Depth-padding helper: any query tree of depth `≤ d` embeds into depth `≤ d + 1`. -/
 def tci_treePad {Q A Out : Type} : {d : Nat} → TciQueryTree Q A Out d → TciQueryTree Q A Out (d + 1)
@@ -2937,42 +3920,49 @@ theorem tci_restrictProdTree_eval {N0 M m : Nat} (O_m : OracleSlice N0 M)
       exact tci_restrictProdTree_eval O_m f (next (Sum.inr (f x)))
 
 /-- **Simultaneous dominance (`tci_bqskincl_strictly_dominates_both_cl_and_qcl`)**:
-    For every `n ≥ 1` and `m ≥ 2` (`N0 = 2^(4n) - 2^n`, `M = 2^n`, `D_skin = 2^m`):
+    For every `n ≥ 1` and `m ≥ 2` (`N0 = 2^(4n) - 2^n`, `M = 2^n`, skin dimension `2^m · 12`):
     1. **`BQSkinCL` upper bound**: the operational stepwise machine `tci_productBQSkinCLMachine`
        (one fixed step unitary, per-step halting-flag measurement and bulk `Z`-dephasing; the skin
-       Deutsch–Jozsa unitary is applied once, at clock `0`) halts on each bulk branch `τ` at its own
-       time `tci_productHaltTime τ ≤ M + 3`. At the uniform horizon `M + 3` it maps every
-       bulk-diagonal mixture to a bulk-diagonal state with the same bulk marginal, all mass halted,
-       and accepting mass equal to the trace exactly when `tci_jointBit O = true`.
-    2. **Classical `CL` failure**: no deterministic classical catalytic machine `M_cl` of
+       Deutsch–Jozsa unitary is applied once, in phase `start`; the sweep counter is stored in the
+       bulk catalyst) halts on each bulk branch `τ` at its own time `tci_sweepHaltTime τ ≤ 2M + 3`.
+       At the uniform horizon `2M + 3` it maps every bulk-diagonal mixture to a bulk-diagonal state
+       with the same bulk marginal, all mass halted, and accepting mass equal to the trace exactly
+       when `tci_jointBit O = true`.
+    2. **Average halting time**: `∑_τ T(τ) ≤ 3 (N0 + M)` over all `N0 + M` bulk configurations.
+    3. **Classical `CL` failure**: no deterministic classical catalytic machine `M_cl` of
        arbitrary bulk catalyst size `D_bulk > 0` making `T ≤ 2^(m-1)` queries (average or
        worst-case) decides `tci_jointBit` on `tci_jointPromise`.
-    3. **Exact coherent `QCL` failure**: no exact coherent `OracleQCLMachine` of arbitrary
+    4. **Exact coherent `QCL` failure**: no exact coherent `OracleQCLMachine` of arbitrary
        catalyst dimension `D_c > 0`, arbitrary halting times `T_bound(O)`, and
        `2 * (D_s * q_step) ≤ 2^n` decides `tci_jointBit`, already on the fixed balanced skin slice
-       `f_skin = tci_canonicalBalanced`, over any `[LinearOrderedCommRing R]`. -/
+       `f_skin = tci_canonicalBalanced`, over any `[LinearOrderedCommRing R]`.
+    5. **Same-dimension `QCL` failure**: in particular, whenever `2 · (2^m · 12) ≤ 2^n`, no such
+       machine with the skin dimension of part 1 (`D_s = 2^m · 12`, `q_step = 1`) and arbitrary
+       catalyst dimension `D_c > 0` decides `tci_jointBit`. -/
 theorem tci_bqskincl_strictly_dominates_both_cl_and_qcl (n m : Nat) (hn : 1 ≤ n) (hm : 2 ≤ m) :
     let N0 := 2 ^ (4 * n) - 2 ^ n
     let M := 2 ^ n
-    let hMN : M < N0 := oracleSlice_size_lt n hn
-    -- (1) operational `BQSkinCL` machine decides the joint task at uniform horizon `M + 3` with exact bulk restoration
+    let hPack : (2 * M) * (M + 1) ≤ N0 + M := (tci_sweep_arith n hn).1
+    -- (1) operational `BQSkinCL` machine with skin `2^m * 12` decides the joint task at uniform horizon `2M + 3`
     (∀ (O : TciProductOracle N0 M m), tci_jointPromise O →
-      let Mach := tci_productBQSkinCLMachine hMN O
-      let s0 := tci_productStart m M
+      let Mach := tci_productBQSkinCLMachine hPack O
+      let s0 := tci_productStart m
       IsUnitaryMat Mach.stepU ∧
-      (∀ τ : Fin (N0 + M), tci_productHaltTime O.matchOracle τ ≤ M + 3 ∧
-        Mach.runCPTP (tci_productHaltTime O.matchOracle τ)
+      (∀ τ : Fin (N0 + M), tci_sweepHaltTime O.matchOracle τ ≤ 2 * M + 3 ∧
+        Mach.runCPTP (tci_sweepHaltTime O.matchOracle τ)
             (matKron (cProjKetCP (stdKet s0)) (cProjKetCP (stdKet τ))) =
-          matKron (cProjKetCP (tci_productHaltSkin hMN O τ)) (cProjKetCP (stdKet τ))) ∧
+          matKron (cProjKetCP (tci_productHaltSkin O)) (cProjKetCP (stdKet τ))) ∧
       ∀ p : Fin (N0 + M) → ComplexPair DyadicQ,
         let ρ0 := tci_bulkDiagState p (fun _ => cProjKetCP (stdKet s0))
-        let ρT := Mach.runCPTP (M + 3) ρ0
-        ρT = tci_bulkDiagState p (fun τ => cProjKetCP (tci_productHaltSkin hMN O τ)) ∧
+        let ρT := Mach.runCPTP (2 * M + 3) ρ0
+        ρT = tci_bulkDiagState p (fun _ => cProjKetCP (tci_productHaltSkin O)) ∧
         tci_bulkPinch ρT = ρT ∧
         partialTraceSys ρT = partialTraceSys ρ0 ∧
         Mach.haltMass ρT = matTrace ρ0 ∧
         Mach.acceptMass ρT = (if tci_jointBit O then matTrace ρ0 else 0)) ∧
-    -- (2) Classical `CL` of arbitrary catalyst size `D_bulk > 0` fails whenever `T ≤ 2^(m-1)`
+    -- (2) average halting time over all bulk configurations is at most `3`
+    (∀ O_m : OracleSlice N0 M, htFinSumNat (fun τ => tci_sweepHaltTime O_m τ) ≤ 3 * (N0 + M)) ∧
+    -- (3) Classical `CL` of arbitrary catalyst size `D_bulk > 0` fails whenever `T ≤ 2^(m-1)`
     (∀ {S : Type} {D_bulk T : Nat}, 0 < D_bulk →
       T ≤ 2 ^ (m - 1) →
       ∀ (M_cl : TciClassicalCatQueryMachine (TciProductQuery N0 M m) (TciProductAnswer N0 M) S D_bulk)
@@ -2980,7 +3970,7 @@ theorem tci_bqskincl_strictly_dominates_both_cl_and_qcl (n m : Nat) (hn : 1 ≤ 
         htFinSumNat T_of ≤ T * D_bulk →
         ¬ (∀ (O : TciProductOracle N0 M m), tci_jointPromise O → ∀ τ : Fin D_bulk,
           M_cl.exec O.query (T_of τ) (M_cl.s0, τ) = some (tci_jointBit O, τ))) ∧
-    -- (3) Exact coherent `QCL` of arbitrary catalyst size `D_c > 0` fails whenever `2 * (D_s * q_step) ≤ 2^n`
+    -- (4) Exact coherent `QCL` of arbitrary catalyst size `D_c > 0` fails whenever `2 * (D_s * q_step) ≤ 2^n`
     (∀ {R : Type} [LinearOrderedCommRing R] {D_s D_c D_work q_step : Nat}
       (hDc : 0 < D_c) (Q : OracleQCLMachine N0 M D_s D_c D_work q_step R),
       cNormSq Q.s0 ≠ 0 →
@@ -2990,14 +3980,37 @@ theorem tci_bqskincl_strictly_dominates_both_cl_and_qcl (n m : Nat) (hn : 1 ≤ 
         ∃ T_bound : Nat,
           (Q.instantiate O_m).RestoresCatalystPure T_bound ∧
           (tci_jointBit O_j = true → (Q.instantiate O_m).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = cNormSq Q.s0) ∧
+          (tci_jointBit O_j = false → (Q.instantiate O_m).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = 0))) ∧
+    -- (5) the same holds for the skin dimension of part (1): `D_s = 2^m * 12`, `q_step = 1`
+    (∀ {R : Type} [LinearOrderedCommRing R] {D_c D_work : Nat}
+      (hDc : 0 < D_c) (Q : OracleQCLMachine N0 M (2 ^ m * (6 * 2)) D_c D_work 1 R),
+      cNormSq Q.s0 ≠ 0 →
+      2 * (2 ^ m * (6 * 2)) ≤ M →
+      ¬ (∀ O_m : OracleSlice N0 M,
+        let O_j : TciProductOracle N0 M m := ⟨O_m, tci_canonicalBalanced (by omega)⟩
+        ∃ T_bound : Nat,
+          (Q.instantiate O_m).RestoresCatalystPure T_bound ∧
+          (tci_jointBit O_j = true → (Q.instantiate O_m).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = cNormSq Q.s0) ∧
           (tci_jointBit O_j = false → (Q.instantiate O_m).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = 0))) := by
-  intro N0 M hMN
+  intro N0 M hPack
+  have hMN : M < N0 := oracleSlice_size_lt n hn
   have hm1 : 1 ≤ m := by omega
-  refine ⟨?_, ?_, ?_⟩
-  · -- (1) operational stepwise `BQSkinCL` machine at uniform horizon `M + 3`
+  have hbal := tci_canonicalBalanced_isBalanced hm1
+  have hjb : ∀ O_m : OracleSlice N0 M,
+      tci_jointBit (TciProductOracle.mk O_m (tci_canonicalBalanced hm1)) = O_m.a_bit := by
+    intro O_m
+    unfold tci_jointBit
+    rw [tci_djBit_of_balanced hbal, Bool.xor_false]
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · -- (1) operational stepwise `BQSkinCL` machine at uniform horizon `2M + 3`
     intro O hProm
-    exact tci_productBQSkinCL_correct hMN O hProm
-  · -- (2) Classical `CL` failure via restriction to fixed empty matching `O_empty` with `a_bit = false`
+    exact tci_productBQSkinCL_correct hMN hPack O hProm
+  · -- (2) average halting time
+    intro O_m
+    have h := tci_sweepHaltTime_sum_le hMN O_m
+    have ha : (2 * M + 2) * (2 * M) ≤ 2 * (N0 + M) := (tci_sweep_arith n hn).2
+    exact Nat.le_trans h (by omega)
+  · -- (3) Classical `CL` failure via restriction to fixed empty matching `O_empty` with `a_bit = false`
     intro S D_bulk T hD hTle M_cl T_of hAvg hDecide
     let O_empty : OracleSlice N0 M :=
       { a_bit := false
@@ -3061,18 +4074,21 @@ theorem tci_bqskincl_strictly_dominates_both_cl_and_qcl (n m : Nat) (hn : 1 ≤ 
     rw [htreeSkin f_bal (Or.inr hbal), htreeSkin (fun _ => false) (Or.inl (Or.inl (fun _ => rfl))),
         tci_djBit_of_balanced hbal, tci_djBit_of_const (Or.inl (fun _ => rfl))] at heq
     exact Bool.noConfusion heq
-  · -- (3) Exact coherent `QCL` failure on balanced skin slice where `tci_jointBit = O_m.a_bit`
+  · -- (4) Exact coherent `QCL` failure on balanced skin slice where `tci_jointBit = O_m.a_bit`
     intro R _ D_s D_c D_work q_step hDc Q hC hSmall hDecide
-    have hQCL := (cl_separates_from_qcl_on_oracleSlice n hn).2 hDc Q hC hSmall
-    apply hQCL
+    apply (cl_separates_from_qcl_on_oracleSlice n hn).2 hDc Q hC hSmall
     intro O_m
-    have hbal := tci_canonicalBalanced_isBalanced hm1
-    have hjb : tci_jointBit (TciProductOracle.mk O_m (tci_canonicalBalanced hm1)) = O_m.a_bit := by
-      unfold tci_jointBit
-      rw [tci_djBit_of_balanced hbal, Bool.xor_false]
     have hdec := hDecide O_m
     dsimp only at hdec
-    rw [hjb] at hdec
+    rw [hjb O_m] at hdec
+    exact hdec
+  · -- (5) specialization of (4) to `D_s = 2^m * 12`, `q_step = 1`
+    intro R _ D_c D_work hDc Q hC hSmall hDecide
+    apply (cl_separates_from_qcl_on_oracleSlice n hn).2 hDc Q hC (by rw [Nat.mul_one]; exact hSmall)
+    intro O_m
+    have hdec := hDecide O_m
+    dsimp only at hdec
+    rw [hjb O_m] at hdec
     exact hdec
 
 end GrandUnificationBQSkinCL

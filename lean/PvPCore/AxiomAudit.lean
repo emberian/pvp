@@ -1342,6 +1342,15 @@ import PvPCore.ScrambledExtremalAndKloosterman
 #print axioms PvPCore.tci_clockedSkin_uniform_horizon
 #print axioms PvPCore.tci_skinDJ_support
 #print axioms PvPCore.tci_productBQSkinCL_correct
+#print axioms PvPCore.tci_compress_iff
+#print axioms PvPCore.tci_sweepSucc_pred
+#print axioms PvPCore.tci_sweepPred_succ
+#print axioms PvPCore.tci_sweepIota_invol
+#print axioms PvPCore.tci_permCtrl2_unitary
+#print axioms PvPCore.tci_sweepMachine_reach
+#print axioms PvPCore.tci_sweepMachine_correct
+#print axioms PvPCore.tci_sweepHaltTime_sum_le
+#print axioms PvPCore.tci_sweep_arith
 #print axioms PvPCore.tci_coherent_vs_dephased_variable_time_dichotomy
 #print axioms PvPCore.tci_classical_catalytic_query_collapse
 #print axioms PvPCore.tci_classical_catalytic_query_collapse_uniform
