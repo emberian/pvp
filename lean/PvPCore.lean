@@ -31,4 +31,5 @@ import PvPCore.PermutedROBPForrelation
 import PvPCore.AdaptiveBQCLCollapse
 import PvPCore.Width3ExtremalForrelation
 import PvPCore.QuantumCatalyticOracleClosing
+import PvPCore.HeavyTailCircuitCompiler
 import PvPCore.AxiomAudit

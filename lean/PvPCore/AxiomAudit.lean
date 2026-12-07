@@ -38,6 +38,7 @@ import PvPCore.PermutedROBPForrelation
 import PvPCore.AdaptiveBQCLCollapse
 import PvPCore.Width3ExtremalForrelation
 import PvPCore.QuantumCatalyticOracleClosing
+import PvPCore.HeavyTailCircuitCompiler
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -1069,3 +1070,54 @@ import PvPCore.QuantumCatalyticOracleClosing
 #print axioms PvPCore.oracle_qcl_clean_dim_lower_bound_epr
 #print axioms PvPCore.oracleSlice_size_lt
 #print axioms PvPCore.cl_separates_from_qcl_on_oracleSlice
+
+-- Gate-Level {X, CNOT, Toffoli} Syntax.CircuitCode Compiler & Polynomial Size Bounds for HeavyTailQCL (RCLP <= EQ_U CL & CL/poly <= EQ_U CL/poly)
+#print axioms PvPCore.evalCircuitMat_perm_of_basisAction
+#print axioms PvPCore.evalCircuitMat_reverse_inv
+#print axioms PvPCore.applyCircuitTensor_eq_applyBijectionTensor
+#print axioms PvPCore.mcxClean_toffoliOnly
+#print axioms PvPCore.mcxClean_length_le
+#print axioms PvPCore.mcxClean_action_on_zero_scratch
+#print axioms PvPCore.compileLutXor_toffoliOnly
+#print axioms PvPCore.compileLutXor_length_le
+#print axioms PvPCore.compileLutXor_action
+#print axioms PvPCore.compileLocalBijection_toffoliOnly
+#print axioms PvPCore.compileLocalBijection_length_le
+#print axioms PvPCore.compileLocalBijection_action
+#print axioms PvPCore.obliviousReadBit_action
+#print axioms PvPCore.obliviousReadWindow_action
+#print axioms PvPCore.obliviousXorCatBit_action
+#print axioms PvPCore.compileObliviousInvolution_toffoliOnly
+#print axioms PvPCore.compileObliviousInvolution_gate_count_poly
+#print axioms PvPCore.compileObliviousInvolution_exact_action
+#print axioms PvPCore.compileLocalPortRotation_toffoliOnly
+#print axioms PvPCore.compileLocalPortRotation_length_le
+#print axioms PvPCore.compileLocalPortRotation_exact_action
+#print axioms PvPCore.compileLMTPhi_toffoliOnly
+#print axioms PvPCore.compileLMTPhi_gate_count_poly
+#print axioms PvPCore.compileLMTPhi_exact_action
+#print axioms PvPCore.compileControlledLMTPhi_toffoliOnly
+#print axioms PvPCore.compileControlledLMTPhi_length_le
+#print axioms PvPCore.compileControlledLMTPhi_exact_action
+#print axioms PvPCore.compileControlledInc_toffoliOnly
+#print axioms PvPCore.compileControlledInc_length_le
+#print axioms PvPCore.compileControlledInc_action
+#print axioms PvPCore.compileStallStep_toffoliOnly
+#print axioms PvPCore.compileStallStep_length_le
+#print axioms PvPCore.compileStallStep_exact_action
+#print axioms PvPCore.compileStallWalk_exact_action
+#print axioms PvPCore.compileStallWalk_reverse_exact_action
+#print axioms PvPCore.compileBennettProbe_toffoliOnly
+#print axioms PvPCore.compileBennettProbe_length_le
+#print axioms PvPCore.compileBennettProbe_exact_action
+#print axioms PvPCore.compiled_rclp_evalCircuitMat_exact
+#print axioms PvPCore.compiled_rclp_realizesCatalytic
+#print axioms PvPCore.compileXorShift_toffoliOnly
+#print axioms PvPCore.compileXorShift_length_le
+#print axioms PvPCore.compileShiftedProbeInc_exact_action
+#print axioms PvPCore.compileShiftCounterCircuit_toffoliOnly
+#print axioms PvPCore.compileShiftCounterCircuit_length_le
+#print axioms PvPCore.compiled_shiftCounter_realizesCatalytic
+#print axioms PvPCore.compiled_cl_poly_realizesCatalytic
+#print axioms PvPCore.compiled_hsg_derandomizes_cl_to_equ_cl
+#print axioms PvPCore.compiled_lmt00_cl_poly_realizesCatalytic
