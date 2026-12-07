@@ -42,6 +42,7 @@ import PvPCore.HeavyTailCircuitCompiler
 import PvPCore.HomologicalCatalyticWindow
 import PvPCore.ReflectiveInstantiationFixedPoint
 import PvPCore.BaryogenesisTsirelsonFirewall
+import PvPCore.ThermodynamicCatalyticInversion
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -1277,3 +1278,39 @@ import PvPCore.BaryogenesisTsirelsonFirewall
 #print axioms PvPCore.btf_quantum_ip2_requires_half_N_qubits
 #print axioms PvPCore.btf_ip2_walsh_orthogonality
 #print axioms PvPCore.btf_vandam_prbox_1bit_ip2_collapse
+
+-- BQSkinCL Dephasing-as-Liberation, 4-Pass Catalytic IP_2, Nayak-Salzman/CvDNT98 Entanglement-Assisted Bound, Irreversible 4-Pass CPTP Bound, & 3+1D Holographic Inversion
+#print axioms PvPCore.tci_complex_cauchy_schwarz
+#print axioms PvPCore.tci_walshMat_mul_self
+#print axioms PvPCore.tci_bulkPinch_idempotent
+#print axioms PvPCore.tci_bulkPinch_trace_eq
+#print axioms PvPCore.tci_bulkPinch_eq_kraus
+#print axioms PvPCore.tci_bulkPinch_isPSD
+#print axioms PvPCore.tci_bulkPinch_preserves_diagonal_states
+#print axioms PvPCore.tci_dephased_variable_time_restoration
+#print axioms PvPCore.tci_coherent_vs_dephased_variable_time_dichotomy
+#print axioms PvPCore.tci_classical_catalytic_query_collapse
+#print axioms PvPCore.tci_classical_catalytic_query_collapse_uniform
+#print axioms PvPCore.tci_canonicalBalanced_isBalanced
+#print axioms PvPCore.tci_skin_dj_1query_exact
+#print axioms PvPCore.tci_skin_bv_1query_exact
+#print axioms PvPCore.tci_exists_balanced_agreeing_on_list
+#print axioms PvPCore.tci_skin_hadamard_parity_separation
+#print axioms PvPCore.tci_bqskincl_strictly_dominates_both_cl_and_qcl
+#print axioms PvPCore.tci_four_pass_catalytic_ip2_exact
+#print axioms PvPCore.tci_psd_le_dim_mul_id_kron_partialTrace
+#print axioms PvPCore.tci_gram_le_dim_mul_id_kron_partialTrace
+#print axioms PvPCore.tci_partialTraceSys_applyKrausLeft_of_TP
+#print axioms PvPCore.tci_protocol_exists_dom_op
+#print axioms PvPCore.tci_multiround_quantum_comm_sum_prob_le_scaled
+#print axioms PvPCore.tci_multiround_quantum_comm_sum_prob_le
+#print axioms PvPCore.tci_cvdnt_ip2_phase_kickback
+#print axioms PvPCore.tci_cvdnt_four_pass_ip2_lower_bound
+#print axioms PvPCore.tci_four_pass_quantum_ip2_space_lower_bound
+#print axioms PvPCore.tci_fourPassCPTP_sign_factor
+#print axioms PvPCore.tci_fraction_free_gram_schmidt
+#print axioms PvPCore.tci_ortho_bilinear_rank_ip2_bound
+#print axioms PvPCore.tci_irreversible_4pass_cptp_lower_bound
+#print axioms PvPCore.tci_irreversible_4pass_cptp_exact_lower_bound
+#print axioms PvPCore.tci_surface_vs_volume_threshold
+#print axioms PvPCore.tci_3d_holographic_catalytic_inversion
