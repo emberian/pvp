@@ -48,24 +48,13 @@ open CommRingOps
 /-! ### Section 1: F_2 Matrix Transposes, Cube-Sum Bijections, and Non-Negative Sum Helpers -/
 
 /-- Matrix transpose over `F_2`. -/
-def sek_matTranspose {r c : Nat} (A : Fin r → Fin c → Bool) : Fin c → Fin r → Bool :=
-  fun j i => A i j
+abbrev sek_matTranspose := @transposeF2
 
 /-- Adjoint identity `<A x, y> = <x, A^T y>` over `F_2`. -/
 theorem sek_bitVecDot_matVecF2 {r c : Nat} (A : Fin r → Fin c → Bool)
     (x : Fin c → Bool) (y : Fin r → Bool) :
-    bitVecDot (matVecF2 A x) y = bitVecDot x (matVecF2 (sek_matTranspose A) y) := by
-  unfold bitVecDot matVecF2 sek_matTranspose
-  have hl : (fun i : Fin r => finXor (fun j : Fin c => A i j && x j) && y i) =
-      (fun i : Fin r => finXor (fun j : Fin c => A i j && x j && y i)) := by
-    funext i; exact and_finXor_left _ _
-  have hr : (fun j : Fin c => x j && finXor (fun i : Fin r => A i j && y i)) =
-      (fun j : Fin c => finXor (fun i : Fin r => A i j && x j && y i)) := by
-    funext j
-    rw [and_finXor_right]
-    apply finXor_congr; intro i
-    cases A i j <;> cases x j <;> cases y i <;> rfl
-  rw [hl, hr, finXor_comm]
+    bitVecDot (matVecF2 A x) y = bitVecDot x (matVecF2 (sek_matTranspose A) y) :=
+  matVecF2_transpose_dot A x y
 
 /-- Left and right inverses of an `n x n` matrix over `F_2` transpose to mutually inverse
     matrices `(A^T, A_inv^T)`. -/

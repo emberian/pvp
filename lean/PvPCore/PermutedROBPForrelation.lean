@@ -724,33 +724,6 @@ theorem cubeSum_le_cubeSum_int : {v : Nat} → {f g : (Fin v → Bool) → Int} 
       (cubeSum_le_cubeSum_int (fun x => h (bsnoc x false)))
       (cubeSum_le_cubeSum_int (fun x => h (bsnoc x true)))
 
-/-- Integer absolute value `|z| : Int` (`Int.ofNat z.natAbs`). -/
-def intAbs (z : Int) : Int := (z.natAbs : Int)
-
-theorem intAbs_nonneg (z : Int) : 0 ≤ intAbs z := Int.natCast_nonneg _
-theorem le_intAbs (z : Int) : z ≤ intAbs z := by unfold intAbs; omega
-theorem neg_le_intAbs (z : Int) : -z ≤ intAbs z := by unfold intAbs; omega
-theorem intAbs_le_iff {z b : Int} : intAbs z ≤ b ↔ -b ≤ z ∧ z ≤ b := by
-  unfold intAbs
-  cases z with
-  | ofNat m =>
-      have h : Int.natAbs (Int.ofNat m) = m := rfl
-      rw [h]
-      have h0 : (0 : Int) ≤ Int.ofNat m := Int.natCast_nonneg m
-      constructor
-      · intro hmb; exact ⟨by omega, hmb⟩
-      · intro ⟨_, hmb⟩; exact hmb
-  | negSucc m =>
-      have h : Int.natAbs (Int.negSucc m) = m + 1 := rfl
-      rw [h]
-      have hns : Int.negSucc m = -((m + 1 : Nat) : Int) := rfl
-      rw [hns]
-      constructor
-      · intro hmb; exact ⟨by omega, by omega⟩
-      · intro ⟨h1, _⟩; omega
-theorem intAbs_add_le (a b : Int) : intAbs (a + b) ≤ intAbs a + intAbs b := by unfold intAbs; omega
-theorem intAbs_mul (a b : Int) : intAbs (a * b) = intAbs a * intAbs b := by
-  unfold intAbs; rw [Int.natAbs_mul, Int.natCast_mul]
 theorem intAbs_bsign (b : Bool) : intAbs (bsign b) = 1 := by cases b <;> rfl
 theorem intAbs_cubeSum_le : {v : Nat} → (f : (Fin v → Bool) → Int) →
     intAbs (cubeSum f) ≤ cubeSum (fun x => intAbs (f x))
@@ -1107,9 +1080,10 @@ theorem width2_robp_fourier_l1_le {n : Nat} (P : ROBP n 2) :
           if α = vecZero then (2 ^ n : Int) else 0 := phaseSum_bitVecDot α
       rw [hsum]
       by_cases hα : α = vecZero
-      · subst hα; simp only [↓reduceIte, intAbs]
-        have hp : (0 : Int) ≤ (2 ^ n : Int) := Int.pow_nonneg (by decide); omega
-      · simp [hα, intAbs]
+      · subst hα
+        rw [ite_eq_left rfl]
+        exact intAbs_of_nonneg (Int.pow_nonneg (by decide))
+      · rw [ite_eq_right hα]; rfl
     simp only [hw, cubeSum_single]
     have hp : (0 : Int) ≤ (2 ^ n : Int) := Int.pow_nonneg (by decide)
     have h1 : (1 : Int) ≤ ((n + 1 : Nat) : Int) := by omega
@@ -1128,9 +1102,10 @@ theorem width2_robp_fourier_l1_le {n : Nat} (P : ROBP n 2) :
           if α = vecZero then (2 ^ n : Int) else 0 := phaseSum_bitVecDot α
       rw [hsum]
       by_cases hα : α = vecZero
-      · subst hα; simp only [↓reduceIte, intAbs]
-        have hp : (0 : Int) ≤ (2 ^ n : Int) := Int.pow_nonneg (by decide); omega
-      · simp [hα, intAbs]
+      · subst hα
+        rw [ite_eq_left rfl, intAbs_neg]
+        exact intAbs_of_nonneg (Int.pow_nonneg (by decide))
+      · rw [ite_eq_right hα]; rfl
     simp only [hw, cubeSum_single]
     have hp : (0 : Int) ≤ (2 ^ n : Int) := Int.pow_nonneg (by decide)
     have h1 : (1 : Int) ≤ ((n + 1 : Nat) : Int) := by omega
@@ -1147,7 +1122,7 @@ theorem width2_robp_fourier_l1_le {n : Nat} (P : ROBP n 2) :
       have h1 : (fun x => bsign (P.accept (P.run x)) * bsign (bitVecDot x α)) =
           (fun x => -(width2Sign (P.run x) * bsign (bitVecDot x α))) := by
         funext x; rw [hneg]; poly_ring_r
-      rw [h1, cubeSum_neg]; unfold intAbs; dsimp only; omega
+      rw [h1, cubeSum_neg, intAbs_neg]
     simp only [hw]
     exact width2_robp_state_fourier_l1_le P
 

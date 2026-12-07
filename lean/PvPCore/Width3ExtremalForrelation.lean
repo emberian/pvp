@@ -58,73 +58,21 @@ open CommRingOps
 
 /-! ### Section 0: Core Integer `L_1`, Cube Sums, Walsh-Fourier & ROBP Preliminaries -/
 
-/-- Constructive integer absolute value returning `Int`. -/
-def w3ef_abs (z : Int) : Int := if 0 ≤ z then z else -z
+/-- Constructive integer absolute value returning `Int` (alias for `PvPCore.intAbs`). -/
+abbrev w3ef_abs := intAbs
 
-theorem w3ef_abs_nonneg (z : Int) : 0 ≤ w3ef_abs z := by
-  unfold w3ef_abs; split <;> omega
-
-theorem w3ef_abs_of_nonneg {z : Int} (h : 0 ≤ z) : w3ef_abs z = z := by
-  unfold w3ef_abs; simp [h]
-
-theorem w3ef_abs_of_nonpos {z : Int} (h : z ≤ 0) : w3ef_abs z = -z := by
-  unfold w3ef_abs; split <;> omega
-
-theorem w3ef_abs_zero : w3ef_abs 0 = 0 := rfl
-
-theorem w3ef_abs_neg (z : Int) : w3ef_abs (-z) = w3ef_abs z := by
-  unfold w3ef_abs; split <;> split <;> omega
-
-theorem w3ef_le_abs (z : Int) : z ≤ w3ef_abs z := by
-  unfold w3ef_abs; split <;> omega
-
-theorem w3ef_neg_le_abs (z : Int) : -z ≤ w3ef_abs z := by
-  unfold w3ef_abs; split <;> omega
-
-theorem w3ef_abs_le_iff {z b : Int} : w3ef_abs z ≤ b ↔ (-b ≤ z ∧ z ≤ b) := by
-  unfold w3ef_abs
-  split
-  · constructor
-    · intro h; exact ⟨by omega, by omega⟩
-    · intro ⟨_, h2⟩; exact h2
-  · constructor
-    · intro h; exact ⟨by omega, by omega⟩
-    · intro ⟨h1, _⟩; omega
-
-theorem w3ef_abs_add_le (a b : Int) : w3ef_abs (a + b) ≤ w3ef_abs a + w3ef_abs b := by
-  unfold w3ef_abs; split <;> split <;> split <;> omega
-
-theorem w3ef_abs_sub_le (a b : Int) : w3ef_abs (a - b) ≤ w3ef_abs a + w3ef_abs b := by
-  unfold w3ef_abs; split <;> split <;> split <;> omega
-
-theorem w3ef_abs_mul (a b : Int) : w3ef_abs (a * b) = w3ef_abs a * w3ef_abs b := by
-  by_cases ha : 0 ≤ a
-  · by_cases hb : 0 ≤ b
-    · rw [w3ef_abs_of_nonneg ha, w3ef_abs_of_nonneg hb, w3ef_abs_of_nonneg (Int.mul_nonneg ha hb)]
-    · have hb' : b ≤ 0 := by omega
-      have hmul : a * b ≤ 0 := by
-        have h0 := Int.mul_nonneg ha (show 0 ≤ -b by omega)
-        rw [Int.mul_neg] at h0; omega
-      rw [w3ef_abs_of_nonneg ha, w3ef_abs_of_nonpos hb', w3ef_abs_of_nonpos hmul, Int.mul_neg]
-  · by_cases hb : 0 ≤ b
-    · have ha' : a ≤ 0 := by omega
-      have hmul : a * b ≤ 0 := by
-        have h0 := Int.mul_nonneg (show 0 ≤ -a by omega) hb
-        rw [Int.neg_mul] at h0; omega
-      rw [w3ef_abs_of_nonpos ha', w3ef_abs_of_nonneg hb, w3ef_abs_of_nonpos hmul, Int.neg_mul]
-    · have ha' : a ≤ 0 := by omega
-      have hb' : b ≤ 0 := by omega
-      have hmul : 0 ≤ a * b := by
-        have h0 := Int.mul_nonneg (show 0 ≤ -a by omega) (show 0 ≤ -b by omega)
-        rw [Int.neg_mul_neg] at h0; exact h0
-      rw [w3ef_abs_of_nonpos ha', w3ef_abs_of_nonpos hb',
-          w3ef_abs_of_nonneg hmul, Int.neg_mul_neg]
-
-theorem w3ef_abs_sq (z : Int) : w3ef_abs z * w3ef_abs z = z * z := by
-  unfold w3ef_abs
-  split
-  · rfl
-  · exact Int.neg_mul_neg z z
+theorem w3ef_abs_nonneg (z : Int) : 0 ≤ w3ef_abs z := intAbs_nonneg z
+theorem w3ef_abs_of_nonneg {z : Int} (h : 0 ≤ z) : w3ef_abs z = z := intAbs_of_nonneg h
+theorem w3ef_abs_of_nonpos {z : Int} (h : z ≤ 0) : w3ef_abs z = -z := intAbs_of_nonpos h
+theorem w3ef_abs_zero : w3ef_abs 0 = 0 := intAbs_zero
+theorem w3ef_abs_neg (z : Int) : w3ef_abs (-z) = w3ef_abs z := intAbs_neg z
+theorem w3ef_le_abs (z : Int) : z ≤ w3ef_abs z := le_intAbs z
+theorem w3ef_neg_le_abs (z : Int) : -z ≤ w3ef_abs z := neg_le_intAbs z
+theorem w3ef_abs_le_iff {z b : Int} : w3ef_abs z ≤ b ↔ (-b ≤ z ∧ z ≤ b) := intAbs_le_iff
+theorem w3ef_abs_add_le (a b : Int) : w3ef_abs (a + b) ≤ w3ef_abs a + w3ef_abs b := intAbs_add_le a b
+theorem w3ef_abs_sub_le (a b : Int) : w3ef_abs (a - b) ≤ w3ef_abs a + w3ef_abs b := intAbs_sub_le a b
+theorem w3ef_abs_mul (a b : Int) : w3ef_abs (a * b) = w3ef_abs a * w3ef_abs b := intAbs_mul a b
+theorem w3ef_abs_sq (z : Int) : w3ef_abs z * w3ef_abs z = z * z := intAbs_sq z
 
 theorem w3ef_abs_bsign (b : Bool) : w3ef_abs (bsign b) = 1 := by
   cases b <;> rfl
@@ -137,7 +85,7 @@ theorem w3ef_bsign_xor (a b : Bool) : bsign (xor a b) = bsign a * bsign b := by
 
 theorem w3ef_abs_add_plus_abs_sub (a b : Int) :
     w3ef_abs (a + b) + w3ef_abs (a - b) = 2 * max (w3ef_abs a) (w3ef_abs b) := by
-  unfold w3ef_abs
+  unfold w3ef_abs intAbs
   split <;> split <;> split <;> split <;> omega
 
 /-- Structural finite product over `Fin N`. -/
@@ -563,7 +511,7 @@ def w3ef_w2Slope (T : Bool → Fin 2 → Fin 2) (b : Bool) : Int :=
 
 theorem w3ef_w2Const_abs_le_one (T : Bool → Fin 2 → Fin 2) (b : Bool) :
     w3ef_abs (w3ef_w2Const T b) ≤ 1 := by
-  unfold w3ef_w2Const w3ef_stateSign w3ef_abs
+  unfold w3ef_w2Const w3ef_stateSign w3ef_abs intAbs
   rcases h0 : T b ⟨0, by decide⟩ with ⟨v0, hv0⟩
   rcases h1 : T b ⟨1, by decide⟩ with ⟨v1, hv1⟩
   have h0c : v0 = 0 ∨ v0 = 1 := by omega
@@ -572,7 +520,7 @@ theorem w3ef_w2Const_abs_le_one (T : Bool → Fin 2 → Fin 2) (b : Bool) :
 
 theorem w3ef_w2Slope_abs_le_one (T : Bool → Fin 2 → Fin 2) (b : Bool) :
     w3ef_abs (w3ef_w2Slope T b) ≤ 1 := by
-  unfold w3ef_w2Slope w3ef_stateSign w3ef_abs
+  unfold w3ef_w2Slope w3ef_stateSign w3ef_abs intAbs
   rcases h0 : T b ⟨0, by decide⟩ with ⟨v0, hv0⟩
   rcases h1 : T b ⟨1, by decide⟩ with ⟨v1, hv1⟩
   have h0c : v0 = 0 ∨ v0 = 1 := by omega
@@ -633,7 +581,7 @@ theorem w3ef_w2StateFactor_abs_le_one {N : Nat} (step : Fin N → Bool → Fin 2
 
 theorem w3ef_w2StateCoeff_abs_le_one {N : Nat} (s0 : Fin 2) (k : Fin (N + 1)) :
     w3ef_abs (w3ef_w2StateCoeff s0 k) ≤ 1 := by
-  unfold w3ef_w2StateCoeff w3ef_stateSign w3ef_abs
+  unfold w3ef_w2StateCoeff w3ef_stateSign w3ef_abs intAbs
   split
   · rcases s0 with ⟨v, hv⟩
     have : v = 0 ∨ v = 1 := by omega

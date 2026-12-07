@@ -1,7 +1,7 @@
 //! Mask-free `GF(2^m)` Reed-Solomon Yamakawa-Zhandry framework (`C`, `C^perp` Berlekamp-Welch
 //! decoder, public `P` verifier) and `u64`-packed Common-Isotropic-Subspace Quadratic Breaker.
 
-use crate::dvr_snf::SplitMix64;
+use crate::common::{SplitMix64, gf2m_mul, gf2m_pow, gf2m_prim_poly, gf2m_trace};
 
 /// Binary extension field `GF(2^m)` for `2 <= m <= 16`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -12,25 +12,11 @@ pub struct Gf2m {
 
 impl Gf2m {
     pub fn new(m: usize) -> Self {
-        let poly = match m {
-            2 => 0b111,                   // x^2 + x + 1
-            3 => 0b1011,                  // x^3 + x + 1
-            4 => 0b10011,                 // x^4 + x + 1
-            5 => 0b100101,                // x^5 + x^2 + 1
-            6 => 0b1000011,               // x^6 + x + 1
-            7 => 0b10000011,              // x^7 + x + 1
-            8 => 0b1_0001_1101,           // x^8 + x^4 + x^3 + x^2 + 1
-            9 => 0b10_0001_0001,          // x^9 + x^4 + 1
-            10 => 0b100_0000_1001,        // x^10 + x^3 + 1
-            11 => 0b1000_0000_0101,       // x^11 + x^2 + 1
-            12 => 0b1_0000_0101_0011,     // x^12 + x^6 + x^4 + x + 1
-            13 => 0b10_0000_0001_1011,    // x^13 + x^4 + x^3 + x + 1
-            14 => 0b100_0000_0010_1011,   // x^14 + x^5 + x^3 + x + 1
-            15 => 0b1000_0000_0000_0011,  // x^15 + x + 1
-            16 => 0b1_0001_0000_0000_1011, // x^16 + x^12 + x^3 + x + 1
-            _ => panic!("Gf2m supports 2 <= m <= 16, got m = {m}"),
-        };
-        Self { m, poly }
+        assert!((2..=16).contains(&m), "Gf2m supports 2 <= m <= 16, got m = {m}");
+        Self {
+            m,
+            poly: gf2m_prim_poly(m) as u32,
+        }
     }
 
     #[inline]
@@ -44,35 +30,13 @@ impl Gf2m {
     }
 
     #[inline]
-    pub fn mul(self, mut a: u32, mut b: u32) -> u32 {
-        let mut res = 0u32;
-        let top = 1u32 << self.m;
-        while b != 0 {
-            if (b & 1) != 0 {
-                res ^= a;
-            }
-            b >>= 1;
-            a <<= 1;
-            if (a & top) != 0 {
-                a ^= self.poly;
-            }
-        }
-        res
+    pub fn mul(self, a: u32, b: u32) -> u32 {
+        gf2m_mul(a as u64, b as u64, self.m, self.poly as u64) as u32
     }
 
     #[inline]
-    pub fn pow(self, mut base: u32, mut exp: u32) -> u32 {
-        let mut res = 1u32;
-        while exp > 0 {
-            if (exp & 1) != 0 {
-                res = self.mul(res, base);
-            }
-            exp >>= 1;
-            if exp > 0 {
-                base = self.mul(base, base);
-            }
-        }
-        res
+    pub fn pow(self, base: u32, exp: u32) -> u32 {
+        gf2m_pow(base as u64, exp as u64, self.m, self.poly as u64) as u32
     }
 
     /// Multiplicative inverse `a^{2^m - 2}` (returns `0` when `a == 0`).
@@ -88,13 +52,7 @@ impl Gf2m {
     /// Absolute field trace `Tr_{GF(2^m)/GF(2)}(a) in {0, 1}`.
     #[inline]
     pub fn trace(self, a: u32) -> u8 {
-        let mut acc = 0u32;
-        let mut cur = a;
-        for _ in 0..self.m {
-            acc ^= cur;
-            cur = self.mul(cur, cur);
-        }
-        (acc & 1) as u8
+        gf2m_trace(a as u64, self.m, self.poly as u64) as u8
     }
 }
 

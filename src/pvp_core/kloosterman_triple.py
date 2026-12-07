@@ -229,7 +229,7 @@ def count_flat_2planes_exhaustive(F_bits: np.ndarray) -> tuple[int, int]:
     return zeros, total
 
 
-def exact_forrelation(f_pm1: np.ndarray, g_pm1: np.ndarray) -> float:
+def exact_forrelation_pm1(f_pm1: np.ndarray, g_pm1: np.ndarray) -> float:
     N = f_pm1.shape[0]
     f_hat = fwht_inplace(f_pm1)
     return float(np.dot(f_hat, g_pm1) / (N**1.5))
@@ -257,8 +257,8 @@ def exact_gowers_u3(f_pm1: np.ndarray, max_samples: int | None = None, seed: int
 def analyze_kloosterman_schoof(n: int) -> KloostermanAnalysis:
     F_bits, f_pm1, g_yes = build_kloosterman_schoof_pair(n, shift_delta=0)
     _, _, g_no = build_kloosterman_schoof_pair(n, shift_delta=1)
-    phi_yes = exact_forrelation(f_pm1, g_yes)
-    phi_no = exact_forrelation(f_pm1, g_no)
+    phi_yes = exact_forrelation_pm1(f_pm1, g_yes)
+    phi_no = exact_forrelation_pm1(f_pm1, g_no)
     f_hat = fwht_inplace(f_pm1)
     distinct_mags = len(set(int(round(abs(v))) for v in f_hat))
     if n <= 8:
@@ -538,7 +538,7 @@ def random_permutation_no_instance(
     """
     for _ in range(max_tries):
         g_no = g_pm1[rng.permutation(g_pm1.shape[0])]
-        phi = exact_forrelation(f_pm1, g_no)
+        phi = exact_forrelation_pm1(f_pm1, g_no)
         if max_abs_phi is None or abs(phi) <= max_abs_phi:
             return g_no, phi
     raise RuntimeError("no NO instance found within max_tries")

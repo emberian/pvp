@@ -18,50 +18,10 @@ use std::collections::BTreeSet;
 // 0. Deterministic PRNG & GF(2) Bit-Sliced Linear Algebra (n <= 64)
 // ============================================================================
 
-#[derive(Clone, Debug)]
-pub struct SplitMix64 {
-    state: u64,
-}
-
-impl SplitMix64 {
-    pub fn new(seed: u64) -> Self {
-        Self { state: seed }
-    }
-
-    pub fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
-    }
-
-    pub fn next_usize(&mut self, bound: usize) -> usize {
-        debug_assert!(bound > 0);
-        (self.next_u64() as usize) % bound
-    }
-
-    pub fn next_mask(&mut self, bits: usize) -> u64 {
-        debug_assert!(bits <= 64);
-        if bits == 64 {
-            self.next_u64()
-        } else if bits == 0 {
-            0
-        } else {
-            self.next_u64() & ((1u64 << bits) - 1)
-        }
-    }
-
-    pub fn next_nonzero_mask(&mut self, bits: usize) -> u64 {
-        debug_assert!(bits > 0 && bits <= 64);
-        loop {
-            let v = self.next_mask(bits);
-            if v != 0 {
-                return v;
-            }
-        }
-    }
-}
+pub use crate::common::{
+    BitRow, Gf2Echelon, SplitMix64, fwht_i128 as fwht_in_place, gf2m_mul, gf2m_pow,
+    gf2m_prim_poly as primitive_poly, gf2m_trace,
+};
 
 #[inline]
 pub fn gf2_dot(a: u64, b: u64) -> u8 {
@@ -122,74 +82,29 @@ pub fn gf2_random_invertible(n: usize, rng: &mut SplitMix64) -> Vec<u64> {
     }
 }
 
-/// Streaming GF(2) echelon basis in `cols <= 64` dimensions.
-/// Stores at most `cols` pivot rows indexed by lowest set bit.
+/// Streaming GF(2) echelon basis in `cols <= 64` dimensions (thin `u64` adapter over `Gf2Echelon<1>`).
 #[derive(Clone, Debug)]
 pub struct Gf2Basis {
-    pub cols: usize,
-    pivots: Vec<u64>,
-    rank: usize,
+    inner: Gf2Echelon<1>,
 }
 
 impl Gf2Basis {
     pub fn new(cols: usize) -> Self {
         Self {
-            cols,
-            pivots: vec![0u64; cols],
-            rank: 0,
+            inner: Gf2Echelon::new(cols),
         }
     }
 
-    /// Inserts `v` into the row space; returns `true` iff `v` increased the rank.
-    pub fn insert(&mut self, mut v: u64) -> bool {
-        while v != 0 {
-            let c = v.trailing_zeros() as usize;
-            if c >= self.cols {
-                break;
-            }
-            let p = self.pivots[c];
-            if p == 0 {
-                self.pivots[c] = v;
-                self.rank += 1;
-                return true;
-            }
-            v ^= p;
-        }
-        false
+    pub fn insert(&mut self, v: u64) -> bool {
+        self.inner.insert(BitRow([v]))
     }
 
     pub fn rank(&self) -> usize {
-        self.rank
+        self.inner.rank()
     }
 
-    /// Converts pivot rows to reduced row echelon form and returns a basis of
-    /// `{ x in GF(2)^cols : <row, x> = 0 for all inserted rows }`.
     pub fn nullspace(&self) -> Vec<u64> {
-        let mut rref = self.pivots.clone();
-        for c in (0..self.cols).rev() {
-            if rref[c] == 0 {
-                continue;
-            }
-            let prow = rref[c];
-            for r in 0..c {
-                if rref[r] != 0 && ((rref[r] >> c) & 1) != 0 {
-                    rref[r] ^= prow;
-                }
-            }
-        }
-        let mut basis = Vec::with_capacity(self.cols - self.rank);
-        for free in 0..self.cols {
-            if rref[free] == 0 {
-                let mut vec = 1u64 << free;
-                for piv in 0..self.cols {
-                    if rref[piv] != 0 && ((rref[piv] >> free) & 1) != 0 {
-                        vec |= 1u64 << piv;
-                    }
-                }
-                basis.push(vec);
-            }
-        }
-        basis
+        self.inner.nullspace().into_iter().map(|r| r.0[0]).collect()
     }
 }
 
@@ -267,17 +182,19 @@ pub fn gf2_complement_basis(n: usize, subspace_basis: &[u64]) -> Vec<u64> {
 // 1. Width-2 Exact O(N^2 * w_g) CP-Rank Solver & Width-3 ROBP Constructions
 // ============================================================================
 
-/// Read-Once Branching Program (ROBP) on `N = step.len()` Boolean variables.
+/// Fixed-order Read-Once Branching Program (ROBP) on `N = step.len()` Boolean variables.
 /// Layer `i` transitions state `s in 0..width` on bit `b in {0, 1}` to `step[i][b][s]`.
 #[derive(Clone, Debug)]
-pub struct Robp {
+pub struct FixedOrderRobp {
     pub width: usize,
     pub init: usize,
     pub step: Vec<[Vec<usize>; 2]>,
     pub out: Vec<bool>,
 }
 
-impl Robp {
+pub type Robp = FixedOrderRobp;
+
+impl FixedOrderRobp {
     pub fn num_vars(&self) -> usize {
         self.step.len()
     }
@@ -346,26 +263,6 @@ impl Robp {
             tt.push(if self.eval(x as u64) { -1 } else { 1 });
         }
         tt
-    }
-}
-
-/// Exact in-place unnormalized Walsh-Hadamard transform:
-/// `out[y] = sum_x a[x] * (-1)^{<x, y>}`.
-pub fn fwht_in_place(a: &mut [i128]) {
-    let n = a.len();
-    debug_assert!(n.is_power_of_two());
-    let mut len = 1usize;
-    while len < n {
-        let step = len << 1;
-        for i in (0..n).step_by(step) {
-            for j in 0..len {
-                let u = a[i + j];
-                let v = a[i + j + len];
-                a[i + j] = u + v;
-                a[i + j + len] = u - v;
-            }
-        }
-        len = step;
     }
 }
 
@@ -1400,59 +1297,6 @@ pub fn linear_chain_dickson_arf_attack(
 // ============================================================================
 // 4. GF(2^m), Corank2-KernelRankHarvest (Theorem 2.4), & Dillon PS_ap Escape
 // ============================================================================
-
-/// Multiplication in `GF(2^m)` modulo primitive polynomial `mod_poly` (including bit `1 << m`).
-#[inline]
-pub fn gf2m_mul(mut a: u64, mut b: u64, m: usize, mod_poly: u64) -> u64 {
-    let top = 1u64 << m;
-    let mut res = 0u64;
-    while b != 0 {
-        if (b & 1) != 0 {
-            res ^= a;
-        }
-        a <<= 1;
-        if (a & top) != 0 {
-            a ^= mod_poly;
-        }
-        b >>= 1;
-    }
-    res
-}
-
-pub fn gf2m_pow(mut base: u64, mut exp: u64, m: usize, mod_poly: u64) -> u64 {
-    if exp == 0 {
-        return 1;
-    }
-    let mut res = 1u64;
-    while exp != 0 {
-        if (exp & 1) != 0 {
-            res = gf2m_mul(res, base, m, mod_poly);
-        }
-        base = gf2m_mul(base, base, m, mod_poly);
-        exp >>= 1;
-    }
-    res
-}
-
-pub fn gf2m_trace(x: u64, m: usize, mod_poly: u64) -> u8 {
-    let mut acc = 0u64;
-    let mut cur = x;
-    for _ in 0..m {
-        acc ^= cur;
-        cur = gf2m_mul(cur, cur, m, mod_poly);
-    }
-    (acc & 1) as u8
-}
-
-/// Primitive polynomial for supported odd/even extensions `m in {4, 5, 7}`.
-pub fn primitive_poly(m: usize) -> u64 {
-    match m {
-        4 => 0b1_0011,       // x^4 + x + 1
-        5 => 0b10_0101,      // x^5 + x^2 + 1
-        7 => 0b1000_0011,    // x^7 + x + 1
-        _ => panic!("unsupported GF(2^m) degree m={}", m),
-    }
-}
 
 /// Exact inverse exponent `3^{-1} mod (2^m - 1)` for odd `m`.
 pub fn gold_apn_inv_exp(m: usize) -> u64 {

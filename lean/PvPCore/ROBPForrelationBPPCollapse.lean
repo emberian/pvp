@@ -432,13 +432,12 @@ theorem robpk_permuted_walsh_eq_transfer_prod {n w : Nat}
   rw [hperm, robpk_walsh_eq_transfer_prod]
 
 /-- Helper: `intAbs` satisfies the triangle inequality. -/
-theorem robpk_intAbs_add_le (a b : Int) : intAbs (a + b) ≤ intAbs a + intAbs b := by
-  unfold intAbs; omega
+theorem robpk_intAbs_add_le (a b : Int) : intAbs (a + b) ≤ intAbs a + intAbs b :=
+  intAbs_add_le a b
 
 /-- Helper: `intAbs` is multiplicative. -/
-theorem robpk_intAbs_mul (a b : Int) : intAbs (a * b) = intAbs a * intAbs b := by
-  unfold intAbs
-  rw [Int.natAbs_mul, Int.natCast_mul]
+theorem robpk_intAbs_mul (a b : Int) : intAbs (a * b) = intAbs a * intAbs b :=
+  intAbs_mul a b
 
 private theorem robpk_finSum_intAbs_le :
     {m : Nat} → (f : Fin m → Int) → intAbs (finSum f) ≤ finSum (fun i => intAbs (f i))
@@ -541,7 +540,7 @@ theorem robpk_walshTransferProd_row_l1_le :
         apply robpk_finSum_le_of_pointwise; intro m
         rw [finSum_mul_left, Int.mul_comm 2]
         have hann : 0 ≤ intAbs (robpk_walshTransferProd P.dropLast (fun j => α j.castSucc) s m) :=
-          Int.natCast_nonneg _
+          intAbs_nonneg _
         exact Int.mul_le_mul_of_nonneg_left (hrow_layer m) hann
       have hih := robpk_walshTransferProd_row_l1_le P.dropLast (fun j => α j.castSucc) s
       have h2pow : ((2 ^ (n + 1) : Nat) : Int) = 2 * ((2 ^ n : Nat) : Int) := by
@@ -560,7 +559,7 @@ theorem robpk_walshTransferProd_entry_abs_le {n w : Nat}
           intAbs (robpk_walshTransferProd P α s k) := by
       intro k; by_cases hk : k = t
       · subst hk; rw [ite_eq_left rfl]; exact Int.le_refl _
-      · rw [ite_eq_right hk]; exact Int.natCast_nonneg _
+      · rw [ite_eq_right hk]; exact intAbs_nonneg _
     have hs := robpk_finSum_le_of_pointwise hpt
     rw [finSum_single] at hs
     exact hs

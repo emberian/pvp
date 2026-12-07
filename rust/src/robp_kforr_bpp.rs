@@ -213,41 +213,9 @@ impl I256 {
     }
 }
 
-/// Deterministic SplitMix64 pseudorandom number generator for reproducible Monte Carlo runs.
-#[derive(Clone, Debug)]
-pub struct SplitMix64 {
-    state: u64,
-}
+pub use crate::common::SplitMix64;
 
 impl SplitMix64 {
-    pub fn new(seed: u64) -> Self {
-        Self { state: seed }
-    }
-
-    #[inline]
-    pub fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    /// Fill a slice with independent uniform random booleans.
-    pub fn fill_bits(&mut self, out: &mut [bool]) {
-        let mut word = 0u64;
-        let mut rem = 0usize;
-        for b in out.iter_mut() {
-            if rem == 0 {
-                word = self.next_u64();
-                rem = 64;
-            }
-            *b = (word & 1) != 0;
-            word >>= 1;
-            rem -= 1;
-        }
-    }
-
     /// Exact uniform draw from `[0, bound)` for any strictly positive `bound : I256`
     /// via unbiased bit-mask rejection sampling.
     pub fn gen_below_i256(&mut self, bound: I256) -> I256 {

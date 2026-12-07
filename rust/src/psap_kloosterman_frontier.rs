@@ -91,125 +91,8 @@ pub fn gf2_mat_is_zero(x: &[u64]) -> bool {
 
 /// Fixed-width 192-bit row vector for streaming GF(2) elimination up to `cols <= 192`
 /// (sufficient for `n^2 + 1 = 145` at `n = 12`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Bits192(pub [u64; 3]);
-
-impl Bits192 {
-    #[inline]
-    pub fn zero() -> Self {
-        Self([0; 3])
-    }
-
-    #[inline]
-    pub fn is_zero(&self) -> bool {
-        (self.0[0] | self.0[1] | self.0[2]) == 0
-    }
-
-    #[inline]
-    pub fn toggle_bit(&mut self, idx: usize) {
-        self.0[idx >> 6] ^= 1u64 << (idx & 63);
-    }
-
-    #[inline]
-    pub fn set_bit(&mut self, idx: usize) {
-        self.0[idx >> 6] |= 1u64 << (idx & 63);
-    }
-
-    #[inline]
-    pub fn get_bit(&self, idx: usize) -> bool {
-        ((self.0[idx >> 6] >> (idx & 63)) & 1) != 0
-    }
-
-    #[inline]
-    pub fn xor_assign(&mut self, other: &Self) {
-        self.0[0] ^= other.0[0];
-        self.0[1] ^= other.0[1];
-        self.0[2] ^= other.0[2];
-    }
-
-    #[inline]
-    pub fn lowest_bit(&self) -> Option<usize> {
-        if self.0[0] != 0 {
-            Some(self.0[0].trailing_zeros() as usize)
-        } else if self.0[1] != 0 {
-            Some(64 + self.0[1].trailing_zeros() as usize)
-        } else if self.0[2] != 0 {
-            Some(128 + self.0[2].trailing_zeros() as usize)
-        } else {
-            None
-        }
-    }
-}
-
-/// Streaming GF(2) row-echelon basis up to `cols <= 192`.
-#[derive(Clone, Debug)]
-pub struct Gf2WideBasis {
-    pub cols: usize,
-    pivots: Vec<Bits192>,
-    has_pivot: Vec<bool>,
-    rank: usize,
-}
-
-impl Gf2WideBasis {
-    pub fn new(cols: usize) -> Self {
-        assert!(cols <= 192);
-        Self {
-            cols,
-            pivots: vec![Bits192::zero(); cols],
-            has_pivot: vec![false; cols],
-            rank: 0,
-        }
-    }
-
-    pub fn insert(&mut self, mut v: Bits192) -> bool {
-        while let Some(c) = v.lowest_bit() {
-            if c >= self.cols {
-                break;
-            }
-            if !self.has_pivot[c] {
-                self.pivots[c] = v;
-                self.has_pivot[c] = true;
-                self.rank += 1;
-                return true;
-            }
-            v.xor_assign(&self.pivots[c]);
-        }
-        false
-    }
-
-    pub fn rank(&self) -> usize {
-        self.rank
-    }
-
-    pub fn nullspace(&self) -> Vec<Bits192> {
-        let mut rref = self.pivots.clone();
-        for c in (0..self.cols).rev() {
-            if !self.has_pivot[c] {
-                continue;
-            }
-            let prow = rref[c];
-            for r in 0..c {
-                if self.has_pivot[r] && rref[r].get_bit(c) {
-                    rref[r].xor_assign(&prow);
-                }
-            }
-        }
-        let mut basis = Vec::with_capacity(self.cols - self.rank);
-        for free in 0..self.cols {
-            if !self.has_pivot[free] {
-                let mut vec = Bits192::zero();
-                vec.set_bit(free);
-                for piv in 0..self.cols {
-                    if self.has_pivot[piv] && rref[piv].get_bit(free) {
-                        vec.set_bit(piv);
-                    }
-                }
-                basis.push(vec);
-            }
-        }
-        basis
-    }
-}
+pub type Bits192 = crate::common::BitRow<3>;
+pub type Gf2WideBasis = crate::common::Gf2Echelon<3>;
 
 fn encode_mat_bits192(mat: &[u64], n: usize) -> Bits192 {
     let mut v = Bits192::zero();
@@ -570,35 +453,7 @@ pub fn has_top_monomial(top: &[u64], mask: usize) -> bool {
     top.binary_search(&(mask as u64)).is_ok()
 }
 
-/// Enumerates all `k`-element combinations of `0..n` as bitmasks, invoking `cb(idxs, mask)`.
-fn for_each_combination<F>(n: usize, k: usize, cb: &mut F)
-where
-    F: FnMut(&[usize], usize),
-{
-    fn rec<F: FnMut(&[usize], usize)>(
-        n: usize,
-        k: usize,
-        start: usize,
-        idxs: &mut Vec<usize>,
-        mask: usize,
-        cb: &mut F,
-    ) {
-        if idxs.len() == k {
-            cb(idxs, mask);
-            return;
-        }
-        let need = k - idxs.len();
-        for i in start..=(n - need) {
-            idxs.push(i);
-            rec(n, k, i + 1, idxs, mask | (1usize << i), cb);
-            idxs.pop();
-        }
-    }
-    let mut idxs = Vec::with_capacity(k);
-    if k <= n {
-        rec(n, k, 0, &mut idxs, 0, cb);
-    }
-}
+use crate::common::for_each_combination;
 
 /// Computes the naive centroid dimension
 /// `{ B in F_2^{n x n} : T(B u, v, w_3, ..., w_d) = T(u, B v, w_3, ..., w_d) }`
@@ -1109,28 +964,7 @@ where
 // 3. Frontier C: Kloosterman / Weil Non-Clifford Scrambling (c = 6, 8, 10, 12)
 // ============================================================================
 
-/// Fast in-place normalized Walsh-Hadamard transform `H^{\otimes c}` on `2^c` floats.
-pub fn fwht_f64_normalized(buf: &mut [f64]) {
-    let n = buf.len();
-    assert!(n.is_power_of_two());
-    let mut h = 1usize;
-    while h < n {
-        let step = h << 1;
-        for i in (0..n).step_by(step) {
-            for j in i..(i + h) {
-                let x = buf[j];
-                let y = buf[j + h];
-                buf[j] = x + y;
-                buf[j + h] = x - y;
-            }
-        }
-        h = step;
-    }
-    let inv_sqrt = 1.0 / (n as f64).sqrt();
-    for v in buf.iter_mut() {
-        *v *= inv_sqrt;
-    }
-}
+pub use crate::common::fwht_f64_normalized;
 
 /// Non-Clifford Kloosterman unitary specification on `c` qubits (`N = 2^c`).
 #[derive(Clone, Debug)]
@@ -1369,87 +1203,7 @@ impl KloostermanUnitary {
     }
 }
 
-fn vec_norm(v: &[f64]) -> f64 {
-    v.iter().map(|&x| x * x).sum::<f64>().sqrt()
-}
-
-/// Computes largest eigenvalue and eigenvector of a small symmetric tridiagonal matrix
-/// via Jacobi rotations (exact to machine precision for `k <= 64`).
-fn tridiag_max_eigenpair(alphas: &[f64], betas: &[f64]) -> (f64, Vec<f64>) {
-    let k = alphas.len();
-    if k == 1 {
-        return (alphas[0], vec![1.0]);
-    }
-    let mut a = vec![vec![0.0f64; k]; k];
-    let mut v = vec![vec![0.0f64; k]; k];
-    for i in 0..k {
-        a[i][i] = alphas[i];
-        v[i][i] = 1.0;
-        if i + 1 < k && i < betas.len() {
-            a[i][i + 1] = betas[i];
-            a[i + 1][i] = betas[i];
-        }
-    }
-    for _ in 0..60 {
-        let mut max_off = 0.0f64;
-        let mut p = 0usize;
-        let mut q = 1usize;
-        for i in 0..k {
-            for j in (i + 1)..k {
-                let val = a[i][j].abs();
-                if val > max_off {
-                    max_off = val;
-                    p = i;
-                    q = j;
-                }
-            }
-        }
-        if max_off < 1e-14 {
-            break;
-        }
-        let app = a[p][p];
-        let aqq = a[q][q];
-        let apq = a[p][q];
-        let tau = (aqq - app) / (2.0 * apq);
-        let t = if tau >= 0.0 {
-            1.0 / (tau + (1.0 + tau * tau).sqrt())
-        } else {
-            -1.0 / (-tau + (1.0 + tau * tau).sqrt())
-        };
-        let c = 1.0 / (1.0 + t * t).sqrt();
-        let s = t * c;
-        for i in 0..k {
-            if i != p && i != q {
-                let aip = a[i][p];
-                let aiq = a[i][q];
-                a[i][p] = c * aip - s * aiq;
-                a[p][i] = a[i][p];
-                a[i][q] = s * aip + c * aiq;
-                a[q][i] = a[i][q];
-            }
-        }
-        a[p][p] = app - t * apq;
-        a[q][q] = aqq + t * apq;
-        a[p][q] = 0.0;
-        a[q][p] = 0.0;
-        for i in 0..k {
-            let vip = v[i][p];
-            let viq = v[i][q];
-            v[i][p] = c * vip - s * viq;
-            v[i][q] = s * vip + c * viq;
-        }
-    }
-    let mut best_idx = 0usize;
-    let mut best_val = a[0][0];
-    for i in 1..k {
-        if a[i][i] > best_val {
-            best_val = a[i][i];
-            best_idx = i;
-        }
-    }
-    let eigvec = (0..k).map(|i| v[i][best_idx]).collect();
-    (best_val, eigvec)
-}
+use crate::common::{tridiag_max_eigenpair, vec_norm};
 
 /// Builds an affine subspace mask of dimension `k` in `GF(2)^c` (`base ^ span(basis)`).
 pub fn build_affine_subspace_mask(c: usize, base: u64, basis: &[u64]) -> Vec<bool> {

@@ -16,6 +16,7 @@
      `2^(s+c-m)`, so the `2^c` catalyst dimension cancels against `ρ₀ = |0^s⟩⟨0^s| ⊗ I / 2^c`.
 -/
 
+import PvPCore.F2
 import PvPCore.Dyadic
 
 namespace PvPCore
@@ -27,15 +28,6 @@ open CommRingOps
 /-- Integer-valued function on the Boolean cube `{0,1}^N`. -/
 abbrev BoolCubeFn (N : Nat) := (Fin N → Bool) → Int
 
-/-- Extend a point of `{0,1}^N` by a last coordinate `b`. -/
-def bsnoc {N : Nat} (x : Fin N → Bool) (b : Bool) : Fin (N + 1) → Bool :=
-  fun k => if h : k.val < N then x ⟨k.val, h⟩ else b
-
-/-- Sum over all `2^N` points of the cube, splitting on the last coordinate. -/
-def cubeSum {R : Type} [Zero R] [Add R] : {N : Nat} → ((Fin N → Bool) → R) → R
-  | 0, f => f (fun k => k.elim0)
-  | _ + 1, f => cubeSum (fun x => f (bsnoc x false)) + cubeSum (fun x => f (bsnoc x true))
-
 /-- `x ⊕ e_i`: flip coordinate `i`. -/
 def flipBit {N : Nat} (x : Fin N → Bool) (i : Fin N) : Fin N → Bool :=
   fun k => if k = i then !x k else x k
@@ -45,20 +37,6 @@ def singleMask {N : Nat} (i : Fin N) : Fin N → Bool := fun k => decide (k = i)
 
 /-- The indicator mask of `{i, j}`. -/
 def pairMask {N : Nat} (i j : Fin N) : Fin N → Bool := fun k => decide (k = i) || decide (k = j)
-
-theorem bsnoc_castSucc {N : Nat} (x : Fin N → Bool) (b : Bool) (j : Fin N) :
-    bsnoc x b j.castSucc = x j := by
-  simp [bsnoc, Fin.val_castSucc, j.isLt]
-
-theorem bsnoc_last {N : Nat} (x : Fin N → Bool) (b : Bool) : bsnoc x b (Fin.last N) = b := by
-  simp [bsnoc]
-
-theorem bsnoc_eta {N : Nat} (x : Fin (N + 1) → Bool) :
-    bsnoc (fun j : Fin N => x j.castSucc) (x (Fin.last N)) = x := by
-  funext k
-  refine Fin.lastCases ?_ (fun j => ?_) k
-  · exact bsnoc_last _ _
-  · exact bsnoc_castSucc _ _ j
 
 theorem flipBit_flipBit {N : Nat} (x : Fin N → Bool) (i : Fin N) :
     flipBit (flipBit x i) i = x := by
@@ -84,14 +62,6 @@ theorem flipBit_bsnoc_castSucc {N : Nat} (y : Fin N → Bool) (b : Bool) (j : Fi
 section CubeSum
 
 variable {R : Type} [CommRingOps R]
-
-theorem cubeSum_add {N : Nat} (f g : (Fin N → Bool) → R) :
-    cubeSum (fun x => f x + g x) = cubeSum f + cubeSum g := by
-  induction N with
-  | zero => rfl
-  | succ N ih =>
-      simp only [cubeSum]
-      rw [ih, ih, add_add_add_comm]
 
 theorem cubeSum_neg {N : Nat} (f : (Fin N → Bool) → R) :
     cubeSum (fun x => -f x) = -cubeSum f := by

@@ -38,6 +38,7 @@ import numpy as np
 import z3
 
 from .dyadic import Dyadic, DyadicMat
+from .kloosterman_triple import exact_forrelation_pm1
 
 
 # =============================================================================
@@ -355,11 +356,9 @@ def walsh_spectrum(tt: np.ndarray) -> np.ndarray:
 
 def exact_forrelation(f_tt: np.ndarray, g_tt: np.ndarray) -> float:
     """Exact Forrelation Phi_{f,g} = 2^{-3n/2} sum_{x,y} f(x) (-1)^{x.y} g(y)."""
-    N = len(f_tt)
     f = 1.0 - 2.0 * f_tt.astype(np.float64)
     g = 1.0 - 2.0 * g_tt.astype(np.float64)
-    W_f = fwht(f)  # sum_x f(x) (-1)^{x.y}
-    return float(np.dot(W_f, g) / (N * math.sqrt(N)))
+    return exact_forrelation_pm1(f, g)
 
 
 def dyadic_forrelation(f_tt: np.ndarray, g_tt: np.ndarray) -> Dyadic:

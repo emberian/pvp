@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from pvp_core.dyadic import Dyadic, DyadicMat
 from pvp_core.qlsp_chebyshev import (
-    Gate,
     HHLClockMatrix,
+    OrthogonalGate,
     RealPauliSum,
     ToffoliHCircuit,
     analyze_krylov_structure,
@@ -169,8 +169,8 @@ def test_dyadic_exact_hhl_hopping_and_moments() -> None:
 def test_hhl_exact_krylov_collapse_all_modes() -> None:
     n = 6
     fwd = build_ccz_scrambler_gates(n, num_targets=2, toffolis_per_target=2, seed=42)
-    c_echo = ToffoliHCircuit(n, fwd + [Gate("I", ())] + list(reversed(fwd)))
-    c_pert = ToffoliHCircuit(n, fwd + [Gate("H", (0,))] + list(reversed(fwd)))
+    c_echo = ToffoliHCircuit(n, fwd + [OrthogonalGate("I", ())] + list(reversed(fwd)))
+    c_pert = ToffoliHCircuit(n, fwd + [OrthogonalGate("H", (0,))] + list(reversed(fwd)))
     c_chaos = build_chaotic_toffoli_h_circuit(n, depth=c_echo.depth, seed=99)
     T = c_echo.depth
     L = T + 1

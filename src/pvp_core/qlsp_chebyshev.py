@@ -702,7 +702,7 @@ def build_bipartite_hypercube_qlsp(n_qubits: int, kappa: float) -> RealPauliSum:
 
 
 @dataclass(frozen=True)
-class Gate:
+class OrthogonalGate:
     """Real orthogonal gate over {H, TOFFOLI, CNOT, X, Z, I} on n qubits (0 = MSB)."""
 
     kind: Literal["H", "TOFFOLI", "CNOT", "X", "Z", "I"]
@@ -714,13 +714,13 @@ class ToffoliHCircuit:
     """Ordered sequence U = U_T ... U_1 of self-inverse real orthogonal gates."""
 
     n_qubits: int
-    gates: list[Gate]
+    gates: list[OrthogonalGate]
 
     @property
     def depth(self) -> int:
         return len(self.gates)
 
-    def apply_gate_dense(self, state: np.ndarray, gate: Gate) -> np.ndarray:
+    def apply_gate_dense(self, state: np.ndarray, gate: OrthogonalGate) -> np.ndarray:
         """Apply a single gate to a length-2^n real statevector in O(2^n) time."""
         n = self.n_qubits
         if gate.kind == "I":
@@ -768,7 +768,7 @@ class ToffoliHCircuit:
         self,
         data_idx: np.ndarray,
         vals: np.ndarray,
-        gate: Gate,
+        gate: OrthogonalGate,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Apply a single gate to a sparse computational-basis state (data_idx, vals)."""
         if data_idx.size == 0 or gate.kind == "I":
@@ -810,7 +810,7 @@ class ToffoliHCircuit:
             return np.where(active, data_idx ^ t_bit, data_idx), vals.copy()
         raise ValueError(f"Unknown gate kind {gate.kind}")
 
-    def gate_to_dyadic(self, gate: Gate) -> DyadicMat:
+    def gate_to_dyadic(self, gate: OrthogonalGate) -> DyadicMat:
         """Exact Z[1/sqrt(2)] DyadicMat representation of a single gate."""
         if gate.kind == "I":
             return DyadicMat.eye(1 << self.n_qubits)
@@ -851,22 +851,22 @@ class ToffoliHCircuit:
         raise ValueError(f"Unknown readout mode {readout}")
 
 
-def build_scrambler_gates(n_qubits: int, num_gates: int, seed: int = 0) -> list[Gate]:
+def build_scrambler_gates(n_qubits: int, num_gates: int, seed: int = 0) -> list[OrthogonalGate]:
     """Build a scrambling {H, Toffoli} gate sequence starting with H on every qubit."""
     if n_qubits < 3:
         raise ValueError("Toffoli+H scrambler requires n_qubits >= 3")
     rng = np.random.default_rng(seed)
-    gates: list[Gate] = []
+    gates: list[OrthogonalGate] = []
     for q in range(min(n_qubits, num_gates)):
-        gates.append(Gate("H", (q,)))
+        gates.append(OrthogonalGate("H", (q,)))
     step = 0
     while len(gates) < num_gates:
         if step % 3 != 2:
             tri = tuple(int(x) for x in rng.choice(n_qubits, size=3, replace=False))
-            gates.append(Gate("TOFFOLI", tri))
+            gates.append(OrthogonalGate("TOFFOLI", tri))
         else:
             q = int(rng.integers(0, n_qubits))
-            gates.append(Gate("H", (q,)))
+            gates.append(OrthogonalGate("H", (q,)))
         step += 1
     return gates
 
@@ -885,13 +885,13 @@ def build_loschmidt_echo_circuit(
     """Loschmidt echo circuit U = V^dagger G_mid V of odd depth T = 2 * half_depth + 1."""
     fwd = build_scrambler_gates(n_qubits, half_depth, seed=seed)
     if mid_gate == "I":
-        mg = Gate("I", ())
+        mg = OrthogonalGate("I", ())
     elif mid_gate == "X0":
-        mg = Gate("X", (0,))
+        mg = OrthogonalGate("X", (0,))
     elif mid_gate == "Z0":
-        mg = Gate("Z", (0,))
+        mg = OrthogonalGate("Z", (0,))
     elif mid_gate == "H0":
-        mg = Gate("H", (0,))
+        mg = OrthogonalGate("H", (0,))
     else:
         raise ValueError(f"Unknown mid_gate {mid_gate}")
     return ToffoliHCircuit(n_qubits, fwd + [mg] + list(reversed(fwd)))
@@ -1557,7 +1557,7 @@ def build_ccz_scrambler_gates(
     num_targets: int = 3,
     toffolis_per_target: int = 2,
     seed: int = 0,
-) -> list[Gate]:
+) -> list[OrthogonalGate]:
     """Pure {Toffoli, H} non-Clifford cubic-phase IQP scrambler.
 
     Applies H^{otimes n}, then multiple CCZ(c1, c2, t) = H(t) Toffoli(c1, c2, t) H(t)
@@ -1567,20 +1567,20 @@ def build_ccz_scrambler_gates(
     if n_qubits < 3:
         raise ValueError("CCZ scrambler requires n_qubits >= 3")
     rng = np.random.default_rng(seed)
-    gates: list[Gate] = [Gate("H", (q,)) for q in range(n_qubits)]
+    gates: list[OrthogonalGate] = [OrthogonalGate("H", (q,)) for q in range(n_qubits)]
     targets = [int(q) for q in rng.choice(n_qubits, size=min(num_targets, n_qubits), replace=False)]
     for t in targets:
-        gates.append(Gate("H", (t,)))
+        gates.append(OrthogonalGate("H", (t,)))
         others = [q for q in range(n_qubits) if q != t]
         for _ in range(toffolis_per_target):
             c1, c2 = [int(x) for x in rng.choice(others, size=2, replace=False)]
-            gates.append(Gate("TOFFOLI", (c1, c2, t)))
-        gates.append(Gate("H", (t,)))
+            gates.append(OrthogonalGate("TOFFOLI", (c1, c2, t)))
+        gates.append(OrthogonalGate("H", (t,)))
     # Mix with Hadamards on the chosen targets + one extra qubit to generate multi-valued Gauss sums
     mix_qubits = list(targets)
     for q in range(n_qubits):
         if q not in mix_qubits and len(mix_qubits) < min(n_qubits, num_targets + 2):
             mix_qubits.append(q)
     for q in mix_qubits:
-        gates.append(Gate("H", (q,)))
+        gates.append(OrthogonalGate("H", (q,)))
     return gates

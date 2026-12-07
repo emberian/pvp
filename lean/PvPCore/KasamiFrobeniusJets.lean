@@ -1439,7 +1439,7 @@ theorem kfj_matTranspose_mul {a b c : Nat}
     (X : Fin a → Fin b → Bool) (Y : Fin b → Fin c → Bool) :
     sek_matTranspose (matMulF2 X Y) = matMulF2 (sek_matTranspose Y) (sek_matTranspose X) := by
   funext i j
-  unfold sek_matTranspose matMulF2
+  unfold sek_matTranspose transposeF2 matMulF2
   apply finXor_congr; intro l
   exact Bool.and_comm (X j l) (Y l i)
 
@@ -1449,7 +1449,7 @@ theorem kfj_matTranspose_xor {a b : Nat} (X Y : Fin a → Fin b → Bool) :
 
 theorem kfj_matTranspose_id (n : Nat) :
     sek_matTranspose (matIdF2 n) = matIdF2 n := by
-  funext i j; unfold sek_matTranspose matIdF2
+  funext i j; unfold sek_matTranspose transposeF2 matIdF2
   by_cases h : j = i
   · subst h; simp
   · have h' : i ≠ j := fun e => h e.symm
@@ -1766,7 +1766,7 @@ theorem kfj_quadSlice_gl_congruence {n : Nat} (r : Nat)
       · simp only [h1, hlt, ↓reduceIte, ↓reduceDIte]
       · have heq : t.val = r := by omega
         simp only [h1, heq, ↓reduceIte]
-  unfold matMulF2 sek_matTranspose
+  unfold matMulF2 sek_matTranspose transposeF2
   apply finXor_congr; intro a
   rw [hcolA i a, hinner a]
   congr 1

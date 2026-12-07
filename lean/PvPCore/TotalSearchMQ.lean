@@ -1914,88 +1914,59 @@ theorem high_degree_andAll_isotropic_yet_non_affine {d : Nat} (hd : 3 ≤ d) :
 
 /-! ### Part 5: Yamakawa–Zhandry Dual-Code Interference & Degree-Invariant Fourier Error Weight -/
 
-private def bsnocMQ {k : Nat} (x : Fin k → Bool) (b : Bool) : Fin (k + 1) → Bool :=
-  fun i => if h : i.val < k then x ⟨i.val, h⟩ else b
-
-private theorem bsnocMQ_castSucc {k : Nat} (x : Fin k → Bool) (b : Bool) (j : Fin k) :
-    bsnocMQ x b j.castSucc = x j := by
-  simp [bsnocMQ, j.isLt]
-
-private theorem bsnocMQ_last {k : Nat} (x : Fin k → Bool) (b : Bool) :
-    bsnocMQ x b (Fin.last k) = b := by
-  simp [bsnocMQ]
-
-private theorem vecXor_bsnocMQ {k : Nat} (u w : Fin k → Bool) (a b : Bool) :
-    vecXor (bsnocMQ u a) (bsnocMQ w b) = bsnocMQ (vecXor u w) (xor a b) := by
-  funext i
-  refine Fin.lastCases ?_ (fun j => ?_) i
-  · simp [vecXor, bsnocMQ_last]
-  · simp [vecXor, bsnocMQ_castSucc]
-
 /-- Sum of an `Int`-valued function over the entire Boolean cube `{0, 1}^k`. -/
-def cubeSumBool : {k : Nat} → ((Fin k → Bool) → Int) → Int
-  | 0, f => f Fin.elim0
-  | _ + 1, f =>
-      cubeSumBool (fun x => f (bsnocMQ x false)) +
-        cubeSumBool (fun x => f (bsnocMQ x true))
+abbrev cubeSumBool : {k : Nat} → ((Fin k → Bool) → Int) → Int := @cubeSum Int _ _
 
 theorem cubeSumBool_congr {k : Nat} {f g : (Fin k → Bool) → Int} (h : ∀ x, f x = g x) :
-    cubeSumBool f = cubeSumBool g := by
-  have hfg : f = g := funext h
-  rw [hfg]
+    cubeSumBool f = cubeSumBool g :=
+  cubeSum_congr h
 
 theorem cubeSumBool_add {k : Nat} (f g : (Fin k → Bool) → Int) :
-    cubeSumBool (fun x => f x + g x) = cubeSumBool f + cubeSumBool g := by
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-      simp only [cubeSumBool]
-      rw [ih, ih]
-      omega
+    cubeSumBool (fun x => f x + g x) = cubeSumBool f + cubeSumBool g :=
+  cubeSum_add f g
 
 theorem cubeSumBool_neg {k : Nat} (f : (Fin k → Bool) → Int) :
     cubeSumBool (fun x => -f x) = -cubeSumBool f := by
+  unfold cubeSumBool
   induction k with
   | zero => rfl
   | succ k ih =>
-      simp only [cubeSumBool]
+      simp only [cubeSum]
       rw [ih, ih]
       omega
 
 theorem cubeSumBool_mul_const {k : Nat} (c : Int) (f : (Fin k → Bool) → Int) :
     cubeSumBool (fun x => c * f x) = c * cubeSumBool f := by
+  unfold cubeSumBool
   induction k with
   | zero => rfl
   | succ k ih =>
-      simp only [cubeSumBool]
+      simp only [cubeSum]
       rw [ih, ih, Int.mul_add]
 
 /-- Reindexing `cubeSumBool` by any fixed `F_2^k` translation `u ↦ u ⊕ u_0` leaves the sum invariant. -/
 theorem cubeSumBool_vecXor_right {k : Nat} (f : (Fin k → Bool) → Int) (u0 : Fin k → Bool) :
     cubeSumBool (fun u => f (vecXor u u0)) = cubeSumBool f := by
+  unfold cubeSumBool
   induction k with
   | zero =>
-      simp only [cubeSumBool]
+      simp only [cubeSum]
       congr 1
       funext i
       exact Fin.elim0 i
   | succ k ih =>
-      simp only [cubeSumBool]
+      simp only [cubeSum]
       let u0' : Fin k → Bool := fun j => u0 j.castSucc
-      have hu0 : u0 = bsnocMQ u0' (u0 (Fin.last k)) := by
-        funext i
-        refine Fin.lastCases ?_ (fun j => ?_) i
-        · simp [bsnocMQ_last]
-        · simp [bsnocMQ_castSucc, u0']
+      have hu0 : u0 = bsnoc u0' (u0 (Fin.last k)) := (bsnoc_eta u0).symm
       conv => lhs; rw [hu0]
-      simp only [vecXor_bsnocMQ]
+      simp only [vecXor_bsnoc]
       cases u0 (Fin.last k)
       · simp only [xor_false_r]
-        rw [ih (fun u => f (bsnocMQ u false)) u0', ih (fun u => f (bsnocMQ u true)) u0']
+        rw [ih (fun u => f (bsnoc u false)) u0', ih (fun u => f (bsnoc u true)) u0']
       · have hxf : xor false true = true := rfl
         have hxt : xor true true = false := rfl
         rw [hxf, hxt]
-        rw [ih (fun u => f (bsnocMQ u true)) u0', ih (fun u => f (bsnocMQ u false)) u0']
+        rw [ih (fun u => f (bsnoc u true)) u0', ih (fun u => f (bsnoc u false)) u0']
         exact Int.add_comm _ _
 
 /-- Additive Walsh character `χ_u(x) = (-1)^{⟨u, x⟩} ∈ {-1, +1} ⊂ Int`. -/
@@ -2017,10 +1988,10 @@ theorem chiBool_vecXor_left {k : Nat} (u1 u2 x : Fin k → Bool) :
   rw [dotBool_vecXor_left]
   cases dotBool u1 x <;> cases dotBool u2 x <;> rfl
 
-private theorem chiBool_bsnocMQ {k : Nat} (u x : Fin k → Bool) (a b : Bool) :
-    chiBool (bsnocMQ u a) (bsnocMQ x b) = chiBool u x * (if a && b then -1 else 1) := by
+private theorem chiBool_bsnoc {k : Nat} (u x : Fin k → Bool) (a b : Bool) :
+    chiBool (bsnoc u a) (bsnoc x b) = chiBool u x * (if a && b then -1 else 1) := by
   unfold chiBool dotBool bitVecDot
-  simp only [finXor, bsnocMQ_castSucc, bsnocMQ_last]
+  simp only [finXor, bsnoc_castSucc, bsnoc_last]
   cases finXor (fun j : Fin k => u j && x j) <;> cases a <;> cases b <;> rfl
 
 /-- Unnormalized character sum `∑_{u ∈ C^⊥} (-1)^{⟨u, x⟩}` over a subspace indicator `inDual`. -/
@@ -2183,23 +2154,29 @@ theorem walshTransformInt_parseval :
       cubeSumBool (fun e => walshTransformInt f e * walshTransformInt f e) =
         (2 ^ m : Int) * cubeSumBool (fun z => f z * f z)
   | 0, f => by
-      simp [cubeSumBool, walshTransformInt, chiBool, bitVecDot, finXor]
+      simp [cubeSumBool, cubeSum, walshTransformInt, chiBool, bitVecDot, finXor]
   | m + 1, f => by
-      let f0 : (Fin m → Bool) → Int := fun z => f (bsnocMQ z false)
-      let f1 : (Fin m → Bool) → Int := fun z => f (bsnocMQ z true)
+      let f0 : (Fin m → Bool) → Int := fun z => f (bsnoc z false)
+      let f1 : (Fin m → Bool) → Int := fun z => f (bsnoc z true)
       have hW0 : ∀ e : Fin m → Bool,
-          walshTransformInt f (bsnocMQ e false) = walshTransformInt f0 e + walshTransformInt f1 e := by
+          walshTransformInt f (bsnoc e false) = walshTransformInt f0 e + walshTransformInt f1 e := by
         intro e
+        change cubeSumBool (fun z => f (bsnoc z false) * chiBool (bsnoc e false) (bsnoc z false)) +
+            cubeSumBool (fun z => f (bsnoc z true) * chiBool (bsnoc e false) (bsnoc z true)) =
+          walshTransformInt f0 e + walshTransformInt f1 e
         unfold walshTransformInt
-        simp only [cubeSumBool, chiBool_bsnocMQ]
+        simp only [chiBool_bsnoc]
         congr 1
         · apply cubeSumBool_congr; intro z; simp [f0]
         · apply cubeSumBool_congr; intro z; simp [f1]
       have hW1 : ∀ e : Fin m → Bool,
-          walshTransformInt f (bsnocMQ e true) = walshTransformInt f0 e - walshTransformInt f1 e := by
+          walshTransformInt f (bsnoc e true) = walshTransformInt f0 e - walshTransformInt f1 e := by
         intro e
+        change cubeSumBool (fun z => f (bsnoc z false) * chiBool (bsnoc e true) (bsnoc z false)) +
+            cubeSumBool (fun z => f (bsnoc z true) * chiBool (bsnoc e true) (bsnoc z true)) =
+          walshTransformInt f0 e - walshTransformInt f1 e
         unfold walshTransformInt
-        simp only [cubeSumBool, chiBool_bsnocMQ]
+        simp only [chiBool_bsnoc]
         rw [Int.sub_eq_add_neg, ← cubeSumBool_neg]
         congr 1
         · apply cubeSumBool_congr; intro z; simp [f0]
@@ -2210,19 +2187,25 @@ theorem walshTransformInt_parseval :
           omega
       have hsum0 :
           cubeSumBool (fun e : Fin m → Bool =>
-            walshTransformInt f (bsnocMQ e false) * walshTransformInt f (bsnocMQ e false)) =
+            walshTransformInt f (bsnoc e false) * walshTransformInt f (bsnoc e false)) =
           cubeSumBool (fun e : Fin m → Bool =>
             (walshTransformInt f0 e + walshTransformInt f1 e) *
               (walshTransformInt f0 e + walshTransformInt f1 e)) :=
         cubeSumBool_congr (fun e => by rw [hW0 e])
       have hsum1 :
           cubeSumBool (fun e : Fin m → Bool =>
-            walshTransformInt f (bsnocMQ e true) * walshTransformInt f (bsnocMQ e true)) =
+            walshTransformInt f (bsnoc e true) * walshTransformInt f (bsnoc e true)) =
           cubeSumBool (fun e : Fin m → Bool =>
             (walshTransformInt f0 e - walshTransformInt f1 e) *
               (walshTransformInt f0 e - walshTransformInt f1 e)) :=
         cubeSumBool_congr (fun e => by rw [hW1 e])
-      simp only [cubeSumBool]
+      change (cubeSumBool (fun e : Fin m → Bool =>
+                walshTransformInt f (bsnoc e false) * walshTransformInt f (bsnoc e false)) +
+              cubeSumBool (fun e : Fin m → Bool =>
+                walshTransformInt f (bsnoc e true) * walshTransformInt f (bsnoc e true))) =
+             (2 ^ (m + 1) : Int) *
+               (cubeSumBool (fun z : Fin m → Bool => f0 z * f0 z) +
+                cubeSumBool (fun z : Fin m → Bool => f1 z * f1 z))
       rw [hsum0, hsum1, ← cubeSumBool_add]
       have hquad :
           (fun e : Fin m → Bool =>
@@ -2303,26 +2286,32 @@ private theorem cubeSumBool_split_zeroVec :
     ∀ {m : Nat} (g : (Fin m → Bool) → Int),
       cubeSumBool g = g zeroVec + cubeSumBool (fun e => if isZeroVec e then 0 else g e)
   | 0, g => by
-      simp only [cubeSumBool, isZeroVec, ↓reduceIte, Int.add_zero]
-      have hz : (Fin.elim0 : Fin 0 → Bool) = zeroVec := by funext i; exact Fin.elim0 i
+      simp only [cubeSumBool, cubeSum, isZeroVec, ↓reduceIte, Int.add_zero]
+      have hz : (fun k : Fin 0 => k.elim0) = zeroVec := by funext i; exact Fin.elim0 i
       rw [hz]
   | m + 1, g => by
-      simp only [cubeSumBool]
-      rw [cubeSumBool_split_zeroVec (fun e => g (bsnocMQ e false))]
-      have hz0 : bsnocMQ (zeroVec : Fin m → Bool) false = zeroVec := by
+      change (cubeSumBool (fun e : Fin m → Bool => g (bsnoc e false)) +
+              cubeSumBool (fun e : Fin m → Bool => g (bsnoc e true))) =
+             g zeroVec +
+               (cubeSumBool (fun e : Fin m → Bool =>
+                  if isZeroVec (bsnoc e false) then 0 else g (bsnoc e false)) +
+                cubeSumBool (fun e : Fin m → Bool =>
+                  if isZeroVec (bsnoc e true) then 0 else g (bsnoc e true)))
+      rw [cubeSumBool_split_zeroVec (fun e => g (bsnoc e false))]
+      have hz0 : bsnoc (zeroVec : Fin m → Bool) false = zeroVec := by
         funext i
         refine Fin.lastCases ?_ (fun j => ?_) i
-        · simp [bsnocMQ_last, zeroVec]
-        · simp [bsnocMQ_castSucc, zeroVec]
+        · simp [bsnoc_last, zeroVec]
+        · simp [bsnoc_castSucc, zeroVec]
       have h0 : (fun e : Fin m → Bool =>
-          if isZeroVec e then 0 else g (bsnocMQ e false)) =
-          (fun e : Fin m → Bool => if isZeroVec (bsnocMQ e false) then 0 else g (bsnocMQ e false)) := by
+          if isZeroVec e then 0 else g (bsnoc e false)) =
+          (fun e : Fin m → Bool => if isZeroVec (bsnoc e false) then 0 else g (bsnoc e false)) := by
         funext e
-        simp [isZeroVec, bsnocMQ_last, bsnocMQ_castSucc]
-      have h1 : (fun e : Fin m → Bool => g (bsnocMQ e true)) =
-          (fun e : Fin m → Bool => if isZeroVec (bsnocMQ e true) then 0 else g (bsnocMQ e true)) := by
+        simp [isZeroVec, bsnoc_last, bsnoc_castSucc]
+      have h1 : (fun e : Fin m → Bool => g (bsnoc e true)) =
+          (fun e : Fin m → Bool => if isZeroVec (bsnoc e true) then 0 else g (bsnoc e true)) := by
         funext e
-        simp [isZeroVec, bsnocMQ_last]
+        simp [isZeroVec, bsnoc_last]
       rw [hz0, h0, Int.add_assoc]
       congr 1
       congr 1

@@ -1029,7 +1029,7 @@ def _eval_rank_on_support(support: Sequence[int], masks: Sequence[int]) -> int:
     return _f2_rank_bitrows(rows)
 
 
-def exact_algebraic_immunity(bits: Sequence[int] | np.ndarray) -> tuple[int, int, int]:
+def exact_algebraic_immunity_rank_triple(bits: Sequence[int] | np.ndarray) -> tuple[int, int, int]:
     """Compute exact Reed-Muller Algebraic Immunity AI(f) for Boolean truth table `bits`.
 
     Returns (ai, min_rank_at_opt_minus_1, num_monomials_at_opt_minus_1), where
@@ -1146,7 +1146,7 @@ def build_growing_genus_artin_schreier(
     inv = [0] + [gf2n_pow(z, N - 2, n, poly) for z in range(1, N)]
 
     klo_bits = np.array([tr[inv[z]] for z in range(N)], dtype=np.uint8)
-    klo_ai, klo_rk, M_top = exact_algebraic_immunity(klo_bits)
+    klo_ai, klo_rk, M_top = exact_algebraic_immunity_rank_triple(klo_bits)
     klo_pm1 = np.where(klo_bits == 1, -1.0, 1.0)
     klo_phi = float(np.sum(np.abs(fwht_inplace(klo_pm1))) / (N ** 1.5))
 
@@ -1190,7 +1190,7 @@ def build_growing_genus_artin_schreier(
             h_pm1 = np.where(h_bits == 1, -1.0, 1.0)
             wh = fwht_inplace(h_pm1)
 
-        ai, rk, _ = exact_algebraic_immunity(h_bits)
+        ai, rk, _ = exact_algebraic_immunity_rank_triple(h_bits)
         if ai > chosen_ai:
             chosen_ai = ai
             chosen_rk = rk

@@ -1679,3 +1679,6 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.w3ef_four_step_uA_le_120
 #print axioms PvPCore.w3ef_width3_four_step_l1_le_15_div_4
 #print axioms PvPCore.w3ef_four_step_120_tight
+#print axioms PvPCore.matVecF2_transpose_dot
+#print axioms PvPCore.cubeSum_add
+#print axioms PvPCore.intAbs_mul

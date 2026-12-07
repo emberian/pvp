@@ -11,74 +11,14 @@
 //!    3-quadrant star triple `(q0, q1, q2)` (or non-interacting grid rectangle), extracting the
 //!    induced local GHZ strategy, and exhibiting an exact failing `2D-HLF` instance.
 
-/// Deterministic SplitMix64 PRNG (zero external dependencies).
-#[derive(Clone, Debug)]
-pub struct Rng64 {
-    state: u64,
-}
+use crate::common::C64;
 
-impl Rng64 {
-    pub const fn new(seed: u64) -> Self {
-        Self { state: seed }
-    }
-
-    #[inline]
-    pub fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    #[inline]
-    pub fn next_bool(&mut self) -> bool {
-        (self.next_u64() & 1) == 1
-    }
-
-    #[inline]
-    pub fn gen_range(&mut self, bound: usize) -> usize {
-        debug_assert!(bound > 0);
-        (self.next_u64() as usize) % bound
-    }
-}
+/// Deterministic SplitMix64 PRNG (re-exported from `crate::common`).
+pub type Rng64 = crate::common::SplitMix64;
 
 // ---------------------------------------------------------------------------
 // Part 1: Exact 3-Qubit GHZ / Mermin Non-Local Parity Game
 // ---------------------------------------------------------------------------
-
-#[derive(Clone, Copy, Debug, Default)]
-struct C64 {
-    re: f64,
-    im: f64,
-}
-
-impl C64 {
-    const ZERO: Self = Self { re: 0.0, im: 0.0 };
-    const ONE: Self = Self { re: 1.0, im: 0.0 };
-    const NEG_I: Self = Self { re: 0.0, im: -1.0 };
-
-    #[inline]
-    fn add(self, o: Self) -> Self {
-        Self {
-            re: self.re + o.re,
-            im: self.im + o.im,
-        }
-    }
-
-    #[inline]
-    fn mul(self, o: Self) -> Self {
-        Self {
-            re: self.re * o.re - self.im * o.im,
-            im: self.re * o.im + self.im * o.re,
-        }
-    }
-
-    #[inline]
-    fn norm_sq(self) -> f64 {
-        self.re * self.re + self.im * self.im
-    }
-}
 
 /// The 4 valid GHZ input triples `(x0, x1, x2)` satisfying `x0 ⊕ x1 ⊕ x2 = false`.
 pub const GHZ_VALID_INPUTS: [(bool, bool, bool); 4] = [

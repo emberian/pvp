@@ -465,10 +465,10 @@ theorem crk4_width2_outer_4forr_exp_decay {n : Nat}
     rw [crk4_permuted_walsh_l1_eq P4 π4 π4_inv hL4 hR4]
     exact width2_robp_fourier_l1_le P4
   have hnn1 : 0 ≤ cubeSum (fun y : Fin n → Bool => intAbs (boolWalshInt f1 y)) := by
-    have h := cubeSum_le_cubeSum_int (f := fun _ => (0 : Int)) (fun y => Int.natCast_nonneg (boolWalshInt f1 y).natAbs)
+    have h := cubeSum_le_cubeSum_int (f := fun _ => (0 : Int)) (fun y => intAbs_nonneg (boolWalshInt f1 y))
     rwa [cubeSum_zero_const] at h
   have hnn4 : 0 ≤ cubeSum (fun z : Fin n → Bool => intAbs (boolWalshInt f4 z)) := by
-    have h := cubeSum_le_cubeSum_int (f := fun _ => (0 : Int)) (fun z => Int.natCast_nonneg (boolWalshInt f4 z).natAbs)
+    have h := cubeSum_le_cubeSum_int (f := fun _ => (0 : Int)) (fun z => intAbs_nonneg (boolWalshInt f4 z))
     rwa [cubeSum_zero_const] at h
   have hS_le_prod : intAbs (robpk_fourForrSum f1 f2 f3 f4) ≤
       cubeSum (fun y : Fin n → Bool => intAbs (boolWalshInt f1 y)) *
@@ -931,7 +931,9 @@ theorem crk4_rightPairedTransferProd_row_l1_le :
                (if P3.step (Fin.last n) true m3 = t3 ∧ P4.step (Fin.last n) true m4 = t4 then (1 : Int) else 0)))
           have ha : ∀ (p : Prop) [Decidable p],
               intAbs (if p then (1 : Int) else 0) = if p then 1 else 0 := by
-            intro p _; by_cases hp : p <;> simp [hp, intAbs]
+            intro p _; by_cases hp : p
+            · rw [ite_eq_left hp]; rfl
+            · rw [ite_eq_right hp]; rfl
           have hb1 := intAbs_add_le
             (if P3.step (Fin.last n) false m3 = t3 ∧ P4.step (Fin.last n) false m4 = t4 then (1 : Int) else 0)
             (if P3.step (Fin.last n) false m3 = t3 ∧ P4.step (Fin.last n) true m4 = t4 then (1 : Int) else 0)
@@ -945,7 +947,7 @@ theorem crk4_rightPairedTransferProd_row_l1_le :
             have ht := intAbs_add_le
               (if P3.step (Fin.last n) true m3 = t3 ∧ P4.step (Fin.last n) false m4 = t4 then (1 : Int) else 0)
               (-(if P3.step (Fin.last n) true m3 = t3 ∧ P4.step (Fin.last n) true m4 = t4 then (1 : Int) else 0))
-            have hneg : ∀ x : Int, intAbs (-x) = intAbs x := fun x => by unfold intAbs; omega
+            have hneg : ∀ x : Int, intAbs (-x) = intAbs x := intAbs_neg
             rw [hneg, ha, ha] at ht; exact ht
           omega
         have hs1 := crk4_finSum_le_of_pointwise (fun t3 => crk4_finSum_le_of_pointwise (hpt t3))
@@ -973,7 +975,7 @@ theorem crk4_rightPairedTransferProd_row_l1_le :
         rw [← finSum_mul_left]
         apply crk4_finSum_le_of_pointwise; intro m
         rw [finSum_mul_left, Int.mul_comm 4]
-        exact Int.mul_le_mul_of_nonneg_left (hrow_layer m) (Int.natCast_nonneg _)
+        exact Int.mul_le_mul_of_nonneg_left (hrow_layer m) (intAbs_nonneg _)
       have hih := crk4_rightPairedTransferProd_row_l1_le P3.dropLast P4.dropLast (fun j => α j.castSucc) s
       have h4pow : ((2 ^ (2 * (n + 1)) : Nat) : Int) = 4 * ((2 ^ (2 * n) : Nat) : Int) := by
         have h1 : 2 * (n + 1) = 2 * n + 2 := by omega

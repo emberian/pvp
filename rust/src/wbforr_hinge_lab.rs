@@ -19,7 +19,7 @@
 //! Bent, Dillon `PS_ap` Bent, and compiled quantum echo circuits under both contragredient affine
 //! masking and deep nonlinear reversible scrambling.
 
-use crate::dvr_snf::SplitMix64;
+pub use crate::common::{SplitMix64, fwht_i128};
 
 // ============================================================================
 // Part 1: Exact Circuit Syntax & All 4 Formalized Compilers
@@ -204,14 +204,16 @@ pub fn rewrite_circuit_to_hdiag(c: &[GateCode]) -> Vec<HDiagGate> {
 
 /// Explicit degree-`<= 3` Boolean hypergraph over `F_2^v` (`PvPCore.CubicHypergraph v`).
 #[derive(Clone, Debug)]
-pub struct CubicPoly {
+pub struct CubicHypergraph {
     pub num_vars: usize,
     pub lin: Vec<usize>,
     pub quad: Vec<(usize, usize)>,
     pub cub: Vec<(usize, usize, usize)>,
 }
 
-impl CubicPoly {
+pub type CubicPoly = CubicHypergraph;
+
+impl CubicHypergraph {
     pub fn eval(&self, assignment: usize) -> u8 {
         let bit = |v: usize| -> u8 { ((assignment >> v) & 1) as u8 };
         let mut acc = 0u8;
@@ -385,47 +387,11 @@ pub fn kforr_to_circuit(m: usize, gs: &[Junta3Gate]) -> Vec<GateCode> {
     out
 }
 
-/// Fast in-place unnormalized Walsh-Hadamard transform over `i128`.
-pub fn fwht_i128(a: &mut [i128]) {
-    let n = a.len();
-    debug_assert!(n.is_power_of_two());
-    let mut step = 1usize;
-    while step < n {
-        let jump = step << 1;
-        let mut i = 0usize;
-        while i < n {
-            for j in 0..step {
-                let u = a[i + j];
-                let v = a[i + j + step];
-                a[i + j] = u + v;
-                a[i + j + step] = u - v;
-            }
-            i += jump;
-        }
-        step = jump;
-    }
-}
-
 /// Fast in-place normalized Walsh-Hadamard transform over `f64` (multiplies by `H^{\otimes m}`
 /// with exact `2^{-m/2}` normalization so arbitrary depth `k` never overflows).
 pub fn fwht_norm_f64(a: &mut [f64], m: usize) {
-    let n = a.len();
-    debug_assert_eq!(n, 1usize << m);
-    let mut step = 1usize;
-    while step < n {
-        let jump = step << 1;
-        let mut i = 0usize;
-        while i < n {
-            for j in 0..step {
-                let u = a[i + j];
-                let v = a[i + j + step];
-                a[i + j] = u + v;
-                a[i + j + step] = u - v;
-            }
-            i += jump;
-        }
-        step = jump;
-    }
+    debug_assert_eq!(a.len(), 1usize << m);
+    crate::common::fwht_f64(a);
     let scale = 2.0f64.powf(-0.5 * (m as f64));
     for v in a.iter_mut() {
         *v *= scale;
@@ -757,57 +723,24 @@ pub fn make_quadratic_bent_pair(m: usize) -> (Vec<u8>, Vec<u8>) {
     (f.clone(), f)
 }
 
-/// Galois field `GF(2^k)` primitive polynomial table (for `k in {3, 4, 5, 6, 8, 10, 12}`).
+#[inline]
 fn gf2_poly(k: usize) -> u32 {
-    match k {
-        3 => 0b1011,            // x^3 + x + 1
-        4 => 0b1_0011,          // x^4 + x + 1
-        5 => 0b10_0101,         // x^5 + x^2 + 1
-        6 => 0b100_0011,        // x^6 + x + 1
-        8 => 0b1_0001_1101,     // x^8 + x^4 + x^3 + x^2 + 1
-        10 => 0b100_0000_1001,  // x^10 + x^3 + 1
-        12 => 0b1_0000_0101_0011, // x^12 + x^6 + x^4 + x + 1
-        _ => panic!("unsupported GF(2^k) degree k={k}"),
-    }
+    crate::common::gf2m_prim_poly(k) as u32
 }
 
 #[inline]
-fn gf2_mul(mut a: u32, mut b: u32, k: usize, poly: u32) -> u32 {
-    let top = 1u32 << k;
-    let mut res = 0u32;
-    while b != 0 {
-        if (b & 1) != 0 {
-            res ^= a;
-        }
-        b >>= 1;
-        a <<= 1;
-        if (a & top) != 0 {
-            a ^= poly;
-        }
-    }
-    res
+fn gf2_mul(a: u32, b: u32, k: usize, poly: u32) -> u32 {
+    crate::common::gf2m_mul(a as u64, b as u64, k, poly as u64) as u32
 }
 
-fn gf2_pow(mut base: u32, mut exp: u32, k: usize, poly: u32) -> u32 {
-    let mut acc = 1u32;
-    while exp != 0 {
-        if (exp & 1) != 0 {
-            acc = gf2_mul(acc, base, k, poly);
-        }
-        base = gf2_mul(base, base, k, poly);
-        exp >>= 1;
-    }
-    acc
+#[inline]
+fn gf2_pow(base: u32, exp: u32, k: usize, poly: u32) -> u32 {
+    crate::common::gf2m_pow(base as u64, exp as u64, k, poly as u64) as u32
 }
 
+#[inline]
 fn gf2_trace(x: u32, k: usize, poly: u32) -> u8 {
-    let mut acc = 0u32;
-    let mut cur = x;
-    for _ in 0..k {
-        acc ^= cur;
-        cur = gf2_mul(cur, cur, k, poly);
-    }
-    (acc & 1) as u8
+    crate::common::gf2m_trace(x as u64, k, poly as u64) as u8
 }
 
 /// Dillon `PS_ap` bent pair on even `M = 2k` (`k in {3, 4, 5, 6}`):

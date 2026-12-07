@@ -1153,42 +1153,19 @@ pub fn simulate_statevector_zero_amp(n_qubits: usize, gates: &[Gate]) -> f64 {
     psi[0]
 }
 
+#[inline]
 fn gf2k_prim_poly(k: usize) -> u32 {
-    match k {
-        2 => 0b111,
-        3 => 0b1011,
-        4 => 0b10011,
-        5 => 0b100101,
-        6 => 0b1000011,
-        7 => 0b10000011,
-        8 => 0b100011101,
-        _ => panic!("unsupported GF(2^k) degree {k}"),
-    }
+    crate::common::gf2m_prim_poly(k) as u32
 }
 
-fn gf2k_mul(mut a: u32, mut b: u32, k: usize, poly: u32) -> u32 {
-    let mut res = 0u32;
-    for _ in 0..k {
-        if (b & 1) != 0 {
-            res ^= a;
-        }
-        b >>= 1;
-        a <<= 1;
-        if (a & (1 << k)) != 0 {
-            a ^= poly;
-        }
-    }
-    res
+#[inline]
+fn gf2k_mul(a: u32, b: u32, k: usize, poly: u32) -> u32 {
+    crate::common::gf2m_mul(a as u64, b as u64, k, poly as u64) as u32
 }
 
+#[inline]
 fn gf2k_trace(u: u32, k: usize, poly: u32) -> u8 {
-    let mut acc = 0u32;
-    let mut cur = u;
-    for _ in 0..k {
-        acc ^= cur;
-        cur = gf2k_mul(cur, cur, k, poly);
-    }
-    (acc & 1) as u8
+    crate::common::gf2m_trace(u as u64, k, poly as u64) as u8
 }
 
 /// Emit `{Z, CZ, CCZ}` phase-oracle gates implementing `U_f |x> = (-1)^{f(x)} |x>` for any
@@ -1329,21 +1306,9 @@ pub fn build_cubic_feistel_bent_forrelation_circuit(k: usize) -> (Vec<Gate>, Vec
 
 /// Exact FWHT reference Forrelation `Phi(f, g) = 2^{-3n/2} sum_{x, y} (-1)^{f(x) ^ (x.y) ^ g(y)}`.
 pub fn exact_fwht_forrelation_sum(f_tt: &[u8], g_tt: &[u8]) -> i128 {
-    let n_len = f_tt.len();
-    assert_eq!(n_len, g_tt.len());
+    assert_eq!(f_tt.len(), g_tt.len());
     let mut wf: Vec<i128> = f_tt.iter().map(|&b| if b == 1 { -1 } else { 1 }).collect();
-    let mut step = 1usize;
-    while step < n_len {
-        for base in (0..n_len).step_by(step << 1) {
-            for i in 0..step {
-                let u = wf[base + i];
-                let v = wf[base + step + i];
-                wf[base + i] = u + v;
-                wf[base + step + i] = u - v;
-            }
-        }
-        step <<= 1;
-    }
+    crate::common::fwht_i128(&mut wf);
     wf.iter()
         .zip(g_tt.iter())
         .map(|(&w, &gb)| if gb == 1 { -w } else { w })

@@ -4173,21 +4173,10 @@ theorem echo_2forrelation_gap_iff {n : Nat} (c : CircuitCode n) (q : Fin n) :
 
 /-! #### Exact Contragredient `GL(M, F_2)` Affine-Mask Invariance of `2`-Forrelation -/
 
-/-- Matrix transpose over `F_2`. -/
-def transposeF2 {m n : Nat} (A : Fin m → Fin n → Bool) : Fin n → Fin m → Bool :=
-  fun i j => A j i
-
 theorem bitVecDot_matVecF2_transpose {m n : Nat} (A : Fin m → Fin n → Bool)
     (x : Fin n → Bool) (y : Fin m → Bool) :
-    bitVecDot (matVecF2 A x) y = bitVecDot x (matVecF2 (transposeF2 A) y) := by
-  unfold bitVecDot matVecF2 transposeF2
-  have h1 : (fun i : Fin m => finXor (fun j : Fin n => A i j && x j) && y i) =
-      (fun i : Fin m => finXor (fun j : Fin n => x j && (A i j && y i))) := by
-    funext i; rw [and_finXor_left]; apply finXor_congr; intro j
-    cases A i j <;> cases x j <;> cases y i <;> rfl
-  rw [h1, finXor_comm]
-  apply finXor_congr; intro j
-  rw [and_finXor_right]
+    bitVecDot (matVecF2 A x) y = bitVecDot x (matVecF2 (transposeF2 A) y) :=
+  matVecF2_transpose_dot A x y
 
 /-- **Exact Contragredient `GL(M, F_2)` Affine-Mask Invariance Theorem (`forrelation_contragredient_invariance`)**:
     for any invertible `M × M` `F_2` matrix pair `(A, A_inv)` (`A · A_inv = I`, `A_inv · A = I`),

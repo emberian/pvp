@@ -280,6 +280,13 @@ theorem f2MatMul_assoc {a b c d : Nat}
     · simp [h])]
   exact f2Parity_single j (A i j)
 
+/-- Matrix transpose over `F_2`. -/
+def transposeF2 {m n : Nat} (A : Fin m → Fin n → Bool) : Fin n → Fin m → Bool :=
+  fun j i => A i j
+
+@[simp] theorem transposeF2_transposeF2 {m n : Nat} (A : Fin m → Fin n → Bool) :
+    transposeF2 (transposeF2 A) = A := rfl
+
 theorem f2DotVec_matVec_transpose {m n : Nat} (A : Mat m n Bool)
     (u : Fin m → Bool) (v : Fin n → Bool) :
     bitVecDot u (matVecF2 A v) = bitVecDot (matVecF2 (transpose A) u) v := by
@@ -291,5 +298,198 @@ theorem f2DotVec_matVec_transpose {m n : Nat} (A : Mat m n Bool)
     exact f2Parity_congr (fun j => by cases u i <;> cases A i j <;> cases v j <;> rfl)
   rw [hL, f2Parity_comm]
   exact f2Parity_congr (fun j => f2Parity_and_right (fun i => A i j && u i) (v j))
+
+theorem bitVecDot_matVecF2_right {m n : Nat} (A : Fin m → Fin n → Bool)
+    (u : Fin m → Bool) (v : Fin n → Bool) :
+    bitVecDot u (matVecF2 A v) = bitVecDot (matVecF2 (transposeF2 A) u) v :=
+  f2DotVec_matVec_transpose A u v
+
+theorem matVecF2_transpose_dot {m n : Nat} (A : Fin m → Fin n → Bool)
+    (x : Fin n → Bool) (y : Fin m → Bool) :
+    bitVecDot (matVecF2 A x) y = bitVecDot x (matVecF2 (transposeF2 A) y) := by
+  rw [f2DotVec_comm, f2DotVec_matVec_transpose, f2DotVec_comm]
+  rfl
+
+/-! ### Canonical Boolean-Cube Extension & Polymorphic Cube Sum -/
+
+/-- Extend a point of `{0, 1}^N` by a last coordinate `b`. -/
+def bsnoc {N : Nat} (x : Fin N → Bool) (b : Bool) : Fin (N + 1) → Bool :=
+  fun k => if h : k.val < N then x ⟨k.val, h⟩ else b
+
+/-- Sum over all `2^N` points of the cube, splitting on the last coordinate. -/
+def cubeSum {R : Type} [Zero R] [Add R] : {N : Nat} → ((Fin N → Bool) → R) → R
+  | 0, f => f (fun k => k.elim0)
+  | _ + 1, f => cubeSum (fun x => f (bsnoc x false)) + cubeSum (fun x => f (bsnoc x true))
+
+theorem bsnoc_castSucc {N : Nat} (x : Fin N → Bool) (b : Bool) (j : Fin N) :
+    bsnoc x b j.castSucc = x j :=
+  dite_eq_left j.isLt
+
+theorem bsnoc_last {N : Nat} (x : Fin N → Bool) (b : Bool) :
+    bsnoc x b (Fin.last N) = b :=
+  dite_eq_right (Nat.lt_irrefl N)
+
+theorem bsnoc_eta {N : Nat} (x : Fin (N + 1) → Bool) :
+    bsnoc (fun j : Fin N => x j.castSucc) (x (Fin.last N)) = x := by
+  funext k
+  refine Fin.lastCases ?_ (fun j => ?_) k
+  · exact bsnoc_last _ _
+  · exact bsnoc_castSucc _ _ j
+
+theorem vecXor_bsnoc {N : Nat} (u w : Fin N → Bool) (a b : Bool) :
+    vecXor (bsnoc u a) (bsnoc w b) = bsnoc (vecXor u w) (xor a b) := by
+  funext k
+  refine Fin.lastCases ?_ (fun j => ?_) k
+  · change xor (bsnoc u a (Fin.last N)) (bsnoc w b (Fin.last N)) =
+      bsnoc (vecXor u w) (xor a b) (Fin.last N)
+    rw [bsnoc_last, bsnoc_last, bsnoc_last]
+  · change xor (bsnoc u a j.castSucc) (bsnoc w b j.castSucc) =
+      bsnoc (vecXor u w) (xor a b) j.castSucc
+    rw [bsnoc_castSucc, bsnoc_castSucc, bsnoc_castSucc]
+    rfl
+
+theorem cubeSum_congr {R : Type} [Zero R] [Add R] {N : Nat}
+    {f g : (Fin N → Bool) → R} (h : ∀ x, f x = g x) :
+    cubeSum f = cubeSum g := by
+  rw [funext h]
+
+theorem cubeSum_add {R : Type} [CommRingOps R] {N : Nat} (f g : (Fin N → Bool) → R) :
+    cubeSum (fun x => f x + g x) = cubeSum f + cubeSum g := by
+  induction N with
+  | zero => rfl
+  | succ N ih =>
+      simp only [cubeSum]
+      rw [ih, ih, CommRingOps.add_add_add_comm]
+
+/-! ### Constructive Integer Absolute Value (`Classical.choice`-Free) -/
+
+/-- Constructive integer absolute value `|z| : Int`. -/
+def intAbs (z : Int) : Int := if 0 ≤ z then z else -z
+
+theorem intAbs_of_nonneg {z : Int} (h : 0 ≤ z) : intAbs z = z :=
+  ite_eq_left h
+
+private theorem intAbs_of_not_nonneg {z : Int} (h : ¬ 0 ≤ z) : intAbs z = -z :=
+  ite_eq_right h
+
+theorem intAbs_of_nonpos {z : Int} (h : z ≤ 0) : intAbs z = -z := by
+  cases Decidable.em (0 ≤ z) with
+  | inl h0 =>
+      rw [intAbs_of_nonneg h0]
+      omega
+  | inr h0 =>
+      exact intAbs_of_not_nonneg h0
+
+theorem intAbs_nonneg (z : Int) : 0 ≤ intAbs z := by
+  cases Decidable.em (0 ≤ z) with
+  | inl h =>
+      rw [intAbs_of_nonneg h]
+      exact h
+  | inr h =>
+      rw [intAbs_of_not_nonneg h]
+      omega
+
+theorem intAbs_zero : intAbs 0 = 0 := rfl
+
+theorem intAbs_neg (z : Int) : intAbs (-z) = intAbs z := by
+  cases Decidable.em (0 ≤ z) with
+  | inl hz =>
+      rw [intAbs_of_nonneg hz, intAbs_of_nonpos (by omega), Int.neg_neg]
+  | inr hz =>
+      rw [intAbs_of_not_nonneg hz, intAbs_of_nonneg (by omega)]
+
+theorem le_intAbs (z : Int) : z ≤ intAbs z := by
+  cases Decidable.em (0 ≤ z) with
+  | inl hz =>
+      rw [intAbs_of_nonneg hz]
+      exact Int.le_refl z
+  | inr hz =>
+      rw [intAbs_of_not_nonneg hz]
+      omega
+
+theorem neg_le_intAbs (z : Int) : -z ≤ intAbs z := by
+  cases Decidable.em (0 ≤ z) with
+  | inl hz =>
+      rw [intAbs_of_nonneg hz]
+      omega
+  | inr hz =>
+      rw [intAbs_of_not_nonneg hz]
+      exact Int.le_refl (-z)
+
+theorem intAbs_le_iff {z b : Int} : intAbs z ≤ b ↔ -b ≤ z ∧ z ≤ b := by
+  cases Decidable.em (0 ≤ z) with
+  | inl hz =>
+      rw [intAbs_of_nonneg hz]
+      exact ⟨fun h => ⟨by omega, h⟩, fun ⟨_, h⟩ => h⟩
+  | inr hz =>
+      rw [intAbs_of_not_nonneg hz]
+      exact ⟨fun h => ⟨by omega, by omega⟩, fun ⟨h, _⟩ => by omega⟩
+
+theorem intAbs_add_le (a b : Int) : intAbs (a + b) ≤ intAbs a + intAbs b := by
+  cases Decidable.em (0 ≤ a) with
+  | inl ha =>
+      cases Decidable.em (0 ≤ b) with
+      | inl hb =>
+          rw [intAbs_of_nonneg ha, intAbs_of_nonneg hb, intAbs_of_nonneg (by omega)]
+          exact Int.le_refl _
+      | inr hb =>
+          rw [intAbs_of_nonneg ha, intAbs_of_not_nonneg hb]
+          cases Decidable.em (0 ≤ a + b) with
+          | inl hab => rw [intAbs_of_nonneg hab]; omega
+          | inr hab => rw [intAbs_of_not_nonneg hab]; omega
+  | inr ha =>
+      cases Decidable.em (0 ≤ b) with
+      | inl hb =>
+          rw [intAbs_of_not_nonneg ha, intAbs_of_nonneg hb]
+          cases Decidable.em (0 ≤ a + b) with
+          | inl hab => rw [intAbs_of_nonneg hab]; omega
+          | inr hab => rw [intAbs_of_not_nonneg hab]; omega
+      | inr hb =>
+          rw [intAbs_of_not_nonneg ha, intAbs_of_not_nonneg hb, intAbs_of_not_nonneg (by omega)]
+          omega
+
+theorem intAbs_sub_le (a b : Int) : intAbs (a - b) ≤ intAbs a + intAbs b := by
+  have h := intAbs_add_le a (-b)
+  rw [Int.sub_eq_add_neg, ← intAbs_neg b]
+  exact h
+
+theorem intAbs_mul (a b : Int) : intAbs (a * b) = intAbs a * intAbs b := by
+  cases Decidable.em (0 ≤ a) with
+  | inl ha =>
+      cases Decidable.em (0 ≤ b) with
+      | inl hb =>
+          rw [intAbs_of_nonneg ha, intAbs_of_nonneg hb,
+              intAbs_of_nonneg (Int.mul_nonneg ha hb)]
+      | inr hb =>
+          have hb' : b ≤ 0 := by omega
+          have hmul : a * b ≤ 0 := by
+            have h0 := Int.mul_nonneg ha (show 0 ≤ -b by omega)
+            rw [Int.mul_neg] at h0; omega
+          rw [intAbs_of_nonneg ha, intAbs_of_nonpos hb',
+              intAbs_of_nonpos hmul, Int.mul_neg]
+  | inr ha =>
+      have ha' : a ≤ 0 := by omega
+      cases Decidable.em (0 ≤ b) with
+      | inl hb =>
+          have hmul : a * b ≤ 0 := by
+            have h0 := Int.mul_nonneg (show 0 ≤ -a by omega) hb
+            rw [Int.neg_mul] at h0; omega
+          rw [intAbs_of_nonpos ha', intAbs_of_nonneg hb,
+              intAbs_of_nonpos hmul, Int.neg_mul]
+      | inr hb =>
+          have hb' : b ≤ 0 := by omega
+          have hmul : 0 ≤ a * b := by
+            have h0 := Int.mul_nonneg (show 0 ≤ -a by omega) (show 0 ≤ -b by omega)
+            rw [Int.neg_mul_neg] at h0; exact h0
+          rw [intAbs_of_nonpos ha', intAbs_of_nonpos hb',
+              intAbs_of_nonneg hmul, Int.neg_mul_neg]
+
+theorem intAbs_sq (z : Int) : intAbs z * intAbs z = z * z := by
+  cases Decidable.em (0 ≤ z) with
+  | inl hz =>
+      rw [intAbs_of_nonneg hz]
+  | inr hz =>
+      rw [intAbs_of_not_nonneg hz]
+      exact Int.neg_mul_neg z z
 
 end PvPCore

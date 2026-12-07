@@ -21,41 +21,7 @@
 //!    unbroken spectral gap (`gap > 1.85` on all of `[0, 1]`) and exact vanishing of all
 //!    120 bilinear mass condensates and all 16 single-Majorana expectations at `s = 1`.
 
-/// Deterministic SplitMix64 PRNG (zero external dependencies).
-#[derive(Clone, Debug)]
-pub struct SplitMix64 {
-    state: u64,
-}
-
-impl SplitMix64 {
-    pub fn new(seed: u64) -> Self {
-        Self { state: seed }
-    }
-
-    #[inline]
-    pub fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    #[inline]
-    pub fn next_f64_unit(&mut self) -> f64 {
-        // Strictly in (0, 1) using top 53 bits.
-        let bits = self.next_u64() >> 11;
-        ((bits as f64) + 0.5) / ((1u64 << 53) as f64)
-    }
-
-    /// Standard Gaussian sample via Box-Muller transform.
-    #[inline]
-    pub fn next_normal(&mut self) -> f64 {
-        let u1 = self.next_f64_unit();
-        let u2 = self.next_f64_unit();
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
-    }
-}
+pub use crate::common::SplitMix64;
 
 /// Exact square integer matrix (`dim x dim`, row-major).
 #[derive(Clone, Debug, PartialEq, Eq)]

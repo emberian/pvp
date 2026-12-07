@@ -21,7 +21,7 @@ from pvp_core.kloosterman_triple import (
     build_kloosterman_schoof_pair,
     elliptic_curve_point_count_fast,
     estimate_forrelation_via_point_counting,
-    exact_forrelation,
+    exact_forrelation_pm1,
     gf2n_tables,
     grz_epsilon,
     random_permutation_no_instance,
@@ -143,7 +143,7 @@ def test_point_counting_estimator_dequantizes_unmasked_forrelation() -> None:
     for n in (7, 10, 12):
         _, f, g_yes = build_kloosterman_schoof_pair(n, shift_delta=0)
         g_no, phi_no = random_permutation_no_instance(f, g_yes, np.random.default_rng(n), max_abs_phi=AA_NO_THRESHOLD)
-        phi_yes = exact_forrelation(f, g_yes)
+        phi_yes = exact_forrelation_pm1(f, g_yes)
         assert satisfies_aa_promise(phi_yes) == "YES" and satisfies_aa_promise(phi_no) == "NO"
         rng = np.random.default_rng(1000 + n)
         est_yes = estimate_forrelation_via_point_counting(lambda y: g_yes[y], n, num_samples=600, rng=rng)
@@ -171,7 +171,7 @@ def test_random_permutation_no_baseline() -> None:
     """
     for n in (5, 6, 7, 8, 9, 10, 12):
         _, f_s, g_s = build_kloosterman_schoof_pair(n, shift_delta=1)
-        assert satisfies_aa_promise(exact_forrelation(f_s, g_s)) is None
+        assert satisfies_aa_promise(exact_forrelation_pm1(f_s, g_s)) is None
     for n in (11, 12):
         _, f, g_yes = build_kloosterman_schoof_pair(n, shift_delta=0)
         phis = [abs(random_permutation_no_instance(f, g_yes, np.random.default_rng(s))[1]) for s in range(20)]
@@ -184,7 +184,7 @@ def test_random_permutation_no_baseline() -> None:
             f, g_yes, np.random.default_rng(5), max_abs_phi=None
         )
         eps = grz_epsilon(n)
-        assert satisfies_grz_promise(exact_forrelation(f, g_yes), n) == "YES"
+        assert satisfies_grz_promise(exact_forrelation_pm1(f, g_yes), n) == "YES"
         assert satisfies_grz_promise(-abs(phi_grz), n) == "NO"
         assert eps / 4 < AA_NO_THRESHOLD
 

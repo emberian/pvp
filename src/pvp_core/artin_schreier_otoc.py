@@ -71,7 +71,7 @@ from .kloosterman_triple import (
     build_pauli_group_matrices,
     count_flat_2planes_exhaustive,
     evaluate_triple_island_functional,
-    exact_forrelation,
+    exact_forrelation_pm1,
     exact_gowers_u3,
     fwht_inplace,
     gf2_mat_inv,
@@ -612,8 +612,8 @@ def analyze_laurent_forrelation(
     """Compute exact Forrelation (YES & shifted NO), Katz-Sarnak 4th moment, flat 2-planes, and Gowers U^3."""
     F_bits, f_pm1, g_yes = build_laurent_forrelation_pair(n, a_coeffs, c_coeffs, shift_delta=0)
     _, _, g_no = build_laurent_forrelation_pair(n, a_coeffs, c_coeffs, shift_delta=1)
-    phi_yes = exact_forrelation(f_pm1, g_yes)
-    phi_no = exact_forrelation(f_pm1, g_no)
+    phi_yes = exact_forrelation_pm1(f_pm1, g_yes)
+    phi_no = exact_forrelation_pm1(f_pm1, g_no)
     N = 1 << n
     f_hat = fwht_inplace(f_pm1)
     x_norm = f_hat / math.sqrt(N)

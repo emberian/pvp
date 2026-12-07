@@ -12,34 +12,7 @@
 //!    thermally dephased classical bulk bits) simultaneously defeating exact coherent `QCL`
 //!    on matching slices (`N_0 = 4088, M = 8`) and classical `CL` on skin 2-Forrelation / DJ.
 
-/// Deterministic 64-bit SplitMix64 PRNG (zero external dependencies).
-#[derive(Clone, Debug)]
-pub struct SplitMix64 {
-    state: u64,
-}
-
-impl SplitMix64 {
-    pub fn new(seed: u64) -> Self {
-        Self { state: seed }
-    }
-
-    pub fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    pub fn next_f64(&mut self) -> f64 {
-        // Uniform in [0, 1)
-        ((self.next_u64() >> 11) as f64) * (1.0 / ((1u64 << 53) as f64))
-    }
-
-    pub fn next_signed(&mut self) -> f64 {
-        2.0 * self.next_f64() - 1.0
-    }
-}
+pub use crate::common::{C64, SplitMix64};
 
 // ============================================================================
 // Part 1: Bit-Sliced 4-Pass Reversible Catalytic IP_2 Engine
@@ -222,69 +195,6 @@ pub fn run_four_pass_gate_level(x: &BitVec, y: &BitVec, tau0: &BitVec) -> (bool,
 // Part 2: Exact Complex Linear Algebra, Pauli-Liouville 4-Pass CPTP Simulator,
 //         and Entanglement-Assisted CvDNT98 Phase-Kickback Simulator
 // ============================================================================
-
-/// Lightweight complex f64 (zero external dependencies).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct C64 {
-    pub re: f64,
-    pub im: f64,
-}
-
-impl C64 {
-    pub const ZERO: Self = Self { re: 0.0, im: 0.0 };
-    pub const ONE: Self = Self { re: 1.0, im: 0.0 };
-    pub const I: Self = Self { re: 0.0, im: 1.0 };
-
-    #[inline]
-    pub fn new(re: f64, im: f64) -> Self {
-        Self { re, im }
-    }
-
-    #[inline]
-    pub fn conj(self) -> Self {
-        Self {
-            re: self.re,
-            im: -self.im,
-        }
-    }
-
-    #[inline]
-    pub fn norm_sq(self) -> f64 {
-        self.re * self.re + self.im * self.im
-    }
-
-    #[inline]
-    pub fn add(self, o: Self) -> Self {
-        Self {
-            re: self.re + o.re,
-            im: self.im + o.im,
-        }
-    }
-
-    #[inline]
-    pub fn sub(self, o: Self) -> Self {
-        Self {
-            re: self.re - o.re,
-            im: self.im - o.im,
-        }
-    }
-
-    #[inline]
-    pub fn mul(self, o: Self) -> Self {
-        Self {
-            re: self.re * o.re - self.im * o.im,
-            im: self.re * o.im + self.im * o.re,
-        }
-    }
-
-    #[inline]
-    pub fn scale(self, s: f64) -> Self {
-        Self {
-            re: self.re * s,
-            im: self.im * s,
-        }
-    }
-}
 
 /// Dense `rows x cols` row-major complex matrix.
 #[derive(Clone, Debug)]
@@ -1102,23 +1012,8 @@ pub fn skin_two_forrelation_amplitude(s_q: usize, f: &[bool], g: &[bool]) -> f64
 
 /// Exact normalized Walsh-Hadamard transform `H^{\otimes s_q}` applied to a real statevector.
 pub fn apply_walsh_hadamard_vec(s_q: usize, v: &mut [f64]) {
-    let n = 1usize << s_q;
-    assert_eq!(v.len(), n);
-    let mut step = 1usize;
-    let inv_s2 = 1.0 / 2.0f64.sqrt();
-    while step < n {
-        let mut i = 0;
-        while i < n {
-            for j in i..(i + step) {
-                let a = v[j];
-                let b = v[j + step];
-                v[j] = (a + b) * inv_s2;
-                v[j + step] = (a - b) * inv_s2;
-            }
-            i += 2 * step;
-        }
-        step <<= 1;
-    }
+    assert_eq!(v.len(), 1usize << s_q);
+    crate::common::fwht_f64_normalized(v);
 }
 
 /// Execute the actual `s_q`-qubit quantum skin circuit `H^{\otimes s_q} D_g H^{\otimes s_q} D_f H^{\otimes s_q} |0^{s_q}>`

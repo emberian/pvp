@@ -175,24 +175,7 @@ pub fn bsign(b: bool) -> i128 {
     if b { -1 } else { 1 }
 }
 
-/// Exact in-place integer Fast Walsh-Hadamard Transform (`a[s] <- sum_x (-1)^{s.x} a[x]`).
-pub fn fwht_i128(a: &mut [i128]) {
-    let n = a.len();
-    assert!(n.is_power_of_two(), "FWHT length must be a power of two");
-    let mut len = 1;
-    while len < n {
-        let step = len << 1;
-        for base in (0..n).step_by(step) {
-            for i in 0..len {
-                let u = a[base + i];
-                let v = a[base + i + len];
-                a[base + i] = u + v;
-                a[base + i + len] = u - v;
-            }
-        }
-        len = step;
-    }
-}
+pub use crate::common::fwht_i128;
 
 /// Exact integer `2`-Forrelation sum `S(f, g) = sum_{x,y} (-1)^{f(x) ^ (x.y) ^ g(y)}` via FWHT.
 pub fn exact_2forr_sum_fwht(
@@ -1045,14 +1028,16 @@ impl Mono3 {
     }
 }
 
-/// Cubic polynomial over `F_2[z_0, ..., z_{v-1}]`.
+/// Cubic polynomial over `F_2[z_0, ..., z_{v-1}]` represented as `Mono3` terms.
 #[derive(Clone, Debug)]
-pub struct CubicPoly {
+pub struct Mono3CubicPoly {
     pub num_vars: usize,
     pub monos: Vec<Mono3>,
 }
 
-impl CubicPoly {
+pub type CubicPoly = Mono3CubicPoly;
+
+impl Mono3CubicPoly {
     pub fn eval_u64(&self, z: u64) -> bool {
         let mut acc = false;
         for &m in &self.monos {
