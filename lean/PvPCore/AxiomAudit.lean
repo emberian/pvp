@@ -45,6 +45,7 @@ import PvPCore.BaryogenesisTsirelsonFirewall
 import PvPCore.ThermodynamicCatalyticInversion
 import PvPCore.ROBPForrelationBPPCollapse
 import PvPCore.ScrambledExtremalAndKloosterman
+import PvPCore.PrimeKloostermanScrambling
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -1428,3 +1429,26 @@ import PvPCore.ScrambledExtremalAndKloosterman
 #print axioms PvPCore.sek_quad4_nonneg_of_sylvester
 #print axioms PvPCore.sek_kloosterman_c4_beats_stabilizer_retention
 #print axioms PvPCore.sek_kloosterman_c4_basis_family_three_quarters
+
+-- Prime-Dimension Subfield-Free Kloosterman Scrambling, Composite vs. Prime 2-Plane Separation, and Phase-Kickback Coherent-OR Catalytic Cascade
+#print axioms PvPCore.pks_two_pow_sub_one_dvd_iff
+#print axioms PvPCore.pks_prime_div_order_trivial_or_full
+#print axioms PvPCore.pks_prime_5_7_11_13
+#print axioms PvPCore.pks_gf32_inv_involutive
+#print axioms PvPCore.pks_c4_pure_kloosterman_subfield_trap_witness
+#print axioms PvPCore.pks_kloosterman32_orth_and_weil
+#print axioms PvPCore.pks_p5_semibent_kills_all_linear_2planes
+#print axioms PvPCore.pks_p5_pure_kloosterman_kills_all_linear_2planes
+#print axioms PvPCore.pks_walkResidual_eq_cum_mul_seqResidual
+#print axioms PvPCore.pks_walkResidual_normSq_eq
+#print axioms PvPCore.pks_sequential_scrambled_bad_set_decay_prod
+#print axioms PvPCore.pks_sequential_scrambled_bad_set_decay
+#print axioms PvPCore.pks_roundStep_involutive
+#print axioms PvPCore.pks_roundStep_selfAdjoint
+#print axioms PvPCore.pks_roundStep_preserves_normSq
+#print axioms PvPCore.pks_phase_kickback_cascade_exact_residual
+#print axioms PvPCore.pks_phase_kickback_cascade_error_norm_sq
+#print axioms PvPCore.pks_coherent_or_catalytic_probe_epr_error_bound
+#print axioms PvPCore.pks_parallel_inv_cancels_in_relative_transition
+#print axioms PvPCore.pks_prefixCumUnitary_rel_step
+#print axioms PvPCore.pks_cumulative_walk_epr_error_bound

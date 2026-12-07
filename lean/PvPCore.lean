@@ -38,4 +38,5 @@ import PvPCore.BaryogenesisTsirelsonFirewall
 import PvPCore.ThermodynamicCatalyticInversion
 import PvPCore.ROBPForrelationBPPCollapse
 import PvPCore.ScrambledExtremalAndKloosterman
+import PvPCore.PrimeKloostermanScrambling
 import PvPCore.AxiomAudit
