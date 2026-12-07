@@ -32,6 +32,7 @@ import PvPCore.QuantumNaturalProofs
 import PvPCore.QuantumWilliamsWinWin
 import PvPCore.ShallowSupremacyBGK
 import PvPCore.WhiteBoxForrelation
+import PvPCore.BaryonicPhysicsBounds
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -805,3 +806,53 @@ import PvPCore.WhiteBoxForrelation
 #print axioms PvPCore.echo_reduces_to_whitebox_2forrelation
 #print axioms PvPCore.echo_2forrelation_gap_iff
 #print axioms PvPCore.forrelation_contragredient_invariance
+
+-- Pillar 25: Baryonic physical complexity bounds (local-depolarizing D_C-cancellation, 3-Rung Gauss-law rigidity, & 3+1D Schwarzschild/Landauer staircase)
+#print axioms PvPCore.bernoulli_decay_bound
+#print axioms PvPCore.lagrange_identity
+#print axioms PvPCore.finSum_cauchy_schwarz
+#print axioms PvPCore.matTrace_transpose_mul_sq_le_frob
+#print axioms PvPCore.matTrace_mul_sq_le_frob_of_symm
+#print axioms PvPCore.frobNormSq_conj_orthogonal
+#print axioms PvPCore.frobNormSq_sub_scalar_id
+#print axioms PvPCore.depol1_eq_kraus_sum
+#print axioms PvPCore.pauli1_orthogonality
+#print axioms PvPCore.pauliStrMat_orthogonality
+#print axioms PvPCore.localDepol_pauliStrMat
+#print axioms PvPCore.localDepol_selfAdjoint
+#print axioms PvPCore.pauliCoeff_localDepol
+#print axioms PvPCore.pauli_parseval_frobNormSq
+#print axioms PvPCore.frobNormSq_localDepol_pauli_sum
+#print axioms PvPCore.local_depol_pauli_frobenius_contraction
+#print axioms PvPCore.noisyCircuitState_traceless_frob_bound
+#print axioms PvPCore.closed_box_noisy_bqcl_dc_cancellation
+#print axioms PvPCore.qubit0AcceptProj_balanced
+#print axioms PvPCore.universal_pure_catalyst_implies_maximally_mixed
+#print axioms PvPCore.closed_box_noisy_bqcl_depth_collapse
+#print axioms PvPCore.open_pump_steady_state_bound
+#print axioms PvPCore.open_pump_negentropy_ceiling
+#print axioms PvPCore.open_pump_episodic_ceiling
+#print axioms PvPCore.boundary_cooling_area_law_sub_volume
+#print axioms PvPCore.rung1_global_z2_product_catalysis_flips_parity
+#print axioms PvPCore.rung2_global_u1_marginal_catalysis_unlocks_second_moment
+#print axioms PvPCore.gauss_law_region_sum_eq_boundary_flux
+#print axioms PvPCore.u1_closed_graph_total_charge_zero
+#print axioms PvPCore.gauss_law_region_parity_eq_boundary_flux
+#print axioms PvPCore.z2_closed_graph_total_parity_false
+#print axioms PvPCore.U1GaugeSubspace.qRVal_eq_phiBdryVal
+#print axioms PvPCore.u1_gauss_charge_op_factors_to_boundary
+#print axioms PvPCore.u1_gauss_expectation_eq_boundary_marginal
+#print axioms PvPCore.rung3_local_gauss_marginal_catalysis_locks_all_moments
+#print axioms PvPCore.rung3_local_z2_gauss_locks_parity
+#print axioms PvPCore.rung3_local_gauss_tv_data_processing_bound
+#print axioms PvPCore.interior_dipole_preserves_gauss_and_boundary
+#print axioms PvPCore.closed_plaquette_wilson_loop_preserves_gauss_and_boundary
+#print axioms PvPCore.neutral_dipole_and_wilson_loop_preserve_gauss_and_boundary
+#print axioms PvPCore.wilson_line_disturbs_boundary_flux
+#print axioms PvPCore.rung1_and_rung2_dyadicQ_witnesses
+#print axioms PvPCore.lightcone_packing_cubic_tax
+#print axioms PvPCore.landauer_surface_cooling_quadratic_tax
+#print axioms PvPCore.schwarzschild_hoop_linear_tax
+#print axioms PvPCore.baryonic_exponent_staircase_dominance
+#print axioms PvPCore.desitter_finite_qubit_ceiling
+#print axioms PvPCore.no_unbounded_baryonic_qubits_in_desitter
