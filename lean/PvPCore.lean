@@ -32,5 +32,6 @@ import PvPCore.AdaptiveBQCLCollapse
 import PvPCore.Width3ExtremalForrelation
 import PvPCore.QuantumCatalyticOracleClosing
 import PvPCore.HeavyTailCircuitCompiler
+import PvPCore.HomologicalCatalyticWindow
 import PvPCore.ReflectiveInstantiationFixedPoint
 import PvPCore.AxiomAudit

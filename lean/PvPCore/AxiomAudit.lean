@@ -39,6 +39,7 @@ import PvPCore.AdaptiveBQCLCollapse
 import PvPCore.Width3ExtremalForrelation
 import PvPCore.QuantumCatalyticOracleClosing
 import PvPCore.HeavyTailCircuitCompiler
+import PvPCore.HomologicalCatalyticWindow
 import PvPCore.ReflectiveInstantiationFixedPoint
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
@@ -1122,6 +1123,44 @@ import PvPCore.ReflectiveInstantiationFixedPoint
 #print axioms PvPCore.compiled_cl_poly_realizesCatalytic
 #print axioms PvPCore.compiled_hsg_derandomizes_cl_to_equ_cl
 #print axioms PvPCore.compiled_lmt00_cl_poly_realizesCatalytic
+
+-- Pillar 30: Homological Poincaré–Peierls d ∈ {2, 3} catalytic window, cubical (d, k) Toric vs. Ising surface tension, 4D Toric meta-check loop rigidity, & BDL26 de Sitter audit
+#print axioms PvPCore.hpw_inner_boundary_eq_coboundary
+#print axioms PvPCore.hpw_cubical_boundary_sq_zero
+#print axioms PvPCore.hpw_cubical_coboundary_sq_zero
+#print axioms PvPCore.hpw_css_orthogonality_all_d_k
+#print axioms PvPCore.hpw_dual_boundary_eq_coboundary
+#print axioms PvPCore.hpw_dual_coboundary_eq_boundary
+#print axioms PvPCore.hpw_single_kcell_boundary_weight
+#print axioms PvPCore.hpw_single_kcell_coboundary_weight
+#print axioms PvPCore.hpw_ising_droplet_volume_weight
+#print axioms PvPCore.hpw_ising_droplet_boundary_weight
+#print axioms PvPCore.hpw_ising_1d_constant_barrier_two
+#print axioms PvPCore.hpw_ising_2d_linear_perimeter_4m
+#print axioms PvPCore.hpw_ising_3d_quadratic_surface_6m2
+#print axioms PvPCore.hpw_ising_d_ge_2_unbounded_peierls
+#print axioms PvPCore.hpw_ising_unbounded_iff
+#print axioms PvPCore.hpw_toric_k1_string_step_weight_one
+#print axioms PvPCore.hpw_toric_k1_string_constant_energy_two
+#print axioms PvPCore.hpw_toric_k1_closed_string_cycle
+#print axioms PvPCore.hpw_dualSheet_cocycle
+#print axioms PvPCore.hpw_openString_inner_dualSheet
+#print axioms PvPCore.hpw_toric_k1_logical_not_boundary
+#print axioms PvPCore.hpw_toric_k1_logical_nontrivial
+#print axioms PvPCore.hpw_toric_dk_dual_string_barrier_two
+#print axioms PvPCore.hpw_every_d_le_3_toric_code_has_energy_2_logical_path
+#print axioms PvPCore.hpw_d_ge_4_k2_no_energy_2_logical_path
+#print axioms PvPCore.hpw_toric4d_membrane_perimeter_4m
+#print axioms PvPCore.hpw_toric4d_closed_membrane_logical_nontrivial
+#print axioms PvPCore.hpw_toric4d_metacheck_loop_conservation
+#print axioms PvPCore.hpw_toric_1cycle_min_weight_ge_4
+#print axioms PvPCore.hpw_toric4d_min_nonzero_syndrome_ge_4
+#print axioms PvPCore.hpw_toric4d_min_nonzero_dual_syndrome_ge_4
+#print axioms PvPCore.hpw_poincare_peierls_unique_window_2_3
+#print axioms PvPCore.hpw_bdl26_first_doubling_exceeds_desitter
+#print axioms PvPCore.hpw_bdl26_round_area_exceeds_baryons
+#print axioms PvPCore.hpw_bdl26_desitter_baryonic_refutation
+#print axioms PvPCore.hpw_ising_3d_compact_barrier_600_in_1000_spins
 
 -- Pillar 31: Weinberg-Witten spin-2 no-go vs. spin-1 survival, linearized graviton TT-polarization threshold d >= 3, positive-mass U1 multipole cancellation, & sub-horizon reflective fixed point
 #print axioms PvPCore.wwr_dyadicQ_inv2_spec
