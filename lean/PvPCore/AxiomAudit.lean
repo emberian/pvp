@@ -25,6 +25,7 @@ import PvPCore.Syntax
 import PvPCore.MetaCAPP
 import PvPCore.WAYCatalytic
 import PvPCore.KoszulGoI
+import PvPCore.TensorIdempotence
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -521,3 +522,38 @@ import PvPCore.KoszulGoI
 #print axioms PvPCore.bosonic_swap_mul_fswap_eq_cz
 #print axioms PvPCore.bosonic_swap_breaks_matchgate
 #print axioms PvPCore.fswap_linear_vs_bosonic_swap_cubic_majorana
+-- Pillar: Metric/Euclidean tensor cut pricing, 1D vs 2D grid isoperimetry, permanent vs determinant, & Boolean x^2=x idempotence collapse
+#print axioms PvPCore.triPrice3_symm
+#print axioms PvPCore.triPrice3_nonneg
+#print axioms PvPCore.triPrice3_dominates_each_edge
+#print axioms PvPCore.triHalfPerim3_dominates_each_edge
+#print axioms PvPCore.triPrice3_steiner_star_lower_bound
+#print axioms PvPCore.triCut_boundary_sandwich
+#print axioms PvPCore.cutEdgePrice_submodular
+#print axioms PvPCore.cutEdgePrice_subadditive
+#print axioms PvPCore.lineCutCount_pos_of_mixed
+#print axioms PvPCore.chain1D_prefix_cut_eq_one
+#print axioms PvPCore.chain1D_prefix_cut_le_one
+#print axioms PvPCore.grid2D_isoperimetric_lower_bound
+#print axioms PvPCore.grid2D_monochromatic_or_mixed_dichotomy
+#print axioms PvPCore.grid2D_balanced_cut_lower_bound
+#print axioms PvPCore.matchgate_1D_vs_grid_2D_crossing_synthesis
+#print axioms PvPCore.matPerm_eq_matDet_of_char_two
+#print axioms PvPCore.matPerm_eq_matDet_gf2
+#print axioms PvPCore.matPerm_allOnes_eq_factorial
+#print axioms PvPCore.matDet_allOnes_eq_zero
+#print axioms PvPCore.matPerm_ne_matDet_allOnes_ordered
+#print axioms PvPCore.matPerm_ne_matDet_int_2x2
+#print axioms PvPCore.matPerm_ne_matDet_int_3x3
+#print axioms PvPCore.polya_2x2_signed_det_eq_perm
+#print axioms PvPCore.polya_3x3_no_hadamard_det_eq_perm
+#print axioms PvPCore.evalFormal_boolean_eq_multilinearize
+#print axioms PvPCore.multilinearize_isMultilinear
+#print axioms PvPCore.multilinearize_idem
+#print axioms PvPCore.multilinear_poly_unique_on_cube
+#print axioms PvPCore.evalBoolPoly_eq_iff_multilinearize_eq
+#print axioms PvPCore.evalFormal_idempVanishPoly_eq_prod
+#print axioms PvPCore.idempVanishPoly_eval_two_eq_two_pow
+#print axioms PvPCore.idempVanishPoly_zero_on_cube_and_multilinearize
+#print axioms PvPCore.idempVanishPoly_support_card_int
+#print axioms PvPCore.idempVanishPoly_nonzero_formal_yet_zero_on_cube
