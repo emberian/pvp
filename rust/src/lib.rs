@@ -1,4 +1,5 @@
 pub mod bent_impostor;
+pub mod bgk_hlf;
 pub mod cubic_f2;
 pub mod dvr_snf;
 pub mod mcsp_quantum;

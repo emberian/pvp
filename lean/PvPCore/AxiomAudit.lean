@@ -30,6 +30,7 @@ import PvPCore.QuantumKolmogorovEFI
 import PvPCore.TensorIdempotence
 import PvPCore.QuantumNaturalProofs
 import PvPCore.QuantumWilliamsWinWin
+import PvPCore.ShallowSupremacyBGK
 import PvPCore.WhiteBoxForrelation
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
@@ -729,6 +730,54 @@ import PvPCore.WhiteBoxForrelation
 #print axioms PvPCore.agg_theorem_3_4_natprop_winwin
 #print axioms PvPCore.agg_theorem_1_learning_implies_bqe_not_subset_poly
 #print axioms PvPCore.agg21_interfaces_nonvacuous
+
+-- Pillar 23: Unconditional oracle-free shallow quantum supremacy (Bravyi-Gosset-Konig Science 2018: QNC^0 vs NC^0 / RNC^0)
+#print axioms PvPCore.cHad2_unitary
+#print axioms PvPCore.cSdag2_unitary
+#print axioms PvPCore.cLocalGHZGate_unitary
+#print axioms PvPCore.ghzH0_unitary
+#print axioms PvPCore.ghzCnot01_unitary
+#print axioms PvPCore.ghzCnot02_unitary
+#print axioms PvPCore.ghzPrepState_closed_form
+#print axioms PvPCore.ghzPrepState_unit
+#print axioms PvPCore.ghzMeasureLayer_unitary
+#print axioms PvPCore.ghz_quantum_circuit_wins_every_valid_input_with_certainty
+#print axioms PvPCore.no_local_classical_strategy_wins_all_ghz
+#print axioms PvPCore.local_deterministic_strategy_wins_at_most_three
+#print axioms PvPCore.local_probabilistic_strategy_max_three_quarters
+#print axioms PvPCore.hlfQuadMod4_xor
+#print axioms PvPCore.hlfQuadMod4_even_on_kernel
+#print axioms PvPCore.hlfHiddenLinear_xor
+#print axioms PvPCore.walsh_char_sum_complex
+#print axioms PvPCore.hadLayerN_unitary
+#print axioms PvPCore.diagPhaseOp_unitary
+#print axioms PvPCore.hlfQuantumState_unit
+#print axioms PvPCore.hlf_quantum_symmetry_identity
+#print axioms PvPCore.hlf_quantum_zero_on_invalid_output
+#print axioms PvPCore.hlf_quantum_wins_with_certainty
+#print axioms PvPCore.gridColorPartner_matching
+#print axioms PvPCore.gridColorEdge_partition
+#print axioms PvPCore.depth6QNC0Mat_unitary
+#print axioms PvPCore.grid_hlf_factors_depth6_qnc0
+#print axioms PvPCore.depth6_qnc0_solves_2d_hlf_with_certainty
+#print axioms PvPCore.star3_arms_disjoint
+#print axioms PvPCore.star3HLF_gridSupported
+#print axioms PvPCore.star3Kernel_in_kernel
+#print axioms PvPCore.bipartite_kernel_upperEdge_even
+#print axioms PvPCore.star3Kernel_hiddenLinear
+#print axioms PvPCore.BoolGateExpr.support_length_le
+#print axioms PvPCore.BoolGateExpr.eval_eq_of_support_agree
+#print axioms PvPCore.clean_triple_local_ghz_decomp
+#print axioms PvPCore.clean_triple_wins_at_most_three
+#print axioms PvPCore.clean_triple_refutes_deterministic
+#print axioms PvPCore.countFinHitList_le
+#print axioms PvPCore.badTripleCount_le
+#print axioms PvPCore.star3_threshold_lt
+#print axioms PvPCore.exists_clean_triple_of_large_grid
+#print axioms PvPCore.nc0_cannot_solve_2d_hlf
+#print axioms PvPCore.rnc0_fixed_cone_max_three_quarters
+#print axioms PvPCore.nc0_average_case_2d_hlf_bound
+#print axioms PvPCore.rnc0_mixture_average_case_2d_hlf_bound
 
 -- Pillar 24: White-Box Forrelation PromiseBQP-completeness, Gap-CubicPhase compiler, bent parity-flip, & GL(M, F_2) contragredient invariance
 #print axioms PvPCore.evalCircuitMat_hadamardAll_eq_hadamardCubeQ
