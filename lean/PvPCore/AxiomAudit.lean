@@ -1018,6 +1018,16 @@ import PvPCore.ScrambledExtremalAndKloosterman
 #print axioms PvPCore.abqcl_fYes_count
 #print axioms PvPCore.abqcl_dual_subspace_qnc0_exact
 #print axioms PvPCore.abqcl_dual_subspace_dqc1_bias_sq_le
+#print axioms PvPCore.abqcl_queryProd_telescope
+#print axioms PvPCore.abqcl_trace_sandwich_sq_le
+#print axioms PvPCore.abqcl_fYes_indexCount
+#print axioms PvPCore.abqcl_frob_oracleDelta
+#print axioms PvPCore.abqcl_dual_subspace_dqck_T_query_lower_bound
+#print axioms PvPCore.abqcl_hadamard2m_sq
+#print axioms PvPCore.abqcl_cosetOracle_orth
+#print axioms PvPCore.abqcl_qnc0State_amp
+#print axioms PvPCore.abqcl_qnc0Accept_eq
+#print axioms PvPCore.abqcl_dual_subspace_qnc0_circuit_exact
 
 -- Pillar 29: Double critical ROBP width threshold (w*_exact = 3 < w*_approx = 4), exact 11/4 3-step L1-contraction, & White-Box Extremal Forrelation cryptanalysis
 #print axioms PvPCore.w3ef_forrSum_le_fourierL1

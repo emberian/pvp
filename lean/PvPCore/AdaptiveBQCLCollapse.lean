@@ -47,6 +47,14 @@
        `1 - 2^{-m}` versus `0` (`abqcl_dual_subspace_qnc0_exact`), and a single `DQC_1` trace query
        moves the normalized trace by at most `2 (2^m - 1) / 2^{2m}`
        (`abqcl_dual_subspace_dqc1_bias_sq_le`).
+     - Gate-level `QNC^0` coset sampling `(H^{⊗2m} ⊗ I) U_g (H^{⊗2m} ⊗ I) |0⟩` with exact
+       output amplitudes and acceptance `1 - 2^{-m}` versus `0`
+       (`abqcl_dual_subspace_qnc0_circuit_exact`).
+     - Arbitrary `T`-query `DQC_k` circuits (`k` clean qubits, any `d`-dimensional mixed
+       workspace, arbitrary orthogonal steps, unlimited coset-oracle access, and an arbitrary
+       orthogonal observable) satisfy `2^m (E_YES - E_NO)^2 ≤ 16 · 2^k T^2 (2^{2m} d)^2` via a
+       telescoping hybrid and Frobenius Cauchy–Schwarz
+       (`abqcl_dual_subspace_dqck_T_query_lower_bound`).
 -/
 
 import PvPCore.MetaCAPP
@@ -54,6 +62,7 @@ import PvPCore.WAYCatalytic
 import PvPCore.Syntax
 import PvPCore.CatalyticMonogamy
 import PvPCore.BaryonicPhysicsBounds
+import PvPCore.CubicPhase
 
 namespace PvPCore
 
@@ -3050,7 +3059,8 @@ theorem abqcl_cubeSum_absLe {R : Type} [LinearOrderedCommRing R] :
     1. `Tr(Q D_YES) - Tr(Q D_NO) = -2 ∑_{(u,v) ∈ S_M^⊥ \ 0} q(u, v)` with `D_f = diag((-1)^f)`, and
     2. `|∑_{(u,v) ∈ S_M^⊥ \ 0} q(u, v)| ≤ 2^m - 1`,
     so the normalized one-query trace difference is at most `2 (2^m - 1) / 2^{2m} < 2^{1 - m}`;
-    its square is at most `4 · 2^{-2m}`. -/
+    its square is at most `4 · 2^{-2m}`. This is the diagonal one-query case; the general
+    `T`-query `DQC_k` bound is `abqcl_dual_subspace_dqck_T_query_lower_bound`. -/
 theorem abqcl_dual_subspace_dqc1_bias_sq_le {R : Type} [LinearOrderedCommRing R] {m : Nat}
     (M : Fin m → Fin m → Bool) (q : (Fin m → Bool) → (Fin m → Bool) → R)
     (hq : ∀ u v, absLe (q u v) 1) :
@@ -3086,5 +3096,832 @@ theorem abqcl_dual_subspace_dqc1_bias_sq_le {R : Type} [LinearOrderedCommRing R]
     exact hbound
 
 end DualSubspaceOracle
+
+/-! #### `T`-Query `DQC_k` Lower Bound for the Dual-Subspace Oracle
+
+  A `T`-query `DQC_k` circuit acts on `2^k` clean dimensions, the `2m`-qubit oracle register
+  (indexed as `Fin (2^m * 2^m)`, pairs `(u, v)`), and a `d`-dimensional maximally mixed workspace.
+  Between phase queries `D_f = I ⊗ diag((-1)^{f(u,v)}) ⊗ I` it applies arbitrary orthogonal maps,
+  which already include any number of queries to the coset oracle and any dependence on `M`.
+  The telescoping hybrid plus Frobenius Cauchy–Schwarz bounds the trace difference between
+  `f_YES` and `f_NO`. -/
+
+section DQCkMultiQueryLowerBound
+
+open CommRingOps LinearOrderedCommRing
+
+variable {R : Type} [LinearOrderedCommRing R]
+
+/-- Diagonal matrix. -/
+def abqcl_diagMat {n : Nat} (g : Fin n → R) : Mat n n R := fun i j => if i = j then g i else 0
+
+theorem abqcl_diagMat_mul {n : Nat} (g h : Fin n → R) :
+    matMul (abqcl_diagMat g) (abqcl_diagMat h) = abqcl_diagMat (fun i => g i * h i) := by
+  funext i j
+  simp only [matMul, abqcl_diagMat]
+  rw [finSum_eq_single i (fun l hl => by
+    have hne : ¬ i = l := fun e => hl e.symm
+    simp only [hne, ↓reduceIte, zero_mul])]
+  by_cases hij : i = j
+  · subst hij; simp only [↓reduceIte]
+  · simp only [hij, ↓reduceIte, mul_zero]
+
+theorem abqcl_diagMat_transpose {n : Nat} (g : Fin n → R) :
+    transpose (abqcl_diagMat g) = abqcl_diagMat g := by
+  funext i j
+  simp only [transpose, abqcl_diagMat]
+  by_cases hij : i = j
+  · subst hij; rfl
+  · have hji : ¬ j = i := fun e => hij e.symm
+    simp only [hij, hji, ↓reduceIte]
+
+theorem abqcl_diagMat_sub {n : Nat} (g h : Fin n → R) :
+    matSub (abqcl_diagMat g) (abqcl_diagMat h) = abqcl_diagMat (fun i => g i - h i) := by
+  funext i j
+  simp only [matSub, abqcl_diagMat]
+  by_cases hij : i = j
+  · simp only [hij, ↓reduceIte]
+  · simp only [hij, ↓reduceIte]; exact sub_self 0
+
+theorem abqcl_frobNormSq_diagMat {n : Nat} (g : Fin n → R) :
+    frobNormSq (abqcl_diagMat g) = finSum (fun i => g i * g i) := by
+  unfold frobNormSq
+  refine finSum_congr (fun i => ?_)
+  rw [finSum_eq_single i (fun j hj => by
+    have hne : ¬ i = j := fun e => hj e.symm
+    simp only [abqcl_diagMat, hne, ↓reduceIte, mul_zero])]
+  simp only [abqcl_diagMat, ↓reduceIte]
+
+theorem abqcl_transpose_matSub {m n : Nat} (A B : Mat m n R) :
+    transpose (matSub A B) = matSub (transpose A) (transpose B) := rfl
+
+theorem abqcl_le_of_sub_eq {x y z : R} (h : y - x = z) (hz : le 0 z) : le x y := by
+  rw [le_iff_sub_nonneg_bp, h]; exact hz
+
+theorem abqcl_matSub_matKron_id_left {n mC nC : Nat} (B C : Mat mC nC R) :
+    matSub (matKron (matId n) B) (matKron (matId n) C) = matKron (matId n) (matSub B C) := by
+  apply mat_prod_ext; intro i τ1 j τ2
+  simp only [matSub, matKron_encodePair]; exact (mul_sub _ _ _).symm
+
+/-- Phase `(-1)^{f(u, v)}` on the oracle register `Fin (2^m * 2^m)`. -/
+def abqcl_oraclePhase (m : Nat) (f : (Fin m → Bool) → (Fin m → Bool) → Bool) :
+    Fin (2 ^ m * 2 ^ m) → R :=
+  fun a => if f (basisBits (splitIdx a).1) (basisBits (splitIdx a).2) then -1 else 1
+
+/-- Lifted phase oracle `I_{2^k} ⊗ diag((-1)^f) ⊗ I_d`. -/
+def abqcl_liftPhaseOracle (k m d : Nat) (f : (Fin m → Bool) → (Fin m → Bool) → Bool) :
+    Mat (2 ^ k * ((2 ^ m * 2 ^ m) * d)) (2 ^ k * ((2 ^ m * 2 ^ m) * d)) R :=
+  matKron (matId (2 ^ k)) (matKron (abqcl_diagMat (abqcl_oraclePhase m f)) (matId d))
+
+theorem abqcl_liftPhaseOracle_symm (k m d : Nat) (f : (Fin m → Bool) → (Fin m → Bool) → Bool) :
+    transpose (abqcl_liftPhaseOracle (R := R) k m d f) = abqcl_liftPhaseOracle k m d f := by
+  unfold abqcl_liftPhaseOracle
+  rw [transpose_matKron, transpose_matKron, transpose_matId, transpose_matId,
+    abqcl_diagMat_transpose]
+
+theorem abqcl_liftPhaseOracle_orth (k m d : Nat) (f : (Fin m → Bool) → (Fin m → Bool) → Bool) :
+    IsOrthogonalMat (abqcl_liftPhaseOracle (R := R) k m d f) := by
+  have hD : IsOrthogonalMat (abqcl_diagMat (abqcl_oraclePhase (R := R) m f)) := by
+    have hsq : matMul (abqcl_diagMat (abqcl_oraclePhase (R := R) m f))
+        (abqcl_diagMat (abqcl_oraclePhase m f)) = matId (2 ^ m * 2 ^ m) := by
+      rw [abqcl_diagMat_mul]
+      funext i j
+      simp only [abqcl_diagMat, matId, abqcl_oraclePhase]
+      by_cases hij : i = j
+      · simp only [hij, ↓reduceIte]
+        split
+        · rw [neg_mul_neg, one_mul]
+        · exact one_mul 1
+      · simp only [hij, ↓reduceIte]
+    exact ⟨by rw [abqcl_diagMat_transpose, hsq], by rw [abqcl_diagMat_transpose, hsq]⟩
+  exact matKron_orthogonal (isOrthogonalMat_id _) (matKron_orthogonal hD (isOrthogonalMat_id _))
+
+theorem abqcl_liftPhaseOracle_false (k m d : Nat) :
+    abqcl_liftPhaseOracle (R := R) k m d (fun _ _ => false) =
+      matId (2 ^ k * ((2 ^ m * 2 ^ m) * d)) := by
+  unfold abqcl_liftPhaseOracle
+  have h1 : abqcl_diagMat (abqcl_oraclePhase (R := R) m (fun _ _ => false)) =
+      matId (2 ^ m * 2 ^ m) := rfl
+  rw [h1, matKron_id, matKron_id]
+
+/-- `T`-step query product `U_{T-1} D U_{T-2} D ⋯ U_0 D U_init`. -/
+def abqcl_queryProd {D : Nat} : (T : Nat) → (Fin T → Mat D D R) → Mat D D R → Mat D D R → Mat D D R
+  | 0, _, _, U0 => U0
+  | T + 1, U, Dor, U0 =>
+      matMul (U (Fin.last T)) (matMul Dor (abqcl_queryProd T (fun t => U t.castSucc) Dor U0))
+
+theorem abqcl_queryProd_orth {D : Nat} : ∀ (T : Nat) (U : Fin T → Mat D D R) (Dor U0 : Mat D D R),
+    (∀ t, IsOrthogonalMat (U t)) → IsOrthogonalMat Dor → IsOrthogonalMat U0 →
+      IsOrthogonalMat (abqcl_queryProd T U Dor U0)
+  | 0, _, _, _, _, _, h0 => h0
+  | T + 1, _, Dor, U0, hU, hD, h0 =>
+      isOrthogonalMat_mul (hU _) (isOrthogonalMat_mul hD
+        (abqcl_queryProd_orth T _ Dor U0 (fun _ => hU _) hD h0))
+
+/-- Append `x` after `f` (a `Fin.snoc` with elementary evaluation lemmas). -/
+def abqcl_finSnoc {α : Type} {T : Nat} (f : Fin T → α) (x : α) : Fin (T + 1) → α :=
+  fun t => if h : t.val < T then f ⟨t.val, h⟩ else x
+
+theorem abqcl_finSnoc_castSucc {α : Type} {T : Nat} (f : Fin T → α) (x : α) (t : Fin T) :
+    abqcl_finSnoc f x t.castSucc = f t := by
+  show (if h : t.val < T then f ⟨t.val, h⟩ else x) = f t
+  simp only [t.isLt, ↓reduceDIte]
+
+theorem abqcl_finSnoc_last {α : Type} {T : Nat} (f : Fin T → α) (x : α) :
+    abqcl_finSnoc f x (Fin.last T) = x := by
+  show (if h : T < T then f ⟨T, h⟩ else x) = x
+  simp only [Nat.lt_irrefl, ↓reduceDIte]
+
+/-- **Telescoping hybrid**: `C(D_Y) - C(I) = ∑_t A_t (D_Y - I) B_t` with orthogonal `A_t, B_t`. -/
+theorem abqcl_queryProd_telescope {D : Nat} :
+    ∀ (T : Nat) (U : Fin T → Mat D D R) (DY U0 : Mat D D R),
+      (∀ t, IsOrthogonalMat (U t)) → IsOrthogonalMat DY → IsOrthogonalMat U0 →
+      ∃ A B : Fin T → Mat D D R, (∀ t, IsOrthogonalMat (A t)) ∧ (∀ t, IsOrthogonalMat (B t)) ∧
+        matSub (abqcl_queryProd T U DY U0) (abqcl_queryProd T U (matId D) U0) =
+          matFinSum (fun t => matMul (A t) (matMul (matSub DY (matId D)) (B t)))
+  | 0, _, _, U0, _, _, _ => by
+      refine ⟨fun t => t.elim0, fun t => t.elim0, fun t => t.elim0, fun t => t.elim0, ?_⟩
+      funext i j
+      exact sub_self (U0 i j)
+  | T + 1, U, DY, U0, hU, hD, h0 => by
+      obtain ⟨A, B, hA, hB, hIH⟩ :=
+        abqcl_queryProd_telescope T (fun t => U t.castSucc) DY U0 (fun t => hU _) hD h0
+      let V := U (Fin.last T)
+      let PY := abqcl_queryProd T (fun t => U t.castSucc) DY U0
+      let PN := abqcl_queryProd T (fun t => U t.castSucc) (matId D) U0
+      let A' : Fin (T + 1) → Mat D D R := abqcl_finSnoc (fun t => matMul V (A t)) V
+      let B' : Fin (T + 1) → Mat D D R := abqcl_finSnoc B PY
+      refine ⟨A', B', fun t => ?_, fun t => ?_, ?_⟩
+      · simp only [A', abqcl_finSnoc]
+        split
+        · exact isOrthogonalMat_mul (hU _) (hA _)
+        · exact hU _
+      · simp only [B', abqcl_finSnoc]
+        split
+        · exact hB _
+        · exact abqcl_queryProd_orth T _ DY U0 (fun _ => hU _) hD h0
+      · show matSub (matMul V (matMul DY PY)) (matMul V (matMul (matId D) PN)) = _
+        have hsplit : matFinSum (fun t => matMul (A' t) (matMul (matSub DY (matId D)) (B' t))) =
+            matAdd (matFinSum (fun t : Fin T => matMul (A' t.castSucc)
+              (matMul (matSub DY (matId D)) (B' t.castSucc))))
+              (matMul (A' (Fin.last T)) (matMul (matSub DY (matId D)) (B' (Fin.last T)))) := rfl
+        rw [hsplit]
+        simp only [A', B', abqcl_finSnoc_castSucc, abqcl_finSnoc_last]
+        rw [matMul_id_left, ← matMul_sub_right]
+        have hinner : matSub (matMul DY PY) PN =
+            matAdd (matMul (matSub DY (matId D)) PY) (matSub PY PN) := by
+          rw [matMul_sub_left, matMul_id_left]
+          funext i j; simp only [matAdd, matSub]; poly_ring_r
+        rw [hinner, hIH, matMul_add_right, matMul_matFinSum_right]
+        have hcomm : ∀ (X Y : Mat D D R), matAdd X Y = matAdd Y X :=
+          fun X Y => funext fun i => funext fun j => add_comm _ _
+        rw [hcomm]
+        congr 1
+        congr 1
+        funext t
+        rw [matMul_assoc]
+
+/-- Frobenius norm is invariant under orthogonal multiplication on either side. -/
+theorem abqcl_frob_orth_left {D : Nat} {P : Mat D D R} (hP : IsOrthogonalMat P) (X : Mat D D R) :
+    frobNormSq (matMul P X) = frobNormSq X := by
+  rw [frobNormSq_eq_trace_transpose_mul, frobNormSq_eq_trace_transpose_mul, transpose_matMul,
+    matMul_assoc, ← matMul_assoc (transpose P) P X, hP.1, matMul_id_left]
+
+theorem abqcl_frob_orth_right {D : Nat} {Q : Mat D D R} (hQ : IsOrthogonalMat Q) (X : Mat D D R) :
+    frobNormSq (matMul X Q) = frobNormSq X := by
+  rw [frobNormSq_eq_trace_transpose_mul, frobNormSq_eq_trace_transpose_mul, transpose_matMul,
+    matMul_assoc, matTrace_mul_comm, matMul_assoc, matMul_assoc, hQ.2, matMul_id_right]
+
+/-- Single hybrid term: `(Tr(Δ P Pz Q))^2 ≤ ‖Δ‖_F^2 ‖Pz‖_F^2` for symmetric `Δ`, orthogonal `P, Q`. -/
+theorem abqcl_trace_sandwich_sq_le {D : Nat} (Δ Pz P Q : Mat D D R) (hΔ : transpose Δ = Δ)
+    (hP : IsOrthogonalMat P) (hQ : IsOrthogonalMat Q) :
+    le (matTrace (matMul Δ (matMul P (matMul Pz Q))) * matTrace (matMul Δ (matMul P (matMul Pz Q))))
+      (frobNormSq Δ * frobNormSq Pz) := by
+  have h := matTrace_mul_sq_le_frob_of_symm Δ (matMul P (matMul Pz Q)) hΔ
+  rwa [abqcl_frob_orth_left hP, abqcl_frob_orth_right hQ] at h
+
+theorem abqcl_conj_diff {D : Nat} (P Q Pz : Mat D D R) :
+    matSub (matMul P (matMul Pz (transpose P))) (matMul Q (matMul Pz (transpose Q))) =
+      matAdd (matMul (matSub P Q) (matMul Pz (transpose P)))
+        (matMul Q (matMul Pz (transpose (matSub P Q)))) := by
+  rw [matMul_sub_left, show transpose (matSub P Q) = matSub (transpose P) (transpose Q) from rfl,
+    matMul_sub_right, matMul_sub_right]
+  funext i j; simp only [matAdd, matSub]; poly_ring_r
+
+/-- `(∑_{t < T} a_t)^2 ≤ T · T · K` when every `a_t^2 ≤ K`. -/
+theorem abqcl_sum_sq_le {T : Nat} (a : Fin T → R) (K : R) (h : ∀ t, le (a t * a t) K) :
+    le (finSum a * finSum a) (natCast T * (natCast T * K)) := by
+  have hcs := finSum_cauchy_schwarz (fun _ : Fin T => (1 : R)) a
+  simp only [one_mul] at hcs
+  rw [finSum_one] at hcs
+  refine le_trans hcs (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp T) ?_)
+  have hle := finSum_le_bp (f := fun t => a t * a t) (g := fun _ => K) h
+  rwa [finSum_const] at hle
+
+theorem abqcl_add_sq_le (x y : R) :
+    le ((x + y) * (x + y)) (natCast 2 * (x * x) + natCast 2 * (y * y)) := by
+  rw [le_iff_sub_nonneg_bp]
+  have h2 : (natCast 2 : R) = 1 + 1 := by
+    show natCast (0 + 1 + 1) = (1 : R) + 1
+    rw [natCast_succ, natCast_succ, natCast_zero, zero_add]
+  rw [h2, show (1 + 1) * (x * x) + (1 + 1) * (y * y) - (x + y) * (x + y) = (x - y) * (x - y) by
+    poly_ring_r]
+  exact mul_self_nonneg _
+
+theorem abqcl_natCast_four : (natCast 4 : R) = 1 + 1 + 1 + 1 := by
+  show natCast (0 + 1 + 1 + 1 + 1) = (1 : R) + 1 + 1 + 1
+  rw [natCast_succ, natCast_succ, natCast_succ, natCast_succ, natCast_zero, zero_add]
+
+/-- Exact count `|S_M^⊥ \ 0| = 2^m - 1` on the indexed oracle register. -/
+theorem abqcl_fYes_indexCount {m : Nat} (M : Fin m → Fin m → Bool) :
+    finSum (fun a : Fin (2 ^ m * 2 ^ m) =>
+      if abqcl_fYes M (basisBits (splitIdx a).1) (basisBits (splitIdx a).2) then (1 : R) else 0) =
+      natCast (2 ^ m) - 1 := by
+  rw [finSum_prod_encodePair]
+  simp only [splitIdx_encodePair]
+  rw [finSum_comm]
+  have hinner : ∀ iv : Fin (2 ^ m),
+      finSum (fun iu : Fin (2 ^ m) =>
+        if abqcl_fYes M (basisBits iu) (basisBits iv) then (1 : R) else 0) =
+        1 - (if iv = basisIndex (fun _ : Fin m => false) then 1 else 0) := by
+    intro iv
+    by_cases hv : iv = basisIndex (fun _ : Fin m => false)
+    · have hz : abqcl_bitEqB (basisBits iv) (fun _ : Fin m => false) = true := by
+        rw [abqcl_bitEqB_iff, hv, basisBits_basisIndex]
+      rw [ite_eq_left hv, sub_self]
+      refine finSum_eq_zero (fun iu => ?_)
+      have hf : abqcl_fYes M (basisBits iu) (basisBits iv) = false := by
+        unfold abqcl_fYes; rw [hz, Bool.not_true, Bool.and_false]
+      rw [hf]; rfl
+    · have hz : abqcl_bitEqB (basisBits iv) (fun _ : Fin m => false) = false := by
+        cases h : abqcl_bitEqB (basisBits iv) (fun _ : Fin m => false)
+        · rfl
+        · exfalso; apply hv; rw [← basisIndex_basisBits iv, (abqcl_bitEqB_iff _ _).mp h]
+      rw [ite_eq_right hv, sub_zero]
+      have hf : ∀ iu : Fin (2 ^ m), abqcl_fYes M (basisBits iu) (basisBits iv) =
+          abqcl_bitEqB (basisBits iu) (abqcl_graphMulT M (basisBits iv)) := by
+        intro iu; unfold abqcl_fYes; rw [hz, Bool.not_false, Bool.and_true]
+      rw [finSum_congr (fun iu => by rw [hf iu])]
+      rw [finSum_eq_single (basisIndex (abqcl_graphMulT M (basisBits iv))) (fun iu hne => by
+        have hb : abqcl_bitEqB (basisBits iu) (abqcl_graphMulT M (basisBits iv)) = false := by
+          cases h : abqcl_bitEqB (basisBits iu) (abqcl_graphMulT M (basisBits iv))
+          · rfl
+          · exfalso; apply hne; rw [← basisIndex_basisBits iu, (abqcl_bitEqB_iff _ _).mp h]
+        rw [hb]; rfl)]
+      have hw : abqcl_bitEqB (basisBits (basisIndex (abqcl_graphMulT M (basisBits iv))))
+          (abqcl_graphMulT M (basisBits iv)) = true := by
+        rw [abqcl_bitEqB_iff, basisBits_basisIndex]
+      rw [hw]; rfl
+  rw [finSum_congr hinner, finSum_sub, finSum_one, finSum_single]
+
+/-- Clean projector `Π_0 = |0^k⟩⟨0^k| ⊗ I`. -/
+def abqcl_cleanProj (k m d : Nat) :
+    Mat (2 ^ k * ((2 ^ m * 2 ^ m) * d)) (2 ^ k * ((2 ^ m * 2 ^ m) * d)) R :=
+  matKron (abqcl_zeroProjK k) (matId ((2 ^ m * 2 ^ m) * d))
+
+theorem abqcl_frob_cleanProj (k m d : Nat) :
+    frobNormSq (abqcl_cleanProj (R := R) k m d) = natCast ((2 ^ m * 2 ^ m) * d) := by
+  unfold abqcl_cleanProj
+  rw [frobNormSq_matKron, frobNormSq_matId]
+  have h1 : frobNormSq (abqcl_zeroProjK (R := R) k) = 1 := by
+    unfold frobNormSq abqcl_zeroProjK
+    rw [finSum_eq_single (basisIndex (fun _ : Fin k => false)) (fun i hi => finSum_eq_zero (fun j => by
+      have hne : ¬ (i = j ∧ i = basisIndex (fun _ : Fin k => false)) := fun e => hi e.2
+      rw [ite_eq_right hne, mul_zero]))]
+    rw [finSum_eq_single (basisIndex (fun _ : Fin k => false)) (fun j hj => by
+      have hne : ¬ (basisIndex (fun _ : Fin k => false) = j ∧
+          basisIndex (fun _ : Fin k => false) = basisIndex (fun _ : Fin k => false)) :=
+        fun e => hj e.1.symm
+      rw [ite_eq_right hne, mul_zero])]
+    rw [ite_eq_left ⟨rfl, rfl⟩, mul_one]
+  rw [h1, one_mul]
+
+/-- `Δ = D_YES - I` and its Frobenius norm `4 · 2^k (2^m - 1) d`. -/
+theorem abqcl_frob_oracleDelta (k m d : Nat) (M : Fin m → Fin m → Bool) :
+    frobNormSq (matSub (abqcl_liftPhaseOracle (R := R) k m d (abqcl_fYes M))
+      (matId (2 ^ k * ((2 ^ m * 2 ^ m) * d)))) =
+      natCast (2 ^ k) * ((natCast 4 * (natCast (2 ^ m) - 1)) * natCast d) := by
+  rw [← abqcl_liftPhaseOracle_false k m d]
+  unfold abqcl_liftPhaseOracle
+  rw [abqcl_matSub_matKron_id_left, matSub_matKron_id, abqcl_diagMat_sub, frobNormSq_matKron,
+    frobNormSq_matKron, frobNormSq_matId, frobNormSq_matId, abqcl_frobNormSq_diagMat]
+  congr 2
+  rw [← abqcl_fYes_indexCount (R := R) M, ← finSum_mul_left]
+  refine finSum_congr (fun a => ?_)
+  simp only [abqcl_oraclePhase, Bool.false_eq_true, ↓reduceIte]
+  rw [abqcl_natCast_four]
+  split <;> poly_ring_r
+
+theorem abqcl_oracleDelta_symm (k m d : Nat) (M : Fin m → Fin m → Bool) :
+    transpose (matSub (abqcl_liftPhaseOracle (R := R) k m d (abqcl_fYes M))
+      (matId (2 ^ k * ((2 ^ m * 2 ^ m) * d)))) =
+      matSub (abqcl_liftPhaseOracle k m d (abqcl_fYes M)) (matId (2 ^ k * ((2 ^ m * 2 ^ m) * d))) := by
+  rw [abqcl_transpose_matSub, abqcl_liftPhaseOracle_symm, transpose_matId]
+
+/-- An arbitrary `T`-query `DQC_k` circuit on `2^k * ((2^m * 2^m) * d)` dimensions. -/
+structure AbqclDQCkOracleCircuit (R : Type) [LinearOrderedCommRing R] (k m d T : Nat) where
+  U_init : Mat (2 ^ k * ((2 ^ m * 2 ^ m) * d)) (2 ^ k * ((2 ^ m * 2 ^ m) * d)) R
+  U_step : Fin T → Mat (2 ^ k * ((2 ^ m * 2 ^ m) * d)) (2 ^ k * ((2 ^ m * 2 ^ m) * d)) R
+  init_orth : IsOrthogonalMat U_init
+  step_orth : ∀ t, IsOrthogonalMat (U_step t)
+
+/-- `C(f) = U_{T-1} D_f ⋯ U_0 D_f U_init`. -/
+def AbqclDQCkOracleCircuit.eval {k m d T : Nat} (C : AbqclDQCkOracleCircuit R k m d T)
+    (f : (Fin m → Bool) → (Fin m → Bool) → Bool) :
+    Mat (2 ^ k * ((2 ^ m * 2 ^ m) * d)) (2 ^ k * ((2 ^ m * 2 ^ m) * d)) R :=
+  abqcl_queryProd T C.U_step (abqcl_liftPhaseOracle k m d f) C.U_init
+
+/-- Unnormalized `DQC_k` expectation `Tr(O C(f) (|0^k⟩⟨0^k| ⊗ I) C(f)^T)`; dividing by
+    `2^{2m} d` gives the expectation on `|0^k⟩⟨0^k| ⊗ I / (2^{2m} d)`. -/
+def abqcl_dqckTraceUnnorm {k m d T : Nat} (C : AbqclDQCkOracleCircuit R k m d T)
+    (O : Mat (2 ^ k * ((2 ^ m * 2 ^ m) * d)) (2 ^ k * ((2 ^ m * 2 ^ m) * d)) R)
+    (f : (Fin m → Bool) → (Fin m → Bool) → Bool) : R :=
+  matTrace (matMul O (matMul (C.eval f) (matMul (abqcl_cleanProj k m d) (transpose (C.eval f)))))
+
+/-- **`T`-Query `DQC_k` Lower Bound (`abqcl_dual_subspace_dqck_T_query_lower_bound`)**: for every
+    `k, m, d, T`, every `M`, every `T`-query circuit with orthogonal steps, and every orthogonal
+    observable `O`,
+    `2^m (E_YES - E_NO)^2 ≤ 16 · 2^k · T^2 · (2^{2m} d)^2`.
+    Normalizing by `2^{2m} d`, the distinguishing bias `Δp` obeys `2^m Δp^2 ≤ 16 · 2^k T^2`, so
+    `T = Ω(2^{(m - k)/2} Δp)` phase queries are needed, while `QNC^0` decides with acceptance
+    `1 - 2^{-m}` versus `0` (`abqcl_dual_subspace_qnc0_exact`). -/
+theorem abqcl_dual_subspace_dqck_T_query_lower_bound {k m d T : Nat}
+    (M : Fin m → Fin m → Bool) (C : AbqclDQCkOracleCircuit R k m d T)
+    (O : Mat (2 ^ k * ((2 ^ m * 2 ^ m) * d)) (2 ^ k * ((2 ^ m * 2 ^ m) * d)) R)
+    (hO : IsOrthogonalMat O) :
+    le (natCast (2 ^ m) * ((abqcl_dqckTraceUnnorm C O (abqcl_fYes M) -
+          abqcl_dqckTraceUnnorm C O (fun _ _ => false)) *
+        (abqcl_dqckTraceUnnorm C O (abqcl_fYes M) - abqcl_dqckTraceUnnorm C O (fun _ _ => false))))
+      (natCast 16 * natCast (2 ^ k) * (natCast T * natCast T) *
+        (natCast ((2 ^ m * 2 ^ m) * d) * natCast ((2 ^ m * 2 ^ m) * d))) := by
+  let Dl := 2 ^ k * ((2 ^ m * 2 ^ m) * d)
+  let DY := abqcl_liftPhaseOracle (R := R) k m d (abqcl_fYes M)
+  let Δ := matSub DY (matId Dl)
+  let Pz := abqcl_cleanProj (R := R) k m d
+  have hDY : IsOrthogonalMat DY := abqcl_liftPhaseOracle_orth k m d _
+  obtain ⟨A, B, hA, hB, htel⟩ :=
+    abqcl_queryProd_telescope T C.U_step DY C.U_init C.step_orth hDY C.init_orth
+  let CY := C.eval (abqcl_fYes M)
+  let CN := C.eval (fun _ _ => false)
+  have hCN : CN = abqcl_queryProd T C.U_step (matId Dl) C.U_init := by
+    show abqcl_queryProd T C.U_step (abqcl_liftPhaseOracle k m d (fun _ _ => false)) C.U_init = _
+    rw [abqcl_liftPhaseOracle_false]
+  have hX : matSub CY CN = matFinSum (fun t => matMul (A t) (matMul Δ (B t))) := by
+    rw [hCN]; exact htel
+  have hCYo : IsOrthogonalMat CY :=
+    abqcl_queryProd_orth T _ DY _ C.step_orth hDY C.init_orth
+  have hCNo : IsOrthogonalMat CN := by
+    rw [hCN]
+    exact abqcl_queryProd_orth T _ _ _ C.step_orth (isOrthogonalMat_id _) C.init_orth
+  have hΔs : transpose Δ = Δ := abqcl_oracleDelta_symm k m d M
+  let a : Fin T → R := fun t =>
+    matTrace (matMul O (matMul (matMul (A t) (matMul Δ (B t))) (matMul Pz (transpose CY))))
+  let b : Fin T → R := fun t =>
+    matTrace (matMul O (matMul CN (matMul Pz (transpose (matMul (A t) (matMul Δ (B t)))))))
+  -- The trace difference splits into the `2T` hybrid terms.
+  have hsplit : abqcl_dqckTraceUnnorm C O (abqcl_fYes M) -
+      abqcl_dqckTraceUnnorm C O (fun _ _ => false) = finSum a + finSum b := by
+    show matTrace (matMul O (matMul CY (matMul Pz (transpose CY)))) -
+      matTrace (matMul O (matMul CN (matMul Pz (transpose CN)))) = _
+    rw [← matTrace_sub_bp, ← matMul_sub_right, abqcl_conj_diff, hX, matMul_add_right,
+      matTrace_add_bp, matMul_matFinSum_left, matMul_matFinSum_right, matTrace_matFinSum_bp]
+    congr 1
+    rw [show transpose (matFinSum (fun t => matMul (A t) (matMul Δ (B t)))) =
+        matFinSum (fun t => transpose (matMul (A t) (matMul Δ (B t)))) from rfl,
+      matMul_matFinSum_right, matMul_matFinSum_right, matMul_matFinSum_right,
+      matTrace_matFinSum_bp]
+  let K := frobNormSq Δ * frobNormSq Pz
+  have ha : ∀ t, le (a t * a t) K := by
+    intro t
+    have heq : a t = matTrace (matMul Δ (matMul (B t)
+        (matMul Pz (matMul (transpose CY) (matMul O (A t)))))) := by
+      show matTrace (matMul O (matMul (matMul (A t) (matMul Δ (B t)))
+        (matMul Pz (transpose CY)))) = _
+      calc matTrace (matMul O (matMul (matMul (A t) (matMul Δ (B t))) (matMul Pz (transpose CY))))
+          = matTrace (matMul (matMul (matMul (A t) (matMul Δ (B t))) (matMul Pz (transpose CY))) O) :=
+            matTrace_mul_comm _ _
+        _ = matTrace (matMul (A t) (matMul Δ (matMul (B t)
+              (matMul Pz (matMul (transpose CY) O))))) := by simp only [matMul_assoc]
+        _ = matTrace (matMul (matMul Δ (matMul (B t) (matMul Pz (matMul (transpose CY) O)))) (A t)) :=
+            matTrace_mul_comm _ _
+        _ = _ := by simp only [matMul_assoc]
+    rw [heq]
+    exact abqcl_trace_sandwich_sq_le Δ Pz (B t) _ hΔs (hB t)
+      (isOrthogonalMat_mul (isOrthogonalMat_transpose hCYo) (isOrthogonalMat_mul hO (hA t)))
+  have hb : ∀ t, le (b t * b t) K := by
+    intro t
+    have heq : b t = matTrace (matMul Δ (matMul (matMul (transpose (A t)) (matMul O CN))
+        (matMul Pz (transpose (B t))))) := by
+      show matTrace (matMul O (matMul CN (matMul Pz (transpose (matMul (A t) (matMul Δ (B t))))))) = _
+      rw [transpose_matMul, transpose_matMul, hΔs]
+      calc matTrace (matMul O (matMul CN (matMul Pz
+            (matMul (matMul (transpose (B t)) Δ) (transpose (A t))))))
+          = matTrace (matMul (matMul CN (matMul Pz
+              (matMul (matMul (transpose (B t)) Δ) (transpose (A t))))) O) := matTrace_mul_comm _ _
+        _ = matTrace (matMul (matMul CN (matMul Pz (transpose (B t))))
+              (matMul Δ (matMul (transpose (A t)) O))) := by simp only [matMul_assoc]
+        _ = matTrace (matMul (matMul Δ (matMul (transpose (A t)) O))
+              (matMul CN (matMul Pz (transpose (B t))))) := matTrace_mul_comm _ _
+        _ = _ := by simp only [matMul_assoc]
+    rw [heq]
+    exact abqcl_trace_sandwich_sq_le Δ Pz _ (transpose (B t)) hΔs
+      (isOrthogonalMat_mul (isOrthogonalMat_transpose (hA t)) (isOrthogonalMat_mul hO hCNo))
+      (isOrthogonalMat_transpose (hB t))
+  -- `(∑a + ∑b)^2 ≤ 2 (∑a)^2 + 2 (∑b)^2 ≤ 4 T^2 K`.
+  have hbound := le_trans (abqcl_add_sq_le (finSum a) (finSum b))
+    (add_le_add_bp (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp 2) (abqcl_sum_sq_le a K ha))
+      (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp 2) (abqcl_sum_sq_le b K hb)))
+  rw [← hsplit] at hbound
+  have hK : K = natCast (2 ^ k) * ((natCast 4 * (natCast (2 ^ m) - 1)) * natCast d) *
+      natCast ((2 ^ m * 2 ^ m) * d) := by
+    show frobNormSq Δ * frobNormSq Pz = _
+    rw [abqcl_frob_oracleDelta, abqcl_frob_cleanProj]
+  rw [hK] at hbound
+  refine le_trans (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp _) hbound) ?_
+  have h16 : (natCast 16 : R) = natCast 4 * natCast 4 := by
+    rw [← natCast_mul]
+  have h2 : (natCast 2 : R) + natCast 2 = natCast 4 := by
+    rw [← natCast_add]
+  have hN : (natCast ((2 ^ m * 2 ^ m) * d) : R) = natCast (2 ^ m) * natCast (2 ^ m) * natCast d := by
+    rw [natCast_mul, natCast_mul]
+  refine abqcl_le_of_sub_eq (z := natCast 4 * natCast 4 * natCast (2 ^ k) * (natCast T * natCast T) *
+      (natCast (2 ^ m) * natCast (2 ^ m) * natCast d) * (natCast (2 ^ m) * natCast d)) ?_ ?_
+  · rw [h16, hN, ← h2]; poly_ring_r
+  · exact mul_nonneg (mul_nonneg (mul_nonneg (mul_nonneg (mul_nonneg (natCast_nonneg_bp 4)
+      (natCast_nonneg_bp 4)) (natCast_nonneg_bp _)) (mul_nonneg (natCast_nonneg_bp T)
+      (natCast_nonneg_bp T))) (mul_nonneg (mul_nonneg (natCast_nonneg_bp _) (natCast_nonneg_bp _))
+      (natCast_nonneg_bp d))) (mul_nonneg (natCast_nonneg_bp _) (natCast_nonneg_bp d))
+
+end DQCkMultiQueryLowerBound
+
+/-! #### Gate-Level `QNC^0` Coset Sampling for the Dual-Subspace Oracle
+
+  Registers: `(x, y) ∈ Fin (2^m * 2^m)` (the `2m` query qubits) and `z ∈ Fin (2^m)`. The circuit is
+  `(H^{⊗2m} ⊗ I) U_g (H^{⊗2m} ⊗ I) |0^{2m}⟩ |0^m⟩` with the coset oracle
+  `U_g |x, y, z⟩ = |x, y, z ⊕ y ⊕ M x⟩` (`g` is constant exactly on cosets of `S_M`). -/
+
+section DualSubspaceQNC0Circuit
+
+open CommRingOps
+
+variable {R : Type} [CommRingOps R]
+
+theorem abqcl_finSum_basisBits_eq_cubeSum {n : Nat} (F : (Fin n → Bool) → R) :
+    finSum (fun idx : Fin (2 ^ n) => F (basisBits idx)) = cubeSum F := by
+  rw [cubeSum_eq_finSum]
+  let π : Fin (2 ^ n) → Fin (2 ^ n) := fun l => encodeBits (basisBits l)
+  let τ : Fin (2 ^ n) → Fin (2 ^ n) := fun k => basisIndex (decodeBits k)
+  have hcongr : (fun idx : Fin (2 ^ n) => F (basisBits idx)) =
+      (fun idx => F (decodeBits (π idx))) := by
+    funext idx; dsimp only [π]; rw [decodeBits_encodeBits]
+  rw [hcongr]
+  exact finSum_bijection π τ
+    (fun l => by dsimp only [π, τ]; rw [decodeBits_encodeBits, basisIndex_basisBits])
+    (fun k => by dsimp only [π, τ]; rw [basisBits_basisIndex, encodeBits_decodeBits])
+    (fun idx => F (decodeBits idx))
+
+theorem abqcl_walshChar_zero_right {m : Nat} (x : Fin m → Bool) :
+    walshChar x (fun _ : Fin m => false) = 1 := by
+  rw [walshChar_symm, walshChar_zero_left]
+
+theorem abqcl_walshChar_sq {m : Nat} (v z : Fin m → Bool) : walshChar v z * walshChar v z = 1 := by
+  rw [walshChar_mul]
+  rw [show (fun k => xor (v k) (v k)) = fun _ : Fin m => false from funext fun k => Bool.xor_self _]
+  exact walshChar_zero_left z
+
+/-- Hadamard transform on the `2m` query qubits, `2^{-m} (-1)^{x · x' ⊕ y · y'}`. -/
+def abqcl_hadamard2m (inv2 : R) (m : Nat) : Mat (2 ^ m * 2 ^ m) (2 ^ m * 2 ^ m) R := fun a b =>
+  abqcl_invPow inv2 m * intCast (walshChar (basisBits (splitIdx a).1) (basisBits (splitIdx b).1) *
+    walshChar (basisBits (splitIdx a).2) (basisBits (splitIdx b).2))
+
+/-- Character orthogonality on index sums: `∑_b (-1)^{a · b ⊕ c · b} = 2^m [a = c]`. -/
+theorem abqcl_index_walsh_orth {m : Nat} (a c : Fin (2 ^ m)) :
+    finSum (fun b : Fin (2 ^ m) =>
+      (intCast (walshChar (basisBits a) (basisBits b) * walshChar (basisBits b) (basisBits c)) : R)) =
+      if a = c then intCast ((2 : Int) ^ m) else 0 := by
+  rw [abqcl_finSum_basisBits_eq_cubeSum (fun y =>
+      (intCast (walshChar (basisBits a) y * walshChar y (basisBits c)) : R)),
+    ← abqcl_intCast_cubeSum]
+  rw [show (fun y => walshChar (basisBits a) y * walshChar y (basisBits c)) =
+      fun y => walshChar (fun k => xor (basisBits a k) (basisBits c k)) y from
+    funext fun y => by rw [walshChar_symm y, walshChar_mul]]
+  by_cases hac : a = c
+  · subst hac
+    simp only [Bool.xor_self, ↓reduceIte]
+    rw [show (fun y : Fin m → Bool => walshChar (fun _ : Fin m => false) y) = fun _ => (1 : Int)
+      from funext fun y => walshChar_zero_left y, cubeSum_const_one]
+  · simp only [hac, ↓reduceIte]
+    rw [cubeSum_walshChar_eq_zero_of_ne_zero, intCast_zero]
+    intro e; apply hac
+    rw [← basisIndex_basisBits a, ← basisIndex_basisBits c]
+    congr 1; funext k
+    have hk := congrFun e k
+    cases h1 : basisBits a k <;> cases h2 : basisBits c k <;> simp_all
+
+/-- `H^{⊗2m}` is an orthogonal involution. -/
+theorem abqcl_hadamard2m_sq (inv2 : R) (h2 : inv2 + inv2 = 1) (m : Nat) :
+    matMul (abqcl_hadamard2m inv2 m) (abqcl_hadamard2m inv2 m) = matId (2 ^ m * 2 ^ m) := by
+  apply mat_prod_ext; intro a1 a2 c1 c2
+  simp only [matMul, abqcl_hadamard2m, matId, splitIdx_encodePair]
+  rw [finSum_prod_encodePair]
+  simp only [splitIdx_encodePair]
+  have hfac : ∀ b1 b2 : Fin (2 ^ m),
+      abqcl_invPow inv2 m * intCast (walshChar (basisBits a1) (basisBits b1) *
+          walshChar (basisBits a2) (basisBits b2)) *
+        (abqcl_invPow inv2 m * intCast (walshChar (basisBits b1) (basisBits c1) *
+          walshChar (basisBits b2) (basisBits c2))) =
+      abqcl_invPow inv2 m * abqcl_invPow inv2 m *
+        ((intCast (walshChar (basisBits a1) (basisBits b1) * walshChar (basisBits b1) (basisBits c1)) : R) *
+          intCast (walshChar (basisBits a2) (basisBits b2) * walshChar (basisBits b2) (basisBits c2))) := by
+    intro b1 b2
+    simp only [intCast_mul]; poly_ring_r
+  simp only [hfac]
+  rw [finSum_congr (fun b1 => finSum_mul_left _ _), finSum_mul_left]
+  rw [finSum_congr (fun b1 => finSum_mul_left _ _), finSum_mul_right, abqcl_index_walsh_orth,
+    abqcl_index_walsh_orth]
+  have hinv := abqcl_invPow_mul_two_pow inv2 h2 m
+  have hpair : (encodePair (a1, a2) = encodePair (c1, c2)) ↔ (a1 = c1 ∧ a2 = c2) := by
+    constructor
+    · intro e
+      have := congrArg splitIdx e
+      simp only [splitIdx_encodePair, Prod.mk.injEq] at this
+      exact this
+    · rintro ⟨rfl, rfl⟩; rfl
+  by_cases h1 : a1 = c1 <;> by_cases h2' : a2 = c2
+  · subst h1; subst h2'
+    simp only [↓reduceIte]
+    calc abqcl_invPow inv2 m * abqcl_invPow inv2 m *
+          (intCast ((2 : Int) ^ m) * intCast ((2 : Int) ^ m))
+        = (abqcl_invPow inv2 m * intCast ((2 : Int) ^ m)) *
+            (abqcl_invPow inv2 m * intCast ((2 : Int) ^ m)) := by poly_ring_r
+      _ = 1 := by rw [hinv, one_mul]
+  · have hne : ¬ encodePair (a1, a2) = encodePair (c1, c2) := fun e => h2' (hpair.mp e).2
+    simp only [h2', hne, ↓reduceIte, mul_zero]
+  · have hne : ¬ encodePair (a1, a2) = encodePair (c1, c2) := fun e => h1 (hpair.mp e).1
+    simp only [h1, hne, ↓reduceIte, zero_mul, mul_zero]
+  · have hne : ¬ encodePair (a1, a2) = encodePair (c1, c2) := fun e => h1 (hpair.mp e).1
+    simp only [h1, hne, ↓reduceIte, zero_mul, mul_zero]
+
+/-- Coset oracle permutation `|x, y, z⟩ ↦ |x, y, z ⊕ y ⊕ M x⟩`. -/
+def abqcl_cosetPerm {m : Nat} (M : Fin m → Fin m → Bool) (p : Fin ((2 ^ m * 2 ^ m) * 2 ^ m)) :
+    Fin ((2 ^ m * 2 ^ m) * 2 ^ m) :=
+  encodePair ((splitIdx p).1, basisIndex (xorVec (basisBits (splitIdx p).2)
+    (xorVec (basisBits (splitIdx (splitIdx p).1).2)
+      (abqcl_graphMul M (basisBits (splitIdx (splitIdx p).1).1)))))
+
+theorem abqcl_cosetPerm_invol {m : Nat} (M : Fin m → Fin m → Bool) (p : Fin ((2 ^ m * 2 ^ m) * 2 ^ m)) :
+    abqcl_cosetPerm M (abqcl_cosetPerm M p) = p := by
+  unfold abqcl_cosetPerm
+  simp only [splitIdx_encodePair, basisBits_basisIndex, xorVec_involutive, basisIndex_basisBits]
+  exact encodePair_splitIdx p
+
+/-- Permutation matrix of an involution is orthogonal. -/
+theorem abqcl_permMat_orth {N : Nat} (π : Fin N → Fin N) (hπ : ∀ p, π (π p) = p) :
+    IsOrthogonalMat (fun p q => if p = π q then (1 : R) else 0) := by
+  have hiff : ∀ i l, i = π l ↔ l = π i := fun i l =>
+    ⟨fun h => by rw [h, hπ], fun h => by rw [h, hπ]⟩
+  refine ⟨?_, ?_⟩
+  · funext i j
+    simp only [matMul, transpose, matId]
+    rw [finSum_eq_single (π i) (fun l hl => by
+      have hne : ¬ l = π i := hl
+      simp only [hne, ↓reduceIte, zero_mul])]
+    by_cases h : i = j
+    · subst h; simp only [↓reduceIte, one_mul]
+    · have hne : ¬ π i = π j := fun e => h (by rw [← hπ i, e, hπ])
+      simp only [hne, h, ↓reduceIte, mul_zero]
+  · funext i j
+    simp only [matMul, transpose, matId]
+    rw [finSum_eq_single (π i) (fun l hl => by
+      have hne : ¬ i = π l := fun e => hl ((hiff i l).mp e)
+      simp only [hne, ↓reduceIte, zero_mul])]
+    by_cases h : i = j
+    · subst h; simp only [hπ, ↓reduceIte, one_mul]
+    · have hne : ¬ j = i := fun e => h e.symm
+      simp only [hπ, h, hne, ↓reduceIte, mul_zero]
+
+def abqcl_cosetOracle {m : Nat} (M : Fin m → Fin m → Bool) :
+    Mat ((2 ^ m * 2 ^ m) * 2 ^ m) ((2 ^ m * 2 ^ m) * 2 ^ m) R :=
+  fun p q => if p = abqcl_cosetPerm M q then 1 else 0
+
+theorem abqcl_cosetOracle_orth {m : Nat} (M : Fin m → Fin m → Bool) :
+    IsOrthogonalMat (abqcl_cosetOracle (R := R) M) :=
+  abqcl_permMat_orth _ (abqcl_cosetPerm_invol M)
+
+/-- Output state `(H^{⊗2m} ⊗ I) U_g (H^{⊗2m} ⊗ I) |0^{2m}⟩ |0^m⟩`. -/
+def abqcl_qnc0State (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool) :
+    Fin ((2 ^ m * 2 ^ m) * 2 ^ m) → R :=
+  matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+    (matVec (abqcl_cosetOracle M)
+      (matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+        (stdKet (encodePair (encodePair (basisIndex (fun _ : Fin m => false),
+          basisIndex (fun _ : Fin m => false)), basisIndex (fun _ : Fin m => false))))))
+
+/-- **Output amplitude**: `ψ(u, v, z) = 2^{-2m} (-1)^{v · z} ∑_x (-1)^{u · x ⊕ v · M x}`, so the
+    `(u, v)` marginal is supported on `S_M^⊥` (`abqcl_dual_subspace_fourier`). -/
+theorem abqcl_qnc0State_amp (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool)
+    (a : Fin (2 ^ m * 2 ^ m)) (z : Fin (2 ^ m)) :
+    abqcl_qnc0State inv2 M (encodePair (a, z)) =
+      abqcl_invPow inv2 m * abqcl_invPow inv2 m *
+        intCast (walshChar (basisBits (splitIdx a).2) (basisBits z) *
+          abqcl_graphFourier M (basisBits (splitIdx a).1) (basisBits (splitIdx a).2)) := by
+  let i0 := basisIndex (fun _ : Fin m => false)
+  have hb0 : basisBits i0 = fun _ => false := basisBits_basisIndex _
+  -- First layer.
+  have hφ1 : ∀ (b : Fin (2 ^ m * 2 ^ m)) (z' : Fin (2 ^ m)),
+      matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+        (stdKet (encodePair (encodePair (i0, i0), i0))) (encodePair (b, z')) =
+        abqcl_invPow inv2 m * (if z' = i0 then 1 else 0) := by
+    intro b z'
+    rw [matVec_stdKet]
+    simp only [matKron_encodePair, abqcl_hadamard2m, splitIdx_encodePair, hb0,
+      abqcl_walshChar_zero_right, matId]
+    rw [show (1 : Int) * 1 = 1 from rfl, intCast_one, mul_one]
+  -- Oracle layer.
+  have hφ2 : ∀ p, matVec (abqcl_cosetOracle M)
+      (matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+        (stdKet (encodePair (encodePair (i0, i0), i0)))) p =
+      matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+        (stdKet (encodePair (encodePair (i0, i0), i0))) (abqcl_cosetPerm M p) := by
+    intro p
+    simp only [matVec, abqcl_cosetOracle]
+    rw [finSum_eq_single (abqcl_cosetPerm M p) (fun q hq => by
+      have hne : ¬ p = abqcl_cosetPerm M q := fun e => hq (by rw [e, abqcl_cosetPerm_invol])
+      simp only [hne, ↓reduceIte, zero_mul])]
+    rw [abqcl_cosetPerm_invol]; simp only [↓reduceIte, one_mul]
+  -- Last layer.
+  show matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+    (matVec (abqcl_cosetOracle M) (matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+      (stdKet (encodePair (encodePair (i0, i0), i0))))) (encodePair (a, z)) = _
+  have hlay : ∀ b : Fin (2 ^ m * 2 ^ m),
+      matVec (abqcl_cosetOracle M) (matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+        (stdKet (encodePair (encodePair (i0, i0), i0)))) (encodePair (b, z)) =
+      abqcl_invPow inv2 m * (if basisIndex (xorVec (basisBits z)
+        (xorVec (basisBits (splitIdx b).2) (abqcl_graphMul M (basisBits (splitIdx b).1)))) = i0
+        then 1 else 0) := by
+    intro b
+    rw [hφ2]; unfold abqcl_cosetPerm; simp only [splitIdx_encodePair]; rw [hφ1]
+  generalize matVec (abqcl_cosetOracle M) (matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+    (stdKet (encodePair (encodePair (i0, i0), i0)))) = φ2 at hlay ⊢
+  simp only [matVec]
+  rw [finSum_prod_encodePair]
+  simp only [matKron_encodePair, matId]
+  rw [finSum_congr (fun b => finSum_eq_single z (fun z' hz' => by
+    have hne : ¬ z = z' := fun e => hz' e.symm
+    simp only [hne, ↓reduceIte, mul_zero, zero_mul]))]
+  simp only [↓reduceIte, mul_one]
+  simp only [hlay]
+  rw [finSum_prod_encodePair]
+  simp only [splitIdx_encodePair, abqcl_hadamard2m]
+  have hinner : ∀ b1 : Fin (2 ^ m),
+      finSum (fun b2 : Fin (2 ^ m) =>
+        abqcl_invPow inv2 m * intCast (walshChar (basisBits (splitIdx a).1) (basisBits b1) *
+          walshChar (basisBits (splitIdx a).2) (basisBits b2)) *
+        (abqcl_invPow inv2 m * (if basisIndex (xorVec (basisBits z)
+          (xorVec (basisBits b2) (abqcl_graphMul M (basisBits b1)))) = i0 then 1 else 0))) =
+      abqcl_invPow inv2 m * abqcl_invPow inv2 m *
+        (intCast (walshChar (basisBits (splitIdx a).2) (basisBits z)) *
+          intCast (walshChar (basisBits (splitIdx a).1) (basisBits b1) *
+            walshChar (basisBits (splitIdx a).2) (abqcl_graphMul M (basisBits b1)))) := by
+    intro b1
+    let w := xorVec (basisBits z) (abqcl_graphMul M (basisBits b1))
+    rw [finSum_eq_single (basisIndex w) (fun b2 hb2 => by
+      have hne : ¬ basisIndex (xorVec (basisBits z)
+          (xorVec (basisBits b2) (abqcl_graphMul M (basisBits b1)))) = i0 := by
+        intro e
+        apply hb2
+        have he := congrArg basisBits e
+        rw [basisBits_basisIndex, hb0] at he
+        rw [← basisIndex_basisBits b2]
+        congr 1; funext k
+        have hk := congrFun he k
+        simp only [xorVec, w] at hk ⊢
+        revert hk
+        generalize basisBits z k = p
+        generalize basisBits b2 k = q
+        generalize abqcl_graphMul M (basisBits b1) k = r
+        revert p q r
+        decide
+      simp only [hne, ↓reduceIte, mul_zero])]
+    have hpos : basisIndex (xorVec (basisBits z)
+        (xorVec (basisBits (basisIndex w)) (abqcl_graphMul M (basisBits b1)))) = i0 := by
+      rw [basisBits_basisIndex]
+      congr 1; funext k
+      simp only [xorVec, w]
+      cases basisBits z k <;> cases abqcl_graphMul M (basisBits b1) k <;> rfl
+    rw [hpos, basisBits_basisIndex]
+    simp only [↓reduceIte, mul_one]
+    rw [walshChar_xor_right, intCast_mul, intCast_mul, intCast_mul]
+    poly_ring_r
+  rw [finSum_congr hinner, finSum_mul_left, finSum_mul_left,
+    abqcl_finSum_basisBits_eq_cubeSum (fun x =>
+      (intCast (walshChar (basisBits (splitIdx a).1) x *
+        walshChar (basisBits (splitIdx a).2) (abqcl_graphMul M x)) : R)),
+    ← abqcl_intCast_cubeSum, intCast_mul]
+  rfl
+
+/-- Acceptance probability of querying `f` on the `(u, v)` register of the output state. -/
+def abqcl_qnc0Accept (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool)
+    (f : (Fin m → Bool) → (Fin m → Bool) → Bool) : R :=
+  finSum (fun p : Fin ((2 ^ m * 2 ^ m) * 2 ^ m) =>
+    abqcl_qnc0State inv2 M p * abqcl_qnc0State inv2 M p *
+      (if f (basisBits (splitIdx (splitIdx p).1).1) (basisBits (splitIdx (splitIdx p).1).2)
+        then 1 else 0))
+
+theorem abqcl_qnc0Accept_eq (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool)
+    (f : (Fin m → Bool) → (Fin m → Bool) → Bool) :
+    abqcl_qnc0Accept inv2 M f =
+      abqcl_invPow inv2 m * abqcl_invPow inv2 m * (abqcl_invPow inv2 m * abqcl_invPow inv2 m) *
+        intCast ((2 : Int) ^ m) * intCast (abqcl_qnc0AcceptNumer M f) := by
+  unfold abqcl_qnc0Accept
+  rw [finSum_prod_encodePair]
+  simp only [splitIdx_encodePair, abqcl_qnc0State_amp]
+  have hz : ∀ a : Fin (2 ^ m * 2 ^ m), finSum (fun z : Fin (2 ^ m) =>
+      abqcl_invPow inv2 m * abqcl_invPow inv2 m *
+          intCast (walshChar (basisBits (splitIdx a).2) (basisBits z) *
+            abqcl_graphFourier M (basisBits (splitIdx a).1) (basisBits (splitIdx a).2)) *
+        (abqcl_invPow inv2 m * abqcl_invPow inv2 m *
+          intCast (walshChar (basisBits (splitIdx a).2) (basisBits z) *
+            abqcl_graphFourier M (basisBits (splitIdx a).1) (basisBits (splitIdx a).2))) *
+        (if f (basisBits (splitIdx a).1) (basisBits (splitIdx a).2) then (1 : R) else 0)) =
+      abqcl_invPow inv2 m * abqcl_invPow inv2 m * (abqcl_invPow inv2 m * abqcl_invPow inv2 m) *
+        intCast ((2 : Int) ^ m) *
+        intCast (abqcl_graphFourier M (basisBits (splitIdx a).1) (basisBits (splitIdx a).2) *
+          abqcl_graphFourier M (basisBits (splitIdx a).1) (basisBits (splitIdx a).2) *
+          (if f (basisBits (splitIdx a).1) (basisBits (splitIdx a).2) then 1 else 0)) := by
+    intro a
+    have hpt : ∀ z : Fin (2 ^ m),
+        abqcl_invPow inv2 m * abqcl_invPow inv2 m *
+            intCast (walshChar (basisBits (splitIdx a).2) (basisBits z) *
+              abqcl_graphFourier M (basisBits (splitIdx a).1) (basisBits (splitIdx a).2)) *
+          (abqcl_invPow inv2 m * abqcl_invPow inv2 m *
+            intCast (walshChar (basisBits (splitIdx a).2) (basisBits z) *
+              abqcl_graphFourier M (basisBits (splitIdx a).1) (basisBits (splitIdx a).2))) *
+          (if f (basisBits (splitIdx a).1) (basisBits (splitIdx a).2) then (1 : R) else 0) =
+        abqcl_invPow inv2 m * abqcl_invPow inv2 m * (abqcl_invPow inv2 m * abqcl_invPow inv2 m) *
+          intCast (abqcl_graphFourier M (basisBits (splitIdx a).1) (basisBits (splitIdx a).2) *
+            abqcl_graphFourier M (basisBits (splitIdx a).1) (basisBits (splitIdx a).2) *
+            (if f (basisBits (splitIdx a).1) (basisBits (splitIdx a).2) then 1 else 0)) := by
+      intro z
+      have hw := abqcl_walshChar_sq (basisBits (splitIdx a).2) (basisBits z)
+      have hif : (if f (basisBits (splitIdx a).1) (basisBits (splitIdx a).2) then (1 : R) else 0) =
+          intCast (if f (basisBits (splitIdx a).1) (basisBits (splitIdx a).2) then (1 : Int) else 0) := by
+        split
+        · exact intCast_one.symm
+        · rfl
+      have hWW : (intCast (walshChar (basisBits (splitIdx a).2) (basisBits z)) : R) *
+          intCast (walshChar (basisBits (splitIdx a).2) (basisBits z)) = 1 := by
+        rw [← intCast_mul, hw, intCast_one]
+      rw [hif]
+      simp only [intCast_mul]
+      generalize (intCast (walshChar (basisBits (splitIdx a).2) (basisBits z)) : R) = W at hWW ⊢
+      generalize abqcl_invPow inv2 m = P
+      generalize (intCast (abqcl_graphFourier M (basisBits (splitIdx a).1)
+        (basisBits (splitIdx a).2)) : R) = Fv
+      generalize (intCast (if f (basisBits (splitIdx a).1) (basisBits (splitIdx a).2)
+        then (1 : Int) else 0) : R) = Iv
+      calc P * P * (W * Fv) * (P * P * (W * Fv)) * Iv = P * P * (P * P) * (W * W) * (Fv * Fv * Iv) := by
+            poly_ring_r
+        _ = P * P * (P * P) * (Fv * Fv * Iv) := by rw [hWW, mul_one]
+    rw [finSum_congr hpt, finSum_const]
+    have hc : ((2 ^ m : Nat) : Int) = (2 : Int) ^ m := by rw [Int.natCast_pow]; rfl
+    rw [show (natCast (2 ^ m) : R) = intCast ((2 : Int) ^ m) by
+      rw [← hc]; exact (intCast_ofNat _).symm]
+    poly_ring_r
+  rw [finSum_congr hz, finSum_mul_left, finSum_prod_encodePair]
+  simp only [splitIdx_encodePair]
+  rw [finSum_comm, abqcl_qnc0AcceptNumer]
+  congr 1
+  rw [abqcl_intCast_cubeSum, ← abqcl_finSum_basisBits_eq_cubeSum]
+  refine finSum_congr (fun iv => ?_)
+  rw [abqcl_intCast_cubeSum, ← abqcl_finSum_basisBits_eq_cubeSum]
+
+/-- **Gate-Level `QNC^0` Coset Sampling (`abqcl_dual_subspace_qnc0_circuit_exact`)**: the circuit
+    `(H^{⊗2m} ⊗ I) U_g (H^{⊗2m} ⊗ I)` on `|0^{2m}⟩ |0^m⟩` (with `H^{⊗2m}` an orthogonal involution
+    and `U_g` an involutive permutation) followed by one query to `f` accepts with probability
+    exactly `1 - 2^{-m}` for `f_YES` and `0` for `f_NO`, for every `M`. -/
+theorem abqcl_dual_subspace_qnc0_circuit_exact (inv2 : R) (h2 : inv2 + inv2 = 1) {m : Nat}
+    (M : Fin m → Fin m → Bool) :
+    matMul (abqcl_hadamard2m inv2 m) (abqcl_hadamard2m inv2 m) = matId (2 ^ m * 2 ^ m) ∧
+    IsOrthogonalMat (abqcl_cosetOracle (R := R) M) ∧
+    abqcl_qnc0Accept inv2 M (abqcl_fYes M) * intCast ((2 : Int) ^ m) =
+      intCast ((2 : Int) ^ m - 1) ∧
+    abqcl_qnc0Accept inv2 M (fun _ _ => false) = 0 := by
+  have hinv := abqcl_invPow_mul_two_pow inv2 h2 m
+  refine ⟨abqcl_hadamard2m_sq inv2 h2 m, abqcl_cosetOracle_orth M, ?_, ?_⟩
+  · rw [abqcl_qnc0Accept_eq, (abqcl_dual_subspace_qnc0_exact M).1, intCast_mul, intCast_mul]
+    calc abqcl_invPow inv2 m * abqcl_invPow inv2 m * (abqcl_invPow inv2 m * abqcl_invPow inv2 m) *
+          intCast ((2 : Int) ^ m) *
+          (intCast ((2 : Int) ^ m) * intCast ((2 : Int) ^ m) * intCast ((2 : Int) ^ m - 1)) *
+          intCast ((2 : Int) ^ m)
+        = (abqcl_invPow inv2 m * intCast ((2 : Int) ^ m)) *
+            ((abqcl_invPow inv2 m * intCast ((2 : Int) ^ m)) *
+              ((abqcl_invPow inv2 m * intCast ((2 : Int) ^ m)) *
+                ((abqcl_invPow inv2 m * intCast ((2 : Int) ^ m)) *
+                  intCast ((2 : Int) ^ m - 1)))) := by poly_ring_r
+      _ = intCast ((2 : Int) ^ m - 1) := by rw [hinv, one_mul, one_mul, one_mul, one_mul]
+  · rw [abqcl_qnc0Accept_eq, (abqcl_dual_subspace_qnc0_exact M).2, intCast_zero, mul_zero]
+
+end DualSubspaceQNC0Circuit
 
 end PvPCore
