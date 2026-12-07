@@ -10,11 +10,16 @@
 //! 2. Affine-scrambled and affine-modulated Dillon `PS_ap` (`m in {4, 5, 6}`, `n = 2m`)
 //!    and Kasami bent (`n in {8, 10, 12}`) extremal Forrelation generators with exact
 //!    duals verified against the full Walsh-Hadamard transform.
-//! 3. Deterministic polynomial-time white-box attack on scrambled Dillon `PS_ap` via
+//! 3. Deterministic white-box attack on scrambled Dillon `PS_ap` via
 //!    the top-degree extended derivation Lie algebra `der_ext(T)`, its Lie center,
 //!    characteristic-2 Frobenius squaring projection (plus nilpotent centralizer
 //!    fallback at `m = 4`), linear shift recovery `z_0 = (M + I)^{-1} delta`, and
-//!    single-query recovery `sigma = F(z_0) ^ <z_0, y*> ^ G(y*)`.
+//!    single-query recovery `sigma = F(z_0) ^ <z_0, y*> ^ G(y*)`. Complexity model: `PS_ap`
+//!    has degree `m = n/2`, so its expanded ANF has `|F| = Theta(C(n, n/2)) = Theta(2^n / sqrt(n))`
+//!    monomials, and a Moebius transform plus FWHT already breaks it in `O(n 2^n) = O~(|F|)`.
+//!    The attack here is polynomial in `|F|` (sparse top-monomial lookups, `O(2^{n/2})`
+//!    spread-transversal probes) and is a structural statement about which symmetries of the
+//!    top-degree form survive scrambling, not a `poly(n)` attack on a `poly(n)`-size input.
 //! 4. Comparative invariants across `M#`, Dillon `PS_ap`, and Kasami (demonstrating
 //!    why naive centroids collapse to dimension 1 while `der_ext(T)` isolates `F_{2^m}`
 //!    on `PS_ap` and only the constant-dimension subfield `F_4` on Kasami at `n = 10, 12`).
@@ -546,15 +551,23 @@ impl ScrambledKasamiInstance {
 // 2. Extended Derivation Lie Algebra, Naive Centroid, & PS_ap 1-Query Attack
 // ============================================================================
 
-/// Fast sorted lookup of top-degree monomials of `f`.
-fn top_monomial_table(f: &AnfPoly, deg: usize) -> Vec<bool> {
-    let mut table = vec![false; 1usize << f.n];
-    for &mon in &f.monomials {
-        if mon.count_ones() as usize == deg {
-            table[mon as usize] = true;
-        }
-    }
-    table
+/// Sorted list of the degree-`deg` monomial bitmasks of `f` (`O(|F|)` memory, no `2^n` table).
+/// Membership is tested with `has_top_monomial` in `O(log |F|)`.
+pub fn sorted_top_monomials(f: &AnfPoly, deg: usize) -> Vec<u64> {
+    let mut top: Vec<u64> = f
+        .monomials
+        .iter()
+        .copied()
+        .filter(|m| m.count_ones() as usize == deg)
+        .collect();
+    top.sort_unstable();
+    top
+}
+
+/// `O(log |top|)` membership test in a list produced by `sorted_top_monomials`.
+#[inline]
+pub fn has_top_monomial(top: &[u64], mask: usize) -> bool {
+    top.binary_search(&(mask as u64)).is_ok()
 }
 
 /// Enumerates all `k`-element combinations of `0..n` as bitmasks, invoking `cb(idxs, mask)`.
@@ -596,7 +609,7 @@ pub fn compute_centroid_dim(f: &AnfPoly) -> usize {
     if d < 2 {
         return n * n;
     }
-    let top = top_monomial_table(f, d);
+    let top = sorted_top_monomials(f, d);
     let mut eqs = Gf2WideBasis::new(n * n);
     let mut tail_cb = |_tail: &[usize], tail_mask: usize| {
         if eqs.rank() == n * n {
@@ -614,10 +627,10 @@ pub fn compute_centroid_dim(f: &AnfPoly) -> usize {
                 let base_b = tail_mask | (1usize << b);
                 let base_a = tail_mask | (1usize << a);
                 for r in 0..n {
-                    if (base_b & (1usize << r)) == 0 && top[base_b | (1usize << r)] {
+                    if (base_b & (1usize << r)) == 0 && has_top_monomial(&top, base_b | (1usize << r)) {
                         row.toggle_bit(r * n + a);
                     }
-                    if (base_a & (1usize << r)) == 0 && top[base_a | (1usize << r)] {
+                    if (base_a & (1usize << r)) == 0 && has_top_monomial(&top, base_a | (1usize << r)) {
                         row.toggle_bit(r * n + b);
                     }
                 }
@@ -638,7 +651,7 @@ pub fn compute_ext_deriv_algebra(f: &AnfPoly) -> Vec<Vec<u64>> {
     let n = f.n;
     let d = f.degree();
     let cols = n * n + 1;
-    let top = top_monomial_table(f, d);
+    let top = sorted_top_monomials(f, d);
     let mut eqs = Gf2WideBasis::new(cols);
     let mut cb = |idxs: &[usize], mask_all: usize| {
         if eqs.rank() == cols {
@@ -648,12 +661,12 @@ pub fn compute_ext_deriv_algebra(f: &AnfPoly) -> Vec<Vec<u64>> {
         for &col in idxs {
             let base = mask_all ^ (1usize << col);
             for r in 0..n {
-                if (base & (1usize << r)) == 0 && top[base | (1usize << r)] {
+                if (base & (1usize << r)) == 0 && has_top_monomial(&top, base | (1usize << r)) {
                     row.toggle_bit(r * n + col);
                 }
             }
         }
-        if top[mask_all] {
+        if has_top_monomial(&top, mask_all) {
             row.toggle_bit(n * n);
         }
         if !row.is_zero() {
@@ -772,14 +785,14 @@ pub fn recover_shift_from_symmetry_matrix(f: &AnfPoly, m_mat: &[u64]) -> Option<
     let m_inv = gf2_invert(m_mat)?;
     let id = gf2_mat_id(n);
     let mi_inv = gf2_invert(&gf2_mat_add(m_mat, &id))?;
-    let top = top_monomial_table(f, d);
+    let top = sorted_top_monomials(f, d);
 
     let mut rows = Vec::new();
     let mut rhs = Vec::new();
     let mut cb = |_idxs: &[usize], mask: usize| {
         let mut row = 0u64;
         for i in 0..n {
-            if (mask & (1usize << i)) == 0 && top[mask | (1usize << i)] {
+            if (mask & (1usize << i)) == 0 && has_top_monomial(&top, mask | (1usize << i)) {
                 row |= 1u64 << i;
             }
         }
@@ -848,6 +861,12 @@ fn recover_coset_from_flat_plane(f: &AnfPoly, l_basis: &[u64]) -> Option<u64> {
 
 /// Verifies that `f` is strictly affine on `z_0 ^ span(l_basis)` and returns `(alpha, vals)`
 /// where `f(z_0 ^ u_i) = alpha ^ vals[i]`.
+///
+/// Cost: `2^{dim L}` evaluations of the ANF, i.e. `O(2^m * |F|)` for an `m`-plane. On Dillon
+/// `PS_ap` (`n = 2m`, degree `m`) the expanded ANF itself has `|F| = Theta(C(2m, m))` =
+/// `Theta(2^n / sqrt(n))` monomials, so `2^m = O(sqrt(|F|))` and the check is sublinear in
+/// the input size times `|F|`; it is not a `poly(n)` procedure in `n`, and it is not used on
+/// the constant-degree Kasami path.
 fn verify_affine_on_plane(f: &AnfPoly, z0: u64, l_basis: &[u64]) -> Option<(u8, Vec<u8>)> {
     let alpha = f.eval(z0);
     let vals: Vec<u8> = l_basis.iter().map(|&u| f.eval(z0 ^ u) ^ alpha).collect();
@@ -864,6 +883,48 @@ fn verify_affine_on_plane(f: &AnfPoly, z0: u64, l_basis: &[u64]) -> Option<(u8, 
     } else {
         None
     }
+}
+
+/// Probe vectors for the `m`-planes `E v = span{ B v : B in frob }` cut out by an
+/// `m`-dimensional commutative matrix field `frob` acting freely on `F_2^n \\ {0}` (`n = 2m`).
+///
+/// The planes `E v` form a Desarguesian spread with `2^m + 1` members, so it suffices to visit
+/// one `v` per member. First `32` deterministic pseudo-random nonzero vectors are returned
+/// (more than half of the `2^m + 1` spread members are affine planes of `PS_ap`, so these
+/// almost always hit one); then an exact transversal. Let `E_0 = E e_0` and pick `u_0` outside
+/// `E_0` by pivot completion. Any other member `E_v` meets `E_0` trivially, so
+/// `F_2^n = E_0 + E_v` and `E_v` contains exactly one point of the coset `u_0 + E_0`.
+/// Hence `{e_0} u { u_0 ^ e : e in E_0 }` meets every member. Total `O(2^m) = O(2^{n/2})`
+/// vectors, versus `2^n - 1` for a scan of all nonzero `v`.
+pub fn frob_orbit_probe_vectors(frob: &[Vec<u64>], n: usize) -> Vec<u64> {
+    let mut out = Vec::new();
+    let mut rng = SplitMix64::new(0x6a09_e667_f3bc_c908 ^ (n as u64));
+    for _ in 0..32 {
+        out.push(rng.next_nonzero_mask(n));
+    }
+    let v0 = 1u64;
+    let e0: Vec<u64> = frob.iter().map(|b| gf2_mat_vec(b, v0)).collect();
+    let mut echelon = crate::extremal_forr_crypt::Gf2Basis::new(n);
+    let mut e0_basis = Vec::with_capacity(e0.len());
+    for &e in &e0 {
+        if echelon.insert(e) {
+            e0_basis.push(e);
+        }
+    }
+    let u0 = (0..n).map(|bit| 1u64 << bit).find(|&e| echelon.insert(e));
+    out.push(v0);
+    if let Some(u0) = u0 {
+        let mut span_e0 = vec![0u64];
+        for &e in &e0_basis {
+            let cur = span_e0.len();
+            for j in 0..cur {
+                let x = span_e0[j] ^ e;
+                span_e0.push(x);
+            }
+        }
+        out.extend(span_e0.into_iter().map(|e| u0 ^ e));
+    }
+    out
 }
 
 #[derive(Clone, Debug)]
@@ -902,7 +963,7 @@ where
                 && gf2_invert(&gf2_mat_add(cand, &id)).is_some()
         }) {
             if let Some(z0) = recover_shift_from_symmetry_matrix(f, m_mat) {
-                for v in 1u64..(1u64 << n) {
+                for v in frob_orbit_probe_vectors(&frob, n) {
                     let l_basis: Vec<u64> = frob.iter().map(|b| gf2_mat_vec(b, v)).collect();
                     if gf2_rank(&l_basis, n) != m {
                         continue;

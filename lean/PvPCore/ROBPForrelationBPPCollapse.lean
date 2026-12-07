@@ -2119,6 +2119,304 @@ theorem robpk_3forrProb_nonneg {n : Nat} (f1 : (Fin n → Bool) → Bool) (y : F
     le (0 : robpk_Rat) (robpk_3forrProb f1 y) :=
   robpk_ratDiv_nonneg (robpk_int_mul_self_nonneg _) (Int.natCast_pos.mpr (Nat.two_pow_pos (2 * n)))
 
+-- Sequential bit-by-bit conditional marginals and the exact telescoping chain rule
+
+/-- Prefix-suffix join `y_pref ++ y_suff : Fin n → Bool` for `k ≤ n`. -/
+def robpk_joinPrefix {n k : Nat} (hk : k ≤ n) (y_pref : Fin k → Bool)
+    (y_suff : Fin (n - k) → Bool) : Fin n → Bool :=
+  fun i => appendVec y_pref y_suff ⟨i.val, by omega⟩
+
+/-- Length-`k` prefix of `y : Fin n → Bool`. -/
+def robpk_prefixOf {n : Nat} (y : Fin n → Bool) (k : Nat) (hk : k ≤ n) : Fin k → Bool :=
+  fun i => y ⟨i.val, by omega⟩
+
+/-- `O(n w^2)` quadratic-form prefix marginal `M_k(y_pref) = ∑_{a, b} u_a u_b V[a, b]` of
+    `P : ROBP n w` at prefix length `k ≤ n`, with `u` the prefix Walsh transfer row and `V` the
+    backward-computed suffix Gram matrix of `P` viewed as an ROBP on `k + (n - k)` bits. -/
+def robpk_quadPrefixMarginal {n w : Nat} (P : ROBP n w) (k : Nat) (hk : k ≤ n)
+    (y_pref : Fin k → Bool) : Int :=
+  let Q : ROBP (k + (n - k)) w := P.castLen (by omega)
+  finSum (fun a : Fin w => finSum (fun b : Fin w =>
+    robpk_walshTransferProd Q.takePrefix y_pref Q.start a *
+      robpk_walshTransferProd Q.takePrefix y_pref Q.start b *
+      robpk_suffixQuadMat Q.dropPrefix a b))
+
+theorem robpk_boolWalshInt_castLen {n1 n2 w : Nat} (h : n1 = n2) (P : ROBP n1 w)
+    (α : Fin n2 → Bool) :
+    boolWalshInt (P.castLen h).eval α = boolWalshInt P.eval (fun i => α ⟨i.val, h ▸ i.isLt⟩) := by
+  subst h; rfl
+
+/-- The quadratic-form prefix marginal is the suffix sum of squared Walsh coefficients. -/
+theorem robpk_quadPrefixMarginal_eq_cubeSum {n w : Nat} (P : ROBP n w) (k : Nat) (hk : k ≤ n)
+    (y_pref : Fin k → Bool) :
+    robpk_quadPrefixMarginal P k hk y_pref =
+      cubeSum (fun y_suff : Fin (n - k) → Bool =>
+        boolWalshInt P.eval (robpk_joinPrefix hk y_pref y_suff) *
+          boolWalshInt P.eval (robpk_joinPrefix hk y_pref y_suff)) := by
+  unfold robpk_quadPrefixMarginal
+  rw [← robpk_doubled_marginal_eq_quad_form (P.castLen (by omega : n = k + (n - k))) y_pref]
+  simp only [robpk_boolWalshInt_castLen]
+  rfl
+
+theorem robpk_cubeSum_castLen {R : Type} [CommRingOps R] {N n : Nat} (h : N = n)
+    (G : (Fin n → Bool) → R) :
+    cubeSum (fun s : Fin N → Bool => G (fun i => s ⟨i.val, h ▸ i.isLt⟩)) = cubeSum G := by
+  subst h; rfl
+
+theorem robpk_cubeSum_of_eq_zero {R : Type} [CommRingOps R] {N : Nat} (h : N = 0)
+    (G : (Fin N → Bool) → R) (s0 : Fin N → Bool) : cubeSum G = G s0 := by
+  subst h
+  show G (fun k => k.elim0) = G s0
+  congr 1; funext i; exact i.elim0
+
+/-- Prepend a first bit `b` to `s : Fin N → Bool`. -/
+def robpk_bcons {N : Nat} (b : Bool) (s : Fin N → Bool) : Fin (N + 1) → Bool :=
+  fun i => if h : i.val = 0 then b else s ⟨i.val - 1, by omega⟩
+
+private theorem robpk_bcons_bsnoc {N : Nat} (b c : Bool) (s : Fin N → Bool) :
+    robpk_bcons b (bsnoc s c) = bsnoc (robpk_bcons b s) c := by
+  funext i
+  unfold robpk_bcons bsnoc
+  by_cases h0 : i.val = 0
+  · simp [h0]
+  · by_cases h1 : i.val < N + 1
+    · have h2 : i.val - 1 < N := by omega
+      simp only [h0, h1, h2, ↓reduceDIte]
+    · have h2 : ¬ i.val - 1 < N := by omega
+      simp only [h0, h1, h2, ↓reduceDIte]
+
+/-- First-bit splitting of `cubeSum` (the definition splits on the last bit). -/
+theorem robpk_cubeSum_bcons {R : Type} [CommRingOps R] :
+    {N : Nat} → (G : (Fin (N + 1) → Bool) → R) →
+    cubeSum G = cubeSum (fun s => G (robpk_bcons false s)) + cubeSum (fun s => G (robpk_bcons true s))
+  | 0, G => by
+      have hb : ∀ b : Bool, bsnoc (fun k : Fin 0 => k.elim0) b = robpk_bcons b (fun k => k.elim0) := by
+        intro b; funext i
+        simp [bsnoc, robpk_bcons]
+      show G (bsnoc _ false) + G (bsnoc _ true) = G (robpk_bcons false _) + G (robpk_bcons true _)
+      rw [hb, hb]
+  | N + 1, G => by
+      show cubeSum (fun x => G (bsnoc x false)) + cubeSum (fun x => G (bsnoc x true)) =
+        (cubeSum (fun s => G (robpk_bcons false (bsnoc s false))) +
+          cubeSum (fun s => G (robpk_bcons false (bsnoc s true)))) +
+        (cubeSum (fun s => G (robpk_bcons true (bsnoc s false))) +
+          cubeSum (fun s => G (robpk_bcons true (bsnoc s true))))
+      rw [robpk_cubeSum_bcons (fun x => G (bsnoc x false)),
+        robpk_cubeSum_bcons (fun x => G (bsnoc x true))]
+      simp only [robpk_bcons_bsnoc]
+      poly_ring_r
+
+theorem robpk_cubeSum_bcons_cast {R : Type} [CommRingOps R] {N N' : Nat} (h : N = N' + 1)
+    (G : (Fin N → Bool) → R) :
+    cubeSum G =
+      cubeSum (fun s : Fin N' → Bool =>
+        G (fun i => robpk_bcons false s ⟨i.val, by rw [← h]; exact i.isLt⟩)) +
+      cubeSum (fun s : Fin N' → Bool =>
+        G (fun i => robpk_bcons true s ⟨i.val, by rw [← h]; exact i.isLt⟩)) := by
+  subst h; exact robpk_cubeSum_bcons G
+
+private theorem robpk_joinPrefix_bcons {n k : Nat} (hk : k + 1 ≤ n) (y_pref : Fin k → Bool)
+    (b : Bool) (s : Fin (n - (k + 1)) → Bool) (h : n - k = n - (k + 1) + 1) :
+    robpk_joinPrefix (Nat.le_of_succ_le hk) y_pref
+        (fun i => robpk_bcons b s ⟨i.val, by rw [← h]; exact i.isLt⟩) =
+      robpk_joinPrefix hk (bsnoc y_pref b) s := by
+  funext i
+  unfold robpk_joinPrefix appendVec robpk_bcons bsnoc
+  by_cases h1 : i.val < k
+  · have h2 : i.val < k + 1 := by omega
+    simp only [h1, h2, ↓reduceDIte]
+  · by_cases h2 : i.val < k + 1
+    · have h3 : i.val - k = 0 := by omega
+      simp only [h1, h2, h3, ↓reduceDIte]
+    · have h3 : ¬ i.val - k = 0 := by omega
+      simp only [h1, h2, h3, ↓reduceDIte]
+      congr 1
+
+/-- Root normalization `M_0 = 2^{2n}` (Parseval). -/
+theorem robpk_quadPrefixMarginal_zero {n w : Nat} (P : ROBP n w) (y0 : Fin 0 → Bool) :
+    robpk_quadPrefixMarginal P 0 (Nat.zero_le n) y0 = (2 ^ (2 * n) : Int) := by
+  rw [robpk_quadPrefixMarginal_eq_cubeSum, ← walsh_parseval_int P.eval,
+    ← robpk_cubeSum_castLen (Nat.sub_zero n)]
+  congr 1
+
+/-- Leaf exactness `M_n(y) = W(P, y)^2`. -/
+theorem robpk_quadPrefixMarginal_full {n w : Nat} (P : ROBP n w) (y : Fin n → Bool) :
+    robpk_quadPrefixMarginal P n (Nat.le_refl n) y = boolWalshInt P.eval y * boolWalshInt P.eval y := by
+  rw [robpk_quadPrefixMarginal_eq_cubeSum,
+    robpk_cubeSum_of_eq_zero (Nat.sub_self n) _ (fun i => absurd i.isLt (by omega))]
+  have hj : robpk_joinPrefix (Nat.le_refl n) y (fun i => absurd i.isLt (by omega)) = y := by
+    funext i
+    unfold robpk_joinPrefix appendVec
+    simp only [i.isLt, ↓reduceDIte]
+  rw [hj]
+
+/-- Exact binary splitting (law of total marginal) `M_k(y) = M_{k+1}(y 0) + M_{k+1}(y 1)`. -/
+theorem robpk_quadPrefixMarginal_split {n w : Nat} (P : ROBP n w) (k : Nat) (hk : k + 1 ≤ n)
+    (y_pref : Fin k → Bool) :
+    robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref =
+      robpk_quadPrefixMarginal P (k + 1) hk (bsnoc y_pref false) +
+        robpk_quadPrefixMarginal P (k + 1) hk (bsnoc y_pref true) := by
+  have h : n - k = n - (k + 1) + 1 := by omega
+  rw [robpk_quadPrefixMarginal_eq_cubeSum, robpk_quadPrefixMarginal_eq_cubeSum,
+    robpk_quadPrefixMarginal_eq_cubeSum, robpk_cubeSum_bcons_cast h]
+  simp only [robpk_joinPrefix_bcons hk y_pref _ _ h]
+
+/-- Every prefix marginal is non-negative. -/
+theorem robpk_quadPrefixMarginal_nonneg {n w : Nat} (P : ROBP n w) (k : Nat) (hk : k ≤ n)
+    (y_pref : Fin k → Bool) : 0 ≤ robpk_quadPrefixMarginal P k hk y_pref := by
+  rw [robpk_quadPrefixMarginal_eq_cubeSum]
+  have hnn := robpk_cubeSum_nonneg (R := Int) (fun y_suff : Fin (n - k) → Bool =>
+    mul_self_nonneg (boolWalshInt P.eval (robpk_joinPrefix hk y_pref y_suff)))
+  rcases hnn with hlt | heq
+  · exact Int.le_of_lt hlt
+  · exact Int.le_of_eq heq
+
+/-- Conditional bit probability `Pr[y_k = b | y_{<k} = y_pref] = M_{k+1}(y_pref b) / M_k(y_pref)`,
+    set to `0` off the support `M_k(y_pref) = 0`. -/
+def robpk_condBitProb {n w : Nat} (P : ROBP n w) (k : Nat) (hk : k + 1 ≤ n)
+    (y_pref : Fin k → Bool) (b : Bool) : robpk_Rat :=
+  if h : robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref = 0 then 0
+  else robpk_ratDiv (robpk_quadPrefixMarginal P (k + 1) hk (bsnoc y_pref b))
+    (robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref) h
+
+/-- Sequential sampler's `k`-th factor along `y`: `Pr[y_k | y_{<k}]`. -/
+def robpk_seqCondBitProb {n w : Nat} (P : ROBP n w) (k : Nat) (hk : k + 1 ≤ n)
+    (y : Fin n → Bool) : robpk_Rat :=
+  robpk_condBitProb P k hk (robpk_prefixOf y k (Nat.le_of_succ_le hk)) (y ⟨k, hk⟩)
+
+private theorem robpk_ratOfInt_ne_zero {a : Int} (ha : a ≠ 0) : robpk_ratOfInt a ≠ 0 := by
+  intro h0; have heq := Quotient.exact h0
+  change a * 1 = 0 * 1 at heq; omega
+
+private theorem robpk_ratDiv_zero_left (b : Int) (hb : b ≠ 0) : robpk_ratDiv 0 b hb = 0 := by
+  rw [robpk_ratDiv_eq_mul_inv]
+  show (0 : robpk_Rat) * _ = 0
+  exact zero_mul _
+
+private theorem robpk_ratDiv_self (b : Int) (hb : b ≠ 0) : robpk_ratDiv b b hb = 1 := by
+  rw [robpk_ratDiv_eq_mul_inv]
+  exact robpk_rat_mul_inv_cancel (robpk_ratOfInt_ne_zero hb)
+
+/-- Each conditional bit distribution is non-negative and, on the support `M_k(y_pref) > 0`,
+    sums to `1` over `b ∈ {false, true}`. -/
+theorem robpk_seqCondBitProb_sum_one {n w : Nat} (P : ROBP n w) (k : Nat) (hk : k + 1 ≤ n)
+    (y_pref : Fin k → Bool) :
+    le 0 (robpk_condBitProb P k hk y_pref false) ∧
+    le 0 (robpk_condBitProb P k hk y_pref true) ∧
+    (0 < robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref →
+      robpk_condBitProb P k hk y_pref false + robpk_condBitProb P k hk y_pref true = 1) := by
+  have hnn : ∀ b, le 0 (robpk_condBitProb P k hk y_pref b) := by
+    intro b
+    unfold robpk_condBitProb
+    by_cases h : robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref = 0
+    · simp only [h, ↓reduceDIte]; exact Or.inr rfl
+    · simp only [h, ↓reduceDIte]
+      have hpos : 0 < robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref := by
+        have := robpk_quadPrefixMarginal_nonneg P k (Nat.le_of_succ_le hk) y_pref; omega
+      exact robpk_ratDiv_nonneg (robpk_quadPrefixMarginal_nonneg P (k + 1) hk _) hpos
+  refine ⟨hnn false, hnn true, fun hpos => ?_⟩
+  have h : robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref ≠ 0 := by omega
+  unfold robpk_condBitProb
+  simp only [h, ↓reduceDIte]
+  rw [robpk_ratDiv_eq_mul_inv, robpk_ratDiv_eq_mul_inv]
+  have hc := robpk_rat_mul_inv_cancel (robpk_ratOfInt_ne_zero h)
+  generalize robpk_ratInv (robpk_ratOfInt (robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref)) = X at hc ⊢
+  rw [show ∀ A B : Int, robpk_ratOfInt A * X + robpk_ratOfInt B * X = robpk_ratOfInt (A + B) * X from
+    fun A B => by rw [robpk_ratOfInt_add]; poly_ring_r,
+    ← robpk_quadPrefixMarginal_split P k hk y_pref]
+  exact hc
+
+/-- Ordered product `∏_{k < n} f(k)` in `robpk_Rat`. -/
+def robpk_ratFinProd : {n : Nat} → (Fin n → robpk_Rat) → robpk_Rat
+  | 0, _ => 1
+  | n + 1, f => robpk_ratFinProd (fun i : Fin n => f i.castSucc) * f (Fin.last n)
+
+private theorem robpk_prefixOf_succ {n : Nat} (y : Fin n → Bool) (k : Nat) (hk : k + 1 ≤ n) :
+    robpk_prefixOf y (k + 1) hk = bsnoc (robpk_prefixOf y k (Nat.le_of_succ_le hk)) (y ⟨k, hk⟩) := by
+  funext i
+  unfold robpk_prefixOf bsnoc
+  by_cases h : i.val < k
+  · simp only [h, ↓reduceDIte]
+  · have hi : i.val = k := by omega
+    simp only [h, ↓reduceDIte]
+    congr 1; exact Fin.ext hi
+
+private theorem robpk_two_pow_ne_zero (n : Nat) : ((2 ^ (2 * n) : Nat) : Int) ≠ 0 :=
+  Int.ne_of_gt (Int.natCast_pos.mpr (Nat.two_pow_pos (2 * n)))
+
+/-- Telescoping of the first `K` sequential factors: `∏_{k < K} Pr[y_k | y_{<k}] = M_K(y_{<K}) / 2^{2n}`. -/
+theorem robpk_sequential_prefix_chain {n w : Nat} (P : ROBP n w) (y : Fin n → Bool) :
+    ∀ (K : Nat) (hK : K ≤ n),
+      robpk_ratFinProd (fun k : Fin K =>
+          robpk_seqCondBitProb P k.val (Nat.lt_of_lt_of_le k.isLt hK) y) =
+        robpk_ratDiv (robpk_quadPrefixMarginal P K hK (robpk_prefixOf y K hK))
+          ((2 ^ (2 * n) : Nat) : Int) (robpk_two_pow_ne_zero n)
+  | 0, _ => by
+      rw [robpk_quadPrefixMarginal_zero]
+      have hpow : (2 ^ (2 * n) : Int) = ((2 ^ (2 * n) : Nat) : Int) := by norm_cast
+      rw [hpow, robpk_ratDiv_self]
+      rfl
+  | K + 1, hK => by
+      have ih := robpk_sequential_prefix_chain P y K (Nat.le_of_succ_le hK)
+      simp only [robpk_ratFinProd, Fin.val_castSucc, Fin.val_last]
+      rw [ih]
+      unfold robpk_seqCondBitProb robpk_condBitProb
+      rw [robpk_prefixOf_succ y K hK]
+      have hsplit := robpk_quadPrefixMarginal_split P K hK (robpk_prefixOf y K (Nat.le_of_succ_le hK))
+      have hnn0 := robpk_quadPrefixMarginal_nonneg P (K + 1) hK
+        (bsnoc (robpk_prefixOf y K (Nat.le_of_succ_le hK)) false)
+      have hnn1 := robpk_quadPrefixMarginal_nonneg P (K + 1) hK
+        (bsnoc (robpk_prefixOf y K (Nat.le_of_succ_le hK)) true)
+      by_cases h : robpk_quadPrefixMarginal P K (Nat.le_of_succ_le hK)
+          (robpk_prefixOf y K (Nat.le_of_succ_le hK)) = 0
+      · simp only [h, ↓reduceDIte, mul_zero]
+        have hz : robpk_quadPrefixMarginal P (K + 1) hK
+            (bsnoc (robpk_prefixOf y K (Nat.le_of_succ_le hK)) (y ⟨K, hK⟩)) = 0 := by
+          cases y ⟨K, hK⟩ <;> omega
+        rw [hz, robpk_ratDiv_zero_left]
+      · simp only [h, ↓reduceDIte]
+        rw [robpk_ratDiv_eq_mul_inv, robpk_ratDiv_eq_mul_inv, robpk_ratDiv_eq_mul_inv]
+        have hc := robpk_rat_mul_inv_cancel (robpk_ratOfInt_ne_zero h)
+        generalize robpk_ratOfInt (robpk_quadPrefixMarginal P K (Nat.le_of_succ_le hK)
+          (robpk_prefixOf y K (Nat.le_of_succ_le hK))) = a at hc ⊢
+        calc a * robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              (robpk_ratOfInt (robpk_quadPrefixMarginal P (K + 1) hK
+                (bsnoc (robpk_prefixOf y K (Nat.le_of_succ_le hK)) (y ⟨K, hK⟩))) *
+                robpk_ratInv a)
+            = robpk_ratOfInt (robpk_quadPrefixMarginal P (K + 1) hK
+                (bsnoc (robpk_prefixOf y K (Nat.le_of_succ_le hK)) (y ⟨K, hK⟩))) *
+                robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+                (a * robpk_ratInv a) := by poly_ring_r
+          _ = _ := by rw [hc, mul_one]
+
+/-- **Exact `n`-Step Telescoping Chain-Rule Theorem (`robpk_sequential_sampler_chain_rule`)**:
+    for every `P : ROBP n w` and every `y : Fin n → Bool`, the product over `k < n` of the
+    sequential conditional bit probabilities `Pr[y_k | y_{<k}] = M_{k+1} / M_k` (each computed
+    from `O(w^2)` quadratic-form prefix marginals) equals `P_1(y) = W(P, y)^2 / 2^{2n}` exactly in
+    `robpk_Rat`. Off the support no division by zero occurs: if some `M_k(y_{<k}) = 0` then
+    `M_n(y) = W(P, y)^2 = 0` by monotonicity, and both sides vanish. -/
+theorem robpk_sequential_sampler_chain_rule {n w : Nat} (P : ROBP n w) (y : Fin n → Bool) :
+    robpk_ratFinProd (fun k : Fin n => robpk_seqCondBitProb P k.val k.isLt y) =
+      robpk_3forrProb P.eval y := by
+  rw [robpk_sequential_prefix_chain P y n (Nat.le_refl n)]
+  have hy : robpk_prefixOf y n (Nat.le_refl n) = y := rfl
+  rw [hy, robpk_quadPrefixMarginal_full]
+  rfl
+
+/-- Permuted-ROBP corollary: for the permuted program `robpk_permEval P σ`, sampling `y` in
+    `P`'s native wire order (`y ∘ σ`) bit by bit reproduces `P_1(y) = W(robpk_permEval P σ, y)^2 / 2^{2n}`. -/
+theorem robpk_permuted_sequential_sampler_chain_rule {n w : Nat}
+    (P : ROBP n w) (σ σ_inv : Fin n → Fin n)
+    (hL : ∀ i, σ_inv (σ i) = i) (hR : ∀ i, σ (σ_inv i) = i)
+    (y : Fin n → Bool) :
+    robpk_ratFinProd (fun k : Fin n => robpk_seqCondBitProb P k.val k.isLt (fun i => y (σ i))) =
+      robpk_3forrProb (robpk_permEval P σ) y := by
+  rw [robpk_sequential_sampler_chain_rule]
+  have hW : boolWalshInt (robpk_permEval P σ) y = boolWalshInt P.eval (fun i => y (σ i)) := by
+    rw [robpk_permuted_walsh_eq_transfer_prod P σ σ_inv hL hR, robpk_walsh_eq_transfer_prod]
+  unfold robpk_3forrProb
+  simp only [hW]
+
 /-- Exact normalization `∑_y P_1(y) = 1` in `robpk_Rat`. -/
 theorem robpk_3forr_importance_prob_sum_eq_one {n : Nat} (f1 : (Fin n → Bool) → Bool) :
     cubeSum (robpk_3forrProb f1) = (1 : robpk_Rat) := by

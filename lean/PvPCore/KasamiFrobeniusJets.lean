@@ -29,10 +29,16 @@
      In any characteristic-2 commutative ring with Frobenius endomorphism `σ` and linear
      trace `τ`, `Q_γ(β x, y) ⊕ Q_γ(x, β y) = Q_{γ(β + σ(β))}(x, y)`, placing the entire
      field algebra inside `stab(Q)` for pure cyclotomic blocks and certifying exact
-     annihilation of odd-shift terms by the `F_4`-even projection.
+     annihilation of odd-shift terms by the `F_4`-even projection. The ring hypotheses are
+     bundled as `KfjChar2FrobRing` (`kfj_ring_trace_bilinear_*`) and realized concretely by
+     `kfj_gf16FrobRing r` on `F_16` with `σ = x ↦ x^(2^r)`, where `ω = t^2 + t` separates odd
+     from even shifts (`kfj_gf16_odd_shift_annihilated`, `kfj_gf16_even_shift_fixed`,
+     `kfj_gf16_odd_even_separation`); `kfj_three_dvd_kasami_exp` gives `3 ∣ 2^(2k) - 2^k + 1`
+     for odd `k`.
   4. Non-Normal Extremal Forrelation Single-Query Breaks
      (`kfj_known_primal_up_to_affine_single_query_break`,
-      `kfj_f4_symmetry_single_query_break`):
+      `kfj_f4_symmetry_single_query_break`, `kfj_observable_f4_single_query_break`,
+      `kfj_f4_secret_structure_observable`):
      Single-query recovery of the extremal sign bit `σ` without requiring any flat affine
      `m`-plane (applicable to non-weakly-normal Kasami bent functions), both from full
      pre-affine primal recovery and directly from any `F_4` symmetry `M_A` and shift `z_0`.
@@ -2193,6 +2199,197 @@ theorem kfj_trace_bilinear_odd_shift_annihilated {E : Type}
   rw [hOdd, h_mul_one γ]
   cases kfj_traceBilin add mul σ τ γ x y <;> rfl
 
+/-- Characteristic-2 commutative ring `E` with a ring endomorphism `σ` (the Frobenius power
+    `x ↦ x^(2^r)` in the intended models) and an `F_2`-linear functional `τ` (the absolute
+    trace). Bundles the hypotheses of the three trace-bilinear theorems above. -/
+structure KfjChar2FrobRing (E : Type) where
+  zero : E
+  one : E
+  add : E → E → E
+  mul : E → E → E
+  σ : E → E
+  τ : E → Bool
+  add_comm : ∀ a b, add a b = add b a
+  add_assoc : ∀ a b c, add (add a b) c = add a (add b c)
+  zero_add : ∀ a, add zero a = a
+  add_self : ∀ a, add a a = zero
+  mul_comm : ∀ a b, mul a b = mul b a
+  mul_assoc : ∀ a b c, mul (mul a b) c = mul a (mul b c)
+  mul_one : ∀ a, mul a one = a
+  mul_zero : ∀ a, mul a zero = zero
+  zero_mul : ∀ a, mul zero a = zero
+  left_distrib : ∀ a b c, mul a (add b c) = add (mul a b) (mul a c)
+  right_distrib : ∀ a b c, mul (add a b) c = add (mul a c) (mul b c)
+  sigma_add : ∀ a b, σ (add a b) = add (σ a) (σ b)
+  sigma_mul : ∀ a b, σ (mul a b) = mul (σ a) (σ b)
+  sigma_one : σ one = one
+  tau_add : ∀ a b, τ (add a b) = xor (τ a) (τ b)
+  tau_zero : τ zero = false
+
+/-- Bundled form of `kfj_trace_bilinear_multiplier_cancellation`. -/
+theorem kfj_ring_trace_bilinear_multiplier_cancellation {E : Type}
+    (R : KfjChar2FrobRing E) (γ β x y : E) :
+    xor (kfj_traceBilin R.add R.mul R.σ R.τ γ (R.mul β x) y)
+        (kfj_traceBilin R.add R.mul R.σ R.τ γ x (R.mul β y)) =
+      kfj_traceBilin R.add R.mul R.σ R.τ (R.mul γ (R.add β (R.σ β))) x y :=
+  kfj_trace_bilinear_multiplier_cancellation R.add R.mul R.σ R.τ R.add_comm R.add_assoc
+    R.mul_comm R.mul_assoc R.left_distrib R.right_distrib R.sigma_mul R.tau_add γ β x y
+
+/-- Bundled form of `kfj_trace_bilinear_even_shift_fixed`. -/
+theorem kfj_ring_trace_bilinear_even_shift_fixed {E : Type}
+    (R : KfjChar2FrobRing E) (ω γ x y : E) (hEven : R.σ ω = ω) :
+    xor (kfj_traceBilin R.add R.mul R.σ R.τ γ (R.mul ω x) y)
+        (kfj_traceBilin R.add R.mul R.σ R.τ γ x (R.mul ω y)) = false :=
+  kfj_trace_bilinear_even_shift_fixed R.zero R.add R.mul R.σ R.τ R.add_comm R.add_assoc
+    R.add_self R.mul_comm R.mul_assoc R.mul_zero R.zero_mul R.left_distrib R.right_distrib
+    R.sigma_mul R.tau_add R.tau_zero ω γ x y hEven
+
+/-- Bundled form of `kfj_trace_bilinear_odd_shift_annihilated`. -/
+theorem kfj_ring_trace_bilinear_odd_shift_annihilated {E : Type}
+    (R : KfjChar2FrobRing E) (ω γ x y : E) (hOdd : R.add ω (R.σ ω) = R.one) :
+    xor (kfj_traceBilin R.add R.mul R.σ R.τ γ x y)
+        (xor (kfj_traceBilin R.add R.mul R.σ R.τ γ (R.mul ω x) y)
+             (kfj_traceBilin R.add R.mul R.σ R.τ γ x (R.mul ω y))) = false :=
+  kfj_trace_bilinear_odd_shift_annihilated R.one R.add R.mul R.σ R.τ R.add_comm R.add_assoc
+    R.mul_comm R.mul_assoc R.mul_one R.left_distrib R.right_distrib R.sigma_mul R.tau_add
+    ω γ x y hOdd
+
+/-! #### Concrete model: `F_16 = F_2[t]/(t^4 + t + 1)` with Frobenius power `x ↦ x^(2^r)` -/
+
+/-- Squaring in `F_16`. -/
+def kfj_gf16Sq (x : Fin 16) : Fin 16 := sek_gf16_mul x x
+
+/-- Frobenius power `x ↦ x^(2^r)` on `F_16`, computed as `r` iterated squarings. -/
+def kfj_gf16Frob : Nat → Fin 16 → Fin 16
+  | 0, x => x
+  | r + 1, x => kfj_gf16Frob r (kfj_gf16Sq x)
+
+theorem kfj_gf16Sq_mul (a b : Fin 16) :
+    kfj_gf16Sq (sek_gf16_mul a b) = sek_gf16_mul (kfj_gf16Sq a) (kfj_gf16Sq b) := by
+  revert a b; decide +kernel
+
+theorem kfj_gf16Sq_add (a b : Fin 16) :
+    kfj_gf16Sq (sek_xor16 a b) = sek_xor16 (kfj_gf16Sq a) (kfj_gf16Sq b) := by
+  revert a b; decide +kernel
+
+theorem kfj_gf16Frob_mul (r : Nat) (a b : Fin 16) :
+    kfj_gf16Frob r (sek_gf16_mul a b) = sek_gf16_mul (kfj_gf16Frob r a) (kfj_gf16Frob r b) := by
+  induction r generalizing a b with
+  | zero => rfl
+  | succ r ih => simp only [kfj_gf16Frob]; rw [kfj_gf16Sq_mul, ih]
+
+theorem kfj_gf16Frob_add (r : Nat) (a b : Fin 16) :
+    kfj_gf16Frob r (sek_xor16 a b) = sek_xor16 (kfj_gf16Frob r a) (kfj_gf16Frob r b) := by
+  induction r generalizing a b with
+  | zero => rfl
+  | succ r ih => simp only [kfj_gf16Frob]; rw [kfj_gf16Sq_add, ih]
+
+theorem kfj_gf16Frob_one (r : Nat) : kfj_gf16Frob r 1 = 1 := by
+  induction r with
+  | zero => rfl
+  | succ r ih => exact ih
+
+/-- `kfj_gf16Frob (2 j)` fixes every element of `F_4 = { x : x^4 = x }`. -/
+theorem kfj_gf16Frob_even_fix (j : Nat) (x : Fin 16) (hx : kfj_gf16Sq (kfj_gf16Sq x) = x) :
+    kfj_gf16Frob (2 * j) x = x := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    show kfj_gf16Frob (2 * j) (kfj_gf16Sq (kfj_gf16Sq x)) = x
+    rw [hx, ih]
+
+/-- `F_16` with Frobenius power `σ = (x ↦ x^(2^r))` and absolute trace `τ = Tr_{F_16/F_2}`. -/
+def kfj_gf16FrobRing (r : Nat) : KfjChar2FrobRing (Fin 16) where
+  zero := 0
+  one := 1
+  add := sek_xor16
+  mul := sek_gf16_mul
+  σ := kfj_gf16Frob r
+  τ := sek_gf16_trace
+  add_comm := by decide +kernel
+  add_assoc := by decide +kernel
+  zero_add := by decide +kernel
+  add_self := by decide +kernel
+  mul_comm := by decide +kernel
+  mul_assoc := by decide +kernel
+  mul_one := by decide +kernel
+  mul_zero := by decide +kernel
+  zero_mul := by decide +kernel
+  left_distrib := by decide +kernel
+  right_distrib := by decide +kernel
+  sigma_add := kfj_gf16Frob_add r
+  sigma_mul := kfj_gf16Frob_mul r
+  sigma_one := kfj_gf16Frob_one r
+  tau_add := by decide +kernel
+  tau_zero := by decide +kernel
+
+/-- `ω = t^2 + t` (encoded `6`) is a root of `x^2 + x + 1` outside `F_2`, so it generates
+    `F_4 ⊂ F_16`; the trace `τ` is not identically zero. -/
+theorem kfj_gf16_omega_nonvacuous :
+    sek_xor16 (sek_xor16 (sek_gf16_mul 6 6) 6) 1 = 0 ∧
+    (6 : Fin 16) ≠ 0 ∧ (6 : Fin 16) ≠ 1 ∧
+    sek_gf16_trace 8 = true := by
+  decide
+
+/-- Odd shift `r = 2 j + 1` on `F_16`: `ω + σ(ω) = 1` for `ω = 6`, so the `F_4`-even
+    projection annihilates every `Q_γ`. -/
+theorem kfj_gf16_odd_shift_annihilated (j : Nat) (γ x y : Fin 16) :
+    let R := kfj_gf16FrobRing (2 * j + 1)
+    xor (kfj_traceBilin R.add R.mul R.σ R.τ γ x y)
+        (xor (kfj_traceBilin R.add R.mul R.σ R.τ γ (R.mul 6 x) y)
+             (kfj_traceBilin R.add R.mul R.σ R.τ γ x (R.mul 6 y))) = false := by
+  intro R
+  apply kfj_ring_trace_bilinear_odd_shift_annihilated R
+  show sek_xor16 6 (kfj_gf16Frob (2 * j) (kfj_gf16Sq 6)) = 1
+  rw [kfj_gf16Frob_even_fix j (kfj_gf16Sq 6) (by decide)]
+  decide
+
+/-- Even shift `r = 2 j` on `F_16`: `σ(ω) = ω` for `ω = 6`, so `Q_γ` is fixed by the
+    `F_4`-even projection. -/
+theorem kfj_gf16_even_shift_fixed (j : Nat) (γ x y : Fin 16) :
+    let R := kfj_gf16FrobRing (2 * j)
+    xor (kfj_traceBilin R.add R.mul R.σ R.τ γ (R.mul 6 x) y)
+        (kfj_traceBilin R.add R.mul R.σ R.τ γ x (R.mul 6 y)) = false := by
+  intro R
+  exact kfj_ring_trace_bilinear_even_shift_fixed R 6 γ x y
+    (kfj_gf16Frob_even_fix j 6 (by decide))
+
+/-- Separation at `r = 1` versus `r = 2`: the mixed term `Q_γ(ω x, y) ⊕ Q_γ(x, ω y)` is
+    nonzero for some `(γ, x, y)` under the odd shift, while it vanishes identically under the
+    even shift (`kfj_gf16_even_shift_fixed`). -/
+theorem kfj_gf16_odd_even_separation :
+    (∃ γ x y : Fin 16,
+      let R := kfj_gf16FrobRing 1
+      xor (kfj_traceBilin R.add R.mul R.σ R.τ γ (R.mul 6 x) y)
+          (kfj_traceBilin R.add R.mul R.σ R.τ γ x (R.mul 6 y)) = true) ∧
+    (∀ γ x y : Fin 16,
+      let R := kfj_gf16FrobRing 2
+      xor (kfj_traceBilin R.add R.mul R.σ R.τ γ (R.mul 6 x) y)
+          (kfj_traceBilin R.add R.mul R.σ R.τ γ x (R.mul 6 y)) = false) :=
+  ⟨by decide +kernel, fun γ x y => kfj_gf16_even_shift_fixed 1 γ x y⟩
+
+/-- Kasami exponent divisibility: for odd `k`, `3 ∣ 2^(2k) - 2^k + 1`. -/
+theorem kfj_three_dvd_kasami_exp (k : Nat) (hOdd : k % 2 = 1) :
+    3 ∣ (2 ^ (2 * k) - 2 ^ k + 1) := by
+  have hk : k = 2 * (k / 2) + 1 := by omega
+  have h2 : ∀ m : Nat, 2 ^ (2 * m + 1) % 3 = 2 := by
+    intro m
+    induction m with
+    | zero => rfl
+    | succ m ih =>
+      rw [show 2 * (m + 1) + 1 = (2 * m + 1) + 2 from by omega, Nat.pow_add, Nat.mul_mod, ih]
+  have h4 : ∀ m : Nat, 2 ^ (2 * m) % 3 = 1 := by
+    intro m
+    induction m with
+    | zero => rfl
+    | succ m ih =>
+      rw [show 2 * (m + 1) = 2 * m + 2 from by omega, Nat.pow_add, Nat.mul_mod, ih]
+  have ha : 2 ^ k % 3 = 2 := by rw [hk]; exact h2 _
+  have hb : 2 ^ (2 * k) % 3 = 1 := h4 k
+  have hle : 2 ^ k ≤ 2 ^ (2 * k) := Nat.pow_le_pow_right (by decide) (by omega)
+  apply Nat.dvd_of_mod_eq_zero
+  omega
+
 /-! ### Section 4: Non-Normal Extremal Forrelation Single-Query Breaks -/
 
 /-- **Full-Field Pre-Affine Recovery Single-Query Break (`kfj_known_primal_up_to_affine_single_query_break`)**:
@@ -2243,13 +2440,142 @@ theorem kfj_known_primal_up_to_affine_single_query_break {m : Nat}
     rw [vecXor_self, matVecF2_zero, bitVecDot_zero_right]
     cases fDual vecZero <;> cases d <;> cases σ <;> rfl
 
+/-- Observable shift-difference vector `v_i := F(z_0 ⊕ M_A e_i) ⊕ F(z_0 ⊕ e_i)`, computed from
+    oracle access to `F` and the attacker-held pair `(M_A, z_0)`. -/
+def kfj_f4ObsShiftDiff {n : Nat} (F : (Fin n → Bool) → Bool)
+    (MA : Fin n → Fin n → Bool) (z0 : Fin n → Bool) : Fin n → Bool :=
+  fun i => xor (F (vecXor z0 (matVecF2 MA (singleMask i)))) (F (vecXor z0 (singleMask i)))
+
+/-- Recovered linear mask `cRec := M_A^T v`. -/
+def kfj_f4ObsMaskRec {n : Nat} (F : (Fin n → Bool) → Bool)
+    (MA : Fin n → Fin n → Bool) (z0 : Fin n → Bool) : Fin n → Bool :=
+  matVecF2 (sek_matTranspose MA) (kfj_f4ObsShiftDiff F MA z0)
+
+/-- Recovered constant `dRec := F(z_0) ⊕ <cRec, z_0>`. -/
+def kfj_f4ObsConstRec {n : Nat} (F : (Fin n → Bool) → Bool)
+    (MA : Fin n → Fin n → Bool) (z0 : Fin n → Bool) : Bool :=
+  xor (F z0) (bitVecDot (kfj_f4ObsMaskRec F MA z0) z0)
+
+/-- Recovered sign `σRec := fDual(0) ⊕ dRec ⊕ G(cRec)`, using one query to `G` and the public
+    value `fDual0 = fDual(0)` of the unscrambled dual. -/
+def kfj_f4ObsSignRec {n : Nat} (F G : (Fin n → Bool) → Bool)
+    (MA : Fin n → Fin n → Bool) (z0 : Fin n → Bool) (fDual0 : Bool) : Bool :=
+  xor (xor fDual0 (kfj_f4ObsConstRec F MA z0)) (G (kfj_f4ObsMaskRec F MA z0))
+
+/-- **Attacker-Facing `F_4` Single-Query Break (`kfj_observable_f4_single_query_break`)**:
+    Let `F, G` be oracles and `(M_A, z_0)` any pair held by the attacker with
+    `M_A^2 ⊕ M_A ⊕ I = 0` and the centered affine relation
+    `F(z_0 ⊕ M_A u) ⊕ F(z_0 ⊕ u) = <c, M_A u ⊕ u>` for an unknown mask `c`. If moreover
+    `F(z_0) = <c, z_0> ⊕ d` and `G(c) = fDual(0) ⊕ d ⊕ σ`, then the recovery maps
+    `kfj_f4ObsMaskRec`, `kfj_f4ObsConstRec`, `kfj_f4ObsSignRec`, which are functions of
+    `F`, `G`, `M_A`, `z_0` and `fDual(0)` alone, return exactly `c`, `d` and `σ`. -/
+theorem kfj_observable_f4_single_query_break {n : Nat}
+    (F G : (Fin n → Bool) → Bool)
+    (MA : Fin n → Fin n → Bool) (z0 c : Fin n → Bool) (d σ fDual0 : Bool)
+    (hMA_f4 : kfj_matXor (kfj_matXor (matMulF2 MA MA) MA) (matIdF2 n) = kfj_matZero n n)
+    (hCenteredAff : ∀ u, xor (F (vecXor z0 (matVecF2 MA u))) (F (vecXor z0 u)) =
+      bitVecDot c (vecXor (matVecF2 MA u) u))
+    (hAnchor : F z0 = xor (bitVecDot c z0) d)
+    (hQuery : G c = xor (xor fDual0 d) σ) :
+    kfj_f4ObsMaskRec F MA z0 = c ∧
+    kfj_f4ObsConstRec F MA z0 = d ∧
+    kfj_f4ObsSignRec F G MA z0 fDual0 = σ := by
+  -- `M_A^2 ⊕ M_A = I`, hence `(M_A ⊕ I) M_A = I`.
+  have hMM : kfj_matXor (matMulF2 MA MA) MA = matIdF2 n := by
+    funext i j
+    have h0 := congrFun (congrFun hMA_f4 i) j
+    unfold kfj_matXor kfj_matZero at h0
+    unfold kfj_matXor
+    cases h1 : matMulF2 MA MA i j <;> cases h2 : MA i j <;> cases h3 : matIdF2 n i j <;> simp_all
+  have hInv : matMulF2 (kfj_matXor MA (matIdF2 n)) MA = matIdF2 n := by
+    rw [kfj_matMul_xor_left, kfj_matMul_id_left]; exact hMM
+  -- `v = (M_A ⊕ I)^T c`.
+  have hv_eq : kfj_f4ObsShiftDiff F MA z0 =
+      matVecF2 (sek_matTranspose (kfj_matXor MA (matIdF2 n))) c := by
+    funext i
+    unfold kfj_f4ObsShiftDiff
+    rw [hCenteredAff (singleMask i)]
+    have hvec2 : vecXor (matVecF2 MA (singleMask i)) (singleMask i) =
+        matVecF2 (kfj_matXor MA (matIdF2 n)) (singleMask i) := by
+      funext r
+      conv => lhs; arg 2; rw [← matVecF2_id (singleMask i)]
+      unfold vecXor matVecF2 kfj_matXor
+      rw [← finXor_xor]
+      apply finXor_congr; intro j
+      cases MA r j <;> cases matIdF2 n r j <;> cases singleMask i j <;> rfl
+    rw [hvec2, bitVecDot_comm, sek_bitVecDot_matVecF2, bitVecDot_singleMask_left]
+  have hc : kfj_f4ObsMaskRec F MA z0 = c := by
+    unfold kfj_f4ObsMaskRec
+    rw [hv_eq, matVecF2_comp, ← kfj_matTranspose_mul, hInv, kfj_matTranspose_id, matVecF2_id]
+  have hd : kfj_f4ObsConstRec F MA z0 = d := by
+    unfold kfj_f4ObsConstRec
+    rw [hc, hAnchor]
+    cases bitVecDot c z0 <;> cases d <;> rfl
+  refine ⟨hc, hd, ?_⟩
+  unfold kfj_f4ObsSignRec
+  rw [hd, hc, hQuery]
+  cases fDual0 <;> cases d <;> cases σ <;> rfl
+
+/-- **Secret Structure Implies the Observable Hypotheses (`kfj_f4_secret_structure_observable`)**:
+    For `F = sek_scrambledFn f A b c d` with `f(0) = false`, an `F_4` symmetry `M` of `f`
+    (`f(M u) = f(u)`, `M^2 ⊕ M ⊕ I = 0`), and `G = sek_scrambledDual fDual Ainv b c d ⊕ σ`,
+    the pair `M_A := A^{-1} M A`, `z_0 := A^{-1} b` satisfies every hypothesis of
+    `kfj_observable_f4_single_query_break` with `fDual0 := fDual(0)`. -/
+theorem kfj_f4_secret_structure_observable {n : Nat}
+    (f fDual G : (Fin n → Bool) → Bool)
+    (hf0 : f vecZero = false)
+    (M A Ainv : Fin n → Fin n → Bool)
+    (hLeft : ∀ z, matVecF2 Ainv (matVecF2 A z) = z)
+    (hRight : ∀ z, matVecF2 A (matVecF2 Ainv z) = z)
+    (hSym : ∀ u, f (matVecF2 M u) = f u)
+    (hF4 : kfj_matXor (kfj_matXor (matMulF2 M M) M) (matIdF2 n) = kfj_matZero n n)
+    (b c : Fin n → Bool) (d σ : Bool)
+    (hRel : ∀ w : Fin n → Bool, G w = xor (sek_scrambledDual fDual Ainv b c d w) σ) :
+    let F := sek_scrambledFn f A b c d
+    let MA := matMulF2 Ainv (matMulF2 M A)
+    let z0 := matVecF2 Ainv b
+    kfj_matXor (kfj_matXor (matMulF2 MA MA) MA) (matIdF2 n) = kfj_matZero n n ∧
+    (∀ u, xor (F (vecXor z0 (matVecF2 MA u))) (F (vecXor z0 u)) =
+      bitVecDot c (vecXor (matVecF2 MA u) u)) ∧
+    F z0 = xor (bitVecDot c z0) d ∧
+    G c = xor (xor (fDual vecZero) d) σ := by
+  intro F MA z0
+  have hAA : matMulF2 A Ainv = matIdF2 n := kfj_matMul_eq_id_of_matVec A Ainv hRight
+  have hAAinv : matMulF2 Ainv A = matIdF2 n := kfj_matMul_eq_id_of_matVec Ainv A hLeft
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · have hMA2 : matMulF2 MA MA = matMulF2 Ainv (matMulF2 (matMulF2 M M) A) := by
+      dsimp only [MA]
+      rw [kfj_matMul_assoc Ainv (matMulF2 M A),
+          kfj_matMul_assoc M A (matMulF2 Ainv (matMulF2 M A)),
+          ← kfj_matMul_assoc A Ainv (matMulF2 M A),
+          hAA, kfj_matMul_id_left, ← kfj_matMul_assoc M M A]
+    have hI : matIdF2 n = matMulF2 Ainv (matMulF2 (matIdF2 n) A) := by
+      rw [kfj_matMul_id_left, hAAinv]
+    rw [hMA2, hI]
+    dsimp only [MA]
+    rw [← kfj_matMul_xor_right, ← kfj_matMul_xor_left, ← kfj_matMul_xor_right,
+        ← kfj_matMul_xor_left, hF4, kfj_matMul_zero_left, kfj_matMul_zero_right]
+  · intro u
+    exact sek_scalar_symmetry_shift_equation f M A Ainv hLeft hRight hSym b c d u
+  · dsimp only [F, z0, sek_scrambledFn]
+    rw [hRight b, vecXor_self, hf0]
+    cases bitVecDot c (matVecF2 Ainv b) <;> cases d <;> rfl
+  · rw [hRel c]
+    unfold sek_scrambledDual
+    dsimp only
+    rw [vecXor_self, matVecF2_zero, bitVecDot_zero_right]
+    cases fDual vecZero <;> cases d <;> rfl
+
 /-- **Universal `F_4`-Symmetry Single-Query Break (`kfj_f4_symmetry_single_query_break`)**:
     Let `f` be ANY bent function on `m + m` bits with `f(0) = false` and an `F_4` linear symmetry
     `M` (`f(M u) = f(u)` and `M^2 ⊕ M ⊕ I = 0`, satisfied by every Kasami bent function for all
     even `n = 2m` and all `gcd(k, n) = 1`, whether normal or non-weakly-normal).
-    For ANY scrambled + affine-modulated `F = sek_scrambledFn f A b c d`, given only the
-    recovered shift `z_0 = A^{-1} b` and conjugated symmetry `M_A = A^{-1} M A` (without knowing
-    `A` or `b` or `f`):
+    For `F = sek_scrambledFn f A b c d`, this statement instantiates the shift
+    `z_0 = A^{-1} b` and conjugated symmetry `M_A = A^{-1} M A` from the secret data; the
+    recovery formulas below use `F`, `G`, `M_A`, `z_0` and `fDual(0)` only, and their
+    correctness for an arbitrary attacker-held pair `(M_A, z_0)` is
+    `kfj_observable_f4_single_query_break`, to which this theorem reduces through
+    `kfj_f4_secret_structure_observable`.
     1. `cRec := M_A^T v` recovers the exact secret linear mask `c`, where
        `v_i := F(z_0 ⊕ M_A e_i) ⊕ F(z_0 ⊕ e_i)`.
     2. `dRec := F(z_0) ⊕ <cRec, z_0>` recovers the exact secret constant `d`.
@@ -2281,64 +2607,11 @@ theorem kfj_f4_symmetry_single_query_break {m : Nat}
     σ = xor (xor (fDual vecZero) dRec) (G cRec) := by
   intro F MA z0 v cRec dRec
   have hFdual := sek_affine_scrambled_bent_dual f fDual hDual A Ainv hLeft hRight b c d
-  have hAA : matMulF2 A Ainv = matIdF2 (m + m) := kfj_matMul_eq_id_of_matVec A Ainv hRight
-  have hAAinv : matMulF2 Ainv A = matIdF2 (m + m) := kfj_matMul_eq_id_of_matVec Ainv A hLeft
-  -- Prove `MA * (MA ⊕ I) = I` from `M^2 ⊕ M ⊕ I = 0`.
-  have hMM : kfj_matXor (matMulF2 M M) M = matIdF2 (m + m) := by
-    funext i j
-    have h0 := congrFun (congrFun hF4 i) j
-    unfold kfj_matXor kfj_matZero at h0
-    unfold kfj_matXor
-    cases h1 : matMulF2 M M i j <;> cases h2 : M i j <;> cases h3 : matIdF2 (m + m) i j <;> simp_all
-  have hMA_inv : matMulF2 MA (kfj_matXor MA (matIdF2 (m + m))) = matIdF2 (m + m) := by
-    have hMA2 : matMulF2 MA MA = matMulF2 Ainv (matMulF2 (matMulF2 M M) A) := by
-      dsimp only [MA]
-      rw [kfj_matMul_assoc Ainv (matMulF2 M A),
-          kfj_matMul_assoc M A (matMulF2 Ainv (matMulF2 M A)),
-          ← kfj_matMul_assoc A Ainv (matMulF2 M A),
-          hAA, kfj_matMul_id_left, ← kfj_matMul_assoc M M A]
-    rw [kfj_matMul_xor_right, kfj_matMul_id_right, hMA2]
-    have hsum : kfj_matXor (matMulF2 Ainv (matMulF2 (matMulF2 M M) A))
-                  (matMulF2 Ainv (matMulF2 M A)) =
-        matMulF2 Ainv (matMulF2 (kfj_matXor (matMulF2 M M) M) A) := by
-      rw [← kfj_matMul_xor_right, ← kfj_matMul_xor_left]
-    rw [hsum, hMM, kfj_matMul_id_left, hAAinv]
-  -- Show `v = (MA^T ⊕ I) c` using `sek_scalar_symmetry_shift_equation`.
-  have hv_eq : v = matVecF2 (sek_matTranspose (kfj_matXor MA (matIdF2 (m + m)))) c := by
-    funext i
-    dsimp only [v]
-    have hsym := sek_scalar_symmetry_shift_equation f M A Ainv hLeft hRight hSym b c d (singleMask i)
-    dsimp only at hsym
-    change xor (F (vecXor z0 (matVecF2 MA (singleMask i)))) (F (vecXor z0 (singleMask i))) =
-      bitVecDot c (vecXor (matVecF2 MA (singleMask i)) (singleMask i)) at hsym
-    rw [hsym]
-    have hvec2 : vecXor (matVecF2 MA (singleMask i)) (singleMask i) =
-        matVecF2 (kfj_matXor MA (matIdF2 (m + m))) (singleMask i) := by
-      funext r
-      conv => lhs; arg 2; rw [← matVecF2_id (singleMask i)]
-      unfold vecXor matVecF2 kfj_matXor
-      rw [← finXor_xor]
-      apply finXor_congr; intro j
-      cases MA r j <;> cases matIdF2 (m + m) r j <;> cases singleMask i j <;> rfl
-    rw [hvec2, bitVecDot_comm, sek_bitVecDot_matVecF2, bitVecDot_singleMask_left]
-  -- Deduce `cRec = MA^T v = (MA^T * (MA ⊕ I)^T) c = (MA * (MA ⊕ I))^T c = I^T c = c`.
-  have hc : cRec = c := by
-    dsimp only [cRec]
-    rw [hv_eq, matVecF2_comp, ← kfj_matTranspose_mul,
-        show matMulF2 (kfj_matXor MA (matIdF2 (m + m))) MA = matIdF2 (m + m) from by
-          rw [kfj_matMul_xor_left, kfj_matMul_id_left]
-          rw [kfj_matMul_xor_right, kfj_matMul_id_right] at hMA_inv
-          exact hMA_inv,
-        kfj_matTranspose_id, matVecF2_id]
-  have hd : dRec = d := by
-    dsimp only [dRec, F, z0, sek_scrambledFn]
-    rw [hc, hRight b, vecXor_self, hf0]
-    cases bitVecDot c (matVecF2 Ainv b) <;> cases d <;> rfl
-  refine ⟨hFdual, hc, hd, ?_⟩
-  rw [hc, hd, hRel c]
-  unfold sek_scrambledDual
-  dsimp only
-  rw [vecXor_self, matVecF2_zero, bitVecDot_zero_right]
-  cases fDual vecZero <;> cases d <;> cases σ <;> rfl
+  obtain ⟨hMA_f4, hCenteredAff, hAnchor, hQuery⟩ :=
+    kfj_f4_secret_structure_observable f fDual G hf0 M A Ainv hLeft hRight hSym hF4 b c d σ hRel
+  obtain ⟨hc, hd, hs⟩ :=
+    kfj_observable_f4_single_query_break F G MA z0 c d σ (fDual vecZero)
+      hMA_f4 hCenteredAff hAnchor hQuery
+  exact ⟨hFdual, hc, hd, hs.symm⟩
 
 end PvPCore

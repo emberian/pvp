@@ -1995,6 +1995,375 @@ theorem pks_cumulative_walk_epr_error_bound [LinearOrderedCommRing R] {m D Rdim 
   rw [hwalk_eq]
   exact hmain.2.2.2.2
 
+/-! ### Gate-level realization of a cascade round by the truncated Bennett probe
+
+One physical round `j` of the cascade acts on the register
+`(Bool × ((Clean × Fin D) × Fin (T_cut + 1))) × Fin (m + 1)`: the reusable `hit` qubit, the
+reversible `CL` machine with catalyst `Fin D` and stall counter, and the `O(log m)`-qubit
+timestamp ancilla `Fin (m + 1)`. The ancilla plays the role of the reference register of
+`applyBijectionTensor`, so the probe `bennettProbe phi phiInv atRoot ans T_cut` is applied as the
+basis-permutation unitary `U_P ⊗ I_anc`. Since `bennettProbe` is an involution under `hleft`
+(`bennettProbe_involutive`), its pullback is its own inverse and `U_P = U_P†`; the same gate
+serves as compute and uncompute. -/
+
+/-- Full physical register of one round: `hit`, machine + catalyst + stall counter, ancilla. -/
+abbrev pks_FullState (R Clean : Type) (T_cut m D : Nat) :=
+  (Bool × ((Clean × Fin D) × Fin (T_cut + 1))) × Fin (m + 1) → ComplexPair R
+
+/-- A `D × D` gate `U` acting on the catalyst register `Fin D` only. -/
+def pks_catalystGate [CommRingOps R] {Clean : Type} {T_cut m D : Nat}
+    (U : Mat D D (ComplexPair R)) (psi : pks_FullState R Clean T_cut m D) :
+    pks_FullState R Clean T_cut m D :=
+  fun ((h, ((cl, tau), c)), a) => finSum (fun sigma => U tau sigma * psi ((h, ((cl, sigma), c)), a))
+
+/-- Ancilla transposition `0 ↔ j + 1` on `Fin (m + 1)`. -/
+def pks_ancSwap {m : Nat} (j : Fin m) (a : Fin (m + 1)) : Fin (m + 1) :=
+  if a.val = 0 then j.succ else if a.val = j.val + 1 then 0 else a
+
+/-- `hit`-controlled ancilla swap `C-Swap_{hit → (0 ↔ j + 1)}`. -/
+def pks_hitCSwap {Clean : Type} {T_cut m D : Nat} (j : Fin m)
+    (psi : pks_FullState R Clean T_cut m D) : pks_FullState R Clean T_cut m D :=
+  fun ((h, s), a) => psi ((h, s), if h then pks_ancSwap j a else a)
+
+/-- Physical 5-stage round `W_j† · U_P · C-Swap_{hit → (0 ↔ j+1)} · U_P · W_j`. -/
+def pks_physicalBennettRound [CommRingOps R] {Clean : Type} {T_cut m D : Nat}
+    (phi phiInv : Clean × Fin D → Clean × Fin D) (atRoot ans : Clean × Fin D → Bool)
+    (W : Mat D D (ComplexPair R)) (j : Fin m) (psi : pks_FullState R Clean T_cut m D) :
+    pks_FullState R Clean T_cut m D :=
+  pks_catalystGate (cAdjoint W)
+    (applyBijectionTensor (bennettProbe phi phiInv atRoot ans T_cut)
+      (pks_hitCSwap j
+        (applyBijectionTensor (bennettProbe phi phiInv atRoot ans T_cut)
+          (pks_catalystGate W psi))))
+
+/-- Clean embedding `|false⟩_hit |clean0, 0⟩ ⊗ st` of an ancilla+catalyst state. -/
+def pks_embedCleanAnc [CommRingOps R] {Clean : Type} [DecidableEq Clean] {T_cut m D : Nat}
+    (clean0 : Clean) (st : pks_AncState R m D) : pks_FullState R Clean T_cut m D :=
+  fun ((h, ((cl, tau), c)), a) => if h = false ∧ cl = clean0 ∧ c.val = 0 then st a tau else 0
+
+/-- Pointwise clean-input action of the probe, read off from `truncated_bennett_probe_exact_epr`:
+    on `(b, ((clean0, τ), 0))` it flips `hit` by `f_x ∧ ¬inBad τ` and restores everything else. -/
+theorem pks_bennettProbe_clean_action {Clean : Type} [DecidableEq Clean] {D T_cut : Nat}
+    (phi phiInv : Clean × Fin D → Clean × Fin D)
+    (hleft : ∀ d, phiInv (phi d) = d)
+    (atRoot ans : Clean × Fin D → Bool)
+    (clean0 : Clean) (f_x : Bool) (inBad : Fin D → Bool)
+    (hfast : ∀ tau, inBad tau = false →
+      ∃ t0, t0 ≤ T_cut ∧
+        atRoot (htIter phi t0 (clean0, tau)) = true ∧
+        ans (htIter phi t0 (clean0, tau)) = f_x ∧
+        ∀ j, j < t0 → atRoot (htIter phi j (clean0, tau)) = false)
+    (hslow : ∀ tau, inBad tau = true →
+      ∀ t, t ≤ T_cut → atRoot (htIter phi t (clean0, tau)) = false)
+    (b : Bool) (tau : Fin D) :
+    bennettProbe phi phiInv atRoot ans T_cut (b, ((clean0, tau), ⟨0, Nat.zero_lt_succ T_cut⟩)) =
+      (xor b (f_x && !(inBad tau)), ((clean0, tau), ⟨0, Nat.zero_lt_succ T_cut⟩)) := by
+  have hepr := truncated_bennett_probe_exact_epr (Rdim := 1) (R := Nat) (T_cut := T_cut)
+    phi phiInv hleft atRoot ans clean0 f_x inBad hfast hslow
+    (xor b (f_x && !(inBad tau))) (fun _ _ => 1)
+  have hx := congrFun hepr ((b, ((clean0, tau), ⟨0, Nat.zero_lt_succ T_cut⟩)), (0 : Fin 1))
+  simp only [applyBijectionTensor, bennettProbe_diagonal_all phi phiInv hleft,
+    initProbeEPR] at hx
+  rw [bennettProbe_diagonal_all phi phiInv hleft]
+  refine Prod.ext ?_ rfl
+  generalize (let dMid := (htIter (stallStep phi atRoot T_cut) T_cut
+      ((clean0, tau), (⟨0, Nat.zero_lt_succ T_cut⟩ : Fin (T_cut + 1)))).1
+    atRoot dMid && ans dMid) = fl at hx ⊢
+  generalize (f_x && !(inBad tau)) = g at hx ⊢
+  cases b <;> cases fl <;> cases g <;> simp_all
+
+/-- Scrambled-swap form of the round projector split: for a unitary `W`,
+    `W† (Π_B W u + (I - Π_B) W v) = Q u + (I - Q) v` with `Q = W† Π_B W`. -/
+theorem pks_conjProj_split_apply [CommRingOps R] {D : Nat}
+    {W : Mat D D (ComplexPair R)} (hW : IsUnitaryMat W) (B : Fin D → Bool)
+    (u v : Fin D → ComplexPair R) :
+    cMatVec (cAdjoint W) (fun sigma => if B sigma then cMatVec W u sigma else cMatVec W v sigma) =
+      fun i => cMatVec (pks_conjProj W B) u i +
+        cMatVec (matSub (matId D) (pks_conjProj W B)) v i := by
+  have hWv : cMatVec (cAdjoint W) (cMatVec W v) = v := by
+    rw [← pks_cMatVec_matMul, hW.1, pks_cMatVec_id]
+  have hfun : (fun sigma => if B sigma then cMatVec W u sigma else cMatVec W v sigma) =
+      fun sigma => cMatVec (pks_projMat B) (cMatVec W u) sigma +
+        (cMatVec W v sigma - cMatVec (pks_projMat B) (cMatVec W v) sigma) := by
+    funext sigma
+    rw [pks_cMatVec_projMat, pks_cMatVec_projMat]
+    cases B sigma <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> poly_ring_r
+  rw [hfun, pks_cMatVec_add, pks_cMatVec_sub, hWv, pks_cMatVec_sub_mat, pks_cMatVec_id]
+  unfold pks_conjProj
+  simp only [pks_cMatVec_matMul]
+
+/-- `pks_roundStep` written as a catalyst-scrambled, flag-controlled ancilla swap:
+    `V_j(Q_eff) st = W† (a ↦ W st_{swap_{g(σ)}(a)})` with `g(σ) = f_x ∧ ¬B(σ)`. -/
+theorem pks_roundStep_eq_scrambled_swap [CommRingOps R] {m D : Nat}
+    {W : Mat D D (ComplexPair R)} (hW : IsUnitaryMat W) (f_x : Bool) (B : Fin D → Bool)
+    (j : Fin m) (st : pks_AncState R m D) (a : Fin (m + 1)) :
+    pks_roundStep (pks_roundProj f_x W B) j st a =
+      cMatVec (cAdjoint W)
+        (fun sigma => cMatVec W (st (if (f_x && !(B sigma)) then pks_ancSwap j a else a)) sigma) := by
+  have hWW : ∀ v : Fin D → ComplexPair R, cMatVec (cAdjoint W) (cMatVec W v) = v := fun v => by
+    rw [← pks_cMatVec_matMul, hW.1, pks_cMatVec_id]
+  cases f_x with
+  | false =>
+      simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+      rw [show (fun sigma => cMatVec W (st a) sigma) = cMatVec W (st a) from rfl, hWW]
+      funext i
+      unfold pks_roundStep pks_roundProj
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      have hsub0 : matSub (matId D : Mat D D (ComplexPair R)) (matId D) = matZero D D := by
+        funext r c; unfold matSub matZero; poly_ring_r
+      rw [hsub0]
+      by_cases h0 : a.val = 0
+      · have ha0 : a = (0 : Fin (m + 1)) := Fin.ext h0
+        subst ha0
+        simp only [Fin.val_zero, ↓reduceIte, pks_cMatVec_id, pks_cMatVec_zero, add_zero]
+      · by_cases hj : a.val = j.val + 1
+        · have haj : a = j.succ := Fin.ext (by simp [hj])
+          subst haj
+          simp only [Fin.val_succ, Nat.succ_ne_zero, ↓reduceIte, pks_cMatVec_id,
+            pks_cMatVec_zero, zero_add]
+        · simp only [h0, hj, ↓reduceIte]
+  | true =>
+      simp only [Bool.true_and]
+      have hfun : (fun sigma => cMatVec W (st (if !(B sigma) then pks_ancSwap j a else a)) sigma) =
+          fun sigma => if B sigma then cMatVec W (st a) sigma
+            else cMatVec W (st (pks_ancSwap j a)) sigma := by
+        funext sigma; cases B sigma <;> rfl
+      rw [hfun, pks_conjProj_split_apply hW B]
+      funext i
+      unfold pks_roundStep pks_roundProj pks_ancSwap
+      simp only [↓reduceIte]
+      by_cases h0 : a.val = 0
+      · have ha0 : a = (0 : Fin (m + 1)) := Fin.ext h0
+        subst ha0
+        simp only [Fin.val_zero, ↓reduceIte]
+      · by_cases hj : a.val = j.val + 1
+        · have haj : a = j.succ := Fin.ext (by simp [hj])
+          subst haj
+          simp only [Fin.val_succ, Nat.succ_ne_zero, ↓reduceIte]
+          exact add_comm _ _
+        · simp only [h0, hj, ↓reduceIte]
+          rw [pks_cMatVec_sub_mat, pks_cMatVec_id]
+          poly_ring_r
+
+/-- **Gate-Level Bennett-Probe Round Realization Theorem**: under the reversible-`CL`
+    hypotheses `(hleft, hfast, hslow)` of `truncated_bennett_probe_exact_epr` and a unitary
+    scrambler `W`, the physical round maps every cleanly embedded state `|false, clean0, 0⟩ ⊗ st`
+    to `|false, clean0, 0⟩ ⊗ V_j(Q_eff(f_x, W, inBad)) st`. The `hit` qubit, the machine register
+    and the stall counter are restored with no residual garbage, and the induced operator on
+    `C^{m+1}_anc ⊗ C^D_cat` is exactly `pks_roundStep (pks_roundProj f_x W inBad) j`. -/
+theorem pks_physicalBennettRound_realizes_roundStep [CommRingOps R]
+    {Clean : Type} [DecidableEq Clean] {T_cut m D : Nat}
+    (phi phiInv : Clean × Fin D → Clean × Fin D)
+    (hleft : ∀ d, phiInv (phi d) = d)
+    (atRoot ans : Clean × Fin D → Bool)
+    (clean0 : Clean) (f_x : Bool) (inBad : Fin D → Bool)
+    (hfast : ∀ tau, inBad tau = false →
+      ∃ t0, t0 ≤ T_cut ∧
+        atRoot (htIter phi t0 (clean0, tau)) = true ∧
+        ans (htIter phi t0 (clean0, tau)) = f_x ∧
+        ∀ j, j < t0 → atRoot (htIter phi j (clean0, tau)) = false)
+    (hslow : ∀ tau, inBad tau = true →
+      ∀ t, t ≤ T_cut → atRoot (htIter phi t (clean0, tau)) = false)
+    {W : Mat D D (ComplexPair R)} (hW : IsUnitaryMat W)
+    (j : Fin m) (st : pks_AncState R m D) :
+    pks_physicalBennettRound (T_cut := T_cut) phi phiInv atRoot ans W j
+        (pks_embedCleanAnc clean0 st) =
+      pks_embedCleanAnc clean0 (pks_roundStep (pks_roundProj f_x W inBad) j st) := by
+  have hP := pks_bennettProbe_clean_action phi phiInv hleft atRoot ans clean0 f_x inBad
+    hfast hslow
+  funext ⟨⟨h, ⟨⟨cl, tau⟩, c⟩⟩, a⟩
+  by_cases hc : h = false ∧ cl = clean0 ∧ c.val = 0
+  · obtain ⟨rfl, rfl, hc0⟩ := hc
+    have hcz : c = ⟨0, Nat.zero_lt_succ T_cut⟩ := Fin.ext hc0
+    subst hcz
+    simp only [pks_physicalBennettRound, pks_catalystGate, applyBijectionTensor, pks_hitCSwap,
+      hP, pks_embedCleanAnc, Bool.xor_self, Bool.false_xor,
+      and_self, ↓reduceIte]
+    rw [pks_roundStep_eq_scrambled_swap hW f_x inBad j st a]
+    rfl
+  · simp only [pks_physicalBennettRound, pks_catalystGate, applyBijectionTensor, pks_hitCSwap,
+      bennettProbe_diagonal_all phi phiInv hleft, pks_embedCleanAnc, Bool.xor_assoc,
+      Bool.xor_self, Bool.xor_false, hc, ↓reduceIte, mul_zero, finSum_zero]
+
+/-- Physical forward cascade: the first `k ≤ m` physical rounds. -/
+def pks_physCascadeFwdPrefix [CommRingOps R] {Clean : Type} {T_cut m D : Nat}
+    (phi phiInv : Clean × Fin D → Clean × Fin D) (atRoot ans : Clean × Fin D → Bool)
+    (W : Fin m → Mat D D (ComplexPair R)) :
+    (k : Nat) → (k ≤ m) → pks_FullState R Clean T_cut m D → pks_FullState R Clean T_cut m D
+  | 0, _, psi => psi
+  | k + 1, hk, psi =>
+      pks_physicalBennettRound phi phiInv atRoot ans (W ⟨k, hk⟩) ⟨k, hk⟩
+        (pks_physCascadeFwdPrefix phi phiInv atRoot ans W k (Nat.le_of_succ_le hk) psi)
+
+/-- Physical backward cascade: the first `k ≤ m` physical rounds in reverse order. -/
+def pks_physCascadeBwdPrefix [CommRingOps R] {Clean : Type} {T_cut m D : Nat}
+    (phi phiInv : Clean × Fin D → Clean × Fin D) (atRoot ans : Clean × Fin D → Bool)
+    (W : Fin m → Mat D D (ComplexPair R)) :
+    (k : Nat) → (k ≤ m) → pks_FullState R Clean T_cut m D → pks_FullState R Clean T_cut m D
+  | 0, _, psi => psi
+  | k + 1, hk, psi =>
+      pks_physCascadeBwdPrefix phi phiInv atRoot ans W k (Nat.le_of_succ_le hk)
+        (pks_physicalBennettRound phi phiInv atRoot ans (W ⟨k, hk⟩) ⟨k, hk⟩ psi)
+
+/-- Physical reflection `Z_0 = 2 |0⟩⟨0|_anc - I` on the timestamp ancilla. -/
+def pks_physReflectZero [CommRingOps R] {Clean : Type} {T_cut m D : Nat}
+    (psi : pks_FullState R Clean T_cut m D) : pks_FullState R Clean T_cut m D :=
+  fun (x, a) => if a.val = 0 then psi (x, a) else -(psi (x, a))
+
+/-- Full physical Bennett-probe cascade: `m` rounds, `Z_0`, `m` inverse rounds. -/
+def pks_physicalBennettCascade [CommRingOps R] {Clean : Type} {T_cut m D : Nat}
+    (phi phiInv : Clean × Fin D → Clean × Fin D) (atRoot ans : Clean × Fin D → Bool)
+    (W : Fin m → Mat D D (ComplexPair R)) (psi : pks_FullState R Clean T_cut m D) :
+    pks_FullState R Clean T_cut m D :=
+  pks_physCascadeBwdPrefix phi phiInv atRoot ans W m (Nat.le_refl m)
+    (pks_physReflectZero
+      (pks_physCascadeFwdPrefix phi phiInv atRoot ans W m (Nat.le_refl m) psi))
+
+theorem pks_physReflectZero_embed [CommRingOps R] {Clean : Type} [DecidableEq Clean]
+    {T_cut m D : Nat} (clean0 : Clean) (st : pks_AncState R m D) :
+    pks_physReflectZero (pks_embedCleanAnc (T_cut := T_cut) clean0 st) =
+      pks_embedCleanAnc clean0 (pks_reflectZero st) := by
+  funext ⟨⟨h, ⟨⟨cl, tau⟩, c⟩⟩, a⟩
+  simp only [pks_physReflectZero, pks_embedCleanAnc, pks_reflectZero]
+  by_cases hc : h = false ∧ cl = clean0 ∧ c.val = 0
+  · simp only [hc, and_self, ↓reduceIte]
+  · simp only [hc, ↓reduceIte, neg_zero, ite_self]
+
+/-- **Physical Bennett-Probe Cascade Realization**: under the hypotheses of
+    `pks_physicalBennettRound_realizes_roundStep` (with one unitary scrambler per round), the
+    full physical cascade maps `|false, clean0, 0⟩ ⊗ st` to
+    `|false, clean0, 0⟩ ⊗ U_PK st` with `U_PK = pks_phaseKickbackCascade f_x W inBad`. -/
+theorem pks_physicalBennettCascade_realizes [CommRingOps R]
+    {Clean : Type} [DecidableEq Clean] {T_cut m D : Nat}
+    (phi phiInv : Clean × Fin D → Clean × Fin D)
+    (hleft : ∀ d, phiInv (phi d) = d)
+    (atRoot ans : Clean × Fin D → Bool)
+    (clean0 : Clean) (f_x : Bool) (inBad : Fin D → Bool)
+    (hfast : ∀ tau, inBad tau = false →
+      ∃ t0, t0 ≤ T_cut ∧
+        atRoot (htIter phi t0 (clean0, tau)) = true ∧
+        ans (htIter phi t0 (clean0, tau)) = f_x ∧
+        ∀ j, j < t0 → atRoot (htIter phi j (clean0, tau)) = false)
+    (hslow : ∀ tau, inBad tau = true →
+      ∀ t, t ≤ T_cut → atRoot (htIter phi t (clean0, tau)) = false)
+    (W : Fin m → Mat D D (ComplexPair R)) (hW : ∀ j, IsUnitaryMat (W j))
+    (st : pks_AncState R m D) :
+    pks_physicalBennettCascade (T_cut := T_cut) phi phiInv atRoot ans W
+        (pks_embedCleanAnc clean0 st) =
+      pks_embedCleanAnc clean0 (pks_phaseKickbackCascade f_x W inBad st) := by
+  have hround := fun (j : Fin m) (s : pks_AncState R m D) =>
+    pks_physicalBennettRound_realizes_roundStep (T_cut := T_cut) phi phiInv hleft atRoot ans
+      clean0 f_x inBad hfast hslow (hW j) j s
+  have hfwd : ∀ (k : Nat) (hk : k ≤ m) (s : pks_AncState R m D),
+      pks_physCascadeFwdPrefix phi phiInv atRoot ans W k hk
+          (pks_embedCleanAnc (T_cut := T_cut) clean0 s) =
+        pks_embedCleanAnc clean0 (pks_cascadeFwdPrefix f_x W inBad k hk s) := by
+    intro k
+    induction k with
+    | zero => intro _ _; rfl
+    | succ k ih =>
+        intro hk s
+        simp only [pks_physCascadeFwdPrefix, pks_cascadeFwdPrefix]
+        rw [ih (Nat.le_of_succ_le hk) s, hround]
+  have hbwd : ∀ (k : Nat) (hk : k ≤ m) (s : pks_AncState R m D),
+      pks_physCascadeBwdPrefix phi phiInv atRoot ans W k hk
+          (pks_embedCleanAnc (T_cut := T_cut) clean0 s) =
+        pks_embedCleanAnc clean0 (pks_cascadeBwdPrefix f_x W inBad k hk s) := by
+    intro k
+    induction k with
+    | zero => intro _ _; rfl
+    | succ k ih =>
+        intro hk s
+        simp only [pks_physCascadeBwdPrefix, pks_cascadeBwdPrefix]
+        rw [hround, ih (Nat.le_of_succ_le hk)]
+  unfold pks_physicalBennettCascade pks_phaseKickbackCascade pks_cascadeFwd pks_cascadeBwd
+  rw [hfwd, pks_physReflectZero_embed, hbwd]
+
+theorem pks_embedCleanAnc_ancAdd [CommRingOps R] {Clean : Type} [DecidableEq Clean]
+    {T_cut m D : Nat} (clean0 : Clean) (u v : pks_AncState R m D) :
+    pks_embedCleanAnc (T_cut := T_cut) clean0 (pks_ancAdd u v) =
+      fun x => pks_embedCleanAnc clean0 u x + pks_embedCleanAnc clean0 v x := by
+  funext ⟨⟨h, ⟨⟨cl, tau⟩, c⟩⟩, a⟩
+  simp only [pks_embedCleanAnc, pks_ancAdd]
+  by_cases hc : h = false ∧ cl = clean0 ∧ c.val = 0
+  · simp only [hc, and_self, ↓reduceIte]
+  · simp only [hc, ↓reduceIte, add_zero]
+
+theorem pks_embedCleanAnc_ancSub [CommRingOps R] {Clean : Type} [DecidableEq Clean]
+    {T_cut m D : Nat} (clean0 : Clean) (u v : pks_AncState R m D) :
+    pks_embedCleanAnc (T_cut := T_cut) clean0 (pks_ancSub u v) =
+      fun x => pks_embedCleanAnc clean0 u x - pks_embedCleanAnc clean0 v x := by
+  funext ⟨⟨h, ⟨⟨cl, tau⟩, c⟩⟩, a⟩
+  simp only [pks_embedCleanAnc, pks_ancSub]
+  by_cases hc : h = false ∧ cl = clean0 ∧ c.val = 0
+  · simp only [hc, and_self, ↓reduceIte]
+  · simp only [hc, ↓reduceIte, sub_self]
+
+/-- **End-to-End Physical Bennett-Probe Cascade EPR Error Bound**: for the reversible `CL`
+    machine `(phi, phiInv, atRoot, ans, T_cut)` of `truncated_bennett_probe_exact_epr` and
+    `m + 1` unitary scramblers, the physical Hadamard-test branches
+    `|false, clean0, 0⟩ ⊗ |0, ψ_r⟩ ± U_cascade (|false, clean0, 0⟩ ⊗ |0, ψ_r⟩)` are exactly the
+    clean embeddings of `pks_hadTestBranch0/1 f_x W inBad ψ_r`, so the `hit`, machine and stall
+    registers end clean on every reference branch, and the branches obey the exact error
+    identities and the geometric decay `∑_r ‖R_{m+1} ψ_r‖² ≤ γ^m ∑_r ‖ψ_r‖²` of
+    `pks_coherent_or_catalytic_probe_epr_error_bound`. -/
+theorem pks_physicalBennettCascade_epr_error_bound [LinearOrderedCommRing R]
+    {Clean : Type} [DecidableEq Clean] {T_cut m D Rdim : Nat}
+    (phi phiInv : Clean × Fin D → Clean × Fin D)
+    (hleft : ∀ d, phiInv (phi d) = d)
+    (atRoot ans : Clean × Fin D → Bool)
+    (clean0 : Clean) (f_x : Bool) (inBad : Fin D → Bool)
+    (hfast : ∀ tau, inBad tau = false →
+      ∃ t0, t0 ≤ T_cut ∧
+        atRoot (htIter phi t0 (clean0, tau)) = true ∧
+        ans (htIter phi t0 (clean0, tau)) = f_x ∧
+        ∀ j, j < t0 → atRoot (htIter phi j (clean0, tau)) = false)
+    (hslow : ∀ tau, inBad tau = true →
+      ∀ t, t ≤ T_cut → atRoot (htIter phi t (clean0, tau)) = false)
+    (W : Fin (m + 1) → Mat D D (ComplexPair R)) (γ : R)
+    (hW : ∀ j, IsUnitaryMat (W j)) (hγ : le 0 γ)
+    (hcontract : ∀ (j : Fin m) (v : Fin D → ComplexPair R),
+      le (cNormSq (cMatVec (pks_projMat inBad)
+            (cMatVec (matMul (W j.succ) (cAdjoint (W j.castSucc)))
+              (cMatVec (pks_projMat inBad) v))))
+         (γ * cNormSq (cMatVec (pks_projMat inBad) v)))
+    (psiCR : Fin Rdim → Fin D → ComplexPair R) :
+    let totNormSq := finSum (fun r : Fin Rdim => cNormSq (psiCR r))
+    let totResSq := finSum (fun r : Fin Rdim =>
+      cNormSq (cMatVec (pks_seqResidual (m + 1) W inBad) (psiCR r)))
+    (∀ r : Fin Rdim,
+      (fun x => pks_embedCleanAnc (T_cut := T_cut) clean0 (pks_initAnc (psiCR r)) x +
+          pks_physicalBennettCascade phi phiInv atRoot ans W
+            (pks_embedCleanAnc clean0 (pks_initAnc (psiCR r))) x) =
+        pks_embedCleanAnc clean0 (pks_hadTestBranch0 f_x W inBad (psiCR r)) ∧
+      (fun x => pks_embedCleanAnc (T_cut := T_cut) clean0 (pks_initAnc (psiCR r)) x -
+          pks_physicalBennettCascade phi phiInv atRoot ans W
+            (pks_embedCleanAnc clean0 (pks_initAnc (psiCR r))) x) =
+        pks_embedCleanAnc clean0 (pks_hadTestBranch1 f_x W inBad (psiCR r))) ∧
+    (∀ r : Fin Rdim,
+      pks_hadTestBranch0 false W inBad (psiCR r) =
+        pks_ancScale (ofReal (natCast 2)) (pks_initAnc (psiCR r)) ∧
+      pks_hadTestBranch1 false W inBad (psiCR r) = fun _ _ => 0) ∧
+    finSum (fun r : Fin Rdim => pks_ancNormSq (pks_hadTestBranch0 true W inBad (psiCR r))) =
+      natCast 4 * totResSq ∧
+    finSum (fun r : Fin Rdim =>
+      pks_ancNormSq (pks_hadTestBranch0 true W inBad (psiCR r)) +
+      pks_ancNormSq (pks_ancSub (pks_hadTestBranch1 true W inBad (psiCR r))
+        (pks_ancScale (ofReal (natCast 2)) (pks_initAnc (psiCR r))))) =
+      natCast 8 * totResSq ∧
+    finSum (fun r : Fin Rdim =>
+      pks_ancInner (pks_initAnc (psiCR r)) (pks_hadTestBranch1 true W inBad (psiCR r))) =
+      ofReal (natCast 2 * (totNormSq - totResSq)) ∧
+    le totResSq (pks_powR γ m * totNormSq) := by
+  intro totNormSq totResSq
+  have hcasc := fun (s : pks_AncState R (m + 1) D) =>
+    pks_physicalBennettCascade_realizes (T_cut := T_cut) phi phiInv hleft atRoot ans
+      clean0 f_x inBad hfast hslow W hW s
+  refine ⟨fun r => ⟨?_, ?_⟩,
+    pks_coherent_or_catalytic_probe_epr_error_bound W inBad γ hW hγ hcontract psiCR⟩
+  · rw [hcasc, pks_hadTestBranch0, pks_embedCleanAnc_ancAdd]
+  · rw [hcasc, pks_hadTestBranch1, pks_embedCleanAnc_ancSub]
+
 end PhaseKickbackCascade
 
 end PvPCore

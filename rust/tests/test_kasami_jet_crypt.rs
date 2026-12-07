@@ -1,6 +1,7 @@
 use pvp_core_rs::extremal_forr_crypt::{gf2_invert, gf2_random_invertible, AnfPoly, SplitMix64};
 use pvp_core_rs::kasami_jet_crypt::{
-    compute_j2_profile, compute_quad_deriv_span, compute_quad_span_stabilizer,
+    compute_j2_profile, compute_quad_deriv_span, compute_quad_span_stabilizer, gf2_poly_is_primitive,
+    kasami_primitive_poly,
     evaluate_escape_frontier_row, kasami_f4_single_query_attack,
     kasami_jet_full_key_recovery_attack, nilpotent_deriv_single_query_attack,
     project_f4_even_quad_span, Jet2Poly, KasamiLambdaMode, ScrambledDobbertinNihoInstance,
@@ -10,6 +11,7 @@ use pvp_core_rs::psap_kloosterman_frontier::{
     gf2_mat_add, gf2_mat_comm, gf2_mat_mul, psap_ext_deriv_attack, ScrambledPsApInstance,
 };
 use std::cell::Cell;
+use std::time::Instant;
 
 #[test]
 fn test_j2_ring_identities_and_gl_automorphism_invariance() {
@@ -319,6 +321,97 @@ fn test_multi_monomial_and_hyperoval_escape_frontier_comparative_table() {
                 .unwrap_or_else(|| "-".to_string()),
             r.broken_1q,
             r.full_key_recovered
+        );
+    }
+}
+
+#[test]
+fn test_kasami_primitive_polys_verified_up_to_n24() {
+    for deg in [3usize, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24] {
+        assert!(
+            gf2_poly_is_primitive(kasami_primitive_poly(deg), deg),
+            "kasami_primitive_poly({}) must be primitive",
+            deg
+        );
+    }
+    // Negative controls: reducible x^4 + x^2 + 1 = (x^2 + x + 1)^2, and irreducible but
+    // non-primitive x^4 + x^3 + x^2 + x + 1 (order 5).
+    assert!(!gf2_poly_is_primitive(0b1_0101, 4));
+    assert!(!gf2_poly_is_primitive(0b1_1111, 4));
+}
+
+#[test]
+fn test_symbolic_k3_generator_matches_truth_table_n10_n14() {
+    for (n, mode, seed) in [
+        (10usize, KasamiLambdaMode::F4NonWeaklyNormal, 0x51u64),
+        (10, KasamiLambdaMode::RandomNonCube, 0x52),
+        (14, KasamiLambdaMode::F4NonWeaklyNormal, 0x53),
+        (14, KasamiLambdaMode::RandomNonCube, 0x54),
+    ] {
+        for sigma in 0..2u8 {
+            let mut rng_tt = SplitMix64::new(seed ^ ((sigma as u64) << 32));
+            let mut rng_sym = rng_tt.clone();
+            let tt = ScrambledKasamiWideInstance::generate(n, 3, mode, sigma, &mut rng_tt);
+            let sym = ScrambledKasamiWideInstance::generate_symbolic_k3(n, mode, sigma, &mut rng_sym);
+            assert_eq!(sym.a_mat, tt.a_mat);
+            assert_eq!(sym.lambda, tt.lambda);
+            assert_eq!(sym.f_anf, tt.f_anf, "symbolic ANF must equal Moebius(truth table) at n={}", n);
+            assert!(sym.f_anf.degree() == 4);
+            // Closed-form dual value at w = c agrees with the FWHT dual table.
+            assert_eq!(sym.dual_at_c_mask(), tt.dual_table[tt.c_mask as usize]);
+            assert_eq!(sym.eval_g(sym.c_mask), tt.eval_g(tt.c_mask));
+        }
+    }
+}
+
+#[test]
+fn test_symbolic_kasami_full_key_recovery_n20_n22() {
+    let mut rng = SplitMix64::new(0x2022_2022_dead_0001);
+    for (n, mode, sigma) in [
+        (20usize, KasamiLambdaMode::RandomNonCube, 1u8),
+        (22, KasamiLambdaMode::F4NonWeaklyNormal, 0),
+        (22, KasamiLambdaMode::RandomNonCube, 1),
+    ] {
+        let t_gen = Instant::now();
+        let inst = ScrambledKasamiWideInstance::generate_symbolic_k3(n, mode, sigma, &mut rng);
+        let gen_time = t_gen.elapsed();
+        assert!(inst.dual_table.is_empty(), "no 2^n table at n = {}", n);
+        assert_eq!(inst.f_anf.degree(), 4);
+
+        let queries = Cell::new(0usize);
+        let t_att = Instant::now();
+        let res = kasami_jet_full_key_recovery_attack(&inst.f_anf, |w| {
+            queries.set(queries.get() + 1);
+            assert_eq!(w, inst.c_mask, "attack must query G only at w = c");
+            inst.eval_g(w)
+        })
+        .expect("full key recovery must succeed on symbolic scrambled Kasami");
+        let att_time = t_att.elapsed();
+
+        assert_eq!(queries.get(), 1);
+        assert_eq!(res.recovered_sigma, sigma);
+        assert_eq!(res.recovered_origin, inst.true_origin());
+        assert_eq!(res.recovered_c_mask, inst.c_mask);
+        assert_eq!(res.recovered_d_const, inst.d_const);
+        assert_eq!(res.dim_stab_q_even, n, "stab(Q_K^even) = secret field GF(2^n)");
+
+        for _ in 0..512 {
+            let z = rng.next_mask(n);
+            assert_eq!(res.eval_reconstructed(z), inst.f_anf.eval(z));
+        }
+        assert_eq!(res.reconstructed_anf(), inst.f_anf, "reconstructed ANF must equal K exactly");
+
+        println!(
+            "n={} mode={:?} |F|={} dim_Q={} dim_stab_Q={} dim_Q_even={} dim_stab_Q_even={} gen={:.2?} attack={:.2?}",
+            n,
+            mode,
+            inst.f_anf.monomials.len(),
+            res.dim_q_span,
+            res.dim_stab_q,
+            res.dim_q_even,
+            res.dim_stab_q_even,
+            gen_time,
+            att_time
         );
     }
 }

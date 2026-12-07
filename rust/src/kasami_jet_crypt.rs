@@ -1,7 +1,18 @@
 //! Characteristic-2 Frobenius-Truncated Jet Algebra J_2, Quadratic Derivative-Span
 //! Restricted [2]-Lie Stabilizer Cryptanalysis of Scrambled Kasami Bent Functions
-//! (n = 8, 10, 12, 14, 16, including non-weakly-normal n = 14), and Multi-Monomial /
-//! Hyperoval Escape Frontier Diagnostics.
+//! (truth-table instances at n = 8, ..., 16 including non-weakly-normal n = 14; symbolic
+//! degree-4 instances at n = 20, 22), and Multi-Monomial / Hyperoval Escape Frontier
+//! Diagnostics.
+//!
+//! Complexity model. Every routine takes the expanded ANF `F` as input and allocates no
+//! `2^n` object on the attack side (sorted top-monomial lists with binary search, sorted
+//! fixed-weight mask lists, 640-bit elimination rows for `n <= 25`). For degree-4 Kasami
+//! (`k = 3`, `d = 57`) the input has `|F| <= C(n, <= 4) = O(n^4)` monomials and the full key
+//! recovery is `poly(n)`; `generate_symbolic_k3` builds such instances in `O(n^5)` time
+//! without a truth table. For the degree-`n/2` families diagnosed here (Payne `H`-class,
+//! Dobbertin Niho), `|F| = Theta(2^n / sqrt(n))`, so FWHT on the expanded ANF is already
+//! quasilinear in the input; the invariants computed for them describe the top-degree jet,
+//! not a `poly(n)` attack.
 //!
 //! Zero external crates. Reuses GF(2) linear algebra, ANF polynomials, FWHT, and
 //! GF(2^k) arithmetic from `crate::extremal_forr_crypt` and
@@ -14,11 +25,12 @@ use crate::extremal_forr_crypt::{
 };
 use crate::psap_kloosterman_frontier::{
     compute_lie_center, frobenius_nilradical, gf2_mat_add, gf2_mat_id, gf2_mat_is_zero,
-    gf2_mat_mul, gf2_solve_with_nullity, recover_shift_from_symmetry_matrix,
+    gf2_mat_mul, gf2_solve_with_nullity, has_top_monomial, recover_shift_from_symmetry_matrix,
+    sorted_top_monomials,
 };
 
 // ============================================================================
-// 0. Primitive Polynomials, Fixed-Width 320-Bit GF(2) Linear Algebra, Matrices
+// 0. Primitive Polynomials, Fixed-Width 640-Bit GF(2) Linear Algebra, Matrices
 // ============================================================================
 
 /// Primitive irreducible polynomial (including bit `1 << deg`) for `GF(2^deg)`.
@@ -34,24 +46,70 @@ pub fn kasami_primitive_poly(deg: usize) -> u64 {
         12 => 0x1053,           // x^12 + x^6 + x^4 + x + 1
         14 => 0x4443,           // x^14 + x^10 + x^6 + x + 1
         16 => 0x1_100b,         // x^16 + x^12 + x^3 + x + 1
+        18 => (1 << 18) | (1 << 7) | 1,                     // x^18 + x^7 + 1
+        20 => (1 << 20) | (1 << 3) | 1,                     // x^20 + x^3 + 1
+        22 => (1 << 22) | (1 << 1) | 1,                     // x^22 + x + 1
+        24 => (1 << 24) | (1 << 7) | (1 << 2) | (1 << 1) | 1, // x^24 + x^7 + x^2 + x + 1
         _ => panic!("unsupported GF(2^deg) degree {}", deg),
     }
 }
 
-/// Fixed-width 320-bit GF(2) vector supporting up to `cols <= 320`
-/// (covers `n^2 + 1 = 257` at `n = 16` as well as `C(10, 5) = 252`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Bits320(pub [u64; 5]);
+/// Distinct prime factors of `x` by trial division (`O(sqrt(x))`; used for `x = 2^n - 1`, `n <= 32`).
+pub fn distinct_prime_factors(mut x: u64) -> Vec<u64> {
+    let mut out = Vec::new();
+    let mut p = 2u64;
+    while p * p <= x {
+        if x % p == 0 {
+            out.push(p);
+            while x % p == 0 {
+                x /= p;
+            }
+        }
+        p += 1;
+    }
+    if x > 1 {
+        out.push(x);
+    }
+    out
+}
 
-impl Bits320 {
+/// Checks that `poly` (degree `deg`, bit `1 << deg` set) is primitive over `GF(2)`: the class
+/// of `x` in `F_2[x]/(poly)` has multiplicative order exactly `2^deg - 1`, i.e.
+/// `x^(2^deg - 1) = 1` and `x^((2^deg - 1)/p) != 1` for every prime `p | 2^deg - 1`.
+/// (An element of order `2^deg - 1` forces the quotient ring to be the field `GF(2^deg)`.)
+pub fn gf2_poly_is_primitive(poly: u64, deg: usize) -> bool {
+    if deg == 0 || deg > 32 || (poly >> deg) != 1 || (poly & 1) == 0 {
+        return false;
+    }
+    let ord = (1u64 << deg) - 1;
+    if gf2m_pow(2, ord, deg, poly) != 1 {
+        return false;
+    }
+    distinct_prime_factors(ord)
+        .into_iter()
+        .all(|p| gf2m_pow(2, ord / p, deg, poly) != 1)
+}
+
+/// Number of 64-bit words in a `Bits640` row.
+const WIDE_WORDS: usize = 10;
+/// Column capacity of `Bits640` / `Gf2WideBasis640`.
+pub const WIDE_BITS: usize = 64 * WIDE_WORDS;
+
+/// Fixed-width 640-bit GF(2) vector supporting up to `cols <= 640`
+/// (covers the `n^2 + 1` derivation unknowns for all `n <= 25`, e.g. `485` at `n = 22`,
+/// `577` at `n = 24`, as well as `C(10, 5) = 252`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Bits640(pub [u64; WIDE_WORDS]);
+
+impl Bits640 {
     #[inline]
     pub fn zero() -> Self {
-        Self([0; 5])
+        Self([0; WIDE_WORDS])
     }
 
     #[inline]
     pub fn is_zero(&self) -> bool {
-        (self.0[0] | self.0[1] | self.0[2] | self.0[3] | self.0[4]) == 0
+        self.0.iter().all(|&w| w == 0)
     }
 
     #[inline]
@@ -71,14 +129,14 @@ impl Bits320 {
 
     #[inline]
     pub fn xor_assign(&mut self, other: &Self) {
-        for i in 0..5 {
+        for i in 0..WIDE_WORDS {
             self.0[i] ^= other.0[i];
         }
     }
 
     #[inline]
     pub fn lowest_bit(&self) -> Option<usize> {
-        for w in 0..5 {
+        for w in 0..WIDE_WORDS {
             if self.0[w] != 0 {
                 return Some((w << 6) + self.0[w].trailing_zeros() as usize);
             }
@@ -87,27 +145,27 @@ impl Bits320 {
     }
 }
 
-/// Streaming GF(2) row-echelon basis up to `cols <= 320`.
+/// Streaming GF(2) row-echelon basis up to `cols <= 640`.
 #[derive(Clone, Debug)]
-pub struct Gf2WideBasis320 {
+pub struct Gf2WideBasis640 {
     pub cols: usize,
-    pivots: Vec<Bits320>,
+    pivots: Vec<Bits640>,
     has_pivot: Vec<bool>,
     rank: usize,
 }
 
-impl Gf2WideBasis320 {
+impl Gf2WideBasis640 {
     pub fn new(cols: usize) -> Self {
-        assert!(cols <= 320, "cols {} exceeds 320", cols);
+        assert!(cols <= WIDE_BITS, "cols {} exceeds {}", cols, WIDE_BITS);
         Self {
             cols,
-            pivots: vec![Bits320::zero(); cols],
+            pivots: vec![Bits640::zero(); cols],
             has_pivot: vec![false; cols],
             rank: 0,
         }
     }
 
-    pub fn insert(&mut self, mut v: Bits320) -> bool {
+    pub fn insert(&mut self, mut v: Bits640) -> bool {
         while let Some(c) = v.lowest_bit() {
             if c >= self.cols {
                 break;
@@ -127,14 +185,14 @@ impl Gf2WideBasis320 {
         self.rank
     }
 
-    pub fn pivot_rows(&self) -> Vec<Bits320> {
+    pub fn pivot_rows(&self) -> Vec<Bits640> {
         (0..self.cols)
             .filter(|&c| self.has_pivot[c])
             .map(|c| self.pivots[c])
             .collect()
     }
 
-    pub fn nullspace(&self) -> Vec<Bits320> {
+    pub fn nullspace(&self) -> Vec<Bits640> {
         let mut rref = self.pivots.clone();
         for c in (0..self.cols).rev() {
             if !self.has_pivot[c] {
@@ -150,7 +208,7 @@ impl Gf2WideBasis320 {
         let mut basis = Vec::with_capacity(self.cols - self.rank);
         for free in 0..self.cols {
             if !self.has_pivot[free] {
-                let mut vec = Bits320::zero();
+                let mut vec = Bits640::zero();
                 vec.set_bit(free);
                 for piv in 0..self.cols {
                     if self.has_pivot[piv] && rref[piv].get_bit(free) {
@@ -164,8 +222,8 @@ impl Gf2WideBasis320 {
     }
 }
 
-pub fn encode_mat_bits320(mat: &[u64], n: usize) -> Bits320 {
-    let mut v = Bits320::zero();
+pub fn encode_mat_bits640(mat: &[u64], n: usize) -> Bits640 {
+    let mut v = Bits640::zero();
     for r in 0..n {
         let mut row = mat[r];
         while row != 0 {
@@ -177,7 +235,7 @@ pub fn encode_mat_bits320(mat: &[u64], n: usize) -> Bits320 {
     v
 }
 
-pub fn decode_mat_bits320(v: &Bits320, n: usize) -> Vec<u64> {
+pub fn decode_mat_bits640(v: &Bits640, n: usize) -> Vec<u64> {
     let mut rows = vec![0u64; n];
     for r in 0..n {
         for c in 0..n {
@@ -190,10 +248,10 @@ pub fn decode_mat_bits320(v: &Bits320, n: usize) -> Vec<u64> {
 }
 
 pub fn span_matrix_basis_wide(mats: &[Vec<u64>], n: usize) -> Vec<Vec<u64>> {
-    let mut b = Gf2WideBasis320::new(n * n);
+    let mut b = Gf2WideBasis640::new(n * n);
     let mut out = Vec::new();
     for m in mats {
-        if b.insert(encode_mat_bits320(m, n)) {
+        if b.insert(encode_mat_bits640(m, n)) {
             out.push(m.clone());
         }
     }
@@ -217,10 +275,10 @@ pub fn gf2_mat_pow(mat: &[u64], mut exp: u64, n: usize) -> Vec<u64> {
 /// Computes the associative matrix subalgebra `F_2[mats]` generated by `mats`
 /// under GF(2) addition and matrix multiplication.
 pub fn gf2_generated_algebra(mats: &[Vec<u64>], n: usize) -> Vec<Vec<u64>> {
-    let mut basis_echelon = Gf2WideBasis320::new(n * n);
+    let mut basis_echelon = Gf2WideBasis640::new(n * n);
     let mut basis: Vec<Vec<u64>> = Vec::new();
     for m in mats {
-        if basis_echelon.insert(encode_mat_bits320(m, n)) {
+        if basis_echelon.insert(encode_mat_bits640(m, n)) {
             basis.push(m.clone());
         }
     }
@@ -231,11 +289,11 @@ pub fn gf2_generated_algebra(mats: &[Vec<u64>], n: usize) -> Vec<Vec<u64>> {
         for j in 0..cur_len {
             let b = basis[j].clone();
             let ab = gf2_mat_mul(&a, &b, n);
-            if basis_echelon.insert(encode_mat_bits320(&ab, n)) {
+            if basis_echelon.insert(encode_mat_bits640(&ab, n)) {
                 basis.push(ab);
             }
             let ba = gf2_mat_mul(&b, &a, n);
-            if basis_echelon.insert(encode_mat_bits320(&ba, n)) {
+            if basis_echelon.insert(encode_mat_bits640(&ba, n)) {
                 basis.push(ba);
             }
         }
@@ -244,24 +302,24 @@ pub fn gf2_generated_algebra(mats: &[Vec<u64>], n: usize) -> Vec<Vec<u64>> {
     basis
 }
 
-/// Wide-column version of `compute_lie_center` supporting `n <= 16`.
+/// Wide-column version of `compute_lie_center` supporting `n <= 25` (`n^2 <= 640`).
 pub fn compute_lie_center_wide(basis: &[Vec<u64>], n: usize) -> Vec<Vec<u64>> {
     let k = basis.len();
     if k == 0 {
         return Vec::new();
     }
-    assert!(k <= 320);
-    let mut eqs = Gf2WideBasis320::new(k);
+    assert!(k <= WIDE_BITS);
+    let mut eqs = Gf2WideBasis640::new(k);
     for j in 0..k {
-        let comms: Vec<Bits320> = (0..k)
+        let comms: Vec<Bits640> = (0..k)
             .map(|i| {
                 let xy = gf2_mat_mul(&basis[i], &basis[j], n);
                 let yx = gf2_mat_mul(&basis[j], &basis[i], n);
-                encode_mat_bits320(&gf2_mat_add(&xy, &yx), n)
+                encode_mat_bits640(&gf2_mat_add(&xy, &yx), n)
             })
             .collect();
         for bit in 0..(n * n) {
-            let mut row = Bits320::zero();
+            let mut row = Bits640::zero();
             for i in 0..k {
                 if comms[i].get_bit(bit) {
                     row.set_bit(i);
@@ -319,16 +377,6 @@ where
     if k <= n {
         rec(n, k, 0, &mut idxs, 0, cb);
     }
-}
-
-fn top_monomial_table(f: &AnfPoly, deg: usize) -> Vec<bool> {
-    let mut table = vec![false; 1usize << f.n];
-    for &mon in &f.monomials {
-        if mon.count_ones() as usize == deg {
-            table[mon as usize] = true;
-        }
-    }
-    table
 }
 
 // ============================================================================
@@ -469,17 +517,25 @@ pub struct J2JetProfile {
 }
 
 /// Computes `J_2` exterior annihilator dimensions and Jacobian Fitting ranks
-/// `dim(span{ d_i omega ^ J_2^(r) })` (valid when target binom dimension `<= 320`).
+/// `dim(span{ d_i omega ^ J_2^(r) })` (valid when target binom dimension `<= 640`).
 pub fn compute_j2_profile(f: &AnfPoly, compute_r2_stab: bool) -> J2JetProfile {
     let n = f.n;
     let d = f.degree();
     let omega = Jet2Poly::top_jet_of_anf(f);
 
+    // Weight-k masks, sorted so that column indices are found by binary search
+    // (`O(C(n, k) log C(n, k))`, no `2^n` index table).
     let comb_masks = |k: usize| -> Vec<usize> {
         let mut out = Vec::new();
         let mut cb = |_idxs: &[usize], m: usize| out.push(m);
         for_each_combination(n, k, &mut cb);
+        out.sort_unstable();
         out
+    };
+    let target_index = |targets: &[usize], mask: usize| -> usize {
+        targets
+            .binary_search(&mask)
+            .expect("wedge product of homogeneous jets lands in the target weight")
     };
 
     let wedge_ann = |r: usize| -> Option<usize> {
@@ -487,21 +543,17 @@ pub fn compute_j2_profile(f: &AnfPoly, compute_r2_stab: bool) -> J2JetProfile {
             return None;
         }
         let targets = comb_masks(r + d);
-        if targets.len() > 320 {
+        if targets.len() > WIDE_BITS {
             return None;
         }
-        let mut t_idx = vec![usize::MAX; 1usize << n];
-        for (i, &m) in targets.iter().enumerate() {
-            t_idx[m] = i;
-        }
         let srcs = comb_masks(r);
-        let mut basis = Gf2WideBasis320::new(targets.len());
+        let mut basis = Gf2WideBasis640::new(targets.len());
         for &s in &srcs {
             let su = s as u64;
-            let mut row = Bits320::zero();
+            let mut row = Bits640::zero();
             for &m in &omega.monomials {
                 if (su & m) == 0 {
-                    row.toggle_bit(t_idx[(su | m) as usize]);
+                    row.toggle_bit(target_index(&targets, (su | m) as usize));
                 }
             }
             basis.insert(row);
@@ -514,27 +566,23 @@ pub fn compute_j2_profile(f: &AnfPoly, compute_r2_stab: bool) -> J2JetProfile {
 
     let partials: Vec<Vec<u64>> = (0..n).map(|i| omega.partial_deriv(i).monomials).collect();
 
-    let fitting_rank_and_basis = |r: usize| -> Option<(usize, usize, Vec<usize>, Gf2WideBasis320)> {
+    let fitting_rank_and_basis = |r: usize| -> Option<(usize, usize, Vec<usize>, Gf2WideBasis640)> {
         if d < 1 || d - 1 + r > n {
             return None;
         }
         let targets = comb_masks(d - 1 + r);
-        if targets.len() > 320 {
+        if targets.len() > WIDE_BITS {
             return None;
         }
-        let mut t_idx = vec![usize::MAX; 1usize << n];
-        for (i, &m) in targets.iter().enumerate() {
-            t_idx[m] = i;
-        }
         let srcs = comb_masks(r);
-        let mut basis = Gf2WideBasis320::new(targets.len());
+        let mut basis = Gf2WideBasis640::new(targets.len());
         for p in &partials {
             for &s in &srcs {
                 let su = s as u64;
-                let mut row = Bits320::zero();
+                let mut row = Bits640::zero();
                 for &pm in p {
                     if (pm & su) == 0 {
-                        row.toggle_bit(t_idx[(pm | su) as usize]);
+                        row.toggle_bit(target_index(&targets, (pm | su) as usize));
                     }
                 }
                 basis.insert(row);
@@ -555,7 +603,7 @@ pub fn compute_j2_profile(f: &AnfPoly, compute_r2_stab: bool) -> J2JetProfile {
     let r2_res = fitting_rank_and_basis(2);
     let (fitting_r2_rank, fitting_r2_target, fitting_r2_stab_dim) = match r2_res {
         Some((rk, tgt, targets, basis)) => {
-            let stab_dim = if compute_r2_stab && rk < tgt && n * n <= 320 {
+            let stab_dim = if compute_r2_stab && rk < tgt && n * n <= WIDE_BITS {
                 let u_perp = basis.nullspace();
                 let u_pivs = basis.pivot_rows();
                 let u_sets: Vec<Vec<usize>> = u_pivs
@@ -567,20 +615,15 @@ pub fn compute_j2_profile(f: &AnfPoly, compute_r2_stab: bool) -> J2JetProfile {
                             .collect()
                     })
                     .collect();
-                let mut w_tables: Vec<Vec<bool>> = Vec::with_capacity(u_perp.len());
-                for w in &u_perp {
-                    let mut tbl = vec![false; 1usize << n];
-                    for i in 0..tgt {
-                        if w.get_bit(i) {
-                            tbl[targets[i]] = true;
-                        }
-                    }
-                    w_tables.push(tbl);
-                }
-                let mut eqs = Gf2WideBasis320::new(n * n);
+                // Each annihilator functional w is stored as its (sorted) support in `targets`.
+                let w_tables: Vec<Vec<usize>> = u_perp
+                    .iter()
+                    .map(|w| (0..tgt).filter(|&i| w.get_bit(i)).map(|i| targets[i]).collect())
+                    .collect();
+                let mut eqs = Gf2WideBasis640::new(n * n);
                 'outer: for u_ms in &u_sets {
                     for w_tbl in &w_tables {
-                        let mut row = Bits320::zero();
+                        let mut row = Bits640::zero();
                         for &m in u_ms {
                             let mut rem = m;
                             while rem != 0 {
@@ -589,7 +632,7 @@ pub fn compute_j2_profile(f: &AnfPoly, compute_r2_stab: bool) -> J2JetProfile {
                                 rem &= rem - 1;
                                 for r_idx in 0..n {
                                     let rb = 1usize << r_idx;
-                                    if (base & rb) == 0 && w_tbl[base | rb] {
+                                    if (base & rb) == 0 && w_tbl.binary_search(&(base | rb)).is_ok() {
                                         row.toggle_bit(r_idx * n + a);
                                     }
                                 }
@@ -635,28 +678,30 @@ pub fn compute_j2_profile(f: &AnfPoly, compute_r2_stab: bool) -> J2JetProfile {
 // ============================================================================
 
 /// Computes a basis of the extended derivation Lie algebra `der_ext(T)` projected
-/// onto the matrix coordinate `B`, supporting up to `n <= 16` (`n^2 + 1 <= 257`).
+/// onto the matrix coordinate `B`, supporting up to `n <= 25` (`n^2 + 1 <= 640`). Time is
+/// `O(C(n, d) * d * n * log |F|)` row construction plus `O(C(n, d) * n^4 / 64)` word-level
+/// elimination; memory is `O(n^4)` bits plus the sorted top-degree monomial list.
 pub fn compute_ext_deriv_algebra_wide(f: &AnfPoly) -> Vec<Vec<u64>> {
     let n = f.n;
     let d = f.degree();
     let cols = n * n + 1;
-    assert!(cols <= 320);
-    let top = top_monomial_table(f, d);
-    let mut eqs = Gf2WideBasis320::new(cols);
+    assert!(cols <= WIDE_BITS);
+    let top = sorted_top_monomials(f, d);
+    let mut eqs = Gf2WideBasis640::new(cols);
     let mut cb = |idxs: &[usize], mask_all: usize| {
         if eqs.rank() == cols {
             return;
         }
-        let mut row = Bits320::zero();
+        let mut row = Bits640::zero();
         for &col in idxs {
             let base = mask_all ^ (1usize << col);
             for r in 0..n {
-                if (base & (1usize << r)) == 0 && top[base | (1usize << r)] {
+                if (base & (1usize << r)) == 0 && has_top_monomial(&top, base | (1usize << r)) {
                     row.toggle_bit(r * n + col);
                 }
             }
         }
-        if top[mask_all] {
+        if has_top_monomial(&top, mask_all) {
             row.toggle_bit(n * n);
         }
         if !row.is_zero() {
@@ -665,7 +710,7 @@ pub fn compute_ext_deriv_algebra_wide(f: &AnfPoly) -> Vec<Vec<u64>> {
     };
     for_each_combination(n, d, &mut cb);
     let ns = eqs.nullspace();
-    let mats: Vec<Vec<u64>> = ns.iter().map(|v| decode_mat_bits320(v, n)).collect();
+    let mats: Vec<Vec<u64>> = ns.iter().map(|v| decode_mat_bits640(v, n)).collect();
     span_matrix_basis_wide(&mats, n)
 }
 
@@ -676,15 +721,15 @@ pub fn compute_top_drop_dim(f: &AnfPoly) -> usize {
     if d == 0 {
         return n;
     }
-    let top = top_monomial_table(f, d);
-    let mut basis = Gf2WideBasis320::new(n);
+    let top = sorted_top_monomials(f, d);
+    let mut basis = Gf2WideBasis640::new(n);
     let mut cb = |_idxs: &[usize], sm: usize| {
         if basis.rank() == n {
             return;
         }
-        let mut row = Bits320::zero();
+        let mut row = Bits640::zero();
         for i in 0..n {
-            if (sm & (1usize << i)) == 0 && top[sm | (1usize << i)] {
+            if (sm & (1usize << i)) == 0 && has_top_monomial(&top, sm | (1usize << i)) {
                 row.set_bit(i);
             }
         }
@@ -707,8 +752,8 @@ fn pair_table(n: usize) -> Vec<(usize, usize)> {
     pairs
 }
 
-fn encode_sym_form(q: &[u64], pairs: &[(usize, usize)]) -> Bits320 {
-    let mut v = Bits320::zero();
+fn encode_sym_form(q: &[u64], pairs: &[(usize, usize)]) -> Bits640 {
+    let mut v = Bits640::zero();
     for (idx, &(a, b)) in pairs.iter().enumerate() {
         if ((q[a] >> b) & 1) != 0 {
             v.set_bit(idx);
@@ -717,7 +762,7 @@ fn encode_sym_form(q: &[u64], pairs: &[(usize, usize)]) -> Bits320 {
     v
 }
 
-fn decode_sym_form(v: &Bits320, n: usize, pairs: &[(usize, usize)]) -> Vec<u64> {
+fn decode_sym_form(v: &Bits640, n: usize, pairs: &[(usize, usize)]) -> Vec<u64> {
     let mut mat = vec![0u64; n];
     for (idx, &(a, b)) in pairs.iter().enumerate() {
         if v.get_bit(idx) {
@@ -736,20 +781,20 @@ pub fn compute_quad_deriv_span(f: &AnfPoly) -> (usize, Vec<Vec<u64>>) {
     let d = f.degree();
     let pairs = pair_table(n);
     let num_pairs = pairs.len();
-    assert!(num_pairs <= 320);
+    assert!(num_pairs <= WIDE_BITS);
     if d < 2 {
         return (num_pairs, Vec::new());
     }
-    let top = top_monomial_table(f, d);
-    let mut basis = Gf2WideBasis320::new(num_pairs);
+    let top = sorted_top_monomials(f, d);
+    let mut basis = Gf2WideBasis640::new(num_pairs);
     let mut cb = |_idxs: &[usize], sm: usize| {
         if basis.rank() == num_pairs {
             return;
         }
-        let mut vec = Bits320::zero();
+        let mut vec = Bits640::zero();
         for (idx, &(a, b)) in pairs.iter().enumerate() {
             let ab = (1usize << a) | (1usize << b);
-            if (sm & ab) == 0 && top[sm | ab] {
+            if (sm & ab) == 0 && has_top_monomial(&top, sm | ab) {
                 vec.set_bit(idx);
             }
         }
@@ -780,7 +825,7 @@ pub fn quad_lie_action(b_mat: &[u64], q_mat: &[u64], n: usize) -> Vec<u64> {
 /// and isolates the pure cyclotomic direct sum `W_2 + W_4` (dimension `2n`).
 pub fn project_f4_even_quad_span(n: usize, q_basis: &[Vec<u64>], m_omega: &[u64]) -> Vec<Vec<u64>> {
     let pairs = pair_table(n);
-    let mut basis = Gf2WideBasis320::new(pairs.len());
+    let mut basis = Gf2WideBasis640::new(pairs.len());
     for q in q_basis {
         let dq = quad_lie_action(m_omega, q, n);
         let q_even = gf2_mat_add(q, &dq);
@@ -799,9 +844,9 @@ pub fn compute_quad_span_stabilizer(n: usize, q_basis: &[Vec<u64>]) -> Vec<Vec<u
     let pairs = pair_table(n);
     let num_pairs = pairs.len();
     let cols = n * n;
-    assert!(cols <= 320 && num_pairs <= 320);
+    assert!(cols <= WIDE_BITS && num_pairs <= WIDE_BITS);
 
-    let mut q_echelon = Gf2WideBasis320::new(num_pairs);
+    let mut q_echelon = Gf2WideBasis640::new(num_pairs);
     for q in q_basis {
         q_echelon.insert(encode_sym_form(q, &pairs));
     }
@@ -834,10 +879,10 @@ pub fn compute_quad_span_stabilizer(n: usize, q_basis: &[Vec<u64>]) -> Vec<Vec<u
         })
         .collect();
 
-    let mut eqs = Gf2WideBasis320::new(cols);
+    let mut eqs = Gf2WideBasis640::new(cols);
     'outer: for q in &q_piv_mats {
         for ps in &w_pair_lists {
-            let mut row = Bits320::zero();
+            let mut row = Bits640::zero();
             for &(a, b) in ps {
                 // (B^T Q + Q B)_{a, b} = sum_r (B_{r, a} Q_{r, b} + Q_{a, r} B_{r, b}).
                 for r in 0..n {
@@ -860,12 +905,12 @@ pub fn compute_quad_span_stabilizer(n: usize, q_basis: &[Vec<u64>]) -> Vec<Vec<u
 
     eqs.nullspace()
         .iter()
-        .map(|v| decode_mat_bits320(v, n))
+        .map(|v| decode_mat_bits640(v, n))
         .collect()
 }
 
 // ============================================================================
-// 3. Scrambled Kasami Generator (n in {8, 10, 12, 14, 16}, incl. Non-Normal n=14)
+// 3. Scrambled Kasami Generators (Truth-Table n <= 16; Symbolic k = 3 up to n = 22)
 // ============================================================================
 
 /// Parameter choice for Kasami coefficient `lambda in GF(2^n)* \ (GF(2^n)*)^3`.
@@ -878,8 +923,9 @@ pub enum KasamiLambdaMode {
     F4NonWeaklyNormal,
 }
 
-/// Affine-scrambled and affine-modulated Kasami bent Extremal Forrelation instance
-/// on `n in {8, 10, 12, 14, 16}` bits.
+/// Affine-scrambled and affine-modulated Kasami bent Extremal Forrelation instance on `n`
+/// bits: `n in {8, 10, 12, 14, 16}` via the truth-table `generate` (exact FWHT dual table),
+/// or `n in {10, 14, 16, 20, 22}` via `generate_symbolic_k3` (empty dual table).
 #[derive(Clone, Debug)]
 pub struct ScrambledKasamiWideInstance {
     pub n: usize,
@@ -897,6 +943,85 @@ pub struct ScrambledKasamiWideInstance {
     pub d_const: u8,
     pub sigma: u8,
     pub dual_table: Vec<u8>,
+}
+
+/// Exact ANF of `z |-> Tr(lambda * (A z ^ b)^e) ^ <c, z> ^ d` computed symbolically.
+///
+/// Writing `u(z) = A z ^ b = b + sum_i z_i a_i` (`a_i` = column `i` of `A`, read as an element of
+/// `GF(2^n)`), each Frobenius power `u^(2^s) = b^(2^s) + sum_i z_i a_i^(2^s)` is an affine
+/// `GF(2^n)`-valued form with `n + 1` terms. For `e = sum_{s in S} 2^s`, the product of the `|S|`
+/// forms (reducing `z_i^2 = z_i` by mask union) has at most `sum_{j <= |S|} C(n, j)` terms, and
+/// the Boolean ANF coefficient of `z^mask` is `Tr(lambda * coeff_mask)` by `F_2`-linearity of the
+/// trace. Cost: `O(|S| * n * sum_{j <= |S|} C(n, j))` field multiplications and the same memory;
+/// for Kasami `k = 3` (`e = 57`, `|S| = 4`) this is `O(n^5)` time, `O(n^4)` memory, with no
+/// `2^n` truth table or transform.
+pub fn affine_power_trace_anf(
+    n: usize,
+    mod_poly: u64,
+    lambda: u64,
+    a_mat: &[u64],
+    b_shift: u64,
+    exponent: u64,
+    c_mask: u64,
+    d_const: u8,
+) -> AnfPoly {
+    use std::collections::HashMap;
+    assert_eq!(a_mat.len(), n);
+    let frob = |x: u64, s: u32| -> u64 {
+        let mut y = x;
+        for _ in 0..s {
+            y = gf2m_mul(y, y, n, mod_poly);
+        }
+        y
+    };
+    let cols: Vec<u64> = (0..n)
+        .map(|i| {
+            let mut col = 0u64;
+            for (r, &row) in a_mat.iter().enumerate() {
+                col |= ((row >> i) & 1) << r;
+            }
+            col
+        })
+        .collect();
+
+    let mut prod: HashMap<u64, u64> = HashMap::new();
+    prod.insert(0, 1);
+    let mut e = exponent;
+    while e != 0 {
+        let s = e.trailing_zeros();
+        e &= e - 1;
+        let mut form: Vec<(u64, u64)> = Vec::with_capacity(n + 1);
+        form.push((0, frob(b_shift, s)));
+        for (i, &col) in cols.iter().enumerate() {
+            form.push((1u64 << i, frob(col, s)));
+        }
+        let mut next: HashMap<u64, u64> = HashMap::with_capacity(prod.len() * (n + 1));
+        for (&mask, &coeff) in &prod {
+            for &(lm, lc) in &form {
+                if lc == 0 {
+                    continue;
+                }
+                *next.entry(mask | lm).or_insert(0) ^= gf2m_mul(coeff, lc, n, mod_poly);
+            }
+        }
+        next.retain(|_, v| *v != 0);
+        prod = next;
+    }
+
+    let mut mons: Vec<u64> = prod
+        .into_iter()
+        .filter(|&(_, coeff)| gf2m_trace(gf2m_mul(lambda, coeff, n, mod_poly), n, mod_poly) != 0)
+        .map(|(mask, _)| mask)
+        .collect();
+    for i in 0..n {
+        if ((c_mask >> i) & 1) != 0 {
+            mons.push(1u64 << i);
+        }
+    }
+    if (d_const & 1) != 0 {
+        mons.push(0);
+    }
+    AnfPoly::from_monomials(n, mons)
 }
 
 impl ScrambledKasamiWideInstance {
@@ -989,11 +1114,96 @@ impl ScrambledKasamiWideInstance {
         }
     }
 
+    /// Symbolic degree-4 Kasami generator (`k = 3`, `d = 57 = 2^0 + 2^3 + 2^4 + 2^5`) for even
+    /// `n` with `3 not| n` and `10 <= n <= 24` (so `n in {10, 14, 16, 20, 22}`; at `n = 18, 24`
+    /// `gcd(3, n) = 3` and `x^57` is not a Kasami bent exponent). Draws the secret key from `rng`
+    /// in the same order as `generate`, so for `n <= 16` both constructors return the same
+    /// instance from the same seed. Builds `f_anf` via `affine_power_trace_anf` in `O(n^5)` time
+    /// and `O(n^4)` memory, and does not allocate a truth table or dual table; the dual `G` is
+    /// available only at `w = c_mask` through `dual_at_c_mask` (see `eval_g`).
+    pub fn generate_symbolic_k3(
+        n: usize,
+        mode: KasamiLambdaMode,
+        sigma: u8,
+        rng: &mut SplitMix64,
+    ) -> Self {
+        assert!(
+            (n & 1) == 0 && (10..=24).contains(&n) && n % 3 != 0,
+            "symbolic k = 3 Kasami requires even n in [10, 24] with gcd(3, n) = 1, got {}",
+            n
+        );
+        let k = 3usize;
+        let m = n / 2;
+        let mod_poly = kasami_primitive_poly(n);
+        let exponent = (1u64 << (2 * k)) - (1u64 << k) + 1;
+        let ord = (1u64 << n) - 1;
+        let cube_check_exp = ord / 3;
+        let lambda = match mode {
+            KasamiLambdaMode::F4NonWeaklyNormal => {
+                let om = gf2m_pow(2, cube_check_exp, n, mod_poly);
+                assert_ne!(
+                    gf2m_pow(om, cube_check_exp, n, mod_poly),
+                    1,
+                    "omega in F_4 is only a non-cube when m = n/2 is odd"
+                );
+                om
+            }
+            KasamiLambdaMode::RandomNonCube => loop {
+                let cand = rng.next_nonzero_mask(n);
+                if gf2m_pow(cand, cube_check_exp, n, mod_poly) != 1 {
+                    break cand;
+                }
+            },
+        };
+        let a_mat = gf2_random_invertible(n, rng);
+        let a_inv = gf2_invert(&a_mat).expect("invertible A");
+        let b_shift = rng.next_mask(n);
+        let c_mask = rng.next_mask(n);
+        let d_const = (rng.next_u64() & 1) as u8;
+        let f_anf =
+            affine_power_trace_anf(n, mod_poly, lambda, &a_mat, b_shift, exponent, c_mask, d_const);
+        Self {
+            n,
+            m,
+            k,
+            exponent,
+            mod_poly,
+            lambda,
+            lambda_mode: mode,
+            f_anf,
+            a_mat,
+            a_inv,
+            b_shift,
+            c_mask,
+            d_const,
+            sigma: sigma & 1,
+            dual_table: Vec::new(),
+        }
+    }
+
     pub fn true_origin(&self) -> u64 {
         gf2_mat_vec(&self.a_inv, self.b_shift)
     }
 
+    /// Closed-form value of the unsigned dual `K_dual(c) = (m mod 2) ^ d` at the single point
+    /// `w = c`: `K(z) = f(A z ^ b) ^ <c, z> ^ d` gives `K_dual(c) = f_dual(0) ^ d` (the phase
+    /// `<A^{-T} 0, b>` vanishes), and Carlitz's evaluation of `sum_x (-1)^Tr(lambda x^(2^k + 1))`
+    /// for non-cube `lambda` gives `f_dual(0) = m mod 2`. Cross-checked against the FWHT
+    /// `dual_table` at `n = 10, 14` in the test suite.
+    pub fn dual_at_c_mask(&self) -> u8 {
+        ((self.m & 1) as u8) ^ self.d_const
+    }
+
+    /// Dual oracle `G(w) = K_dual(w) ^ sigma`. Truth-table instances answer every `w`; symbolic
+    /// instances (`dual_table` empty) answer only `w = c_mask` and panic elsewhere.
     pub fn eval_g(&self, w: u64) -> u8 {
+        if self.dual_table.is_empty() {
+            assert_eq!(
+                w, self.c_mask,
+                "symbolic Kasami instance answers the dual oracle only at w = c_mask"
+            );
+            return self.dual_at_c_mask() ^ self.sigma;
+        }
         self.dual_table[w as usize] ^ self.sigma
     }
 }
@@ -1180,8 +1390,8 @@ pub fn find_primitive_root_in_matrix_field(
             let next = gf2_mat_mul(pows.last().unwrap(), &g, n);
             pows.push(next);
         }
-        let encs: Vec<Bits320> = pows.iter().map(|p| encode_mat_bits320(p, n)).collect();
-        let mut b = Gf2WideBasis320::new(n * n);
+        let encs: Vec<Bits640> = pows.iter().map(|p| encode_mat_bits640(p, n)).collect();
+        let mut b = Gf2WideBasis640::new(n * n);
         for enc in encs.iter().take(n) {
             b.insert(*enc);
         }
@@ -1346,6 +1556,21 @@ pub struct KasamiFullKeyRecoveryResult {
 }
 
 impl KasamiFullKeyRecoveryResult {
+    /// Symbolic ANF of the reconstructed key `Tr(lambda_hat * (A_hat z ^ b_hat)^57) ^ <c, z> ^ d`
+    /// (`O(n^5)` time via `affine_power_trace_anf`, no truth table).
+    pub fn reconstructed_anf(&self) -> AnfPoly {
+        affine_power_trace_anf(
+            self.n,
+            self.mod_poly,
+            self.lambda_hat,
+            &self.a_hat,
+            self.b_hat,
+            57,
+            self.recovered_c_mask,
+            self.recovered_d_const,
+        )
+    }
+
     /// Evaluates the reconstructed Kasami function `Tr(lambda_hat * (A_hat z ^ b_hat)^57) ^ <c, z> ^ d`.
     pub fn eval_reconstructed(&self, z: u64) -> u8 {
         let x = gf2_mat_vec(&self.a_hat, z) ^ self.b_hat;
@@ -1365,7 +1590,9 @@ impl KasamiFullKeyRecoveryResult {
 
 /// Deterministic polynomial-time FULL WHITE-BOX KEY RECOVERY and 1-query extremal break
 /// of affine-scrambled and affine-modulated degree-4 Kasami (`k = 3, d = 57`) bent functions
-/// for all even `n >= 14` (including non-weakly-normal `n = 14` and `n = 16`):
+/// for even `n >= 14` with `gcd(3, n) = 1` and a tabulated primitive polynomial (currently
+/// `n in {14, 16, 20, 22}`, including the `lambda in F_4 \ F_2` classes at `n = 14, 22`);
+/// `poly(n)` time on the `O(n^4)`-size ANF:
 /// 1. Recovers `(M_omega, z_0, c, d, sigma)` via Tier 1 (`kasami_f4_single_query_attack`).
 /// 2. Computes `Q_K` and projects onto `Q_K^even = (I + Delta_{M_omega})(Q_K) = W_2 + W_4`.
 /// 3. Computes `E = stab(Q_K^even)` (exact `n`-dimensional secret field `A^{-1} GF(2^n) A`).

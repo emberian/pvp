@@ -1454,6 +1454,13 @@ import PvPCore.CrossedROBPk4Cliff
 #print axioms PvPCore.pks_parallel_inv_cancels_in_relative_transition
 #print axioms PvPCore.pks_prefixCumUnitary_rel_step
 #print axioms PvPCore.pks_cumulative_walk_epr_error_bound
+#print axioms PvPCore.pks_bennettProbe_clean_action
+#print axioms PvPCore.pks_conjProj_split_apply
+#print axioms PvPCore.pks_roundStep_eq_scrambled_swap
+#print axioms PvPCore.pks_physicalBennettRound_realizes_roundStep
+#print axioms PvPCore.pks_physReflectZero_embed
+#print axioms PvPCore.pks_physicalBennettCascade_realizes
+#print axioms PvPCore.pks_physicalBennettCascade_epr_error_bound
 
 -- Characteristic-2 Frobenius-Truncated Jet Algebra J_2(n), Quadratic Derivative-Span Restricted [2]-Lie Stabilizer, Trace-Bilinear Cancellation, and Non-Normal Kasami Single-Query Breaks
 #print axioms PvPCore.kfj_jetMul_comm
@@ -1515,3 +1522,24 @@ import PvPCore.CrossedROBPk4Cliff
 #print axioms PvPCore.crk4_crossed_4forr_embeds_cubic_iqp
 #print axioms PvPCore.crk4_crossed_4forr_embeds_echo_circuit
 #print axioms PvPCore.crk4_simultaneously_crossed_both_halves_cliff
+#print axioms PvPCore.robpk_quadPrefixMarginal_eq_cubeSum
+#print axioms PvPCore.robpk_cubeSum_bcons
+#print axioms PvPCore.robpk_quadPrefixMarginal_zero
+#print axioms PvPCore.robpk_quadPrefixMarginal_full
+#print axioms PvPCore.robpk_quadPrefixMarginal_split
+#print axioms PvPCore.robpk_quadPrefixMarginal_nonneg
+#print axioms PvPCore.robpk_seqCondBitProb_sum_one
+#print axioms PvPCore.robpk_sequential_prefix_chain
+#print axioms PvPCore.robpk_sequential_sampler_chain_rule
+#print axioms PvPCore.robpk_permuted_sequential_sampler_chain_rule
+#print axioms PvPCore.kfj_ring_trace_bilinear_multiplier_cancellation
+#print axioms PvPCore.kfj_ring_trace_bilinear_even_shift_fixed
+#print axioms PvPCore.kfj_ring_trace_bilinear_odd_shift_annihilated
+#print axioms PvPCore.kfj_gf16FrobRing
+#print axioms PvPCore.kfj_gf16_omega_nonvacuous
+#print axioms PvPCore.kfj_gf16_odd_shift_annihilated
+#print axioms PvPCore.kfj_gf16_even_shift_fixed
+#print axioms PvPCore.kfj_gf16_odd_even_separation
+#print axioms PvPCore.kfj_three_dvd_kasami_exp
+#print axioms PvPCore.kfj_observable_f4_single_query_break
+#print axioms PvPCore.kfj_f4_secret_structure_observable

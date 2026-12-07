@@ -48,7 +48,7 @@ Let `T = D^m F_m` be the alternating `m`-form defined by the top-degree homogene
   $$\mathcal{E} = \{ A^{-1} (\beta I_2) A : \beta \in \mathbb{F}_{2^m} \} \cong \mathbb{F}_{2^m}$$
   inside `\mathfrak{der}_{\mathrm{ext}}(T)` with scalar `c = \mathrm{Tr}(\beta)`.
 
-### 2.2 Deterministic Polynomial-Time Attack Pipeline (`psap_ext_deriv_attack`)
+### 2.2 Attack Pipeline (`psap_ext_deriv_attack`; cost relative to the input size is discussed in 2.4)
 
 1. Solve the linear system for `\mathfrak{der}_{\mathrm{ext}}(T)` directly from the degree-`m` monomials of `F`.
 2. Extract the Lie center `Z = Center(\mathfrak{der}_{\mathrm{ext}}(T))` and apply characteristic-2 Frobenius squaring `\Phi(B) = B^2` (which is `F_2`-linear on any commutative algebra in characteristic 2). This eliminates any nilpotent radical and projects onto the semisimple field `\mathcal{E} \cong \mathbb{F}_{2^m}`.
@@ -58,6 +58,7 @@ Let `T = D^m F_m` be the alternating `m`-form defined by the top-degree homogene
    $$(D_\delta F_m)_{m-1}(u) = \big(F(u) \oplus F(M^{-1} u)\big)_{m-1}.$$
    Evaluating the right-hand side directly on `(m - 1)`-subsets via submask XOR yields a full-rank `2m`-variable linear system for `\delta`, recovering the exact secret affine origin `z_0 = (M + I)^{-1} \delta`.
 4. **Flat Spread Plane and Single-Query Break:** For any nonzero `v in F_2^{2m}`, the orbit `L(v) = \mathcal{E} \cdot v` is an exact spread `m`-subspace `L_\alpha`, which is `F`-affine on `z_0 + L(v)` for the `2^{m-1} + 1` slopes with `g(\alpha) = 0` (density `> 1/2`). Solving `\langle u_i, y* \rangle = F(z_0) \oplus F(z_0 \oplus u_i)` and making one query `G(y*)` recovers `\sigma = F(z_0) \oplus \langle z_0, y* \rangle \oplus G(y*)`.
+   The probe vectors `v` come from `frob_orbit_probe_vectors`: `32` deterministic pseudo-random nonzero vectors first (each lands on an affine plane with probability `> 1/2`), then an exact transversal of the `2^m + 1` spread members. With `E_0 = \mathcal{E} e_0` and `u_0 \notin E_0` from pivot completion, every other member `L` satisfies `L \oplus E_0 = F_2^{2m}` and so meets the coset `u_0 + E_0` in exactly one point; `\{e_0\} \cup (u_0 + E_0)` therefore hits every member (checked at `n = 10, 12` by `test_psap_frob_spread_transversal_meets_every_member_n10_n12`). This replaces the earlier scan over all `2^n - 1` nonzero `v`. Verifying a candidate plane (`verify_affine_on_plane`) costs `2^m` ANF evaluations.
 
 ### 2.3 Empirical Separation: Maiorana-McFarland vs. Dillon PS_ap vs. Kasami
 
@@ -76,7 +77,13 @@ Measured by `cargo test --release --test test_psap_kloosterman_frontier`:
 
 Key structural takeaway for Kasami (`K(z) = Tr(\lambda (A z + b)^{2^{2k} - 2^k + 1}) + <c, z> + d`):
 - At `n = 8` (`k = 3`), Kasami bent functions are normal (every instance admits affine 4-planes), and the nilpotent centralizer branch of `psap_ext_deriv_attack` breaks scrambled Kasami in 1 query.
-- At `n = 10` (`k = 3`) and `n = 12` (`k = 5`), `\gcd(2^{2k} - 2^k + 1, 2^n - 1) = 3` induces only the constant-size subfield symmetry `\mathbb{F}_4 \subset \mathbb{F}_{2^n}`, so `\mathfrak{der}_{\mathrm{ext}}(T)` collapses to dimension `2` regardless of `m`. While `M_\omega \in \mathbb{F}_4 \setminus \mathbb{F}_2` still permits linear recovery of the secret shift `z_0 = A^{-1} b`, its orbits have dimension `2 < m`, leaving `A in GL(n, F_2)` and the extremal sign bit `\sigma` unbroken. Scrambled Kasami for `n >= 10` therefore survives all three white-box algebraic attacks (`LinearChain-DicksonArf`, `Corank2-KernelRankHarvest`, and `psap_ext_deriv_attack`).
+- At `n = 10` (`k = 3`) and `n = 12` (`k = 5`), `\gcd(2^{2k} - 2^k + 1, 2^n - 1) = 3` induces only the constant-size subfield symmetry `\mathbb{F}_4 \subset \mathbb{F}_{2^n}`, so `\mathfrak{der}_{\mathrm{ext}}(T)` collapses to dimension `2` regardless of `m`. While `M_\omega \in \mathbb{F}_4 \setminus \mathbb{F}_2` still permits linear recovery of the secret shift `z_0 = A^{-1} b`, its orbits have dimension `2 < m`, leaving `A in GL(n, F_2)` and the extremal sign bit `\sigma` unbroken. Scrambled Kasami for `n >= 10` therefore survives all three white-box algebraic attacks (`LinearChain-DicksonArf`, `Corank2-KernelRankHarvest`, and `psap_ext_deriv_attack`). (It does not survive the dedicated `F_4`-symmetry and `stab(Q_K^even)` attacks of `rust/src/kasami_jet_crypt.rs`.)
+
+### 2.4 Complexity Model: Degree-`m` Expanded ANFs Are Not a `poly(n)`-Size Input
+
+Every family in the table above except the Maiorana-McFarland references has degree `m = n / 2` (Kasami `k = 3` at `n = 8` is the exception at degree `4 = m`). A dense expanded ANF of degree `m` has `S = \Theta(\binom{n}{n/2}) = \Theta(2^n / \sqrt{n})` monomials. On such input, a fast Moebius transform plus a fast Walsh-Hadamard transform computes `W_F(0)` in `O(n 2^n) = \tilde{O}(S)` time, quasilinear in the input length, and one query `G(0)` then yields `\sigma`. So `psap_ext_deriv_attack` is not a stronger attack than the FWHT in the expanded-ANF model: its linear algebra is polynomial in `S`, and its plane search uses `O(2^{n/2}) = O(\sqrt{S})` ANF evaluations. What it shows is structural: once the top-degree form `F_m` is in hand, `PS_ap` (and Dobbertin Niho, see `notes/kasami_frobenius_jet_cryptanalysis.md`) leak `\mathfrak{der}_{\mathrm{ext}}` symmetries that locate a flat `m`-plane without any transform of the full truth table.
+
+A `poly(n)`-size white-box instance of a degree-`n/2` bent family has to be given as an opaque Boolean circuit `C_F \in P/poly`. In that model, extracting `F_m` from `C_F` is itself not known to be possible in `poly(n)` time, so none of the invariants of this section is known to be computable there. Payne `H`-class hyperovals sit at the same degree, with trivial `\mathfrak{der}_{\mathrm{ext}} = \mathrm{span}\{I\}` and trivial `stab(Q_F) = \mathfrak{gl}(n)`, while remaining `J_2^{(6)}`-distinguishable from random degree-`m` polynomials. The only family here with a genuinely `poly(n)` expanded ANF and a `poly(n)` break is constant-degree Kasami (degree `k + 1`, `S = O(n^{k+1})`), treated in `notes/kasami_frobenius_jet_cryptanalysis.md`. In particular, the "escapes" entries for Kasami in the table refer only to `psap_ext_deriv_attack`; the `F_4`-symmetry break of that note handles them.
 
 ---
 

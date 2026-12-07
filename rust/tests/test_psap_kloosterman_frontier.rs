@@ -5,7 +5,9 @@ use pvp_core_rs::extremal_forr_crypt::{
     SplitMix64,
 };
 use pvp_core_rs::psap_kloosterman_frontier::{
-    diagnose_bent_instance, psap_ext_deriv_attack, run_kloosterman_benchmark,
+    compute_ext_deriv_algebra, compute_lie_center, diagnose_bent_instance,
+    frob_orbit_probe_vectors, frobenius_semisimple_projection, psap_ext_deriv_attack,
+    run_kloosterman_benchmark,
     KloostermanUnitary, ScrambledKasamiInstance, ScrambledPsApInstance,
 };
 
@@ -344,5 +346,49 @@ fn test_kloosterman_heavy_tail_stabilizer_and_adversarial_benchmarks() {
         assert!(row.lmt_d4_bent < 0.95);
         assert!(row.lmt_d8_bent < 0.80);
         assert!(row.lmt_d16_bent < 0.65);
+    }
+}
+
+#[test]
+fn test_psap_frob_spread_transversal_meets_every_member_n10_n12() {
+    use pvp_core_rs::extremal_forr_crypt::gf2_mat_vec;
+    use std::collections::BTreeSet;
+    for m in [5usize, 6] {
+        let n = 2 * m;
+        let mut rng = SplitMix64::new(0x7a7a_0000 + m as u64);
+        let inst = ScrambledPsApInstance::generate(m, 0, &mut rng);
+        let ext = compute_ext_deriv_algebra(&inst.f_anf);
+        let center = compute_lie_center(&ext, n);
+        let frob = frobenius_semisimple_projection(&center, n);
+        assert_eq!(frob.len(), m, "hidden field E has dimension m");
+
+        // Canonical label of the plane E v: its full point set.
+        let plane = |v: u64| -> Vec<u64> {
+            let basis: Vec<u64> = frob.iter().map(|b| gf2_mat_vec(b, v)).collect();
+            let mut pts = vec![0u64];
+            for &b in &basis {
+                let cur = pts.len();
+                for j in 0..cur {
+                    let x = pts[j] ^ b;
+                    pts.push(x);
+                }
+            }
+            pts.sort_unstable();
+            pts.dedup();
+            pts
+        };
+
+        let probes = frob_orbit_probe_vectors(&frob, n);
+        // Skip the 32 pseudo-random prefix; the transversal alone must meet all members.
+        let transversal = &probes[32..];
+        assert_eq!(transversal.len(), (1usize << m) + 1);
+        let members: BTreeSet<Vec<u64>> = transversal.iter().map(|&v| plane(v)).collect();
+        assert_eq!(members.len(), (1usize << m) + 1, "one probe per spread member at m={}", m);
+        let mut covered = BTreeSet::new();
+        for p in &members {
+            assert_eq!(p.len(), 1usize << m, "E v is an m-plane");
+            covered.extend(p.iter().copied().filter(|&x| x != 0));
+        }
+        assert_eq!(covered.len(), (1usize << n) - 1, "spread partitions F_2^n minus 0");
     }
 }
