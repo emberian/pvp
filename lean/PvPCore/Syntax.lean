@@ -1381,4 +1381,407 @@ theorem bql_circuit_cramer_minor {n : Nat} (c : CircuitCode n) (x y : Fin (2 ^ n
   · rw [← hA, bidiag_cramer_iterated_prod]
   · rw [← hB, bidiag_cramer_iterated_prod]
 
+/-! ### Section 7: Readout Acceptance Numerator as a Sum of Squared Cramer Minors
+
+`twiceCircuitAB_disjoint` shows that, for every circuit, one of the two `Z[√2]` component matrices
+of `2^T • evalCircuitMat c` vanishes identically (which one is decided by the parity of the
+Hadamard count). Hence every Born weight is `4^{-T} (A^2 + 2 B^2)` with no irrational cross term,
+and the acceptance probability on a readout wire is `4^{-T}` times an integer that is a sum of
+squared lower-bidiagonal Cramer minors. -/
+
+/-- Inner dimension `m` with `m + 1 = 2^n + 2^n` used by the Cramer bi-diagonal reduction. -/
+abbrev bqlCramerDim (n : Nat) : Nat := 2 ^ n + 2 ^ n - 1
+
+theorem bqlCramerDim_succ (n : Nat) : bqlCramerDim n + 1 = 2 ^ n + 2 ^ n := by
+  have := Nat.two_pow_pos n; unfold bqlCramerDim; omega
+
+/-- Layer blocks `G_t` of the bi-diagonal matrix (the relabelled `zsqrt2Block` gate images). -/
+def bqlCramerBlocks {n : Nat} (c : CircuitCode n) :
+    Fin c.length → Mat (bqlCramerDim n + 1) (bqlCramerDim n + 1) Int :=
+  fun t => relabelSquareMat (bqlCramerDim_succ n) (circuitZSqrt2Blocks c t)
+
+/-- Cramer minor matrix computing `A_{y, 0}` up to sign: `bidiagMat G` with row `(0, 0^n)` and
+    column `(T, y)` erased. -/
+def bqlMinorMatA {n : Nat} (c : CircuitCode n) (y : Fin (2 ^ n)) :=
+  eraseRowCol (bidiagMat (bqlCramerBlocks c))
+    (blockIdx ⟨0, Nat.succ_pos c.length⟩ (Fin.cast (bqlCramerDim_succ n).symm (Fin.castAdd (2 ^ n) (zeroBasis n))))
+    (blockIdx (Fin.last c.length) (Fin.cast (bqlCramerDim_succ n).symm (Fin.castAdd (2 ^ n) y)))
+
+/-- Cramer minor matrix computing `B_{y, 0}` up to sign: `bidiagMat G` with row `(0, 0^n)` and
+    column `(T, 2^n + y)` erased. -/
+def bqlMinorMatB {n : Nat} (c : CircuitCode n) (y : Fin (2 ^ n)) :=
+  eraseRowCol (bidiagMat (bqlCramerBlocks c))
+    (blockIdx ⟨0, Nat.succ_pos c.length⟩ (Fin.cast (bqlCramerDim_succ n).symm (Fin.castAdd (2 ^ n) (zeroBasis n))))
+    (blockIdx (Fin.last c.length) (Fin.cast (bqlCramerDim_succ n).symm (Fin.natAdd (2 ^ n) y)))
+
+/-- Unnormalized integer acceptance numerator `∑_{y : y_q = 1} (A_{y,0}^2 + 2 B_{y,0}^2)`. -/
+def bqlAcceptNumerator {n : Nat} (c : CircuitCode n) (q : Fin n) : Int :=
+  finSum (fun y : Fin (2 ^ n) =>
+    if basisBits y q then
+      (twiceCircuitAB c).1 y (zeroBasis n) * (twiceCircuitAB c).1 y (zeroBasis n) +
+        2 * ((twiceCircuitAB c).2 y (zeroBasis n) * (twiceCircuitAB c).2 y (zeroBasis n))
+    else 0)
+
+theorem twiceCircuitAB_fst_sq_eq_minorA {n : Nat} (c : CircuitCode n) (y : Fin (2 ^ n)) :
+    (twiceCircuitAB c).1 y (zeroBasis n) * (twiceCircuitAB c).1 y (zeroBasis n) =
+      matDet (bqlMinorMatA c y) * matDet (bqlMinorMatA c y) := by
+  have h := (bql_circuit_cramer_minor c y (zeroBasis n)).1
+  rw [h]
+  calc _ = (altSign _ * altSign _ : Int) * (matDet (bqlMinorMatA c y) * matDet (bqlMinorMatA c y)) := by
+          unfold bqlMinorMatA bqlCramerBlocks; poly_ring_r
+    _ = _ := by rw [altSign_sq, one_mul]
+
+theorem twiceCircuitAB_snd_sq_eq_minorB {n : Nat} (c : CircuitCode n) (y : Fin (2 ^ n)) :
+    (twiceCircuitAB c).2 y (zeroBasis n) * (twiceCircuitAB c).2 y (zeroBasis n) =
+      matDet (bqlMinorMatB c y) * matDet (bqlMinorMatB c y) := by
+  have h := (bql_circuit_cramer_minor c y (zeroBasis n)).2
+  rw [h]
+  calc _ = (altSign _ * altSign _ : Int) * (matDet (bqlMinorMatB c y) * matDet (bqlMinorMatB c y)) := by
+          unfold bqlMinorMatB bqlCramerBlocks; poly_ring_r
+    _ = _ := by rw [altSign_sq, one_mul]
+
+private theorem finSum_int_le_of_le {N : Nat} {f g : Fin N → Int} (h : ∀ i : Fin N, f i ≤ g i) :
+    finSum f ≤ finSum g := by
+  induction N with
+  | zero => exact Int.le_refl 0
+  | succ N ih => simp only [finSum]; have := ih (fun i => h i.castSucc); have := h (Fin.last N); omega
+
+/-- Full output-column mass: `∑_y (A_{y,0}^2 + 2 B_{y,0}^2) = 4^T` (orthogonality of `evalCircuitMat c`). -/
+theorem twiceCircuitAB_col_mass {n : Nat} (c : CircuitCode n) :
+    finSum (fun y : Fin (2 ^ n) =>
+      (twiceCircuitAB c).1 y (zeroBasis n) * (twiceCircuitAB c).1 y (zeroBasis n) +
+        2 * ((twiceCircuitAB c).2 y (zeroBasis n) * (twiceCircuitAB c).2 y (zeroBasis n))) =
+      ((4 ^ c.length : Nat) : Int) := by
+  apply dyadicQ_intCast_inj
+  have horth := congrFun (congrFun (evalCircuitMat_orthogonal c).1 (zeroBasis n)) (zeroBasis n)
+  simp only [matMul, transpose, matId, ↓reduceIte] at horth
+  rw [finSum_intCast]
+  calc finSum (fun y : Fin (2 ^ n) => (intCast
+          ((twiceCircuitAB c).1 y (zeroBasis n) * (twiceCircuitAB c).1 y (zeroBasis n) +
+            2 * ((twiceCircuitAB c).2 y (zeroBasis n) * (twiceCircuitAB c).2 y (zeroBasis n))) : DyadicQ))
+      = finSum (fun y : Fin (2 ^ n) => (intCast ((4 ^ c.length : Nat) : Int) : DyadicQ) *
+          (evalCircuitMat c y (zeroBasis n) * evalCircuitMat c y (zeroBasis n))) :=
+        finSum_congr (fun y => (evalCircuitMat_4pow_sq_eq_zsqrt2 c y (zeroBasis n)).symm)
+    _ = intCast ((4 ^ c.length : Nat) : Int) := by rw [finSum_mul_left, horth, mul_one]
+
+/-- **`PromiseBQL` acceptance numerator as a sum of squared Cramer minors**:
+    for every `{H, X, Z, CNOT, Toffoli}` circuit `c` and readout wire `q`,
+    `4^T · Pr[q = 1] = ∑_{y_q = 1} (A_{y,0}^2 + 2 B_{y,0}^2)` exactly in `DyadicQ` (no `√2` cross term),
+    each `A_{y,0}^2`, `B_{y,0}^2` is the square of a single integer minor of the lower-bidiagonal
+    matrix `bidiagMat G`, and the numerator lies in `[0, 4^T]`. The left factor is literally
+    `bornAcceptProb c q` of `WhiteBoxForrelation`. -/
+theorem bql_circuit_accept_numerator_eq_cramer_minor_sum_sq {n : Nat} (c : CircuitCode n) (q : Fin n) :
+    (intCast ((4 ^ c.length : Nat) : Int) : DyadicQ) *
+        finSum (fun y : Fin (2 ^ n) =>
+          if basisBits y q then evalCircuitMat c y (zeroBasis n) * evalCircuitMat c y (zeroBasis n)
+          else 0) =
+      intCast (bqlAcceptNumerator c q) ∧
+    bqlAcceptNumerator c q =
+      finSum (fun y : Fin (2 ^ n) =>
+        if basisBits y q then
+          matDet (bqlMinorMatA c y) * matDet (bqlMinorMatA c y) +
+            2 * (matDet (bqlMinorMatB c y) * matDet (bqlMinorMatB c y))
+        else 0) ∧
+    0 ≤ bqlAcceptNumerator c q ∧
+    bqlAcceptNumerator c q ≤ ((4 ^ c.length : Nat) : Int) := by
+  have hnn : ∀ y : Fin (2 ^ n), 0 ≤
+      (twiceCircuitAB c).1 y (zeroBasis n) * (twiceCircuitAB c).1 y (zeroBasis n) +
+        2 * ((twiceCircuitAB c).2 y (zeroBasis n) * (twiceCircuitAB c).2 y (zeroBasis n)) := fun y => by
+    have := int_sq_nonneg ((twiceCircuitAB c).1 y (zeroBasis n))
+    have := int_sq_nonneg ((twiceCircuitAB c).2 y (zeroBasis n)); omega
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [← finSum_mul_left, bqlAcceptNumerator, finSum_intCast]
+    apply finSum_congr; intro y
+    cases basisBits y q
+    · simp only [Bool.false_eq_true, ↓reduceIte, mul_zero, intCast_zero]
+    · simp only [↓reduceIte]; exact evalCircuitMat_4pow_sq_eq_zsqrt2 c y (zeroBasis n)
+  · unfold bqlAcceptNumerator; apply finSum_congr; intro y
+    rw [twiceCircuitAB_fst_sq_eq_minorA, twiceCircuitAB_snd_sq_eq_minorB]
+  · unfold bqlAcceptNumerator
+    exact finSum_int_nonneg (fun y => by
+      cases basisBits y q
+      · exact Int.le_refl 0
+      · exact hnn y)
+  · rw [← twiceCircuitAB_col_mass c]; unfold bqlAcceptNumerator
+    exact finSum_int_le_of_le (fun y => by
+      cases basisBits y q
+      · exact hnn y
+      · exact Int.le_refl _)
+
+/-! ### Section 8: Order Transfer for the `2/3` vs `1/3` Promise -/
+
+section PromiseOrder
+open LinearOrderedCommRing
+variable {R : Type} [LinearOrderedCommRing R]
+
+private theorem syn_natCast_nonneg (m : Nat) : le (0 : R) (natCast m) := by
+  induction m with
+  | zero => exact le_refl 0
+  | succ m ih => rw [natCast_succ]; exact Or.inl (add_pos_of_nonneg_of_pos ih zero_lt_one)
+
+private theorem syn_natCast_pos {m : Nat} (hm : 0 < m) : (0 : R) < natCast m := by
+  obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
+  rw [natCast_succ]; exact add_pos_of_nonneg_of_pos (syn_natCast_nonneg k) zero_lt_one
+
+private theorem syn_le_iff_sub (a b : R) : le a b ↔ le 0 (b - a) := by
+  constructor
+  · rintro (h | h)
+    · exact Or.inl ((sub_pos_iff b a).mpr h)
+    · exact Or.inr (by rw [h, sub_self])
+  · rintro (h | h)
+    · exact Or.inl ((sub_pos_iff b a).mp h)
+    · refine Or.inr ?_
+      have := sub_add_cancel b a
+      rw [← h, zero_add] at this; exact this
+
+private theorem syn_intCast_nonneg_iff (d : Int) : le (0 : R) (intCast d) ↔ 0 ≤ d := by
+  cases d with
+  | ofNat m => exact ⟨fun _ => Int.natCast_nonneg m, fun _ => syn_natCast_nonneg m⟩
+  | negSucc m =>
+      refine ⟨fun h => ?_, fun h => absurd h (by intro h'; cases h')⟩
+      exfalso
+      have hp : (0 : R) < natCast (m + 1) := syn_natCast_pos (Nat.succ_pos m)
+      have hn : (-(natCast (m + 1)) : R) < 0 := (neg_pos_iff _).mp (by rw [neg_neg]; exact hp)
+      exact lt_irrefl (0 : R) (lt_of_le_of_lt h hn)
+
+private theorem syn_intCast_le_iff (a b : Int) : le (intCast a : R) (intCast b) ↔ a ≤ b := by
+  rw [syn_le_iff_sub, ← intCast_sub, syn_intCast_nonneg_iff]; exact Int.sub_nonneg
+
+private theorem syn_le_mul_left_iff {c : R} (hc : 0 < c) (a b : R) : le (c * a) (c * b) ↔ le a b := by
+  rw [syn_le_iff_sub (c * a), syn_le_iff_sub a, show c * b - c * a = c * (b - a) by poly_ring_r]
+  constructor
+  · intro h
+    rcases lt_trichotomy 0 (b - a) with hlt | heq | hgt
+    · exact Or.inl hlt
+    · exact Or.inr heq
+    · exfalso
+      have hpos : (0 : R) < c * -(b - a) := mul_pos hc ((neg_pos_iff _).mpr hgt)
+      rw [show c * -(b - a) = -(c * (b - a)) by poly_ring_r, neg_pos_iff] at hpos
+      exact lt_irrefl (0 : R) (lt_of_le_of_lt h hpos)
+  · intro h; exact mul_nonneg (Or.inl hc) h
+
+end PromiseOrder
+
+/-- The `PromiseBQL` thresholds `Pr[q = 1] ≥ 2/3` and `Pr[q = 1] ≤ 1/3` are exactly the integer
+    thresholds `3 S ≥ 2 · 4^T` and `3 S ≤ 4^T` on the Cramer-minor numerator `S`. -/
+theorem bql_accept_promise_iff_numerator {n : Nat} (c : CircuitCode n) (q : Fin n) :
+    let P : DyadicQ := finSum (fun y : Fin (2 ^ n) =>
+      if basisBits y q then evalCircuitMat c y (zeroBasis n) * evalCircuitMat c y (zeroBasis n) else 0)
+    (LinearOrderedCommRing.le (intCast 2 : DyadicQ) (intCast 3 * P) ↔
+      2 * ((4 ^ c.length : Nat) : Int) ≤ 3 * bqlAcceptNumerator c q) ∧
+    (LinearOrderedCommRing.le (intCast 3 * P) (1 : DyadicQ) ↔
+      3 * bqlAcceptNumerator c q ≤ ((4 ^ c.length : Nat) : Int)) := by
+  intro P
+  have hS := (bql_circuit_accept_numerator_eq_cramer_minor_sum_sq c q).1
+  have hF : (0 : DyadicQ) < intCast ((4 ^ c.length : Nat) : Int) := by
+    rw [intCast_ofNat]; exact syn_natCast_pos (Nat.pow_pos (by decide))
+  have h3 : (intCast ((4 ^ c.length : Nat) : Int) : DyadicQ) * (intCast 3 * P) =
+      intCast (3 * bqlAcceptNumerator c q) := by
+    rw [intCast_mul, ← hS]; poly_ring_r
+  constructor
+  · rw [← syn_le_mul_left_iff hF, h3, ← intCast_mul, syn_intCast_le_iff, Int.mul_comm]
+  · rw [← syn_le_mul_left_iff hF, h3, mul_one, syn_intCast_le_iff]
+
+/-! ### Section 9: Catalytic Modular-Determinant Decision Procedure for `PromiseBQL`
+
+A catalytic subroutine computes `det M mod p` into a clean register and returns its catalyst
+untouched. Composing it with the Cramer-minor numerator identity yields a procedure that, for each
+modulus `p`, computes `S mod p` from the residues of the minors alone, reconstructs `S` by CRT
+from moduli whose product exceeds `4^T`, and thresholds `2 S > 4^T`. -/
+
+/-- Contract of a catalytic modular-determinant subroutine with catalyst type `Cat`:
+    `(acc, cat) ↦ (det M mod p, cat)`. -/
+structure CatalyticModDetSubroutine (Cat : Type) where
+  run : {N : Nat} → Mat N N Int → Nat → Int × Cat → Int × Cat
+  run_spec : ∀ {N : Nat} (M : Mat N N Int) (p : Nat) (acc : Int) (cat : Cat),
+    run M p (acc, cat) = (matDet M % (p : Int), cat)
+
+/-- Inhabitant of the contract: Laplace expansion in clean space, catalyst unused. -/
+def CatalyticModDetSubroutine.laplace (Cat : Type) : CatalyticModDetSubroutine Cat where
+  run M p st := (matDet M % (p : Int), st.2)
+  run_spec _ _ _ _ := rfl
+
+/-- CRT reconstruction contract for moduli `ps`: recovers every `S < ∏ ps` from its residues. -/
+structure CRTReconstruction (ps : List Nat) where
+  recon : List Int → Nat
+  recon_spec : ∀ S : Nat, S < ps.prod → recon (ps.map (fun p : Nat => (S : Int) % (p : Int))) = S
+
+/-- Bounded least witness search: least `k < B` with `pred k`, or `B` if none. -/
+def boundedLeast (pred : Nat → Bool) : Nat → Nat
+  | 0 => 0
+  | B + 1 =>
+      if boundedLeast pred B < B then boundedLeast pred B
+      else if pred B then B else B + 1
+
+private theorem boundedLeast_spec (pred : Nat → Bool) (B : Nat) :
+    (boundedLeast pred B < B → pred (boundedLeast pred B) = true) ∧
+    (∀ k, k < B → pred k = true → boundedLeast pred B ≤ k) ∧ boundedLeast pred B ≤ B := by
+  induction B with
+  | zero => exact ⟨fun h => absurd h (Nat.lt_irrefl 0), fun k hk => absurd hk (Nat.not_lt_zero k),
+      Nat.le_refl 0⟩
+  | succ B ih =>
+      obtain ⟨h1, h2, h3⟩ := ih
+      simp only [boundedLeast]
+      by_cases hb : boundedLeast pred B < B
+      · simp only [hb, ↓reduceIte]
+        refine ⟨fun _ => h1 hb, fun k hk hp => ?_, by omega⟩
+        by_cases hkB : k < B
+        · exact h2 k hkB hp
+        · omega
+      · simp only [hb, ↓reduceIte]
+        cases hpB : pred B
+        · simp only [Bool.false_eq_true, ↓reduceIte]
+          refine ⟨fun h => absurd h (Nat.lt_irrefl _), fun k hk hp => ?_, Nat.le_refl _⟩
+          by_cases hkB : k < B
+          · have := h2 k hkB hp; omega
+          · have hk' : k = B := by omega
+            rw [hk', hpB] at hp; exact absurd hp (by decide)
+        · simp only [↓reduceIte]
+          refine ⟨fun _ => hpB, fun k hk hp => ?_, by omega⟩
+          by_cases hkB : k < B
+          · have := h2 k hkB hp; omega
+          · omega
+
+private theorem syn_coprime_prod (p : Nat) :
+    ∀ l : List Nat, (∀ a ∈ l, Nat.Coprime p a) → Nat.Coprime p l.prod
+  | [], _ => Nat.coprime_one_right p
+  | a :: l, h => by
+      rw [List.prod_cons]
+      exact Nat.Coprime.mul_right (h a (List.mem_cons_self ..))
+        (syn_coprime_prod p l (fun b hb => h b (List.mem_cons_of_mem a hb)))
+
+private theorem syn_prod_dvd_of_residues_eq :
+    ∀ ps : List Nat, ps.Pairwise Nat.Coprime → ∀ k S : Nat, k ≤ S →
+      ps.map (fun p : Nat => (k : Int) % (p : Int)) = ps.map (fun p : Nat => (S : Int) % (p : Int)) →
+      ps.prod ∣ S - k
+  | [], _, _, _, _, _ => Nat.one_dvd _
+  | p :: ps, hcop, k, S, hkS, hres => by
+      rw [List.pairwise_cons] at hcop
+      simp only [List.map_cons, List.cons.injEq] at hres
+      obtain ⟨hhead, htail⟩ := hres
+      rw [← Int.natCast_emod, ← Int.natCast_emod] at hhead
+      have hmod : S % p = k % p := (Int.ofNat_inj.mp hhead).symm
+      rw [List.prod_cons]
+      exact Nat.Coprime.mul_dvd_of_dvd_of_dvd (syn_coprime_prod p ps hcop.1)
+        (Nat.dvd_of_mod_eq_zero (Nat.sub_mod_eq_zero_of_mod_eq hmod))
+        (syn_prod_dvd_of_residues_eq ps hcop.2 k S hkS htail)
+
+/-- Concrete CRT reconstruction for pairwise coprime moduli by least-witness search below `∏ ps`. -/
+def CRTReconstruction.search (ps : List Nat) (hcop : ps.Pairwise Nat.Coprime) : CRTReconstruction ps where
+  recon rs := boundedLeast (fun k => decide (ps.map (fun p : Nat => (k : Int) % (p : Int)) = rs)) ps.prod
+  recon_spec S hS := by
+    obtain ⟨h1, h2, _⟩ := boundedLeast_spec
+      (fun k => decide (ps.map (fun p : Nat => (k : Int) % (p : Int)) =
+        ps.map (fun p : Nat => (S : Int) % (p : Int)))) ps.prod
+    have hle := h2 S hS (decide_eq_true rfl)
+    have hk := of_decide_eq_true (h1 (Nat.lt_of_le_of_lt hle hS))
+    have hdvd := syn_prod_dvd_of_residues_eq ps hcop _ S hle hk
+    have := Nat.eq_zero_of_dvd_of_lt hdvd (by omega)
+    omega
+
+private theorem syn_emod_combine (X dA dB p : Int) :
+    (X % p + (dA % p) * (dA % p) + 2 * ((dB % p) * (dB % p))) % p =
+      (X + (dA * dA + 2 * (dB * dB))) % p := by
+  rw [Int.emod_def X p, Int.emod_def dA p, Int.emod_def dB p]
+  have h : X - p * (X / p) + (dA - p * (dA / p)) * (dA - p * (dA / p)) +
+      2 * ((dB - p * (dB / p)) * (dB - p * (dB / p))) =
+      (X + (dA * dA + 2 * (dB * dB))) +
+        p * (-(X / p) - 2 * (dA * (dA / p)) + p * ((dA / p) * (dA / p)) +
+          2 * (-2 * (dB * (dB / p)) + p * ((dB / p) * (dB / p)))) := by poly_ring_r
+  rw [h, Int.add_mul_emod_self_left]
+
+/-- One modulus pass: accumulates `∑_{w i} (det(MA i)^2 + 2 det(MB i)^2) mod p` by calling the
+    catalytic subroutine twice per selected index, threading the catalyst through every call. -/
+def catMinorSqSumLoop {Cat : Type} (D : CatalyticModDetSubroutine Cat) (p : Nat) {K : Nat} :
+    {N : Nat} → (Fin N → Bool) → (Fin N → Mat K K Int) → (Fin N → Mat K K Int) → Int × Cat → Int × Cat
+  | 0, _, _, _, st => (st.1 % (p : Int), st.2)
+  | N + 1, w, MA, MB, st =>
+      let st1 := catMinorSqSumLoop D p (fun i => w i.castSucc) (fun i => MA i.castSucc)
+        (fun i => MB i.castSucc) st
+      if w (Fin.last N) then
+        let rA := D.run (MA (Fin.last N)) p (0, st1.2)
+        let rB := D.run (MB (Fin.last N)) p (0, rA.2)
+        ((st1.1 + rA.1 * rA.1 + 2 * (rB.1 * rB.1)) % (p : Int), rB.2)
+      else st1
+
+theorem catMinorSqSumLoop_spec {Cat : Type} (D : CatalyticModDetSubroutine Cat) (p : Nat) {K : Nat} :
+    ∀ {N : Nat} (w : Fin N → Bool) (MA MB : Fin N → Mat K K Int) (a : Int) (cat : Cat),
+      catMinorSqSumLoop D p w MA MB (a, cat) =
+        ((a + finSum (fun i => if w i then
+            matDet (MA i) * matDet (MA i) + 2 * (matDet (MB i) * matDet (MB i)) else 0)) % (p : Int), cat)
+  | 0, _, _, _, a, cat => by simp only [catMinorSqSumLoop, finSum, Int.add_zero]
+  | N + 1, w, MA, MB, a, cat => by
+      simp only [catMinorSqSumLoop]
+      rw [catMinorSqSumLoop_spec D p (fun i => w i.castSucc) (fun i => MA i.castSucc)
+        (fun i => MB i.castSucc) a cat]
+      simp only [finSum]
+      cases hw : w (Fin.last N)
+      · simp only [Bool.false_eq_true, ↓reduceIte, Int.add_zero]
+      · simp only [↓reduceIte, D.run_spec]
+        rw [syn_emod_combine, Int.add_assoc]
+
+/-- All modulus passes, threading the catalyst; returns the residue list. -/
+def catResidueLoop {Cat : Type} (D : CatalyticModDetSubroutine Cat) {K N : Nat}
+    (w : Fin N → Bool) (MA MB : Fin N → Mat K K Int) : List Nat → Cat → List Int × Cat
+  | [], cat => ([], cat)
+  | p :: ps, cat =>
+      let st := catMinorSqSumLoop D p w MA MB (0, cat)
+      let rest := catResidueLoop D w MA MB ps st.2
+      (st.1 :: rest.1, rest.2)
+
+theorem catResidueLoop_spec {Cat : Type} (D : CatalyticModDetSubroutine Cat) {K N : Nat}
+    (w : Fin N → Bool) (MA MB : Fin N → Mat K K Int) :
+    ∀ (ps : List Nat) (cat : Cat),
+      catResidueLoop D w MA MB ps cat =
+        (ps.map (fun p : Nat => finSum (fun i => if w i then
+            matDet (MA i) * matDet (MA i) + 2 * (matDet (MB i) * matDet (MB i)) else 0) % (p : Int)), cat)
+  | [], _ => rfl
+  | p :: ps, cat => by
+      simp only [catResidueLoop, catMinorSqSumLoop_spec, Int.zero_add]
+      rw [catResidueLoop_spec D w MA MB ps cat]; rfl
+
+/-- Catalytic `PromiseBQL` decision procedure: residues of `S` from catalytic minor determinants,
+    CRT reconstruction, and the threshold `2 S > 4^T`. -/
+def bqlCatalyticModDetDecide {Cat : Type} (D : CatalyticModDetSubroutine Cat) {ps : List Nat}
+    (Rc : CRTReconstruction ps) {n : Nat} (c : CircuitCode n) (q : Fin n) (cat : Cat) : Bool × Cat :=
+  let out := catResidueLoop D (fun y => basisBits y q) (bqlMinorMatA c) (bqlMinorMatB c) ps cat
+  (decide (4 ^ c.length < 2 * Rc.recon out.1), out.2)
+
+/-- **Catalytic mod-det decision of `PromiseBQL`**: for any catalytic modular-determinant
+    subroutine and any CRT reconstruction over moduli with `∏ ps > 4^T`, the composed procedure
+    returns the catalyst unchanged, outputs exactly `[2 S > 4^T]` for the Cramer-minor numerator
+    `S`, accepts every instance with `Pr[q = 1] ≥ 2/3` and rejects every instance with
+    `Pr[q = 1] ≤ 1/3`. -/
+theorem bql_catalytic_mod_det_decides_promise {Cat : Type} (D : CatalyticModDetSubroutine Cat)
+    {ps : List Nat} (Rc : CRTReconstruction ps) {n : Nat} (c : CircuitCode n) (q : Fin n)
+    (hP : 4 ^ c.length < ps.prod) (cat : Cat) :
+    let P : DyadicQ := finSum (fun y : Fin (2 ^ n) =>
+      if basisBits y q then evalCircuitMat c y (zeroBasis n) * evalCircuitMat c y (zeroBasis n) else 0)
+    (bqlCatalyticModDetDecide D Rc c q cat).2 = cat ∧
+    (bqlCatalyticModDetDecide D Rc c q cat).1 =
+      decide (((4 ^ c.length : Nat) : Int) < 2 * bqlAcceptNumerator c q) ∧
+    (LinearOrderedCommRing.le (intCast 2 : DyadicQ) (intCast 3 * P) →
+      (bqlCatalyticModDetDecide D Rc c q cat).1 = true) ∧
+    (LinearOrderedCommRing.le (intCast 3 * P) (1 : DyadicQ) →
+      (bqlCatalyticModDetDecide D Rc c q cat).1 = false) := by
+  intro P
+  obtain ⟨_, hminor, hnn, hle⟩ := bql_circuit_accept_numerator_eq_cramer_minor_sum_sq c q
+  obtain ⟨hyes, hno⟩ := bql_accept_promise_iff_numerator c q
+  have hres := catResidueLoop_spec D (fun y => basisBits y q) (bqlMinorMatA c) (bqlMinorMatB c) ps cat
+  rw [← hminor] at hres
+  have hcast : (((bqlAcceptNumerator c q).toNat : Nat) : Int) = bqlAcceptNumerator c q :=
+    Int.toNat_of_nonneg hnn
+  have hlt : (bqlAcceptNumerator c q).toNat < ps.prod := by omega
+  have hrec := Rc.recon_spec _ hlt
+  rw [hcast] at hrec
+  have hdec : (bqlCatalyticModDetDecide D Rc c q cat).1 =
+      decide (((4 ^ c.length : Nat) : Int) < 2 * bqlAcceptNumerator c q) := by
+    simp only [bqlCatalyticModDetDecide, hres, hrec]
+    exact decide_eq_decide.mpr ⟨fun h => by omega, fun h => by omega⟩
+  have hF : (1 : Int) ≤ ((4 ^ c.length : Nat) : Int) := by
+    have := Nat.pow_pos (n := c.length) (show 0 < 4 by decide); omega
+  refine ⟨by simp only [bqlCatalyticModDetDecide, hres], hdec, fun h => ?_, fun h => ?_⟩
+  · rw [hdec]; have := hyes.mp h; exact decide_eq_true (by omega)
+  · rw [hdec]; have := hno.mp h; exact decide_eq_false (by omega)
+
 end PvPCore

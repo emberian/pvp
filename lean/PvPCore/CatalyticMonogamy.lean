@@ -406,6 +406,47 @@ theorem gram_rank_bound_product
       omega
     exact no_r_by_m_scalar_gram_ordered_ring hlt J c hc hgram
 
+/-- For `m ≤ r` the identity Gram shape `Jᵀ J = I_m` is realized by the `0/1` matrix
+    `J i p = [i = p]`. -/
+theorem exists_r_by_m_identity_gram {r m : Nat} (hmr : m ≤ r) :
+    ∃ J : Mat r m R,
+      ∀ p q : Fin m, matMul (transpose J) J p q = if p = q then (1 : R) else 0 := by
+  let J : Mat r m R := fun i p => if i.val = p.val then 1 else 0
+  refine ⟨J, fun p q => ?_⟩
+  let idxP : Fin r := ⟨p.val, by omega⟩
+  show finSum (fun i => J i p * J i q) = _
+  rw [finSum_eq_single idxP (fun i hi => ?_)]
+  · show (if p.val = p.val then (1 : R) else 0) * (if p.val = q.val then 1 else 0) = _
+    rw [ite_eq_left rfl, one_mul]
+    by_cases hpq : p = q
+    · rw [ite_eq_left (congrArg Fin.val hpq), ite_eq_left hpq]
+    · rw [ite_eq_right (fun hv => hpq (Fin.ext hv)), ite_eq_right hpq]
+  · show (if i.val = p.val then (1 : R) else 0) * _ = 0
+    rw [ite_eq_right (fun hv => hi (Fin.ext hv)), zero_mul]
+
+/-- Non-degenerate form of the projective Hessian rank bound. For `s ≥ 1` the natural-number
+    row count `2 (2^s - 1)` is not truncated: it is at least `2` and agrees with the integer
+    `2 · 2^s - 2`, the real dimension of `CP^{2^s - 1}`. With that dimension fixed:
+    - for `2 (2^s - 1) < m` no `2 (2^s - 1) × m` matrix over an ordered ring has a positive
+      diagonal Gram matrix, and
+    - for `m ≤ 2 (2^s - 1)` the identity Gram shape `Jᵀ J = I_m` is realized,
+    so the threshold `m = 2 (2^s - 1)` is exact. -/
+theorem projective_hessian_rank_bound_pos_clean (s m : Nat) (hs : 1 ≤ s) :
+    0 < 2 * (2 ^ s - 1) ∧ 2 ≤ 2 * (2 ^ s - 1) ∧
+    ((2 * (2 ^ s - 1) : Nat) : Int) = 2 * ((2 ^ s : Nat) : Int) - 2 ∧
+    (2 * (2 ^ s - 1) < m →
+      ∀ (J : Mat (2 * (2 ^ s - 1)) m R) (d : Fin m → R), (∀ p : Fin m, 0 < d p) →
+        ¬ ∀ p q : Fin m, matMul (transpose J) J p q = if p = q then d p else 0) ∧
+    (m ≤ 2 * (2 ^ s - 1) →
+      ∃ J : Mat (2 * (2 ^ s - 1)) m R,
+        ∀ p q : Fin m, matMul (transpose J) J p q = if p = q then (1 : R) else 0) := by
+  have h2 : 2 ≤ 2 ^ s := by
+    have h := Nat.pow_le_pow_right (show 0 < 2 by decide) hs
+    simpa using h
+  refine ⟨by omega, by omega, by omega, ?_, exists_r_by_m_identity_gram⟩
+  intro hlt J d hd hgram
+  exact no_r_by_m_pos_diag_gram_ordered_ring hlt J d hd hgram
+
 end GramRank
 
 /-! ### Part 1B: Formal Hessian of a Sum of Squares -/

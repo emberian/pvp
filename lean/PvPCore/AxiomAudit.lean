@@ -48,6 +48,8 @@ import PvPCore.ScrambledExtremalAndKloosterman
 import PvPCore.PrimeKloostermanScrambling
 import PvPCore.KasamiFrobeniusJets
 import PvPCore.CrossedROBPk4Cliff
+import PvPCore.SymmetricMassGeneration
+import PvPCore.GoldenVectorAssurance
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -1543,3 +1545,94 @@ import PvPCore.CrossedROBPk4Cliff
 #print axioms PvPCore.kfj_three_dvd_kasami_exp
 #print axioms PvPCore.kfj_observable_f4_single_query_break
 #print axioms PvPCore.kfj_f4_secret_structure_observable
+
+-- Choice-Free Custom Tactic Helpers, PromiseBQL Cramer-Minor Acceptance & Mod-Det Subroutine, Projective Hessian Guard, ConcreteDetCatMachine -> LMTGraph Compiler, Stepwise CL^O vs. QCL^O Same-Clean-Dim Separation, and Stinespring LCU / DQC_k -> DQC_1 / Walk-Reduced Dual-Subspace Welds
+#print axioms PvPCore.finSum_matId_mul
+#print axioms PvPCore.finSum_mul_matId
+#print axioms PvPCore.bql_circuit_accept_numerator_eq_cramer_minor_sum_sq
+#print axioms PvPCore.bql_accept_promise_iff_numerator
+#print axioms PvPCore.catMinorSqSumLoop_spec
+#print axioms PvPCore.catResidueLoop_spec
+#print axioms PvPCore.bql_catalytic_mod_det_decides_promise
+#print axioms PvPCore.exists_r_by_m_identity_gram
+#print axioms PvPCore.projective_hessian_rank_bound_pos_clean
+#print axioms PvPCore.ConcreteDetCatMachine.reaches_root
+#print axioms PvPCore.ConcreteDetCatMachine.tEuler_spec
+#print axioms PvPCore.ConcreteDetCatMachine.tEuler_sum_le
+#print axioms PvPCore.concrete_det_cat_machine_kac_and_lmt_graph
+#print axioms PvPCore.clStepwiseOracleMachine_correct
+#print axioms PvPCore.sclHaltTime_sum_le
+#print axioms PvPCore.sclHaltTime_sum_le_three
+#print axioms PvPCore.stepwise_cl_vs_qcl_same_clean_dim_separation
+#print axioms PvPCore.abqcl_stinespring_lcu_block_encoding_unitary_and_exact
+#print axioms PvPCore.abqcl_dqck_eq_average_dqc1_hadamard_tests
+#print axioms PvPCore.abqcl_dqck_gap_implies_dqc1_hadamard_test_separation
+#print axioms PvPCore.abqcl_dqck_gap_argmax_mask_dqc1_separation
+#print axioms PvPCore.abqcl_dual_subspace_qnc0_separates_from_dqck_and_walk_reduced_bqcl
+
+-- End-to-End Reed-Solomon Root-Factored Common-Isotropic-Subspace Collapse, Grover Positive-Step Guards, Padded hardTable Williams Model, and Exact-NO Fixed-Point Quantized Classifier Evasion on O(3, DyadicQ)
+#print axioms PvPCore.gf16Mul_no_zero_divisors
+#print axioms PvPCore.f2mPolyEval_mulLinear
+#print axioms PvPCore.f2mVanishingProd_root
+#print axioms PvPCore.reed_solomon_root_factored_pinned_isotropic_subspace
+#print axioms PvPCore.grover_quadratic_amplification_pos_steps
+#print axioms PvPCore.grover_vs_classical_or_quadratic_gap_pos_steps
+#print axioms PvPCore.williamsEasyWitnessLaw_padded_hardTable_model
+#print axioms PvPCore.sde_evades_exact_no_quantized_classifiers_on_O3
+#print axioms PvPCore.quantizeEntryNearestInt_grid_cell
+#print axioms PvPCore.quantizeEntryNearestInt_on_grid
+#print axioms PvPCore.quantizeO3AtPrecision_id_cell
+#print axioms PvPCore.sde_evades_exact_no_on_quantizeO3AtPrecision
+
+-- Arbitrary-Graph Kogut-Susskind CHR Electric-Center Completeness, dInt = 8 Plaquette Magnetic-Loop Escape, Complex & Unbalanced-Projector Noisy BQCL Depth Collapse, Parameterized Rescaling de Sitter Refutation, Tight N = 6*S_q - 1 EPR-Superdense 4-Pass IP_2, and Geng-Marshak + Spin(10) Chiral-Spinor Derivation of SM16
+#print axioms PvPCore.bpDecodeBase_encodeBase
+#print axioms PvPCore.bpEncodeBase_decodeBase
+#print axioms PvPCore.kogutSusskind_chr_completeness
+#print axioms PvPCore.plaquette_magnetic_loop_escapes_rung3_lock
+#print axioms PvPCore.bp_complex_pauli_parseval
+#print axioms PvPCore.localDepol_cPauliStrMat
+#print axioms PvPCore.bp_complex_localDepol_frobenius_contraction
+#print axioms PvPCore.complex_unbalanced_noisy_bqcl_dc_cancellation
+#print axioms PvPCore.complex_closed_box_noisy_bqcl_depth_collapse
+#print axioms PvPCore.complex_unbalanced_noisy_bqcl_distinguishability_collapse
+#print axioms PvPCore.hpw_parameterized_rescaling_desitter_refutation
+#print axioms PvPCore.tci_four_pass_epr_ip2_6Sq_minus_1_exact
+#print axioms PvPCore.tci_four_pass_epr_ip2_exponent_6_tight
+#print axioms PvPCore.tci_four_pass_epr_ip2_exponent_6_tight_dyadicQ
+#print axioms PvPCore.btf_geng_marshak_sm15_hypercharge_uniqueness
+#print axioms PvPCore.btf_spin10_even_spinor_generates_sm16
+
+-- Microscopic Quartic Symmetric Mass Generation: Cl_{8,0}(Z) Bott Representation, Bilinear Forbiddance, N_f in {2, 4, 6} Kramers/Parity Obstructions, Fidkowski-Kitaev [8,4,4] Spin(7) Gap Delta E = 14, Zero Condensates, and Two-Octet 16-Mode SM16 Weld
+#print axioms PvPCore.smg_alpha_clifford_relations
+#print axioms PvPCore.smg_gamma_clifford_relations
+#print axioms PvPCore.smg_gamma_clifford_relations_ring
+#print axioms PvPCore.smg_fermionParity_eq_Z_kron_I8
+#print axioms PvPCore.smg_quadratic_mass_forbidden
+#print axioms PvPCore.smg_nf2_clifford_and_teven_trivial
+#print axioms PvPCore.smg_nf4_clifford_kramers_and_classification
+#print axioms PvPCore.smg_nf4_every_teven_even_hamiltonian_degenerate
+#print axioms PvPCore.smg_nf6_clifford_and_J6_properties
+#print axioms PvPCore.smg_nf6_quarticHamiltonian_comm_J6
+#print axioms PvPCore.smg_nf6_kramers_double_degeneracy_ring
+#print axioms PvPCore.smg_nf6_kramers_double_degeneracy
+#print axioms PvPCore.smg_nf6_quartic_hamiltonian_double_degeneracy
+#print axioms PvPCore.smg_nf6_complex_kramers_parity_doublet
+#print axioms PvPCore.smg_fkH_symmetric_and_parity_preserving
+#print axioms PvPCore.smg_fkH_exact_rank1_projector_form
+#print axioms PvPCore.smg_fkH_exact_ground_state
+#print axioms PvPCore.smg_fkH_idempotent_gap_identity
+#print axioms PvPCore.smg_fkH_unique_gapped_ground_state
+#print axioms PvPCore.smg_fkGroundState_zero_single_majorana
+#print axioms PvPCore.smg_fkGroundState_zero_bilinear_condensates
+#print axioms PvPCore.smg_majorana16_clifford_relations
+#print axioms PvPCore.smg_chiral_16mode_mirror_gapping_and_sm16_weld
+
+-- Mechanized Lean <-> Rust 7-Subsystem Golden-Vector Parity Assurance
+#print axioms PvPCore.gva_gf16_gf32_kloosterman_vectors
+#print axioms PvPCore.gva_permuted_robp_convention_vector
+#print axioms PvPCore.gva_robp_kforr_vectors
+#print axioms PvPCore.gva_width3_and_mcsp_vectors
+#print axioms PvPCore.gva_kasami_jet_vectors
+#print axioms PvPCore.gva_homological_vectors
+#print axioms PvPCore.gva_catalytic_ip2_vectors
+#print axioms PvPCore.gva_all_golden_vectors_assured

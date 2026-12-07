@@ -22,8 +22,12 @@
        with rational exponent `p / q < 2` (`T_D^q ≤ C * T_Q^p`) applied to `L = 2^m * s` yields
        `2^{n - Ω(n)}` deterministic savings (`T_D * 2^{m / (2q)} < 2^{2m}`) for every polynomial
        circuit size `s = A * (n + 1)^k`.
-     - Explicit, non-vacuous `WilliamsEasyWitnessLaw` interface and constructive win-win theorems
-       (`bqp_subquadratic_or_fast_capp_winwin`, `subquadratic_bqp_disallow_or_circuit_lower_bound`).
+     - Unconditionally mechanized exponent transfer `bqp_subquadratic_or_fast_capp_winwin`,
+       concrete Boolean function-family circuit model `williamsEasyWitnessLaw_padded_hardTable_model`
+       (via `padded_hardTable_escapes_poly_circuits`), and conditional win-win
+       `subquadratic_bqp_disallow_or_circuit_lower_bound` assuming `WilliamsEasyWitnessLaw` as a
+       conditional structure premise (bridged to lazy exponential diagonalization in
+       `PvPBridge.subquadratic_grover_sat_implies_hard_witness_expLazyDiagonal`).
      - Exact Tseitin blowup ceiling (`tseitin_savings_iff_linear_budget`,
        `tseitin_variable_blowup_stalls_at_superlinear`, `grover_vs_tseitin_poly_circuit_contrast`):
        reducing an `s`-gate circuit on `n` inputs to `V = n + s` variables beats `2^n` under a
@@ -39,9 +43,13 @@
        `dyadic_amgm_nat`, `quantum_hypothesis_approx_count_bound`) and union-bound density `≥ 1/2`
        for `AGG+21` Theorem 3.1 (`agg_theorem_3_1_union_bound_density`,
        `agg_theorem_3_1_quantum_circuit_density`).
-     - PRG-encoded language `L_G` restriction lemma (`prg_language_circuit_restriction_breaks_natprop`,
-       Lemma 3.5) and constructive (`Classical.choice`-free) win-win proving `∀ k ≥ 1, ¬ (BQE ⊆ C[n^k])`
-       (`agg_theorem_3_4_natprop_winwin`, `agg_theorem_1_learning_implies_bqe_not_subset_poly`).
+     - Unconditionally mechanized PRG-encoded language `L_G` restriction break
+       (`prg_language_circuit_restriction_breaks_natprop`, Lemma 3.5), `O(log n)`-active-bit
+       circuit diagonalizer (`padded_hardTable_escapes_poly_circuits`, Lemma 3.3), and
+       Chernoff–Hoeffding union-bound density (`agg_theorem_3_1_quantum_circuit_density`), composed
+       with the conditional complexity-transfer structure premises `AGG21Framework`,
+       `UniformQuantumPRGLaw`, and `QuantumLearnerFamily` in `agg_theorem_3_4_natprop_winwin` and
+       `agg_theorem_1_learning_implies_bqe_not_subset_poly`.
 -/
 
 import PvPCore.MetaCAPP
@@ -1142,6 +1150,26 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
     refine ⟨0, Nat.zero_le T, (by simp only [Nat.zero_sub, Nat.mul_zero, natCast_zero, zero_mul]; exact Or.inl zero_lt_one), ?_⟩
     simp only [groverCoeffA_zero, mul_one]; exact Or.inl hp_gt_half
 
+/-- **`grover_quadratic_amplification_pos_steps`** (Non-Truncated `1 ≤ t` Companion):
+    Whenever `0 < p` and `2 * p < 1` (`p < 1/2`, the nontrivial amplification regime where `t = 0`
+    cannot already reach acceptance weight `≥ 1/2`), the constructively witnessed Grover step count
+    `t` from `grover_quadratic_amplification_exists` satisfies `1 ≤ t` alongside
+    `2 * (t - 1) * t * p ≤ 1`, ensuring `t - 1` is non-truncated in `Nat`. -/
+theorem grover_quadratic_amplification_pos_steps {p : R}
+    (hp_pos : 0 < p) (hp_lt_half : natCast 2 * p < 1) (hp_le : le p 1)
+    (T : Nat) (hT : 1 < natCast (2 * T * (T + 1)) * p) :
+    ∃ t : Nat, 1 ≤ t ∧ t ≤ T ∧
+      le (natCast (2 * (t - 1) * t) * p) 1 ∧
+      le (1 : R) (natCast 2 * (p * (groverCoeffA p t * groverCoeffA p t))) := by
+  obtain ⟨t, htT, hq, hprob⟩ := grover_quadratic_amplification_exists hp_pos hp_le T hT
+  have ht_pos : 1 ≤ t := by
+    cases t with
+    | zero =>
+        simp only [groverCoeffA_zero, mul_one] at hprob
+        exact False.elim (not_lt_of_le_ord hprob hp_lt_half)
+    | succ m => exact Nat.succ_pos m
+  exact ⟨t, ht_pos, htT, hq, hprob⟩
+
 end GroverOrderedBounds
 
 /-! ### Part 1D: Grover `O(√N)` vs. Classical Linear Sensitivity `Ω(N)` at `N = 4^m` -/
@@ -1240,6 +1268,46 @@ theorem grover_vs_classical_or_quadratic_gap (m : Nat) :
     have h := boolean_or_sensitivity_tradeoff (N := 4 ^ m) (T := T) (s := 0) f
       (Nat.pow_pos (by decide)) hD h0 h1 hedge
     simpa only [Nat.pow_zero, Nat.mul_one] using h
+
+/-- **`grover_vs_classical_or_quadratic_gap_pos_steps`**:
+    Non-truncated `1 ≤ t` companion to `grover_vs_classical_or_quadratic_gap`: for every `1 ≤ m`
+    (`N = 4^m ≥ 4`, `p = 1 / 4^m ≤ 1/4 < 1/2`), the constructively witnessed Grover step count `t`
+    satisfies `1 ≤ t` alongside `t ≤ 2^m` and `2 * (t - 1) * t ≤ 4^m`, ensuring `t - 1` is never
+    truncated at `0` in `Nat`. -/
+theorem grover_vs_classical_or_quadratic_gap_pos_steps (m : Nat) (hm : 1 ≤ m) :
+    (∃ t : Nat, 1 ≤ t ∧ t ≤ 2 ^ m ∧ 2 * (t - 1) * t ≤ 4 ^ m ∧
+      le (1 : DyadicQ) (natCast 2 * (dyadicInvPow4 m *
+        (groverCoeffA (dyadicInvPow4 m) t * groverCoeffA (dyadicInvPow4 m) t)))) ∧
+    (∀ (T : Nat) (D : Int) (f : BoolCubeFn (4 ^ m)),
+      0 < D →
+      3 * f (fun _ => false) ≤ D →
+      (∀ i : Fin (4 ^ m), 2 * D ≤ 3 * f (singleMask i)) →
+      (∀ (x : Fin (4 ^ m) → Bool) (i : Fin (4 ^ m)),
+        ((4 ^ m : Nat) : Int) * ((f (flipBit x i) - f x).natAbs : Int) ≤ 4 * T * 2 ^ 0 * D) →
+      4 ^ m ≤ 12 * T) := by
+  obtain ⟨⟨t, ht_le, hq_nat, hprob⟩, hclass⟩ := grover_vs_classical_or_quadratic_gap m
+  have h2p_lt1 : natCast 2 * dyadicInvPow4 m < (1 : DyadicQ) := by
+    have h4pos : (0 : DyadicQ) < natCast (4 ^ m) := natCast_pos (Nat.pow_pos (by decide))
+    apply lt_of_mul_lt_mul_left_pos h4pos
+    rw [mul_one,
+        show natCast (4 ^ m) * (natCast 2 * dyadicInvPow4 m) =
+          natCast 2 * (natCast (4 ^ m) * dyadicInvPow4 m) by poly_ring_r,
+        dyadicInvPow4_mul_pow4, mul_one]
+    have h4ge : 4 ≤ 4 ^ m := by
+      calc 4 = 4 ^ 1 := rfl
+        _ ≤ 4 ^ m := Nat.pow_le_pow_right (by decide) hm
+    obtain ⟨d, hd⟩ := Nat.exists_eq_add_of_le (show 3 ≤ 4 ^ m by omega)
+    rw [hd, natCast_add, ← sub_pos_iff,
+        show (natCast 3 + natCast d : DyadicQ) - natCast 2 = 1 + natCast d by poly_ring_r]
+    rw [add_comm]
+    exact add_pos_of_nonneg_of_pos (natCast_nonneg d) zero_lt_one
+  have ht_pos : 1 ≤ t := by
+    cases t with
+    | zero =>
+        simp only [groverCoeffA_zero, mul_one] at hprob
+        exact False.elim (not_lt_of_le_ord hprob h2p_lt1)
+    | succ k => exact Nat.succ_pos k
+  exact ⟨⟨t, ht_pos, ht_le, hq_nat, hprob⟩, hclass⟩
 
 end GroverVsSensitivity
 
@@ -1468,18 +1536,25 @@ theorem bqp_subquadratic_or_fast_capp_winwin {DetTime : Nat → Nat → Nat} {cQ
   obtain ⟨m0, hm0⟩ := exists_m0_subquadratic_capp_savings p q C cQ A k hq hsub
   exact ⟨m0, fun m s hm hs => hm0 m s (DetTime (2 * m) s) hm hs (hbound m s)⟩
 
-/-- **`WilliamsEasyWitnessLaw`**:
-    Explicit Williams (`JACM 2014`) algorithms-to-lower-bounds bridge linking a deterministic
-    `2^{n - Ω(n)}` `Gap-CAPP` / `CircuitSAT` algorithm (for a solver family `DetTime`) to an
-    explicit language `L ∈ NEXP \ PPoly`. Parameterized over `(Lang, NEXP, PPoly)` so that
-    `PvPBridge` instantiates it directly on `Cslib.Complexity.NEXP` and `Cslib.Circuits.Boolean.PPoly`. -/
+/-- **`WilliamsEasyWitnessLaw`** (Conditional Complexity-Transfer Premise):
+    Assumed conditional structure premise packaging the Williams (`JACM 2014`) easy-witness transfer
+    from `HasNontrivialDetCAPP DetTime` to `∃ L, NEXP L ∧ ¬ PPoly L` (not proved unconditionally
+    for Turing-machine `NEXP` here; the unconditional exponent reduction is
+    `bqp_subquadratic_or_fast_capp_winwin`, a concrete Boolean function-family model via
+    `padded_hardTable_escapes_poly_circuits` is proved in
+    `williamsEasyWitnessLaw_padded_hardTable_model`, and the lazy-diagonalization bridge is
+    mechanized in `PvPBridge.subquadratic_grover_sat_implies_hard_witness_expLazyDiagonal`). -/
 structure WilliamsEasyWitnessLaw (Lang : Type) (NEXP PPoly : Lang → Prop)
     (DetTime : Nat → Nat → Nat) : Prop where
   capp_to_nexp_lower_bound :
     HasNontrivialDetCAPP DetTime → ∃ L : Lang, NEXP L ∧ ¬ PPoly L
 
-/-- Non-vacuity certificate: `WilliamsEasyWitnessLaw` is constructively inhabited on a nontrivial
-    model where `NEXP` contains a language outside `PPoly` (e.g., `hardTable` diagonalization). -/
+/-- Minimal two-element `Bool` logical-consistency check confirming that the conditional
+    `WilliamsEasyWitnessLaw` structure premise is non-contradictory (whereas
+    `bqp_subquadratic_or_fast_capp_winwin` and `padded_hardTable_escapes_poly_circuits` are
+    unconditionally mechanized; this two-point witness is not a complexity-theoretic model — see
+    `williamsEasyWitnessLaw_padded_hardTable_model` below for an actual Boolean function-family
+    model separating `O(log n)`-table juntas from polynomial-size quantum circuits). -/
 theorem williamsEasyWitnessLaw_nonvacuous :
     ∃ (Lang : Type) (NEXP PPoly : Lang → Prop) (DetTime : Nat → Nat → Nat),
       WilliamsEasyWitnessLaw Lang NEXP PPoly DetTime ∧
@@ -1490,13 +1565,16 @@ theorem williamsEasyWitnessLaw_nonvacuous :
     ⟨true, trivial, rfl⟩,
     ⟨false, trivial, Bool.noConfusion⟩⟩
 
-/-- **`subquadratic_bqp_disallow_or_circuit_lower_bound`** (Williams `JACM 2014` Constructive Win-Win):
-    Under `WilliamsEasyWitnessLaw Lang NEXP PPoly DetTime`:
-    1. Any sub-quadratic deterministic simulation of `PromiseBQTIME(O(L))` (`HasSubquadraticBQPSim`)
-       constructively produces an explicit language `L ∈ NEXP \ PPoly` (`NEXP ⊈ P/poly`).
-    2. Contrapositively, if `NEXP ⊆ P/poly`, NO deterministic simulator of `PromiseBQTIME(O(L))`
-       can achieve any sub-quadratic exponent `p / q < 2` (`Ω(L^{2 - o(1)})` barrier).
-    3. Whenever `HasSubquadraticBQPSim` is decidable, the explicit dichotomy
+/-- **`subquadratic_bqp_disallow_or_circuit_lower_bound`** (Conditional on `WilliamsEasyWitnessLaw`):
+    Assumes `WilliamsEasyWitnessLaw Lang NEXP PPoly DetTime` as a conditional structure premise and
+    composes it with the unconditionally mechanized exponent reduction
+    `bqp_subquadratic_or_fast_capp_winwin` (see `williamsEasyWitnessLaw_padded_hardTable_model` and
+    `PvPBridge.subquadratic_grover_sat_implies_hard_witness_expLazyDiagonal` for concrete
+    diagonalization models):
+    1. Under `WilliamsEasyWitnessLaw`, `HasSubquadraticBQPSim` yields `∃ L, NEXP L ∧ ¬ PPoly L`.
+    2. Contrapositively, under `WilliamsEasyWitnessLaw`, `NEXP ⊆ PPoly` refutes
+       `HasSubquadraticBQPSim`.
+    3. Whenever `HasSubquadraticBQPSim` is decidable, the dichotomy
        `¬ HasSubquadraticBQPSim ∨ ∃ L, NEXP L ∧ ¬ PPoly L` holds constructively. -/
 theorem subquadratic_bqp_disallow_or_circuit_lower_bound
     {Lang : Type} {NEXP PPoly : Lang → Prop} {DetTime : Nat → Nat → Nat} {cQ : Nat}
@@ -1836,6 +1914,174 @@ theorem padded_hardTable_escapes_poly_circuits (A k B d : Nat)
     rw [heq, restrictPrefix_padPrefix]
   exact hardTable_not_computed_by_list (allCircuitsLe (w n) (s n))
     (fun c' => restrictPrefix n m hm_le (qEval c')) hcard c ((mem_allCircuitsLe c).mp hc) hres
+
+/-! #### Concrete Boolean Function-Family Counting Model for `WilliamsEasyWitnessLaw` -/
+
+/-- An infinite family of `n`-bit Boolean functions `L_n : {0, 1}^n → {0, 1}` (`n : Nat`). -/
+abbrev BoolFuncFamily : Type := (n : Nat) → (Fin n → Bool) → Bool
+
+/-- Embed an `n`-bit input `x` into `(n + 1)` wires by initializing clean output wire `n` to `false`. -/
+def initCleanLastWire {n : Nat} (x : Fin n → Bool) : Fin (n + 1) → Bool :=
+  fun j => if hj : j.val < n then x ⟨j.val, hj⟩ else false
+
+/-- Concrete quantum Born-probability Boolean evaluator on `(n + 1)`-qubit `{H, X, Z, CNOT, Toffoli}`
+    circuits: prepares `|x, 0⟩`, applies `c : CircuitCode (n + 1)`, and outputs `true` iff the
+    Born probability of measuring `1` on wire `Fin.last n` strictly exceeds `1/2` in `DyadicQ`. -/
+def evalQuantumBornLast (n : Nat) (c : CircuitCode (n + 1)) (x : Fin n → Bool) : Bool :=
+  let inIdx := basisIndex (initCleanLastWire x)
+  let U := evalCircuitMat c
+  let prob1 : DyadicQ :=
+    finSum (fun y : Fin (2 ^ (n + 1)) =>
+      if basisBits y (Fin.last n) then U y inIdx * U y inIdx else 0)
+  decide (DyadicQ.mk Dyadic.half < prob1)
+
+theorem evalQuantumBornLast_nil (n : Nat) :
+    evalQuantumBornLast n [] = (fun _ => false) := by
+  funext x
+  unfold evalQuantumBornLast
+  have hsum :
+      finSum (fun y : Fin (2 ^ (n + 1)) =>
+        if basisBits y (Fin.last n) then
+          evalCircuitMat ([] : CircuitCode (n + 1)) y (basisIndex (initCleanLastWire x)) *
+          evalCircuitMat ([] : CircuitCode (n + 1)) y (basisIndex (initCleanLastWire x))
+        else 0) = (0 : DyadicQ) := by
+    refine (finSum_congr (g := fun _ => (0 : DyadicQ)) (fun y => ?_)).trans finSum_zero
+    change (if basisBits y (Fin.last n) then
+      matId (2 ^ (n + 1)) y (basisIndex (initCleanLastWire x)) *
+      matId (2 ^ (n + 1)) y (basisIndex (initCleanLastWire x)) else 0) = 0
+    by_cases hy : y = basisIndex (initCleanLastWire x)
+    · subst hy
+      have hlast : basisBits (basisIndex (initCleanLastWire x)) (Fin.last n) = false := by
+        rw [basisBits_basisIndex]
+        unfold initCleanLastWire
+        simp [Fin.last]
+      rw [hlast]
+      rfl
+    · simp [matId, hy, zero_mul]
+  dsimp only
+  rw [hsum]
+  decide
+
+/-- The constant-`false` Boolean function family. -/
+def constFalseFamily : BoolFuncFamily := fun _ _ => false
+
+/-- Concrete polynomial-size quantum circuit class `C[A · (n + 1)^k]`: `L` is computed for all
+    sufficiently large `n` by an `(n + 1)`-wire `{H, X, Z, CNOT, Toffoli}` circuit of length
+    `≤ A * (n + 1)^k` under `evalQuantumBornLast`. -/
+def InQuantumCircuitPoly (A k : Nat) (L : BoolFuncFamily) : Prop :=
+  ∃ n1 : Nat, ∀ n : Nat, n1 ≤ n →
+    ∃ c : CircuitCode (n + 1), c.length ≤ A * (n + 1) ^ k ∧ evalQuantumBornLast n c = L n
+
+/-- Concrete `O(log n)`-active-bit polynomial-table junta class (`PSPACE ⊆ EXP ⊆ NEXP` model):
+    at every input length `n`, `L n` depends only on `m ≤ n` prefix bits whose full truth table
+    has polynomial size `2^m ≤ C * (n + 1)^d`. -/
+def InPolyTableJuntaFamily (L : BoolFuncFamily) : Prop :=
+  ∃ C d : Nat, ∀ n : Nat,
+    ∃ (m : Nat) (hm : m ≤ n) (f : (Fin m → Bool) → Bool),
+      2 ^ m ≤ C * (n + 1) ^ d ∧ L n = padPrefix n m hm f
+
+/-- Explicit `O(log n)`-padded `hardTable` Boolean function family diagonalizing against all
+    `(n + 1)`-wire quantum circuits of size `≤ A * (n + 1)^k`. -/
+def paddedHardTableFamily (A k : Nat) : BoolFuncFamily :=
+  fun n =>
+    let s := A * (n + 1) ^ k
+    let E := s * (3 * (Nat.log2 (n + 1) + 1) + 3)
+    let m := Nat.log2 (E + 1) + 1
+    if hm : m ≤ n then
+      padPrefix n m hm
+        (hardTable (allCircuitsLe (n + 1) s)
+          (fun c => restrictPrefix n m hm (evalQuantumBornLast n c)))
+    else
+      fun _ => false
+
+/-- Deterministic `2^{n/2} · s` runtime profile realizing linear-exponent (`p = 1, q = 1 < 2`)
+    padded `Gap-CAPP` simulation savings. -/
+def groverPaddedDetTime (n s : Nat) : Nat :=
+  2 ^ (n / 2) * s
+
+/-- **`williamsEasyWitnessLaw_padded_hardTable_model`**:
+    Complexity-theoretic counting/diagonalization model of `WilliamsEasyWitnessLaw` on actual
+    Boolean function families `BoolFuncFamily := (n : Nat) → (Fin n → Bool) → Bool` backed by
+    `padded_hardTable_escapes_poly_circuits` and `bqp_subquadratic_or_fast_capp_winwin`:
+    for every polynomial circuit bound `A * (n + 1)^k`:
+    1. `HasNontrivialDetCAPP groverPaddedDetTime` holds unconditionally (non-vacuous antecedent),
+    2. `WilliamsEasyWitnessLaw BoolFuncFamily InPolyTableJuntaFamily (InQuantumCircuitPoly A k) groverPaddedDetTime`
+       holds constructively,
+    3. `constFalseFamily` inhabits `InPolyTableJuntaFamily ∩ InQuantumCircuitPoly A k`, and
+    4. `paddedHardTableFamily A k` inhabits `InPolyTableJuntaFamily \ InQuantumCircuitPoly A k`. -/
+theorem williamsEasyWitnessLaw_padded_hardTable_model (A k : Nat) :
+    HasNontrivialDetCAPP groverPaddedDetTime ∧
+    WilliamsEasyWitnessLaw BoolFuncFamily InPolyTableJuntaFamily
+      (InQuantumCircuitPoly A k) groverPaddedDetTime ∧
+    (InPolyTableJuntaFamily constFalseFamily ∧ InQuantumCircuitPoly A k constFalseFamily) ∧
+    (InPolyTableJuntaFamily (paddedHardTableFamily A k) ∧
+      ¬ InQuantumCircuitPoly A k (paddedHardTableFamily A k)) := by
+  have hsim : HasSubquadraticBQPSim groverPaddedDetTime 1 := by
+    refine ⟨1, 1, 1, by decide, by decide, fun m s => ?_⟩
+    unfold groverPaddedDetTime
+    have hdiv : (2 * m) / 2 = m := by omega
+    simp [hdiv]
+  have hcapp : HasNontrivialDetCAPP groverPaddedDetTime :=
+    bqp_subquadratic_or_fast_capp_winwin hsim
+  have hconst_junta : InPolyTableJuntaFamily constFalseFamily := by
+    refine ⟨1, 0, fun n => ⟨0, Nat.zero_le n, fun _ => false, by simp, rfl⟩⟩
+  have hconst_poly : InQuantumCircuitPoly A k constFalseFamily := by
+    refine ⟨0, fun n _ => ⟨[], Nat.zero_le _, evalQuantumBornLast_nil n⟩⟩
+  have hhard_junta : InPolyTableJuntaFamily (paddedHardTableFamily A k) := by
+    refine ⟨2 * (A * 9 + 1), k + 1, fun n => ?_⟩
+    let s := A * (n + 1) ^ k
+    let E := s * (3 * (Nat.log2 (n + 1) + 1) + 3)
+    let m := Nat.log2 (E + 1) + 1
+    have hpow1 : 1 ≤ (n + 1) ^ (k + 1) := Nat.pow_pos (Nat.succ_pos n)
+    by_cases hm : m ≤ n
+    · refine ⟨m, hm,
+        hardTable (allCircuitsLe (n + 1) s)
+          (fun c => restrictPrefix n m hm (evalQuantumBornLast n c)), ?_, ?_⟩
+      · have hlog : Nat.log2 (n + 1) ≤ n + 1 := Nat.log2_le_self (n + 1)
+        have hfac : 3 * (Nat.log2 (n + 1) + 1) + 3 ≤ 9 * (n + 1) := by omega
+        have hE_le : E ≤ (A * 9) * (n + 1) ^ (k + 1) := by
+          calc E ≤ (A * (n + 1) ^ k) * (9 * (n + 1)) := Nat.mul_le_mul_left s hfac
+            _ = (A * 9) * ((n + 1) ^ k * (n + 1)) := by
+                simp only [Nat.mul_assoc]; rw [Nat.mul_left_comm ((n + 1) ^ k)]
+            _ = (A * 9) * (n + 1) ^ (k + 1) := by rw [← Nat.pow_succ]
+        have hpowm : 2 ^ m ≤ 2 * (E + 1) := by
+          show 2 ^ (Nat.log2 (E + 1) + 1) ≤ 2 * (E + 1)
+          rw [Nat.pow_succ, Nat.mul_comm]
+          exact Nat.mul_le_mul_left 2 (Nat.log2_self_le (Nat.succ_ne_zero E))
+        calc 2 ^ m ≤ 2 * (E + 1) := hpowm
+          _ ≤ 2 * ((A * 9) * (n + 1) ^ (k + 1) + 1 * (n + 1) ^ (k + 1)) := by omega
+          _ = 2 * (A * 9 + 1) * (n + 1) ^ (k + 1) := by rw [← Nat.add_mul, ← Nat.mul_assoc]
+      · unfold paddedHardTableFamily
+        dsimp only
+        exact dite_eq_left hm
+    · refine ⟨0, Nat.zero_le n, fun _ => false, ?_, ?_⟩
+      · calc 2 ^ 0 = 1 := rfl
+          _ ≤ 2 * (A * 9 + 1) * (n + 1) ^ (k + 1) :=
+              Nat.mul_pos (by omega) hpow1
+      · unfold paddedHardTableFamily
+        dsimp only
+        rw [dite_eq_right hm]
+        rfl
+  have hhard_not_poly : ¬ InQuantumCircuitPoly A k (paddedHardTableFamily A k) := by
+    rintro ⟨n1, hn1⟩
+    obtain ⟨n0, hn0⟩ := padded_hardTable_escapes_poly_circuits A k 1 1
+      (fun n => n + 1) (fun n => A * (n + 1) ^ k)
+      (fun n => by simp) (fun n => Nat.le_refl _)
+    let n := max n0 n1
+    obtain ⟨hm_le, _, hdis⟩ := hn0 n (Nat.le_max_left n0 n1)
+    obtain ⟨c, hc_len, hc_eq⟩ := hn1 n (Nat.le_max_right n0 n1)
+    have hfam : paddedHardTableFamily A k n =
+        padPrefix n _ hm_le
+          (hardTable (allCircuitsLe (n + 1) (A * (n + 1) ^ k))
+            (fun c' => restrictPrefix n _ hm_le (evalQuantumBornLast n c'))) := by
+      unfold paddedHardTableFamily
+      simp only [hm_le, ↓reduceDIte]
+    rw [hfam] at hc_eq
+    exact hdis (evalQuantumBornLast n) c hc_len hc_eq
+  exact ⟨hcapp,
+    ⟨fun _ => ⟨paddedHardTableFamily A k, hhard_junta, hhard_not_poly⟩⟩,
+    ⟨hconst_junta, hconst_poly⟩,
+    ⟨hhard_junta, hhard_not_poly⟩⟩
 
 end AGG21Diagonalization
 
@@ -3103,9 +3349,12 @@ theorem prg_security_forbids_easy_slice {ℓ n : Nat}
       natCast (2 ^ (2 ^ n) * 2 ^ ℓ) * (natCast ρ_den * ε) by poly_ring_r] at hle
   exact not_lt_of_le_ord hle hlt
 
-/-- Abstract complexity-class universe for the `AGG+21` Theorem 3.4 & Theorem 1 constructive win-win
-    (`PSPACE`, `BQSUBEXP`, `E`, `BQE`, and polynomial-size concept family `C[n^k]`), parameterized
-    so `PvPBridge` can instantiate it directly on `CslibFrontier` complexity classes. -/
+/-- **`AGG21Framework`** (Conditional Complexity-Class Signature):
+    Assumed conditional structure premise packaging abstract complexity-class predicates (`PSPACE`,
+    `BQSUBEXP`, `E`, `BQE`, `C[n^k]`) and slice/prefix-closure axioms for the conditional `AGG+21`
+    win-win (`UniformQuantumPRGLaw` and `QuantumLearnerFamily`), while the concrete circuit
+    diagonalization (`padded_hardTable_escapes_poly_circuits`) and PRG restriction break
+    (`prg_language_circuit_restriction_breaks_natprop`) are unconditionally mechanized. -/
 structure AGG21Framework (Lang : Type) where
   InPSPACE : Lang → Prop
   InBQSUBEXP : Lang → Prop
@@ -3131,11 +3380,12 @@ structure AGG21Framework (Lang : Type) where
       `padded_hardTable_escapes_poly_circuits`). -/
   pspace_diag : ∀ k : Nat, ∃ L : Lang, InPSPACE L ∧ ¬ InCircuitClass k L
 
-/-- `AGG+21` Theorem 3.2 Uniform Quantum PRG Law: whenever `PSPACE ⊈ BQSUBEXP`, there exists an
-    exponent blowup factor `υ ≥ 1` and an `E`-computable PRG language `L_G ∈ E` that at infinitely
-    many slice sizes `(ℓ, n)` satisfies `slice L_G (ℓ + n) = prgEncodedSlice G` and fools every
-    polynomial-time `PromiseQuantumNatProp n (SliceEasy n a)` (`a = k * υ`) with advantage
-    `< ρ_num * α_yes / ρ_den - β_no`. -/
+/-- **`UniformQuantumPRGLaw`** (Conditional `AGG+21` Theorem 3.2 PRG Premise):
+    Assumed conditional structure premise over `AGG21Framework` packaging the `PSPACE`-hardness-to-PRG
+    construction (`¬ (PSPACE ⊆ BQSUBEXP) → ∃ L_G ∈ E` fooling `PromiseQuantumNatProp`), whereas the
+    Lemma 3.3 circuit diagonalizer (`padded_hardTable_escapes_poly_circuits`) and Lemma 3.5
+    PRG-slice restriction break (`prg_language_circuit_restriction_breaks_natprop`) are
+    unconditionally mechanized. -/
 structure UniformQuantumPRGLaw {Lang : Type} (F : AGG21Framework Lang)
     {R : Type} [LinearOrderedCommRing R] where
   υ : Nat
@@ -3154,14 +3404,13 @@ structure UniformQuantumPRGLaw {Lang : Type} (F : AGG21Framework Lang)
           ∀ D : PromiseQuantumNatProp n (F.SliceEasy n (k * υ)) α_yes β_no ρ_num ρ_den,
             IsPRGSecureAgainst G D.accProb ε
 
-/-- **`agg_theorem_3_4_natprop_winwin`** (`AGG+21` Theorem 3.4 — 100% Constructive, Zero `Classical.em`):
-    Under `UniformQuantumPRGLaw F` (over any `[LinearOrderedCommRing R]`):
-    If for a target degree `k` there exists a uniform family of `PromiseQuantumNatProp` distinguishers
-    against `C[n^{k * υ}]` with positive distinguishing gap `ρ_den * ε < ρ_num * α_yes - ρ_den * β_no`,
-    then **`¬ (∀ L, F.InBQE L → F.InCircuitClass k L)`** (`BQE ⊈ C[n^k]`).
-    Crucially, the proof is 100% intuitionistic (`Classical.choice`-free): assuming `BQE ⊆ C[n^k]`
-    constructively refutes `PSPACE ⊆ BQSUBEXP` via Lemma 3.3, invokes `UniformQuantumPRGLaw` to
-    obtain `L_G ∈ E ⊆ BQE`, and applies `prg_security_forbids_easy_slice` (Lemma 3.5) to derive `False`. -/
+/-- **`agg_theorem_3_4_natprop_winwin`** (Conditional on `AGG21Framework` and `UniformQuantumPRGLaw`):
+    Assumes `F : AGG21Framework Lang` and `hPRG : UniformQuantumPRGLaw F` as conditional structure
+    premises (along with a uniform `PromiseQuantumNatProp` distinguisher family), and combines them
+    with the unconditionally mechanized Lemma 3.5 restriction break
+    `prg_language_circuit_restriction_breaks_natprop` (and concrete Lemma 3.3 diagonalization
+    `padded_hardTable_escapes_poly_circuits`) to deduce `¬ (∀ L, F.InBQE L → F.InCircuitClass k L)`
+    without `Classical.choice`. -/
 theorem agg_theorem_3_4_natprop_winwin {Lang : Type} {F : AGG21Framework Lang}
     {R : Type} [LinearOrderedCommRing R]
     (hPRG : UniformQuantumPRGLaw F (R := R))
@@ -3194,12 +3443,13 @@ theorem agg_theorem_3_4_natprop_winwin {Lang : Type} {F : AGG21Framework Lang}
   -- Step 5: Contradiction with Lemma 3.5 (`prg_security_forbids_easy_slice`).
   exact prg_security_forbids_easy_slice G (hnat n) hα_nn (hsec (hnat n)) hgap hall_easy
 
-/-- **`QuantumLearnerFamily`** (`AGG+21` Theorem 3.1 interface):
-    Packages a nontrivial quantum PAC learner for `C[n^a]` (running in time `T(n) ≤ γ(n)^2 * 2^n / (λ n)`
-    with advantage `γ(n) ≥ λ * 2^{-n/2}`) producing a `PromiseQuantumNatProp` against `C[n^a]`
-    at density `ρ = 1/2` (`ρ_num = 1, ρ_den = 2`, backed constructively by
-    `agg_theorem_3_1_union_bound_density` & `agg_theorem_3_1_quantum_circuit_density`),
-    YES acceptance `≥ 3/4`, NO acceptance `≤ 1/4`, yielding gap `1/8`. -/
+/-- **`QuantumLearnerFamily`** (Conditional `AGG+21` Theorem 3.1 Learner-to-NatProp Premise):
+    Assumed conditional structure premise over `AGG21Framework` packaging a uniform family of
+    `PromiseQuantumNatProp` distinguishers against `C[n^a]` from quantum PAC learners, whereas the
+    polynomial-MGF Chernoff–Hoeffding union-bound density core
+    (`agg_theorem_3_1_union_bound_density`, `agg_theorem_3_1_quantum_circuit_density`),
+    `padded_hardTable_escapes_poly_circuits`, and `prg_language_circuit_restriction_breaks_natprop`
+    are unconditionally mechanized. -/
 structure QuantumLearnerFamily {Lang : Type} (F : AGG21Framework Lang)
     {R : Type} [LinearOrderedCommRing R] where
   α_yes : R
@@ -3213,11 +3463,13 @@ structure QuantumLearnerFamily {Lang : Type} (F : AGG21Framework Lang)
   learner_to_natprop :
     ∀ a n : Nat, PromiseQuantumNatProp n (F.SliceEasy n a) α_yes β_no ρ_num ρ_den
 
-/-- **`agg_theorem_1_learning_implies_bqe_not_subset_poly`** (`AGG+21` Theorem 1 / Theorem 3.7):
-    If for every `a`, `C[n^a]` admits a nontrivial quantum PAC learner yielding a promise quantum
-    natural property (`QuantumLearnerFamily F`, backed by `agg_theorem_3_1_quantum_circuit_density`),
-    and `UniformQuantumPRGLaw F` holds (with `SliceEasy` monotone in degree), then for **every**
-    `k : Nat`, **`BQE ⊈ C[n^k]`** (`¬ ∀ L, F.InBQE L → F.InCircuitClass k L`), 100% constructively. -/
+/-- **`agg_theorem_1_learning_implies_bqe_not_subset_poly`** (Conditional on `AGG21Framework`,
+    `UniformQuantumPRGLaw`, and `QuantumLearnerFamily`):
+    Assumes `AGG21Framework`, `UniformQuantumPRGLaw`, and `QuantumLearnerFamily` as conditional
+    structure premises, and combines them with the unconditionally mechanized PRG restriction break
+    `prg_language_circuit_restriction_breaks_natprop` (backed on circuits by
+    `padded_hardTable_escapes_poly_circuits` and `agg_theorem_3_1_quantum_circuit_density`) to
+    deduce `∀ k : Nat, ¬ (∀ L, F.InBQE L → F.InCircuitClass k L)` constructively. -/
 theorem agg_theorem_1_learning_implies_bqe_not_subset_poly
     {Lang : Type} {F : AGG21Framework Lang} {R : Type} [LinearOrderedCommRing R]
     (hPRG : UniformQuantumPRGLaw F (R := R))

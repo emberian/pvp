@@ -2354,7 +2354,7 @@ end ShiftCounterAndHSG
 
 section FallingFactorialOracleSeparation
 
-/-- Factorial `n!` in `Nat` (zero external dependencies). -/
+/-- Factorial `htFact n` (`1 * 2 * ... * n`) in `Nat` (zero external dependencies). -/
 def htFact : Nat → Nat
   | 0 => 1
   | n + 1 => (n + 1) * htFact n
@@ -2476,7 +2476,7 @@ theorem fallingRing_zero_of_pos {R : Type} [CommRingOps R] :
       rw [fallingRing, fallingRing_zero_of_pos (Nat.zero_lt_succ r), CommRingOps.zero_mul]
 
 /-- Exact count of size-`k` partial matchings between an `N0`-element set `U` and an
-    `M`-element set `S`: `C(N0, k) * C(M, k) * k! = C(N0, k) * M^{\underline{k}}`. -/
+    `M`-element set `S`: `C(N0, k) * C(M, k) * htFact k = C(N0, k) * M^{\underline{k}}`. -/
 def numMatchings (N0 M k : Nat) : Nat :=
   htChoose N0 k * fallingNat M k
 

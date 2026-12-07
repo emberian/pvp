@@ -19,6 +19,11 @@
             Exact Unitary Deferred-Measurement Compilation into `MixedOracleQAlg`
             (`compileOracleQCLToMixedAlg`), and Unconditional End-to-End `CL^O ⊈ QCL^O` Separation
             on `OracleSlice (2^(4n) - 2^n) (2^n)` (`cl_separates_from_qcl_on_oracleSlice`).
+  - Part 3: Operational Stepwise Reversible `CL^O` Machine (`clStepwiseOracleMachine`) with Constant
+            Clean Register `Fin 16`, One Oracle Call per Step, Explicit Inverse Step, First-Halting
+            Time `≤ 2M + 5`, Average Halting Time `≤ 3`, and Exact Catalyst Restoration, against
+            Every Exact `OracleQCLMachine` of the Same Clean Dimension
+            (`stepwise_cl_vs_qcl_same_clean_dim_separation`).
 -/
 
 import PvPCore.HeavyTailQCL
@@ -5212,5 +5217,1239 @@ theorem cl_separates_from_qcl_on_oracleSlice (n : Nat) (hn : 1 ≤ n) :
   omega
 
 end EndToEndCLvsQCLSeparation
+
+/-! ### Part 3: Operational Constant-Clean-Space Stepwise Reversible `CL^O` Machine
+
+`clOracleAlg` above is a one-shot function. Below it is replaced by an operational machine
+`clStepwiseOracleMachine` with clean register `Fin 16`, catalyst `Fin (N0 + M)`, one oracle call
+per step, and a reversible step with explicit inverse. The clean register holds one of eight
+controller phases and a half-step bit; the half-step bit turns the partial successor injection of
+the controller into a total bijection of `Fin 16 × Fin (N0 + M)`. Matched catalysts are compressed
+through `Π` into `Fin 2 × Fin M`, which frees an in-catalyst sweep counter `r : Fin (M + 1)` and an
+in-catalyst answer slot; the packed record occupies the first `4M(M+1)` catalyst indices. -/
+
+section StepwiseCLOracle
+
+/-- A single classical oracle call: `O_ans` or `Π` at a point of `Fin N0 ⊕ Fin M`. -/
+inductive CLOQuery (N0 M : Nat) where
+  | ans (x : Fin N0 ⊕ Fin M)
+  | pi (x : Fin N0 ⊕ Fin M)
+
+/-- Reply of one oracle call: `inl (O_ans x)` or `inr (Π x)`. -/
+abbrev CLOReply (N0 M : Nat) : Type := Option Bool ⊕ (Fin N0 ⊕ Fin M)
+
+def CLOQuery.answer {N0 M : Nat} (O : OracleSlice N0 M) : CLOQuery N0 M → CLOReply N0 M
+  | .ans x => Sum.inl (O.oAns x)
+  | .pi x => Sum.inr (O.oPi x)
+
+/-- A transition that makes at most one oracle call: `ask` chooses the (optional) query from the
+    current configuration alone, `cont` computes the result from the configuration and the reply.
+    Neither may inspect `O` in any other way. -/
+def cloOneQuery {X Y : Type} {N0 M : Nat} (ask : X → Option (CLOQuery N0 M))
+    (cont : X → Option (CLOReply N0 M) → Y) (O : OracleSlice N0 M) (x : X) : Y :=
+  cont x ((ask x).map (CLOQuery.answer O))
+
+/-- Operational stepwise reversible classical catalytic oracle machine with clean register `Fin D_s`
+    and catalytic register `Fin D_c`, uniform in the oracle `O : OracleSlice N0 M`. One step and one
+    inverse step each make at most one call to `O.oAns` or `O.oPi`, and for every oracle the step is a
+    bijection of `Fin D_s × Fin D_c` with the explicit inverse step. -/
+structure StepwiseCLOracleMachine (D_s D_c N0 M : Nat) where
+  s0 : Fin D_s
+  isHalted : Fin D_s → Bool
+  readAns : Fin D_s → Bool
+  ask : Fin D_s × Fin D_c → Option (CLOQuery N0 M)
+  cont : Fin D_s × Fin D_c → Option (CLOReply N0 M) → Fin D_s × Fin D_c
+  askInv : Fin D_s × Fin D_c → Option (CLOQuery N0 M)
+  contInv : Fin D_s × Fin D_c → Option (CLOReply N0 M) → Fin D_s × Fin D_c
+  inv_step : ∀ (O : OracleSlice N0 M) (st : Fin D_s × Fin D_c),
+    cloOneQuery askInv contInv O (cloOneQuery ask cont O st) = st
+  step_inv : ∀ (O : OracleSlice N0 M) (st : Fin D_s × Fin D_c),
+    cloOneQuery ask cont O (cloOneQuery askInv contInv O st) = st
+
+namespace StepwiseCLOracleMachine
+
+variable {D_s D_c N0 M : Nat} (Mc : StepwiseCLOracleMachine D_s D_c N0 M)
+
+def step (O : OracleSlice N0 M) (st : Fin D_s × Fin D_c) : Fin D_s × Fin D_c :=
+  cloOneQuery Mc.ask Mc.cont O st
+
+def stepInv (O : OracleSlice N0 M) (st : Fin D_s × Fin D_c) : Fin D_s × Fin D_c :=
+  cloOneQuery Mc.askInv Mc.contInv O st
+
+theorem stepInv_step (O : OracleSlice N0 M) (st : Fin D_s × Fin D_c) :
+    Mc.stepInv O (Mc.step O st) = st := Mc.inv_step O st
+
+theorem step_stepInv (O : OracleSlice N0 M) (st : Fin D_s × Fin D_c) :
+    Mc.step O (Mc.stepInv O st) = st := Mc.step_inv O st
+
+/-- `t`-step run. -/
+def run (Mc : StepwiseCLOracleMachine D_s D_c N0 M) (O : OracleSlice N0 M) :
+    Nat → Fin D_s × Fin D_c → Fin D_s × Fin D_c
+  | 0, st => st
+  | t + 1, st => Mc.step O (run Mc O t st)
+
+theorem run_add (O : OracleSlice N0 M) (st : Fin D_s × Fin D_c) (k l : Nat) :
+    Mc.run O (k + l) st = Mc.run O l (Mc.run O k st) := by
+  induction l with
+  | zero => rfl
+  | succ l ih =>
+      show Mc.step O (Mc.run O (k + l) st) = Mc.step O (Mc.run O l (Mc.run O k st))
+      rw [ih]
+
+/-- Started on `(s0, τ)`, the machine is first halted at time `T`, outputs `b`, and the catalyst
+    is exactly `τ` again. -/
+def HaltsRestoring (O : OracleSlice N0 M) (τ : Fin D_c) (T : Nat) (b : Bool) : Prop :=
+  (Mc.run O T (Mc.s0, τ)).2 = τ ∧
+  Mc.isHalted (Mc.run O T (Mc.s0, τ)).1 = true ∧
+  Mc.readAns (Mc.run O T (Mc.s0, τ)).1 = b ∧
+  ∀ t, t < T → Mc.isHalted (Mc.run O t (Mc.s0, τ)).1 = false
+
+end StepwiseCLOracleMachine
+
+/-! #### The constant-clean-space controller -/
+
+/-- Controller phases: start, compress, forward sweep, backward sweep, uncompress carrying the
+    answer, halted carrying the answer. -/
+inductive SclPhase where
+  | start
+  | comp
+  | fwd
+  | bwd
+  | unc (a : Bool)
+  | halt (a : Bool)
+  deriving DecidableEq
+
+def SclPhase.idx : SclPhase → Fin 8
+  | .start => 0
+  | .comp => 1
+  | .fwd => 2
+  | .bwd => 3
+  | .unc false => 4
+  | .unc true => 5
+  | .halt false => 6
+  | .halt true => 7
+
+def SclPhase.ofIdx (i : Fin 8) : SclPhase :=
+  match i.val with
+  | 0 => .start
+  | 1 => .comp
+  | 2 => .fwd
+  | 3 => .bwd
+  | 4 => .unc false
+  | 5 => .unc true
+  | 6 => .halt false
+  | _ => .halt true
+
+theorem SclPhase.ofIdx_idx (p : SclPhase) : SclPhase.ofIdx p.idx = p := by
+  cases p with
+  | unc a => cases a <;> rfl
+  | halt a => cases a <;> rfl
+  | _ => rfl
+
+theorem SclPhase.idx_ofIdx (i : Fin 8) : (SclPhase.ofIdx i).idx = i := by
+  revert i; decide
+
+def SclPhase.isHalt : SclPhase → Bool
+  | .halt _ => true
+  | _ => false
+
+theorem scl_dite_pos {c : Prop} [Decidable c] {α : Type} {t : c → α} {e : ¬ c → α}
+    (h : c) : dite c t e = t h := by
+  split
+  · rfl
+  · contradiction
+
+theorem scl_ite_pos {p : Prop} [Decidable p] {α : Type} {a b : α} (h : p) :
+    (if p then a else b) = a := by
+  split
+  · rfl
+  · contradiction
+
+theorem scl_ite_neg {p : Prop} [Decidable p] {α : Type} {a b : α} (h : ¬ p) :
+    (if p then a else b) = b := by
+  split
+  · contradiction
+  · rfl
+
+theorem scl_dite_neg {c : Prop} [Decidable c] {α : Type} {t : c → α} {e : ¬ c → α}
+    (h : ¬ c) : dite c t e = e h := by
+  split
+  · contradiction
+  · rfl
+
+variable {N0 M : Nat}
+
+/-- Decoding of the catalyst `Fin (N0 + M)` as `Fin N0 ⊕ Fin M`. -/
+def sclDec (τ : Fin (N0 + M)) : Fin N0 ⊕ Fin M :=
+  if h : τ.val < N0 then Sum.inl ⟨τ.val, h⟩ else Sum.inr ⟨τ.val - N0, by have := τ.isLt; omega⟩
+
+def sclEnc : Fin N0 ⊕ Fin M → Fin (N0 + M)
+  | Sum.inl u => ⟨u.val, by have := u.isLt; omega⟩
+  | Sum.inr s => ⟨N0 + s.val, by have := s.isLt; omega⟩
+
+theorem sclDec_enc (x : Fin N0 ⊕ Fin M) : sclDec (sclEnc x) = x := by
+  cases x with
+  | inl u => simp [sclEnc, sclDec, u.isLt]
+  | inr s =>
+      unfold sclEnc sclDec
+      rw [scl_dite_neg (show ¬ (N0 + s.val < N0) by omega)]
+      exact congrArg Sum.inr (Fin.ext (show N0 + s.val - N0 = s.val by omega))
+
+theorem sclEnc_dec (τ : Fin (N0 + M)) : sclEnc (sclDec τ) = τ := by
+  unfold sclDec
+  by_cases h : τ.val < N0
+  · rw [scl_dite_pos h]; rfl
+  · rw [scl_dite_neg h]
+    exact Fin.ext (show N0 + (τ.val - N0) = τ.val by omega)
+
+/-- Packed-region dimension: `(tag, answer, s, r) ∈ Fin 2 × Fin 2 × Fin M × Fin (M + 1)`. -/
+abbrev sclPackDim (M : Nat) : Nat := 2 * 2 * M * (M + 1)
+
+def sclPack (hPack : sclPackDim M ≤ N0 + M) (c a : Fin 2) (s : Fin M) (r : Fin (M + 1)) :
+    Fin (N0 + M) :=
+  ⟨(encodePair (encodePair (encodePair (c, a), s), r)).val,
+    Nat.lt_of_lt_of_le (encodePair (encodePair (encodePair (c, a), s), r)).isLt hPack⟩
+
+def sclUnpack (τ : Fin (N0 + M)) : Option (Fin 2 × Fin 2 × Fin M × Fin (M + 1)) :=
+  if h : τ.val < sclPackDim M then
+    some ((splitIdx (splitIdx (splitIdx (⟨τ.val, h⟩ : Fin (sclPackDim M))).1).1).1,
+      (splitIdx (splitIdx (splitIdx (⟨τ.val, h⟩ : Fin (sclPackDim M))).1).1).2,
+      (splitIdx (splitIdx (⟨τ.val, h⟩ : Fin (sclPackDim M))).1).2,
+      (splitIdx (⟨τ.val, h⟩ : Fin (sclPackDim M))).2)
+  else none
+
+theorem sclUnpack_pack (hPack : sclPackDim M ≤ N0 + M) (c a : Fin 2) (s : Fin M) (r : Fin (M + 1)) :
+    sclUnpack (sclPack hPack c a s r) = some (c, a, s, r) := by
+  unfold sclUnpack sclPack
+  rw [scl_dite_pos (encodePair (encodePair (encodePair (c, a), s), r)).isLt]
+  simp only [Fin.eta, splitIdx_encodePair]
+
+theorem sclPack_of_unpack (hPack : sclPackDim M ≤ N0 + M) {τ : Fin (N0 + M)}
+    {c a : Fin 2} {s : Fin M} {r : Fin (M + 1)} (h : sclUnpack τ = some (c, a, s, r)) :
+    sclPack hPack c a s r = τ := by
+  unfold sclUnpack at h
+  by_cases hl : τ.val < sclPackDim M
+  · rw [scl_dite_pos hl] at h
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨hc, ha, hs, hr⟩ := h
+    subst hc ha hs hr
+    apply Fin.ext
+    show (encodePair (encodePair (encodePair (_, _), _), _)).val = τ.val
+    have heta : ∀ {α β : Type} (p : α × β), (p.1, p.2) = p := fun _ => rfl
+    simp only [heta, encodePair_splitIdx]
+  · rw [scl_dite_neg hl] at h; cases h
+
+def sclB2F (b : Bool) : Fin 2 := if b then 1 else 0
+def sclF2B (a : Fin 2) : Bool := decide (a.val = 1)
+
+theorem sclF2B_B2F (b : Bool) : sclF2B (sclB2F b) = b := by cases b <;> rfl
+theorem sclB2F_F2B (a : Fin 2) : sclB2F (sclF2B a) = a := by revert a; decide
+
+/-- Sweep query at the probe point `inl r` (no call when `r ≥ N0`). -/
+def sclSweepAsk (r : Nat) : Option (CLOQuery N0 M) :=
+  if h : r < N0 then some (.ans (Sum.inl ⟨r, h⟩)) else none
+
+/-- Answer value carried by a reply (`none` for a missing reply or a `⊥` answer). -/
+def sclHit : Option (CLOReply N0 M) → Option Bool
+  | some (Sum.inl (some b)) => some b
+  | _ => none
+
+def sclSweepQ (O : OracleSlice N0 M) (r : Nat) : Option Bool :=
+  if h : r < N0 then O.oAns (Sum.inl ⟨r, h⟩) else none
+
+theorem sclHit_sweep (O : OracleSlice N0 M) (r : Nat) :
+    sclHit ((sclSweepAsk (N0 := N0) (M := M) r).map (CLOQuery.answer O)) = sclSweepQ O r := by
+  unfold sclSweepAsk sclSweepQ
+  by_cases h : r < N0
+  · rw [scl_dite_pos h, scl_dite_pos h]
+    simp only [Option.map, CLOQuery.answer]
+    cases O.oAns (Sum.inl ⟨r, h⟩) <;> rfl
+  · rw [scl_dite_neg h, scl_dite_neg h]; rfl
+
+/-! ##### Successor relation -/
+
+def sclSuccAsk : SclPhase × Fin (N0 + M) → Option (CLOQuery N0 M)
+  | (.start, τ) => some (.ans (sclDec τ))
+  | (.comp, τ) => some (.pi (sclDec τ))
+  | (.fwd, τ) =>
+      match sclUnpack τ with
+      | some (_, _, _, r) => sclSweepAsk r.val
+      | none => none
+  | (.bwd, τ) =>
+      match sclUnpack τ with
+      | some (c, _, s, r) =>
+          if r.val = 0 then (if c.val = 0 then none else some (.pi (Sum.inr s)))
+          else sclSweepAsk (r.val - 1)
+      | none => none
+  | (.unc _, τ) => some (.ans (sclDec τ))
+  | (.halt _, _) => none
+
+def sclSuccCont (hPack : sclPackDim M ≤ N0 + M) :
+    SclPhase × Fin (N0 + M) → Option (CLOReply N0 M) → Option (SclPhase × Fin (N0 + M))
+  | (.start, τ), rep =>
+      match rep with
+      | some (Sum.inl (some a)) => some (.halt a, τ)
+      | some (Sum.inl none) =>
+          match sclDec τ with
+          | Sum.inr s => some (.fwd, sclPack hPack 0 0 s 0)
+          | Sum.inl _ => some (.comp, τ)
+      | _ => none
+  | (.comp, τ), rep =>
+      match sclDec τ, rep with
+      | Sum.inl _, some (Sum.inr (Sum.inr s)) => some (.fwd, sclPack hPack 1 0 s 0)
+      | _, _ => none
+  | (.fwd, τ), rep =>
+      match sclUnpack τ with
+      | some (c, a, s, r) =>
+          if a.val = 0 then
+            match sclHit rep with
+            | some b => some (.bwd, sclPack hPack c (sclB2F b) s r)
+            | none =>
+                if h : r.val < M then some (.fwd, sclPack hPack c 0 s ⟨r.val + 1, by omega⟩)
+                else none
+          else none
+      | none => none
+  | (.bwd, τ), rep =>
+      match sclUnpack τ with
+      | some (c, a, s, r) =>
+          if r.val = 0 then
+            if c.val = 0 then some (.halt (sclF2B a), sclEnc (Sum.inr s))
+            else
+              match rep with
+              | some (Sum.inr (Sum.inl u)) => some (.unc (sclF2B a), sclEnc (Sum.inl u))
+              | _ => none
+          else
+            match sclHit rep with
+            | none => some (.bwd, sclPack hPack c a s ⟨r.val - 1, by have := r.isLt; omega⟩)
+            | some _ => none
+      | none => none
+  | (.unc a, τ), rep =>
+      match sclDec τ, rep with
+      | Sum.inl _, some (Sum.inl none) => some (.halt a, τ)
+      | _, _ => none
+  | (.halt _, _), _ => none
+
+def sclSucc (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M) :
+    SclPhase × Fin (N0 + M) → Option (SclPhase × Fin (N0 + M)) :=
+  cloOneQuery sclSuccAsk (sclSuccCont hPack) O
+
+/-! ##### Predecessor relation -/
+
+def sclPredAsk : SclPhase × Fin (N0 + M) → Option (CLOQuery N0 M)
+  | (.start, _) => none
+  | (.comp, τ) => some (.ans (sclDec τ))
+  | (.fwd, τ) =>
+      match sclUnpack τ with
+      | some (c, _, s, r) =>
+          if r.val = 0 then (if c.val = 0 then none else some (.pi (Sum.inr s)))
+          else sclSweepAsk (r.val - 1)
+      | none => none
+  | (.bwd, τ) =>
+      match sclUnpack τ with
+      | some (_, _, _, r) => sclSweepAsk r.val
+      | none => none
+  | (.unc _, τ) => some (.pi (sclDec τ))
+  | (.halt _, τ) => some (.ans (sclDec τ))
+
+def sclPredCont (hPack : sclPackDim M ≤ N0 + M) :
+    SclPhase × Fin (N0 + M) → Option (CLOReply N0 M) → Option (SclPhase × Fin (N0 + M))
+  | (.start, _), _ => none
+  | (.comp, τ), rep =>
+      match sclDec τ, rep with
+      | Sum.inl _, some (Sum.inl none) => some (.start, τ)
+      | _, _ => none
+  | (.fwd, τ), rep =>
+      match sclUnpack τ with
+      | some (c, a, s, r) =>
+          if a.val = 0 then
+            if r.val = 0 then
+              if c.val = 0 then some (.start, sclEnc (Sum.inr s))
+              else
+                match rep with
+                | some (Sum.inr (Sum.inl u)) => some (.comp, sclEnc (Sum.inl u))
+                | _ => none
+            else
+              match sclHit rep with
+              | none => some (.fwd, sclPack hPack c 0 s ⟨r.val - 1, by have := r.isLt; omega⟩)
+              | some _ => none
+          else none
+      | none => none
+  | (.bwd, τ), rep =>
+      match sclUnpack τ with
+      | some (c, a, s, r) =>
+          match sclHit rep with
+          | some b => if sclB2F b = a then some (.fwd, sclPack hPack c 0 s r) else none
+          | none =>
+              if h : r.val < M then some (.bwd, sclPack hPack c a s ⟨r.val + 1, by omega⟩)
+              else none
+      | none => none
+  | (.unc a, τ), rep =>
+      match sclDec τ, rep with
+      | Sum.inl _, some (Sum.inr (Sum.inr s)) => some (.bwd, sclPack hPack 1 (sclB2F a) s 0)
+      | _, _ => none
+  | (.halt a, τ), rep =>
+      match rep with
+      | some (Sum.inl (some a')) => if a' = a then some (.start, τ) else none
+      | some (Sum.inl none) =>
+          match sclDec τ with
+          | Sum.inr s => some (.bwd, sclPack hPack 0 (sclB2F a) s 0)
+          | Sum.inl _ => some (.unc a, τ)
+      | _ => none
+
+def sclPred (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M) :
+    SclPhase × Fin (N0 + M) → Option (SclPhase × Fin (N0 + M)) :=
+  cloOneQuery sclPredAsk (sclPredCont hPack) O
+
+theorem scl_fin2_of_ne {c : Fin 2} (h : ¬ c.val = 0) : c = 1 := Fin.ext (by have := c.isLt; show c.val = 1; omega)
+theorem scl_fin2_of_eq {c : Fin 2} (h : c.val = 0) : c = 0 := Fin.ext h
+
+theorem scl_oPi_oPi (O : OracleSlice N0 M) {x y : Fin N0 ⊕ Fin M} (h : O.oPi x = y) : O.oPi y = x := by
+  rw [← h]; exact O.oPi_involutive x
+
+theorem sclSucc_pred (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    (x y : SclPhase × Fin (N0 + M)) (h : sclSucc hPack O x = some y) :
+    sclPred hPack O y = some x := by
+  rcases x with ⟨p, τ⟩
+  cases p with
+  | start =>
+      obtain ⟨z, rfl⟩ : ∃ z, τ = sclEnc z := ⟨sclDec τ, (sclEnc_dec τ).symm⟩
+      simp only [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, Option.map_some, CLOQuery.answer,
+        sclDec_enc] at h
+      cases ha : O.oAns z with
+      | some a =>
+          rw [ha] at h; cases h
+          simp [sclPred, cloOneQuery, sclPredAsk, sclPredCont, CLOQuery.answer, sclDec_enc, ha]
+      | none =>
+          rw [ha] at h
+          cases z with
+          | inr s =>
+              cases h
+              simp [sclPred, cloOneQuery, sclPredCont, sclUnpack_pack]
+          | inl u =>
+              cases h
+              simp [sclPred, cloOneQuery, sclPredAsk, sclPredCont, CLOQuery.answer, sclDec_enc, ha]
+  | comp =>
+      obtain ⟨z, rfl⟩ : ∃ z, τ = sclEnc z := ⟨sclDec τ, (sclEnc_dec τ).symm⟩
+      simp only [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, Option.map_some, CLOQuery.answer,
+        sclDec_enc] at h
+      cases z with
+      | inr s => cases h
+      | inl u =>
+          cases hp : O.oPi (Sum.inl u) with
+          | inl _ => rw [hp] at h; cases h
+          | inr s =>
+              rw [hp] at h; cases h
+              simp [sclPred, cloOneQuery, sclPredAsk, sclPredCont, CLOQuery.answer, sclUnpack_pack,
+                scl_oPi_oPi O hp]
+  | fwd =>
+      simp only [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont] at h
+      cases hu : sclUnpack τ with
+      | none => rw [hu] at h; cases h
+      | some q =>
+          obtain ⟨c, a, s, r⟩ := q
+          have hτ := sclPack_of_unpack hPack hu
+          subst hτ
+          simp only [sclUnpack_pack, sclHit_sweep] at h
+          by_cases ha : a.val = 0
+          · have ha0 := scl_fin2_of_eq ha
+            subst ha0
+            simp only [ha, ↓reduceIte] at h
+            cases hq : sclSweepQ O r.val with
+            | some b =>
+                rw [hq] at h; cases h
+                simp [sclPred, cloOneQuery, sclPredAsk, sclPredCont, sclUnpack_pack, sclHit_sweep, hq]
+            | none =>
+                rw [hq] at h
+                by_cases hr : r.val < M
+                · rw [scl_dite_pos hr] at h; cases h
+                  have hr1 : r.val + 1 - 1 = r.val := by omega
+                  simp [sclPred, cloOneQuery, sclPredAsk, sclPredCont, sclUnpack_pack, sclHit_sweep,
+                    hr1, hq]
+                · rw [scl_dite_neg hr] at h; cases h
+          · simp only [ha, ↓reduceIte] at h; cases h
+  | bwd =>
+      simp only [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont] at h
+      cases hu : sclUnpack τ with
+      | none => rw [hu] at h; cases h
+      | some q =>
+          obtain ⟨c, a, s, r⟩ := q
+          have hτ := sclPack_of_unpack hPack hu
+          subst hτ
+          simp only [sclUnpack_pack] at h
+          by_cases hr : r.val = 0
+          · have hr0 : r = 0 := Fin.ext hr
+            subst hr0
+            by_cases hc : c.val = 0
+            · have hc0 := scl_fin2_of_eq hc
+              subst hc0
+              simp only [hr, hc, ↓reduceIte] at h; cases h
+              simp [sclPred, cloOneQuery, sclPredAsk, sclPredCont, CLOQuery.answer, sclDec_enc,
+                OracleSlice.oAns, sclB2F_F2B]
+            · have hc1 := scl_fin2_of_ne hc
+              subst hc1
+              simp only [hr, hc, ↓reduceIte, Option.map_some, CLOQuery.answer] at h
+              cases hp : O.oPi (Sum.inr s) with
+              | inr _ => rw [hp] at h; cases h
+              | inl u =>
+                  rw [hp] at h; cases h
+                  simp [sclPred, cloOneQuery, sclPredAsk, sclPredCont, CLOQuery.answer, sclDec_enc,
+                    scl_oPi_oPi O hp, sclB2F_F2B]
+          · simp only [hr, ↓reduceIte, sclHit_sweep] at h
+            cases hq : sclSweepQ O (r.val - 1) with
+            | some _ => rw [hq] at h; cases h
+            | none =>
+                rw [hq] at h; cases h
+                have hlt : r.val - 1 < M := by have := r.isLt; omega
+                have hr1 : r.val - 1 + 1 = r.val := by omega
+                simp [sclPred, cloOneQuery, sclPredAsk, sclPredCont, sclUnpack_pack, sclHit_sweep, hq,
+                  hlt, hr1]
+  | unc a =>
+      obtain ⟨z, rfl⟩ : ∃ z, τ = sclEnc z := ⟨sclDec τ, (sclEnc_dec τ).symm⟩
+      simp only [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, Option.map_some, CLOQuery.answer,
+        sclDec_enc] at h
+      cases z with
+      | inr s => cases h
+      | inl u =>
+          cases ha : O.oAns (Sum.inl u) with
+          | some _ => rw [ha] at h; cases h
+          | none =>
+              rw [ha] at h; cases h
+              simp [sclPred, cloOneQuery, sclPredAsk, sclPredCont, CLOQuery.answer, sclDec_enc, ha]
+  | halt a => simp [sclSucc, cloOneQuery, sclSuccCont] at h
+
+theorem sclPred_succ (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    (x y : SclPhase × Fin (N0 + M)) (h : sclPred hPack O y = some x) :
+    sclSucc hPack O x = some y := by
+  rcases y with ⟨p, τ⟩
+  cases p with
+  | start => simp [sclPred, cloOneQuery, sclPredCont] at h
+  | comp =>
+      obtain ⟨z, rfl⟩ : ∃ z, τ = sclEnc z := ⟨sclDec τ, (sclEnc_dec τ).symm⟩
+      simp only [sclPred, cloOneQuery, sclPredAsk, sclPredCont, Option.map_some, CLOQuery.answer,
+        sclDec_enc] at h
+      cases z with
+      | inr s => cases h
+      | inl u =>
+          cases ha : O.oAns (Sum.inl u) with
+          | some _ => rw [ha] at h; cases h
+          | none =>
+              rw [ha] at h; cases h
+              simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, CLOQuery.answer, sclDec_enc, ha]
+  | fwd =>
+      simp only [sclPred, cloOneQuery, sclPredAsk, sclPredCont] at h
+      cases hu : sclUnpack τ with
+      | none => rw [hu] at h; cases h
+      | some q =>
+          obtain ⟨c, a, s, r⟩ := q
+          have hτ := sclPack_of_unpack hPack hu
+          subst hτ
+          simp only [sclUnpack_pack] at h
+          by_cases ha : a.val = 0
+          · have ha0 := scl_fin2_of_eq ha
+            subst ha0
+            by_cases hr : r.val = 0
+            · have hr0 : r = 0 := Fin.ext hr
+              subst hr0
+              by_cases hc : c.val = 0
+              · have hc0 := scl_fin2_of_eq hc
+                subst hc0
+                simp only [ha, hr, ↓reduceIte] at h; cases h
+                simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, CLOQuery.answer, sclDec_enc,
+                  OracleSlice.oAns]
+              · have hc1 := scl_fin2_of_ne hc
+                subst hc1
+                simp only [ha, hr, hc, ↓reduceIte, Option.map_some, CLOQuery.answer] at h
+                cases hp : O.oPi (Sum.inr s) with
+                | inr _ => rw [hp] at h; cases h
+                | inl u =>
+                    rw [hp] at h; cases h
+                    simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, CLOQuery.answer, sclDec_enc,
+                      scl_oPi_oPi O hp]
+            · simp only [ha, hr, ↓reduceIte, sclHit_sweep] at h
+              cases hq : sclSweepQ O (r.val - 1) with
+              | some _ => rw [hq] at h; cases h
+              | none =>
+                  rw [hq] at h; cases h
+                  have hlt : r.val - 1 < M := by have := r.isLt; omega
+                  have hr1 : r.val - 1 + 1 = r.val := by omega
+                  simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, sclUnpack_pack, sclHit_sweep,
+                    hq, hlt, hr1]
+          · simp only [ha, ↓reduceIte] at h; cases h
+  | bwd =>
+      simp only [sclPred, cloOneQuery, sclPredAsk, sclPredCont] at h
+      cases hu : sclUnpack τ with
+      | none => rw [hu] at h; cases h
+      | some q =>
+          obtain ⟨c, a, s, r⟩ := q
+          have hτ := sclPack_of_unpack hPack hu
+          subst hτ
+          simp only [sclUnpack_pack, sclHit_sweep] at h
+          cases hq : sclSweepQ O r.val with
+          | some b =>
+              rw [hq] at h
+              simp only at h
+              split at h
+              · rename_i hb
+                cases h
+                subst hb
+                simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, sclUnpack_pack, sclHit_sweep, hq]
+              · cases h
+          | none =>
+              rw [hq] at h
+              by_cases hr : r.val < M
+              · rw [scl_dite_pos hr] at h; cases h
+                have hr1 : r.val + 1 - 1 = r.val := by omega
+                simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, sclUnpack_pack, sclHit_sweep,
+                  hr1, hq]
+              · rw [scl_dite_neg hr] at h; cases h
+  | unc a =>
+      obtain ⟨z, rfl⟩ : ∃ z, τ = sclEnc z := ⟨sclDec τ, (sclEnc_dec τ).symm⟩
+      simp only [sclPred, cloOneQuery, sclPredAsk, sclPredCont, Option.map_some, CLOQuery.answer,
+        sclDec_enc] at h
+      cases z with
+      | inr s => cases h
+      | inl u =>
+          cases hp : O.oPi (Sum.inl u) with
+          | inl _ => rw [hp] at h; cases h
+          | inr s =>
+              rw [hp] at h; cases h
+              simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, CLOQuery.answer, sclUnpack_pack,
+                scl_oPi_oPi O hp, sclF2B_B2F]
+  | halt a =>
+      obtain ⟨z, rfl⟩ : ∃ z, τ = sclEnc z := ⟨sclDec τ, (sclEnc_dec τ).symm⟩
+      simp only [sclPred, cloOneQuery, sclPredAsk, sclPredCont, Option.map_some, CLOQuery.answer,
+        sclDec_enc] at h
+      cases ha : O.oAns z with
+      | some a' =>
+          rw [ha] at h
+          simp only at h
+          split at h
+          · rename_i haa
+            cases h
+            subst haa
+            simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, CLOQuery.answer, sclDec_enc, ha]
+          · cases h
+      | none =>
+          rw [ha] at h
+          cases z with
+          | inr s =>
+              cases h
+              simp [sclSucc, cloOneQuery, sclSuccCont, sclUnpack_pack, sclF2B_B2F]
+          | inl u =>
+              cases h
+              simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, CLOQuery.answer, sclDec_enc, ha]
+
+/-! ##### Half-step pairing and the reversible step on `Fin 16 × Fin (N0 + M)` -/
+
+/-- Half-step involution pairing `(x, false)` with `(succ x, true)`; unpaired states are fixed. -/
+def sclIota (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M) :
+    (SclPhase × Fin (N0 + M)) × Bool → (SclPhase × Fin (N0 + M)) × Bool
+  | (x, false) =>
+      match sclSucc hPack O x with
+      | some y => (y, true)
+      | none => (x, false)
+  | (y, true) =>
+      match sclPred hPack O y with
+      | some x => (x, false)
+      | none => (y, true)
+
+theorem sclIota_invol (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    (z : (SclPhase × Fin (N0 + M)) × Bool) : sclIota hPack O (sclIota hPack O z) = z := by
+  rcases z with ⟨x, b⟩
+  cases b
+  · cases hs : sclSucc hPack O x with
+    | some y => simp [sclIota, hs, sclSucc_pred hPack O x y hs]
+    | none => simp [sclIota, hs]
+  · cases hp : sclPred hPack O x with
+    | some w => simp [sclIota, hp, sclPred_succ hPack O w x hp]
+    | none => simp [sclIota, hp]
+
+/-- Clean control register `Fin (8 * 2)`: controller phase and half-step bit. -/
+def sclCtrlEnc (p : SclPhase) (b : Bool) : Fin (8 * 2) :=
+  encodePair (p.idx, if b then 1 else 0)
+
+def sclCtrlDec (c : Fin (8 * 2)) : SclPhase × Bool :=
+  (SclPhase.ofIdx (splitIdx c).1, decide ((splitIdx c).2.val = 1))
+
+theorem sclCtrlDec_enc (p : SclPhase) (b : Bool) : sclCtrlDec (sclCtrlEnc p b) = (p, b) := by
+  unfold sclCtrlDec sclCtrlEnc
+  rw [splitIdx_encodePair, SclPhase.ofIdx_idx]
+  cases b <;> rfl
+
+theorem sclCtrlEnc_dec (c : Fin (8 * 2)) :
+    sclCtrlEnc (sclCtrlDec c).1 (sclCtrlDec c).2 = c := by
+  unfold sclCtrlDec sclCtrlEnc
+  have hb : ∀ i : Fin 2, (if decide (i.val = 1) = true then (1 : Fin 2) else 0) = i := by decide
+  simp only [SclPhase.idx_ofIdx, hb]
+  exact encodePair_splitIdx c
+
+def sclDecZ (st : Fin (8 * 2) × Fin (N0 + M)) : (SclPhase × Fin (N0 + M)) × Bool :=
+  (((sclCtrlDec st.1).1, st.2), (sclCtrlDec st.1).2)
+
+def sclEncZ (z : (SclPhase × Fin (N0 + M)) × Bool) : Fin (8 * 2) × Fin (N0 + M) :=
+  (sclCtrlEnc z.1.1 z.2, z.1.2)
+
+theorem sclDecZ_encZ (z : (SclPhase × Fin (N0 + M)) × Bool) : sclDecZ (sclEncZ z) = z := by
+  unfold sclDecZ sclEncZ; rw [sclCtrlDec_enc]
+
+theorem sclEncZ_decZ (st : Fin (8 * 2) × Fin (N0 + M)) : sclEncZ (sclDecZ st) = st := by
+  unfold sclDecZ sclEncZ; rw [sclCtrlEnc_dec]
+
+def sclFlip (z : (SclPhase × Fin (N0 + M)) × Bool) : (SclPhase × Fin (N0 + M)) × Bool :=
+  (z.1, !z.2)
+
+/-- Query of one machine step: the successor query on half-step bit `false`, the predecessor query
+    on half-step bit `true`. -/
+def sclAsk (st : Fin (8 * 2) × Fin (N0 + M)) : Option (CLOQuery N0 M) :=
+  if (sclCtrlDec st.1).2 then sclPredAsk ((sclCtrlDec st.1).1, st.2)
+  else sclSuccAsk ((sclCtrlDec st.1).1, st.2)
+
+def sclCont (hPack : sclPackDim M ≤ N0 + M) (st : Fin (8 * 2) × Fin (N0 + M))
+    (rep : Option (CLOReply N0 M)) : Fin (8 * 2) × Fin (N0 + M) :=
+  if (sclCtrlDec st.1).2 then
+    match sclPredCont hPack ((sclCtrlDec st.1).1, st.2) rep with
+    | some x => (sclCtrlEnc x.1 true, x.2)
+    | none => (sclCtrlEnc (sclCtrlDec st.1).1 false, st.2)
+  else
+    match sclSuccCont hPack ((sclCtrlDec st.1).1, st.2) rep with
+    | some y => (sclCtrlEnc y.1 false, y.2)
+    | none => (sclCtrlEnc (sclCtrlDec st.1).1 true, st.2)
+
+def sclAskInv (st : Fin (8 * 2) × Fin (N0 + M)) : Option (CLOQuery N0 M) :=
+  if (sclCtrlDec st.1).2 then sclSuccAsk ((sclCtrlDec st.1).1, st.2)
+  else sclPredAsk ((sclCtrlDec st.1).1, st.2)
+
+def sclContInv (hPack : sclPackDim M ≤ N0 + M) (st : Fin (8 * 2) × Fin (N0 + M))
+    (rep : Option (CLOReply N0 M)) : Fin (8 * 2) × Fin (N0 + M) :=
+  if (sclCtrlDec st.1).2 then
+    match sclSuccCont hPack ((sclCtrlDec st.1).1, st.2) rep with
+    | some y => (sclCtrlEnc y.1 true, y.2)
+    | none => (sclCtrlEnc (sclCtrlDec st.1).1 false, st.2)
+  else
+    match sclPredCont hPack ((sclCtrlDec st.1).1, st.2) rep with
+    | some x => (sclCtrlEnc x.1 false, x.2)
+    | none => (sclCtrlEnc (sclCtrlDec st.1).1 true, st.2)
+
+theorem scl_step_eq (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    (st : Fin (8 * 2) × Fin (N0 + M)) :
+    cloOneQuery sclAsk (sclCont hPack) O st = sclEncZ (sclFlip (sclIota hPack O (sclDecZ st))) := by
+  rcases st with ⟨c, τ⟩
+  obtain ⟨⟨p, b⟩, rfl⟩ : ∃ z, c = sclCtrlEnc z.1 z.2 := ⟨sclCtrlDec c, (sclCtrlEnc_dec c).symm⟩
+  cases b
+  · simp only [cloOneQuery, sclAsk, sclCont, sclDecZ, sclCtrlDec_enc, Bool.false_eq_true, ↓reduceIte,
+      sclIota]
+    show _ = sclEncZ (sclFlip (match sclSucc hPack O (p, τ) with
+      | some y => (y, true) | none => ((p, τ), false)))
+    unfold sclSucc cloOneQuery
+    cases sclSuccCont hPack (p, τ) (Option.map (CLOQuery.answer O) (sclSuccAsk (p, τ))) <;> rfl
+  · simp only [cloOneQuery, sclAsk, sclCont, sclDecZ, sclCtrlDec_enc, ↓reduceIte, sclIota]
+    show _ = sclEncZ (sclFlip (match sclPred hPack O (p, τ) with
+      | some x => (x, false) | none => ((p, τ), true)))
+    unfold sclPred cloOneQuery
+    cases sclPredCont hPack (p, τ) (Option.map (CLOQuery.answer O) (sclPredAsk (p, τ))) <;> rfl
+
+theorem scl_stepInv_eq (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    (st : Fin (8 * 2) × Fin (N0 + M)) :
+    cloOneQuery sclAskInv (sclContInv hPack) O st = sclEncZ (sclIota hPack O (sclFlip (sclDecZ st))) := by
+  rcases st with ⟨c, τ⟩
+  obtain ⟨⟨p, b⟩, rfl⟩ : ∃ z, c = sclCtrlEnc z.1 z.2 := ⟨sclCtrlDec c, (sclCtrlEnc_dec c).symm⟩
+  cases b
+  · simp only [cloOneQuery, sclAskInv, sclContInv, sclDecZ, sclFlip, sclCtrlDec_enc,
+      Bool.false_eq_true, ↓reduceIte, Bool.not_false, sclIota]
+    show _ = sclEncZ (match sclPred hPack O (p, τ) with
+      | some x => (x, false) | none => ((p, τ), true))
+    unfold sclPred cloOneQuery
+    cases sclPredCont hPack (p, τ) (Option.map (CLOQuery.answer O) (sclPredAsk (p, τ))) <;> rfl
+  · simp only [cloOneQuery, sclAskInv, sclContInv, sclDecZ, sclFlip, sclCtrlDec_enc, ↓reduceIte,
+      Bool.not_true, sclIota]
+    show _ = sclEncZ (match sclSucc hPack O (p, τ) with
+      | some y => (y, true) | none => ((p, τ), false))
+    unfold sclSucc cloOneQuery
+    cases sclSuccCont hPack (p, τ) (Option.map (CLOQuery.answer O) (sclSuccAsk (p, τ))) <;> rfl
+
+theorem sclFlip_flip (z : (SclPhase × Fin (N0 + M)) × Bool) : sclFlip (sclFlip z) = z := by
+  rcases z with ⟨x, b⟩; cases b <;> rfl
+
+/-- **Constant-clean-space stepwise reversible `CL^O` machine (`clStepwiseOracleMachine`)**.
+    Clean register `Fin 16` (eight controller phases times one half-step bit), independent of `N0`
+    and `M`; catalyst `Fin (N0 + M)`; every step and inverse step makes at most one oracle call. -/
+def clStepwiseOracleMachine (hPack : sclPackDim M ≤ N0 + M) :
+    StepwiseCLOracleMachine 16 (N0 + M) N0 M where
+  s0 := sclCtrlEnc .start false
+  isHalted c := (sclCtrlDec c).1.isHalt
+  readAns c := decide ((sclCtrlDec c).1 = .halt true)
+  ask := sclAsk
+  cont := sclCont hPack
+  askInv := sclAskInv
+  contInv := sclContInv hPack
+  inv_step O st := by
+    rw [scl_step_eq, scl_stepInv_eq, sclDecZ_encZ, sclFlip_flip, sclIota_invol, sclEncZ_decZ]
+  step_inv O st := by
+    rw [scl_stepInv_eq, scl_step_eq, sclDecZ_encZ, sclIota_invol, sclFlip_flip, sclEncZ_decZ]
+
+/-! ##### Trajectories, halting times, and catalyst restoration -/
+
+/-- Lift of a controller configuration with half-step bit `false` to the machine register. -/
+def sclLift (x : SclPhase × Fin (N0 + M)) : Fin 16 × Fin (N0 + M) := (sclCtrlEnc x.1 false, x.2)
+
+theorem scl_step_lift (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    {x y : SclPhase × Fin (N0 + M)} (h : sclSucc hPack O x = some y) :
+    (clStepwiseOracleMachine hPack).step O (sclLift x) = sclLift y := by
+  show cloOneQuery sclAsk (sclCont hPack) O (sclLift x) = sclLift y
+  rw [scl_step_eq]
+  have hd : sclDecZ (sclLift x) = (x, false) := by
+    unfold sclDecZ sclLift; rw [sclCtrlDec_enc]
+  rw [hd]
+  simp only [sclIota, h]
+  rfl
+
+theorem scl_succ_not_halt (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    {x y : SclPhase × Fin (N0 + M)} (h : sclSucc hPack O x = some y) : x.1.isHalt = false := by
+  rcases x with ⟨p, τ⟩
+  cases p with
+  | halt a => simp [sclSucc, cloOneQuery, sclSuccCont] at h
+  | _ => rfl
+
+/-- `k`-step controller reachability without passing through a halted clean state. -/
+def SclReach (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M) (k : Nat)
+    (x y : SclPhase × Fin (N0 + M)) : Prop :=
+  (clStepwiseOracleMachine hPack).run O k (sclLift x) = sclLift y ∧
+  ∀ t, t < k → (clStepwiseOracleMachine hPack).isHalted
+    ((clStepwiseOracleMachine hPack).run O t (sclLift x)).1 = false
+
+theorem sclReach_zero (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    (x : SclPhase × Fin (N0 + M)) : SclReach hPack O 0 x x :=
+  ⟨rfl, fun _ ht => absurd ht (Nat.not_lt_zero _)⟩
+
+theorem sclReach_one (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    {x y : SclPhase × Fin (N0 + M)} (h : sclSucc hPack O x = some y) : SclReach hPack O 1 x y := by
+  refine ⟨scl_step_lift hPack O h, fun t ht => ?_⟩
+  have ht0 : t = 0 := by omega
+  subst ht0
+  show (sclCtrlDec (sclCtrlEnc x.1 false)).1.isHalt = false
+  rw [sclCtrlDec_enc]
+  exact scl_succ_not_halt hPack O h
+
+theorem sclReach_trans (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    {k l : Nat} {x y z : SclPhase × Fin (N0 + M)}
+    (h1 : SclReach hPack O k x y) (h2 : SclReach hPack O l y z) : SclReach hPack O (k + l) x z := by
+  refine ⟨?_, fun t ht => ?_⟩
+  · rw [StepwiseCLOracleMachine.run_add, h1.1, h2.1]
+  · by_cases htk : t < k
+    · exact h1.2 t htk
+    · obtain ⟨t', rfl⟩ : ∃ t', t = k + t' := ⟨t - k, by omega⟩
+      rw [StepwiseCLOracleMachine.run_add, h1.1]
+      exact h2.2 t' (by omega)
+
+theorem sclReach_cast (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    {k k' : Nat} {x y : SclPhase × Fin (N0 + M)} (hk : k = k') (h : SclReach hPack O k x y) :
+    SclReach hPack O k' x y := hk ▸ h
+
+/-! ##### First unmatched sweep point -/
+
+/-- First index `< n` at which `f` is `true` (`n` if there is none). -/
+def sclFirstTrue (f : Nat → Bool) : Nat → Nat
+  | 0 => 0
+  | n + 1 => if sclFirstTrue f n < n then sclFirstTrue f n else if f n then n else n + 1
+
+theorem sclFirstTrue_spec (f : Nat → Bool) : ∀ n : Nat,
+    sclFirstTrue f n ≤ n ∧ (∀ r, r < sclFirstTrue f n → f r = false) ∧
+      (sclFirstTrue f n < n → f (sclFirstTrue f n) = true)
+  | 0 => ⟨Nat.le_refl 0, fun _ h => absurd h (Nat.not_lt_zero _), fun h => absurd h (Nat.lt_irrefl 0)⟩
+  | n + 1 => by
+      obtain ⟨h1, h2, h3⟩ := sclFirstTrue_spec f n
+      have hdef : sclFirstTrue f (n + 1) =
+          if sclFirstTrue f n < n then sclFirstTrue f n else if f n then n else n + 1 := rfl
+      rw [hdef]
+      by_cases hlt : sclFirstTrue f n < n
+      · rw [scl_ite_pos hlt]
+        exact ⟨by omega, h2, fun _ => h3 hlt⟩
+      · rw [scl_ite_neg hlt]
+        cases hf : f n
+        · have hv : (if false = true then n else n + 1) = n + 1 := rfl
+          rw [hv]
+          refine ⟨Nat.le_refl _, fun r hr => ?_, fun h => absurd h (Nat.lt_irrefl _)⟩
+          by_cases hrn : r < n
+          · exact h2 r (by omega)
+          · have : r = n := by omega
+            subst this; exact hf
+        · have hv : (if true = true then n else n + 1) = n := rfl
+          rw [hv]
+          exact ⟨by omega, fun r hr => h2 r (by omega), fun _ => hf⟩
+
+theorem sclFirstTrue_lt (f : Nat → Bool) (n r : Nat) (hr : r < n) (hfr : f r = true) :
+    sclFirstTrue f n < n := by
+  obtain ⟨h1, h2, _⟩ := sclFirstTrue_spec f n
+  by_cases hlt : sclFirstTrue f n < n
+  · exact hlt
+  · have := h2 r (by omega)
+    rw [hfr] at this; exact Bool.noConfusion this
+
+theorem scl_oAns_some_eq (O : OracleSlice N0 M) (x : Fin N0 ⊕ Fin M) (b : Bool)
+    (h : O.oAns x = some b) : b = O.a_bit := by
+  cases x with
+  | inr _ => simp [OracleSlice.oAns] at h
+  | inl u =>
+      simp only [OracleSlice.oAns] at h
+      cases hm : O.matchMap u with
+      | none => rw [hm] at h; exact (Option.some.inj h).symm
+      | some _ => rw [hm] at h; simp at h
+
+theorem scl_oPi_of_oAns_none (O : OracleSlice N0 M) (u : Fin N0)
+    (h : O.oAns (Sum.inl u) = none) : ∃ s, O.oPi (Sum.inl u) = Sum.inr s := by
+  simp only [OracleSlice.oAns] at h
+  cases hm : O.matchMap u with
+  | none => rw [hm] at h; cases h
+  | some s => exact ⟨s, by simp [OracleSlice.oPi, hm]⟩
+
+/-- First unmatched sweep point `r* = min {r ≤ M : O_ans (inl r) ≠ ⊥}`. -/
+def sclFirst (O : OracleSlice N0 M) : Nat :=
+  sclFirstTrue (fun r => (sclSweepQ O r).isSome) (M + 1)
+
+theorem sclFirst_le (hMN : M < N0) (O : OracleSlice N0 M) : sclFirst O ≤ M := by
+  obtain ⟨r, hr⟩ := O.exists_unmatched_in_prefix hMN
+  have h := sclFirstTrue_lt (fun r => (sclSweepQ O r).isSome) (M + 1) r.val r.isLt (by
+    show (sclSweepQ O r.val).isSome = true
+    unfold sclSweepQ
+    rw [scl_dite_pos (show r.val < N0 by omega), hr]; rfl)
+  unfold sclFirst; omega
+
+theorem sclFirst_hit (hMN : M < N0) (O : OracleSlice N0 M) :
+    sclSweepQ O (sclFirst O) = some O.a_bit := by
+  have hle := sclFirst_le hMN O
+  have hs := (sclFirstTrue_spec (fun r => (sclSweepQ O r).isSome) (M + 1)).2.2
+    (by unfold sclFirst at hle; omega)
+  change (sclSweepQ O (sclFirst O)).isSome = true at hs
+  cases hq : sclSweepQ O (sclFirst O) with
+  | none => rw [hq] at hs; exact Bool.noConfusion hs
+  | some b =>
+      have hb : b = O.a_bit := by
+        unfold sclSweepQ at hq
+        by_cases hlt : sclFirst O < N0
+        · rw [scl_dite_pos hlt] at hq; exact scl_oAns_some_eq O _ b hq
+        · rw [scl_dite_neg hlt] at hq; cases hq
+      rw [hb]
+
+theorem sclFirst_miss (O : OracleSlice N0 M) (r : Nat) (hr : r < sclFirst O) :
+    sclSweepQ O r = none := by
+  have h := (sclFirstTrue_spec (fun r => (sclSweepQ O r).isSome) (M + 1)).2.1 r hr
+  change (sclSweepQ O r).isSome = false at h
+  cases hq : sclSweepQ O r with
+  | none => rfl
+  | some _ => rw [hq] at h; exact Bool.noConfusion h
+
+/-! ##### The three sweep segments -/
+
+theorem scl_fwd_sweep (hMN : M < N0) (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    (c : Fin 2) (s : Fin M) : ∀ j (hj : j ≤ sclFirst O),
+      SclReach hPack O j (.fwd, sclPack hPack c 0 s ⟨0, Nat.zero_lt_succ M⟩)
+        (.fwd, sclPack hPack c 0 s ⟨j, by have := sclFirst_le hMN O; omega⟩)
+  | 0, _ => sclReach_zero hPack O _
+  | j + 1, hj => by
+      have hle := sclFirst_le hMN O
+      refine sclReach_trans hPack O (scl_fwd_sweep hMN hPack O c s j (by omega)) (sclReach_one hPack O ?_)
+      have hmiss := sclFirst_miss O j (by omega)
+      have hjM : j < M := by omega
+      simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, sclUnpack_pack, sclHit_sweep, hmiss, hjM]
+
+theorem scl_turn (hMN : M < N0) (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    (c : Fin 2) (s : Fin M) :
+    sclSucc hPack O (.fwd, sclPack hPack c 0 s ⟨sclFirst O, by have := sclFirst_le hMN O; omega⟩) =
+      some (.bwd, sclPack hPack c (sclB2F O.a_bit) s
+        ⟨sclFirst O, by have := sclFirst_le hMN O; omega⟩) := by
+  have hhit := sclFirst_hit hMN O
+  simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, sclUnpack_pack, sclHit_sweep, hhit]
+
+theorem scl_bwd_sweep (hMN : M < N0) (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    (c a : Fin 2) (s : Fin M) : ∀ j (hj : j ≤ sclFirst O),
+      SclReach hPack O j (.bwd, sclPack hPack c a s ⟨j, by have := sclFirst_le hMN O; omega⟩)
+        (.bwd, sclPack hPack c a s ⟨0, Nat.zero_lt_succ M⟩)
+  | 0, _ => sclReach_zero hPack O _
+  | j + 1, hj => by
+      have hle := sclFirst_le hMN O
+      have hstep : sclSucc hPack O (.bwd, sclPack hPack c a s ⟨j + 1, by omega⟩) =
+          some (.bwd, sclPack hPack c a s ⟨j, by omega⟩) := by
+        have hmiss := sclFirst_miss O j (by omega)
+        simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, sclUnpack_pack, sclHit_sweep, hmiss]
+      exact sclReach_cast hPack O (Nat.add_comm 1 j)
+        (sclReach_trans hPack O (sclReach_one hPack O hstep) (scl_bwd_sweep hMN hPack O c a s j (by omega)))
+
+/-- Halting time on catalyst `τ`: `1` if `O_ans(τ) ≠ ⊥`; `2 r* + 3` if `τ ∈ S`; `2 r* + 5` if `τ`
+    is a matched point of `U` (one extra step each to compress and to uncompress through `Π`). -/
+def sclHaltTime (O : OracleSlice N0 M) (τ : Fin (N0 + M)) : Nat :=
+  match O.oAns (sclDec τ) with
+  | some _ => 1
+  | none =>
+      match sclDec τ with
+      | Sum.inl _ => 2 * sclFirst O + 5
+      | Sum.inr _ => 2 * sclFirst O + 3
+
+theorem scl_reach_halt (hMN : M < N0) (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
+    (τ : Fin (N0 + M)) : SclReach hPack O (sclHaltTime O τ) (.start, τ) (.halt O.a_bit, τ) := by
+  have hle := sclFirst_le hMN O
+  obtain ⟨z, rfl⟩ : ∃ z, τ = sclEnc z := ⟨sclDec τ, (sclEnc_dec τ).symm⟩
+  unfold sclHaltTime
+  rw [sclDec_enc]
+  cases ha : O.oAns z with
+  | some a =>
+      have hab := scl_oAns_some_eq O z a ha
+      subst hab
+      apply sclReach_one
+      simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, CLOQuery.answer, sclDec_enc, ha]
+  | none =>
+      simp only
+      have hz0 : (0 : Fin (M + 1)) = ⟨0, Nat.zero_lt_succ M⟩ := Fin.ext (Nat.zero_mod _)
+      cases z with
+      | inr s =>
+          show SclReach hPack O (2 * sclFirst O + 3) _ _
+          have h1 : sclSucc hPack O (.start, sclEnc (Sum.inr s)) =
+              some (.fwd, sclPack hPack 0 0 s ⟨0, Nat.zero_lt_succ M⟩) := by
+            rw [← hz0]
+            simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, CLOQuery.answer, sclDec_enc,
+              OracleSlice.oAns]
+          have h5 : sclSucc hPack O (.bwd, sclPack hPack 0 (sclB2F O.a_bit) s ⟨0, Nat.zero_lt_succ M⟩) =
+              some (.halt O.a_bit, sclEnc (Sum.inr s)) := by
+            simp [sclSucc, cloOneQuery, sclSuccCont, sclUnpack_pack, sclF2B_B2F]
+          have hr := sclReach_trans hPack O (sclReach_trans hPack O (sclReach_trans hPack O
+            (sclReach_trans hPack O (sclReach_one hPack O h1) (scl_fwd_sweep hMN hPack O 0 s (sclFirst O) (Nat.le_refl _)))
+            (sclReach_one hPack O (scl_turn hMN hPack O 0 s)))
+            (scl_bwd_sweep hMN hPack O 0 (sclB2F O.a_bit) s (sclFirst O) (Nat.le_refl _)))
+            (sclReach_one hPack O h5)
+          exact sclReach_cast hPack O (by omega) hr
+      | inl u =>
+          show SclReach hPack O (2 * sclFirst O + 5) _ _
+          obtain ⟨s, hp⟩ := scl_oPi_of_oAns_none O u ha
+          have h1 : sclSucc hPack O (.start, sclEnc (Sum.inl u)) = some (.comp, sclEnc (Sum.inl u)) := by
+            simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, CLOQuery.answer, sclDec_enc, ha]
+          have h2 : sclSucc hPack O (.comp, sclEnc (Sum.inl u)) =
+              some (.fwd, sclPack hPack 1 0 s ⟨0, Nat.zero_lt_succ M⟩) := by
+            rw [← hz0]
+            simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, CLOQuery.answer, sclDec_enc, hp]
+          have h5 : sclSucc hPack O (.bwd, sclPack hPack 1 (sclB2F O.a_bit) s ⟨0, Nat.zero_lt_succ M⟩) =
+              some (.unc O.a_bit, sclEnc (Sum.inl u)) := by
+            simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, sclUnpack_pack, CLOQuery.answer,
+              scl_oPi_oPi O hp, sclF2B_B2F]
+          have h6 : sclSucc hPack O (.unc O.a_bit, sclEnc (Sum.inl u)) =
+              some (.halt O.a_bit, sclEnc (Sum.inl u)) := by
+            simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, CLOQuery.answer, sclDec_enc, ha]
+          have hr := sclReach_trans hPack O (sclReach_trans hPack O (sclReach_trans hPack O
+            (sclReach_trans hPack O (sclReach_trans hPack O
+            (sclReach_trans hPack O (sclReach_one hPack O h1) (sclReach_one hPack O h2))
+            (scl_fwd_sweep hMN hPack O 1 s (sclFirst O) (Nat.le_refl _)))
+            (sclReach_one hPack O (scl_turn hMN hPack O 1 s)))
+            (scl_bwd_sweep hMN hPack O 1 (sclB2F O.a_bit) s (sclFirst O) (Nat.le_refl _)))
+            (sclReach_one hPack O h5)) (sclReach_one hPack O h6)
+          exact sclReach_cast hPack O (by omega) hr
+
+theorem sclHaltTime_le (hMN : M < N0) (O : OracleSlice N0 M) (τ : Fin (N0 + M)) :
+    sclHaltTime O τ ≤ 2 * M + 5 := by
+  have := sclFirst_le hMN O
+  unfold sclHaltTime
+  cases O.oAns (sclDec τ) with
+  | some _ => simp only; omega
+  | none => cases sclDec τ <;> simp only <;> omega
+
+/-- Halted clean state carrying the answer `b`. -/
+def sclHaltCtrl (b : Bool) : Fin 16 := sclCtrlEnc (.halt b) false
+
+/-- **Exact correctness and catalyst restoration of `clStepwiseOracleMachine`**: from `(s0, τ)` the
+    machine reaches `(sclHaltCtrl O.a_bit, τ)` at time `sclHaltTime O τ ≤ 2M + 5`, is halted there for
+    the first time, and reads out `O.a_bit`. -/
+theorem clStepwiseOracleMachine_correct (hMN : M < N0) (hPack : sclPackDim M ≤ N0 + M)
+    (O : OracleSlice N0 M) (τ : Fin (N0 + M)) :
+    (clStepwiseOracleMachine hPack).run O (sclHaltTime O τ) ((clStepwiseOracleMachine hPack).s0, τ) =
+        (sclHaltCtrl O.a_bit, τ) ∧
+      (clStepwiseOracleMachine hPack).HaltsRestoring O τ (sclHaltTime O τ) O.a_bit ∧
+      sclHaltTime O τ ≤ 2 * M + 5 := by
+  have hR := scl_reach_halt hMN hPack O τ
+  have hrun : (clStepwiseOracleMachine hPack).run O (sclHaltTime O τ)
+      ((clStepwiseOracleMachine hPack).s0, τ) = (sclHaltCtrl O.a_bit, τ) := hR.1
+  refine ⟨hrun, ⟨?_, ?_, ?_, hR.2⟩, sclHaltTime_le hMN O τ⟩
+  · rw [hrun]
+  · rw [hrun]
+    show (sclCtrlDec (sclCtrlEnc (.halt O.a_bit) false)).1.isHalt = true
+    rw [sclCtrlDec_enc]; rfl
+  · rw [hrun]
+    show decide ((sclCtrlDec (sclCtrlEnc (.halt O.a_bit) false)).1 = .halt true) = O.a_bit
+    rw [sclCtrlDec_enc]
+    cases O.a_bit <;> decide
+
+/-! ##### Average halting time -/
+
+/-- Injective compression of the `⊥`-configurations into `Fin (2 * M)`:
+    `inr s ↦ (0, s)` and matched `inl u ↦ (1, φ(u))`. -/
+def sclCompress (O : OracleSlice N0 M) (τ : Fin (N0 + M)) : Option (Fin (2 * M)) :=
+  match sclDec τ with
+  | Sum.inr s => some (encodePair ((0 : Fin 2), s))
+  | Sum.inl u =>
+      match O.matchMap u with
+      | some s => some (encodePair ((1 : Fin 2), s))
+      | none => none
+
+theorem sclCompress_inr (O : OracleSlice N0 M) (s : Fin M) :
+    sclCompress O (sclEnc (Sum.inr s)) = some (encodePair ((0 : Fin 2), s)) := by
+  simp [sclCompress, sclDec_enc]
+
+theorem sclCompress_inl (O : OracleSlice N0 M) (u : Fin N0) :
+    sclCompress O (sclEnc (Sum.inl u)) = (O.matchMap u).map (fun s => encodePair ((1 : Fin 2), s)) := by
+  simp only [sclCompress, sclDec_enc]
+  cases O.matchMap u <;> rfl
+
+theorem sclCompress_inj (O : OracleSlice N0 M) {τ1 τ2 : Fin (N0 + M)} {k : Fin (2 * M)}
+    (h1 : sclCompress O τ1 = some k) (h2 : sclCompress O τ2 = some k) : τ1 = τ2 := by
+  obtain ⟨z1, rfl⟩ : ∃ z, τ1 = sclEnc z := ⟨sclDec τ1, (sclEnc_dec τ1).symm⟩
+  obtain ⟨z2, rfl⟩ : ∃ z, τ2 = sclEnc z := ⟨sclDec τ2, (sclEnc_dec τ2).symm⟩
+  have key : ∀ z : Fin N0 ⊕ Fin M, sclCompress O (sclEnc z) = some k →
+      (∃ s, z = Sum.inr s ∧ k = encodePair ((0 : Fin 2), s)) ∨
+      (∃ u s, z = Sum.inl u ∧ O.matchMap u = some s ∧ k = encodePair ((1 : Fin 2), s)) := by
+    intro z hz
+    cases z with
+    | inr s =>
+        rw [sclCompress_inr] at hz
+        exact Or.inl ⟨s, rfl, (Option.some.inj hz).symm⟩
+    | inl u =>
+        rw [sclCompress_inl] at hz
+        cases hm : O.matchMap u with
+        | none => rw [hm] at hz; cases hz
+        | some s =>
+            rw [hm] at hz
+            exact Or.inr ⟨u, s, rfl, hm, (Option.some.inj hz).symm⟩
+  rcases key z1 h1 with ⟨s1, rfl, hk1⟩ | ⟨u1, s1, rfl, hm1, hk1⟩ <;>
+    rcases key z2 h2 with ⟨s2, rfl, hk2⟩ | ⟨u2, s2, rfl, hm2, hk2⟩
+  · have hs : s1 = s2 := congrArg Prod.snd (encodePair_inj (hk1.symm.trans hk2))
+    rw [hs]
+  · have h01 : (0 : Fin 2) = 1 := congrArg Prod.fst (encodePair_inj (hk1.symm.trans hk2))
+    exact absurd h01 (by decide)
+  · have h10 : (1 : Fin 2) = 0 := congrArg Prod.fst (encodePair_inj (hk1.symm.trans hk2))
+    exact absurd h10 (by decide)
+  · have hs : s1 = s2 := congrArg Prod.snd (encodePair_inj (hk1.symm.trans hk2))
+    subst hs
+    have hu := (O.match_inv u1 s1 hm1).symm.trans (O.match_inv u2 s1 hm2)
+    rw [Option.some.inj hu]
+
+theorem sclHaltTime_le_compress (hMN : M < N0) (O : OracleSlice N0 M) (τ : Fin (N0 + M)) :
+    sclHaltTime O τ ≤ 1 + (2 * M + 4) * (if (sclCompress O τ).isSome then 1 else 0) := by
+  have hle := sclFirst_le hMN O
+  obtain ⟨z, rfl⟩ : ∃ z, τ = sclEnc z := ⟨sclDec τ, (sclEnc_dec τ).symm⟩
+  unfold sclHaltTime sclCompress
+  rw [sclDec_enc]
+  cases z with
+  | inr s => simp [OracleSlice.oAns]; omega
+  | inl u =>
+      cases hm : O.matchMap u with
+      | none => simp [OracleSlice.oAns, hm]
+      | some s => simp [OracleSlice.oAns, hm]; omega
+
+/-- **Average halting time**: `∑_τ T(τ) ≤ (N0 + M) + (2M + 4) · 2M`. -/
+theorem sclHaltTime_sum_le (hMN : M < N0) (O : OracleSlice N0 M) :
+    htFinSumNat (fun τ => sclHaltTime O τ) ≤ (N0 + M) + (2 * M + 4) * (2 * M) := by
+  let len : Fin (N0 + M) → Nat := fun τ => if (sclCompress O τ).isSome then 1 else 0
+  have hsome : ∀ τ (t : Fin (len τ)), (sclCompress O τ).isSome = true := by
+    intro τ t
+    have ht := t.isLt
+    by_cases h : (sclCompress O τ).isSome = true
+    · exact h
+    · have h0 : len τ = 0 := by show (if _ then 1 else 0) = 0; rw [scl_ite_neg h]
+      omega
+  let emit : (τ : Fin (N0 + M)) → Fin (len τ) → Fin (2 * M) :=
+    fun τ t => (sclCompress O τ).get (hsome τ t)
+  have hlen1 : ∀ τ, len τ ≤ 1 := by
+    intro τ; show (if _ then 1 else 0) ≤ 1
+    by_cases h : (sclCompress O τ).isSome = true
+    · rw [scl_ite_pos h]; exact Nat.le_refl 1
+    · rw [scl_ite_neg h]; omega
+  have hcnt : htFinSumNat len ≤ 2 * M := by
+    apply htDisjoint_segments_sum_le len emit
+    intro τ1 τ2 t1 t2 heq
+    have hc1 : sclCompress O τ1 = some (emit τ1 t1) := (Option.some_get (hsome τ1 t1)).symm
+    have hc2 : sclCompress O τ2 = some (emit τ2 t2) := (Option.some_get (hsome τ2 t2)).symm
+    rw [heq] at hc1
+    have hτ := sclCompress_inj O hc1 hc2
+    refine ⟨hτ, ?_⟩
+    have := t1.isLt; have := t2.isLt; have := hlen1 τ1; have := hlen1 τ2
+    omega
+  calc htFinSumNat (fun τ => sclHaltTime O τ)
+      ≤ htFinSumNat (fun τ => 1 + (2 * M + 4) * len τ) :=
+        htFinSumNat_le (fun τ => sclHaltTime_le_compress hMN O τ)
+    _ = (N0 + M) * 1 + (2 * M + 4) * htFinSumNat len := by
+        rw [htFinSumNat_add, htFinSumNat_const, htFinSumNat_mul_left]
+    _ ≤ (N0 + M) + (2 * M + 4) * (2 * M) := by
+        rw [Nat.mul_one]; exact Nat.add_le_add_left (Nat.mul_le_mul_left _ hcnt) _
+
+/-- Under the packing hypothesis the average halting time is at most `3`. -/
+theorem sclHaltTime_sum_le_three (hMN : M < N0) (hPack : sclPackDim M ≤ N0 + M)
+    (O : OracleSlice N0 M) : htFinSumNat (fun τ => sclHaltTime O τ) ≤ 3 * (N0 + M) := by
+  have h := sclHaltTime_sum_le hMN O
+  have e1 : (2 * M + 4) * (2 * M) = 4 * (M * M) + 8 * M := by
+    rw [Nat.add_mul, Nat.mul_mul_mul_comm, Nat.mul_comm 4 (2 * M), Nat.mul_assoc]; omega
+  have e2 : sclPackDim M = 4 * (M * M) + 4 * M := by
+    show 2 * 2 * M * (M + 1) = _
+    rw [Nat.mul_add, Nat.mul_one, Nat.mul_assoc]
+  omega
+
+/-! ##### Arithmetic on the `4n`-bit slice -/
+
+theorem scl_slice_arith (n : Nat) (hn : 5 ≤ n) :
+    sclPackDim (2 ^ n) ≤ (2 ^ (4 * n) - 2 ^ n) + 2 ^ n ∧ 2 * (16 * 1) ≤ 2 ^ n := by
+  have h32 : 32 ≤ 2 ^ n := Nat.le_trans (by decide : 32 ≤ 2 ^ 5) (Nat.pow_le_pow_right (by decide) hn)
+  refine ⟨?_, by omega⟩
+  have hle : 2 ^ n ≤ 2 ^ (4 * n) := Nat.pow_le_pow_right (by decide) (by omega)
+  rw [Nat.sub_add_cancel hle]
+  have h4 : 2 ^ (4 * n) = (2 ^ n * 2 ^ n) * (2 ^ n * 2 ^ n) := by
+    rw [← Nat.pow_add, ← Nat.pow_add]; congr 1; omega
+  rw [h4]
+  generalize 2 ^ n = X at h32 ⊢
+  have hP : 32 * X ≤ X * X := Nat.mul_le_mul_right X h32
+  have h8 : 8 * (X * X) ≤ (X * X) * (X * X) := Nat.mul_le_mul_right (X * X) (by omega)
+  show 2 * 2 * X * (X + 1) ≤ _
+  rw [Nat.mul_add, Nat.mul_one, Nat.mul_assoc]
+  omega
+
+/-! ##### Same-clean-dimension separation -/
+
+/-- **Same-clean-dimension `CL^O` versus `QCL^O` separation
+    (`stepwise_cl_vs_qcl_same_clean_dim_separation`)**. For every `n ≥ 5`, on the slice
+    `OracleSlice (2^(4n) - 2^n) (2^n)` with `M = 2^n`:
+    1. `clStepwiseOracleMachine` has clean register `Fin 16` and catalyst `Fin (N0 + M)`, and its
+       step is a bijection with explicit inverse step, each making at most one oracle call;
+    2. on every oracle and every catalyst `τ` it first halts at time `T(τ) ≤ 2M + 5` in
+       `(sclHaltCtrl O.a_bit, τ)`, reading out `O.a_bit` with `τ` restored exactly, and `T(τ) = 1`
+       whenever `O_ans(τ) ≠ ⊥`;
+    3. `∑_τ T(τ) ≤ 3 (N0 + M)`;
+    4. no exact `OracleQCLMachine` with the same clean dimension `16`, one oracle query per step,
+       arbitrary catalyst dimension `D_c > 0` and arbitrary halting times decides `O.a_bit` with
+       pure-state catalyst restoration over any `[LinearOrderedCommRing R]`. -/
+theorem stepwise_cl_vs_qcl_same_clean_dim_separation (n : Nat) (hn : 5 ≤ n) :
+    let N0 := 2 ^ (4 * n) - 2 ^ n
+    let M := 2 ^ n
+    let hPack : sclPackDim M ≤ N0 + M := (scl_slice_arith n hn).1
+    let Mc := clStepwiseOracleMachine hPack
+    (∀ (O : OracleSlice N0 M) (st : Fin 16 × Fin (N0 + M)),
+      Mc.stepInv O (Mc.step O st) = st ∧ Mc.step O (Mc.stepInv O st) = st) ∧
+    (∀ (O : OracleSlice N0 M) (τ : Fin (N0 + M)),
+      Mc.run O (sclHaltTime O τ) (Mc.s0, τ) = (sclHaltCtrl O.a_bit, τ) ∧
+      Mc.HaltsRestoring O τ (sclHaltTime O τ) O.a_bit ∧
+      sclHaltTime O τ ≤ 2 * M + 5 ∧
+      (∀ b, O.oAns (sclDec τ) = some b → sclHaltTime O τ = 1)) ∧
+    (∀ O : OracleSlice N0 M, htFinSumNat (fun τ => sclHaltTime O τ) ≤ 3 * (N0 + M)) ∧
+    (∀ {R : Type} [LinearOrderedCommRing R] {D_c D_work : Nat}
+      (hDc : 0 < D_c) (Q : OracleQCLMachine N0 M 16 D_c D_work 1 R),
+      cNormSq Q.s0 ≠ 0 →
+      ¬ (∀ O : OracleSlice N0 M,
+        ∃ T_bound : Nat,
+          (Q.instantiate O).RestoresCatalystPure T_bound ∧
+          (O.a_bit = true → (Q.instantiate O).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = cNormSq Q.s0) ∧
+          (O.a_bit = false → (Q.instantiate O).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = 0))) := by
+  intro N0 M hPack Mc
+  have hMN : M < N0 := oracleSlice_size_lt n (by omega)
+  refine ⟨fun O st => ⟨Mc.stepInv_step O st, Mc.step_stepInv O st⟩, fun O τ => ?_,
+    fun O => sclHaltTime_sum_le_three hMN hPack O, ?_⟩
+  · obtain ⟨h1, h2, h3⟩ := clStepwiseOracleMachine_correct hMN hPack O τ
+    refine ⟨h1, h2, h3, fun b hb => ?_⟩
+    unfold sclHaltTime; rw [hb]
+  · intro R _ D_c D_work hDc Q hC hDecide
+    exact (cl_separates_from_qcl_on_oracleSlice n (by omega)).2 hDc Q hC (scl_slice_arith n hn).2 hDecide
+
+end StepwiseCLOracle
 
 end PvPCore

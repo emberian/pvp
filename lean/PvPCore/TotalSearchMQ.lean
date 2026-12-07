@@ -18,12 +18,16 @@
      - Simultaneous `n`-equation collapse (`simultaneous_quadratic_system_linearizes`): on any
        common pairwise-isotropic sequence `v_1, ..., v_s`, `n` arbitrary quadratic `F_2` equations
        collapse identically to an `n × s` affine linear system `A c = b`.
-  3. Computable `F_2` Gaussian-elimination kernel builder (`exists_nonzero_kernel_f2`) and
+  3. Computable `F_2` Gaussian-elimination kernel builder (`exists_nonzero_kernel_f2`),
      end-to-end constructive Common-Isotropic-Subspace Existence Theorem
-     (`exists_common_isotropic_subspace_f2` / `exists_n_dim_isotropic_subspace_of_sq_le`):
-     whenever `(s - 1) * (n + 1) < N` (in particular `N ≥ n^2` for `s = n ≥ 1`), an explicitly
-     constructed `s`-dimensional linearly independent subspace (`linComb · v` injective)
-     simultaneously linearizes all `n` quadratic equations.
+     (`exists_common_isotropic_subspace_f2` / `exists_n_dim_isotropic_subspace_of_sq_le`), and
+     explicit `F_{2^m}` polynomial root-factorization over `F2FieldMul m` (instantiated on `GF(2)`
+     and `GF(16)`, `reed_solomon_root_factored_pinned_isotropic_subspace`):
+     for `[n, k]` Reed–Solomon codes with `k < n ≤ 2 * k` and `4 * (n - k) ≤ m`, multiplying a
+     degree-`< (n - k)` quotient `Q_y(X)` by `∏_{t < 2*k - n} (X ⊕ α_pin t)` yields an injective
+     family of degree-`< k` polynomials (`(2 * k - n) + (n - k) = k`) vanishing at all `2 * k - n`
+     pinned evaluation points and admitting an explicit `2 * (n - k)`-dimensional common isotropic
+     subspace on all remaining `2 * (n - k)` quadratic hash coordinates.
   4. Degree-`≥ 3` Obstruction (`cubicAnd3_pairwise_isotropic_yet_non_affine`):
      for the degree-3 Boolean monomial `x_0 ∧ x_1 ∧ x_2`, the standard basis `e_0, e_1, e_2` is
      100% pairwise `B`-isotropic (`B (e_j) (e_k) = false` for all `j < k`), yet the affine formula
@@ -1211,13 +1215,16 @@ theorem exists_n_dim_isotropic_subspace_of_sq_le {n N : Nat}
     omega
   exact exists_common_isotropic_subspace_f2 hn hlt Qs hQs
 
-/-- **Reed–Solomon Root-Pinned Common-Isotropic-Subspace Theorem (`m ≥ 4(n - k)`)**:
-    In white-box Yamakawa–Zhandry over `F_{2^m}` with Reed–Solomon parameters `[n, k]` of rate
-    `k / n ≥ 1/2` (`n ≤ 2 * k`, `k < n`), pinning `r = 2 * k - n` evaluation coordinates leaves
-    `n' = 2 * (n - k)` quadratic hash constraints on an affine polynomial subspace of dimension
-    `N' = (n - k) * m` bits. Whenever `4 * (n - k) ≤ m`, we have `(n')^2 ≤ N'` unconditionally
-    (even when raw `k * m ≪ n^2`), guaranteeing an explicit `n'`-dimensional common isotropic
-    subspace on which all remaining `n'` quadratic hash constraints become simultaneously affine. -/
+/-- **Generic `F_2`-Linear Parameterized Pinning Core (`m ≥ 4(n - k)`)**:
+    Abstract `F_2`-linear core underlying Reed–Solomon root-pinning: given any `2 * (n - k)`
+    `F_2`-linear evaluation pullbacks
+    `evalRem : Fin (2 * (n - k)) → (Fin ((n - k) * m) → Bool) → (Fin m → Bool)` and quadratic
+    hashes `hashesRem`, the bound `4 * (n - k) ≤ m` (`k < n`) implies
+    `(2 * (n - k))^2 ≤ (n - k) * m`, guaranteeing an explicit `2 * (n - k)`-dimensional common
+    isotropic subspace. The rate hypothesis `hrate : n ≤ 2 * k` is unused by this abstract linear
+    core; see `reed_solomon_root_factored_pinned_isotropic_subspace` below for the end-to-end
+    `F_{2^m}` polynomial root-factorization theorem where `hrate : n ≤ 2 * k` is load-bearing for
+    the Reed–Solomon degree bound `(2 * k - n) + (n - k) = k`. -/
 theorem reed_solomon_pinned_isotropic_subspace {n k m : Nat}
     (hrate : n ≤ 2 * k) (hkn : k < n) (hm : 4 * (n - k) ≤ m)
     (evalRem : Fin (2 * (n - k)) → (Fin ((n - k) * m) → Bool) → (Fin m → Bool))
@@ -1249,6 +1256,613 @@ theorem reed_solomon_pinned_isotropic_subspace {n k m : Nat}
   let _ := hrate
   exact exists_n_dim_isotropic_subspace_of_sq_le hd_pos hsq
     (fun i y => hashesRem i (evalRem i y)) hQsRem
+
+/-! #### Explicit `F_{2^m}` Polynomial Algebra and End-to-End Reed–Solomon Root Factorization -/
+
+/-- Commutative characteristic-2 algebra / extension-field multiplication structure on
+    `Fin m → Bool` (`zero := zeroVec`, addition `:= vecXor`). -/
+structure F2FieldMul (m : Nat) where
+  mul : (Fin m → Bool) → (Fin m → Bool) → (Fin m → Bool)
+  one : Fin m → Bool
+  mul_comm : ∀ a b, mul a b = mul b a
+  mul_assoc : ∀ a b c, mul (mul a b) c = mul a (mul b c)
+  one_mul : ∀ a, mul one a = a
+  mul_one : ∀ a, mul a one = a
+  mul_zeroVec_left : ∀ a, mul zeroVec a = zeroVec
+  mul_zeroVec_right : ∀ a, mul a zeroVec = zeroVec
+  left_distrib_vecXor : ∀ a b c, mul a (vecXor b c) = vecXor (mul a b) (mul a c)
+  right_distrib_vecXor : ∀ a b c, mul (vecXor a b) c = vecXor (mul a c) (mul b c)
+
+/-- Base field `GF(2)` (`m = 1`) as a concrete `F2FieldMul 1` instance via `Bool.and`. -/
+def f2FieldMul1 : F2FieldMul 1 where
+  mul a b := fun i => a i && b i
+  one := fun _ => true
+  mul_comm a b := by funext i; exact Bool.and_comm (a i) (b i)
+  mul_assoc a b c := by funext i; exact Bool.and_assoc (a i) (b i) (c i)
+  one_mul a := by funext i; exact Bool.true_and (a i)
+  mul_one a := by funext i; exact Bool.and_true (a i)
+  mul_zeroVec_left a := by funext i; exact Bool.false_and (a i)
+  mul_zeroVec_right a := by funext i; exact Bool.and_false (a i)
+  left_distrib_vecXor a b c := by funext i; exact and_xor_distrib_l (a i) (b i) (c i)
+  right_distrib_vecXor a b c := by funext i; exact and_xor_distrib_r (a i) (b i) (c i)
+
+private def vec4OfBits (x0 x1 x2 x3 : Bool) : Fin 4 → Bool
+  | ⟨0, _⟩ => x0
+  | ⟨1, _⟩ => x1
+  | ⟨2, _⟩ => x2
+  | ⟨3, _⟩ => x3
+  | ⟨n + 4, h⟩ => False.elim (by omega)
+
+private theorem eq_vec4OfBits (a : Fin 4 → Bool) :
+    a = vec4OfBits (a ⟨0, by decide⟩) (a ⟨1, by decide⟩) (a ⟨2, by decide⟩) (a ⟨3, by decide⟩) := by
+  funext ⟨i, hi⟩
+  match i with
+  | 0 | 1 | 2 | 3 => rfl
+  | n + 4 => omega
+
+private def gf16MonomialMod : Nat → (Fin 4 → Bool)
+  | 0 => vec4OfBits true false false false
+  | 1 => vec4OfBits false true false false
+  | 2 => vec4OfBits false false true false
+  | 3 => vec4OfBits false false false true
+  | 4 => vec4OfBits true true false false
+  | 5 => vec4OfBits false true true false
+  | _ => vec4OfBits false false true true
+
+private def gf16BasisMul (i j : Fin 4) : Fin 4 → Bool :=
+  gf16MonomialMod (i.val + j.val)
+
+/-- Bilinear multiplication in `GF(16) = F_2[T] / (T^4 + T + 1)` on `Fin 4 → Bool`, matching the
+    irreducible modulus `0b10011` (`T^4 + T + 1`) in `rust/src/mq_yz.rs`. -/
+def gf16Mul (a b : Fin 4 → Bool) : Fin 4 → Bool :=
+  fun k => boolParity (fun i : Fin 4 => boolParity (fun j : Fin 4 =>
+    (a i && b j) && gf16BasisMul i j k))
+
+private theorem gf16Mul_zeroVec_left (a : Fin 4 → Bool) : gf16Mul zeroVec a = zeroVec := by
+  funext k
+  unfold gf16Mul zeroVec
+  rw [boolParity_congr (g := fun _ => false) (fun i => by simp [boolParity_false])]
+  exact boolParity_false
+
+private theorem gf16Mul_zeroVec_right (a : Fin 4 → Bool) : gf16Mul a zeroVec = zeroVec := by
+  funext k
+  unfold gf16Mul zeroVec
+  rw [boolParity_congr (g := fun _ => false) (fun i => by simp [boolParity_false])]
+  exact boolParity_false
+
+private theorem gf16Mul_left_distrib (a b c : Fin 4 → Bool) :
+    gf16Mul a (vecXor b c) = vecXor (gf16Mul a b) (gf16Mul a c) := by
+  funext k
+  unfold gf16Mul vecXor
+  rw [← boolParity_xor]
+  apply boolParity_congr
+  intro i
+  rw [← boolParity_xor]
+  apply boolParity_congr
+  intro j
+  cases a i <;> cases b j <;> cases c j <;> cases gf16BasisMul i j k <;> rfl
+
+private theorem gf16Mul_right_distrib (a b c : Fin 4 → Bool) :
+    gf16Mul (vecXor a b) c = vecXor (gf16Mul a c) (gf16Mul b c) := by
+  funext k
+  unfold gf16Mul vecXor
+  rw [← boolParity_xor]
+  apply boolParity_congr
+  intro i
+  rw [← boolParity_xor]
+  apply boolParity_congr
+  intro j
+  cases a i <;> cases b i <;> cases c j <;> cases gf16BasisMul i j k <;> rfl
+
+private theorem gf16Mul_scale_left (s : Bool) (a b : Fin 4 → Bool) :
+    gf16Mul (vecScaleBool s a) b = vecScaleBool s (gf16Mul a b) := by
+  cases s
+  · rw [vecScaleBool_false, vecScaleBool_false, gf16Mul_zeroVec_left]
+  · rw [vecScaleBool_true, vecScaleBool_true]
+
+private theorem gf16Mul_scale_right (a : Fin 4 → Bool) (s : Bool) (b : Fin 4 → Bool) :
+    gf16Mul a (vecScaleBool s b) = vecScaleBool s (gf16Mul a b) := by
+  cases s
+  · rw [vecScaleBool_false, vecScaleBool_false, gf16Mul_zeroVec_right]
+  · rw [vecScaleBool_true, vecScaleBool_true]
+
+private theorem gf16Mul_linComb_left {s : Nat} (c : Fin s → Bool)
+    (v : Fin s → (Fin 4 → Bool)) (b : Fin 4 → Bool) :
+    gf16Mul (linComb c v) b = linComb c (fun j => gf16Mul (v j) b) := by
+  induction s with
+  | zero =>
+      rw [linComb_zero, linComb_zero, gf16Mul_zeroVec_left]
+  | succ s ih =>
+      rw [linComb_succ, gf16Mul_right_distrib, ih, gf16Mul_scale_left]
+      rfl
+
+private theorem gf16Mul_linComb_right {s : Nat} (a : Fin 4 → Bool)
+    (c : Fin s → Bool) (v : Fin s → (Fin 4 → Bool)) :
+    gf16Mul a (linComb c v) = linComb c (fun j => gf16Mul a (v j)) := by
+  induction s with
+  | zero =>
+      rw [linComb_zero, linComb_zero, gf16Mul_zeroVec_right]
+  | succ s ih =>
+      rw [linComb_succ, gf16Mul_left_distrib, ih, gf16Mul_scale_right]
+      rfl
+
+private theorem gf16Mul_stdBasis (i j : Fin 4) :
+    gf16Mul (stdBasisBool i) (stdBasisBool j) = gf16BasisMul i j := by
+  funext k
+  revert i j k
+  decide
+
+private theorem gf16Mul_basis_assoc (i j l : Fin 4) :
+    gf16Mul (gf16Mul (stdBasisBool i) (stdBasisBool j)) (stdBasisBool l) =
+      gf16Mul (stdBasisBool i) (gf16Mul (stdBasisBool j) (stdBasisBool l)) := by
+  funext k
+  revert i j l k
+  decide
+
+/-- Concrete extension-field instance `GF(16)` (`m = 4`), inhabiting `4 * (n - k) ≤ m` at
+    `n - k = 1` (e.g. `[n = 3, k = 2]` or `[n = 16, k = 15]`). -/
+def gf16FieldMul : F2FieldMul 4 where
+  mul := gf16Mul
+  one := stdBasisBool ⟨0, by decide⟩
+  mul_comm a b := by
+    funext k
+    unfold gf16Mul
+    rw [boolParity_comm]
+    apply boolParity_congr
+    intro j
+    apply boolParity_congr
+    intro i
+    have hsym : gf16BasisMul i j k = gf16BasisMul j i k := by
+      unfold gf16BasisMul
+      rw [Nat.add_comm]
+    rw [Bool.and_comm (a i) (b j), hsym]
+  mul_assoc a b c := by
+    conv => lhs; rw [vec_eq_linComb_stdBasisBool a, vec_eq_linComb_stdBasisBool b,
+                     vec_eq_linComb_stdBasisBool c]
+    conv => rhs; rw [vec_eq_linComb_stdBasisBool a, vec_eq_linComb_stdBasisBool b,
+                     vec_eq_linComb_stdBasisBool c]
+    simp only [gf16Mul_linComb_left, gf16Mul_linComb_right, gf16Mul_basis_assoc]
+  one_mul a := by
+    conv => lhs; rw [vec_eq_linComb_stdBasisBool a]
+    rw [gf16Mul_linComb_right]
+    have hid : (fun j : Fin 4 => gf16Mul (stdBasisBool ⟨0, by decide⟩) (stdBasisBool j)) =
+        stdBasisBool := by
+      funext j k
+      revert j k
+      decide
+    rw [hid, ← vec_eq_linComb_stdBasisBool a]
+  mul_one a := by
+    conv => lhs; rw [vec_eq_linComb_stdBasisBool a]
+    rw [gf16Mul_linComb_left]
+    have hid : (fun j : Fin 4 => gf16Mul (stdBasisBool j) (stdBasisBool ⟨0, by decide⟩)) =
+        stdBasisBool := by
+      funext j k
+      revert j k
+      decide
+    rw [hid, ← vec_eq_linComb_stdBasisBool a]
+  mul_zeroVec_left := gf16Mul_zeroVec_left
+  mul_zeroVec_right := gf16Mul_zeroVec_right
+  left_distrib_vecXor := gf16Mul_left_distrib
+  right_distrib_vecXor := gf16Mul_right_distrib
+
+private def bitsOfFin16 (u : Fin 16) : Fin 4 → Bool :=
+  fun i => decide ((u.val / 2 ^ i.val) % 2 = 1)
+
+private def fin16OfBits (a : Fin 4 → Bool) : Fin 16 :=
+  ⟨(if a ⟨0, by decide⟩ then 1 else 0) +
+   (if a ⟨1, by decide⟩ then 2 else 0) +
+   (if a ⟨2, by decide⟩ then 4 else 0) +
+   (if a ⟨3, by decide⟩ then 8 else 0), by
+    cases a ⟨0, by decide⟩ <;> cases a ⟨1, by decide⟩ <;>
+      cases a ⟨2, by decide⟩ <;> cases a ⟨3, by decide⟩ <;> decide⟩
+
+private theorem bitsOfFin16_fin16OfBits (a : Fin 4 → Bool) :
+    bitsOfFin16 (fin16OfBits a) = a := by
+  rw [eq_vec4OfBits a]
+  generalize a ⟨0, by decide⟩ = a0; generalize a ⟨1, by decide⟩ = a1
+  generalize a ⟨2, by decide⟩ = a2; generalize a ⟨3, by decide⟩ = a3
+  funext i
+  revert a0 a1 a2 a3 i
+  decide
+
+/-- Integral-domain / field non-degeneracy of `gf16Mul`: `GF(16)` has no zero divisors. -/
+theorem gf16Mul_no_zero_divisors (a b : Fin 4 → Bool)
+    (h : gf16Mul a b = zeroVec) : a = zeroVec ∨ b = zeroVec := by
+  have h16 : ∀ u v : Fin 16,
+      (∀ k : Fin 4, gf16Mul (bitsOfFin16 u) (bitsOfFin16 v) k = false) →
+      u = ⟨0, by decide⟩ ∨ v = ⟨0, by decide⟩ := by
+    decide
+  rw [← bitsOfFin16_fin16OfBits a, ← bitsOfFin16_fin16OfBits b] at h
+  rcases h16 (fin16OfBits a) (fin16OfBits b) (fun k => congrFun h k) with hu | hv
+  · left
+    rw [← bitsOfFin16_fin16OfBits a, hu]
+    funext k; revert k; decide
+  · right
+    rw [← bitsOfFin16_fin16OfBits b, hv]
+    funext k; revert k; decide
+
+/-- Evaluate an `F_{2^m}` polynomial `coeffs = [c_0, c_1, ..., c_{d-1}]` (`∑_{j < d} c_j x^j`)
+    at `x ∈ F_{2^m}` via Horner's rule over `F : F2FieldMul m`. -/
+def f2mPolyEval {m : Nat} (F : F2FieldMul m) :
+    List (Fin m → Bool) → (Fin m → Bool) → (Fin m → Bool)
+  | [], _ => zeroVec
+  | c :: cs, x => vecXor c (F.mul x (f2mPolyEval F cs x))
+
+/-- Coefficientwise `F_{2^m}` polynomial addition. -/
+def f2mPolyAdd {m : Nat} :
+    List (Fin m → Bool) → List (Fin m → Bool) → List (Fin m → Bool)
+  | [], qs => qs
+  | p :: ps, [] => p :: ps
+  | p :: ps, q :: qs => vecXor p q :: f2mPolyAdd ps qs
+
+theorem f2mPolyAdd_length {m : Nat} :
+    ∀ (ps qs : List (Fin m → Bool)),
+      (f2mPolyAdd ps qs).length = max ps.length qs.length
+  | [], qs => by simp [f2mPolyAdd]
+  | p :: ps, [] => by simp [f2mPolyAdd]
+  | p :: ps, q :: qs => by
+      simp only [f2mPolyAdd, List.length_cons, f2mPolyAdd_length ps qs]
+      omega
+
+theorem f2mPolyEval_add {m : Nat} (F : F2FieldMul m) :
+    ∀ (ps qs : List (Fin m → Bool)) (x : Fin m → Bool),
+      f2mPolyEval F (f2mPolyAdd ps qs) x =
+        vecXor (f2mPolyEval F ps x) (f2mPolyEval F qs x)
+  | [], qs, x => by
+      simp only [f2mPolyAdd, f2mPolyEval]
+      exact (vecXor_zero_left _).symm
+  | p :: ps, [], x => by
+      simp only [f2mPolyAdd, f2mPolyEval]
+      exact (vecXor_zero_right _).symm
+  | p :: ps, q :: qs, x => by
+      simp only [f2mPolyAdd, f2mPolyEval]
+      rw [f2mPolyEval_add F ps qs x, F.left_distrib_vecXor]
+      funext i
+      unfold vecXor
+      cases p i <;> cases q i <;>
+        cases (F.mul x (f2mPolyEval F ps x)) i <;>
+        cases (F.mul x (f2mPolyEval F qs x)) i <;> rfl
+
+theorem f2mPolyEval_scale {m : Nat} (F : F2FieldMul m) (α : Fin m → Bool) :
+    ∀ (ps : List (Fin m → Bool)) (x : Fin m → Bool),
+      f2mPolyEval F (ps.map (F.mul α)) x = F.mul α (f2mPolyEval F ps x)
+  | [], _ => by
+      simp only [List.map, f2mPolyEval]
+      exact (F.mul_zeroVec_right α).symm
+  | p :: ps, x => by
+      simp only [List.map, f2mPolyEval]
+      rw [f2mPolyEval_scale F α ps x]
+      have hcomm : F.mul x (F.mul α (f2mPolyEval F ps x)) =
+          F.mul α (F.mul x (f2mPolyEval F ps x)) := by
+        rw [← F.mul_assoc, F.mul_comm x α, F.mul_assoc]
+      rw [hcomm, ← F.left_distrib_vecXor]
+
+/-- Multiply an `F_{2^m}` polynomial `ps` by the monic linear factor `(X ⊕ α)`. -/
+def f2mPolyMulLinear {m : Nat} (F : F2FieldMul m) (α : Fin m → Bool)
+    (ps : List (Fin m → Bool)) : List (Fin m → Bool) :=
+  f2mPolyAdd (zeroVec :: ps) (ps.map (F.mul α))
+
+theorem f2mPolyMulLinear_length {m : Nat} (F : F2FieldMul m) (α : Fin m → Bool)
+    (ps : List (Fin m → Bool)) :
+    (f2mPolyMulLinear F α ps).length = ps.length + 1 := by
+  unfold f2mPolyMulLinear
+  rw [f2mPolyAdd_length, List.length_cons, List.length_map]
+  omega
+
+theorem f2mPolyEval_mulLinear {m : Nat} (F : F2FieldMul m) (α : Fin m → Bool)
+    (ps : List (Fin m → Bool)) (x : Fin m → Bool) :
+    f2mPolyEval F (f2mPolyMulLinear F α ps) x =
+      F.mul (vecXor x α) (f2mPolyEval F ps x) := by
+  unfold f2mPolyMulLinear
+  rw [f2mPolyEval_add, f2mPolyEval, vecXor_zero_left, f2mPolyEval_scale,
+      ← F.right_distrib_vecXor]
+
+theorem f2mPolyEval_mulLinear_root {m : Nat} (F : F2FieldMul m) (α : Fin m → Bool)
+    (ps : List (Fin m → Bool)) :
+    f2mPolyEval F (f2mPolyMulLinear F α ps) α = zeroVec := by
+  rw [f2mPolyEval_mulLinear, vecXor_self, F.mul_zeroVec_left]
+
+theorem f2mPolyMulLinear_add {m : Nat} (F : F2FieldMul m) (α : Fin m → Bool)
+    (ps qs : List (Fin m → Bool)) (hlen : ps.length = qs.length) :
+    f2mPolyMulLinear F α (f2mPolyAdd ps qs) =
+      f2mPolyAdd (f2mPolyMulLinear F α ps) (f2mPolyMulLinear F α qs) := by
+  have haux : ∀ (d1 d2 : Fin m → Bool) (as bs : List (Fin m → Bool)),
+      as.length = bs.length →
+      f2mPolyAdd (vecXor d1 d2 :: f2mPolyAdd as bs) ((f2mPolyAdd as bs).map (F.mul α)) =
+        f2mPolyAdd (f2mPolyAdd (d1 :: as) (as.map (F.mul α)))
+                   (f2mPolyAdd (d2 :: bs) (bs.map (F.mul α))) := by
+    intro d1 d2 as
+    induction as generalizing d1 d2 with
+    | nil =>
+        intro bs hbs
+        cases bs with
+        | nil => rfl
+        | cons _ _ => cases hbs
+    | cons a as ih =>
+        intro bs hbs
+        cases bs with
+        | nil => cases hbs
+        | cons b bs =>
+            have hbs' : as.length = bs.length := Nat.succ.inj hbs
+            dsimp only [f2mPolyAdd, List.map]
+            rw [F.left_distrib_vecXor, ih a b bs hbs']
+            apply congrArg (· :: _)
+            funext i
+            unfold vecXor
+            cases d1 i <;> cases d2 i <;> cases (F.mul α a) i <;> cases (F.mul α b) i <;> rfl
+  have hz : (zeroVec : Fin m → Bool) = vecXor zeroVec zeroVec := (vecXor_self zeroVec).symm
+  unfold f2mPolyMulLinear
+  conv => lhs; rw [hz]
+  exact haux zeroVec zeroVec ps qs hlen
+
+private theorem f2mPolyMulLinear_inj_aux {m : Nat} (F : F2FieldMul m) (α : Fin m → Bool) :
+    ∀ (as : List (Fin m → Bool)) (d1 d2 : Fin m → Bool) (bs : List (Fin m → Bool)),
+      as.length = bs.length →
+      f2mPolyAdd (d1 :: as) (as.map (F.mul α)) = f2mPolyAdd (d2 :: bs) (bs.map (F.mul α)) →
+      d1 = d2 ∧ as = bs
+  | [], d1, d2, [], _, heq => by
+      dsimp only [f2mPolyAdd, List.map] at heq
+      exact ⟨(List.cons.inj heq).1, rfl⟩
+  | [], _, _, _ :: _, hlen, _ => by cases hlen
+  | _ :: _, _, _, [], hlen, _ => by cases hlen
+  | a :: as, d1, d2, b :: bs, hlen, heq => by
+      have hlen' : as.length = bs.length := Nat.succ.inj hlen
+      dsimp only [f2mPolyAdd, List.map] at heq
+      obtain ⟨hhead, htail⟩ := List.cons.inj heq
+      obtain ⟨hab, hasbs⟩ := f2mPolyMulLinear_inj_aux F α as a b bs hlen' htail
+      subst hab
+      subst hasbs
+      have hd : d1 = d2 := by
+        calc d1 = vecXor (vecXor d1 (F.mul α a)) (F.mul α a) := (vecXor_cancel_right d1 _).symm
+          _ = vecXor (vecXor d2 (F.mul α a)) (F.mul α a) := by rw [hhead]
+          _ = d2 := vecXor_cancel_right d2 _
+      exact ⟨hd, rfl⟩
+
+theorem f2mPolyMulLinear_injective {m : Nat} (F : F2FieldMul m) (α : Fin m → Bool)
+    {ps qs : List (Fin m → Bool)} (hlen : ps.length = qs.length)
+    (heq : f2mPolyMulLinear F α ps = f2mPolyMulLinear F α qs) : ps = qs :=
+  (f2mPolyMulLinear_inj_aux F α ps zeroVec zeroVec qs hlen heq).2
+
+/-- Multiply `ps` by a finite product of `r` monic linear factors `∏_{t : Fin r} (X ⊕ αs t)`. -/
+def f2mMulLinearFactors {m : Nat} (F : F2FieldMul m) :
+    {r : Nat} → (Fin r → (Fin m → Bool)) → List (Fin m → Bool) → List (Fin m → Bool)
+  | 0, _, ps => ps
+  | r + 1, αs, ps =>
+      f2mPolyMulLinear F (αs (Fin.last r))
+        (f2mMulLinearFactors F (fun t : Fin r => αs t.castSucc) ps)
+
+/-- Field-element evaluation `∏_{t : Fin r} (x ⊕ αs t)` of the vanishing factor product. -/
+def f2mVanishingProd {m : Nat} (F : F2FieldMul m) :
+    {r : Nat} → (Fin r → (Fin m → Bool)) → (Fin m → Bool) → (Fin m → Bool)
+  | 0, _, _ => F.one
+  | r + 1, αs, x =>
+      F.mul (vecXor x (αs (Fin.last r)))
+        (f2mVanishingProd F (fun t : Fin r => αs t.castSucc) x)
+
+theorem f2mMulLinearFactors_length {m : Nat} (F : F2FieldMul m) :
+    ∀ {r : Nat} (αs : Fin r → (Fin m → Bool)) (ps : List (Fin m → Bool)),
+      (f2mMulLinearFactors F αs ps).length = r + ps.length
+  | 0, _, ps => by simp [f2mMulLinearFactors]
+  | r + 1, αs, ps => by
+      simp only [f2mMulLinearFactors, f2mPolyMulLinear_length,
+        f2mMulLinearFactors_length F (fun t : Fin r => αs t.castSucc) ps]
+      omega
+
+theorem f2mMulLinearFactors_injective {m : Nat} (F : F2FieldMul m) :
+    ∀ {r : Nat} (αs : Fin r → (Fin m → Bool)) {ps qs : List (Fin m → Bool)},
+      ps.length = qs.length →
+      f2mMulLinearFactors F αs ps = f2mMulLinearFactors F αs qs →
+      ps = qs
+  | 0, _, _, _, _, heq => heq
+  | r + 1, αs, ps, qs, hlen, heq => by
+      simp only [f2mMulLinearFactors] at heq
+      have hlen' :
+          (f2mMulLinearFactors F (fun t : Fin r => αs t.castSucc) ps).length =
+          (f2mMulLinearFactors F (fun t : Fin r => αs t.castSucc) qs).length := by
+        rw [f2mMulLinearFactors_length, f2mMulLinearFactors_length, hlen]
+      have hinner := f2mPolyMulLinear_injective F (αs (Fin.last r)) hlen' heq
+      exact f2mMulLinearFactors_injective F (fun t : Fin r => αs t.castSucc) hlen hinner
+
+theorem f2mPolyEval_mulLinearFactors {m : Nat} (F : F2FieldMul m) :
+    ∀ {r : Nat} (αs : Fin r → (Fin m → Bool)) (ps : List (Fin m → Bool)) (x : Fin m → Bool),
+      f2mPolyEval F (f2mMulLinearFactors F αs ps) x =
+        F.mul (f2mVanishingProd F αs x) (f2mPolyEval F ps x)
+  | 0, _, ps, x => by
+      simp only [f2mMulLinearFactors, f2mVanishingProd]
+      exact (F.one_mul _).symm
+  | r + 1, αs, ps, x => by
+      simp only [f2mMulLinearFactors, f2mVanishingProd, f2mPolyEval_mulLinear,
+        f2mPolyEval_mulLinearFactors F (fun t : Fin r => αs t.castSucc) ps x]
+      rw [← F.mul_assoc]
+
+theorem f2mVanishingProd_root {m : Nat} (F : F2FieldMul m) :
+    ∀ {r : Nat} (αs : Fin r → (Fin m → Bool)) (t : Fin r),
+      f2mVanishingProd F αs (αs t) = zeroVec
+  | 0, _, t => Fin.elim0 t
+  | r + 1, αs, t => by
+      simp only [f2mVanishingProd]
+      refine Fin.lastCases ?_ (fun t0 => ?_) t
+      · rw [vecXor_self, F.mul_zeroVec_left]
+      · rw [f2mVanishingProd_root F (fun s : Fin r => αs s.castSucc) t0, F.mul_zeroVec_right]
+
+/-- Unpack a bit-vector `y : Fin (d * m) → Bool` into `d` coefficients in `Fin m → Bool`
+    representing a quotient polynomial `Q_y(X)` of degree `< d`. -/
+def unpackF2mCoeffs : (d m : Nat) → (Fin (d * m) → Bool) → List (Fin m → Bool)
+  | 0, _, _ => []
+  | d + 1, m, y =>
+      let head : Fin m → Bool := fun b =>
+        y ⟨b.val, by
+          have : 1 * m ≤ (d + 1) * m := Nat.mul_le_mul_right m (Nat.succ_pos d)
+          omega⟩
+      let tail : Fin (d * m) → Bool := fun idx =>
+        y ⟨m + idx.val, by
+          have : (d + 1) * m = m + d * m := by rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
+          omega⟩
+      head :: unpackF2mCoeffs d m tail
+
+theorem unpackF2mCoeffs_length :
+    ∀ (d m : Nat) (y : Fin (d * m) → Bool), (unpackF2mCoeffs d m y).length = d
+  | 0, _, _ => rfl
+  | d + 1, m, y => by
+      simp only [unpackF2mCoeffs, List.length_cons, unpackF2mCoeffs_length d m]
+
+theorem unpackF2mCoeffs_injective :
+    ∀ (d m : Nat) {y1 y2 : Fin (d * m) → Bool},
+      unpackF2mCoeffs d m y1 = unpackF2mCoeffs d m y2 → y1 = y2
+  | 0, _, y1, y2, _ => by
+      funext idx
+      exact Fin.elim0 (by simpa using idx)
+  | d + 1, m, y1, y2, heq => by
+      simp only [unpackF2mCoeffs, List.cons.injEq] at heq
+      obtain ⟨hhead, htail⟩ := heq
+      have hrec := unpackF2mCoeffs_injective d m htail
+      funext ⟨i, hi⟩
+      by_cases him : i < m
+      · exact congrFun hhead ⟨i, him⟩
+      · have hsub : i - m < d * m := by
+          have : (d + 1) * m = m + d * m := by rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
+          omega
+        have hidx := congrFun hrec ⟨i - m, hsub⟩
+        dsimp only at hidx
+        have heqi : m + (i - m) = i := by omega
+        have hfin : (⟨m + (i - m), by
+            have : (d + 1) * m = m + d * m := by rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
+            omega⟩ : Fin ((d + 1) * m)) = ⟨i, hi⟩ := Fin.ext heqi
+        rwa [hfin] at hidx
+
+theorem unpackF2mCoeffs_vecXor :
+    ∀ (d m : Nat) (u w : Fin (d * m) → Bool),
+      unpackF2mCoeffs d m (vecXor u w) =
+        f2mPolyAdd (unpackF2mCoeffs d m u) (unpackF2mCoeffs d m w)
+  | 0, _, _, _ => rfl
+  | d + 1, m, u, w => by
+      simp only [unpackF2mCoeffs, f2mPolyAdd]
+      congr 1
+      exact unpackF2mCoeffs_vecXor d m _ _
+
+theorem f2mPolyEval_unpack_zeroVec {m : Nat} (F : F2FieldMul m) :
+    ∀ (d : Nat) (x : Fin m → Bool),
+      f2mPolyEval F (unpackF2mCoeffs d m zeroVec) x = zeroVec
+  | 0, _ => rfl
+  | d + 1, x => by
+      simp only [unpackF2mCoeffs, f2mPolyEval]
+      have hhead : (fun b : Fin m => (zeroVec : Fin ((d + 1) * m) → Bool) ⟨b.val, by
+          have : 1 * m ≤ (d + 1) * m := Nat.mul_le_mul_right m (Nat.succ_pos d)
+          omega⟩) = zeroVec := rfl
+      have htail : (fun idx : Fin (d * m) => (zeroVec : Fin ((d + 1) * m) → Bool) ⟨m + idx.val, by
+          have : (d + 1) * m = m + d * m := by rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
+          omega⟩) = zeroVec := rfl
+      rw [hhead, htail, f2mPolyEval_unpack_zeroVec F d x, F.mul_zeroVec_right, vecXor_self]
+
+theorem f2mPolyEval_unpack_vecXor {m : Nat} (F : F2FieldMul m) (d : Nat)
+    (u w : Fin (d * m) → Bool) (x : Fin m → Bool) :
+    f2mPolyEval F (unpackF2mCoeffs d m (vecXor u w)) x =
+      vecXor (f2mPolyEval F (unpackF2mCoeffs d m u) x)
+             (f2mPolyEval F (unpackF2mCoeffs d m w) x) := by
+  rw [unpackF2mCoeffs_vecXor, f2mPolyEval_add]
+
+/-- Root-factored `[n, k]` Reed–Solomon message polynomial
+    `P_y(X) := (∏_{t < 2*k - n} (X ⊕ α_pin t)) * Q_y(X)` parameterized by
+    `y : Fin ((n - k) * m) → Bool` (`deg(Q_y) < n - k`). -/
+def f2mRsRootFactoredPoly {m : Nat} (F : F2FieldMul m) (n k : Nat)
+    (α_pin : Fin (2 * k - n) → (Fin m → Bool))
+    (y : Fin ((n - k) * m) → Bool) : List (Fin m → Bool) :=
+  f2mMulLinearFactors F α_pin (unpackF2mCoeffs (n - k) m y)
+
+/-- **End-to-End Reed–Solomon Root-Factored Common-Isotropic-Subspace Theorem**:
+    Over any `F : F2FieldMul m` with Reed–Solomon parameters `[n, k]` satisfying `k < n` and rate
+    `k / n ≥ 1/2` (`hrate : n ≤ 2 * k`), partition the `n = 2 * (n - k) + (2 * k - n)` evaluation
+    points into `r = 2 * k - n` pinned points `α_pin` and `n' = 2 * (n - k)` remaining points
+    `α_rem`. Forming `P_y(X) := (∏_{t < 2*k - n} (X ⊕ α_pin t)) * Q_y(X)` via
+    `f2mRsRootFactoredPoly F n k α_pin y`:
+    1. **Load-bearing rate / degree bound**: every `P_y` has `(2 * k - n) + (n - k) = k`
+       coefficients (`deg(P_y) < k`, a genuine `[n, k]` Reed–Solomon message polynomial), and
+       `y ↦ P_y` is injective.
+    2. **Exact root pinning**: for every `y` and every `t : Fin (2 * k - n)`,
+       `f2mPolyEval F P_y (α_pin t) = zeroVec` (fixing every pinned hash `hashesPin t` to
+       `hashesPin t zeroVec`).
+    3. **`F_2`-linearity and `2 * (n - k)`-dimensional common isotropic subspace**: at every
+       unpinned point `α_rem i`, `y ↦ f2mPolyEval F P_y (α_rem i)` is `F_2`-linear, and whenever
+       `4 * (n - k) ≤ m`, there exists an explicit `2 * (n - k)`-dimensional subspace
+       `v : Fin (2 * (n - k)) → (Fin ((n - k) * m) → Bool)` (producing `2^{2(n - k)}` distinct
+       degree-`< k` Reed–Solomon polynomials) on which all `2 * (n - k)` unpinned quadratic hashes
+       collapse simultaneously to affine linear equations while all `2 * k - n` pinned coordinates
+       vanish identically. -/
+theorem reed_solomon_root_factored_pinned_isotropic_subspace {n k m : Nat}
+    (F : F2FieldMul m)
+    (hrate : n ≤ 2 * k) (hkn : k < n) (hm : 4 * (n - k) ≤ m)
+    (α_pin : Fin (2 * k - n) → (Fin m → Bool))
+    (α_rem : Fin (2 * (n - k)) → (Fin m → Bool))
+    (hashesPin : Fin (2 * k - n) → ((Fin m → Bool) → Bool))
+    (hashesRem : Fin (2 * (n - k)) → ((Fin m → Bool) → Bool))
+    (hQuadHashes : ∀ i, IsQuadratic (hashesRem i)) :
+    let Py : (Fin ((n - k) * m) → Bool) → List (Fin m → Bool) :=
+      f2mRsRootFactoredPoly F n k α_pin
+    let evalRem : Fin (2 * (n - k)) → (Fin ((n - k) * m) → Bool) → (Fin m → Bool) :=
+      fun i y => f2mPolyEval F (Py y) (α_rem i)
+    let QsRem : Fin (2 * (n - k)) → ((Fin ((n - k) * m) → Bool) → Bool) :=
+      fun i y => hashesRem i (evalRem i y)
+    (2 * (n - k) + (2 * k - n) = n) ∧
+    (∀ y, (Py y).length = k) ∧
+    (∀ y1 y2, Py y1 = Py y2 → y1 = y2) ∧
+    (∀ y (t : Fin (2 * k - n)),
+      f2mPolyEval F (Py y) (α_pin t) = zeroVec ∧
+      hashesPin t (f2mPolyEval F (Py y) (α_pin t)) = hashesPin t zeroVec) ∧
+    (∀ i, evalRem i zeroVec = zeroVec) ∧
+    (∀ i u w, evalRem i (vecXor u w) = vecXor (evalRem i u) (evalRem i w)) ∧
+    (∃ v : Fin (2 * (n - k)) → (Fin ((n - k) * m) → Bool),
+      (∀ c1 c2, linComb c1 v = linComb c2 v → c1 = c2) ∧
+      (∀ c1 c2, Py (linComb c1 v) = Py (linComb c2 v) → c1 = c2) ∧
+      (∀ i j l, j.val < l.val → B (QsRem i) (v j) (v l) = false) ∧
+      (∀ i c, QsRem i (linComb c v) =
+        xor (QsRem i zeroVec) (dotBool (isotropicLinMat QsRem v i) c)) ∧
+      (∀ (t : Fin (2 * k - n)) c,
+        f2mPolyEval F (Py (linComb c v)) (α_pin t) = zeroVec ∧
+        hashesPin t (f2mPolyEval F (Py (linComb c v)) (α_pin t)) = hashesPin t zeroVec)) := by
+  dsimp only
+  have hpart : 2 * (n - k) + (2 * k - n) = n := by omega
+  have hdeg : ∀ y : Fin ((n - k) * m) → Bool,
+      (f2mRsRootFactoredPoly F n k α_pin y).length = k := by
+    intro y
+    unfold f2mRsRootFactoredPoly
+    rw [f2mMulLinearFactors_length, unpackF2mCoeffs_length]
+    omega
+  have hinj_Py : ∀ y1 y2 : Fin ((n - k) * m) → Bool,
+      f2mRsRootFactoredPoly F n k α_pin y1 = f2mRsRootFactoredPoly F n k α_pin y2 → y1 = y2 := by
+    intro y1 y2 heq
+    unfold f2mRsRootFactoredPoly at heq
+    have hlen : (unpackF2mCoeffs (n - k) m y1).length = (unpackF2mCoeffs (n - k) m y2).length := by
+      rw [unpackF2mCoeffs_length, unpackF2mCoeffs_length]
+    exact unpackF2mCoeffs_injective (n - k) m (f2mMulLinearFactors_injective F α_pin hlen heq)
+  have hpin : ∀ (y : Fin ((n - k) * m) → Bool) (t : Fin (2 * k - n)),
+      f2mPolyEval F (f2mRsRootFactoredPoly F n k α_pin y) (α_pin t) = zeroVec ∧
+      hashesPin t (f2mPolyEval F (f2mRsRootFactoredPoly F n k α_pin y) (α_pin t)) =
+        hashesPin t zeroVec := by
+    intro y t
+    have hz : f2mPolyEval F (f2mRsRootFactoredPoly F n k α_pin y) (α_pin t) = zeroVec := by
+      unfold f2mRsRootFactoredPoly
+      rw [f2mPolyEval_mulLinearFactors, f2mVanishingProd_root, F.mul_zeroVec_left]
+    exact ⟨hz, by rw [hz]⟩
+  have hLin0 : ∀ i : Fin (2 * (n - k)),
+      f2mPolyEval F (f2mRsRootFactoredPoly F n k α_pin zeroVec) (α_rem i) = zeroVec := by
+    intro i
+    unfold f2mRsRootFactoredPoly
+    rw [f2mPolyEval_mulLinearFactors, f2mPolyEval_unpack_zeroVec, F.mul_zeroVec_right]
+  have hLinXor : ∀ (i : Fin (2 * (n - k))) (u w : Fin ((n - k) * m) → Bool),
+      f2mPolyEval F (f2mRsRootFactoredPoly F n k α_pin (vecXor u w)) (α_rem i) =
+        vecXor (f2mPolyEval F (f2mRsRootFactoredPoly F n k α_pin u) (α_rem i))
+               (f2mPolyEval F (f2mRsRootFactoredPoly F n k α_pin w) (α_rem i)) := by
+    intro i u w
+    unfold f2mRsRootFactoredPoly
+    rw [f2mPolyEval_mulLinearFactors, f2mPolyEval_mulLinearFactors, f2mPolyEval_mulLinearFactors,
+        f2mPolyEval_unpack_vecXor, F.left_distrib_vecXor]
+  obtain ⟨v, hvinj, hviso, hvlin⟩ :=
+    reed_solomon_pinned_isotropic_subspace hrate hkn hm
+      (fun i y => f2mPolyEval F (f2mRsRootFactoredPoly F n k α_pin y) (α_rem i))
+      hLin0 hLinXor hashesRem hQuadHashes
+  refine ⟨hpart, hdeg, hinj_Py, hpin, hLin0, hLinXor,
+    ⟨v, hvinj, fun c1 c2 hPy => hvinj c1 c2 (hinj_Py _ _ hPy), hviso, hvlin,
+     fun t c => hpin (linComb c v) t⟩⟩
 
 /-! ### Part 4: Degree-`≥ 3` Obstruction — Pairwise `B`-Orthogonality Fails on Cubic Hashes -/
 

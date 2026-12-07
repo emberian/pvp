@@ -353,15 +353,15 @@ instance : Mul (ComplexPair R) := ⟨fun z w => ⟨z.re * w.re - z.im * w.im, z.
 @[simp] theorem mul_im (z w : ComplexPair R) : (z * w).im = z.re * w.im + z.im * w.re := rfl
 
 instance : CommRingOps (ComplexPair R) where
-  add_comm _ _ := by ext <;> simp <;> poly_ring_r
-  add_assoc _ _ _ := by ext <;> simp <;> poly_ring_r
-  zero_add _ := by ext <;> simp <;> poly_ring_r
-  add_neg _ := by ext <;> simp <;> poly_ring_r
-  sub_eq_add_neg _ _ := by ext <;> simp <;> poly_ring_r
-  mul_comm _ _ := by ext <;> simp <;> poly_ring_r
-  mul_assoc _ _ _ := by ext <;> simp <;> poly_ring_r
-  one_mul _ := by ext <;> simp <;> poly_ring_r
-  left_distrib _ _ _ := by ext <;> simp <;> poly_ring_r
+  add_comm _ _ := by ext_ring
+  add_assoc _ _ _ := by ext_ring
+  zero_add _ := by ext_ring
+  add_neg _ := by ext_ring
+  sub_eq_add_neg _ _ := by ext_ring
+  mul_comm _ _ := by ext_ring
+  mul_assoc _ _ _ := by ext_ring
+  one_mul _ := by ext_ring
+  left_distrib _ _ _ := by ext_ring
 
 def conj (z : ComplexPair R) : ComplexPair R := ⟨z.re, -z.im⟩
 def normSq (z : ComplexPair R) : R := z.re * z.re + z.im * z.im

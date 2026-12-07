@@ -31,8 +31,8 @@
      - `k = 3` impostors (`n`-qubit stabilizer states `∏_{i=0}^{k-2}(2^i + 1)` over
        `2^n ∏_{i=0}^{k-2}(2^n + 2^i)`: exact match to Haar at `k = 1, 2, 3`, snapping strictly
        above Haar by `6(2^n - 1) > 0` at `k = 4` for every `n ≥ 1` with asymptotic limit
-       `F₄ = 30 > 24 = 4!`; 2-qubit `PCl₂(2)` order `11,520` at `F₄ = 29`; Witting
-       `PSp(4, F₃)` order `25,920` in `d = 4` at `F₁..₄ = 1, 2, 6, 25 = 4! + 1`);
+       `F₄ = 30 > 24` (Haar 4th moment `24`); 2-qubit `PCl₂(2)` order `11,520` at `F₄ = 29`; Witting
+       `PSp(4, F₃)` order `25,920` in `d = 4` at `F₁..₄ = 1, 2, 6, 25 = 24 + 1`);
      - `d = 2` exceptional ceiling: binary octahedral `2O = PCl₁(2)` (`F₁..₄ = 1, 2, 5, 15`)
        and binary icosahedral `2I ⊂ SU(2)` over `Z[φ]`: exact unitary **5-design** matching
        Catalan Haar moments `C₁..₅ = 1, 2, 5, 14, 42` in `Z[φ]` and snapping by `+1` at
@@ -777,7 +777,7 @@ theorem clifford_stabilizer_snaps_at_k4 {n : Nat} (hn : 1 ≤ n) :
     in Dimension `d = 4`**:
     Exact `|Tr(U)|²` histograms demonstrating the `d ≥ 3` finite-group **4-Design Barrier**:
     both groups are exact unitary 3-designs (`F₁ = 1, F₂ = 2, F₃ = 6`), with `PCl₂(2)` snapping
-    at `F₄ = 29 > 24` and Witting `PSp(4, F₃)` coming within `+1` of `4! = 24` at `F₄ = 25`. -/
+    at `F₄ = 29 > 24` and Witting `PSp(4, F₃)` coming within `+1` of the Haar 4th moment `24` at `F₄ = 25`. -/
 def qubitCl2FrameSum (k : Nat) : Nat :=
   3825 * 0 ^ k + 4864 * 1 ^ k + 2400 * 2 ^ k + 400 * 4 ^ k + 30 * 8 ^ k + 1 * 16 ^ k
 

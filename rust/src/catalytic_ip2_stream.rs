@@ -2,9 +2,12 @@
 //! 1. Bit-sliced 4-pass reversible CNOT/Toffoli catalytic `IP_2(x, y)` streaming engine
 //!    (1 clean bit + `N` arbitrary unknown classical catalytic bits, up to `N >= 4,096`).
 //! 2. Exact Pauli-Liouville transfer-matrix simulator for arbitrary irreversible/noisy 4-pass
-//!    CPTP quantum streaming machines (`N = 2..6`), plus entanglement-assisted 4-pass unitary
-//!    `IP_2` + Cleve-van Dam-Nielsen-Tapp (PRL 1998) phase-kickback simulator verifying both
-//!    the bilinear rank ceiling `<= D_q^6 + 1` and the `(1 - 2*eps)^2 * 2^N <= 2^(6*S_q)` wall.
+//!    CPTP quantum streaming machines (`N = 2..6`), mirroring
+//!    `ThermodynamicCatalyticInversion.tci_irreversible_4pass_cptp_lower_bound` (Pauli-Liouville
+//!    bilinear rank ceiling `<= L^3 + 1 = D_q^6 + 1`, where `L = 4^{S_q} = D_q^2`), alongside the
+//!    entanglement-assisted 4-pass unitary `IP_2` + Cleve-van Dam-Nielsen-Tapp (1998)
+//!    phase-kickback simulator mirroring `tci_cvdnt_four_pass_ip2_lower_bound`
+//!    (`(1 - 2*eps)^2 * 2^N <= D_q^6 = 2^(6*S_q)`).
 //! 3. Concrete `BQSkinCL` hybrid simulator (`s_q = 3` quantum skin qubits + `c_cl = 12`
 //!    thermally dephased classical bulk bits) simultaneously defeating exact coherent `QCL`
 //!    on matching slices (`N_0 = 4088, M = 8`) and classical `CL` on skin 2-Forrelation / DJ.
@@ -825,22 +828,17 @@ impl EntangledFourPassIp2 {
         }
     }
 
-    /// Exact zero-error superdense-assisted 4-pass protocol for `N = 2` using `S_q = 1` qubit
-    /// (`D_q = 2`) and 1 prior EPR pair (`d_a = 2, d_b = 2`):
-    /// Pass 1 transmits BOTH bits `(x_0, x_1)` in 1 qubit via superdense coding (`Z^{x_0} X^{x_1}`);
-    /// Pass 2 decodes the Bell pair locally at Bob into `|x_0, x_1>` and writes `ip2(x, y)` onto Bob's
-    /// output qubit (`D_q = 2`, `2^2 = 4 <= 2^6 = 64`!).
+    /// Zero-error superdense-assisted 4-pass protocol for `N = 2` using `S_q = 1` qubit
+    /// (`D_q = 2`) and 1 prior EPR pair plus 1 clean Bob output qubit (`d_a = 2, d_b = 4`):
+    /// Pass 1 transmits both bits `(x_0, x_1)` in 1 qubit via superdense coding (`Z^{x_0} X^{x_1}`);
+    /// Pass 2 decodes the Bell pair locally at Bob into `|x_0, x_1>` and XORs `ip2(x, y)` onto Bob's
+    /// clean output qubit (`D_q = 2`, `2^2 = 4 <= 2^6 = 64`).
     pub fn exact_superdense_n2_protocol() -> Self {
         let n_bits = 2;
         let d_a = 2;
         let d_q = 2;
-        let d_b = 2;
-        // Start with |Phi^+>_{M, B} = (|00> + |11>)/sqrt(2) on (M, B) and |0>_A on Alice.
-        let mut psi0 = vec![C64::ZERO; d_a * d_q * d_b];
+        let d_b = 4; // 2 (EPR half) * 2 (clean output qubit)
         let inv_s2 = 1.0 / 2.0f64.sqrt();
-        // a = 0, m = 0, b = 0 and a = 0, m = 1, b = 1
-        psi0[0] = C64::new(inv_s2, 0.0);
-        psi0[d_b + 1] = C64::new(inv_s2, 0.0);
 
         // Pass 1: Alice applies `I_A ⊗ (Z^{x_0} X^{x_1})` on `A ⊗ M`.
         let mut u1 = Vec::with_capacity(4);
@@ -863,8 +861,8 @@ impl EntangledFourPassIp2 {
             u1.push(CMat::identity(d_a).kron(&m2));
         }
 
-        // Bell-basis decoder on (M, B): `(H ⊗ I) * CNOT_{M -> B}` maps
-        // (Z^{x0} X^{x1} ⊗ I)|Phi^+> -> |x0, x1> (with index `2*x0 + x1` in {0..3})!
+        // Bell-basis decoder on (M, B_epr): `(H ⊗ I) * CNOT_{M -> B_epr}` maps
+        // `(Z^{x0} X^{x1} ⊗ I)|Phi^+>` to `|x0, x1>` (index `2*x0 + x1` in `{0..3}`).
         let mut cnot = CMat::zeros(4, 4);
         cnot.set(0, 0, C64::ONE);
         cnot.set(1, 1, C64::ONE);
@@ -877,23 +875,6 @@ impl EntangledFourPassIp2 {
         h2.set(1, 1, C64::new(-inv_s2, 0.0));
         let bell_decode = h2.kron(&CMat::identity(2)).mul(&cnot);
 
-        // Pass 2: Bob decodes `(x0, x1)` and swaps the 4 basis states so that `|m, b>` lands in
-        // `is_acc` (`m == 1`, indices 2, 3) iff `ip2(x, y) == true`!
-        let mut v2 = Vec::with_capacity(4);
-        for y in 0..4usize {
-            // Permutation on `Fin 4` mapping `(x0, x1)` (encoded as `2*x0 + x1`, where `x = x0 + 2*x1`)
-            // into `{2, 3}` if `ip2(x, y)` else `{0, 1}`:
-            // Count how many x have ip2(x,y)=true: for y=0 it's 0 (wait: need a bijection!).
-            // Note: on `y = 0`, `ip2(x, 0) = false` for ALL `x`, so NO bijection on 4 states maps
-            // all 4 into `{0, 1}`! Instead, put the output on `is_acc` with a 2-qubit Bob ancilla
-            // OR simpler: use `d_b = 4` (1 EPR qubit + 1 clean Bob output qubit)!
-            let _ = y;
-            v2.push(bell_decode.clone());
-        }
-
-        // Wait: give Bob 1 clean output qubit (`d_b = 4 = 2 (EPR) * 2 (clean output)`), so every
-        // `V_2(y)` is a 100% genuine unitary XORing `ip2(x, y)` into Bob's clean output bit!
-        let d_b = 4;
         let mut psi0_clean = vec![C64::ZERO; d_a * d_q * d_b];
         // a = 0, m = 0, b_epr = 0, b_out = 0  and  a = 0, m = 1, b_epr = 1, b_out = 0
         psi0_clean[0] = C64::new(inv_s2, 0.0);
@@ -903,7 +884,7 @@ impl EntangledFourPassIp2 {
         let mut v2_full = Vec::with_capacity(4);
         for y in 0..4usize {
             // After `bell_decode_full`, basis index `(m, b_epr, b_out)` has `x0 = m`, `x1 = b_epr`.
-            // Flip `b_out` iff `ip2(x0 + 2*x1, y) == true`!
+            // Flip `b_out` iff `ip2(x0 + 2*x1, y) == true`.
             let mut xor_out = CMat::zeros(8, 8);
             for m in 0..2usize {
                 for b_epr in 0..2usize {
@@ -994,7 +975,7 @@ impl EntangledFourPassIp2 {
                 }
             }
 
-            // Verify exact CvDNT98 kickback inner product identity!
+            // Verify exact CvDNT98 kickback inner product identity.
             let mut inner = C64::ZERO;
             for idx in 0..dim {
                 inner = inner.add(phi1[idx].conj().mul(xi_x[idx]));
@@ -1164,27 +1145,13 @@ pub fn skin_two_forrelation_circuit_prob(s_q: usize, f: &[bool], g: &[bool]) -> 
     state[0] * state[0]
 }
 
-/// Construct a concrete high-2-Forrelation `(f, g)` pair on `s_q = 3` qubits (`D_skin = 8`):
-/// choosing `f(x) = a · x` (any linear character, so `H^{\otimes 3} D_f H^{\otimes 3} |0> = |a>`)
-/// and `g(y) = a · y`? Wait: on `H^{\otimes 3} D_g |a> = H^{\otimes 3} (-1)^{g(a)} |a>`,
-/// the amplitude at `|0>` is `(-1)^{g(a)} / sqrt(8)`.
-/// To achieve **EXACT unit 2-Forrelation (`|Phi(f, g)| = 1.0`)** on `s_q = 3` qubits:
-/// choose `f(x) = false` (so `H D_f H |0> = |0>`) or choose `f(x) = a · x` and `g` to be the
-/// dual Fourier phase? Wait: for `H D_g H D_f H |0>`:
-/// `H |0> = (1/sqrt(N)) sum_x |x>`, `D_f` gives `f`, `H` maps to `f_hat(y)`, `D_g` multiplies by
-/// `(-1)^{g(y)}`, and final `H` projects onto `|0>` giving `(1/sqrt(N)) sum_y (-1)^{g(y)} f_hat(y)`!
-/// Therefore whenever `f_hat(y) ∈ {+1/sqrt(N), -1/sqrt(N)}` (Wait: on odd `s_q = 3`, bent functions
-/// don't exist, and the max `|f_hat(y)|` on `2^3 = 8` for a semi-bent / balanced plateaued function
-/// is `2 / sqrt(8) = 1 / sqrt(2)` on 4 points and `0` on 4 points!).
-/// Setting `g(y)` to match the sign of `f_hat(y)` on its 4-point support gives:
-/// `Phi(f, g) = (1 / sqrt(8)) * 4 * (2 / sqrt(8)) = 8 / 8 = 1.0`? Check!
-/// `(1/sqrt(8)) * sum_{y in supp} (2 / sqrt(8)) = 4 * 2 / 8 = 1.0`!!
-/// Wait: check Parseval: `sum_y f_hat(y)^2 = 4 * (4 / 8) = 2`? No! `sum_y f_hat(y)^2 = 1`!
-/// So on `s_q = 3`, a plateaued function `f(x0, x1, x2) = x0 & x1` has `f_hat(y) = ±1/2` on 4 points
-/// (`sum f_hat^2 = 4 * 1/4 = 1`) and `0` on 4 points, giving:
-/// `Phi(f, g) = (1 / sqrt(8)) * 4 * (1 / 2) = 2 / sqrt(8) = 1 / sqrt(2) ≈ 0.7071` (`|Phi|^2 = 0.5`)!
-/// That achieves the exact `s_q = 3` maximum 2-Forrelation `1 / sqrt(2)` (`|Phi|^2 = 1/2`), vs `0.0`
-/// for orthogonal `(f, g)`!
+/// Construct a high- vs. zero-2-Forrelation `(f, g)` pair on `s_q = 3` qubits (`D_skin = 8`).
+/// On odd `s_q = 3`, bent functions do not exist; the semi-bent quadratic function
+/// `f(x) = (x_0 & x_1) ^ (s · x)` has normalized Walsh spectrum `f_hat(y) = ±1/2` on a 4-point
+/// support (`sum_y f_hat(y)^2 = 4 * 1/4 = 1`) and `0` outside.
+/// Aligning `(-1)^{g(y)}` with `sgn(f_hat(y))` on all 4 support points achieves the `s_q = 3`
+/// maximum `Phi(f, g) = (1 / sqrt(8)) * 4 * (1 / 2) = 1 / sqrt(2)` (`|Phi|^2 = 0.5`), whereas
+/// flipping two of the four support signs yields exact cancellation `Phi(f, g) = 0.0`.
 pub fn skin3_forrelation_pair(high: bool, shift: usize) -> (Vec<bool>, Vec<bool>) {
     let s = shift & 7;
     // Semi-bent quadratic function on 3 bits: `f(x) = ((x0 & x1) ^ (s · x))`
@@ -1205,8 +1172,8 @@ pub fn skin3_forrelation_pair(high: bool, shift: usize) -> (Vec<bool>, Vec<bool>
         }
         *slot = acc / 8.0f64.sqrt();
     }
-    // Match signs on support for `high = true` (giving `Phi = 1/sqrt(2)`, `|Phi|^2 = 0.5`),
-    // or flip half the support signs for `high = false` (giving exact `Phi = 0.0`)!
+    // Match signs on support for `high = true` (`Phi = 1/sqrt(2)`, `|Phi|^2 = 0.5`),
+    // or flip half the support signs for `high = false` (`Phi = 0.0`).
     let mut g = vec![false; 8];
     let mut support_seen = 0usize;
     for y in 0..8 {
@@ -1215,7 +1182,7 @@ pub fn skin3_forrelation_pair(high: bool, shift: usize) -> (Vec<bool>, Vec<bool>
             if high {
                 g[y] = align_neg;
             } else {
-                // Flip the sign of 2 out of the 4 support points => exact cancellation `Phi = 0`!
+                // Flip the sign of 2 out of the 4 support points => exact cancellation `Phi = 0`.
                 g[y] = if support_seen < 2 { align_neg } else { !align_neg };
                 support_seen += 1;
             }
@@ -1246,7 +1213,7 @@ pub struct BqSkinClReport {
 /// - Bulk: `OracleSlice(4088, 8)` (`2^12 = 4096` states, `n = 3`, `M = 8`, `N_0 = 4088`).
 ///   Verifies exact answer + exact variable-time catalyst restoration across ALL `4,096` bulk states,
 ///   verifies exact `bulk_pinch` diagonal preservation (`0.0` trace distance), and contrasts with the
-///   exact coherent superposition coherence collapse (`0.5 -> 0.0`) that blocks coherent `QCL`!
+///   exact coherent superposition coherence collapse (`0.5 -> 0.0`) that blocks coherent `QCL`.
 /// - Skin: `s_q = 3` qubits (`D_skin = 8`) running 2-Forrelation (`|Phi|^2 = 0.5` vs `0.0` in 1+1
 ///   quantum queries) and contrasting against any 1-query classical deterministic `CL` rule.
 pub fn simulate_bqskincl_s3_c12(seed: u64) -> BqSkinClReport {
@@ -1262,7 +1229,7 @@ pub fn simulate_bqskincl_s3_c12(seed: u64) -> BqSkinClReport {
     let mut min_q = usize::MAX;
     let mut max_q = 0usize;
 
-    // Run variable-time dephased bulk catalytic algorithm across ALL 4,096 bulk basis states!
+    // Run variable-time dephased bulk catalytic algorithm across all 4,096 bulk basis states.
     let mut halt_times = vec![0usize; slice.total_states()];
     for tau0 in 0..slice.total_states() {
         let mut queries = 1usize;
@@ -1296,7 +1263,7 @@ pub fn simulate_bqskincl_s3_c12(seed: u64) -> BqSkinClReport {
 
     // Verify thermal bulk pinching preserves ANY diagonal bulk mixture `sum_tau p_tau |tau><tau|`,
     // whereas a coherent superposition `(|tau_fast> + |tau_slow>)/sqrt(2)` with `T(fast) != T(slow)`
-    // loses 100% of its off-diagonal coherence `0.5 -> 0.0` when halting is measured!
+    // loses 100% of its off-diagonal coherence `0.5 -> 0.0` when halting is measured.
     let mut weights: Vec<f64> = (0..slice.total_states()).map(|_| rng.next_f64() + 0.01).collect();
     let w_sum: f64 = weights.iter().sum();
     for w in &mut weights {
@@ -1310,10 +1277,10 @@ pub fn simulate_bqskincl_s3_c12(seed: u64) -> BqSkinClReport {
     let slow_tau = halt_times.iter().position(|&t| t > 1).unwrap();
     assert_ne!(halt_times[fast_tau], halt_times[slow_tau]);
     // Initial coherent off-diagonal `|<fast|+><+|slow>| = 0.5`; after step-1 halting measurement
-    // separating `fast` (halted) from `slow` (running), reduced bulk off-diagonal is `0.0`!
+    // separating `fast` (halted) from `slow` (running), reduced bulk off-diagonal is `0.0`.
     let coherent_superposition_coherence_loss = 0.5f64 - 0.0f64;
 
-    // Quantum skin 2-Forrelation on `s_q = 3` qubits!
+    // Quantum skin 2-Forrelation on `s_q = 3` qubits.
     let (f_hi, g_hi) = skin3_forrelation_pair(true, 5);
     let (f_lo, g_lo) = skin3_forrelation_pair(false, 5);
     let high_forr_prob = skin_two_forrelation_circuit_prob(skin_qubits, &f_hi, &g_hi);
@@ -1328,7 +1295,7 @@ pub fn simulate_bqskincl_s3_c12(seed: u64) -> BqSkinClReport {
     // Classical 1-query skin blindness check: over all 8 shifts `s in 0..8` and both `high in {false, true}`,
     // `f` is identical for `(high=true, s)` and `(high=false, s)`, and querying any single point `y0`
     // of `g` cannot distinguish `high=true` from `high=false` across all shifts (best 1-query rule
-    // achieves strictly less than 100%, in fact `<= 75%` even knowing `f` completely!).
+    // achieves strictly less than 100%, in fact `<= 75%` even knowing `f` completely).
     let mut best_1q_hits = 0usize;
     for y0 in 0..8usize {
         for pred_false in [false, true] {
@@ -1351,7 +1318,7 @@ pub fn simulate_bqskincl_s3_c12(seed: u64) -> BqSkinClReport {
     }
     let classical_1q_skin_success_rate = (best_1q_hits as f64) / 16.0;
 
-    // Joint `BQSkinCL` decision: `a_bit ^ (forr_prob > 0.25)` verified on all 4,096 bulk states!
+    // Joint `BQSkinCL` decision: `a_bit ^ (forr_prob > 0.25)` verified on all 4,096 bulk states.
     let skin_bit_hi = high_forr_prob > 0.25;
     let skin_bit_lo = low_forr_prob > 0.25;
     let joint_xor_all_exact =

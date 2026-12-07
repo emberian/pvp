@@ -121,9 +121,14 @@ pub struct ReedSolomonGf2m {
 impl ReedSolomonGf2m {
     pub fn new(m: usize, n: usize, k: usize) -> Self {
         assert!(k > 0 && k < n);
+        // Full-field generalized evaluation Reed-Solomon allows length up to `n <= 2^m`
+        // (`1usize << m`), unlike cyclic punctured Reed-Solomon (`n <= 2^m - 1`), because
+        // `eval_pts = 0..n` evaluates message polynomials across all `n` distinct elements of
+        // `GF(2^m)` including the additive identity `0` (`0^0 = 1`, `0^j = 0` for `j >= 1`, and
+        // every GRS column multiplier `v_i = prod_{j != i} (alpha_i ^ alpha_j)^{-1}` is nonzero).
         assert!(n <= (1usize << m), "RS length n={n} exceeds |GF(2^{m})|");
         let gf = Gf2m::new(m);
-        // Distinct evaluation points 1, 2, ..., n (or 0..n)
+        // Distinct evaluation points 0, 1, ..., n - 1 in GF(2^m)
         let eval_pts: Vec<u32> = (0..n).map(|i| i as u32).collect();
         let mut dual_mults = vec![0u32; n];
         for i in 0..n {
@@ -585,7 +590,7 @@ pub struct IsotropicBreakReport {
 struct IncrementalRref {
     n_vars: usize,
     words: usize,
-    /// `basis_by_piv[col] = Some(row)` with leading/pivot column `col` reduced against all other pivots!
+    /// `basis_by_piv[col] = Some(row)` with leading/pivot column `col` reduced against all other pivots.
     piv_rows: Vec<Option<Vec<u64>>>,
     rank: usize,
 }
@@ -644,7 +649,7 @@ impl IncrementalRref {
         let Some(pcol) = new_piv else {
             return false;
         };
-        // Back-reduce existing pivot rows so RREF stays canonical!
+        // Back-reduce existing pivot rows so RREF stays canonical.
         let wp = pcol >> 6;
         let mask_p = 1u64 << (pcol & 63);
         for existing in self.piv_rows.iter_mut().flatten() {
@@ -703,7 +708,7 @@ pub fn extract_bilinear_forms_u64(inst: &WhiteBoxYzInstance) -> Vec<Vec<Vec<u64>
             YzPredicate::Quadratic { quad_upper, .. } => {
                 // B^{(i)} = sum_{a < b, Q_{ab}=1} (c_{i,a} c_{i,b}^T ^ c_{i,b} c_{i,a}^T)
                 // For each variable `r in 0..n_vars`, row `B^{(i)}[r]` is XOR of `c_{i,b}` over `b`
-                // where `(B_h * c_i[:, r])[b] == 1`!
+                // where `(B_h * c_i[:, r])[b] == 1`.
                 let cmap = &inst.rs.bit_maps[i];
                 for a in 0..m {
                     let qa = quad_upper[a];
@@ -765,7 +770,7 @@ pub fn extract_bilinear_forms_u64(inst: &WhiteBoxYzInstance) -> Vec<Vec<Vec<u64>
 ///
 /// Constructs a maximal common isotropic subspace `W subset F_2^N` (`B^{(i)}|_W == 0` for all `i`),
 /// verifies whether `f_i` genuinely linearizes on `u_0 ^ W`, solves the induced `n x dim(W)` linear
-/// system over `GF(2)`, and checks the recovered codeword against the public `P` verifier!
+/// system over `GF(2)`, and checks the recovered codeword against the public `P` verifier.
 pub fn solve_yz_common_isotropic(inst: &WhiteBoxYzInstance, max_seeds: usize) -> IsotropicBreakReport {
     let n = inst.rs.n;
     let n_vars = inst.rs.num_bool_vars();
@@ -849,7 +854,7 @@ pub fn solve_yz_common_isotropic(inst: &WhiteBoxYzInstance, max_seeds: usize) ->
                 }
             }
 
-            // Check genuine linearity on W via a 2-vector cross check w_0 ^ w_1!
+            // Check genuine linearity on W via a 2-vector cross check w_0 ^ w_1.
             if d >= 2 {
                 for w in 0..words {
                     u_probe[w] = u0[w] ^ basis_w[0][w] ^ basis_w[1][w];
@@ -939,4 +944,60 @@ fn solve_small_gf2_u64(rows_in: &[u64], rhs_in: &[u8], n_cols: usize) -> Option<
         }
     }
     Some(z)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_full_field_boundary_rs_orthogonality_and_dual_bw() {
+        // Boundary case n = 1 << m (`m = 4, n = 16, k = 9`) including evaluation point alpha_0 = 0.
+        let m = 4usize;
+        let n = 1usize << m;
+        let k = 9usize;
+        let rs = ReedSolomonGf2m::new(m, n, k);
+        assert_eq!(rs.eval_pts.len(), 16);
+        assert_eq!(rs.eval_pts[0], 0);
+        assert_eq!(rs.gen_mat.len(), k);
+        assert_eq!(rs.parity_mat.len(), n - k);
+
+        // Verify exact generator / parity-check orthogonality `G * H^T = 0` over GF(16).
+        for (j, g_row) in rs.gen_mat.iter().enumerate() {
+            for (r, h_row) in rs.parity_mat.iter().enumerate() {
+                let dot = g_row
+                    .iter()
+                    .zip(h_row.iter())
+                    .fold(0u32, |acc, (&g, &h)| acc ^ rs.gf.mul(g, h));
+                assert_eq!(dot, 0, "G * H^T nonzero at row ({j}, {r}) for full-field n=16");
+            }
+        }
+
+        // Verify primal encoding, dual encoding, and Berlekamp-Welch decoding up to floor(9/2) = 4 errors.
+        let mut rng = SplitMix64::new(0x4746_3136_4655_4C4C);
+        for _ in 0..16 {
+            let msg: Vec<u32> = (0..k).map(|_| (rng.next_u64() as u32) & 0xF).collect();
+            let cw = rs.encode(&msg);
+            assert!(rs.is_codeword(&cw));
+
+            let dmsg: Vec<u32> = (0..(n - k)).map(|_| (rng.next_u64() as u32) & 0xF).collect();
+            let dcw = rs.encode_dual(&dmsg);
+            assert!(rs.is_dual_codeword(&dcw));
+
+            // Inject 4 errors including at coordinate 0 (`alpha_0 = 0`).
+            let mut noisy = dcw.clone();
+            for pos in [0usize, 3, 9, 15] {
+                let err = 1 + (rng.next_usize(15) as u32);
+                noisy[pos] ^= err;
+            }
+            assert!(!rs.is_dual_codeword(&noisy));
+            let (decoded, recovered_err) = rs
+                .decode_dual_berlekamp_welch(&noisy)
+                .expect("Berlekamp-Welch should decode 4 errors on [16, 7, 10] dual RS over GF(16)");
+            assert_eq!(decoded, dcw);
+            for i in 0..n {
+                assert_eq!(decoded[i] ^ recovered_err[i], noisy[i]);
+            }
+        }
+    }
 }

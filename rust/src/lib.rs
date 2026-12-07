@@ -13,5 +13,6 @@ pub mod prime_kloosterman_qsvt;
 pub mod psap_kloosterman_frontier;
 pub mod robp_forr;
 pub mod robp_kforr_bpp;
+pub mod smg_majorana16;
 pub mod tensor_pricing;
 pub mod wbforr_hinge_lab;

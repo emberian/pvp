@@ -331,9 +331,9 @@
       fill: (_, y) => if y == 0 { rgb("#f1f5f9") } else { rgb("#ffffff") },
       [*White-Box Extremal (`|Φ|=1`)*], [*Status*], [*Cryptanalysis (`GS26` / `CCM26`)*],
       [Any poly-width ROBP $C_f$ or $C_g$], [#text(fill: emerald, weight: "bold")[Broken (`P`)]], [$(-1)^sigma = (-1)^(g(0^n)) 2^(-m) sum_x (-1)^(f(x))$ (`1` query)],
-      [Opaque ANF `GS26` degree-$d$], [#text(fill: emerald, weight: "bold")[Broken $O(n^(d+1))$]], [Derivative chain $V_d -> V_2$ + Arf ($r+s=m$)],
-      [Opaque ANF `CCM26` Gold-APN $cal(M)^\#$], [#text(fill: emerald, weight: "bold")[Broken $O(n^4)$]], [Char-2 $B(r_2)r_2 equiv 0 ==>$ corank-2 kernel harvest],
-      [Modulated Dillon $cal("PS")_"ap"$ / Kasami], [#text(fill: crimson, weight: "bold")[Open Frontier]], [$deg = 4, dim V_2 = 0, in.not cal(M)^\#$; no PQ `iO` (`EQP`)],
+      [`GS26` deg-$d$ & `CCM26` Gold $cal(M)^\#$], [#text(fill: emerald, weight: "bold")[Broken $O(n^(d+1))$]], [$V_d -> V_2$ Arf & char-2 $B(r_2)r_2 equiv 0$ corank-2 ($O(n^4)$)],
+      [Dillon $cal("PS")_"ap"$ & $k=3$ Kasami ANF], [#text(fill: emerald, weight: "bold")[Broken $O(n^5)$]], [$frak("der")_"ext"$ + $J_2$ `[2]`-Lie $FF_4$-proj ($n=22$, `83 ms`)],
+      [Opaque `P/poly` Payne $cal(H)$-hyperoval], [#text(fill: crimson, weight: "bold")[Open Frontier]], [$deg = n slash 2$: $frak("der")_"ext" = chevron.l I chevron.r$, $frak("stab")(cal(Q)_F) = frak("gl")(n)$ on $F_m$],
     )
   ],
 
@@ -420,26 +420,27 @@
           and $r^3 <= C R^2 ==> r < R$ terminates the tower.
       ],
     )
-    #v(7pt)
+    #v(5pt)
+    #set text(size: 11.4pt)
     #table(
       columns: (0.82fr, 1.25fr, 1.25fr),
-      inset: (x: 7pt, y: 5pt),
+      inset: (x: 6pt, y: 3.6pt),
       stroke: 0.7pt + border,
       align: left + horizon,
       fill: (_, y) => if y == 0 { rgb("#f1f5f9") } else { rgb("#ffffff") },
       [*Problem / Threshold*], [*Established Regime*], [*Open Frontier*],
       [Unrelativized $"CL"$ vs. $"BQ"_"U""CL"$],
-      [$"CL" slash "poly" subset.eq "EQ"_"U""CL" slash "poly"$; Clifford density $>= 2^(1 - floor(c slash 2))$; $"CL"^O subset.eq.not "QCL"^O$],
-      [Explicit $"L"$-uniform non-Clifford scramblers (e.g. $FF_(2^c)$ Kloosterman) on $1 slash "poly"(n)$ bad sets],
+      [$"CL" slash "poly" subset.eq "EQ"_"U""CL" slash "poly"$; composite-$c$ Kloosterman scar vs. prime $p=5$ ($155$ 2-planes) + Bennett cascade],
+      [Asymptotic prime-$p$ Kloosterman contraction $< 1 - 1 slash "poly"(p)$ on $1 slash "poly"(p)$ arbitrary bad sets],
       [Permuted ROBP $k$-Forrelation],
-      [$k in {2, 3}$, poly width: $in "PromiseBPP"$; $k = "poly"(N)$, width 4: `PromiseBQP`-c],
-      [Constant $k >= 4$ at width 4; derandomizing width-4 2-Forrelation from $"BPP"$ to $"P"$],
+      [$k in {2, 3}$ & 3-perm $k = 4$: $in "PromiseBPP"$; 4-perm $k = 4$ width $4$: scale-$1$ cubic `IQP` (`#P`-hard)],
+      [Derandomizing width-$4$ permuted `2-Forr` from $"PromiseBPP"$ to $"PromiseP"$ (or constant-gap `BQP`-c)],
       [White-Box Extremal ($|Phi| = 1$)],
-      [ROBP $in "P"$; `GS26` degree-$d$ in $O(n^(d+1))$; `CCM26` Gold $cal(M)^\#$ in $O(n^4)$],
-      [Affine-scrambled non-$cal(M)^\#$ Dillon $cal("PS")_"ap"$ projective spreads and Kasami bents],
-      [Dynamic Gravitational QEC],
-      [$k$-cube parity cancels static multipoles of order $< k$; `SM16` $nu_R$ ($-27 + 3^3 = 0$)],
-      [3D QEC threshold vs. coherent $N^2$ Margolus–Levitin octupole bremsstrahlung],
+      [ROBP $in "P"$; `GS26` $O(n^(d+1))$; `CCM26` Gold $O(n^4)$; Dillon $cal("PS")_"ap"$, $k=3$ Kasami ($n=22$), & Niho ANFs],
+      [Opaque `P/poly` Boolean circuits for degree-$n slash 2$ Payne $cal(H)$-class hyperoval bent functions],
+      [`(3+1)D` `SMG` & Grav QEC],
+      [$"Cl"_(8,0)$ `[8,4,4]`/`16`-mode `SMG` ($Delta E = 14$, `0/28` bilinears) + `Spin(10)` `SM16` + $k$-cube multipoles],
+      [`(3+1)D` continuum chiral lattice RG ($dim[psi^4] = 6 > 4$) & 3D QEC vs. coherent $N^2$ bremsstrahlung],
     )
   ],
 )

@@ -145,23 +145,23 @@ def kfj_isHomog {n : Nat} (d : Nat) (f : kfj_Jet2 n) : Prop :=
 
 theorem kfj_jetAdd_comm {n : Nat} (f g : kfj_Jet2 n) :
     kfj_jetAdd f g = kfj_jetAdd g f := by
-  funext m; unfold kfj_jetAdd; cases f m <;> cases g m <;> rfl
+  funext m; unfold kfj_jetAdd; bool_cases f m, g m
 
 theorem kfj_jetAdd_assoc {n : Nat} (f g h : kfj_Jet2 n) :
     kfj_jetAdd (kfj_jetAdd f g) h = kfj_jetAdd f (kfj_jetAdd g h) := by
-  funext m; unfold kfj_jetAdd; cases f m <;> cases g m <;> cases h m <;> rfl
+  funext m; unfold kfj_jetAdd; bool_cases f m, g m, h m
 
 theorem kfj_jetAdd_self {n : Nat} (f : kfj_Jet2 n) :
     kfj_jetAdd f f = kfj_jetZero := by
-  funext m; unfold kfj_jetAdd kfj_jetZero; cases f m <;> rfl
+  funext m; unfold kfj_jetAdd kfj_jetZero; bool_cases f m
 
 theorem kfj_jetAdd_zero_left {n : Nat} (f : kfj_Jet2 n) :
     kfj_jetAdd kfj_jetZero f = f := by
-  funext m; unfold kfj_jetAdd kfj_jetZero; cases f m <;> rfl
+  funext m; unfold kfj_jetAdd kfj_jetZero; bool_cases f m
 
 theorem kfj_jetAdd_zero_right {n : Nat} (f : kfj_Jet2 n) :
     kfj_jetAdd f kfj_jetZero = f := by
-  funext m; unfold kfj_jetAdd kfj_jetZero; cases f m <;> rfl
+  funext m; unfold kfj_jetAdd kfj_jetZero; bool_cases f m
 
 theorem kfj_jetMul_comm {n : Nat} (f g : kfj_Jet2 n) :
     kfj_jetMul f g = kfj_jetMul g f := by

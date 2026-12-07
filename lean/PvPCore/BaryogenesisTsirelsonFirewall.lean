@@ -1166,6 +1166,188 @@ theorem btf_unique_singlet_completing_sm16 (q : Int) :
     · intro h; rw [h]; decide
   exact ⟨hGrav, hCubic, hGravIff, hCubicIff, hGravIff.trans hCubicIff.symm⟩
 
+/-- Parametric `15`-fermion `SU(3)_c × SU(2)_L` left-handed Weyl generation
+    `(3,2) ⊕ (3bar,1) ⊕ (3bar,1) ⊕ (1,2) ⊕ (1,1)` with symbolic integer hypercharges
+    `(yQ, yu, yd, yL, ye)`. -/
+def btf_sm15ParametricReps (yQ yu yd yL ye : Int) : List BtfWeylMultiplet :=
+  [ { colorDim := 3, colorIdx := 1, colorChiral :=  1, weakDim := 2, weakIdx := 1, y6 := yQ, b3 :=  1, l3 :=  0 }
+  , { colorDim := 3, colorIdx := 1, colorChiral := -1, weakDim := 1, weakIdx := 0, y6 := yu, b3 := -1, l3 :=  0 }
+  , { colorDim := 3, colorIdx := 1, colorChiral := -1, weakDim := 1, weakIdx := 0, y6 := yd, b3 := -1, l3 :=  0 }
+  , { colorDim := 1, colorIdx := 0, colorChiral :=  0, weakDim := 2, weakIdx := 1, y6 := yL, b3 :=  0, l3 :=  3 }
+  , { colorDim := 1, colorIdx := 0, colorChiral :=  0, weakDim := 1, weakIdx := 0, y6 := ye, b3 :=  0, l3 := -3 }
+  ]
+
+theorem btf_sm15ParametricReps_sm :
+    btf_sm15ParametricReps 1 (-4) 2 (-3) 6 = btf_sm15Reps := rfl
+
+/-- **Geng–Marshak (`1989`) `SM15` Hypercharge Uniqueness (`btf_geng_marshak_sm15_hypercharge_uniqueness`)**:
+    For symbolic integer hypercharges `(yQ, yu, yd, yL, ye)` on the five `SU(3)_c × SU(2)_L`
+    multiplets `(3,2), (3bar,1), (3bar,1), (1,2), (1,1)`, the four gauge and gravitational
+    hypercharge anomaly conditions (`SU(3)^2 U(1)_Y = 0`, `SU(2)^2 U(1)_Y = 0`,
+    `Grav^2 U(1)_Y = 0`, `U(1)_Y^3 = 0`) vanish simultaneously if and only if `(yQ, yu, yd, yL, ye)`
+    lies on one of three algebraic branches:
+    1. Degenerate vectorlike branch: `yQ = 0 ∧ yL = 0 ∧ ye = 0 ∧ yd = -yu`,
+    2. Standard Model chiral branch: `yu = -4 * yQ ∧ yd = 2 * yQ ∧ yL = -3 * yQ ∧ ye = 6 * yQ`,
+    3. `u_R^c ↔ d_R^c` swapped Standard Model branch:
+       `yu = 2 * yQ ∧ yd = -4 * yQ ∧ yL = -3 * yQ ∧ ye = 6 * yQ`. -/
+theorem btf_geng_marshak_sm15_hypercharge_uniqueness (yQ yu yd yL ye : Int) :
+    let reps := btf_sm15ParametricReps yQ yu yd yL ye
+    (btf_su3SqAnomaly reps (fun m => m.y6) = 0 ∧
+     btf_su2SqAnomaly reps (fun m => m.y6) = 0 ∧
+     btf_gravAnomaly reps (fun m => m.y6) = 0 ∧
+     btf_cubicAnomaly reps (fun m => m.y6) = 0) ↔
+    ((yQ = 0 ∧ yL = 0 ∧ ye = 0 ∧ yd = -yu) ∨
+     (yu = -4 * yQ ∧ yd = 2 * yQ ∧ yL = -3 * yQ ∧ ye = 6 * yQ) ∨
+     (yu = 2 * yQ ∧ yd = -4 * yQ ∧ yL = -3 * yQ ∧ ye = 6 * yQ)) := by
+  intro reps
+  have hSu3Eq : btf_su3SqAnomaly reps (fun m => m.y6) = 2 * yQ + yu + yd := by
+    change ((((0 + 1 * 2 * yQ) + 1 * 1 * yu) + 1 * 1 * yd) + 0 * 2 * yL) + 0 * 1 * ye = _
+    poly_ring_r
+  have hSu2Eq : btf_su2SqAnomaly reps (fun m => m.y6) = 6 * yQ + 2 * yL := by
+    change ((((0 + 3 * 2 * 1 * yQ) + 3 * 1 * 0 * yu) + 3 * 1 * 0 * yd) + 1 * 2 * 1 * yL) + 1 * 1 * 0 * ye = _
+    poly_ring_r
+  have hGravEq : btf_gravAnomaly reps (fun m => m.y6) = 6 * yQ + 3 * yu + 3 * yd + 2 * yL + ye := by
+    change ((((0 + 3 * 2 * yQ) + 3 * 1 * yu) + 3 * 1 * yd) + 1 * 2 * yL) + 1 * 1 * ye = _
+    poly_ring_r
+  have hCubEq : btf_cubicAnomaly reps (fun m => m.y6) =
+      6 * (yQ * yQ * yQ) + 3 * (yu * yu * yu) + 3 * (yd * yd * yd) +
+      2 * (yL * yL * yL) + (ye * ye * ye) := by
+    change ((((0 + (3 * 2) * (yQ * yQ * yQ)) + (3 * 1) * (yu * yu * yu)) + (3 * 1) * (yd * yd * yd)) +
+      (1 * 2) * (yL * yL * yL)) + (1 * 1) * (ye * ye * ye) = _
+    poly_ring_r
+  rw [hSu3Eq, hSu2Eq, hGravEq, hCubEq]
+  constructor
+  · rintro ⟨h3, h2, hg, hc⟩
+    have hyd : yd = -2 * yQ - yu := by
+      calc yd = (2 * yQ + yu + yd) - 2 * yQ - yu := by poly_ring_r
+        _ = 0 - 2 * yQ - yu := by rw [h3]
+        _ = -2 * yQ - yu := by poly_ring_r
+    have hyL : yL = -3 * yQ := by
+      have h2f : (2 : Int) * (yL + 3 * yQ) = 0 := by
+        calc (2 : Int) * (yL + 3 * yQ) = 6 * yQ + 2 * yL := by poly_ring_r
+          _ = 0 := h2
+      rcases Int.mul_eq_zero.mp h2f with h2z | hL0
+      · exact absurd h2z (by decide)
+      · calc yL = (yL + 3 * yQ) - 3 * yQ := by poly_ring_r
+          _ = 0 - 3 * yQ := by rw [hL0]
+          _ = -3 * yQ := by poly_ring_r
+    have hye : ye = 6 * yQ := by
+      calc ye = (6 * yQ + 3 * yu + 3 * yd + 2 * yL + ye) -
+            3 * (2 * yQ + yu + yd) - (6 * yQ + 2 * yL) + 6 * yQ := by poly_ring_r
+        _ = 0 - 3 * 0 - 0 + 6 * yQ := by rw [hg, h3, h2]
+        _ = 6 * yQ := by poly_ring_r
+    rw [hyd, hyL, hye] at hc
+    have hPoly :
+        6 * (yQ * yQ * yQ) + 3 * (yu * yu * yu) +
+        3 * ((-2 * yQ - yu) * (-2 * yQ - yu) * (-2 * yQ - yu)) +
+        2 * ((-3 * yQ) * (-3 * yQ) * (-3 * yQ)) +
+        ((6 * yQ) * (6 * yQ) * (6 * yQ)) =
+        (-18 * yQ) * (yu + 4 * yQ) * (yu - 2 * yQ) := by
+      poly_ring_r
+    rw [hPoly] at hc
+    rcases Int.mul_eq_zero.mp hc with h12 | h3f
+    · rcases Int.mul_eq_zero.mp h12 with h1 | h2f
+      · left
+        rcases Int.mul_eq_zero.mp h1 with h18 | hyQ
+        · exact absurd h18 (by decide)
+        · refine ⟨hyQ, ?_, ?_, ?_⟩
+          · rw [hyL, hyQ]; poly_ring_r
+          · rw [hye, hyQ]; poly_ring_r
+          · rw [hyd, hyQ]; poly_ring_r
+      · right; left
+        have hyu : yu = -4 * yQ := by
+          calc yu = (yu + 4 * yQ) - 4 * yQ := by poly_ring_r
+            _ = 0 - 4 * yQ := by rw [h2f]
+            _ = -4 * yQ := by poly_ring_r
+        refine ⟨hyu, ?_, hyL, hye⟩
+        rw [hyd, hyu]; poly_ring_r
+    · right; right
+      have hyu : yu = 2 * yQ := by
+        calc yu = (yu - 2 * yQ) + 2 * yQ := by poly_ring_r
+          _ = 0 + 2 * yQ := by rw [h3f]
+          _ = 2 * yQ := by poly_ring_r
+      refine ⟨hyu, ?_, hyL, hye⟩
+      rw [hyd, hyu]; poly_ring_r
+  · rintro (⟨hyQ, hyL, hye, hyd⟩ | ⟨hyu, hyd, hyL, hye⟩ | ⟨hyu, hyd, hyL, hye⟩)
+    · subst hyQ hyL hye hyd
+      refine ⟨by poly_ring_r, by poly_ring_r, by poly_ring_r, by poly_ring_r⟩
+    · subst hyu hyd hyL hye
+      refine ⟨by poly_ring_r, by poly_ring_r, by poly_ring_r, by poly_ring_r⟩
+    · subst hyu hyd hyL hye
+      refine ⟨by poly_ring_r, by poly_ring_r, by poly_ring_r, by poly_ring_r⟩
+
+/-- Structural ascending enumeration of `Fin n` without external dependencies. -/
+def btf_finRange : (n : Nat) → List (Fin n)
+  | 0 => []
+  | n + 1 => (btf_finRange n).map Fin.castSucc ++ [Fin.last n]
+
+/-- `k`-th fermion occupation bit (`0` or `1` as `Int`) in the 5-fermion `Spin(10)` Fock space `Fin 32`. -/
+def btf_spin10Bit (b : Fin 32) (k : Nat) : Int :=
+  if decide ((b.val / (2 ^ k)) % 2 = 1) then 1 else 0
+
+/-- Color occupation weight `b_0 + b_1 + b_2 ∈ {0, 1, 2, 3}` on `Fin 32`. -/
+def btf_spin10ColorWt (b : Fin 32) : Int :=
+  btf_spin10Bit b 0 + btf_spin10Bit b 1 + btf_spin10Bit b 2
+
+/-- Weak occupation weight `b_3 + b_4 ∈ {0, 1, 2}` on `Fin 32`. -/
+def btf_spin10WeakWt (b : Fin 32) : Int :=
+  btf_spin10Bit b 3 + btf_spin10Bit b 4
+
+/-- Even-parity chiral projector `(cWt + wWt) mod 2 = 0` cutting out `Λ^{even}(C^5) ⊂ Λ^*(C^5)`. -/
+def btf_spin10IsEven (b : Fin 32) : Bool :=
+  decide ((btf_spin10ColorWt b + btf_spin10WeakWt b) % 2 = 0)
+
+/-- Explicit 16-state chiral spinor basis `Λ^{even}(C^5)` of `Spin(10)`. -/
+def btf_spin10EvenSpinor : List (Fin 32) :=
+  (btf_finRange 32).filter btf_spin10IsEven
+
+/-- Cleared hypercharge Cartan generator `Y_6 = -2 * cWt + 3 * wWt` from traceless `SU(5) ⊂ Spin(10)`. -/
+def btf_spin10_y6 (b : Fin 32) : Int :=
+  -2 * btf_spin10ColorWt b + 3 * btf_spin10WeakWt b
+
+/-- Cleared `3(B - L) = 3 - 2 * cWt` Cartan generator commuting with `SU(5)` inside `Spin(10)`. -/
+def btf_spin10_bl3 (b : Fin 32) : Int :=
+  3 - 2 * btf_spin10ColorWt b
+
+/-- Integer sum over the even-parity `Spin(10)` chiral spinor `Λ^{even}(C^5)`. -/
+def btf_spin10EvenSum (f : Fin 32 → Int) : Int :=
+  btf_spin10EvenSpinor.foldl (fun acc b => acc + f b) 0
+
+/-- Multiplicity of the `(cWt, wWt)` occupation sector inside `Λ^{even}(C^5)`. -/
+def btf_spin10SectorCount (cWt wWt : Int) : Int :=
+  btf_spin10EvenSum (fun b =>
+    if decide (btf_spin10ColorWt b = cWt ∧ btf_spin10WeakWt b = wWt) then 1 else 0)
+
+/-- The six occupation sectors `(cWt, wWt)` of `Λ^{even}(C^5)` ordered as `[Q_L, u_R^c, d_R^c, L_L, e_R^c, ν_R^c]`. -/
+def btf_spin10EvenSectors : List (Int × Int) :=
+  [(1, 1), (2, 0), (2, 2), (3, 1), (0, 2), (0, 0)]
+
+/-- **`Spin(10)` Chiral Spinor `Λ^{even}(C^5)` Generates `SM16` (`btf_spin10_even_spinor_generates_sm16`)**:
+    Filtering the 5-fermion Fock basis `Fin 32` (`3` color bits + `2` weak bits) to even total
+    occupation `(cWt + wWt) % 2 == 0` produces an exact 16-dimensional chiral spinor whose
+    Cartan generators `Y_6 = -2 cWt + 3 wWt` and `(B - L)_3 = 3 - 2 cWt` decompose into the six
+    sectors `(1,1), (2,0), (2,2), (3,1), (0,2), (0,0)` with multiplicities `[6, 3, 3, 2, 1, 1]`
+    and charges matching `[Q_L, u_R^c, d_R^c, L_L, e_R^c, ν_R^c]` of `btf_sm16Reps` entry-for-entry,
+    with identical gravitational, cubic, and mixed `U(1)_Y × U(1)_{B-L}` anomaly traces. -/
+theorem btf_spin10_even_spinor_generates_sm16 :
+    btf_spin10EvenSpinor.length = 16 ∧
+    btf_spin10EvenSectors.map (fun p => btf_spin10SectorCount p.1 p.2) = [6, 3, 3, 2, 1, 1] ∧
+    btf_spin10EvenSectors.map (fun p =>
+      (btf_spin10SectorCount p.1 p.2, -2 * p.1 + 3 * p.2, 3 - 2 * p.1)) =
+      btf_sm16Reps.map (fun m => (m.mult, m.y6, m.bl3)) ∧
+    btf_spin10EvenSum (fun _ => 1) = btf_weylCount btf_sm16Reps ∧
+    btf_spin10EvenSum btf_spin10_y6 = btf_gravAnomaly btf_sm16Reps (fun m => m.y6) ∧
+    btf_spin10EvenSum (fun b => btf_spin10_y6 b * btf_spin10_y6 b * btf_spin10_y6 b) =
+      btf_cubicAnomaly btf_sm16Reps (fun m => m.y6) ∧
+    btf_spin10EvenSum btf_spin10_bl3 = btf_gravAnomaly btf_sm16Reps (fun m => m.bl3) ∧
+    btf_spin10EvenSum (fun b => btf_spin10_bl3 b * btf_spin10_bl3 b * btf_spin10_bl3 b) =
+      btf_cubicAnomaly btf_sm16Reps (fun m => m.bl3) ∧
+    btf_spin10EvenSum (fun b => (btf_spin10_y6 b * btf_spin10_y6 b) * btf_spin10_bl3 b) =
+      btf_mixedU1Anomaly btf_sm16Reps (fun m => m.y6) (fun m => m.bl3) ∧
+    btf_spin10EvenSum (fun b => btf_spin10_y6 b * (btf_spin10_bl3 b * btf_spin10_bl3 b)) =
+      btf_mixedU1Anomaly btf_sm16Reps (fun m => m.bl3) (fun m => m.y6) := by
+  decide
+
 end BtfStandardModelAnomalies
 
 /-! ### Part 3: The Nature of Nonlocality — Landau–Tsirelson `2 * sqrt(2)` vs. van Dam `PR-Box` Firewall -/

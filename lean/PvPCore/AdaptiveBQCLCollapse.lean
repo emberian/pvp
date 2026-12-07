@@ -3924,4 +3924,427 @@ theorem abqcl_dual_subspace_qnc0_circuit_exact (inv2 : R) (h2 : inv2 + inv2 = 1)
 
 end DualSubspaceQNC0Circuit
 
+/-! #### Stinespring LCU Block Encoding, `DQC_k → DQC_1` Mask Extraction, and the Walk-Reduced
+  Dual-Subspace Separation
+
+  1. From any orthogonal Stinespring dilation `V`, the one-ancilla LCU circuit
+     `(H ⊗ I) (|0⟩⟨0| ⊗ I + |1⟩⟨1| ⊗ (-V)) (H ⊗ I)` is orthogonal and block-encodes
+     `inv2 · (I - S)` for the environment-`|e0⟩` block `S`.
+  2. The `DQC_k` trace is the uniform average of `2^k` one-clean-qubit Hadamard tests, so a
+     `DQC_k` gap `Δ` is realized by one Pauli mask; the mask is a cube maximizer.
+  3. Composing the `QNC^0` coset circuit with the `T`-query `DQC_k` lower bound gives the
+     separation from `DQC_k^O` and from every walk-reduced adaptive `BQCL_{EPR,ε}^O` machine,
+     independent of the catalyst dimension `d`. -/
+
+section StinespringLCUBlockEncoding
+
+open CommRingOps
+
+variable {R : Type} [CommRingOps R]
+
+theorem abqcl_fin2_cases (i : Fin 2) : i = 0 ∨ i = 1 := by
+  match i with
+  | 0 => exact Or.inl rfl
+  | 1 => exact Or.inr rfl
+
+/-- Real Hadamard `H = s · [[1, 1], [1, -1]]`, where `s` plays the role of `1/√2`. -/
+def abqcl_had2 (s : R) : Mat 2 2 R := fun i j => if i.val = 1 ∧ j.val = 1 then -s else s
+
+theorem abqcl_had2_symm (s : R) : transpose (abqcl_had2 s) = abqcl_had2 s := by
+  funext i j
+  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;> rfl
+
+theorem abqcl_had2_sq (inv2 s : R) (h2 : inv2 + inv2 = 1) (hs : s * s = inv2) :
+    matMul (abqcl_had2 s) (abqcl_had2 s) = matId 2 := by
+  funext i j
+  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
+    simp [matMul, finSum, abqcl_had2, matId]
+  all_goals first | (rw [← h2, ← hs]; poly_ring_r) | poly_ring_r
+
+theorem abqcl_had2_orth (inv2 s : R) (h2 : inv2 + inv2 = 1) (hs : s * s = inv2) :
+    IsOrthogonalMat (abqcl_had2 s) := by
+  refine ⟨?_, ?_⟩ <;> rw [abqcl_had2_symm, abqcl_had2_sq inv2 s h2 hs]
+
+theorem abqcl_matKron_add_left {a b c d : Nat} (A B : Mat a b R) (C : Mat c d R) :
+    matAdd (matKron A C) (matKron B C) = matKron (matAdd A B) C := by
+  apply mat_prod_ext; intro i τ1 j τ2
+  simp only [matAdd, matKron_encodePair]; exact (right_distrib _ _ _).symm
+
+theorem abqcl_matKron_zero_left {a b c d : Nat} (C : Mat c d R) :
+    matKron (fun _ _ => (0 : R) : Mat a b R) C = fun _ _ => 0 := by
+  funext i j; simp only [matKron]; exact zero_mul _
+
+theorem abqcl_matAdd_zero_right {a b : Nat} (A : Mat a b R) : matAdd A (fun _ _ => 0) = A := by
+  funext i j; exact add_zero _
+
+theorem abqcl_matAdd_zero_left {a b : Nat} (A : Mat a b R) : matAdd (fun _ _ => 0) A = A := by
+  funext i j; exact zero_add _
+
+theorem abqcl_P0_mul_P0 : matMul (abqcl_P0 (R := R)) abqcl_P0 = abqcl_P0 := by
+  funext i j
+  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
+    simp [matMul, finSum, abqcl_P0] <;> poly_ring_r
+
+theorem abqcl_P1_mul_P1 : matMul (abqcl_P1 (R := R)) abqcl_P1 = abqcl_P1 := by
+  funext i j
+  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
+    simp [matMul, finSum, abqcl_P1] <;> poly_ring_r
+
+theorem abqcl_P0_mul_P1 : matMul (abqcl_P0 (R := R)) abqcl_P1 = fun _ _ => 0 := by
+  funext i j
+  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
+    simp [matMul, finSum, abqcl_P0, abqcl_P1] <;> poly_ring_r
+
+theorem abqcl_P1_mul_P0 : matMul (abqcl_P1 (R := R)) abqcl_P0 = fun _ _ => 0 := by
+  funext i j
+  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
+    simp [matMul, finSum, abqcl_P0, abqcl_P1] <;> poly_ring_r
+
+theorem abqcl_P0_add_P1 : matAdd (abqcl_P0 (R := R)) abqcl_P1 = matId 2 := by
+  funext i j
+  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
+    simp [matAdd, abqcl_P0, abqcl_P1, matId] <;> poly_ring_r
+
+theorem abqcl_ctrl_mul {N : Nat} (W X : Mat N N R) :
+    matMul (abqcl_ctrl W) (abqcl_ctrl X) = abqcl_ctrl (matMul W X) := by
+  unfold abqcl_ctrl
+  rw [matMul_add_left, matMul_add_right, matMul_add_right, matKron_mul, matKron_mul, matKron_mul,
+    matKron_mul, abqcl_P0_mul_P0, abqcl_P0_mul_P1, abqcl_P1_mul_P0, abqcl_P1_mul_P1,
+    abqcl_matKron_zero_left, abqcl_matKron_zero_left, abqcl_matAdd_zero_right,
+    abqcl_matAdd_zero_left, matMul_id_left]
+
+theorem abqcl_transpose_ctrl {N : Nat} (W : Mat N N R) :
+    transpose (abqcl_ctrl W) = abqcl_ctrl (transpose W) := by
+  unfold abqcl_ctrl
+  rw [abqcl_transpose_matAdd, transpose_matKron, transpose_matKron, transpose_matId]
+  have h0 : transpose (abqcl_P0 (R := R)) = abqcl_P0 := by
+    funext i j
+    rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;> rfl
+  have h1 : transpose (abqcl_P1 (R := R)) = abqcl_P1 := by
+    funext i j
+    rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;> rfl
+  rw [h0, h1]
+
+theorem abqcl_ctrl_id (N : Nat) : abqcl_ctrl (matId N : Mat N N R) = matId (2 * N) := by
+  unfold abqcl_ctrl
+  rw [abqcl_matKron_add_left, abqcl_P0_add_P1, matKron_id]
+
+theorem abqcl_ctrl_orth {N : Nat} {W : Mat N N R} (hW : IsOrthogonalMat W) :
+    IsOrthogonalMat (abqcl_ctrl W) := by
+  refine ⟨?_, ?_⟩
+  · rw [abqcl_transpose_ctrl, abqcl_ctrl_mul, hW.1, abqcl_ctrl_id]
+  · rw [abqcl_transpose_ctrl, abqcl_ctrl_mul, hW.2, abqcl_ctrl_id]
+
+theorem abqcl_matNeg_orth {N : Nat} {V : Mat N N R} (hV : IsOrthogonalMat V) :
+    IsOrthogonalMat (matNeg V) := by
+  have hT : transpose (matNeg V) = matNeg (transpose V) := rfl
+  have key : ∀ A B : Mat N N R, matMul (matNeg A) (matNeg B) = matMul A B := by
+    intro A B; funext i j; simp only [matMul, matNeg]
+    exact finSum_congr (fun l => neg_mul_neg _ _)
+  exact ⟨by rw [hT, key, hV.1], by rw [hT, key, hV.2]⟩
+
+/-- One-ancilla LCU unitary `U_LCU = (H ⊗ I) (|0⟩⟨0| ⊗ I + |1⟩⟨1| ⊗ (-V)) (H ⊗ I)`. -/
+def abqcl_lcu {N : Nat} (s : R) (V : Mat N N R) : Mat (2 * N) (2 * N) R :=
+  matMul (matKron (abqcl_had2 s) (matId N))
+    (matMul (abqcl_ctrl (matNeg V)) (matKron (abqcl_had2 s) (matId N)))
+
+/-- Environment-`|e0⟩` block `S = (⟨e0| ⊗ I) V (|e0⟩ ⊗ I)` of a Stinespring dilation. -/
+def abqcl_stinespringBlock {De Ds : Nat} (V : Mat (De * Ds) (De * Ds) R) (e0 : Fin De) :
+    Mat Ds Ds R :=
+  fun i j => V (encodePair (e0, i)) (encodePair (e0, j))
+
+theorem abqcl_lcu_eq {N : Nat} (s : R) (V : Mat N N R) :
+    abqcl_lcu s V =
+      matAdd (matKron (matMul (abqcl_had2 s) (matMul abqcl_P0 (abqcl_had2 s))) (matId N))
+        (matKron (matMul (abqcl_had2 s) (matMul abqcl_P1 (abqcl_had2 s))) (matNeg V)) := by
+  unfold abqcl_lcu abqcl_ctrl
+  rw [matMul_add_left, matMul_add_right, matKron_mul, matKron_mul, matKron_mul, matKron_mul,
+    matMul_id_left, matMul_id_left, matMul_id_right, matMul_id_left]
+
+/-- The `|0⟩_lcu` block of `U_LCU` is exactly `inv2 · (I - V)`. -/
+theorem abqcl_lcu_block_zero (inv2 s : R) (hs : s * s = inv2) {N : Nat} (V : Mat N N R)
+    (x y : Fin N) :
+    abqcl_lcu s V (encodePair ((0 : Fin 2), x)) (encodePair ((0 : Fin 2), y)) =
+      inv2 * (matId N x y - V x y) := by
+  rw [abqcl_lcu_eq]
+  simp only [matAdd, matKron_encodePair, matNeg]
+  have e0 : matMul (abqcl_had2 s) (matMul abqcl_P0 (abqcl_had2 s)) (0 : Fin 2) (0 : Fin 2) = inv2 := by
+    simp [matMul, finSum, abqcl_had2, abqcl_P0]; rw [← hs]; poly_ring_r
+  have e1 : matMul (abqcl_had2 s) (matMul abqcl_P1 (abqcl_had2 s)) (0 : Fin 2) (0 : Fin 2) = inv2 := by
+    simp [matMul, finSum, abqcl_had2, abqcl_P1]; rw [← hs]; poly_ring_r
+  rw [e0, e1]; poly_ring_r
+
+/-- **Stinespring LCU Block Encoding (`abqcl_stinespring_lcu_block_encoding_unitary_and_exact`)**:
+    for every orthogonal Stinespring dilation `V` on `Fin (De * Ds)` and every environment start
+    state `|e0⟩`, the one-ancilla LCU circuit
+    `U_LCU = (H ⊗ I) (|0⟩⟨0| ⊗ I + |1⟩⟨1| ⊗ (-V)) (H ⊗ I)` (with `H = s [[1, 1], [1, -1]]`,
+    `s^2 = inv2`, `inv2 + inv2 = 1`) is orthogonal, and its `(|0⟩_lcu ⊗ |e0⟩_env)` block equals
+    `inv2 · (I_{Ds} - S)` with `S = (⟨e0| ⊗ I) V (|e0⟩ ⊗ I)`. -/
+theorem abqcl_stinespring_lcu_block_encoding_unitary_and_exact (inv2 s : R)
+    (h2 : inv2 + inv2 = 1) (hs : s * s = inv2) {De Ds : Nat} (V : Mat (De * Ds) (De * Ds) R)
+    (hV : IsOrthogonalMat V) (e0 : Fin De) :
+    IsOrthogonalMat (abqcl_lcu s V) ∧
+    (fun i j : Fin Ds => abqcl_lcu s V (encodePair ((0 : Fin 2), encodePair (e0, i)))
+        (encodePair ((0 : Fin 2), encodePair (e0, j)))) =
+      matScale inv2 (matSub (matId Ds) (abqcl_stinespringBlock V e0)) := by
+  refine ⟨?_, ?_⟩
+  · exact isOrthogonalMat_mul (matKron_orthogonal (abqcl_had2_orth inv2 s h2 hs)
+      (isOrthogonalMat_id _)) (isOrthogonalMat_mul (abqcl_ctrl_orth (abqcl_matNeg_orth hV))
+        (matKron_orthogonal (abqcl_had2_orth inv2 s h2 hs) (isOrthogonalMat_id _)))
+  · funext i j
+    rw [abqcl_lcu_block_zero inv2 s hs]
+    simp only [matScale, matSub, abqcl_stinespringBlock]
+    rw [← matKron_id, matKron_encodePair]
+    simp only [matId, ↓reduceIte, one_mul]
+
+end StinespringLCUBlockEncoding
+
+section DQCkToDQC1MaskExtraction
+
+open CommRingOps LinearOrderedCommRing
+
+variable {R : Type} [LinearOrderedCommRing R]
+
+/-- One-clean-qubit Hadamard test on `V = (Z_mask ⊗ I) W`:
+    `HTest(W, mask) = Tr((X ⊗ I) · C_V (|+⟩⟨+| ⊗ I) C_V^T)`. -/
+def abqcl_htest (inv2 : R) {k c : Nat} (W : Mat (2 ^ k * 2 ^ c) (2 ^ k * 2 ^ c) R)
+    (mask : Fin k → Bool) : R :=
+  matTrace (matMul (matKron abqcl_X2 (matId (2 ^ k * 2 ^ c)))
+    (matMul (matMul (abqcl_ctrl (matMul (matKron (abqcl_zMask k mask) (matId (2 ^ c))) W))
+        (matKron (abqcl_plusProj inv2) (matId (2 ^ k * 2 ^ c))))
+      (transpose (abqcl_ctrl (matMul (matKron (abqcl_zMask k mask) (matId (2 ^ c))) W)))))
+
+/-- **`DQC_k` Trace as an Average of `DQC_1` Hadamard Tests
+    (`abqcl_dqck_eq_average_dqc1_hadamard_tests`)**:
+    `Tr((|0^k⟩⟨0^k| ⊗ I) W) = 2^{-k} ∑_{mask} HTest(W, mask)`. -/
+theorem abqcl_dqck_eq_average_dqc1_hadamard_tests (inv2 : R) (h2 : inv2 + inv2 = 1) (k c : Nat)
+    (W : Mat (2 ^ k * 2 ^ c) (2 ^ k * 2 ^ c) R) :
+    matTrace (matMul (matKron (abqcl_zeroProjK k) (matId (2 ^ c))) W) =
+      abqcl_invPow inv2 k * cubeSum (fun mask => abqcl_htest inv2 W mask) := by
+  rw [abqcl_dqck_trace_eq_average_dqc1_pauli_traces inv2 h2 k c W]
+  congr 1
+  congr 1
+  funext mask
+  exact (abqcl_dqc1_hadamard_test_trace inv2 h2 _).symm
+
+theorem abqcl_invPow_nonneg {inv2 : R} (h : le 0 inv2) : ∀ k : Nat, le 0 (abqcl_invPow inv2 k)
+  | 0 => Or.inl zero_lt_one
+  | k + 1 => mul_nonneg h (abqcl_invPow_nonneg h k)
+
+/-- Every function on the cube attains its maximum (by recursion on the last coordinate, using
+    only trichotomy inside a `Prop` goal). -/
+theorem abqcl_cube_exists_max : ∀ {k : Nat} (f : (Fin k → Bool) → R),
+    ∃ x, ∀ y, le (f y) (f x)
+  | 0, f => ⟨fun i => i.elim0, fun y => by
+      rw [show y = (fun i : Fin 0 => i.elim0) from funext fun i => i.elim0]; exact le_refl _⟩
+  | k + 1, f => by
+      obtain ⟨x0, h0⟩ := abqcl_cube_exists_max (fun x => f (bsnoc x false))
+      obtain ⟨x1, h1⟩ := abqcl_cube_exists_max (fun x => f (bsnoc x true))
+      have hy : ∀ y : Fin (k + 1) → Bool,
+          le (f y) (f (bsnoc x0 false)) ∨ le (f y) (f (bsnoc x1 true)) := by
+        intro y
+        rw [← bsnoc_eta y]
+        cases y (Fin.last k)
+        · exact Or.inl (h0 _)
+        · exact Or.inr (h1 _)
+      rcases lt_trichotomy (f (bsnoc x0 false)) (f (bsnoc x1 true)) with hlt | heq | hgt
+      · exact ⟨bsnoc x1 true, fun y => (hy y).elim (fun h => le_trans h (Or.inl hlt)) id⟩
+      · exact ⟨bsnoc x1 true, fun y => (hy y).elim (fun h => le_trans h (Or.inr heq)) id⟩
+      · exact ⟨bsnoc x0 false, fun y => (hy y).elim id (fun h => le_trans h (Or.inl hgt))⟩
+
+/-- Computable maximizer over `{0,1}^k` for a decidable strict order. -/
+def abqcl_argmaxCube [∀ a b : R, Decidable (a < b)] :
+    {k : Nat} → ((Fin k → Bool) → R) → (Fin k → Bool)
+  | 0, _ => fun i => i.elim0
+  | _ + 1, f =>
+      if f (bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x false))) false) <
+          f (bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x true))) true)
+        then bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x true))) true
+        else bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x false))) false
+
+theorem abqcl_argmaxCube_max [∀ a b : R, Decidable (a < b)] :
+    ∀ {k : Nat} (f : (Fin k → Bool) → R) (y : Fin k → Bool), le (f y) (f (abqcl_argmaxCube f))
+  | 0, f, y => by
+      rw [show y = (fun i : Fin 0 => i.elim0) from funext fun i => i.elim0]; exact le_refl _
+  | k + 1, f, y => by
+      have h0 := abqcl_argmaxCube_max (fun x => f (bsnoc x false))
+      have h1 := abqcl_argmaxCube_max (fun x => f (bsnoc x true))
+      have hy : le (f y) (f (bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x false))) false)) ∨
+          le (f y) (f (bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x true))) true)) := by
+        rw [← bsnoc_eta y]
+        cases y (Fin.last k)
+        · exact Or.inl (h0 _)
+        · exact Or.inr (h1 _)
+      show le (f y) (f (if f (bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x false))) false) <
+          f (bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x true))) true)
+        then bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x true))) true
+        else bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x false))) false))
+      by_cases hlt : f (bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x false))) false) <
+          f (bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x true))) true)
+      · rw [ite_eq_left hlt]; exact hy.elim (fun h => le_trans h (Or.inl hlt)) id
+      · rw [ite_eq_right hlt]
+        refine hy.elim id (fun h => le_trans h ?_)
+        rcases lt_trichotomy (f (bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x false))) false))
+          (f (bsnoc (abqcl_argmaxCube (fun x => f (bsnoc x true))) true)) with h' | h' | h'
+        · exact absurd h' hlt
+        · exact Or.inr h'.symm
+        · exact Or.inl h'
+
+/-- `∑_{x ∈ {0,1}^k} f x ≤ 2^k · B` when `f ≤ B` pointwise. -/
+theorem abqcl_cubeSum_le_const : ∀ {k : Nat} (f : (Fin k → Bool) → R) (B : R),
+    (∀ y, le (f y) B) → le (cubeSum f) (intCast ((2 : Int) ^ k) * B)
+  | 0, f, B, h => by
+      show le (f (fun k => k.elim0)) (intCast 1 * B)
+      rw [intCast_one, one_mul]; exact h _
+  | k + 1, f, B, h => by
+      simp only [cubeSum]
+      have hs := add_le_add_bp (abqcl_cubeSum_le_const (fun x => f (bsnoc x false)) B (fun _ => h _))
+        (abqcl_cubeSum_le_const (fun x => f (bsnoc x true)) B (fun _ => h _))
+      rw [Int.pow_succ, intCast_mul, abqcl_intCast_two]
+      refine le_trans hs (Or.inr ?_)
+      poly_ring_r
+
+/-- Gap transfer: if `Δ ≤ 2^{-k} ∑_x g x` with `0 ≤ inv2` and `f ≤ g(x*)` pointwise, then
+    `Δ ≤ g(x*)`. -/
+theorem abqcl_avg_le_max (inv2 : R) (h2 : inv2 + inv2 = 1) (hinv : le 0 inv2) {k : Nat}
+    (g : (Fin k → Bool) → R) (x : Fin k → Bool) (hx : ∀ y, le (g y) (g x)) (Δ : R)
+    (hΔ : le Δ (abqcl_invPow inv2 k * cubeSum g)) : le Δ (g x) := by
+  refine le_trans hΔ (le_trans (mul_le_mul_of_nonneg_left_bp (abqcl_invPow_nonneg hinv k)
+    (abqcl_cubeSum_le_const g (g x) hx)) (Or.inr ?_))
+  rw [← mul_assoc, abqcl_invPow_mul_two_pow inv2 h2 k, one_mul]
+
+/-- **`DQC_k` Gap ⟹ Single `DQC_1` Hadamard-Test Separation
+    (`abqcl_dqck_gap_implies_dqc1_hadamard_test_separation`)**: for any two walk operators
+    `W_yes, W_no` on `k` clean and `c` maximally mixed qubits, the `DQC_k` trace equals the uniform
+    average of the one-clean-qubit Hadamard tests, and a `k`-clean-qubit trace gap `Δ` is achieved
+    by a single Pauli mask `mask*` whose `DQC_1` Hadamard test separates by at least `Δ`. -/
+theorem abqcl_dqck_gap_implies_dqc1_hadamard_test_separation (inv2 : R) (h2 : inv2 + inv2 = 1)
+    (hinv : 0 < inv2) (k c : Nat) (W_yes W_no : Mat (2 ^ k * 2 ^ c) (2 ^ k * 2 ^ c) R) (Δ : R)
+    (hgap : le Δ (matTrace (matMul (matKron (abqcl_zeroProjK k) (matId (2 ^ c))) W_yes) -
+      matTrace (matMul (matKron (abqcl_zeroProjK k) (matId (2 ^ c))) W_no))) :
+    (matTrace (matMul (matKron (abqcl_zeroProjK k) (matId (2 ^ c))) W_yes) =
+        abqcl_invPow inv2 k * cubeSum (fun mask => abqcl_htest inv2 W_yes mask) ∧
+      matTrace (matMul (matKron (abqcl_zeroProjK k) (matId (2 ^ c))) W_no) =
+        abqcl_invPow inv2 k * cubeSum (fun mask => abqcl_htest inv2 W_no mask)) ∧
+    ∃ mask : Fin k → Bool, le Δ (abqcl_htest inv2 W_yes mask - abqcl_htest inv2 W_no mask) := by
+  have hY := abqcl_dqck_eq_average_dqc1_hadamard_tests inv2 h2 k c W_yes
+  have hN := abqcl_dqck_eq_average_dqc1_hadamard_tests inv2 h2 k c W_no
+  refine ⟨⟨hY, hN⟩, ?_⟩
+  let g : (Fin k → Bool) → R := fun mask => abqcl_htest inv2 W_yes mask - abqcl_htest inv2 W_no mask
+  obtain ⟨x, hx⟩ := abqcl_cube_exists_max g
+  refine ⟨x, abqcl_avg_le_max inv2 h2 (Or.inl hinv) g x hx Δ ?_⟩
+  rw [hY, hN, ← mul_sub, ← cubeSum_sub] at hgap
+  exact hgap
+
+/-- Computable witness: for a decidable order the mask `abqcl_argmaxCube` of the Hadamard-test
+    differences realizes the `DQC_1` separation. -/
+theorem abqcl_dqck_gap_argmax_mask_dqc1_separation [∀ a b : R, Decidable (a < b)] (inv2 : R)
+    (h2 : inv2 + inv2 = 1) (hinv : 0 < inv2) (k c : Nat)
+    (W_yes W_no : Mat (2 ^ k * 2 ^ c) (2 ^ k * 2 ^ c) R) (Δ : R)
+    (hgap : le Δ (matTrace (matMul (matKron (abqcl_zeroProjK k) (matId (2 ^ c))) W_yes) -
+      matTrace (matMul (matKron (abqcl_zeroProjK k) (matId (2 ^ c))) W_no))) :
+    le Δ (abqcl_htest inv2 W_yes (abqcl_argmaxCube (fun mask =>
+        abqcl_htest inv2 W_yes mask - abqcl_htest inv2 W_no mask)) -
+      abqcl_htest inv2 W_no (abqcl_argmaxCube (fun mask =>
+        abqcl_htest inv2 W_yes mask - abqcl_htest inv2 W_no mask))) := by
+  have hY := abqcl_dqck_eq_average_dqc1_hadamard_tests inv2 h2 k c W_yes
+  have hN := abqcl_dqck_eq_average_dqc1_hadamard_tests inv2 h2 k c W_no
+  let g : (Fin k → Bool) → R := fun mask => abqcl_htest inv2 W_yes mask - abqcl_htest inv2 W_no mask
+  refine abqcl_avg_le_max inv2 h2 (Or.inl hinv) g _ (abqcl_argmaxCube_max g) Δ ?_
+  rw [hY, hN, ← mul_sub, ← cubeSum_sub] at hgap
+  exact hgap
+
+end DQCkToDQC1MaskExtraction
+
+section DualSubspaceWalkReducedSeparation
+
+open CommRingOps LinearOrderedCommRing
+
+variable {R : Type} [LinearOrderedCommRing R]
+
+/-- Walk-reduction contract for an adaptive `BQCL_{EPR,ε}^O` machine: the machine with `T` oracle
+    queries compiles (via the `L`-step Szegedy walk with `cWalk` queries per walk step per machine
+    query) into a `DQC_k^O` circuit on `k` clean qubits, the `2m`-qubit oracle register, and the
+    maximally mixed catalyst of dimension `d = D_c`, read out by an orthogonal observable. The
+    compilation itself is the hypothesis carried by an instance of this structure. -/
+structure AbqclWalkReducedBQCL (R : Type) [LinearOrderedCommRing R] (k m d L T cWalk : Nat) where
+  walk : AbqclDQCkOracleCircuit R k m d (cWalk * L * T)
+  obs : Mat (2 ^ k * ((2 ^ m * 2 ^ m) * d)) (2 ^ k * ((2 ^ m * 2 ^ m) * d)) R
+  obs_orth : IsOrthogonalMat obs
+
+/-- Unnormalized YES-minus-NO acceptance gap of the compiled walk circuit. -/
+def AbqclWalkReducedBQCL.gap {k m d L T cWalk : Nat} (B : AbqclWalkReducedBQCL R k m d L T cWalk)
+    (M : Fin m → Fin m → Bool) : R :=
+  abqcl_dqckTraceUnnorm B.walk B.obs (abqcl_fYes M) - abqcl_dqckTraceUnnorm B.walk B.obs (fun _ _ => false)
+
+theorem abqcl_sq_le_sq_of_le {a b : R} (ha : le 0 a) (hab : le a b) : le (a * a) (b * b) :=
+  le_trans (mul_le_mul_of_nonneg_left_bp ha hab)
+    (mul_le_mul_of_nonneg_right_bp hab (le_trans ha hab))
+
+/-- A `T`-query `DQC_k^O` circuit cannot reach unnormalized gap `Δ · 2^{2m} d` once
+    `16 · 2^k T^2 (2^{2m} d)^2 < 2^m (Δ · 2^{2m} d)^2`, for every catalyst dimension `d`. -/
+theorem abqcl_dqck_gap_unreachable {k m d T : Nat} (M : Fin m → Fin m → Bool)
+    (C : AbqclDQCkOracleCircuit R k m d T)
+    (O : Mat (2 ^ k * ((2 ^ m * 2 ^ m) * d)) (2 ^ k * ((2 ^ m * 2 ^ m) * d)) R)
+    (hO : IsOrthogonalMat O) (Δ : R) (hΔ : le 0 Δ)
+    (hcount : natCast 16 * natCast (2 ^ k) * (natCast T * natCast T) *
+        (natCast ((2 ^ m * 2 ^ m) * d) * natCast ((2 ^ m * 2 ^ m) * d)) <
+      natCast (2 ^ m) * ((Δ * natCast ((2 ^ m * 2 ^ m) * d)) * (Δ * natCast ((2 ^ m * 2 ^ m) * d)))) :
+    ¬ le (Δ * natCast ((2 ^ m * 2 ^ m) * d))
+      (abqcl_dqckTraceUnnorm C O (abqcl_fYes M) - abqcl_dqckTraceUnnorm C O (fun _ _ => false)) := by
+  intro h
+  have hsq := abqcl_sq_le_sq_of_le (mul_nonneg hΔ (natCast_nonneg_bp _)) h
+  have hlb := abqcl_dual_subspace_dqck_T_query_lower_bound M C O hO
+  exact lt_irrefl _ (lt_of_lt_of_le hcount
+    (le_trans (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp _) hsq) hlb))
+
+theorem abqcl_natCast_sq_mono {a b : Nat} (h : a ≤ b) :
+    le ((natCast a : R) * natCast a) (natCast b * natCast b) := by
+  obtain ⟨e, he⟩ := Nat.exists_eq_add_of_le (Nat.mul_le_mul h h)
+  rw [← natCast_mul, ← natCast_mul, he, natCast_add, le_iff_sub_nonneg_bp,
+    show natCast (a * a) + natCast e - natCast (a * a) = (natCast e : R) by poly_ring_r]
+  exact natCast_nonneg_bp e
+
+/-- **`QNC^{0,O} ⊈ DQC_k^O ∪ walk-reduced BQCL_{EPR,ε}^O` on Dual-Subspace
+    (`abqcl_dual_subspace_qnc0_separates_from_dqck_and_walk_reduced_bqcl`)**: fix `k, m, d`, a
+    machine query budget `T`, walk length `L`, and walk overhead `cWalk ≥ 1` with `L ≥ 1`, and a
+    target gap `Δ ≥ 0` with `16 · 2^k (cWalk L T)^2 (2^{2m} d)^2 < 2^m (Δ · 2^{2m} d)^2`. Then for
+    every `M`:
+    1. the gate-level `QNC^{0,O}` circuit with one query accepts with probability exactly
+       `1 - 2^{-m}` on `f_YES` and `0` on `f_NO`;
+    2. no `T`-query `DQC_k^O` circuit (in particular `DQC_1^O` at `k = 1`) with orthogonal
+       observable reaches normalized gap `Δ`;
+    3. no walk-reduced adaptive `BQCL_{EPR,ε}^O` machine (`cWalk · L · T` walk queries) reaches
+       normalized gap `Δ`, for every catalyst dimension `d`. -/
+theorem abqcl_dual_subspace_qnc0_separates_from_dqck_and_walk_reduced_bqcl (inv2 : R)
+    (h2 : inv2 + inv2 = 1) {k m d L T cWalk : Nat} (hcL : 1 ≤ cWalk * L) (M : Fin m → Fin m → Bool)
+    (Δ : R) (hΔ : le 0 Δ)
+    (hcount : natCast 16 * natCast (2 ^ k) * (natCast (cWalk * L * T) * natCast (cWalk * L * T)) *
+        (natCast ((2 ^ m * 2 ^ m) * d) * natCast ((2 ^ m * 2 ^ m) * d)) <
+      natCast (2 ^ m) * ((Δ * natCast ((2 ^ m * 2 ^ m) * d)) * (Δ * natCast ((2 ^ m * 2 ^ m) * d)))) :
+    (IsOrthogonalMat (abqcl_cosetOracle (R := R) M) ∧
+      abqcl_qnc0Accept inv2 M (abqcl_fYes M) * intCast ((2 : Int) ^ m) =
+        intCast ((2 : Int) ^ m - 1) ∧
+      abqcl_qnc0Accept inv2 M (fun _ _ => false) = 0) ∧
+    (∀ (C : AbqclDQCkOracleCircuit R k m d T)
+        (O : Mat (2 ^ k * ((2 ^ m * 2 ^ m) * d)) (2 ^ k * ((2 ^ m * 2 ^ m) * d)) R),
+      IsOrthogonalMat O →
+      ¬ le (Δ * natCast ((2 ^ m * 2 ^ m) * d))
+        (abqcl_dqckTraceUnnorm C O (abqcl_fYes M) - abqcl_dqckTraceUnnorm C O (fun _ _ => false))) ∧
+    (∀ B : AbqclWalkReducedBQCL R k m d L T cWalk,
+      ¬ le (Δ * natCast ((2 ^ m * 2 ^ m) * d)) (B.gap M)) := by
+  obtain ⟨_, hOr, hY, hN⟩ := abqcl_dual_subspace_qnc0_circuit_exact inv2 h2 M
+  refine ⟨⟨hOr, hY, hN⟩, fun C O hO => ?_, fun B => ?_⟩
+  · refine abqcl_dqck_gap_unreachable M C O hO Δ hΔ (lt_of_le_of_lt ?_ hcount)
+    have hT : T ≤ cWalk * L * T := by
+      calc T = 1 * T := (Nat.one_mul T).symm
+        _ ≤ cWalk * L * T := Nat.mul_le_mul_right T hcL
+    refine mul_le_mul_of_nonneg_right_bp
+      (mul_le_mul_of_nonneg_left_bp (mul_nonneg (natCast_nonneg_bp _) (natCast_nonneg_bp _))
+        (abqcl_natCast_sq_mono hT))
+      (mul_nonneg (natCast_nonneg_bp _) (natCast_nonneg_bp _))
+  · exact abqcl_dqck_gap_unreachable M B.walk B.obs B.obs_orth Δ hΔ hcount
+
+end DualSubspaceWalkReducedSeparation
+
 end PvPCore

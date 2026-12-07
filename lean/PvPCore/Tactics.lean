@@ -395,5 +395,69 @@ elab "cases_type " t:ident : tactic => do
   let g ← loop 64 (← getMainGoal)
   replaceMainGoal [g]
 
+/-! ### Componentwise, Boolean truth-table, finite-delta, and `Fin` arithmetic tactics -/
+
+/-- Split a structure equality into components and close each component by
+    reflective commutative-ring normalization. -/
+macro "ext_ring" : tactic =>
+  `(tactic| (ext <;> simp <;> poly_ring_r))
+
+open Lean Elab Tactic in
+partial def evalBoolCases : List (TSyntax `term) → TacticM Unit
+  | [] => do evalTactic (← `(tactic| rfl))
+  | x :: xs => do
+      evalTactic (← `(tactic| cases bool_cases_eqn : $x))
+      let goals ← getUnsolvedGoals
+      let mut remaining : List MVarId := []
+      for goal in goals do
+        setGoals [goal]
+        evalBoolCases xs
+        remaining := remaining ++ (← getUnsolvedGoals)
+      setGoals remaining
+
+/-- Split a goal over the full truth table of one or more arbitrary Boolean terms. -/
+elab "bool_cases " xs:term,+ : tactic =>
+  evalBoolCases xs.getElems.toList
+
+/-- Left identity-matrix delta collapse in a finite sum over any commutative ring. -/
+theorem finSum_matId_mul {n : Nat} {R : Type} [CommRingOps R] (i : Fin n) (f : Fin n → R) :
+    finSum (fun l : Fin n => (if i = l then 1 else 0) * f l) = f i := by
+  rw [finSum_congr (g := fun l : Fin n => if i = l then f i else 0)
+    (fun l => by
+      by_cases h : i = l
+      · subst h
+        simp only [↓reduceIte]
+        rw [one_mul]
+      · simp only [h, ↓reduceIte]
+        rw [zero_mul])]
+  exact finSum_single_right i (f i)
+
+/-- Right identity-matrix delta collapse in a finite sum over any commutative ring. -/
+theorem finSum_mul_matId {n : Nat} {R : Type} [CommRingOps R] (j : Fin n) (f : Fin n → R) :
+    finSum (fun l : Fin n => f l * (if l = j then 1 else 0)) = f j := by
+  rw [finSum_congr (g := fun l : Fin n => if l = j then f j else 0)
+    (fun l => by
+      by_cases h : l = j
+      · subst h
+        simp only [↓reduceIte]
+        rw [mul_one]
+      · simp only [h, ↓reduceIte]
+        rw [mul_zero])]
+  exact finSum_single j (f j)
+
+/-- Repeatedly collapse finite sums over Kronecker-delta matrix entries. -/
+macro "finsum_delta" : tactic =>
+  `(tactic| (
+    repeat' (first
+      | rw [finSum_matId_mul]
+      | rw [finSum_mul_matId]
+      | rw [finSum_single]
+      | rw [finSum_single_right])
+    try simp only [one_mul, mul_one, zero_mul, mul_zero]))
+
+/-- Reduce equality of finite types to integer arithmetic on their underlying values. -/
+macro "fin_omega" : tactic =>
+  `(tactic| (apply Fin.ext; omega))
+
 
 end PvPCore

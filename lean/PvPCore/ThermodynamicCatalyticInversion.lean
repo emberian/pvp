@@ -5848,6 +5848,1381 @@ end CvDNTProof
 
 end StepCCvDNT98
 
+/-! #### Step C1b: Matching `N = 6 * S_q - 1` Zero-Error Entanglement-Assisted 4-Pass `IP_2` Protocol & Exponent-`6` Sharpness -/
+
+section StepC1bTightFourPassEprIP2
+
+/-- Exact block-decomposition of `tci_ip2` across `m + n` coordinates. -/
+theorem tci_ip2_add {m n : Nat} (x y : Fin (m + n) → Bool) :
+    tci_ip2 x y =
+      xor (tci_ip2 (fun i : Fin m => x (Fin.castAdd n i)) (fun i : Fin m => y (Fin.castAdd n i)))
+          (tci_ip2 (fun j : Fin n => x (Fin.natAdd m j)) (fun j : Fin n => y (Fin.natAdd m j))) := by
+  induction n with
+  | zero =>
+    have hR : tci_ip2 (fun j : Fin 0 => x (Fin.natAdd m j))
+        (fun j : Fin 0 => y (Fin.natAdd m j)) = false := rfl
+    have hCast : ∀ i : Fin m, Fin.castAdd 0 i = i := fun _ => by apply Fin.ext; rfl
+    rw [hR, Bool.xor_false]
+    congr 1 <;> (funext i; rw [hCast])
+  | succ n ih =>
+    unfold tci_ip2
+    simp only [finXor]
+    have ih' := ih (fun k : Fin (m + n) => x k.castSucc) (fun k : Fin (m + n) => y k.castSucc)
+    unfold tci_ip2 at ih'
+    dsimp only [] at ih'
+    change xor (finXor (fun i : Fin (m + n) => x i.castSucc && y i.castSucc))
+        (x (Fin.last (m + n)) && y (Fin.last (m + n))) = _
+    rw [ih']
+    have hL : ∀ i : Fin m, (Fin.castAdd n i).castSucc = Fin.castAdd (n + 1) i :=
+      fun _ => by apply Fin.ext; rfl
+    have hM : ∀ j : Fin n, (Fin.natAdd m j).castSucc = Fin.natAdd m j.castSucc :=
+      fun _ => by apply Fin.ext; rfl
+    have hLast : (Fin.last (m + n) : Fin (m + (n + 1))) = Fin.natAdd m (Fin.last n) := by
+      apply Fin.ext; rfl
+    simp only [hL, hM, hLast]
+    let A := finXor (fun i : Fin m => x (Fin.castAdd (n + 1) i) && y (Fin.castAdd (n + 1) i))
+    let B := finXor (fun j : Fin n => x (Fin.natAdd m j.castSucc) && y (Fin.natAdd m j.castSucc))
+    let C := x (Fin.natAdd m (Fin.last n)) && y (Fin.natAdd m (Fin.last n))
+    change xor (xor A B) C = xor A (xor B C)
+    cases A <;> cases B <;> cases C <;> rfl
+
+theorem tci_ip2_cast {N1 N2 : Nat} (h : N1 = N2) (x y : Fin N2 → Bool) :
+    tci_ip2 (fun i : Fin N1 => x (Fin.cast h i)) (fun i : Fin N1 => y (Fin.cast h i)) =
+      tci_ip2 x y := by
+  subst h; rfl
+
+theorem tci_ip2_bsnoc {k : Nat} (x y : Fin k → Bool) (bx by_ : Bool) :
+    tci_ip2 (bsnoc x bx) (bsnoc y by_) = xor (tci_ip2 x y) (bx && by_) := by
+  unfold tci_ip2
+  simp only [finXor, bsnoc_castSucc, bsnoc_last]
+
+theorem tci_ip2_vecZero_left : ∀ {k : Nat} (y : Fin k → Bool), tci_ip2 vecZero y = false
+  | 0, _ => rfl
+  | _ + 1, y => by
+    unfold tci_ip2
+    simp only [finXor, vecZero, zeroVec, Bool.false_and, Bool.xor_false]
+    exact tci_ip2_vecZero_left (fun i => y i.castSucc)
+
+/-- Coordinatewise `F_2` XOR on `Fin (2 ^ k)` via `decodeBits` / `encodeBits`. -/
+def tci_bitXorIdx {k : Nat} (a b : Fin (2 ^ k)) : Fin (2 ^ k) :=
+  encodeBits (fun i : Fin k => xor (decodeBits a i) (decodeBits b i))
+
+theorem tci_bitXorIdx_cancel_right {k : Nat} (a b : Fin (2 ^ k)) :
+    tci_bitXorIdx (tci_bitXorIdx a b) b = a := by
+  unfold tci_bitXorIdx
+  rw [decodeBits_encodeBits]
+  have h : (fun i : Fin k => xor (xor (decodeBits a i) (decodeBits b i)) (decodeBits b i)) =
+      decodeBits a := by
+    funext i; cases decodeBits a i <;> cases decodeBits b i <;> rfl
+  rw [h, encodeBits_decodeBits]
+
+theorem tci_bitXorIdx_cancel_left {k : Nat} (a b : Fin (2 ^ k)) :
+    tci_bitXorIdx a (tci_bitXorIdx a b) = b := by
+  unfold tci_bitXorIdx
+  rw [decodeBits_encodeBits]
+  have h : (fun i : Fin k => xor (decodeBits a i) (xor (decodeBits a i) (decodeBits b i))) =
+      decodeBits b := by
+    funext i; cases decodeBits a i <;> cases decodeBits b i <;> rfl
+  rw [h, encodeBits_decodeBits]
+
+theorem tci_bitXorIdx_eq_iff {k : Nat} (u a b : Fin (2 ^ k)) :
+    u = tci_bitXorIdx a b ↔ a = tci_bitXorIdx u b := by
+  constructor
+  · intro h; subst h; exact (tci_bitXorIdx_cancel_right a b).symm
+  · intro h; subst h; exact (tci_bitXorIdx_cancel_right u b).symm
+
+theorem tci_bitXorIdx_zero_left {k : Nat} (b : Fin (2 ^ k)) :
+    tci_bitXorIdx (zeroIdx k) b = b := by
+  unfold tci_bitXorIdx
+  rw [decodeBits_zeroIdx]
+  have h : (fun i : Fin k => xor (vecZero i) (decodeBits b i)) = decodeBits b := by
+    funext i; change xor false (decodeBits b i) = decodeBits b i
+    cases decodeBits b i <;> rfl
+  rw [h, encodeBits_decodeBits]
+
+/-- Explicit coordinate decomposition of `Fin P` into an active register `Fin K` and a spectator
+    register `Fin L`, allowing clean lifting of local/controlled unitaries without `matCast`. -/
+structure TciSlotSplit (P K L : Nat) where
+  dim_eq : K * L = P
+  split : Fin P → Fin K × Fin L
+  merge : Fin K × Fin L → Fin P
+  left_inv : ∀ p : Fin P, merge (split p) = p
+  right_inv : ∀ kl : Fin K × Fin L, split (merge kl) = kl
+
+section SlotSplitAndBellAlgebra
+
+variable {R : Type} [CommRingOps R]
+
+def TciSlotSplit.toPerm {P K L : Nat} (S : TciSlotSplit P K L) : Perm P where
+  toFun := fun p => S.merge (splitIdx (Fin.cast S.dim_eq.symm p))
+  invFun := fun p => Fin.cast S.dim_eq (encodePair (S.split p))
+  left_inv := fun p => by
+    rw [S.right_inv, encodePair_splitIdx]
+    apply Fin.ext; rfl
+  right_inv := fun p => by
+    have hc : Fin.cast S.dim_eq.symm (Fin.cast S.dim_eq (encodePair (S.split p))) =
+        encodePair (S.split p) := by apply Fin.ext; rfl
+    rw [hc, splitIdx_encodePair, S.left_inv]
+
+theorem TciSlotSplit.finSum_eq {P K L : Nat} {α : Type} [CommRingOps α]
+    (S : TciSlotSplit P K L) (f : Fin P → α) :
+    finSum f = finSum (fun k : Fin K => finSum (fun l : Fin L => f (S.merge (k, l)))) := by
+  rw [← finSum_perm S.toPerm f]
+  rcases S with ⟨hdim, sp, mg, hli, hri⟩
+  subst hdim
+  dsimp only [TciSlotSplit.toPerm]
+  have hcast : ∀ p : Fin (K * L), Fin.cast (rfl : K * L = K * L) p = p := fun _ => rfl
+  simp only [hcast]
+  rw [finSum_prod_encodePair]
+  exact finSum_congr (fun k => finSum_congr (fun l => by rw [splitIdx_encodePair]))
+
+/-- Lift a family of `K × K` operators `G l` controlled on spectator coordinate `l : Fin L` to `Fin P`. -/
+def TciSlotSplit.ctrlLiftMat {P K L : Nat}
+    (S : TciSlotSplit P K L) (G : Fin L → Mat K K (ComplexPair R)) :
+    Mat P P (ComplexPair R) :=
+  fun r c =>
+    let sr := S.split r
+    let sc := S.split c
+    if sr.2 = sc.2 then G sr.2 sr.1 sc.1 else 0
+
+/-- Uncontrolled lift `G ⊗ I_L` on `Fin P`. -/
+def TciSlotSplit.liftMat {P K L : Nat}
+    (S : TciSlotSplit P K L) (G : Mat K K (ComplexPair R)) :
+    Mat P P (ComplexPair R) :=
+  S.ctrlLiftMat (fun _ => G)
+
+theorem TciSlotSplit.ctrlLiftMat_unitary {P K L : Nat}
+    (S : TciSlotSplit P K L) (G : Fin L → Mat K K (ComplexPair R))
+    (hG : ∀ l : Fin L, IsUnitaryMat (G l)) :
+    IsUnitaryMat (S.ctrlLiftMat G) := by
+  have hadj : cAdjoint (S.ctrlLiftMat G) = S.ctrlLiftMat (fun l => cAdjoint (G l)) := by
+    funext r c
+    simp only [cAdjoint, TciSlotSplit.ctrlLiftMat]
+    by_cases hl : (S.split c).2 = (S.split r).2
+    · rw [tci_ite_pos hl, tci_ite_pos hl.symm, hl]
+    · rw [tci_ite_neg hl, tci_ite_neg (fun h => hl h.symm)]
+      ext <;> simp <;> poly_ring_r
+  have hmul : ∀ (A B : Fin L → Mat K K (ComplexPair R)),
+      matMul (S.ctrlLiftMat A) (S.ctrlLiftMat B) =
+        S.ctrlLiftMat (fun l => matMul (A l) (B l)) := by
+    intro A B; funext r c
+    simp only [matMul, TciSlotSplit.ctrlLiftMat]
+    rw [S.finSum_eq]
+    have hInner : ∀ k : Fin K,
+        finSum (fun l : Fin L =>
+          (if (S.split r).2 = (S.split (S.merge (k, l))).2 then
+            A (S.split r).2 (S.split r).1 (S.split (S.merge (k, l))).1 else 0) *
+          (if (S.split (S.merge (k, l))).2 = (S.split c).2 then
+            B (S.split (S.merge (k, l))).2 (S.split (S.merge (k, l))).1 (S.split c).1 else 0)) =
+        if (S.split r).2 = (S.split c).2 then
+          A (S.split r).2 (S.split r).1 k * B (S.split r).2 k (S.split c).1 else 0 := by
+      intro k
+      simp only [S.right_inv]
+      rw [finSum_eq_single (S.split r).2 (fun l hne => by
+        rw [tci_ite_neg (Ne.symm hne), zero_mul])]
+      rw [tci_ite_pos rfl]
+      by_cases hrc : (S.split r).2 = (S.split c).2
+      · rw [tci_ite_pos hrc, tci_ite_pos hrc]
+      · rw [tci_ite_neg hrc, tci_ite_neg hrc, mul_zero]
+    rw [finSum_congr hInner]
+    by_cases hrc : (S.split r).2 = (S.split c).2
+    · rw [tci_ite_pos hrc]; exact finSum_congr (fun _ => tci_ite_pos hrc)
+    · rw [tci_ite_neg hrc]; exact finSum_eq_zero (fun _ => tci_ite_neg hrc)
+  have hid : S.ctrlLiftMat (fun _ : Fin L => matId K (R := ComplexPair R)) = matId P := by
+    funext r c
+    simp only [TciSlotSplit.ctrlLiftMat, matId]
+    by_cases hrc : r = c
+    · subst hrc; simp
+    · by_cases hl : (S.split r).2 = (S.split c).2
+      · have hk : (S.split r).1 ≠ (S.split c).1 := fun h1 =>
+          hrc (by rw [← S.left_inv r, ← S.left_inv c, Prod.ext h1 hl])
+        simp [hl, hk, hrc]
+      · simp [hl, hrc]
+  refine ⟨?_, ?_⟩
+  · rw [hadj, hmul]
+    have h1 : (fun l => matMul (cAdjoint (G l)) (G l)) = fun _ => matId K :=
+      funext (fun l => (hG l).1)
+    rw [h1, hid]
+  · rw [hadj, hmul]
+    have h2 : (fun l => matMul (G l) (cAdjoint (G l))) = fun _ => matId K :=
+      funext (fun l => (hG l).2)
+    rw [h2, hid]
+
+theorem TciSlotSplit.liftMat_unitary {P K L : Nat}
+    (S : TciSlotSplit P K L) {G : Mat K K (ComplexPair R)} (hG : IsUnitaryMat G) :
+    IsUnitaryMat (S.liftMat G) :=
+  S.ctrlLiftMat_unitary (fun _ => G) (fun _ => hG)
+
+/-- Exact action of `S.ctrlLiftMat G` on any vector `v : Fin P → ComplexPair R`. -/
+theorem TciSlotSplit.cMatVec_ctrlLiftMat {P K L : Nat}
+    (S : TciSlotSplit P K L) (G : Fin L → Mat K K (ComplexPair R))
+    (v : Fin P → ComplexPair R) (r : Fin P) :
+    cMatVec (S.ctrlLiftMat G) v r =
+      cMatVec (G (S.split r).2) (fun k : Fin K => v (S.merge (k, (S.split r).2))) (S.split r).1 := by
+  unfold cMatVec TciSlotSplit.ctrlLiftMat
+  rw [S.finSum_eq]
+  refine finSum_congr (fun k => ?_)
+  simp only [S.right_inv]
+  rw [finSum_eq_single (S.split r).2 (fun l hne => by
+    rw [tci_ite_neg (Ne.symm hne), zero_mul])]
+  rw [tci_ite_pos rfl]
+
+theorem TciSlotSplit.cMatVec_liftMat {P K L : Nat}
+    (S : TciSlotSplit P K L) (G : Mat K K (ComplexPair R))
+    (v : Fin P → ComplexPair R) (r : Fin P) :
+    cMatVec (S.liftMat G) v r =
+      cMatVec G (fun k : Fin K => v (S.merge (k, (S.split r).2))) (S.split r).1 :=
+  S.cMatVec_ctrlLiftMat (fun _ => G) v r
+
+theorem tci_cMatVec_scale_right {K : Nat} (G : Mat K K (ComplexPair R))
+    (u : Fin K → ComplexPair R) (α : ComplexPair R) (k : Fin K) :
+    cMatVec G (fun k' => u k' * α) k = cMatVec G u k * α := by
+  unfold cMatVec; rw [← finSum_mul_right]
+  exact finSum_congr (fun _ => (mul_assoc _ _ _).symm)
+
+theorem tci_cMatVec_liftAlice_slice {dA Dq dB : Nat}
+    (U : Mat (dA * Dq) (dA * Dq) (ComplexPair R))
+    (v : Fin (dA * (Dq * dB)) → ComplexPair R) (idx : Fin (dA * (Dq * dB))) :
+    let a := (splitIdx idx).1
+    let m := (splitIdx (splitIdx idx).2).1
+    let b := (splitIdx (splitIdx idx).2).2
+    cMatVec (tci_liftAlice U) v idx =
+      cMatVec U (fun am : Fin (dA * Dq) =>
+        v (encodePair ((splitIdx am).1, encodePair ((splitIdx am).2, b))))
+        (encodePair (a, m)) := by
+  obtain ⟨a, mb, rfl⟩ : ∃ a mb, idx = encodePair (a, mb) :=
+    ⟨(splitIdx idx).1, (splitIdx idx).2, (encodePair_splitIdx idx).symm⟩
+  obtain ⟨m, b, rfl⟩ : ∃ m b, mb = encodePair (m, b) :=
+    ⟨(splitIdx mb).1, (splitIdx mb).2, (encodePair_splitIdx mb).symm⟩
+  simp only [splitIdx_encodePair, cMatVec, tci_liftAlice, matCast]
+  have hcastL : Fin.cast (Nat.mul_assoc dA Dq dB).symm (encodePair (a, encodePair (m, b))) =
+      encodePair (encodePair (a, m), b) := by
+    apply Fin.ext
+    change a.val * (Dq * dB) + (m.val * dB + b.val) = (a.val * Dq + m.val) * dB + b.val
+    rw [Nat.add_mul, Nat.mul_assoc, Nat.add_assoc]
+  rw [hcastL, finSum_prod_encodePair]
+  calc finSum (fun a' : Fin dA => finSum (fun mb' : Fin (Dq * dB) =>
+          matKron U (matId dB) (encodePair (encodePair (a, m), b))
+            (Fin.cast (Nat.mul_assoc dA Dq dB).symm (encodePair (a', mb'))) *
+          v (encodePair (a', mb'))))
+      = finSum (fun a' : Fin dA => finSum (fun m' : Fin Dq =>
+          U (encodePair (a, m)) (encodePair (a', m')) *
+            v (encodePair (a', encodePair (m', b))))) := by
+        refine finSum_congr (fun a' => ?_)
+        rw [finSum_prod_encodePair]
+        refine finSum_congr (fun m' => ?_)
+        have hcastR : ∀ b' : Fin dB,
+            Fin.cast (Nat.mul_assoc dA Dq dB).symm (encodePair (a', encodePair (m', b'))) =
+              encodePair (encodePair (a', m'), b') := fun b' => by
+          apply Fin.ext
+          change a'.val * (Dq * dB) + (m'.val * dB + b'.val) = (a'.val * Dq + m'.val) * dB + b'.val
+          rw [Nat.add_mul, Nat.mul_assoc, Nat.add_assoc]
+        simp only [hcastR, matKron_encodePair, matId]
+        rw [finSum_eq_single b (fun b' hne => by simp [Ne.symm hne, mul_zero, zero_mul])]
+        simp [mul_one]
+    _ = _ := by
+        rw [finSum_prod_encodePair]
+        exact finSum_congr (fun a' => finSum_congr (fun m' => by simp [splitIdx_encodePair]))
+
+theorem tci_cMatVec_liftBob_slice {dA Dq dB : Nat}
+    (V : Mat (Dq * dB) (Dq * dB) (ComplexPair R))
+    (v : Fin (dA * (Dq * dB)) → ComplexPair R) (idx : Fin (dA * (Dq * dB))) :
+    cMatVec (tci_liftBob V) v idx =
+      cMatVec V (fun mb' : Fin (Dq * dB) => v (encodePair ((splitIdx idx).1, mb')))
+        (splitIdx idx).2 := by
+  obtain ⟨a, mb, rfl⟩ : ∃ a mb, idx = encodePair (a, mb) :=
+    ⟨(splitIdx idx).1, (splitIdx idx).2, (encodePair_splitIdx idx).symm⟩
+  simp only [splitIdx_encodePair, cMatVec, tci_liftBob]
+  rw [finSum_prod_encodePair]
+  rw [finSum_eq_single a (fun a' hne => finSum_eq_zero (fun mb' => by
+    simp [matKron_encodePair, matId, Ne.symm hne, zero_mul]))]
+  exact finSum_congr (fun mb' => by simp [matKron_encodePair, matId, one_mul])
+
+theorem tci_liftAlice_mul {dA Dq dB : Nat}
+    (A B : Mat (dA * Dq) (dA * Dq) (ComplexPair R)) :
+    tci_liftAlice (dB := dB) (matMul A B) =
+      matMul (tci_liftAlice A) (tci_liftAlice B) := by
+  unfold tci_liftAlice
+  rw [← matCast_matMul, matKron_mul, matMul_id_left]
+
+theorem tci_liftBob_mul {dA Dq dB : Nat}
+    (A B : Mat (Dq * dB) (Dq * dB) (ComplexPair R)) :
+    tci_liftBob (dA := dA) (matMul A B) =
+      matMul (tci_liftBob A) (tci_liftBob B) := by
+  unfold tci_liftBob
+  rw [matKron_mul, matMul_id_left]
+
+/-- Complex computational basis ket `|k_0⟩`. -/
+def tci_ket1 {K : Nat} (k0 : Fin K) : Fin K → ComplexPair R :=
+  fun k => if k = k0 then 1 else 0
+
+/-- Generalized `2^{S_q}`-dimensional superdense encoding gate `X_a Z_b` on `H_{2^{S_q}}`:
+    `|v⟩ ↦ (-1)^{⟨b, v⟩} |a ⊕ v⟩`. -/
+def tci_superdenseGate (S_q : Nat) (a b : Fin (2 ^ S_q)) :
+    Mat (2 ^ S_q) (2 ^ S_q) (ComplexPair R) :=
+  fun u v =>
+    if u = tci_bitXorIdx a v then phaseR (bitVecDot (decodeBits b) (decodeBits v)) else 0
+
+theorem tci_superdenseGate_unitary (S_q : Nat) (a b : Fin (2 ^ S_q)) :
+    IsUnitaryMat (tci_superdenseGate (R := R) S_q a b) := by
+  have hPhaseConj : ∀ p : Bool, conj (phaseR p : ComplexPair R) = phaseR p := fun p => by
+    cases p <;> (ext <;> simp [phaseR] <;> poly_ring_r)
+  have hPhaseSq : ∀ p : Bool, (phaseR p : ComplexPair R) * phaseR p = 1 := fun p => by
+    cases p <;> (ext <;> simp [phaseR] <;> poly_ring_r)
+  refine ⟨?_, ?_⟩
+  · funext v1 v2
+    simp only [matMul, cAdjoint, tci_superdenseGate, matId]
+    rw [finSum_eq_single (tci_bitXorIdx a v1) (fun u hne => by
+      rw [tci_ite_neg hne]
+      have hc0 : conj (0 : ComplexPair R) = 0 := by ext <;> simp <;> poly_ring_r
+      rw [hc0, zero_mul])]
+    rw [tci_ite_pos rfl, hPhaseConj]
+    by_cases hv : v1 = v2
+    · subst hv; rw [tci_ite_pos rfl, tci_ite_pos rfl, hPhaseSq]
+    · have hne : tci_bitXorIdx a v1 ≠ tci_bitXorIdx a v2 := fun h => by
+        have h1 := congrArg (tci_bitXorIdx a) h
+        rw [tci_bitXorIdx_cancel_left, tci_bitXorIdx_cancel_left] at h1
+        exact hv h1
+      rw [tci_ite_neg hne, tci_ite_neg hv, mul_zero]
+  · funext u1 u2
+    simp only [matMul, cAdjoint, tci_superdenseGate, matId]
+    have hCancelL : ∀ u v : Fin (2 ^ S_q), u = tci_bitXorIdx a v ↔ v = tci_bitXorIdx a u :=
+      fun u v => ⟨fun h => by subst h; exact (tci_bitXorIdx_cancel_left a v).symm,
+                  fun h => by subst h; exact (tci_bitXorIdx_cancel_left a u).symm⟩
+    rw [finSum_eq_single (tci_bitXorIdx a u1) (fun v hne => by
+      have hne' : u1 ≠ tci_bitXorIdx a v := fun h => hne ((hCancelL u1 v).mp h)
+      rw [tci_ite_neg hne', zero_mul])]
+    rw [tci_ite_pos ((hCancelL u1 _).mpr rfl)]
+    by_cases hu : u1 = u2
+    · subst hu
+      rw [tci_ite_pos ((hCancelL u1 _).mpr rfl), tci_ite_pos rfl, hPhaseConj, hPhaseSq]
+    · have hne2 : u2 ≠ tci_bitXorIdx a (tci_bitXorIdx a u1) := by
+        rw [tci_bitXorIdx_cancel_left]; exact Ne.symm hu
+      rw [tci_ite_neg hne2, tci_ite_neg hu]
+      have hc0 : conj (0 : ComplexPair R) = 0 := by ext <;> simp <;> poly_ring_r
+      rw [hc0, mul_zero]
+
+/-- Generalized `2^{S_q} × 2^{S_q}` Bell basis unitary `B_D` mapping `|a, b⟩` to
+    `2^{-S_q/2} ∑_v (-1)^{⟨b, v⟩} |a ⊕ v, v⟩`. -/
+def tci_bellMat (S_q : Nat) (invSqrt2 : R) :
+    Mat (2 ^ S_q * 2 ^ S_q) (2 ^ S_q * 2 ^ S_q) (ComplexPair R) :=
+  fun uv ab =>
+    let u := (splitIdx uv).1; let v := (splitIdx uv).2
+    let a := (splitIdx ab).1; let b := (splitIdx ab).2
+    if u = tci_bitXorIdx a v then
+      ofReal (ringPow invSqrt2 S_q) * phaseR (bitVecDot (decodeBits b) (decodeBits v))
+    else 0
+
+def tci_bellPairVec (S_q : Nat) (invSqrt2 : R) (a b u v : Fin (2 ^ S_q)) : ComplexPair R :=
+  tci_bellMat S_q invSqrt2 (encodePair (u, v)) (encodePair (a, b))
+
+theorem tci_bellPairVec_zero (S_q : Nat) (invSqrt2 : R) (u v : Fin (2 ^ S_q)) :
+    tci_bellPairVec S_q invSqrt2 (zeroIdx S_q) (zeroIdx S_q) u v =
+      if u = v then ofReal (ringPow invSqrt2 S_q) else 0 := by
+  unfold tci_bellPairVec tci_bellMat
+  simp only [splitIdx_encodePair, tci_bitXorIdx_zero_left]
+  have hDot0 : bitVecDot (decodeBits (zeroIdx S_q)) (decodeBits v) = false := by
+    rw [decodeBits_zeroIdx, ← tci_ip2_eq_bitVecDot, tci_ip2_vecZero_left]
+  rw [hDot0]; change (if u = v then ofReal (ringPow invSqrt2 S_q) * 1 else 0) = _
+  rw [mul_one]
+
+theorem tci_bellPairVec_zero_comm (S_q : Nat) (invSqrt2 : R) (u v : Fin (2 ^ S_q)) :
+    tci_bellPairVec S_q invSqrt2 (zeroIdx S_q) (zeroIdx S_q) u v =
+      tci_bellPairVec S_q invSqrt2 (zeroIdx S_q) (zeroIdx S_q) v u := by
+  rw [tci_bellPairVec_zero, tci_bellPairVec_zero]
+  by_cases huv : u = v
+  · subst huv; rfl
+  · simp [huv, Ne.symm huv]
+
+theorem tci_pow2_mul_invSqrt2_sq (S_q : Nat) (invSqrt2 : R)
+    (hSqrt2 : invSqrt2 * invSqrt2 + invSqrt2 * invSqrt2 = 1) :
+    natCast (2 ^ S_q) * (ringPow invSqrt2 S_q * ringPow invSqrt2 S_q) = 1 := by
+  rw [← ringPow_mul_distrib, ← twoPow_eq S_q, mul_comm (natCast (twoPow S_q))]
+  rw [mul_comm _ (natCast (twoPow S_q))]
+  exact twoPow_mul_inv2Pow hSqrt2 S_q
+
+theorem tci_bellMat_unitary (S_q : Nat) (invSqrt2 : R)
+    (hSqrt2 : invSqrt2 * invSqrt2 + invSqrt2 * invSqrt2 = 1) :
+    IsUnitaryMat (tci_bellMat S_q invSqrt2) := by
+  let s := ringPow invSqrt2 S_q
+  have hScaleCancel : ofReal (s * s) * (natCast (2 ^ S_q) : ComplexPair R) = 1 := by
+    have hnat : ∀ k : Nat, (natCast k : ComplexPair R) = ofReal (natCast k) := fun k => by
+      induction k with
+      | zero => rfl
+      | succ k ih => rw [natCast_succ, natCast_succ, ofReal_add, ih, ofReal_one]
+    rw [hnat, ← ofReal_mul, mul_comm (s * s), tci_pow2_mul_invSqrt2_sq S_q invSqrt2 hSqrt2, ofReal_one]
+  have hConjTerm : ∀ p : Bool,
+      conj (ofReal s * (phaseR p : ComplexPair R)) = ofReal s * phaseR p := fun p => by
+    rw [conj_mul, conj_ofReal]
+    cases p <;> (ext <;> simp [phaseR] <;> poly_ring_r)
+  have hCancelA : ∀ a1 a2 v : Fin (2 ^ S_q),
+      tci_bitXorIdx a1 v = tci_bitXorIdx a2 v → a1 = a2 := fun a1 a2 v h => by
+    have h1 := congrArg (fun z => tci_bitXorIdx z v) h
+    rwa [tci_bitXorIdx_cancel_right, tci_bitXorIdx_cancel_right] at h1
+  refine ⟨?_, ?_⟩
+  · apply mat_prod_ext; intro a1 b1 a2 b2
+    simp only [matMul, cAdjoint, tci_bellMat, splitIdx_encodePair, matId]
+    rw [finSum_prod_encodePair]
+    have hOuter : ∀ u : Fin (2 ^ S_q),
+        finSum (fun v : Fin (2 ^ S_q) =>
+          conj (if (splitIdx (encodePair (u, v))).1 = tci_bitXorIdx a1 (splitIdx (encodePair (u, v))).2
+            then ofReal s * phaseR (bitVecDot (decodeBits b1) (decodeBits (splitIdx (encodePair (u, v))).2)) else 0) *
+          (if (splitIdx (encodePair (u, v))).1 = tci_bitXorIdx a2 (splitIdx (encodePair (u, v))).2
+            then ofReal s * phaseR (bitVecDot (decodeBits b2) (decodeBits (splitIdx (encodePair (u, v))).2)) else 0)) =
+        finSum (fun v : Fin (2 ^ S_q) =>
+          if u = tci_bitXorIdx a1 v ∧ a1 = a2 then
+            ofReal (s * s) * (phaseR (bitVecDot (decodeBits b1) (decodeBits v)) *
+              phaseR (bitVecDot (decodeBits b2) (decodeBits v)))
+          else 0) := by
+      intro u; refine finSum_congr (fun v => ?_)
+      simp only [splitIdx_encodePair]
+      by_cases hu1 : u = tci_bitXorIdx a1 v
+      · rw [tci_ite_pos hu1, hConjTerm]
+        by_cases ha : a1 = a2
+        · subst ha
+          rw [tci_ite_pos hu1, tci_ite_pos ⟨hu1, rfl⟩, ofReal_mul]; poly_ring_r
+        · have hu2 : u ≠ tci_bitXorIdx a2 v := fun h2 => ha (hCancelA a1 a2 v (hu1.symm.trans h2))
+          rw [tci_ite_neg hu2, tci_ite_neg (fun h => ha h.2), mul_zero]
+      · rw [tci_ite_neg hu1]
+        have hc0 : conj (0 : ComplexPair R) = 0 := by ext <;> simp <;> poly_ring_r
+        rw [hc0, zero_mul, tci_ite_neg (fun h => hu1 h.1)]
+    rw [finSum_congr hOuter, finSum_comm]
+    by_cases ha : a1 = a2
+    · subst ha
+      have hCollapseU : ∀ v : Fin (2 ^ S_q),
+          finSum (fun u : Fin (2 ^ S_q) =>
+            if u = tci_bitXorIdx a1 v ∧ a1 = a1 then
+              ofReal (s * s) * (phaseR (bitVecDot (decodeBits b1) (decodeBits v)) *
+                phaseR (bitVecDot (decodeBits b2) (decodeBits v)))
+            else 0) =
+          ofReal (s * s) * (phaseR (bitVecDot (decodeBits b1) (decodeBits v)) *
+            phaseR (bitVecDot (decodeBits b2) (decodeBits v))) := fun v => by
+        rw [finSum_eq_single (tci_bitXorIdx a1 v) (fun u hne => tci_ite_neg (fun h => hne h.1))]
+        exact tci_ite_pos ⟨rfl, rfl⟩
+      rw [finSum_congr hCollapseU, finSum_mul_left]
+      have hW := congrFun (congrFun (tci_walshMat_mul_self (R := ComplexPair R) S_q) b1) b2
+      simp only [matMul, walshMat, matScale, matId] at hW
+      have hW' : finSum (fun v : Fin (2 ^ S_q) =>
+          (phaseR (bitVecDot (decodeBits b1) (decodeBits v)) *
+            phaseR (bitVecDot (decodeBits b2) (decodeBits v)) : ComplexPair R)) =
+          if b1 = b2 then natCast (2 ^ S_q) else 0 := by
+        rw [finSum_congr (fun v => by rw [bitVecDot_comm (decodeBits b2) (decodeBits v)]), hW]
+        by_cases hb : b1 = b2 <;> simp [hb, mul_one, mul_zero]
+      rw [hW']
+      by_cases hb : b1 = b2
+      · subst hb; simp only [↓reduceIte, hScaleCancel]
+      · have hne : encodePair (a1, b1) ≠ encodePair (a1, b2) := fun h =>
+          hb (congrArg Prod.snd (encodePair_inj h))
+        simp [hb, hne, mul_zero]
+    · rw [finSum_eq_zero (fun v => finSum_eq_zero (fun u => tci_ite_neg (fun h => ha h.2)))]
+      have hne : encodePair (a1, b1) ≠ encodePair (a2, b2) := fun h =>
+        ha (congrArg Prod.fst (encodePair_inj h))
+      simp [hne]
+  · apply mat_prod_ext; intro u1 v1 u2 v2
+    simp only [matMul, cAdjoint, tci_bellMat, splitIdx_encodePair, matId]
+    rw [finSum_prod_encodePair]
+    have hOuter : ∀ a : Fin (2 ^ S_q),
+        finSum (fun b : Fin (2 ^ S_q) =>
+          (if u1 = tci_bitXorIdx (splitIdx (encodePair (a, b))).1 v1
+            then ofReal s * phaseR (bitVecDot (decodeBits (splitIdx (encodePair (a, b))).2) (decodeBits v1)) else 0) *
+          conj (if u2 = tci_bitXorIdx (splitIdx (encodePair (a, b))).1 v2
+            then ofReal s * phaseR (bitVecDot (decodeBits (splitIdx (encodePair (a, b))).2) (decodeBits v2)) else 0)) =
+        if u1 = tci_bitXorIdx a v1 ∧ u2 = tci_bitXorIdx a v2 then
+          ofReal (s * s) * finSum (fun b : Fin (2 ^ S_q) =>
+            phaseR (bitVecDot (decodeBits b) (decodeBits v1)) *
+              phaseR (bitVecDot (decodeBits b) (decodeBits v2)))
+        else 0 := by
+      intro a; simp only [splitIdx_encodePair]
+      by_cases h12 : u1 = tci_bitXorIdx a v1 ∧ u2 = tci_bitXorIdx a v2
+      · rw [tci_ite_pos h12, ← finSum_mul_left]
+        refine finSum_congr (fun b => ?_)
+        rw [tci_ite_pos h12.1, tci_ite_pos h12.2, hConjTerm, ofReal_mul]; poly_ring_r
+      · rw [tci_ite_neg h12]
+        refine finSum_eq_zero (fun b => ?_)
+        by_cases h1 : u1 = tci_bitXorIdx a v1
+        · have h2 : ¬ (u2 = tci_bitXorIdx a v2) := fun h2 => h12 ⟨h1, h2⟩
+          rw [tci_ite_neg h2]
+          have hc0 : conj (0 : ComplexPair R) = 0 := by ext <;> simp <;> poly_ring_r
+          rw [hc0, mul_zero]
+        · rw [tci_ite_neg h1, zero_mul]
+    rw [finSum_congr hOuter]
+    have hW := congrFun (congrFun (tci_walshMat_mul_self (R := ComplexPair R) S_q) v1) v2
+    simp only [matMul, walshMat, matScale, matId] at hW
+    have hW' : finSum (fun b : Fin (2 ^ S_q) =>
+        (phaseR (bitVecDot (decodeBits b) (decodeBits v1)) *
+          phaseR (bitVecDot (decodeBits b) (decodeBits v2)) : ComplexPair R)) =
+        if v1 = v2 then natCast (2 ^ S_q) else 0 := by
+      rw [finSum_congr (fun b => by rw [bitVecDot_comm (decodeBits b) (decodeBits v1)]), hW]
+      by_cases hv : v1 = v2 <;> simp [hv, mul_one, mul_zero]
+    by_cases hv : v1 = v2
+    · subst hv
+      rw [finSum_congr (fun a => by rw [hW', tci_ite_pos rfl, hScaleCancel])]
+      by_cases hu : u1 = u2
+      · subst hu
+        rw [finSum_eq_single (tci_bitXorIdx u1 v1) (fun a hne =>
+          tci_ite_neg (fun h => hne ((tci_bitXorIdx_eq_iff u1 a v1).mp h.1)))]
+        have hself : u1 = tci_bitXorIdx (tci_bitXorIdx u1 v1) v1 :=
+          (tci_bitXorIdx_cancel_right u1 v1).symm
+        rw [tci_ite_pos ⟨hself, hself⟩, tci_ite_pos rfl]
+      · rw [finSum_eq_zero (fun a => tci_ite_neg (fun h => hu (h.1.trans h.2.symm)))]
+        have hne : encodePair (u1, v1) ≠ encodePair (u2, v1) := fun h =>
+          hu (congrArg Prod.fst (encodePair_inj h))
+        simp [hne]
+    · rw [finSum_eq_zero (fun a => by rw [hW', tci_ite_neg hv, mul_zero]; split <;> rfl)]
+      have hne : encodePair (u1, v1) ≠ encodePair (u2, v2) := fun h =>
+        hv (congrArg Prod.snd (encodePair_inj h))
+      simp [hne]
+
+theorem tci_superdenseEncode_bellZero (S_q : Nat) (invSqrt2 : R) (a b v : Fin (2 ^ S_q)) :
+    cMatVec (tci_superdenseGate S_q a b)
+      (fun u => tci_bellPairVec S_q invSqrt2 (zeroIdx S_q) (zeroIdx S_q) u v) =
+    fun u => tci_bellPairVec S_q invSqrt2 a b u v := by
+  funext u
+  unfold cMatVec tci_superdenseGate
+  simp only [tci_bellPairVec_zero]
+  rw [finSum_eq_single v (fun u' hne => by simp [hne, mul_zero])]
+  simp only [↓reduceIte]
+  unfold tci_bellPairVec tci_bellMat
+  simp only [splitIdx_encodePair]
+  by_cases huv : u = tci_bitXorIdx a v
+  · rw [tci_ite_pos huv, tci_ite_pos huv, mul_comm]
+  · rw [tci_ite_neg huv, tci_ite_neg huv, zero_mul]
+
+private theorem tci_enc_split_eta {A B : Nat} (p : Fin (A * B)) :
+    encodePair ((splitIdx p).1, (splitIdx p).2) = p :=
+  encodePair_splitIdx p
+
+private theorem tci_prod_eta {α β : Type} (p : α × β) : (p.1, p.2) = p := rfl
+
+theorem tci_bellDecode_bellPairVec (S_q : Nat) (invSqrt2 : R)
+    (hSqrt2 : invSqrt2 * invSqrt2 + invSqrt2 * invSqrt2 = 1) (a b : Fin (2 ^ S_q)) :
+    cMatVec (cAdjoint (tci_bellMat S_q invSqrt2))
+      (fun uv => tci_bellPairVec S_q invSqrt2 a b (splitIdx uv).1 (splitIdx uv).2) =
+    fun uv => tci_ket1 a (splitIdx uv).1 * tci_ket1 b (splitIdx uv).2 := by
+  have hCol : (fun uv : Fin (2 ^ S_q * 2 ^ S_q) =>
+      tci_bellPairVec S_q invSqrt2 a b (splitIdx uv).1 (splitIdx uv).2) =
+      cMatVec (tci_bellMat S_q invSqrt2) (tci_ket1 (encodePair (a, b))) := by
+    funext uv; unfold cMatVec tci_ket1 tci_bellPairVec
+    rw [finSum_eq_single (encodePair (a, b)) (fun c hne => by simp [hne, mul_zero])]
+    simp [tci_enc_split_eta, mul_one]
+  rw [hCol, ← qco_cMatVec_mul, (tci_bellMat_unitary S_q invSqrt2 hSqrt2).1]
+  funext uv; unfold cMatVec matId tci_ket1
+  rw [finSum_eq_single uv (fun c hne => by simp [Ne.symm hne, zero_mul])]
+  simp only [↓reduceIte, one_mul]
+  by_cases h1 : (splitIdx uv).1 = a
+  · by_cases h2 : (splitIdx uv).2 = b
+    · have heq : uv = encodePair (a, b) := by
+        rw [← tci_enc_split_eta uv, h1, h2]
+      rw [tci_ite_pos h1, tci_ite_pos h2, tci_ite_pos heq, one_mul]
+    · have hne : uv ≠ encodePair (a, b) := fun h =>
+        h2 (by rw [h, splitIdx_encodePair])
+      rw [tci_ite_pos h1, tci_ite_neg h2, tci_ite_neg hne, mul_zero]
+  · have hne : uv ≠ encodePair (a, b) := fun h =>
+      h1 (by rw [h, splitIdx_encodePair])
+    rw [tci_ite_neg h1, tci_ite_neg hne, zero_mul]
+
+/-- Two-qudit SWAP unitary on `H_D ⊗ H_D`. -/
+def tci_swapMat (D : Nat) : Mat (D * D) (D * D) (ComplexPair R) :=
+  fun r c => if (splitIdx r).1 = (splitIdx c).2 ∧ (splitIdx r).2 = (splitIdx c).1 then 1 else 0
+
+theorem tci_swapMat_unitary (D : Nat) : IsUnitaryMat (tci_swapMat (R := R) D) := by
+  have hAdj : cAdjoint (tci_swapMat (R := R) D) = tci_swapMat D := by
+    apply mat_prod_ext; intro u1 v1 u2 v2
+    simp only [cAdjoint, tci_swapMat, splitIdx_encodePair]
+    by_cases h : u2 = v1 ∧ v2 = u1
+    · rw [tci_ite_pos h, tci_ite_pos ⟨h.2.symm, h.1.symm⟩]; ext <;> simp <;> poly_ring_r
+    · rw [tci_ite_neg h, tci_ite_neg (fun h' => h ⟨h'.2.symm, h'.1.symm⟩)]
+      ext <;> simp <;> poly_ring_r
+  have hSq : matMul (tci_swapMat (R := R) D) (tci_swapMat D) = matId (D * D) := by
+    apply mat_prod_ext; intro u1 v1 u2 v2
+    simp only [matMul, tci_swapMat, splitIdx_encodePair, matId]
+    rw [finSum_prod_encodePair]
+    rw [finSum_eq_single v1 (fun a hne => finSum_eq_zero (fun b => by
+      simp only [splitIdx_encodePair]
+      rw [tci_ite_neg (fun h => hne h.2.symm), zero_mul]))]
+    rw [finSum_eq_single u1 (fun b hne => by
+      simp only [splitIdx_encodePair]
+      rw [tci_ite_neg (fun h => hne h.1.symm), zero_mul])]
+    simp only [splitIdx_encodePair, and_self, ↓reduceIte, one_mul]
+    by_cases h : v1 = v2 ∧ u1 = u2
+    · rcases h with ⟨rfl, rfl⟩; simp
+    · have hne : encodePair (u1, v1) ≠ encodePair (u2, v2) := fun heq =>
+        h ⟨congrArg Prod.snd (encodePair_inj heq), congrArg Prod.fst (encodePair_inj heq)⟩
+      rw [tci_ite_neg h, tci_ite_neg hne]
+  exact ⟨by rw [hAdj, hSq], by rw [hAdj, hSq]⟩
+
+theorem tci_swapMat_action {D : Nat} (F : Fin D → Fin D → ComplexPair R) (uv : Fin (D * D)) :
+    cMatVec (tci_swapMat D) (fun c => F (splitIdx c).1 (splitIdx c).2) uv =
+      F (splitIdx uv).2 (splitIdx uv).1 := by
+  unfold cMatVec tci_swapMat
+  rw [finSum_prod_encodePair]
+  rw [finSum_eq_single (splitIdx uv).2 (fun a hne => finSum_eq_zero (fun b => by
+    simp only [splitIdx_encodePair]
+    rw [tci_ite_neg (fun h => hne h.2.symm), zero_mul]))]
+  rw [finSum_eq_single (splitIdx uv).1 (fun b hne => by
+    simp only [splitIdx_encodePair]
+    rw [tci_ite_neg (fun h => hne h.1.symm), zero_mul])]
+  simp [splitIdx_encodePair, one_mul]
+
+/-- Conditional single-qubit bit-flip `X^f` on `Fin 2`. -/
+def tci_bitFlip2 (f : Bool) : Mat 2 2 (ComplexPair R) :=
+  fun r c =>
+    let tgt : Fin 2 := if f then (if c = 0 then 1 else 0) else c
+    if r = tgt then 1 else 0
+
+theorem tci_bitFlip2_unitary (f : Bool) : IsUnitaryMat (tci_bitFlip2 (R := R) f) := by
+  have hInv : ∀ c : Fin 2,
+      (if f then (if (if f then (if c = 0 then (1 : Fin 2) else 0) else c) = 0 then (1 : Fin 2) else 0)
+       else (if f then (if c = 0 then (1 : Fin 2) else 0) else c)) = c := by
+    revert f; decide
+  have hAdj : cAdjoint (tci_bitFlip2 (R := R) f) = tci_bitFlip2 f := by
+    funext ⟨r, hr⟩ ⟨c, hc⟩
+    rcases f <;>
+      rcases (show r = 0 ∨ r = 1 by omega) with rfl | rfl <;>
+      rcases (show c = 0 ∨ c = 1 by omega) with rfl | rfl <;>
+      (ext <;> simp [cAdjoint, tci_bitFlip2, show (0 : Fin 2) ≠ 1 by decide,
+        show (1 : Fin 2) ≠ 0 by decide] <;> poly_ring_r)
+  have hSq : matMul (tci_bitFlip2 (R := R) f) (tci_bitFlip2 f) = matId 2 := by
+    funext r c
+    unfold matMul tci_bitFlip2 matId
+    let tgt : Fin 2 := if f then (if c = 0 then 1 else 0) else c
+    rw [finSum_eq_single tgt (fun l hne => by simp [tgt, hne, mul_zero])]
+    have hTgt : (if f then (if tgt = 0 then (1 : Fin 2) else 0) else tgt) = c := hInv c
+    have hSelf : (if f then (if c = 0 then (1 : Fin 2) else 0) else c) = tgt := rfl
+    change (if r = (if f then (if tgt = 0 then (1 : Fin 2) else 0) else tgt) then (1 : ComplexPair R) else 0) *
+      (if tgt = (if f then (if c = 0 then (1 : Fin 2) else 0) else c) then 1 else 0) =
+      if r = c then 1 else 0
+    rw [hTgt, hSelf, tci_ite_pos rfl, mul_one]
+  exact ⟨by rw [hAdj, hSq], by rw [hAdj, hSq]⟩
+
+theorem tci_bitFlip2_ket1_zero (f : Bool) (r : Fin 2) :
+    cMatVec (tci_bitFlip2 (R := R) f) (tci_ket1 (0 : Fin 2)) r =
+      tci_ket1 (if f then (1 : Fin 2) else 0) r := by
+  unfold cMatVec tci_bitFlip2 tci_ket1
+  rw [finSum_eq_single (0 : Fin 2) (fun c hne => by simp [hne, mul_zero])]
+  simp [mul_one]
+
+/-- Register splits on Alice's space `((D * D) * D)` with coordinates `((a2, a3), m)`. -/
+def tci_aliceSplitM (D : Nat) : TciSlotSplit ((D * D) * D) D (D * D) where
+  dim_eq := Nat.mul_comm D (D * D)
+  split := fun p => ((splitIdx p).2, (splitIdx p).1)
+  merge := fun kl => encodePair (kl.2, kl.1)
+  left_inv := fun p => by simp only [tci_enc_split_eta]
+  right_inv := fun _ => by simp only [splitIdx_encodePair, tci_prod_eta]
+
+def tci_aliceSplitMA2 (D : Nat) : TciSlotSplit ((D * D) * D) (D * D) D where
+  dim_eq := rfl
+  split := fun p =>
+    let a := splitIdx (splitIdx p).1
+    (encodePair ((splitIdx p).2, a.1), a.2)
+  merge := fun kl =>
+    let ma2 := splitIdx kl.1
+    encodePair (encodePair (ma2.2, kl.2), ma2.1)
+  left_inv := fun p => by simp only [splitIdx_encodePair, tci_enc_split_eta]
+  right_inv := fun _ => by simp only [splitIdx_encodePair, encodePair_splitIdx, tci_prod_eta]
+
+def tci_aliceSplitMA3 (D : Nat) : TciSlotSplit ((D * D) * D) (D * D) D where
+  dim_eq := rfl
+  split := fun p =>
+    let a := splitIdx (splitIdx p).1
+    (encodePair ((splitIdx p).2, a.2), a.1)
+  merge := fun kl =>
+    let ma3 := splitIdx kl.1
+    encodePair (encodePair (kl.2, ma3.2), ma3.1)
+  left_inv := fun p => by simp only [splitIdx_encodePair, tci_enc_split_eta]
+  right_inv := fun _ => by simp only [splitIdx_encodePair, encodePair_splitIdx, tci_prod_eta]
+
+/-- Register splits on Bob's space `D * (2 * (D * (D * D)))` with coordinates
+    `(m, (acc, (b1, (b2, b3))))`. -/
+def tci_bobSplitM (D : Nat) :
+    TciSlotSplit (D * (2 * (D * (D * D)))) D (2 * (D * (D * D))) where
+  dim_eq := rfl
+  split := splitIdx
+  merge := encodePair
+  left_inv := encodePair_splitIdx
+  right_inv := splitIdx_encodePair
+
+def tci_bobSplitMB1 (D : Nat) :
+    TciSlotSplit (D * (2 * (D * (D * D)))) (D * D) (2 * (D * D)) where
+  dim_eq := by simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+  split := fun p =>
+    let m := (splitIdx p).1
+    let ab := splitIdx (splitIdx p).2
+    let b123 := splitIdx ab.2
+    (encodePair (m, b123.1), encodePair (ab.1, b123.2))
+  merge := fun kl =>
+    let mb1 := splitIdx kl.1
+    let a23 := splitIdx kl.2
+    encodePair (mb1.1, encodePair (a23.1, encodePair (mb1.2, a23.2)))
+  left_inv := fun p => by simp only [splitIdx_encodePair, tci_enc_split_eta]
+  right_inv := fun _ => by simp only [splitIdx_encodePair, encodePair_splitIdx, tci_prod_eta]
+
+def tci_bobSplitMB2 (D : Nat) :
+    TciSlotSplit (D * (2 * (D * (D * D)))) (D * D) (2 * (D * D)) where
+  dim_eq := by simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+  split := fun p =>
+    let m := (splitIdx p).1
+    let ab := splitIdx (splitIdx p).2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    (encodePair (m, b23.1), encodePair (ab.1, encodePair (b123.1, b23.2)))
+  merge := fun kl =>
+    let mb2 := splitIdx kl.1
+    let a13 := splitIdx kl.2
+    let b13 := splitIdx a13.2
+    encodePair (mb2.1, encodePair (a13.1, encodePair (b13.1, encodePair (mb2.2, b13.2))))
+  left_inv := fun p => by simp only [splitIdx_encodePair, tci_enc_split_eta]
+  right_inv := fun _ => by simp only [splitIdx_encodePair, encodePair_splitIdx, tci_prod_eta]
+
+def tci_bobSplitMB3 (D : Nat) :
+    TciSlotSplit (D * (2 * (D * (D * D)))) (D * D) (2 * (D * D)) where
+  dim_eq := by simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+  split := fun p =>
+    let m := (splitIdx p).1
+    let ab := splitIdx (splitIdx p).2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    (encodePair (m, b23.2), encodePair (ab.1, encodePair (b123.1, b23.1)))
+  merge := fun kl =>
+    let mb3 := splitIdx kl.1
+    let a12 := splitIdx kl.2
+    let b12 := splitIdx a12.2
+    encodePair (mb3.1, encodePair (a12.1, encodePair (b12.1, encodePair (b12.2, mb3.2))))
+  left_inv := fun p => by simp only [splitIdx_encodePair, tci_enc_split_eta]
+  right_inv := fun _ => by simp only [splitIdx_encodePair, encodePair_splitIdx, tci_prod_eta]
+
+def tci_bobSplitAcc (D : Nat) :
+    TciSlotSplit (D * (2 * (D * (D * D)))) 2 (D * (D * (D * D))) where
+  dim_eq := by simp only [Nat.mul_assoc, Nat.mul_comm]
+  split := fun p =>
+    let m := (splitIdx p).1
+    let ab := splitIdx (splitIdx p).2
+    (ab.1, encodePair (m, ab.2))
+  merge := fun kl =>
+    let mb := splitIdx kl.2
+    encodePair (mb.1, encodePair (kl.1, mb.2))
+  left_inv := fun p => by simp only [splitIdx_encodePair, tci_enc_split_eta]
+  right_inv := fun _ => by simp only [splitIdx_encodePair, encodePair_splitIdx, tci_prod_eta]
+
+/-- Slice helpers decomposing a `(6 * S_q - 1)`-bit vector (`1 ≤ S_q`) into 6 pieces of sizes
+    `(S_q, S_q, S_q, S_q, S_q, S_q - 1)`. -/
+theorem tci_blockDimEq (S_q : Nat) (hSq : 1 ≤ S_q) :
+    ((S_q + S_q) + (S_q + S_q)) + (S_q + (S_q - 1)) = 6 * S_q - 1 := by omega
+
+def tci_sub1a {S_q : Nat} (hSq : 1 ≤ S_q) (z : Fin (6 * S_q - 1) → Bool) : Fin S_q → Bool :=
+  fun i => z (Fin.cast (tci_blockDimEq S_q hSq)
+    (Fin.castAdd (S_q + (S_q - 1)) (Fin.castAdd (S_q + S_q) (Fin.castAdd S_q i))))
+
+def tci_sub1b {S_q : Nat} (hSq : 1 ≤ S_q) (z : Fin (6 * S_q - 1) → Bool) : Fin S_q → Bool :=
+  fun i => z (Fin.cast (tci_blockDimEq S_q hSq)
+    (Fin.castAdd (S_q + (S_q - 1)) (Fin.castAdd (S_q + S_q) (Fin.natAdd S_q i))))
+
+def tci_sub2a {S_q : Nat} (hSq : 1 ≤ S_q) (z : Fin (6 * S_q - 1) → Bool) : Fin S_q → Bool :=
+  fun i => z (Fin.cast (tci_blockDimEq S_q hSq)
+    (Fin.castAdd (S_q + (S_q - 1)) (Fin.natAdd (S_q + S_q) (Fin.castAdd S_q i))))
+
+def tci_sub2b {S_q : Nat} (hSq : 1 ≤ S_q) (z : Fin (6 * S_q - 1) → Bool) : Fin S_q → Bool :=
+  fun i => z (Fin.cast (tci_blockDimEq S_q hSq)
+    (Fin.castAdd (S_q + (S_q - 1)) (Fin.natAdd (S_q + S_q) (Fin.natAdd S_q i))))
+
+def tci_sub3a {S_q : Nat} (hSq : 1 ≤ S_q) (z : Fin (6 * S_q - 1) → Bool) : Fin S_q → Bool :=
+  fun i => z (Fin.cast (tci_blockDimEq S_q hSq)
+    (Fin.natAdd ((S_q + S_q) + (S_q + S_q)) (Fin.castAdd (S_q - 1) i)))
+
+def tci_sub3b {S_q : Nat} (hSq : 1 ≤ S_q) (z : Fin (6 * S_q - 1) → Bool) : Fin (S_q - 1) → Bool :=
+  fun i => z (Fin.cast (tci_blockDimEq S_q hSq)
+    (Fin.natAdd ((S_q + S_q) + (S_q + S_q)) (Fin.natAdd S_q i)))
+
+theorem tci_ip2_six_block_decomp {S_q : Nat} (hSq : 1 ≤ S_q)
+    (x y : Fin (6 * S_q - 1) → Bool) :
+    tci_ip2 x y =
+      xor (xor (xor (tci_ip2 (tci_sub1a hSq x) (tci_sub1a hSq y))
+                    (tci_ip2 (tci_sub1b hSq x) (tci_sub1b hSq y)))
+               (xor (tci_ip2 (tci_sub2a hSq x) (tci_sub2a hSq y))
+                    (tci_ip2 (tci_sub2b hSq x) (tci_sub2b hSq y))))
+          (xor (tci_ip2 (tci_sub3a hSq x) (tci_sub3a hSq y))
+               (tci_ip2 (tci_sub3b hSq x) (tci_sub3b hSq y))) := by
+  rw [← tci_ip2_cast (tci_blockDimEq S_q hSq) x y,
+      tci_ip2_add, tci_ip2_add, tci_ip2_add, tci_ip2_add, tci_ip2_add]
+  rfl
+
+/-- Pack `(S_q - 1)` bits `r` and `1` partial-parity bit `p2` into `Fin (2 ^ S_q)` (`1 ≤ S_q`). -/
+def tci_pack3bP2 {S_q : Nat} (hSq : 1 ≤ S_q) (r : Fin (S_q - 1) → Bool) (p2 : Bool) :
+    Fin (2 ^ S_q) :=
+  have hEq : (S_q - 1) + 1 = S_q := by omega
+  Fin.cast (congrArg (2 ^ ·) hEq) (encodeBits (bsnoc r p2))
+
+theorem tci_unpack3bP2_prefix {S_q : Nat} (hSq : 1 ≤ S_q)
+    (r : Fin (S_q - 1) → Bool) (p2 : Bool) :
+    (fun i : Fin (S_q - 1) =>
+      decodeBits (tci_pack3bP2 hSq r p2) (Fin.cast (by omega : (S_q - 1) + 1 = S_q) i.castSucc)) = r := by
+  obtain ⟨k, rfl⟩ : ∃ k, S_q = k + 1 := ⟨S_q - 1, (Nat.sub_add_cancel hSq).symm⟩
+  unfold tci_pack3bP2
+  funext i
+  have hc1 : Fin.cast (rfl : 2 ^ (k + 1) = 2 ^ (k + 1)) (encodeBits (bsnoc r p2)) =
+      encodeBits (bsnoc r p2) := rfl
+  have hc2 : Fin.cast (rfl : k + 1 = k + 1) i.castSucc = i.castSucc := rfl
+  rw [hc1, hc2, decodeBits_encodeBits, bsnoc_castSucc]
+
+theorem tci_unpack3bP2_last {S_q : Nat} (hSq : 1 ≤ S_q)
+    (r : Fin (S_q - 1) → Bool) (p2 : Bool) :
+    decodeBits (tci_pack3bP2 hSq r p2)
+      (Fin.cast (by omega : (S_q - 1) + 1 = S_q) (Fin.last (S_q - 1))) = p2 := by
+  obtain ⟨k, rfl⟩ : ∃ k, S_q = k + 1 := ⟨S_q - 1, (Nat.sub_add_cancel hSq).symm⟩
+  unfold tci_pack3bP2
+  have hc1 : Fin.cast (rfl : 2 ^ (k + 1) = 2 ^ (k + 1)) (encodeBits (bsnoc r p2)) =
+      encodeBits (bsnoc r p2) := rfl
+  have hc2 : Fin.cast (by omega : (k + 1 - 1) + 1 = k + 1) (Fin.last (k + 1 - 1)) = Fin.last k := by
+    apply Fin.ext; rfl
+  rw [hc1, hc2, decodeBits_encodeBits]
+  exact bsnoc_last r p2
+
+/-- **Explicit `N = 6 * S_q - 1` Zero-Error Entanglement-Assisted 4-Pass `IP_2` Protocol
+    (`tci_fourPassEprIP2Protocol`)**:
+    With active quantum memory `Dq = 2^{S_q}` (`1 ≤ S_q`) and 3 pre-shared `S_q`-qubit EPR banks
+    (`dA = 2^{2 S_q}`, `dB = 2 · 2^{3 S_q}`):
+    - Pass 1 (`x`, Alice): superdense-encodes `(x_1a, x_1b)` (`2 S_q` bits) into `Dq` using Bank 1.
+    - Pass 2 (`y`, Bob): Bell-decodes `(x_1a, x_1b)` into Bob's workspace, swaps Bank 2 into `Dq`,
+      and superdense-encodes `(y_2a, y_2b)` (`2 S_q` bits) into `Dq`.
+    - Pass 3 (`x`, Alice): Bell-decodes `(y_2a, y_2b)`, swaps Bank 3 into `Dq`, computes
+      `p_2 = ⟨x_2, y_2⟩`, and superdense-encodes `(x_3a, (x_3b, p_2))` (`2 S_q` bits) into `Dq`.
+    - Pass 4 (`y`, Bob): Bell-decodes `(x_3a, (x_3b, p_2))` and CNOTs `p_1 ⊕ p_2 ⊕ p_3 = IP_2(x, y)`
+      into Bob's clean output qubit `acc`. -/
+def tci_fourPassEprIP2Protocol (S_q : Nat) (hSq : 1 ≤ S_q) (invSqrt2 : R)
+    (hSqrt2 : invSqrt2 * invSqrt2 + invSqrt2 * invSqrt2 = 1) :
+    TciFourPassQuantumIP2Protocol (6 * S_q - 1)
+      (2 ^ S_q * 2 ^ S_q) (2 ^ S_q) (2 * (2 ^ S_q * (2 ^ S_q * 2 ^ S_q))) R :=
+  let D := 2 ^ S_q
+  let z0 := zeroIdx S_q
+  let ψ0 : Fin ((D * D) * (D * (2 * (D * (D * D))))) → ComplexPair R := fun idx =>
+    let a := splitIdx (splitIdx idx).1
+    let mb := splitIdx (splitIdx idx).2
+    let ab := splitIdx mb.2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    tci_bellPairVec S_q invSqrt2 z0 z0 mb.1 b123.1 *
+      tci_bellPairVec S_q invSqrt2 z0 z0 b23.1 a.1 *
+      tci_bellPairVec S_q invSqrt2 z0 z0 a.2 b23.2 *
+      tci_ket1 (0 : Fin 2) ab.1
+  let U1 : (Fin (6 * S_q - 1) → Bool) → Mat ((D * D) * D) ((D * D) * D) (ComplexPair R) :=
+    fun x =>
+      (tci_aliceSplitM D).liftMat
+        (tci_superdenseGate S_q (encodeBits (tci_sub1a hSq x)) (encodeBits (tci_sub1b hSq x)))
+  let V2 : (Fin (6 * S_q - 1) → Bool) →
+      Mat (D * (2 * (D * (D * D)))) (D * (2 * (D * (D * D)))) (ComplexPair R) :=
+    fun y =>
+      matMul
+        ((tci_bobSplitM D).liftMat
+          (tci_superdenseGate S_q (encodeBits (tci_sub2a hSq y)) (encodeBits (tci_sub2b hSq y))))
+        (matMul
+          ((tci_bobSplitMB2 D).liftMat (tci_swapMat D))
+          ((tci_bobSplitMB1 D).liftMat (cAdjoint (tci_bellMat S_q invSqrt2))))
+  let p2Fn : (Fin (6 * S_q - 1) → Bool) → Fin (D * D) → Bool := fun x a23 =>
+    let a2 := (splitIdx a23).1
+    let a3 := (splitIdx a23).2
+    xor (tci_ip2 (tci_sub2a hSq x) (decodeBits a3))
+        (tci_ip2 (tci_sub2b hSq x) (decodeBits a2))
+  let U3 : (Fin (6 * S_q - 1) → Bool) → Mat ((D * D) * D) ((D * D) * D) (ComplexPair R) :=
+    fun x =>
+      matMul
+        ((tci_aliceSplitM D).ctrlLiftMat (fun a23 =>
+          tci_superdenseGate S_q (encodeBits (tci_sub3a hSq x))
+            (tci_pack3bP2 hSq (tci_sub3b hSq x) (p2Fn x a23))))
+        (matMul
+          ((tci_aliceSplitMA3 D).liftMat (tci_swapMat D))
+          ((tci_aliceSplitMA2 D).liftMat (cAdjoint (tci_bellMat S_q invSqrt2))))
+  let outBitFn : (Fin (6 * S_q - 1) → Bool) → Fin (D * (D * (D * D))) → Bool := fun y mb123 =>
+    let m := (splitIdx mb123).1
+    let b123 := splitIdx (splitIdx mb123).2
+    let b23 := splitIdx b123.2
+    let b1 := b123.1; let b2 := b23.1; let b3 := b23.2
+    let p1 := xor (tci_ip2 (decodeBits b2) (tci_sub1a hSq y))
+                  (tci_ip2 (decodeBits b1) (tci_sub1b hSq y))
+    let p2 := decodeBits b3 (Fin.cast (by omega : (S_q - 1) + 1 = S_q) (Fin.last (S_q - 1)))
+    let x3b_dec : Fin (S_q - 1) → Bool := fun i =>
+      decodeBits b3 (Fin.cast (by omega : (S_q - 1) + 1 = S_q) i.castSucc)
+    let p3 := xor (tci_ip2 (decodeBits m) (tci_sub3a hSq y))
+                  (tci_ip2 x3b_dec (tci_sub3b hSq y))
+    xor (xor p1 p2) p3
+  let V4 : (Fin (6 * S_q - 1) → Bool) →
+      Mat (D * (2 * (D * (D * D)))) (D * (2 * (D * (D * D)))) (ComplexPair R) :=
+    fun y =>
+      matMul
+        ((tci_bobSplitAcc D).ctrlLiftMat (fun mb123 => tci_bitFlip2 (outBitFn y mb123)))
+        ((tci_bobSplitMB3 D).liftMat (cAdjoint (tci_bellMat S_q invSqrt2)))
+  { ψ0 := ψ0
+    U1 := U1
+    V2 := V2
+    U3 := U3
+    V4 := V4
+    U1_unitary := fun _ =>
+      (tci_aliceSplitM D).liftMat_unitary (tci_superdenseGate_unitary S_q _ _)
+    V2_unitary := fun _ =>
+      isUnitaryMat_mul
+        ((tci_bobSplitM D).liftMat_unitary (tci_superdenseGate_unitary S_q _ _))
+        (isUnitaryMat_mul
+          ((tci_bobSplitMB2 D).liftMat_unitary (tci_swapMat_unitary D))
+          ((tci_bobSplitMB1 D).liftMat_unitary
+            (isUnitaryMat_cAdjoint (tci_bellMat_unitary S_q invSqrt2 hSqrt2))))
+    U3_unitary := fun _ =>
+      isUnitaryMat_mul
+        ((tci_aliceSplitM D).ctrlLiftMat_unitary _ (fun _ => tci_superdenseGate_unitary S_q _ _))
+        (isUnitaryMat_mul
+          ((tci_aliceSplitMA3 D).liftMat_unitary (tci_swapMat_unitary D))
+          ((tci_aliceSplitMA2 D).liftMat_unitary
+            (isUnitaryMat_cAdjoint (tci_bellMat_unitary S_q invSqrt2 hSqrt2))))
+    V4_unitary := fun _ =>
+      isUnitaryMat_mul
+        ((tci_bobSplitAcc D).ctrlLiftMat_unitary _ (fun _ => tci_bitFlip2_unitary _))
+        ((tci_bobSplitMB3 D).liftMat_unitary
+          (isUnitaryMat_cAdjoint (tci_bellMat_unitary S_q invSqrt2 hSqrt2)))
+    isAcc := fun mb => decide ((splitIdx (splitIdx mb).2).1 = (1 : Fin 2)) }
+
+/-- **Zero-Error Correctness of `N = 6 * S_q - 1` Entanglement-Assisted 4-Pass `IP_2`
+    (`tci_four_pass_epr_ip2_6Sq_minus_1_exact`)**:
+    Over any `CommRingOps R` with `invSqrt2^2 + invSqrt2^2 = 1`, for every `1 ≤ S_q`,
+    `tci_fourPassEprIP2Protocol S_q hSq invSqrt2 hSqrt2` has unit initial norm (`‖ψ0‖^2 = 1`)
+    and computes `IP_2(x, y)` on `N = 6 * S_q - 1` bits with zero error
+    (`errNormSq x y = 0` for all `x, y`). -/
+theorem tci_four_pass_epr_ip2_6Sq_minus_1_exact (S_q : Nat) (hSq : 1 ≤ S_q) (invSqrt2 : R)
+    (hSqrt2 : invSqrt2 * invSqrt2 + invSqrt2 * invSqrt2 = 1) :
+    let P := tci_fourPassEprIP2Protocol S_q hSq invSqrt2 hSqrt2
+    cNormSq P.ψ0 = 1 ∧
+    ∀ x y : Fin (6 * S_q - 1) → Bool, P.errNormSq x y = 0 := by
+  intro P
+  let D := 2 ^ S_q
+  let z0 := zeroIdx S_q
+  let s := ringPow invSqrt2 S_q
+  have hDs2 : natCast D * (s * s) = 1 := tci_pow2_mul_invSqrt2_sq S_q invSqrt2 hSqrt2
+  -- Part 1: `cNormSq P.ψ0 = 1`
+  have hNorm : cNormSq P.ψ0 = 1 := by
+    unfold cNormSq
+    rw [finSum_prod_encodePair]
+    simp only [finSum_prod_encodePair]
+    have hA2 : ∀ a2 : Fin D,
+        finSum (fun a3 : Fin D => finSum (fun m : Fin D => finSum (fun acc : Fin 2 =>
+          finSum (fun b1 : Fin D => finSum (fun b2 : Fin D => finSum (fun b3 : Fin D =>
+            normSq (P.ψ0 (encodePair (encodePair (a2, a3),
+              encodePair (m, encodePair (acc, encodePair (b1, encodePair (b2, b3))))))))))))) =
+        (s * s) * ((natCast D * (s * s)) * (natCast D * (s * s))) := by
+      intro a2
+      have hA3 : ∀ a3 : Fin D,
+          finSum (fun m : Fin D => finSum (fun acc : Fin 2 =>
+            finSum (fun b1 : Fin D => finSum (fun b2 : Fin D => finSum (fun b3 : Fin D =>
+              normSq (P.ψ0 (encodePair (encodePair (a2, a3),
+                encodePair (m, encodePair (acc, encodePair (b1, encodePair (b2, b3)))))))))))) =
+          (s * s) * (s * s) * (natCast D * (s * s)) := by
+        intro a3
+        have hM : ∀ m : Fin D,
+            finSum (fun acc : Fin 2 =>
+              finSum (fun b1 : Fin D => finSum (fun b2 : Fin D => finSum (fun b3 : Fin D =>
+                normSq (P.ψ0 (encodePair (encodePair (a2, a3),
+                  encodePair (m, encodePair (acc, encodePair (b1, encodePair (b2, b3))))))))))) =
+            (s * s) * (s * s) * (s * s) := by
+          intro m
+          have hZeroN : normSq (0 : ComplexPair R) = 0 := by
+            simp only [normSq, zero_re, zero_im]; poly_ring_r
+          rw [finSum_eq_single (0 : Fin 2) (fun acc hne =>
+            finSum_eq_zero (fun b1 => finSum_eq_zero (fun b2 => finSum_eq_zero (fun b3 => by
+              dsimp only [P, tci_fourPassEprIP2Protocol, tci_ket1]
+              simp only [splitIdx_encodePair, hne, ↓reduceIte, mul_zero, hZeroN]))))]
+          rw [finSum_eq_single m (fun b1 hne =>
+            finSum_eq_zero (fun b2 => finSum_eq_zero (fun b3 => by
+              dsimp only [P, tci_fourPassEprIP2Protocol]
+              simp only [splitIdx_encodePair, tci_bellPairVec_zero, Ne.symm hne, ↓reduceIte,
+                zero_mul, hZeroN])))]
+          rw [finSum_eq_single a2 (fun b2 hne =>
+            finSum_eq_zero (fun b3 => by
+              dsimp only [P, tci_fourPassEprIP2Protocol]
+              simp only [splitIdx_encodePair, tci_bellPairVec_zero, hne, ↓reduceIte,
+                mul_zero, zero_mul, hZeroN]))]
+          rw [finSum_eq_single a3 (fun b3 hne => by
+            dsimp only [P, tci_fourPassEprIP2Protocol]
+            simp only [splitIdx_encodePair, tci_bellPairVec_zero, Ne.symm hne, ↓reduceIte,
+              mul_zero, zero_mul, hZeroN])]
+          dsimp only [P, tci_fourPassEprIP2Protocol, tci_ket1]
+          simp only [splitIdx_encodePair, tci_bellPairVec_zero, ↓reduceIte, mul_one]
+          rw [normSq_mul, normSq_mul, normSq_ofReal]
+        rw [finSum_congr hM, finSum_const]; poly_ring_r
+      rw [finSum_congr hA3, finSum_const]; poly_ring_r
+    rw [finSum_congr hA2, finSum_const]
+    calc natCast D * ((s * s) * ((natCast D * (s * s)) * (natCast D * (s * s))))
+        = (natCast D * (s * s)) * (natCast D * (s * s)) * (natCast D * (s * s)) := by poly_ring_r
+      _ = 1 := by rw [hDs2]; poly_ring_r
+  refine ⟨hNorm, fun x y => ?_⟩
+  -- Name the encoded block indices for `x` and `y`
+  let x1a := encodeBits (tci_sub1a hSq x)
+  let x1b := encodeBits (tci_sub1b hSq x)
+  let y2a := encodeBits (tci_sub2a hSq y)
+  let y2b := encodeBits (tci_sub2b hSq y)
+  let x3a := encodeBits (tci_sub3a hSq x)
+  let p2True := xor (tci_ip2 (tci_sub2a hSq x) (tci_sub2a hSq y))
+                    (tci_ip2 (tci_sub2b hSq x) (tci_sub2b hSq y))
+  let x3bFull := tci_pack3bP2 hSq (tci_sub3b hSq x) p2True
+  let ans : Fin 2 := if tci_ip2 x y then 1 else 0
+  -- Helper unpacking any global index into `(a2, a3, m, acc, b1, b2, b3)`
+  -- Step 1: `P.stateAfterPass1 x`
+  let ψ1 : Fin ((D * D) * (D * (2 * (D * (D * D))))) → ComplexPair R := fun idx =>
+    let a := splitIdx (splitIdx idx).1
+    let mb := splitIdx (splitIdx idx).2
+    let ab := splitIdx mb.2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    tci_bellPairVec S_q invSqrt2 x1a x1b mb.1 b123.1 *
+      (tci_bellPairVec S_q invSqrt2 z0 z0 b23.1 a.1 *
+       tci_bellPairVec S_q invSqrt2 z0 z0 a.2 b23.2 *
+       tci_ket1 (0 : Fin 2) ab.1)
+  have hPass1 : P.stateAfterPass1 x = ψ1 := by
+    funext idx
+    unfold TciFourPassQuantumIP2Protocol.stateAfterPass1
+    rw [tci_cMatVec_liftAlice_slice]
+    dsimp only [P, tci_fourPassEprIP2Protocol]
+    rw [(tci_aliceSplitM D).cMatVec_liftMat]
+    dsimp only [tci_aliceSplitM]
+    simp only [splitIdx_encodePair]
+    have hFactor :
+        (fun k : Fin D =>
+          (tci_bellPairVec S_q invSqrt2 z0 z0 k (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).1 *
+            tci_bellPairVec S_q invSqrt2 z0 z0 (splitIdx (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).2).1 (splitIdx (splitIdx idx).1).1 *
+            tci_bellPairVec S_q invSqrt2 z0 z0 (splitIdx (splitIdx idx).1).2 (splitIdx (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).2).2 *
+            tci_ket1 (0 : Fin 2) (splitIdx (splitIdx (splitIdx idx).2).2).1)) =
+        (fun k : Fin D =>
+          tci_bellPairVec S_q invSqrt2 z0 z0 k (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).1 *
+          (tci_bellPairVec S_q invSqrt2 z0 z0 (splitIdx (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).2).1 (splitIdx (splitIdx idx).1).1 *
+           tci_bellPairVec S_q invSqrt2 z0 z0 (splitIdx (splitIdx idx).1).2 (splitIdx (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).2).2 *
+           tci_ket1 (0 : Fin 2) (splitIdx (splitIdx (splitIdx idx).2).2).1)) := by
+      funext k; poly_ring_r
+    rw [hFactor, tci_cMatVec_scale_right]
+    have hEnc := congrFun (tci_superdenseEncode_bellZero (R := R) S_q invSqrt2 x1a x1b
+      (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).1) (splitIdx (splitIdx idx).2).1
+    dsimp only [x1a, x1b] at hEnc
+    rw [hEnc]
+  -- Step 2: Apply `tci_liftBob (P.V2 y)` to `ψ1` in 3 sub-steps (`V2_dec`, `V2_swap`, `V2_enc`)
+  let ψ2a : Fin ((D * D) * (D * (2 * (D * (D * D))))) → ComplexPair R := fun idx =>
+    let a := splitIdx (splitIdx idx).1
+    let mb := splitIdx (splitIdx idx).2
+    let ab := splitIdx mb.2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    (tci_ket1 x1a mb.1 * tci_ket1 x1b b123.1) *
+      (tci_bellPairVec S_q invSqrt2 z0 z0 b23.1 a.1 *
+       tci_bellPairVec S_q invSqrt2 z0 z0 a.2 b23.2 *
+       tci_ket1 (0 : Fin 2) ab.1)
+  have hPass2a :
+      cMatVec (tci_liftBob ((tci_bobSplitMB1 D).liftMat (cAdjoint (tci_bellMat S_q invSqrt2)))) ψ1 = ψ2a := by
+    funext idx
+    rw [tci_cMatVec_liftBob_slice, (tci_bobSplitMB1 D).cMatVec_liftMat]
+    dsimp only [tci_bobSplitMB1, ψ1]
+    simp only [splitIdx_encodePair]
+    rw [tci_cMatVec_scale_right]
+    have hDec := congrFun (tci_bellDecode_bellPairVec S_q invSqrt2 hSqrt2 x1a x1b)
+      (encodePair ((splitIdx (splitIdx idx).2).1, (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).1))
+    simp only [splitIdx_encodePair] at hDec
+    rw [hDec]
+  let ψ2b : Fin ((D * D) * (D * (2 * (D * (D * D))))) → ComplexPair R := fun idx =>
+    let a := splitIdx (splitIdx idx).1
+    let mb := splitIdx (splitIdx idx).2
+    let ab := splitIdx mb.2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    tci_bellPairVec S_q invSqrt2 z0 z0 mb.1 a.1 *
+      ((tci_ket1 x1a b23.1 * tci_ket1 x1b b123.1) *
+       tci_bellPairVec S_q invSqrt2 z0 z0 a.2 b23.2 *
+       tci_ket1 (0 : Fin 2) ab.1)
+  have hPass2b :
+      cMatVec (tci_liftBob ((tci_bobSplitMB2 D).liftMat (tci_swapMat D))) ψ2a = ψ2b := by
+    funext idx
+    rw [tci_cMatVec_liftBob_slice, (tci_bobSplitMB2 D).cMatVec_liftMat]
+    dsimp only [tci_bobSplitMB2, ψ2a]
+    simp only [splitIdx_encodePair]
+    let a := splitIdx (splitIdx idx).1
+    let mb := splitIdx (splitIdx idx).2
+    let ab := splitIdx mb.2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    have hFactor :
+        (fun k : Fin (D * D) =>
+          (tci_ket1 x1a (splitIdx k).1 * tci_ket1 x1b b123.1) *
+            (tci_bellPairVec S_q invSqrt2 z0 z0 (splitIdx k).2 a.1 *
+             tci_bellPairVec S_q invSqrt2 z0 z0 a.2 b23.2 *
+             tci_ket1 (0 : Fin 2) ab.1)) =
+        (fun k : Fin (D * D) =>
+          (tci_ket1 x1a (splitIdx k).1 * tci_bellPairVec S_q invSqrt2 z0 z0 (splitIdx k).2 a.1) *
+          (tci_ket1 x1b b123.1 * tci_bellPairVec S_q invSqrt2 z0 z0 a.2 b23.2 * tci_ket1 (0 : Fin 2) ab.1)) := by
+      funext k; poly_ring_r
+    rw [hFactor, tci_cMatVec_scale_right]
+    rw [tci_swapMat_action (fun u v => tci_ket1 x1a u * tci_bellPairVec S_q invSqrt2 z0 z0 v a.1)]
+    simp only [splitIdx_encodePair]; dsimp only [ψ2b]; poly_ring_r
+  let ψ2 : Fin ((D * D) * (D * (2 * (D * (D * D))))) → ComplexPair R := fun idx =>
+    let a := splitIdx (splitIdx idx).1
+    let mb := splitIdx (splitIdx idx).2
+    let ab := splitIdx mb.2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    tci_bellPairVec S_q invSqrt2 y2a y2b mb.1 a.1 *
+      ((tci_ket1 x1a b23.1 * tci_ket1 x1b b123.1) *
+       tci_bellPairVec S_q invSqrt2 z0 z0 a.2 b23.2 *
+       tci_ket1 (0 : Fin 2) ab.1)
+  have hPass2 : cMatVec (tci_liftBob (P.V2 y)) ψ1 = ψ2 := by
+    dsimp only [P, tci_fourPassEprIP2Protocol]
+    rw [tci_liftBob_mul, tci_liftBob_mul, qco_cMatVec_mul, qco_cMatVec_mul, hPass2a, hPass2b]
+    funext idx
+    rw [tci_cMatVec_liftBob_slice, (tci_bobSplitM D).cMatVec_liftMat]
+    dsimp only [tci_bobSplitM, ψ2b]
+    simp only [splitIdx_encodePair]
+    rw [tci_cMatVec_scale_right]
+    have hEnc := congrFun (tci_superdenseEncode_bellZero (R := R) S_q invSqrt2 y2a y2b
+      (splitIdx (splitIdx idx).1).1) (splitIdx (splitIdx idx).2).1
+    dsimp only [y2a, y2b] at hEnc
+    rw [hEnc]
+  -- Step 3: Apply `tci_liftAlice (P.U3 x)` to `ψ2` in 3 sub-steps (`U3_dec`, `U3_swap`, `U3_enc`)
+  let ψ3a : Fin ((D * D) * (D * (2 * (D * (D * D))))) → ComplexPair R := fun idx =>
+    let a := splitIdx (splitIdx idx).1
+    let mb := splitIdx (splitIdx idx).2
+    let ab := splitIdx mb.2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    (tci_ket1 y2a mb.1 * tci_ket1 y2b a.1) *
+      ((tci_ket1 x1a b23.1 * tci_ket1 x1b b123.1) *
+       tci_bellPairVec S_q invSqrt2 z0 z0 a.2 b23.2 *
+       tci_ket1 (0 : Fin 2) ab.1)
+  have hPass3a :
+      cMatVec (tci_liftAlice ((tci_aliceSplitMA2 D).liftMat (cAdjoint (tci_bellMat S_q invSqrt2)))) ψ2 = ψ3a := by
+    funext idx
+    rw [tci_cMatVec_liftAlice_slice, (tci_aliceSplitMA2 D).cMatVec_liftMat]
+    dsimp only [tci_aliceSplitMA2, ψ2]
+    simp only [splitIdx_encodePair]
+    rw [tci_cMatVec_scale_right]
+    have hDec := congrFun (tci_bellDecode_bellPairVec S_q invSqrt2 hSqrt2 y2a y2b)
+      (encodePair ((splitIdx (splitIdx idx).2).1, (splitIdx (splitIdx idx).1).1))
+    simp only [splitIdx_encodePair] at hDec
+    rw [hDec]
+  let ψ3b : Fin ((D * D) * (D * (2 * (D * (D * D))))) → ComplexPair R := fun idx =>
+    let a := splitIdx (splitIdx idx).1
+    let mb := splitIdx (splitIdx idx).2
+    let ab := splitIdx mb.2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    tci_bellPairVec S_q invSqrt2 z0 z0 mb.1 b23.2 *
+      ((tci_ket1 y2b a.1 * tci_ket1 y2a a.2) *
+       (tci_ket1 x1a b23.1 * tci_ket1 x1b b123.1) *
+       tci_ket1 (0 : Fin 2) ab.1)
+  have hPass3b :
+      cMatVec (tci_liftAlice ((tci_aliceSplitMA3 D).liftMat (tci_swapMat D))) ψ3a = ψ3b := by
+    funext idx
+    rw [tci_cMatVec_liftAlice_slice, (tci_aliceSplitMA3 D).cMatVec_liftMat]
+    dsimp only [tci_aliceSplitMA3, ψ3a]
+    simp only [splitIdx_encodePair]
+    let a := splitIdx (splitIdx idx).1
+    let mb := splitIdx (splitIdx idx).2
+    let ab := splitIdx mb.2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    have hFactor :
+        (fun k : Fin (D * D) =>
+          (tci_ket1 y2a (splitIdx k).1 * tci_ket1 y2b a.1) *
+            ((tci_ket1 x1a b23.1 * tci_ket1 x1b b123.1) *
+             tci_bellPairVec S_q invSqrt2 z0 z0 (splitIdx k).2 b23.2 *
+             tci_ket1 (0 : Fin 2) ab.1)) =
+        (fun k : Fin (D * D) =>
+          (tci_ket1 y2a (splitIdx k).1 * tci_bellPairVec S_q invSqrt2 z0 z0 (splitIdx k).2 b23.2) *
+          (tci_ket1 y2b a.1 * (tci_ket1 x1a b23.1 * tci_ket1 x1b b123.1) * tci_ket1 (0 : Fin 2) ab.1)) := by
+      funext k; poly_ring_r
+    rw [hFactor, tci_cMatVec_scale_right]
+    rw [tci_swapMat_action (fun u v => tci_ket1 y2a u * tci_bellPairVec S_q invSqrt2 z0 z0 v b23.2)]
+    simp only [splitIdx_encodePair]; dsimp only [ψ3b]; poly_ring_r
+  let ψ3 : Fin ((D * D) * (D * (2 * (D * (D * D))))) → ComplexPair R := fun idx =>
+    let a := splitIdx (splitIdx idx).1
+    let mb := splitIdx (splitIdx idx).2
+    let ab := splitIdx mb.2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    tci_bellPairVec S_q invSqrt2 x3a x3bFull mb.1 b23.2 *
+      ((tci_ket1 y2b a.1 * tci_ket1 y2a a.2) *
+       (tci_ket1 x1a b23.1 * tci_ket1 x1b b123.1) *
+       tci_ket1 (0 : Fin 2) ab.1)
+  have hPass3 : cMatVec (tci_liftAlice (P.U3 x)) ψ2 = ψ3 := by
+    dsimp only [P, tci_fourPassEprIP2Protocol]
+    rw [tci_liftAlice_mul, tci_liftAlice_mul, qco_cMatVec_mul, qco_cMatVec_mul, hPass3a, hPass3b]
+    funext idx
+    rw [tci_cMatVec_liftAlice_slice, (tci_aliceSplitM D).cMatVec_ctrlLiftMat]
+    dsimp only [tci_aliceSplitM, ψ3b]
+    simp only [splitIdx_encodePair]
+    rw [tci_cMatVec_scale_right]
+    let a := splitIdx (splitIdx idx).1
+    let b23 := splitIdx (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).2
+    have hEnc := congrFun
+      (tci_superdenseEncode_bellZero (R := R) S_q invSqrt2 x3a
+        (tci_pack3bP2 hSq (tci_sub3b hSq x)
+          (xor (tci_ip2 (tci_sub2a hSq x) (decodeBits a.2))
+               (tci_ip2 (tci_sub2b hSq x) (decodeBits a.1)))) b23.2)
+      (splitIdx (splitIdx idx).2).1
+    dsimp only [x3a] at hEnc
+    rw [hEnc]
+    by_cases ha1 : a.1 = y2b
+    · by_cases ha2 : a.2 = y2a
+      · dsimp only [ψ3, a] at ha1 ha2 ⊢
+        rw [ha1, ha2]
+        dsimp only [x3bFull, p2True, y2a, y2b]
+        simp only [decodeBits_encodeBits]
+        rfl
+      · dsimp only [ψ3, tci_ket1, a] at ha2 ⊢
+        rw [tci_ite_neg ha2]; poly_ring_r
+    · dsimp only [ψ3, tci_ket1, a] at ha1 ⊢
+      rw [tci_ite_neg ha1]; poly_ring_r
+  -- Step 4: Apply `tci_liftBob (P.V4 y)` to `ψ3` in 2 sub-steps (`V4_dec`, `V4_cnot`)
+  let ψ4a : Fin ((D * D) * (D * (2 * (D * (D * D))))) → ComplexPair R := fun idx =>
+    let a := splitIdx (splitIdx idx).1
+    let mb := splitIdx (splitIdx idx).2
+    let ab := splitIdx mb.2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    tci_ket1 (0 : Fin 2) ab.1 *
+      ((tci_ket1 y2b a.1 * tci_ket1 y2a a.2) *
+       (tci_ket1 x3a mb.1 * tci_ket1 x3bFull b23.2) *
+       (tci_ket1 x1a b23.1 * tci_ket1 x1b b123.1))
+  have hPass4a :
+      cMatVec (tci_liftBob ((tci_bobSplitMB3 D).liftMat (cAdjoint (tci_bellMat S_q invSqrt2)))) ψ3 = ψ4a := by
+    funext idx
+    rw [tci_cMatVec_liftBob_slice, (tci_bobSplitMB3 D).cMatVec_liftMat]
+    dsimp only [tci_bobSplitMB3, ψ3]
+    simp only [splitIdx_encodePair]
+    rw [tci_cMatVec_scale_right]
+    have hDec := congrFun (tci_bellDecode_bellPairVec S_q invSqrt2 hSqrt2 x3a x3bFull)
+      (encodePair ((splitIdx (splitIdx idx).2).1,
+        (splitIdx (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).2).2))
+    simp only [splitIdx_encodePair] at hDec
+    rw [hDec]; dsimp only [ψ4a]; poly_ring_r
+  let ψFinal : Fin ((D * D) * (D * (2 * (D * (D * D))))) → ComplexPair R := fun idx =>
+    let a := splitIdx (splitIdx idx).1
+    let mb := splitIdx (splitIdx idx).2
+    let ab := splitIdx mb.2
+    let b123 := splitIdx ab.2
+    let b23 := splitIdx b123.2
+    tci_ket1 ans ab.1 *
+      ((tci_ket1 y2b a.1 * tci_ket1 y2a a.2) *
+       (tci_ket1 x3a mb.1 * tci_ket1 x3bFull b23.2) *
+       (tci_ket1 x1a b23.1 * tci_ket1 x1b b123.1))
+  have hFinal : P.finalState x y = ψFinal := by
+    unfold TciFourPassQuantumIP2Protocol.finalState TciFourPassQuantumIP2Protocol.passes234
+    rw [qco_cMatVec_mul, qco_cMatVec_mul, hPass1, hPass2, hPass3]
+    dsimp only [P, tci_fourPassEprIP2Protocol]
+    rw [tci_liftBob_mul, qco_cMatVec_mul, hPass4a]
+    funext idx
+    rw [tci_cMatVec_liftBob_slice, (tci_bobSplitAcc D).cMatVec_ctrlLiftMat]
+    dsimp only [tci_bobSplitAcc, ψ4a]
+    simp only [splitIdx_encodePair]
+    rw [tci_cMatVec_scale_right, tci_bitFlip2_ket1_zero]
+    let m0 := (splitIdx (splitIdx idx).2).1
+    let b10 := (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).1
+    let b20 := (splitIdx (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).2).1
+    let b30 := (splitIdx (splitIdx (splitIdx (splitIdx (splitIdx idx).2).2).2).2).2
+    by_cases hm : m0 = x3a
+    · by_cases hb3 : b30 = x3bFull
+      · by_cases hb2 : b20 = x1a
+        · by_cases hb1 : b10 = x1b
+          · dsimp only [ψFinal, ans]
+            have hBitEq :
+                xor (xor (xor (tci_ip2 (decodeBits b20) (tci_sub1a hSq y))
+                              (tci_ip2 (decodeBits b10) (tci_sub1b hSq y)))
+                         (decodeBits b30 (Fin.cast (by omega : (S_q - 1) + 1 = S_q) (Fin.last (S_q - 1)))))
+                    (xor (tci_ip2 (decodeBits m0) (tci_sub3a hSq y))
+                         (tci_ip2 (fun i : Fin (S_q - 1) =>
+                           decodeBits b30 (Fin.cast (by omega : (S_q - 1) + 1 = S_q) i.castSucc))
+                           (tci_sub3b hSq y))) =
+                tci_ip2 x y := by
+              rw [hm, hb3, hb2, hb1]
+              dsimp only [x1a, x1b, x3a, x3bFull, p2True]
+              rw [decodeBits_encodeBits, decodeBits_encodeBits, decodeBits_encodeBits,
+                  tci_unpack3bP2_last, tci_unpack3bP2_prefix,
+                  tci_ip2_six_block_decomp hSq x y]
+            dsimp only [b20, b10, b30, m0] at hBitEq
+            rw [hBitEq]
+          · dsimp only [ψFinal, tci_ket1, b10] at hb1 ⊢
+            rw [tci_ite_neg hb1]; poly_ring_r
+        · dsimp only [ψFinal, tci_ket1, b20] at hb2 ⊢
+          rw [tci_ite_neg hb2]; poly_ring_r
+      · dsimp only [ψFinal, tci_ket1, b30] at hb3 ⊢
+        rw [tci_ite_neg hb3]; poly_ring_r
+    · dsimp only [ψFinal, tci_ket1, m0] at hm ⊢
+      rw [tci_ite_neg hm]; poly_ring_r
+  -- Evaluate `P.errNormSq x y = 0`
+  unfold TciFourPassQuantumIP2Protocol.errNormSq
+  rw [hFinal]
+  refine finSum_eq_zero (fun idx => ?_)
+  have hIsAcc : P.isAcc (splitIdx idx).2 =
+      decide ((splitIdx (splitIdx (splitIdx idx).2).2).1 = (1 : Fin 2)) := rfl
+  rw [hIsAcc]
+  have hDecBool : ∀ b : Bool, decide ((if b then (1 : Fin 2) else 0) = (1 : Fin 2)) = b := by
+    decide
+  by_cases hAcc : (splitIdx (splitIdx (splitIdx idx).2).2).1 = ans
+  · have hMatch : decide ((splitIdx (splitIdx (splitIdx idx).2).2).1 = (1 : Fin 2)) = tci_ip2 x y := by
+      rw [hAcc]; exact hDecBool (tci_ip2 x y)
+    rw [hMatch, bne_self_eq_false]
+    rfl
+  · have hΨ0 : ψFinal idx = 0 := by
+      dsimp only [ψFinal, tci_ket1]
+      rw [tci_ite_neg hAcc, zero_mul]
+    have hZeroN : normSq (0 : ComplexPair R) = 0 := by
+      simp only [normSq, zero_re, zero_im]; poly_ring_r
+    rw [hΨ0, hZeroN]
+    split <;> rfl
+
+end SlotSplitAndBellAlgebra
+
+section ExponentSixSharpness
+
+variable {R : Type} [LinearOrderedCommRing R]
+
+/-- **Sharpness of Exponent `6 * S_q` in 4-Pass Entanglement-Assisted Quantum `IP_2`
+    (`tci_four_pass_epr_ip2_exponent_6_tight`)**:
+    Over any `LinearOrderedCommRing R` with `invSqrt2^2 + invSqrt2^2 = 1`, for every `1 ≤ S_q`
+    and active quantum memory dimension `Dq = 2^{S_q}`:
+      1. **Upper bound (`N = 6 * S_q - 1`)**: There exists an explicit 4-pass unitary EPR-assisted
+         protocol solving `IP_2` on `N = 6 * S_q - 1` bits with unit norm (`‖ψ0‖^2 = 1 > 0`) and
+         zero error (`errNormSq x y = 0` for all `x, y`).
+      2. **Impossibility (`N ≥ 6 * S_q + 1`)**: For every `N ≥ 6 * S_q + 1` and arbitrary unbounded
+         prior entanglement dimensions `dA, dB`, NO 4-pass unitary EPR-assisted protocol with
+         `0 < ‖ψ0‖^2` can achieve zero error on `N`-bit `IP_2`. -/
+theorem tci_four_pass_epr_ip2_exponent_6_tight
+    (S_q : Nat) (hSq : 1 ≤ S_q) (invSqrt2 : R)
+    (hSqrt2 : invSqrt2 * invSqrt2 + invSqrt2 * invSqrt2 = 1) :
+    (∃ (dA dB : Nat) (P : TciFourPassQuantumIP2Protocol (6 * S_q - 1) dA (2 ^ S_q) dB R),
+      cNormSq P.ψ0 = 1 ∧ 0 < cNormSq P.ψ0 ∧
+      ∀ x y : Fin (6 * S_q - 1) → Bool, P.errNormSq x y = 0) ∧
+    (∀ (N dA dB : Nat), 6 * S_q + 1 ≤ N →
+      ∀ (P : TciFourPassQuantumIP2Protocol N dA (2 ^ S_q) dB R),
+        0 < cNormSq P.ψ0 →
+        ¬ (∀ x y : Fin N → Bool, P.errNormSq x y = 0)) := by
+  refine ⟨?_, ?_⟩
+  · let P := tci_fourPassEprIP2Protocol S_q hSq invSqrt2 hSqrt2
+    have hExact := tci_four_pass_epr_ip2_6Sq_minus_1_exact S_q hSq invSqrt2 hSqrt2
+    refine ⟨2 ^ S_q * 2 ^ S_q, 2 * (2 ^ S_q * (2 ^ S_q * 2 ^ S_q)), P, hExact.1, ?_, hExact.2⟩
+    rw [hExact.1]; exact zero_lt_one
+  · intro N dA dB hN P hψ0 hZeroErr
+    have h1m2 : le (0 : R) (1 - natCast 2 * 0) := by
+      rw [mul_zero, sub_zero]; exact Or.inl zero_lt_one
+    have hErr : ∀ x y : Fin N → Bool, le (P.errNormSq x y) (0 * cNormSq P.ψ0) := fun x y => by
+      rw [hZeroErr x y, zero_mul]; exact le_refl 0
+    have hLe := (tci_four_pass_quantum_ip2_space_lower_bound P hψ0 0 h1m2 hErr).2.2 rfl
+    omega
+
+/-- Concrete `DyadicQ = Z[1/sqrt(2)]` realization of `tci_four_pass_epr_ip2_exponent_6_tight`:
+    `6 * S_q - 1` is achievable with zero error while `6 * S_q + 1` is impossible for every `1 ≤ S_q`. -/
+theorem tci_four_pass_epr_ip2_exponent_6_tight_dyadicQ (S_q : Nat) (hSq : 1 ≤ S_q) :
+    (∃ (dA dB : Nat) (P : TciFourPassQuantumIP2Protocol (6 * S_q - 1) dA (2 ^ S_q) dB DyadicQ),
+      cNormSq P.ψ0 = 1 ∧ 0 < cNormSq P.ψ0 ∧
+      ∀ x y : Fin (6 * S_q - 1) → Bool, P.errNormSq x y = 0) ∧
+    (∀ (N dA dB : Nat), 6 * S_q + 1 ≤ N →
+      ∀ (P : TciFourPassQuantumIP2Protocol N dA (2 ^ S_q) dB DyadicQ),
+        0 < cNormSq P.ψ0 →
+        ¬ (∀ x y : Fin N → Bool, P.errNormSq x y = 0)) :=
+  tci_four_pass_epr_ip2_exponent_6_tight S_q hSq DyadicQ.invSqrt2 (by decide)
+
+end ExponentSixSharpness
+
+end StepC1bTightFourPassEprIP2
+
 /-! #### Step C2: Arbitrary Irreversible 4-Pass CPTP Bilinear Rank Lower Bound (Zero Clean-Uncomputation Assumption) -/
 
 section StepC2IrreversibleCPTP

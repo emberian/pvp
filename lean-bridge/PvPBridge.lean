@@ -14,4 +14,5 @@ import PvPBridge.QuantumWilliamsBridge
 import PvPBridge.WhiteBoxForrelationBridge
 import PvPBridge.HeavyTailQCLBridge
 import PvPBridge.AdaptiveBQCLBridge
+import PvPBridge.FrontierAssuranceBridge
 import PvPBridge.BridgeAudit

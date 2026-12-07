@@ -693,6 +693,31 @@ pub struct Width3ContractionCert {
     pub canon_3step_count: usize,
     /// Scaled max L1 sum over 16 branches across ALL `729^4` 4-tuples (denominator `2 * 16 = 32`; exact `120` => `15/4`).
     pub max_4step_scaled: i32,
+    /// Number of distinct vectors in `Z^3` appearing across all canonical 1-, 2-, and 3-step tuples
+    /// together with the 6 extreme rays of `W = {u in Z^3 : u_0 + u_1 + u_2 = 0}`.
+    pub distinct_reachable_vec_count: usize,
+    /// True iff every reachable vector (and extreme ray) satisfies `v[0] + v[1] + v[2] == 0`.
+    pub all_reachable_zero_sum: bool,
+    /// True iff every reachable vector (and extreme ray) satisfies `step_l1(v, t0, t1) <= 3 * l1_vec3(v)`
+    /// across all 729 layer pairs `(t0, t1)` (and pushes stay in `W`).
+    pub all_reachable_1step_le_3x: bool,
+}
+
+/// Evaluates the explicit tight 3-step witness
+/// `L1 = ((0,1,0), (0,2,0))`, `L2 = ((0,1,1), (2,0,1))`, `L3 = ((0,1,2), (1,2,0))`
+/// starting from `u_A = (1, -1, 0)`, returning `(step1_vecs, step2_vecs, step3_vecs, step3_l1_sum)`.
+pub fn width3_tight_3step_witness_trajectory() -> ([[i32; 3]; 2], [[i32; 3]; 4], [[i32; 3]; 8], i32) {
+    let u_a: Vec3 = [1, -1, 0];
+    let (p0, p1) = step_vec3(u_a, [0, 1, 0], [0, 2, 0]);
+    let (q0, q1) = step_vec3(p0, [0, 1, 1], [2, 0, 1]);
+    let (q2, q3) = step_vec3(p1, [0, 1, 1], [2, 0, 1]);
+    let (r0, r1) = step_vec3(q0, [0, 1, 2], [1, 2, 0]);
+    let (r2, r3) = step_vec3(q1, [0, 1, 2], [1, 2, 0]);
+    let (r4, r5) = step_vec3(q2, [0, 1, 2], [1, 2, 0]);
+    let (r6, r7) = step_vec3(q3, [0, 1, 2], [1, 2, 0]);
+    let step3 = [r0, r1, r2, r3, r4, r5, r6, r7];
+    let total: i32 = step3.iter().map(|&v| l1_vec3(v)).sum();
+    ([p0, p1], [q0, q1, q2, q3], step3, total)
 }
 
 /// Runs the complete exact integer verification of the Width-3 `11/4` 3-step (and `15/4` 4-step)
@@ -774,25 +799,71 @@ pub fn verify_width3_contraction_exact() -> Width3ContractionCert {
 
     // Check explicit tight 3-step witness:
     // L1 = ((0,1,0), (0,2,0)), L2 = ((0,1,1), (2,0,1)), L3 = ((0,1,2), (1,2,0)).
-    let (p0, p1) = step_vec3(u_a, [0, 1, 0], [0, 2, 0]);
-    let (q0, q1) = step_vec3(p0, [0, 1, 1], [2, 0, 1]);
-    let (q2, q3) = step_vec3(p1, [0, 1, 1], [2, 0, 1]);
-    let mut witness_3step = 0i32;
-    for v in [q0, q1, q2, q3] {
-        let (r0, r1) = step_vec3(v, [0, 1, 2], [1, 2, 0]);
-        witness_3step += l1_vec3(r0) + l1_vec3(r1);
+    let (_, _, _, witness_3step) = width3_tight_3step_witness_trajectory();
+
+    // Machine-verify that all 6 extreme rays of W = {u in Z^3 : u_0 + u_1 + u_2 = 0}
+    // AND every vector appearing in canon1, canon2_all, and canon3_all lie in W and obey
+    // the exact 1-step L1 expansion bound l1(y0) + l1(y1) <= 3 * l1(v) across all 729 pairs.
+    let mut distinct_vecs: BTreeSet<Vec3> = BTreeSet::new();
+    for ray in [
+        [1, -1, 0],
+        [-1, 1, 0],
+        [1, 0, -1],
+        [-1, 0, 1],
+        [0, 1, -1],
+        [0, -1, 1],
+    ] {
+        distinct_vecs.insert(ray);
+    }
+    for st in &canon1 {
+        for &v in st {
+            distinct_vecs.insert(v);
+        }
+    }
+    for st in &canon2_all {
+        for &v in st {
+            distinct_vecs.insert(v);
+        }
+    }
+    for st in &canon3_all {
+        for &v in st {
+            distinct_vecs.insert(v);
+        }
     }
 
-    // Step 4: apply all 729 layers to EVERY canonical 3-step state (exact cover of all 729^4 4-tuples).
-    // Uses pointwise identity |a_s + b_s| + |a_s - b_s| = 2 * max(|a_s|, |b_s|) for speed.
+    let mut all_reachable_zero_sum = true;
+    let mut all_reachable_1step_le_3x = true;
+    for &v in &distinct_vecs {
+        if v[0] + v[1] + v[2] != 0 {
+            all_reachable_zero_sum = false;
+        }
+        let bound = 3 * l1_vec3(v);
+        for &t0 in &maps {
+            for &t1 in &maps {
+                let (y0, y1) = step_vec3(v, t0, t1);
+                if y0[0] + y0[1] + y0[2] != 0 || y1[0] + y1[1] + y1[2] != 0 {
+                    all_reachable_zero_sum = false;
+                }
+                if l1_vec3(y0) + l1_vec3(y1) > bound {
+                    all_reachable_1step_le_3x = false;
+                }
+            }
+        }
+    }
+    assert!(
+        all_reachable_zero_sum,
+        "every reachable vector in W must satisfy v_0 + v_1 + v_2 == 0"
+    );
+    assert!(
+        all_reachable_1step_le_3x,
+        "every reachable vector in W must satisfy 1-step L1 expansion <= 3 * ||v||_1 across all 729 pairs"
+    );
+
+    // Step 4: apply all 729 layers exhaustively (with zero pruning) to EVERY canonical 3-step state
+    // (exact cover of all 729^4 4-tuples).
+    // Uses exact pointwise identity |a_s + b_s| + |a_s - b_s| = 2 * max(|a_s|, |b_s|).
     let mut max_4step = 0i32;
     for st in &canon3_all {
-        // Fast upper bound: 1-step factor is <= 3/2 (i.e. scaled factor <= 3), so skip states
-        // whose 3-step sum * 3 cannot exceed current max_4step.
-        let s3: i32 = st.iter().map(|&v| l1_vec3(v)).sum();
-        if s3 * 3 <= max_4step {
-            continue;
-        }
         for &t0 in &maps {
             for &t1 in &maps {
                 let mut total = 0i32;
@@ -821,6 +892,9 @@ pub fn verify_width3_contraction_exact() -> Width3ContractionCert {
         witness_3step_scaled: witness_3step,
         canon_3step_count: canon3_all.len(),
         max_4step_scaled: max_4step,
+        distinct_reachable_vec_count: distinct_vecs.len(),
+        all_reachable_zero_sum,
+        all_reachable_1step_le_3x,
     }
 }
 
@@ -1384,7 +1458,7 @@ pub fn primitive_poly(m: usize) -> u64 {
 pub fn gold_apn_inv_exp(m: usize) -> u64 {
     assert!(m % 2 == 1, "Gold APN z^3 is a bijection iff m is odd");
     let order = (1u64 << m) - 1;
-    // Since 2^m - 1 = 1 mod 3 for odd m: (2 * (2^m - 1) + 1) / 3 is an exact integer!
+    // Since 2^m - 1 = 1 mod 3 for odd m: (2 * (2^m - 1) + 1) / 3 is an exact integer.
     // Wait: for m=5, order=31 (1 mod 3), 2*31+1=63 => 21. For m=7, order=127 (1 mod 3), 2*127+1=255 => 85.
     debug_assert_eq!(order % 3, 1);
     (2 * order + 1) / 3
@@ -1642,13 +1716,13 @@ pub fn build_dillon_ps_ap_n8(scramble_seed: Option<u64>) -> AnfPoly {
     // g(z) = z_0 z_1 z_2 ^ z_0 z_3 ^ z_1 ^ z_2 (check: g(0) = 0; balanced: when z_1, z_2 vary
     // for fixed (z_0, z_3), z_1 ^ z_2 is balanced except when z_0=1 -> z_1 z_2 ^ z_1 ^ z_2 has
     // 3 ones + 1 zero; let's use exact balanced table via simple cubic z_0 z_1 ^ z_2 ^ z_3 with
-    // (z_0,z_1,z_2,z_3)=(0,0,0,0) -> 0, balanced because z_3 appears linearly and independently!).
+    // (z_0,z_1,z_2,z_3)=(0,0,0,0) -> 0, balanced because z_3 appears linearly and independently).
     let eval_g = |z: u64| -> u8 {
         let z0 = (z & 1) as u8;
         let z1 = ((z >> 1) & 1) as u8;
         let z2 = ((z >> 2) & 1) as u8;
         let z3 = ((z >> 3) & 1) as u8;
-        // Balanced (linear in z3!) AND nonlinear cubic in (z0, z1, z2) AND g(0) = 0!
+        // Balanced (linear in z3) and nonlinear cubic in (z0, z1, z2) with g(0) = 0.
         (z0 & z1 & z2) ^ (z0 & z1) ^ z2 ^ z3
     };
 
@@ -1741,7 +1815,7 @@ pub fn is_in_completed_mm_exact(f: &AnfPoly) -> bool {
             if !span.iter().skip(1).all(|&s| compat[s][v]) {
                 continue;
             }
-            // Add coset v ^ span to span (compatibility of coset follows from bilinearity of D_u D_v f!).
+            // Add coset v ^ span to span (compatibility of coset follows from bilinearity of D_u D_v f).
             for i in 0..cur_len {
                 span.push(span[i] ^ v);
             }

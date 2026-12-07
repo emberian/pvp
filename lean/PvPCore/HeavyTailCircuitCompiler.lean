@@ -4168,6 +4168,67 @@ theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
         dsimp only [x1]
         congr 2; exact Fin.ext hmod.symm
 
+/-! #### Width relaxation `M + 1 ≤ 2^k` for the controlled modular increment
+
+`compileControlledInc` first increments the register in binary and then detects the transient
+value `M + 1` (pattern `patM1`) to reset it to `0`. That transient sentinel must be a distinct
+register value, which is exactly why `compileControlledInc` needs `M + 1 < 2^k`. At the boundary
+`M + 1 = 2^k` no sentinel is needed: binary increment modulo `2^k` already IS increment modulo
+`M + 1`. `compileControlledIncLe` uses `compileControlledInc` strictly below the boundary and the
+bare `compileControlledBinInc` at it, so `M + 1 ≤ 2^k` (values `0..M` fit) suffices. -/
+
+/-- Controlled modular increment modulo `M + 1` under the tight width `M + 1 ≤ 2^k`. -/
+def compileControlledIncLe {k n : Nat} (M : Nat) (_hM : M + 1 ≤ 2 ^ k)
+    (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n)) :
+    CircuitCode n :=
+  if h : M + 1 < 2 ^ k then compileControlledInc M h en cntReg wrapFlag scratch
+  else compileControlledBinInc en cntReg scratch
+
+theorem compileControlledIncLe_toffoliOnly {k n : Nat} (M : Nat) (hM : M + 1 ≤ 2 ^ k)
+    (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n)) :
+    isToffoliOnlyCircuit (compileControlledIncLe M hM en cntReg wrapFlag scratch) := by
+  unfold compileControlledIncLe
+  split
+  · exact compileControlledInc_toffoliOnly _ _ _ _ _ _
+  · exact compileControlledBinInc_toffoliOnly _ _ _
+
+theorem compileControlledIncLe_length_le {k n : Nat} (M : Nat) (hM : M + 1 ≤ 2 ^ k)
+    (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n)) :
+    (compileControlledIncLe M hM en cntReg wrapFlag scratch).length ≤ 4 * k * k + 14 * k + 10 := by
+  unfold compileControlledIncLe
+  split
+  · exact compileControlledInc_length_le _ _ _ _ _ _
+  · have := compileControlledBinInc_length_le en cntReg scratch; omega
+
+/-- Exact zero-garbage action of `compileControlledIncLe`, identical to
+    `compileControlledInc_action` but under `M + 1 ≤ 2^k`. -/
+theorem compileControlledIncLe_action {k n : Nat} (M : Nat) (hM : M + 1 ≤ 2 ^ k)
+    (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n))
+    (x : Fin n → Bool) (cnt : Fin (M + 1))
+    (hcnt : readRegBits cntReg x = basisBits (⟨cnt.val, by omega⟩ : Fin (2 ^ k)))
+    (hlen : k + 1 ≤ scratch.length + 2)
+    (hnd : (en :: regWireList cntReg ++ scratch ++ [wrapFlag]).Nodup)
+    (hwf0 : x wrapFlag = false)
+    (hzero : ∀ s ∈ scratch, x s = false) :
+    toffoliCircuitAction (compileControlledIncLe M hM en cntReg wrapFlag scratch) x =
+      if x en then
+        setRegBits cntReg (basisBits (⟨(modInc cnt).val, by have := (modInc cnt).isLt; omega⟩ : Fin (2 ^ k))) x
+      else x := by
+  unfold compileControlledIncLe
+  by_cases h : M + 1 < 2 ^ k
+  · simp only [h, ↓reduceDIte]
+    exact compileControlledInc_action M h en cntReg wrapFlag scratch x cnt hcnt hlen hnd hwf0 hzero
+  · simp only [h, ↓reduceDIte]
+    have hEq : 2 ^ k = M + 1 := by omega
+    rw [compileControlledBinInc_action en cntReg scratch x hlen (List.nodup_append.mp hnd).1 hzero,
+      hcnt, basisIndex_basisBits]
+    have hinc : binIncFin (⟨cnt.val, by omega⟩ : Fin (2 ^ k)) =
+        ⟨(modInc cnt).val, by have := (modInc cnt).isLt; omega⟩ := by
+      apply Fin.ext
+      show (cnt.val + 1) % 2 ^ k = (cnt.val + 1) % (M + 1)
+      rw [hEq]
+    rw [hinc]
+
 /-! #### Packed Contiguous Wire Layout (`htCleanWidth`, `encodeHTState`) & `Syntax.RealizesCatalytic` Bridge -/
 
 /-- Total clean ancilla qubits `a = 3s + 2 hBits + 2 kStall + 2 kShift + 11 = O(log n)` inside
@@ -4893,12 +4954,12 @@ theorem ObliviousCatMachine.iter_phiIdx_comm {s hBits c : Nat} (M : ObliviousCat
       rw [htIter_succ, htIter_succ, iter_phiIdx_comm M u tau k]
       simp only [phiIdx, basisBits_basisIndex]
 
-/-- **Gate-Level 4-Case Collision-Free Stall Bijection Compiler (`compileStallStep`)**:
+/-- **Gate-Level 4-Case Collision-Free Stall Bijection Compiler (`compileStallStepLe`)**:
     Implements the exact two-phase factorization
       `S_x = C-Φ_{[stallCnt = 0]} ∘ C-INC_{atRoot → stallCnt mod (T_cut + 1)}`
     in `O(2^s * s + c * hBits + kStall^2)` elementary `{X, CNOT, Toffoli}` gates with zero garbage. -/
-def compileStallStep {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
+def compileStallStepLe {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
     CircuitCode (htTotalWires s hBits c kStall kShift) :=
   let cfg := htCfgReg s hBits c kStall kShift
   let stall := htStallReg s hBits c kStall kShift
@@ -4910,23 +4971,23 @@ def compileStallStep {s hBits c kStall kShift : Nat}
   let computeAtRoot := compileLutXor cfg enReg lf sc (fun b _ => M.atRootClean b)
   let checkZero := mcxCleanWires (regMatchPattern stall (fun _ => false)) sc en
   computeAtRoot ++
-  compileControlledInc T_cut hT en stall wf sc ++
+  compileControlledIncLe T_cut hT en stall wf sc ++
   computeAtRoot ++
   checkZero ++
   compileControlledLMTPhi M.hc en (htStepRegs s hBits c kStall kShift) M.inv M.rho M.rhoInv ++
   checkZero
 
-theorem compileStallStep_toffoliOnly {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    isToffoliOnlyCircuit (compileStallStep (kShift := kShift) M T_cut hT) := by
-  unfold compileStallStep
+theorem compileStallStepLe_toffoliOnly {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
+    isToffoliOnlyCircuit (compileStallStepLe (kShift := kShift) M T_cut hT) := by
+  unfold compileStallStepLe
   exact isToffoliOnlyCircuit_append
     (isToffoliOnlyCircuit_append
       (isToffoliOnlyCircuit_append
         (isToffoliOnlyCircuit_append
           (isToffoliOnlyCircuit_append
             (compileLutXor_toffoliOnly _ _ _ _ _)
-            (compileControlledInc_toffoliOnly T_cut hT _ _ _ _))
+            (compileControlledIncLe_toffoliOnly T_cut hT _ _ _ _))
           (compileLutXor_toffoliOnly _ _ _ _ _))
         (mcxCleanWires_toffoliOnly _ _ _))
       (compileControlledLMTPhi_toffoliOnly M.hc _ _ _ _ _))
@@ -4938,17 +4999,17 @@ def stallStepGateBound (s hBits c kStall : Nat) : Nat :=
   4 * 2 ^ s * (9 * s + 10) + 2 * (2 ^ s * (8 * s + 3)) + 6 * s +
   4 * kStall * kStall + 22 * kStall + 12
 
-theorem compileStallStep_length_le {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    (compileStallStep (kShift := kShift) M T_cut hT).length ≤
+theorem compileStallStepLe_length_le {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
+    (compileStallStepLe (kShift := kShift) M T_cut hT).length ≤
       stallStepGateBound s hBits c kStall := by
-  unfold compileStallStep stallStepGateBound
+  unfold compileStallStepLe stallStepGateBound
   simp only [List.length_append]
   have h1 := compileLutXor_length_le (htCfgReg s hBits c kStall kShift)
     (fun _ : Fin 1 => htEnFlagWire s hBits c kStall kShift)
     (htLutFlagWire s hBits c kStall kShift) (htMcxScratch s hBits c kStall kShift)
     (fun b _ => M.atRootClean b)
-  have h2 := compileControlledInc_length_le T_cut hT
+  have h2 := compileControlledIncLe_length_le T_cut hT
     (htEnFlagWire s hBits c kStall kShift) (htStallReg s hBits c kStall kShift)
     (htWrapFlagWire s hBits c kStall kShift) (htMcxScratch s hBits c kStall kShift)
   have h3 := mcxCleanWires_length_le_4k1
@@ -4961,7 +5022,7 @@ theorem compileStallStep_length_le {s hBits c kStall kShift : Nat}
   rw [hc1] at h1
   omega
 
-/-- Auxiliary `Nodup` lemmas for `compileStallStep` and `compileShiftCounterCircuit`. -/
+/-- Auxiliary `Nodup` lemmas for `compileStallStepLe` and `compileShiftCounterCircuit`. -/
 private theorem htNodup_cfg_sc_lf (s hBits c kStall kShift : Nat) :
     (regWireList (htCfgReg s hBits c kStall kShift) ++ htMcxScratch s hBits c kStall kShift ++
       [htLutFlagWire s hBits c kStall kShift]).Nodup := by
@@ -5033,16 +5094,16 @@ private theorem htNodup_en_shift_sc_wf (s hBits c kStall kShift : Nat) :
   · have := (mem_regWireList_sliceFin _ _).mp h1; omega
   · have := (mem_regWireList_sliceFin _ _).mp h2; omega
 
-/-- **Exact 4-Case Stall Bijection Semantics (`compileStallStep_exact_action`)**:
-    For every state with `cnt ≤ T_cut`, `compileStallStep` executes the EXACT 4-case
+/-- **Exact 4-Case Stall Bijection Semantics (`compileStallStepLe_exact_action`)**:
+    For every state with `cnt ≤ T_cut`, `compileStallStepLe` executes the EXACT 4-case
     `HeavyTailQCL.stallStep` bijection on `((cfg, tau), cnt)` with zero garbage on all clean
     scratch wires. -/
-theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
+theorem compileStallStepLe_exact_action {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall)
     (out : Bool) (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1))
     (sh : Fin (2 ^ kShift)) (tau : Fin c → Bool) :
     let next := stallStep M.phiBits M.atRootBits T_cut ((cfg, tau), cnt)
-    toffoliCircuitAction (compileStallStep (kShift := kShift) M T_cut hT)
+    toffoliCircuitAction (compileStallStepLe (kShift := kShift) M T_cut hT)
       (encodeHTState s hBits c kStall kShift out cfg ⟨cnt.val, by have := cnt.isLt; omega⟩ sh tau) =
     encodeHTState s hBits c kStall kShift out next.1.1
       ⟨next.2.val, by have := next.2.isLt; omega⟩ sh next.1.2 := by
@@ -5085,7 +5146,7 @@ theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
   have hx0_en : x0 en = false := encodeHTState_enFlag _ _ _ _ _ _ _ _ _ _
   have hx0_wf : x0 wf = false := encodeHTState_wrapFlag _ _ _ _ _ _ _ _ _ _
   dsimp only
-  unfold compileStallStep
+  unfold compileStallStepLe
   simp only [toffoliCircuitAction_append]
   -- Phase A, Step 1: `en ← atRootClean cfg`
   rw [compileLutXor_action cfgR enReg lf sc (fun b _ => M.atRootClean b) x0
@@ -5108,7 +5169,7 @@ theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
     rw [xorRegBits_outside _ _ (fun j => hDisjScEn s0 hs0 j)]
     exact hx0Z.2.2.2.2.2 s0 hs0
   -- Phase A, Step 2: `compileControlledInc` on `stall` controlled on `en`
-  rw [compileControlledInc_action T_cut hT en stallR wf sc x1 cnt hx1_stall
+  rw [compileControlledIncLe_action T_cut hT en stallR wf sc x1 cnt hx1_stall
     (by rw [htMcxScratch_length]; omega) (htNodup_en_stall_sc_wf _ _ _ _ _) hx1_wf hx1_sc, hx1_en]
   let cnt1 : Fin (T_cut + 1) := if M.atRootClean cfg then modInc cnt else cnt
   let x2_base := encodeHTState s hBits c kStall kShift out cfg ⟨cnt1.val, by have := cnt1.isLt; omega⟩ sh tau
@@ -5305,38 +5366,38 @@ theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
   rw [hst1, hst2, hcnt_eq]
 
 /-- `T_cut`-fold iterated stall walk `U_{x, T_cut} = S_x^{T_cut}`. -/
-def compileStallWalk {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
+def compileStallWalkLe {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
     CircuitCode (htTotalWires s hBits c kStall kShift) :=
-  repeatCircuit T_cut (compileStallStep M T_cut hT)
+  repeatCircuit T_cut (compileStallStepLe M T_cut hT)
 
-theorem compileStallWalk_toffoliOnly {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    isToffoliOnlyCircuit (compileStallWalk (kShift := kShift) M T_cut hT) :=
-  repeatCircuit_toffoliOnly T_cut (compileStallStep_toffoliOnly M T_cut hT)
+theorem compileStallWalkLe_toffoliOnly {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
+    isToffoliOnlyCircuit (compileStallWalkLe (kShift := kShift) M T_cut hT) :=
+  repeatCircuit_toffoliOnly T_cut (compileStallStepLe_toffoliOnly M T_cut hT)
 
-theorem compileStallWalk_length_le {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    (compileStallWalk (kShift := kShift) M T_cut hT).length ≤
+theorem compileStallWalkLe_length_le {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
+    (compileStallWalkLe (kShift := kShift) M T_cut hT).length ≤
       T_cut * stallStepGateBound s hBits c kStall := by
-  unfold compileStallWalk
+  unfold compileStallWalkLe
   rw [repeatCircuit_length]
-  exact Nat.mul_le_mul_left T_cut (compileStallStep_length_le M T_cut hT)
+  exact Nat.mul_le_mul_left T_cut (compileStallStepLe_length_le M T_cut hT)
 
-theorem compileStallWalk_exact_action {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
+theorem compileStallWalkLe_exact_action {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall)
     (out : Bool) (sh : Fin (2 ^ kShift))
     (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1)) (tau : Fin c → Bool) :
     let res := htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut ((cfg, tau), cnt)
-    toffoliCircuitAction (compileStallWalk (kShift := kShift) M T_cut hT)
+    toffoliCircuitAction (compileStallWalkLe (kShift := kShift) M T_cut hT)
       (encodeHTState s hBits c kStall kShift out cfg ⟨cnt.val, by have := cnt.isLt; omega⟩ sh tau) =
     encodeHTState s hBits c kStall kShift out res.1.1
       ⟨res.2.val, by have := res.2.isLt; omega⟩ sh res.1.2 := by
-  unfold compileStallWalk
+  unfold compileStallWalkLe
   rw [repeatCircuit_action]
   have hiter : ∀ (t : Nat) (st : ((Fin s → Bool) × (Fin c → Bool)) × Fin (T_cut + 1)),
       let res := htIter (stallStep M.phiBits M.atRootBits T_cut) t st
-      htIter (toffoliCircuitAction (compileStallStep (kShift := kShift) M T_cut hT)) t
+      htIter (toffoliCircuitAction (compileStallStepLe (kShift := kShift) M T_cut hT)) t
         (encodeHTState s hBits c kStall kShift out st.1.1 ⟨st.2.val, by have := st.2.isLt; omega⟩ sh st.1.2) =
       encodeHTState s hBits c kStall kShift out res.1.1
         ⟨res.2.val, by have := res.2.isLt; omega⟩ sh res.1.2 := by
@@ -5348,15 +5409,15 @@ theorem compileStallWalk_exact_action {s hBits c kStall kShift : Nat}
         dsimp only
         rw [htIter_succ, ih st]
         let r0 := htIter (stallStep M.phiBits M.atRootBits T_cut) t st
-        exact compileStallStep_exact_action M T_cut hT out r0.1.1 r0.2 sh r0.1.2
+        exact compileStallStepLe_exact_action M T_cut hT out r0.1.1 r0.2 sh r0.1.2
   exact hiter T_cut ((cfg, tau), cnt)
 
-theorem compileStallWalk_reverse_exact_action {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
+theorem compileStallWalkLe_reverse_exact_action {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall)
     (out : Bool) (sh : Fin (2 ^ kShift))
     (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1)) (tau : Fin c → Bool) :
     let res := htIter (stallStepInv M.phiInvBits M.atRootBits T_cut) T_cut ((cfg, tau), cnt)
-    toffoliCircuitAction (compileStallWalk (kShift := kShift) M T_cut hT).reverse
+    toffoliCircuitAction (compileStallWalkLe (kShift := kShift) M T_cut hT).reverse
       (encodeHTState s hBits c kStall kShift out cfg ⟨cnt.val, by have := cnt.isLt; omega⟩ sh tau) =
     encodeHTState s hBits c kStall kShift out res.1.1
       ⟨res.2.val, by have := res.2.isLt; omega⟩ sh res.1.2 := by
@@ -5364,65 +5425,65 @@ theorem compileStallWalk_reverse_exact_action {s hBits c kStall kShift : Nat}
       (Fin (htTotalWires s hBits c kStall kShift) → Bool) := fun st =>
     encodeHTState s hBits c kStall kShift out st.1.1 ⟨st.2.val, by have := st.2.isLt; omega⟩ sh st.1.2
   exact toffoliCircuitAction_reverse_of_clean_bijection
-    (compileStallWalk M T_cut hT) enc
+    (compileStallWalkLe M T_cut hT) enc
     (htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut)
     (htIter (stallStepInv M.phiInvBits M.atRootBits T_cut) T_cut)
     (htIter_right_inv _ _ (stallStep_right_inv M.phiBits M.phiInvBits M.phiBits_right_inv M.atRootBits T_cut) T_cut)
-    (fun ⟨⟨cfg0, tau0⟩, cnt0⟩ => compileStallWalk_exact_action M T_cut hT out sh cfg0 cnt0 tau0)
+    (fun ⟨⟨cfg0, tau0⟩, cnt0⟩ => compileStallWalkLe_exact_action M T_cut hT out sh cfg0 cnt0 tau0)
     ((cfg, tau), cnt)
 
-/-- **Gate-Level Truncated Bennett Probe Compiler (`compileBennettProbe`)**:
+/-- **Gate-Level Truncated Bennett Probe Compiler (`compileBennettProbeLe`)**:
     `prepClean0 ++ S_x^{T_cut} ++ CCNOT_{atRoot ∧ ans → out} ++ (S_x^{T_cut})† ++ prepClean0†`
     in `≤ 2 * T_cut * stallStepGateBound + 2^s * (8*s + 3) + 2*s` `{X, CNOT, Toffoli}` gates. -/
-def compileBennettProbe {s hBits c kStall kShift : Nat}
+def compileBennettProbeLe {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
-    (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
+    (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
     CircuitCode (htTotalWires s hBits c kStall kShift) :=
   let cfg := htCfgReg s hBits c kStall kShift
   let outR := htOutReg s hBits c kStall kShift
   let lf := htLutFlagWire s hBits c kStall kShift
   let sc := htMcxScratch s hBits c kStall kShift
   let prep := compileXorConst cfg clean0
-  let walk := compileStallWalk (kShift := kShift) M T_cut hT
+  let walk := compileStallWalkLe (kShift := kShift) M T_cut hT
   let readout := compileLutXor cfg outR lf sc (fun b _ => M.atRootClean b && M.ansClean b)
   prep ++ walk ++ readout ++ walk.reverse ++ prep.reverse
 
-theorem compileBennettProbe_toffoliOnly {s hBits c kStall kShift : Nat}
+theorem compileBennettProbeLe_toffoliOnly {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
-    (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    isToffoliOnlyCircuit (compileBennettProbe (kShift := kShift) M clean0 T_cut hT) := by
-  unfold compileBennettProbe
+    (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
+    isToffoliOnlyCircuit (compileBennettProbeLe (kShift := kShift) M clean0 T_cut hT) := by
+  unfold compileBennettProbeLe
   exact isToffoliOnlyCircuit_append
     (isToffoliOnlyCircuit_append
       (isToffoliOnlyCircuit_append
         (isToffoliOnlyCircuit_append (compileXorConst_toffoliOnly _ _)
-          (compileStallWalk_toffoliOnly M T_cut hT))
+          (compileStallWalkLe_toffoliOnly M T_cut hT))
         (compileLutXor_toffoliOnly _ _ _ _ _))
-      (isToffoliOnlyCircuit_reverse (compileStallWalk_toffoliOnly M T_cut hT)))
+      (isToffoliOnlyCircuit_reverse (compileStallWalkLe_toffoliOnly M T_cut hT)))
     (isToffoliOnlyCircuit_reverse (compileXorConst_toffoliOnly _ _))
 
-theorem compileBennettProbe_length_le {s hBits c kStall kShift : Nat}
+theorem compileBennettProbeLe_length_le {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
-    (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    (compileBennettProbe (kShift := kShift) M clean0 T_cut hT).length ≤
+    (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
+    (compileBennettProbeLe (kShift := kShift) M clean0 T_cut hT).length ≤
       2 * (T_cut * stallStepGateBound s hBits c kStall) + 2 ^ s * (8 * s + 3) + 2 * s := by
-  unfold compileBennettProbe
+  unfold compileBennettProbeLe
   simp only [List.length_append, List.length_reverse]
   have hp := compileXorConst_length_le (htCfgReg s hBits c kStall kShift) clean0
-  have hw := compileStallWalk_length_le (kShift := kShift) M T_cut hT
+  have hw := compileStallWalkLe_length_le (kShift := kShift) M T_cut hT
   have hr := compileLutXor_length_le (htCfgReg s hBits c kStall kShift)
     (htOutReg s hBits c kStall kShift) (htLutFlagWire s hBits c kStall kShift)
     (htMcxScratch s hBits c kStall kShift) (fun b _ => M.atRootClean b && M.ansClean b)
   have hc1 : 8 * s + 1 + 2 = 8 * s + 3 := by omega
   rw [hc1] at hr; omega
 
-theorem compileBennettProbe_exact_action {s hBits c kStall kShift : Nat}
+theorem compileBennettProbeLe_exact_action {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
-    (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
+    (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall)
     (out : Bool) (sh : Fin (2 ^ kShift)) (tau : Fin c → Bool) :
     let dMid := (htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut
       ((clean0, tau), ⟨0, Nat.zero_lt_succ T_cut⟩)).1
-    toffoliCircuitAction (compileBennettProbe (kShift := kShift) M clean0 T_cut hT)
+    toffoliCircuitAction (compileBennettProbeLe (kShift := kShift) M clean0 T_cut hT)
       (encodeHTState s hBits c kStall kShift out (fun _ => false) (zeroBasis kStall) sh tau) =
     encodeHTState s hBits c kStall kShift (xor out (M.atRootBits dMid && M.ansBits dMid))
       (fun _ => false) (zeroBasis kStall) sh tau := by
@@ -5437,7 +5498,7 @@ theorem compileBennettProbe_exact_action {s hBits c kStall kShift : Nat}
     have hm := (mem_regWireList_sliceFin _ s0).mp hs0
     have := congrArg Fin.val h; simp [htOutReg, sliceFin] at this; omega
   dsimp only
-  unfold compileBennettProbe
+  unfold compileBennettProbeLe
   simp only [toffoliCircuitAction_append]
   -- Step 1: `prepClean0`
   rw [compileXorConst_action _ clean0 hCfgInj, xorRegBits_cfg_encodeHTState]
@@ -5445,7 +5506,7 @@ theorem compileBennettProbe_exact_action {s hBits c kStall kShift : Nat}
   rw [h0xor]
   -- Step 2: `walk`
   have hz_eq : zeroBasis kStall = ⟨(⟨0, Nat.zero_lt_succ T_cut⟩ : Fin (T_cut + 1)).val, by omega⟩ := rfl
-  rw [hz_eq, compileStallWalk_exact_action M T_cut hT out sh clean0 ⟨0, Nat.zero_lt_succ T_cut⟩ tau]
+  rw [hz_eq, compileStallWalkLe_exact_action M T_cut hT out sh clean0 ⟨0, Nat.zero_lt_succ T_cut⟩ tau]
   let res := htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut ((clean0, tau), ⟨0, Nat.zero_lt_succ T_cut⟩)
   have hresZ := encodeHTState_scratchZero s hBits c kStall kShift out res.1.1
     ⟨res.2.val, by have := res.2.isLt; omega⟩ sh res.1.2
@@ -5454,7 +5515,7 @@ theorem compileBennettProbe_exact_action {s hBits c kStall kShift : Nat}
     (htNodup_cfg_sc_lf _ _ _ _ _) hOutInj hDisjCfgOut hDisjLfOut hDisjScOut hresZ.2.2.2.2.1 hresZ.2.2.2.2.2]
   rw [encodeHTState_cfg, xorRegBits_out_encodeHTState]
   -- Step 4: `walk.reverse`
-  rw [compileStallWalk_reverse_exact_action M T_cut hT (xor out (M.atRootClean res.1.1 && M.ansClean res.1.1))
+  rw [compileStallWalkLe_reverse_exact_action M T_cut hT (xor out (M.atRootClean res.1.1 && M.ansClean res.1.1))
     sh res.1.1 res.2 res.1.2]
   have hback : htIter (stallStepInv M.phiInvBits M.atRootBits T_cut) T_cut res =
       ((clean0, tau), ⟨0, Nat.zero_lt_succ T_cut⟩) :=
@@ -5480,15 +5541,158 @@ theorem compileBennettProbe_exact_action {s hBits c kStall kShift : Nat}
     funext (fun i => by cases clean0 i <;> rfl)
   rw [hself]; rfl
 
-/-- **Flagship Theorem (`compiled_rclp_evalCircuitMat_exact` & `compiled_rclp_realizesCatalytic`)**:
+/-- **Flagship Theorem (`compiled_rclp_evalCircuitMat_exact_le` & `compiled_rclp_realizesCatalytic`)**:
     For any oblivious catalytic machine `M` halting from `(clean0, τ)` within `T_max` steps with
     output `f_x` on every catalyst `τ ∈ Fin (2^c)` (e.g. any `RCLP` machine), the compiled
-    elementary `{X, CNOT, Toffoli}` circuit `compileBennettProbe M clean0 T_max hT`:
+    elementary `{X, CNOT, Toffoli}` circuit `compileBennettProbeLe M clean0 T_max hT`:
     1. Contains strictly `{pauliX, cnot, toffoli}` gates (`hadamardCount = 0`).
     2. Obeys the explicit closed-form polynomial gate-count bound.
     3. Satisfies `Syntax.RealizesCatalytic (boolXorMat f_x) (evalCircuitMat circ)`.
     4. Acts on every entangled catalyst+reference state `|b0⟩ |0^a⟩ |Ψ⟩_{CR}` via
        `(evalCircuitMat circ ⊗ I_{dR})` as `|b0 ⊕ f_x⟩ |0^a⟩ |Ψ⟩_{CR}` with exact `0` error. -/
+theorem compiled_rclp_evalCircuitMat_exact_le {s hBits c kStall Rdim : Nat}
+    (M : ObliviousCatMachine s hBits c) (clean0 : Fin (2 ^ s))
+    (T_max : Nat) (hT : T_max + 1 ≤ 2 ^ kStall) (f_x : Bool)
+    (tHit : Fin (2 ^ c) → Nat)
+    (hTle : ∀ tau, tHit tau ≤ T_max)
+    (hhit : ∀ tau,
+      M.atRootClean (basisBits (htIter M.phiIdx (tHit tau) (clean0, tau)).1) = true ∧
+      M.ansClean (basisBits (htIter M.phiIdx (tHit tau) (clean0, tau)).1) = f_x)
+    (hfirst : ∀ tau j, j < tHit tau →
+      M.atRootClean (basisBits (htIter M.phiIdx j (clean0, tau)).1) = false) :
+    let circ := compileBennettProbeLe (kShift := 0) M (basisBits clean0) T_max hT
+    isToffoliOnlyCircuit circ ∧
+    hadamardCount circ = 0 ∧
+    circ.length ≤ 2 * (T_max * stallStepGateBound s hBits c kStall) + 2 ^ s * (8 * s + 3) + 2 * s ∧
+    RealizesCatalytic (k := 1) (a := htCleanWidth s hBits kStall 0) (c := c)
+      (boolXorMat f_x) (evalCircuitMat circ) ∧
+    ∀ (b0 : Bool) (psiCR : Fin (2 ^ c) → Fin Rdim → DyadicQ),
+      applyCircuitTensor circ (initCompiledEPR b0 psiCR) =
+        initCompiledEPR (xor b0 f_x) psiCR := by
+  intro circ
+  have htof := compileBennettProbeLe_toffoliOnly (kShift := 0) M (basisBits clean0) T_max hT
+  have hreal : RealizesCatalytic (k := 1) (a := htCleanWidth s hBits kStall 0) (c := c)
+      (boolXorMat f_x) (evalCircuitMat circ) := by
+    apply realizesCatalytic_of_encodeHTState circ htof f_x
+    intro b tau
+    rw [compileBennettProbeLe_exact_action M (basisBits clean0) T_max hT b (zeroBasis 0) (basisBits tau)]
+    have hfast := stallStep_pow_Tcut_fast M.phiBits M.atRootBits T_max (basisBits clean0, basisBits tau)
+      (hTle tau)
+      (by rw [M.iter_phiIdx_comm]; exact (hhit tau).1)
+      (fun j hj => by rw [M.iter_phiIdx_comm]; exact hfirst tau j hj)
+    rw [hfast, M.iter_phiIdx_comm]
+    simp only [ObliviousCatMachine.atRootBits, ObliviousCatMachine.ansBits, (hhit tau).1, (hhit tau).2,
+      Bool.true_and]
+  exact ⟨htof, hadamardCount_eq_zero_of_toffoliOnly htof,
+    compileBennettProbeLe_length_le M (basisBits clean0) T_max hT,
+    hreal,
+    fun b0 psiCR => applyCircuitTensor_of_realizesCatalytic circ f_x hreal b0 psiCR⟩
+
+/-! #### Strict-width interfaces
+
+The stall chain above is stated under the tight width `T + 1 ≤ 2^kStall` (counter values
+`0..T` fit; see `compileControlledIncLe`). The original strict-width names below are the
+`T + 1 < 2^kStall` specializations, with unchanged circuits on that range. -/
+
+/-- Strict-width form of `compileStallStepLe` (`T + 1 < 2^kStall`). -/
+def compileStallStep {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
+    CircuitCode (htTotalWires s hBits c kStall kShift) :=
+  compileStallStepLe M T_cut (Nat.le_of_lt hT)
+
+theorem compileStallStep_toffoliOnly {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
+    isToffoliOnlyCircuit (compileStallStep (kShift := kShift) M T_cut hT) :=
+  compileStallStepLe_toffoliOnly (kShift := kShift) M T_cut (Nat.le_of_lt hT)
+
+theorem compileStallStep_length_le {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
+    (compileStallStep (kShift := kShift) M T_cut hT).length ≤
+      stallStepGateBound s hBits c kStall :=
+  compileStallStepLe_length_le (kShift := kShift) M T_cut (Nat.le_of_lt hT)
+
+theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
+    (out : Bool) (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1))
+    (sh : Fin (2 ^ kShift)) (tau : Fin c → Bool) :
+    let next := stallStep M.phiBits M.atRootBits T_cut ((cfg, tau), cnt)
+    toffoliCircuitAction (compileStallStep (kShift := kShift) M T_cut hT)
+      (encodeHTState s hBits c kStall kShift out cfg ⟨cnt.val, by have := cnt.isLt; omega⟩ sh tau) =
+    encodeHTState s hBits c kStall kShift out next.1.1
+      ⟨next.2.val, by have := next.2.isLt; omega⟩ sh next.1.2 :=
+  compileStallStepLe_exact_action (kShift := kShift) M T_cut (Nat.le_of_lt hT) out cfg cnt sh tau
+
+/-- Strict-width form of `compileStallWalkLe` (`T + 1 < 2^kStall`). -/
+def compileStallWalk {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
+    CircuitCode (htTotalWires s hBits c kStall kShift) :=
+  compileStallWalkLe M T_cut (Nat.le_of_lt hT)
+
+theorem compileStallWalk_toffoliOnly {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
+    isToffoliOnlyCircuit (compileStallWalk (kShift := kShift) M T_cut hT) :=
+  compileStallWalkLe_toffoliOnly (kShift := kShift) M T_cut (Nat.le_of_lt hT)
+
+theorem compileStallWalk_length_le {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
+    (compileStallWalk (kShift := kShift) M T_cut hT).length ≤
+      T_cut * stallStepGateBound s hBits c kStall :=
+  compileStallWalkLe_length_le (kShift := kShift) M T_cut (Nat.le_of_lt hT)
+
+theorem compileStallWalk_exact_action {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
+    (out : Bool) (sh : Fin (2 ^ kShift))
+    (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1)) (tau : Fin c → Bool) :
+    let res := htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut ((cfg, tau), cnt)
+    toffoliCircuitAction (compileStallWalk (kShift := kShift) M T_cut hT)
+      (encodeHTState s hBits c kStall kShift out cfg ⟨cnt.val, by have := cnt.isLt; omega⟩ sh tau) =
+    encodeHTState s hBits c kStall kShift out res.1.1
+      ⟨res.2.val, by have := res.2.isLt; omega⟩ sh res.1.2 :=
+  compileStallWalkLe_exact_action (kShift := kShift) M T_cut (Nat.le_of_lt hT) out sh cfg cnt tau
+
+theorem compileStallWalk_reverse_exact_action {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
+    (out : Bool) (sh : Fin (2 ^ kShift))
+    (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1)) (tau : Fin c → Bool) :
+    let res := htIter (stallStepInv M.phiInvBits M.atRootBits T_cut) T_cut ((cfg, tau), cnt)
+    toffoliCircuitAction (compileStallWalk (kShift := kShift) M T_cut hT).reverse
+      (encodeHTState s hBits c kStall kShift out cfg ⟨cnt.val, by have := cnt.isLt; omega⟩ sh tau) =
+    encodeHTState s hBits c kStall kShift out res.1.1
+      ⟨res.2.val, by have := res.2.isLt; omega⟩ sh res.1.2 :=
+  compileStallWalkLe_reverse_exact_action (kShift := kShift) M T_cut (Nat.le_of_lt hT) out sh cfg cnt tau
+
+/-- Strict-width form of `compileBennettProbeLe` (`T + 1 < 2^kStall`). -/
+def compileBennettProbe {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
+    (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
+    CircuitCode (htTotalWires s hBits c kStall kShift) :=
+  compileBennettProbeLe M clean0 T_cut (Nat.le_of_lt hT)
+
+theorem compileBennettProbe_toffoliOnly {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
+    (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
+    isToffoliOnlyCircuit (compileBennettProbe (kShift := kShift) M clean0 T_cut hT) :=
+  compileBennettProbeLe_toffoliOnly (kShift := kShift) M clean0 T_cut (Nat.le_of_lt hT)
+
+theorem compileBennettProbe_length_le {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
+    (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
+    (compileBennettProbe (kShift := kShift) M clean0 T_cut hT).length ≤
+      2 * (T_cut * stallStepGateBound s hBits c kStall) + 2 ^ s * (8 * s + 3) + 2 * s :=
+  compileBennettProbeLe_length_le (kShift := kShift) M clean0 T_cut (Nat.le_of_lt hT)
+
+theorem compileBennettProbe_exact_action {s hBits c kStall kShift : Nat}
+    (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
+    (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
+    (out : Bool) (sh : Fin (2 ^ kShift)) (tau : Fin c → Bool) :
+    let dMid := (htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut
+      ((clean0, tau), ⟨0, Nat.zero_lt_succ T_cut⟩)).1
+    toffoliCircuitAction (compileBennettProbe (kShift := kShift) M clean0 T_cut hT)
+      (encodeHTState s hBits c kStall kShift out (fun _ => false) (zeroBasis kStall) sh tau) =
+    encodeHTState s hBits c kStall kShift (xor out (M.atRootBits dMid && M.ansBits dMid))
+      (fun _ => false) (zeroBasis kStall) sh tau :=
+  compileBennettProbeLe_exact_action (kShift := kShift) M clean0 T_cut (Nat.le_of_lt hT) out sh tau
+
 theorem compiled_rclp_evalCircuitMat_exact {s hBits c kStall Rdim : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin (2 ^ s))
     (T_max : Nat) (hT : T_max + 1 < 2 ^ kStall) (f_x : Bool)
@@ -5507,25 +5711,8 @@ theorem compiled_rclp_evalCircuitMat_exact {s hBits c kStall Rdim : Nat}
       (boolXorMat f_x) (evalCircuitMat circ) ∧
     ∀ (b0 : Bool) (psiCR : Fin (2 ^ c) → Fin Rdim → DyadicQ),
       applyCircuitTensor circ (initCompiledEPR b0 psiCR) =
-        initCompiledEPR (xor b0 f_x) psiCR := by
-  intro circ
-  have htof := compileBennettProbe_toffoliOnly (kShift := 0) M (basisBits clean0) T_max hT
-  have hreal : RealizesCatalytic (k := 1) (a := htCleanWidth s hBits kStall 0) (c := c)
-      (boolXorMat f_x) (evalCircuitMat circ) := by
-    apply realizesCatalytic_of_encodeHTState circ htof f_x
-    intro b tau
-    rw [compileBennettProbe_exact_action M (basisBits clean0) T_max hT b (zeroBasis 0) (basisBits tau)]
-    have hfast := stallStep_pow_Tcut_fast M.phiBits M.atRootBits T_max (basisBits clean0, basisBits tau)
-      (hTle tau)
-      (by rw [M.iter_phiIdx_comm]; exact (hhit tau).1)
-      (fun j hj => by rw [M.iter_phiIdx_comm]; exact hfirst tau j hj)
-    rw [hfast, M.iter_phiIdx_comm]
-    simp only [ObliviousCatMachine.atRootBits, ObliviousCatMachine.ansBits, (hhit tau).1, (hhit tau).2,
-      Bool.true_and]
-  exact ⟨htof, hadamardCount_eq_zero_of_toffoliOnly htof,
-    compileBennettProbe_length_le M (basisBits clean0) T_max hT,
-    hreal,
-    fun b0 psiCR => applyCircuitTensor_of_realizesCatalytic circ f_x hreal b0 psiCR⟩
+        initCompiledEPR (xor b0 f_x) psiCR :=
+  compiled_rclp_evalCircuitMat_exact_le M clean0 T_max (Nat.le_of_lt hT) f_x tHit hTle hhit hfirst
 
 /-- Direct alias `compiled_rclp_realizesCatalytic` extracting the `Syntax.RealizesCatalytic` contract. -/
 theorem compiled_rclp_realizesCatalytic {s hBits c kStall : Nat}
@@ -6354,5 +6541,710 @@ theorem compiled_lmt00_cl_poly_realizesCatalytic {n s hBits c kStall kShift S_v 
   exact compiled_cl_poly_realizesCatalytic (Rdim := Rdim) hT hM M clean0 f tHit hkac hhit hfirst
 
 end CompiledStallBennettShiftCounter
+
+/-! ### Part 4: Concrete Deterministic Halting Catalytic Machines to `LMTGraph` and Circuits
+
+A concrete deterministic machine `next : Config → Option Config` on
+`Fin (2^s) × Fin (2^c)` is compiled into its configuration `LMTGraph` (parent map literally
+`next`), with the tree labeling, label constancy, start-dart validity, disjointness of the
+catalyst trees, and both Kac bounds derived from the machine itself. -/
+
+section ConcreteDetCatMachineCompiler
+
+/-- Pair decoding `Fin (S * C) → Fin S × Fin C`, inverse of `htEncodePair`. -/
+def htDecodePair {S C : Nat} (j : Fin (S * C)) : Fin S × Fin C :=
+  have hC : 0 < C := Nat.pos_of_ne_zero (fun h => by have := j.isLt; simp [h] at this)
+  (⟨j.val / C, (Nat.div_lt_iff_lt_mul hC).mpr j.isLt⟩, ⟨j.val % C, Nat.mod_lt _ hC⟩)
+
+theorem htDecodePair_encodePair {S C : Nat} (p : Fin S × Fin C) :
+    htDecodePair (htEncodePair p) = p := by
+  have hC : 0 < C := Nat.lt_of_le_of_lt (Nat.zero_le _) p.2.isLt
+  apply Prod.ext
+  · apply Fin.ext
+    show (p.1.val * C + p.2.val) / C = p.1.val
+    rw [Nat.mul_comm, Nat.mul_add_div hC, Nat.div_eq_of_lt p.2.isLt, Nat.add_zero]
+  · apply Fin.ext
+    show (p.1.val * C + p.2.val) % C = p.2.val
+    rw [Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt p.2.isLt]
+
+theorem htEncodePair_decodePair {S C : Nat} (j : Fin (S * C)) :
+    htEncodePair (htDecodePair j) = j := by
+  apply Fin.ext
+  show j.val / C * C + j.val % C = j.val
+  rw [Nat.mul_comm]; exact Nat.div_add_mod j.val C
+
+/-- **Concrete deterministic halting catalytic configuration machine** on
+    `Config := Fin (2 ^ s) × Fin (2 ^ c)` (clean state, catalyst):
+    - `next u = none` marks a halted configuration, `next u = some u'` is the deterministic
+      one-step transition;
+    - `clean0` is the initial clean state, `ansAtRoot` reads the output bit from the clean
+      state of the halting configuration;
+    - `halts`: from EVERY configuration, `fuel` total steps (halted configurations stay put)
+      reach a halted configuration, so the configuration graph is a forest of in-trees rooted
+      at halted configurations;
+    - `restores`: the catalytic contract, the run from `(clean0, tau)` halts with catalyst `tau`. -/
+structure ConcreteDetCatMachine (s c : Nat) where
+  next : Fin (2 ^ s) × Fin (2 ^ c) → Option (Fin (2 ^ s) × Fin (2 ^ c))
+  clean0 : Fin (2 ^ s)
+  ansAtRoot : Fin (2 ^ s) → Bool
+  fuel : Nat
+  halts : ∀ u, next (htIter (fun v => (next v).getD v) fuel u) = none
+  restores : ∀ tau, (htIter (fun v => (next v).getD v) fuel (clean0, tau)).2 = tau
+
+namespace ConcreteDetCatMachine
+
+variable {s c : Nat} (M : ConcreteDetCatMachine s c)
+
+/-- Total step: follow `next`, stay put at halted configurations. -/
+def stepT (u : Fin (2 ^ s) × Fin (2 ^ c)) : Fin (2 ^ s) × Fin (2 ^ c) := (M.next u).getD u
+
+/-- Halting root of the in-tree containing `u`. -/
+def rootOf (u : Fin (2 ^ s) × Fin (2 ^ c)) : Fin (2 ^ s) × Fin (2 ^ c) := htIter M.stepT M.fuel u
+
+/-- Output bit on catalyst `tau`: `ansAtRoot` of the halting clean state. -/
+def answer (tau : Fin (2 ^ c)) : Bool := M.ansAtRoot (M.rootOf (M.clean0, tau)).1
+
+/-- First halting time from `u`, searched within `f` steps. -/
+def haltTimeWithin : Nat → (Fin (2 ^ s) × Fin (2 ^ c)) → Nat
+  | 0, _ => 0
+  | f + 1, u =>
+      match M.next u with
+      | none => 0
+      | some v => haltTimeWithin f v + 1
+
+/-- Running time of the machine on catalyst `tau`. -/
+def runTime (tau : Fin (2 ^ c)) : Nat := M.haltTimeWithin M.fuel (M.clean0, tau)
+
+theorem stepT_of_next_none {u : Fin (2 ^ s) × Fin (2 ^ c)} (h : M.next u = none) :
+    M.stepT u = u := by simp [stepT, h]
+
+theorem stepT_of_next_some {u v : Fin (2 ^ s) × Fin (2 ^ c)} (h : M.next u = some v) :
+    M.stepT u = v := by simp [stepT, h]
+
+/-- Halted configurations are fixed by every iterate of `stepT`. -/
+theorem iter_of_halted {u : Fin (2 ^ s) × Fin (2 ^ c)} (h : M.next u = none) :
+    ∀ k, htIter M.stepT k u = u
+  | 0 => rfl
+  | k + 1 => by rw [htIter_succ, iter_of_halted h k, M.stepT_of_next_none h]
+
+/-- Once halted at time `t`, the trajectory stays put. -/
+theorem iter_stable {u : Fin (2 ^ s) × Fin (2 ^ c)} {t : Nat}
+    (h : M.next (htIter M.stepT t u) = none) {t' : Nat} (ht : t ≤ t') :
+    htIter M.stepT t' u = htIter M.stepT t u := by
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le ht
+  rw [htIter_add, M.iter_of_halted h d]
+
+theorem rootOf_halted (u : Fin (2 ^ s) × Fin (2 ^ c)) : M.next (M.rootOf u) = none := M.halts u
+
+/-- The root is constant along every `next` edge. -/
+theorem rootOf_next {u v : Fin (2 ^ s) × Fin (2 ^ c)} (h : M.next u = some v) :
+    M.rootOf u = M.rootOf v := by
+  unfold rootOf
+  have h1 : htIter M.stepT (M.fuel + 1) u = htIter M.stepT M.fuel v := by
+    rw [htIter_succ_inside, M.stepT_of_next_some h]
+  rw [← M.iter_stable (M.halts u) (Nat.le_succ M.fuel), h1]
+
+/-- Specification of the bounded first-halting search. -/
+theorem haltTimeWithin_spec :
+    ∀ (f : Nat) (u : Fin (2 ^ s) × Fin (2 ^ c)),
+      M.next (htIter M.stepT f u) = none →
+      M.haltTimeWithin f u ≤ f ∧
+      M.next (htIter M.stepT (M.haltTimeWithin f u) u) = none ∧
+      ∀ k, k < M.haltTimeWithin f u → M.next (htIter M.stepT k u) ≠ none
+  | 0, u, h => ⟨Nat.le_refl 0, h, fun k hk => absurd hk (Nat.not_lt_zero k)⟩
+  | f + 1, u, h => by
+      unfold haltTimeWithin
+      cases hn : M.next u with
+      | none => exact ⟨Nat.zero_le _, hn, fun k hk => absurd hk (Nat.not_lt_zero k)⟩
+      | some v =>
+          have hsv := M.stepT_of_next_some hn
+          have hshift : ∀ k, htIter M.stepT (k + 1) u = htIter M.stepT k v := fun k => by
+            rw [htIter_succ_inside, hsv]
+          rw [hshift f] at h
+          obtain ⟨hle, hhalt, hfirst⟩ := haltTimeWithin_spec f v h
+          refine ⟨by simp only; omega, by simp only; rw [hshift]; exact hhalt, ?_⟩
+          intro k hk
+          simp only at hk
+          cases k with
+          | zero => rw [htIter_zero, hn]; simp
+          | succ k => rw [hshift]; exact hfirst k (by omega)
+
+theorem runTime_spec (tau : Fin (2 ^ c)) :
+    M.runTime tau ≤ M.fuel ∧
+    M.next (htIter M.stepT (M.runTime tau) (M.clean0, tau)) = none ∧
+    (∀ k, k < M.runTime tau → M.next (htIter M.stepT k (M.clean0, tau)) ≠ none) ∧
+    htIter M.stepT (M.runTime tau) (M.clean0, tau) = M.rootOf (M.clean0, tau) := by
+  obtain ⟨hle, hhalt, hfirst⟩ := M.haltTimeWithin_spec M.fuel (M.clean0, tau) (M.halts _)
+  exact ⟨hle, hhalt, hfirst, (M.iter_stable hhalt hle).symm⟩
+
+/-- The run from `(clean0, tau)` halts at `(clean, tau)`: catalyst restored. -/
+theorem run_restores (tau : Fin (2 ^ c)) :
+    (htIter M.stepT (M.runTime tau) (M.clean0, tau)).2 = tau := by
+  rw [(M.runTime_spec tau).2.2.2]; exact M.restores tau
+
+/-- Distinct catalysts start in disjoint in-trees: equal roots force equal catalysts. -/
+theorem trees_disjoint {tau1 tau2 : Fin (2 ^ c)}
+    (h : M.rootOf (M.clean0, tau1) = M.rootOf (M.clean0, tau2)) : tau1 = tau2 := by
+  have h2 := congrArg Prod.snd h
+  have r1 : (M.rootOf (M.clean0, tau1)).2 = tau1 := M.restores tau1
+  have r2 : (M.rootOf (M.clean0, tau2)).2 = tau2 := M.restores tau2
+  rw [r1, r2] at h2; exact h2
+
+/-- **Unconditional machine-time Kac bound**: for every concrete deterministic halting
+    catalytic machine, `∑_tau (runTime tau) ≤ 2^s * 2^c` (trajectories from distinct
+    catalysts are disjoint because each halts with its own catalyst restored). -/
+theorem runTime_sum_le : htFinSumNat M.runTime ≤ 2 ^ s * 2 ^ c :=
+  disjoint_trajectory_kac_sum_le M.stepT (fun u => M.next u = none) M.clean0 M.runTime
+    (fun tau => (M.runTime_spec tau).2.1)
+    (fun tau t ht => (M.runTime_spec tau).2.2.1 t ht)
+    M.run_restores
+
+/-- **Configuration graph as an `LMTGraph`** with `D_max = 2^s * 2^c`:
+    `parent := next`, the children of `u` are the predecessors `v` (`next v = some u`), each
+    sitting at port `htEncodePair v`, so the Euler rotation visits them in canonical `Fin`
+    order. -/
+def toLMTGraph : LMTGraph (Fin (2 ^ s) × Fin (2 ^ c)) (2 ^ s * 2 ^ c) where
+  parent := M.next
+  parentPort u := htEncodePair u
+  childAt u j :=
+    if M.next (htDecodePair j) = some u then some (htDecodePair j) else none
+  child_matches_parent v j u h := by
+    by_cases hp : M.next (htDecodePair j) = some v
+    · simp only [hp, ↓reduceIte, Option.some.injEq] at h
+      subst h
+      exact ⟨hp, htEncodePair_decodePair j⟩
+    · simp [hp] at h
+  parent_matches_child u v h := by
+    simp [htDecodePair_encodePair, h]
+
+theorem toLMTGraph_parent : M.toLMTGraph.parent = M.next := rfl
+
+/-- Tree label: the catalyst of the halting root of `u`. -/
+def treeLabel (u : Fin (2 ^ s) × Fin (2 ^ c)) : Option (Fin (2 ^ c)) := some (M.rootOf u).2
+
+theorem treeLabel_const (u v : Fin (2 ^ s) × Fin (2 ^ c))
+    (h : M.toLMTGraph.parent u = some v) : M.treeLabel u = M.treeLabel v := by
+  unfold treeLabel; rw [M.rootOf_next h]
+
+theorem treeLabel_start (tau : Fin (2 ^ c)) : M.treeLabel (M.clean0, tau) = some tau :=
+  congrArg some (M.restores tau)
+
+/-- Euler-walk start dart: the UP dart at `(clean0, tau)`. -/
+def startDart (tau : Fin (2 ^ c)) : LMTDart (Fin (2 ^ s) × Fin (2 ^ c)) (2 ^ s * 2 ^ c) :=
+  ((M.clean0, tau), 0)
+
+/-- Root darts: darts sitting at a halted configuration. -/
+def isRootDart (d : LMTDart (Fin (2 ^ s) × Fin (2 ^ c)) (2 ^ s * 2 ^ c)) : Bool :=
+  (M.next d.1).isNone
+
+end ConcreteDetCatMachine
+
+/-- Variant of `lmt00_euler_kac_sum_le` that only needs a valid start dart when the hitting
+    time is positive (an empty segment needs no dart). -/
+theorem lmt00_euler_kac_sum_le_of_pos
+    {S C D_max : Nat} (G : LMTGraph (Fin S × Fin C) D_max)
+    (label : Fin S × Fin C → Option (Fin C))
+    (hconst : ∀ u v, G.parent u = some v → label u = label v)
+    (d0 : Fin C → LMTDart (Fin S × Fin C) D_max)
+    (isRoot : LMTDart (Fin S × Fin C) D_max → Bool)
+    (tHit : Fin C → Nat)
+    (hvalid0 : ∀ tau, 0 < tHit tau → lmtValidDart G (d0 tau) = true)
+    (hlabel0 : ∀ tau, label (d0 tau).1 = some tau)
+    (h_hit : ∀ tau, isRoot (htIter (lmtPhi G) (tHit tau) (d0 tau)) = true)
+    (h_first : ∀ tau k, k < tHit tau → isRoot (htIter (lmtPhi G) k (d0 tau)) = false) :
+    htFinSumNat tHit ≤ 2 * (S * C) := by
+  have hvalid_iter : ∀ tau k, 0 < tHit tau →
+      lmtValidDart G (htIter (lmtPhi G) k (d0 tau)) = true := by
+    intro tau k hpos
+    induction k with
+    | zero => exact hvalid0 tau hpos
+    | succ k ih => rw [htIter_succ, lmtPhi_preserves_valid]; exact ih
+  have hlabel_iter : ∀ tau k, label (htIter (lmtPhi G) k (d0 tau)).1 = some tau := by
+    intro tau k
+    induction k with
+    | zero => exact hlabel0 tau
+    | succ k ih => rw [htIter_succ, lmtPhi_preserves_label G label hconst]; exact ih
+  apply htDisjoint_segments_sum_le (C := C) (M := 2 * (S * C)) tHit
+    (fun tau k => encodeValidDart G (htIter (lmtPhi G) k.val (d0 tau)))
+  intro tau1 tau2 k1 k2 henc
+  have hd : htIter (lmtPhi G) k1.val (d0 tau1) = htIter (lmtPhi G) k2.val (d0 tau2) :=
+    encodeValidDart_injective G (hvalid_iter tau1 k1.val (Nat.lt_of_le_of_lt (Nat.zero_le _) k1.isLt))
+      (hvalid_iter tau2 k2.val (Nat.lt_of_le_of_lt (Nat.zero_le _) k2.isLt)) henc
+  have htau : tau1 = tau2 := by
+    have hl := congrArg (fun d => label d.1) hd
+    rw [hlabel_iter, hlabel_iter] at hl
+    exact Option.some.inj hl
+  refine ⟨htau, ?_⟩
+  subst htau
+  have hno_lt : ∀ {a b : Nat}, a < b → b < tHit tau1 →
+      htIter (lmtPhi G) a (d0 tau1) ≠ htIter (lmtPhi G) b (d0 tau1) := by
+    intro a b hab hbt hcol
+    have hinj := (lmt00_phi_bijective G).1
+    have hba : (b - a) + a = b := by omega
+    rw [← hba, htIter_add] at hcol
+    have hper : htIter (lmtPhi G) (b - a) (d0 tau1) = d0 tau1 :=
+      (htIter_inj hinj a hcol).symm
+    have hp : 0 < b - a := by omega
+    have hmod := htIter_mod_eq_of_period (lmtPhi G) hp hper (tHit tau1)
+    have hmlt : tHit tau1 % (b - a) < tHit tau1 :=
+      Nat.lt_trans (Nat.mod_lt _ hp) (by omega)
+    have hr1 := h_first tau1 (tHit tau1 % (b - a)) hmlt
+    rw [hmod, h_hit tau1] at hr1
+    cases hr1
+  by_cases hlt : k1.val < k2.val
+  · exact absurd hd (hno_lt hlt k2.isLt)
+  · by_cases hgt : k2.val < k1.val
+    · exact absurd hd.symm (hno_lt hgt k1.isLt)
+    · omega
+
+/-- **`concrete_det_cat_machine_kac_and_lmt_graph_of_hits`**: every concrete deterministic halting
+    catalytic machine `M` on `Fin (2^s) × Fin (2^c)` induces, with no external graph or
+    labeling hypotheses:
+    1. the `LMTGraph` `M.toLMTGraph` whose parent map is literally `M.next`;
+    2. a tree labeling constant along every parent edge, labeling `(clean0, tau)` by `tau`,
+       so distinct catalysts lie in disjoint in-trees;
+    3. a total bijection `lmtPhi M.toLMTGraph` on the dart space;
+    4. the unconditional machine-time bound `∑_tau runTime tau ≤ 2^s * 2^c`, with each run
+       halting at `(clean, tau)` and outputting `M.answer tau`;
+    5. for the Euler walk from the UP dart at `(clean0, tau)`, any first-hitting times
+       `tEuler` of the halted-configuration darts obey `∑_tau tEuler tau ≤ 2 * (2^s * 2^c)`. -/
+theorem concrete_det_cat_machine_kac_and_lmt_graph_of_hits {s c : Nat} (M : ConcreteDetCatMachine s c) :
+    M.toLMTGraph.parent = M.next ∧
+    (∀ u v, M.toLMTGraph.parent u = some v → M.treeLabel u = M.treeLabel v) ∧
+    (∀ tau, M.treeLabel (M.clean0, tau) = some tau) ∧
+    (∀ tau1 tau2, M.rootOf (M.clean0, tau1) = M.rootOf (M.clean0, tau2) → tau1 = tau2) ∧
+    HTBijective (lmtPhi M.toLMTGraph) ∧
+    (∀ tau, M.runTime tau ≤ M.fuel ∧
+      M.next (htIter M.stepT (M.runTime tau) (M.clean0, tau)) = none ∧
+      htIter M.stepT (M.runTime tau) (M.clean0, tau) =
+        ((htIter M.stepT (M.runTime tau) (M.clean0, tau)).1, tau) ∧
+      M.ansAtRoot (htIter M.stepT (M.runTime tau) (M.clean0, tau)).1 = M.answer tau) ∧
+    htFinSumNat M.runTime ≤ 2 ^ s * 2 ^ c ∧
+    (∀ tEuler : Fin (2 ^ c) → Nat,
+      (∀ tau, M.isRootDart (htIter (lmtPhi M.toLMTGraph) (tEuler tau) (M.startDart tau)) = true) →
+      (∀ tau k, k < tEuler tau →
+        M.isRootDart (htIter (lmtPhi M.toLMTGraph) k (M.startDart tau)) = false) →
+      htFinSumNat tEuler ≤ 2 * (2 ^ s * 2 ^ c)) := by
+  refine ⟨rfl, M.treeLabel_const, M.treeLabel_start, fun _ _ h => M.trees_disjoint h,
+    lmt00_phi_bijective _, fun tau => ?_, M.runTime_sum_le, ?_⟩
+  · obtain ⟨hle, hhalt, _, hroot⟩ := M.runTime_spec tau
+    refine ⟨hle, hhalt, Prod.ext rfl (M.run_restores tau), ?_⟩
+    rw [hroot]; rfl
+  · intro tEuler h_hit h_first
+    apply lmt00_euler_kac_sum_le_of_pos M.toLMTGraph M.treeLabel M.treeLabel_const
+      M.startDart M.isRootDart tEuler _ (fun tau => M.treeLabel_start tau) h_hit h_first
+    intro tau hpos
+    have h0 := h_first tau 0 hpos
+    simp only [ConcreteDetCatMachine.isRootDart, htIter_zero, ConcreteDetCatMachine.startDart] at h0
+    simp only [ConcreteDetCatMachine.startDart, lmtValidDart, lmtValidPort, Fin.cases_zero]
+    cases hn : M.next (M.clean0, tau) with
+    | none => simp [hn] at h0
+    | some v => simp [ConcreteDetCatMachine.toLMTGraph, hn]
+
+/-- **Concrete machine to compiled circuit (`concrete_det_cat_machine_compiled_cl_poly`)**:
+    `compiled_lmt00_cl_poly_realizesCatalytic` with the configuration graph, tree labeling,
+    label constancy, start-dart validity and Kac bound all DERIVED from a family of concrete
+    deterministic halting catalytic machines `D x` (no `G`, `label`, `hconst`, `hvalid0`,
+    `hlabel0` inputs). The remaining input is an oblivious stepper `M x` realizing the Euler
+    rotation `lmtPhi (D x).toLMTGraph` through `toDart`, starting at the UP dart of
+    `((D x).clean0, tau)`, whose root flag agrees with halted configurations. -/
+theorem concrete_det_cat_machine_compiled_cl_poly {n s s' hBits c kStall kShift Rdim : Nat}
+    (hss : s ≤ s')
+    (hT : 4 * 2 ^ s' + 1 < 2 ^ kStall)
+    (hM : (n + c + 1) + 1 < 2 ^ kShift)
+    (D : Fin (2 ^ n) → ConcreteDetCatMachine s c)
+    (M : Fin (2 ^ n) → ObliviousCatMachine s' hBits c)
+    (toDart : Fin (2 ^ n) → Fin (2 ^ s') × Fin (2 ^ c) →
+      LMTDart (Fin (2 ^ s) × Fin (2 ^ c)) (2 ^ s * 2 ^ c))
+    (hsim : ∀ x st, toDart x ((M x).phiIdx st) = lmtPhi (D x).toLMTGraph (toDart x st))
+    (clean0 : Fin (2 ^ s'))
+    (hstart : ∀ x tau, toDart x (clean0, tau) = (D x).startDart tau)
+    (hroot_agree : ∀ x st, (D x).isRootDart (toDart x st) = (M x).atRootClean (basisBits st.1))
+    (f : Fin (2 ^ n) → Bool)
+    (tHit : Fin (2 ^ n) → Fin (2 ^ c) → Nat)
+    (hhit : ∀ x tau,
+      (M x).atRootClean (basisBits (htIter (M x).phiIdx (tHit x tau) (clean0, tau)).1) = true ∧
+      (M x).ansClean (basisBits (htIter (M x).phiIdx (tHit x tau) (clean0, tau)).1) = f x)
+    (hfirst : ∀ x tau j, j < tHit x tau →
+      (M x).atRootClean (basisBits (htIter (M x).phiIdx j (clean0, tau)).1) = false) :
+    ∃ shifts : Fin (n + c + 1) → Fin (2 ^ c),
+      ∀ (x : Fin (2 ^ n)),
+        let rs := (List.finRange (n + c + 1)).map shifts
+        let circ := compileShiftCounterCircuit (M x) (basisBits clean0) (4 * 2 ^ s') hT (n + c + 1) hM rs
+        isToffoliOnlyCircuit circ ∧
+        hadamardCount circ = 0 ∧
+        circ.length ≤
+          2 * ((n + c + 1) * shiftedProbeGateBound s' hBits c kStall kShift (4 * 2 ^ s')) + 4 * kShift + 2 ∧
+        RealizesCatalytic (k := 1) (a := htCleanWidth s' hBits kStall kShift) (c := c)
+          (boolXorMat (f x)) (evalCircuitMat circ) ∧
+        ∀ (b0 : Bool) (psiCR : Fin (2 ^ c) → Fin Rdim → DyadicQ),
+          applyCircuitTensor circ (initCompiledEPR b0 psiCR) =
+            initCompiledEPR (xor b0 (f x)) psiCR := by
+  have hsim_iter : ∀ x t st, toDart x (htIter (M x).phiIdx t st) =
+      htIter (lmtPhi (D x).toLMTGraph) t (toDart x st) := by
+    intro x t; induction t with
+    | zero => intro _; rfl
+    | succ t ih => intro st; rw [htIter_succ, htIter_succ, hsim, ih]
+  have hkac : ∀ x, htFinSumNat (tHit x) ≤ 2 * (2 ^ s' * 2 ^ c) := fun x => by
+    have hk := (concrete_det_cat_machine_kac_and_lmt_graph_of_hits (D x)).2.2.2.2.2.2.2 (tHit x)
+      (fun tau => by rw [← hstart, ← hsim_iter, hroot_agree]; exact (hhit x tau).1)
+      (fun tau k hk => by rw [← hstart, ← hsim_iter, hroot_agree]; exact hfirst x tau k hk)
+    exact Nat.le_trans hk (Nat.mul_le_mul_left 2 (Nat.mul_le_mul_right (2 ^ c)
+      (Nat.pow_le_pow_right (by decide) hss)))
+  exact compiled_cl_poly_realizesCatalytic (Rdim := Rdim) hT hM M clean0 f tHit hkac hhit hfirst
+
+/-! #### The Euler walk reaches the halting root
+
+Ports at every vertex are visited in cyclic order; a walk entering the subtree of a child
+`c` through its UP dart returns to the UP dart `(c, 0)` (`returnsUp_all`, by induction on the
+height of the subtree, bounded by `fuel`). From the UP dart of any non-halted `u`, one step
+reaches the parent, whose remaining ports are then exhausted until its own UP dart, and so on
+until a halted vertex is reached (`reaches_root`). -/
+
+/-- Forward cyclic port rotation from a valid port either wraps to port `0` (when valid) or
+    strictly increases the port index. -/
+theorem nextValidPort_eq_zero_or_gt {K : Nat} (valid : Fin (K + 1) → Bool) (p : Fin (K + 1))
+    (hv : valid p = true) (h0 : valid 0 = true) :
+    (nextValidPort valid p).val = 0 ∨ p.val < (nextValidPort valid p).val := by
+  unfold nextValidPort
+  simp only [hv, ↓reduceIte]
+  have hend : valid (htAddMod p (1 + (K + 1 - 1))) = true := by
+    have h1 : 1 + (K + 1 - 1) = K + 1 := by omega
+    rw [h1, htAddMod_full]; exact hv
+  obtain ⟨h1, h2, _, hmin⟩ :=
+    htFindFirstOffset_spec (fun off => valid (htAddMod p off)) (K + 1 - 1) 1 hend
+  unfold nextValidOffset
+  generalize hoff : htFindFirstOffset (fun off => valid (htAddMod p off)) (K + 1 - 1) 1 = off at h1 h2 hmin
+  have hp := p.isLt
+  show (p.val + off) % (K + 1) = 0 ∨ p.val < (p.val + off) % (K + 1)
+  by_cases hlt : p.val + off < K + 1
+  · rw [Nat.mod_eq_of_lt hlt]; right; omega
+  · have hge : K + 1 ≤ p.val + off := by omega
+    have hmod : (p.val + off) % (K + 1) = p.val + off - (K + 1) := by
+      rw [Nat.mod_eq_sub_mod hge, Nat.mod_eq_of_lt (by omega)]
+    rw [hmod]
+    by_cases hz : p.val + off - (K + 1) = 0
+    · left; exact hz
+    · exfalso
+      have hm := hmin (K + 1 - p.val) (by omega) (by omega)
+      have hz0 : htAddMod p (K + 1 - p.val) = 0 := by
+        apply Fin.ext
+        show (p.val + (K + 1 - p.val)) % (K + 1) = 0
+        rw [show p.val + (K + 1 - p.val) = K + 1 by omega, Nat.mod_self]
+      simp only [hz0, h0] at hm
+      exact Bool.noConfusion hm
+
+namespace ConcreteDetCatMachine
+
+variable {s c : Nat} (M : ConcreteDetCatMachine s c)
+
+theorem validPort_zero (u : Fin (2 ^ s) × Fin (2 ^ c)) :
+    lmtValidPort M.toLMTGraph u 0 = (M.next u).isSome := rfl
+
+theorem childAt_encode {u w : Fin (2 ^ s) × Fin (2 ^ c)} (h : M.next u = some w) :
+    M.toLMTGraph.childAt w (htEncodePair u) = some u :=
+  M.toLMTGraph.parent_matches_child u w h
+
+theorem validPort_child {u w : Fin (2 ^ s) × Fin (2 ^ c)} (h : M.next u = some w) :
+    lmtValidPort M.toLMTGraph w (htEncodePair u).succ = true := by
+  show (M.toLMTGraph.childAt w (htEncodePair u)).isSome = true
+  rw [M.childAt_encode h]; rfl
+
+/-- One Euler step from the UP dart of `u` lands at the parent of `u`. -/
+theorem phi_up {u w : Fin (2 ^ s) × Fin (2 ^ c)} (h : M.next u = some w) :
+    lmtPhi M.toLMTGraph (u, 0) =
+      (w, nextValidPort (lmtValidPort M.toLMTGraph w) (htEncodePair u).succ) := by
+  have hp : M.toLMTGraph.parent u = some w := h
+  simp only [lmtPhi, lmtAlpha, Fin.cases_zero, hp, lmtRho]
+  rfl
+
+/-- One Euler step along the DOWN dart towards child `u` lands at `u`. -/
+theorem phi_down {u w : Fin (2 ^ s) × Fin (2 ^ c)} (h : M.next u = some w) :
+    lmtPhi M.toLMTGraph (w, (htEncodePair u).succ) =
+      (u, nextValidPort (lmtValidPort M.toLMTGraph u) 0) := by
+  simp only [lmtPhi, lmtAlpha, Fin.cases_succ, M.childAt_encode h, lmtRho]
+
+/-- The subtree walk entered at `c` returns to the UP dart `(c, 0)`. -/
+def ReturnsUp (u : Fin (2 ^ s) × Fin (2 ^ c)) : Prop :=
+  ∃ n, htIter (lmtPhi M.toLMTGraph) n (u, nextValidPort (lmtValidPort M.toLMTGraph u) 0) = (u, 0)
+
+/-- `v` is a descendant of `w` at distance `m` in the configuration forest. -/
+def descAt : Nat → (Fin (2 ^ s) × Fin (2 ^ c)) → (Fin (2 ^ s) × Fin (2 ^ c)) → Prop
+  | 0, v, w => v = w
+  | m + 1, v, w => ∃ u, M.next u = some w ∧ descAt m v u
+
+theorem descAt_run : ∀ (m : Nat) (v w : Fin (2 ^ s) × Fin (2 ^ c)), M.descAt m v w →
+    htIter M.stepT m v = w ∧ ∀ k, k < m → M.next (htIter M.stepT k v) ≠ none
+  | 0, v, w, h => ⟨h.symm ▸ rfl, fun k hk => absurd hk (Nat.not_lt_zero k)⟩
+  | m + 1, v, w, ⟨u, hu, hd⟩ => by
+      obtain ⟨hrun, hnh⟩ := descAt_run m v u hd
+      refine ⟨by rw [htIter_succ, hrun, M.stepT_of_next_some hu], fun k hk => ?_⟩
+      by_cases hkm : k < m
+      · exact hnh k hkm
+      · have hkeq : k = m := by omega
+        rw [hkeq, hrun, hu]; simp
+
+/-- Subtree heights are bounded by `fuel`. -/
+theorem not_descAt_fuel_succ (v w : Fin (2 ^ s) × Fin (2 ^ c)) : ¬ M.descAt (M.fuel + 1) v w :=
+  fun h => (M.descAt_run _ v w h).2 M.fuel (Nat.lt_succ_self _) (M.halts v)
+
+/-- Port exhaustion at `w`: if every child subtree returns, then from any valid port of a
+    non-halted `w` the walk reaches the UP dart `(w, 0)`. -/
+theorem port_return (w : Fin (2 ^ s) × Fin (2 ^ c)) (hw : M.next w ≠ none)
+    (hR : ∀ u, M.next u = some w → M.ReturnsUp u) :
+    ∀ p : Fin (2 ^ s * 2 ^ c + 1), lmtValidPort M.toLMTGraph w p = true →
+      ∃ n, htIter (lmtPhi M.toLMTGraph) n (w, p) = (w, 0) := by
+  have h0 : lmtValidPort M.toLMTGraph w 0 = true := by
+    rw [M.validPort_zero]; cases hn : M.next w with
+    | none => exact absurd hn hw
+    | some _ => rfl
+  have key : ∀ r (p : Fin (2 ^ s * 2 ^ c + 1)), 2 ^ s * 2 ^ c + 1 - p.val ≤ r →
+      lmtValidPort M.toLMTGraph w p = true →
+      ∃ n, htIter (lmtPhi M.toLMTGraph) n (w, p) = (w, 0) := by
+    intro r
+    induction r with
+    | zero =>
+      intro p hr _
+      exact absurd (Nat.lt_of_lt_of_le (Nat.sub_pos_of_lt p.isLt) hr) (Nat.lt_irrefl 0)
+    | succ r ih =>
+      intro p hr hv
+      rcases p with ⟨pv, hpv⟩
+      cases pv with
+      | zero => exact ⟨0, rfl⟩
+      | succ j =>
+        let jj : Fin (2 ^ s * 2 ^ c) := ⟨j, by omega⟩
+        have hpj : (⟨j + 1, hpv⟩ : Fin (2 ^ s * 2 ^ c + 1)) = jj.succ := rfl
+        rw [hpj] at hv ⊢
+        have hch : (M.toLMTGraph.childAt w jj).isSome = true := hv
+        cases hcj : M.toLMTGraph.childAt w jj with
+        | none => rw [hcj] at hch; exact Bool.noConfusion hch
+        | some u =>
+          obtain ⟨hpu, hport⟩ := M.toLMTGraph.child_matches_parent w jj u hcj
+          have hnu : M.next u = some w := hpu
+          have henc : htEncodePair u = jj := hport
+          obtain ⟨m, hm⟩ := hR u hnu
+          let q := nextValidPort (lmtValidPort M.toLMTGraph w) jj.succ
+          have hqv : lmtValidPort M.toLMTGraph w q = true := by
+            exact (nextValidPort_preserves_valid _ _).trans hv
+          have e1 : htIter (lmtPhi M.toLMTGraph) 1 (w, jj.succ) =
+              (u, nextValidPort (lmtValidPort M.toLMTGraph u) 0) := by
+            rw [← henc]; exact M.phi_down hnu
+          have e2 : htIter (lmtPhi M.toLMTGraph) 1 (u, 0) = (w, q) := by
+            show lmtPhi M.toLMTGraph (u, 0) = _
+            rw [M.phi_up hnu, henc]
+          have hjoin : ∀ n', htIter (lmtPhi M.toLMTGraph) n' (w, q) = (w, 0) →
+              ∃ n, htIter (lmtPhi M.toLMTGraph) n (w, jj.succ) = (w, 0) := fun n' hn' =>
+            ⟨1 + m + 1 + n', by rw [htIter_add, htIter_add, htIter_add, e1, hm, e2, hn']⟩
+          rcases nextValidPort_eq_zero_or_gt _ jj.succ hv h0 with hq0 | hqgt
+          · apply hjoin 0
+            show (w, q) = (w, 0)
+            exact Prod.ext rfl (Fin.ext hq0)
+          · obtain ⟨n', hn'⟩ := ih q (by
+              have : jj.succ.val < q.val := hqgt
+              have : jj.succ.val = j + 1 := rfl
+              omega) hqv
+            exact hjoin n' hn'
+  intro p hv
+  exact key _ p (Nat.le_refl _) hv
+
+/-- Every child subtree walk returns to its UP dart. -/
+theorem returnsUp_all (u : Fin (2 ^ s) × Fin (2 ^ c)) (hu : M.next u ≠ none) : M.ReturnsUp u := by
+  have H : ∀ k (w : Fin (2 ^ s) × Fin (2 ^ c)), (∀ v, ¬ M.descAt k v w) →
+      M.next w ≠ none → M.ReturnsUp w := by
+    intro k
+    induction k with
+    | zero => intro w hno _; exact absurd rfl (hno w)
+    | succ k ih =>
+      intro w hno hw
+      have hR : ∀ u, M.next u = some w → M.ReturnsUp u := fun u hu' =>
+        ih u (fun v hd => hno v ⟨u, hu', hd⟩) (by simp [hu'])
+      have h0 : lmtValidPort M.toLMTGraph w 0 = true := by
+        rw [M.validPort_zero]; cases hn : M.next w with
+        | none => exact absurd hn hw
+        | some _ => rfl
+      exact M.port_return w hw hR _ ((nextValidPort_preserves_valid _ _).trans h0)
+  exact H (M.fuel + 1) u (fun v => M.not_descAt_fuel_succ v u) hu
+
+/-- **The Euler walk reaches the halting root**: from the UP dart of any configuration,
+    iterating `lmtPhi M.toLMTGraph` reaches a dart at a halted configuration. -/
+theorem reaches_root :
+    ∀ (f : Nat) (u : Fin (2 ^ s) × Fin (2 ^ c)), M.next (htIter M.stepT f u) = none →
+      ∃ n, M.isRootDart (htIter (lmtPhi M.toLMTGraph) n (u, 0)) = true := by
+  intro f
+  induction f with
+  | zero => intro u h; exact ⟨0, by simp [isRootDart, htIter_zero] at h ⊢; exact h⟩
+  | succ f ih =>
+    intro u h
+    cases hu : M.next u with
+    | none => exact ⟨0, by simp [isRootDart, htIter_zero, hu]⟩
+    | some w =>
+      have e1 : htIter (lmtPhi M.toLMTGraph) 1 (u, 0) =
+          (w, nextValidPort (lmtValidPort M.toLMTGraph w) (htEncodePair u).succ) := M.phi_up hu
+      cases hw : M.next w with
+      | none => exact ⟨1, by rw [e1]; simp [isRootDart, hw]⟩
+      | some w' =>
+        have hwn : M.next w ≠ none := by simp [hw]
+        obtain ⟨m, hm⟩ := M.port_return w hwn (fun v hv => M.returnsUp_all v
+          (by simp [hv])) _
+          ((nextValidPort_preserves_valid _ _).trans (M.validPort_child hu))
+        have hrun : htIter M.stepT f w = htIter M.stepT (f + 1) u := by
+          rw [htIter_succ_inside, M.stepT_of_next_some hu]
+        obtain ⟨n', hn'⟩ := ih w (by rw [hrun]; exact h)
+        exact ⟨1 + m + n', by rw [htIter_add, htIter_add, e1, hm]; exact hn'⟩
+
+theorem startDart_valid {tau : Fin (2 ^ c)} (h : M.next (M.clean0, tau) ≠ none) :
+    lmtValidDart M.toLMTGraph (M.startDart tau) = true := by
+  show (M.next (M.clean0, tau)).isSome = true
+  cases hn : M.next (M.clean0, tau) with
+  | none => exact absurd hn h
+  | some _ => rfl
+
+/-- Explicit Euler-walk first-hitting time of a halted configuration from `startDart tau`,
+    searched over `[0, 2 * (2^s * 2^c)]`. -/
+def tEuler (tau : Fin (2 ^ c)) : Nat :=
+  htFindFirstOffset (fun k => M.isRootDart (htIter (lmtPhi M.toLMTGraph) k (M.startDart tau)) ||
+    decide (k = 2 * (2 ^ s * 2 ^ c))) (2 * (2 ^ s * 2 ^ c)) 0
+
+end ConcreteDetCatMachine
+
+/-- Before the first hit of `isRoot`, the `lmtPhi` orbit has no repeated dart. -/
+theorem lmtPhi_orbit_injective_before_hit {V : Type} {D_max : Nat} (G : LMTGraph V D_max)
+    (d0 : LMTDart V D_max) (isRoot : LMTDart V D_max → Bool) (t : Nat)
+    (h_hit : isRoot (htIter (lmtPhi G) t d0) = true)
+    (h_first : ∀ k, k < t → isRoot (htIter (lmtPhi G) k d0) = false)
+    {a b : Nat} (hab : a < b) (hbt : b < t) :
+    htIter (lmtPhi G) a d0 ≠ htIter (lmtPhi G) b d0 := by
+  intro hcol
+  have hinj := (lmt00_phi_bijective G).1
+  have hba : (b - a) + a = b := by omega
+  rw [← hba, htIter_add] at hcol
+  have hper : htIter (lmtPhi G) (b - a) d0 = d0 := (htIter_inj hinj a hcol).symm
+  have hp : 0 < b - a := by omega
+  have hmod := htIter_mod_eq_of_period (lmtPhi G) hp hper t
+  have hr1 := h_first (t % (b - a)) (Nat.lt_trans (Nat.mod_lt _ hp) (by omega))
+  rw [hmod, h_hit] at hr1
+  cases hr1
+
+/-- A first-hitting time of a single valid orbit is at most the number of valid darts. -/
+theorem lmtPhi_first_hit_le {S C D_max : Nat} (G : LMTGraph (Fin S × Fin C) D_max)
+    (d0 : LMTDart (Fin S × Fin C) D_max) (isRoot : LMTDart (Fin S × Fin C) D_max → Bool) (t : Nat)
+    (hvalid0 : 0 < t → lmtValidDart G d0 = true)
+    (h_hit : isRoot (htIter (lmtPhi G) t d0) = true)
+    (h_first : ∀ k, k < t → isRoot (htIter (lmtPhi G) k d0) = false) :
+    t ≤ 2 * (S * C) := by
+  have hvalid_iter : ∀ k, 0 < t → lmtValidDart G (htIter (lmtPhi G) k d0) = true := by
+    intro k hpos
+    induction k with
+    | zero => exact hvalid0 hpos
+    | succ k ih => rw [htIter_succ, lmtPhi_preserves_valid]; exact ih
+  have hs := htDisjoint_segments_sum_le (C := 1) (M := 2 * (S * C)) (fun _ => t)
+    (fun _ k => encodeValidDart G (htIter (lmtPhi G) k.val d0)) (by
+      intro tau1 tau2 k1 k2 henc
+      refine ⟨Fin.ext (by have := tau1.isLt; have := tau2.isLt; omega), ?_⟩
+      have hd := encodeValidDart_injective G
+        (hvalid_iter k1.val (Nat.lt_of_le_of_lt (Nat.zero_le _) k1.isLt))
+        (hvalid_iter k2.val (Nat.lt_of_le_of_lt (Nat.zero_le _) k2.isLt)) henc
+      by_cases hlt : k1.val < k2.val
+      · exact absurd hd (lmtPhi_orbit_injective_before_hit G d0 isRoot t h_hit h_first hlt k2.isLt)
+      · by_cases hgt : k2.val < k1.val
+        · exact absurd hd.symm
+            (lmtPhi_orbit_injective_before_hit G d0 isRoot t h_hit h_first hgt k1.isLt)
+        · omega)
+  simpa [htFinSumNat] using hs
+
+namespace ConcreteDetCatMachine
+
+variable {s c : Nat} (M : ConcreteDetCatMachine s c)
+
+/-- `tEuler tau` is the exact first time the Euler walk from `startDart tau` sits at a
+    halted configuration. -/
+theorem tEuler_spec (tau : Fin (2 ^ c)) :
+    M.isRootDart (htIter (lmtPhi M.toLMTGraph) (M.tEuler tau) (M.startDart tau)) = true ∧
+    ∀ k, k < M.tEuler tau →
+      M.isRootDart (htIter (lmtPhi M.toLMTGraph) k (M.startDart tau)) = false := by
+  let G := M.toLMTGraph
+  let f : Nat → Bool := fun k => M.isRootDart (htIter (lmtPhi G) k (M.startDart tau))
+  obtain ⟨n, hn⟩ := M.reaches_root M.fuel (M.clean0, tau) (M.halts _)
+  -- first hit `m ≤ n`
+  have hendn : (fun k => f k || decide (k = n)) (0 + n) = true := by simp
+  obtain ⟨_, hmn, hmtrue, hmmin⟩ :=
+    htFindFirstOffset_spec (fun k => f k || decide (k = n)) n 0 hendn
+  generalize hmdef : htFindFirstOffset (fun k => f k || decide (k = n)) n 0 = m at hmn hmtrue hmmin
+  have hfirst : ∀ k, k < m → f k = false := fun k hk => by
+    have := hmmin k (Nat.zero_le _) hk
+    simp only [Bool.or_eq_false_iff] at this; exact this.1
+  have hhit : f m = true := by
+    by_cases hmeq : m = n
+    · rw [hmeq]; exact hn
+    · simpa [hmeq] using hmtrue
+  have hle : m ≤ 2 * (2 ^ s * 2 ^ c) :=
+    lmtPhi_first_hit_le G (M.startDart tau) M.isRootDart m
+      (fun hpos => M.startDart_valid (by
+        have h0 := hfirst 0 hpos
+        simp only [f, isRootDart, htIter_zero, startDart] at h0
+        cases hc : M.next (M.clean0, tau) with
+        | none => rw [hc] at h0; exact Bool.noConfusion h0
+        | some _ => simp))
+      hhit hfirst
+  have huniq : M.tEuler tau = m := by
+    show htFindFirstOffset (fun k => f k || decide (k = 2 * (2 ^ s * 2 ^ c))) _ 0 = m
+    apply htFindFirstOffset_unique _ (Nat.zero_le _) (by omega)
+    · show (f m || decide (m = 2 * (2 ^ s * 2 ^ c))) = true
+      rw [hhit]; rfl
+    · intro k _ hk
+      show (f k || decide (k = 2 * (2 ^ s * 2 ^ c))) = false
+      rw [hfirst k hk, Bool.false_or, decide_eq_false_iff_not]
+      omega
+    · simp
+  rw [huniq]
+  exact ⟨hhit, hfirst⟩
+
+/-- **Unconditional Euler-walk Kac bound**: `∑_tau tEuler tau ≤ 2 * (2^s * 2^c)`. -/
+theorem tEuler_sum_le : htFinSumNat M.tEuler ≤ 2 * (2 ^ s * 2 ^ c) :=
+  lmt00_euler_kac_sum_le_of_pos M.toLMTGraph M.treeLabel M.treeLabel_const
+    M.startDart M.isRootDart M.tEuler
+    (fun tau hpos => M.startDart_valid (by
+      have h0 := (M.tEuler_spec tau).2 0 hpos
+      simp only [isRootDart, htIter_zero, startDart] at h0
+      cases hc : M.next (M.clean0, tau) with
+      | none => rw [hc] at h0; exact Bool.noConfusion h0
+      | some _ => simp))
+    M.treeLabel_start (fun tau => (M.tEuler_spec tau).1) (fun tau => (M.tEuler_spec tau).2)
+
+end ConcreteDetCatMachine
+
+/-- **`concrete_det_cat_machine_kac_and_lmt_graph`**: every concrete deterministic halting
+    catalytic machine `M` on `Fin (2^s) × Fin (2^c)` induces, with no external graph, labeling
+    or hitting-time hypotheses:
+    1. the `LMTGraph` `M.toLMTGraph` whose parent map is literally `M.next`;
+    2. a tree labeling constant along every parent edge, labeling `(clean0, tau)` by `tau`,
+       so distinct catalysts lie in disjoint in-trees;
+    3. a total bijection `lmtPhi M.toLMTGraph` on the dart space;
+    4. the machine-time bound `∑_tau runTime tau ≤ 2^s * 2^c`, each run halting at
+       `(clean, tau)` with output `M.answer tau`;
+    5. the explicit Euler-walk times `M.tEuler tau` are exact first-hitting times of a
+       halted configuration from the UP dart at `(clean0, tau)`, and
+       `∑_tau tEuler tau ≤ 2 * (2^s * 2^c)`. -/
+theorem concrete_det_cat_machine_kac_and_lmt_graph {s c : Nat} (M : ConcreteDetCatMachine s c) :
+    M.toLMTGraph.parent = M.next ∧
+    (∀ u v, M.toLMTGraph.parent u = some v → M.treeLabel u = M.treeLabel v) ∧
+    (∀ tau, M.treeLabel (M.clean0, tau) = some tau) ∧
+    (∀ tau1 tau2, M.rootOf (M.clean0, tau1) = M.rootOf (M.clean0, tau2) → tau1 = tau2) ∧
+    HTBijective (lmtPhi M.toLMTGraph) ∧
+    (∀ tau, M.runTime tau ≤ M.fuel ∧
+      M.next (htIter M.stepT (M.runTime tau) (M.clean0, tau)) = none ∧
+      htIter M.stepT (M.runTime tau) (M.clean0, tau) =
+        ((htIter M.stepT (M.runTime tau) (M.clean0, tau)).1, tau) ∧
+      M.ansAtRoot (htIter M.stepT (M.runTime tau) (M.clean0, tau)).1 = M.answer tau) ∧
+    htFinSumNat M.runTime ≤ 2 ^ s * 2 ^ c ∧
+    (∀ tau,
+      M.isRootDart (htIter (lmtPhi M.toLMTGraph) (M.tEuler tau) (M.startDart tau)) = true ∧
+      ∀ k, k < M.tEuler tau →
+        M.isRootDart (htIter (lmtPhi M.toLMTGraph) k (M.startDart tau)) = false) ∧
+    htFinSumNat M.tEuler ≤ 2 * (2 ^ s * 2 ^ c) := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, _⟩ := concrete_det_cat_machine_kac_and_lmt_graph_of_hits M
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, M.tEuler_spec, M.tEuler_sum_le⟩
+
+end ConcreteDetCatMachineCompiler
 
 end PvPCore

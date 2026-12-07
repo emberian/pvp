@@ -41,4 +41,6 @@ import PvPCore.ScrambledExtremalAndKloosterman
 import PvPCore.PrimeKloostermanScrambling
 import PvPCore.KasamiFrobeniusJets
 import PvPCore.CrossedROBPk4Cliff
+import PvPCore.SymmetricMassGeneration
+import PvPCore.GoldenVectorAssurance
 import PvPCore.AxiomAudit

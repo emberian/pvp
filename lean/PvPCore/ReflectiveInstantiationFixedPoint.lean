@@ -193,15 +193,15 @@ instance : Mul (wwr_ZSqrt2 R) :=
     (x * y).sq2 = x.re * y.sq2 + x.sq2 * y.re := rfl
 
 instance wwr_ZSqrt2_instCommRingOps : CommRingOps (wwr_ZSqrt2 R) where
-  add_comm _ _ := by ext <;> simp <;> poly_ring_r
-  add_assoc _ _ _ := by ext <;> simp <;> poly_ring_r
-  zero_add _ := by ext <;> simp <;> poly_ring_r
-  add_neg _ := by ext <;> simp <;> poly_ring_r
-  sub_eq_add_neg _ _ := by ext <;> simp <;> poly_ring_r
-  mul_comm _ _ := by ext <;> simp <;> poly_ring_r
-  mul_assoc _ _ _ := by ext <;> simp <;> poly_ring_r
-  one_mul _ := by ext <;> simp <;> poly_ring_r
-  left_distrib _ _ _ := by ext <;> simp <;> poly_ring_r
+  add_comm _ _ := by ext_ring
+  add_assoc _ _ _ := by ext_ring
+  zero_add _ := by ext_ring
+  add_neg _ := by ext_ring
+  sub_eq_add_neg _ _ := by ext_ring
+  mul_comm _ _ := by ext_ring
+  mul_assoc _ _ _ := by ext_ring
+  one_mul _ := by ext_ring
+  left_distrib _ _ _ := by ext_ring
 
 /-- Canonical `sqrt(2)` element inside `wwr_ZSqrt2 R`. -/
 def wwr_ZSqrt2_s2 : wwr_ZSqrt2 R := ⟨0, 1⟩

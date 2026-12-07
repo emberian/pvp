@@ -16,6 +16,7 @@ import PvPBridge.QuantumWilliamsBridge
 import PvPBridge.WhiteBoxForrelationBridge
 import PvPBridge.HeavyTailQCLBridge
 import PvPBridge.AdaptiveBQCLBridge
+import PvPBridge.FrontierAssuranceBridge
 
 -- Module 1: DyadicCrtBQL (ZSqrt2 / DyadicQ CommRing, regular rep, bi-diagonal Cramer minors, Primorial CRT)
 #print axioms PvPCore.ZSqrt2.instCommRing
@@ -109,6 +110,7 @@ import PvPBridge.AdaptiveBQCLBridge
 #print axioms PvPBridge.grover_real_chebyshev_and_quarter_exact
 #print axioms PvPBridge.grover_2qubit_mathlib_matrix_exact
 #print axioms PvPBridge.subquadratic_grover_sat_implies_hard_witness_expLazyDiagonal
+#print axioms PvPBridge.grover_sat_super_exhaustive_budget_inhabited
 #print axioms PvPBridge.williamsEasyWitnessLaw_cslib_nexp_winwin
 #print axioms PvPBridge.subquadratic_bqp_and_mcsp_npHard_implies_exp_not_subset_PPoly
 #print axioms PvPBridge.tseitinFloorSqrt_eq_natSqrt
@@ -211,3 +213,44 @@ import PvPBridge.AdaptiveBQCLBridge
 #print axioms PvPBridge.dqcHadamardAcceptProb_mem_Icc
 #print axioms PvPBridge.bqcl_epr_eps_in_dqc1_composed_bias_gap
 #print axioms PvPBridge.bqcl_epr_eps_in_dqc1_exists_block_encoding
+
+-- Module 11: FrontierAssuranceBridge (robpk_Rat ->+*o Q, DyadicQ/ComplexPair ->+* R/C unitary & Gram-PSD, GF(16)/GF(32) Field & CharP 2, matDet <-> Matrix.det)
+#print axioms PvPCore.instCommRingRobpkRat
+#print axioms PvPCore.instCommRingComplexPairDyadicQ
+#print axioms PvPBridge.robpkRatToRatRingHom
+#print axioms PvPBridge.robpkRatToRat_add
+#print axioms PvPBridge.robpkRatToRat_mul
+#print axioms PvPBridge.robpkRatToRat_neg
+#print axioms PvPBridge.robpkRatToRat_sub
+#print axioms PvPBridge.robpkRatToRat_inv
+#print axioms PvPBridge.robpkRatToRat_injective
+#print axioms PvPBridge.robpkRatToRat_surjective
+#print axioms PvPBridge.robpkRatToRat_lt_iff
+#print axioms PvPBridge.robpkRatToRat_le_iff
+#print axioms PvPBridge.robpk_sequential_sampler_chain_rule_rat
+#print axioms PvPBridge.crk4_three_perm_4forr_chebyshev_bound_rat
+#print axioms PvPBridge.dyadicQToReal
+#print axioms PvPBridge.dyadicQToReal_injective
+#print axioms PvPBridge.dyadicQToReal_lt_iff
+#print axioms PvPBridge.dyadicQToReal_le_iff
+#print axioms PvPBridge.complexPairDyadicToComplex
+#print axioms PvPBridge.complexPairDyadicToComplex_injective
+#print axioms PvPBridge.complexPairDyadicToComplex_conj
+#print axioms PvPBridge.complexPairDyadicToComplex_cNormSq
+#print axioms PvPBridge.isUnitaryMat_iff_complex_unitary
+#print axioms PvPBridge.tci_isGramPSD_implies_complex_posSemidef
+#print axioms PvPBridge.card_bridgeGF16
+#print axioms PvPBridge.instFieldBridgeGF16
+#print axioms PvPBridge.bridgeGF16_add_self_eq_zero
+#print axioms PvPBridge.instCharPBridgeGF16
+#print axioms PvPBridge.bridgeGF16_frobenius_eq_sq_and_kfj
+#print axioms PvPBridge.card_bridgeGF32
+#print axioms PvPBridge.instFieldBridgeGF32
+#print axioms PvPBridge.bridgeGF32_add_self_eq_zero
+#print axioms PvPBridge.instCharPBridgeGF32
+#print axioms PvPBridge.bridgeGF32_frobenius_eq_sq
+#print axioms PvPBridge.pvPCoreSkipIdx_eq_succAbove
+#print axioms PvPBridge.pvPCoreEraseRowCol_eq_submatrix
+#print axioms PvPBridge.pvPCoreAltSign_int_eq_neg_one_pow
+#print axioms PvPBridge.pvPCoreMatDet_eq_mathlibDet
+#print axioms PvPBridge.bql_circuit_cramer_minor_mathlibDet

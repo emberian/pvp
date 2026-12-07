@@ -10,7 +10,7 @@ fn test_four_pass_catalytic_ip2_10000_random_up_to_4096() {
     let lengths = [1usize, 7, 16, 63, 64, 65, 128, 257, 512, 1024, 2048, 4096];
 
     // 10,000 random (x, y, tau_0) triples distributed across lengths up to N = 4,096,
-    // with heavy coverage at N = 4,096!
+    // with heavy coverage at N = 4,096.
     let total_trials = 10_000usize;
     for trial in 0..total_trials {
         let n = if trial < 2_500 {
@@ -38,7 +38,7 @@ fn test_four_pass_catalytic_ip2_10000_random_up_to_4096() {
         assert_eq!(tau_final, tau0);
 
         // Cross-check bit-sliced word engine against single-bit gate-by-gate reversible CNOT/Toffoli
-        // on a representative subset (including N = 4,096)!
+        // on a representative subset (including N = 4,096).
         if trial < 200 || trial % 250 == 0 {
             let (gate_out, gate_tau) = run_four_pass_gate_level(&x, &y, &tau0);
             assert_eq!(gate_out, res.output_bit);
@@ -67,7 +67,7 @@ fn test_four_pass_reversibility_involution_check() {
         tau0.pass_toffoli_in_place(&y, &mut acc);
         assert!(acc);
 
-        // Applying the full 4-pass map twice restores both tau and acc identically!
+        // Applying the full 4-pass map twice restores both tau and acc identically.
         let (res1, tau1) = run_four_pass_catalytic_ip2(&x, &y, &tau0);
         assert_eq!(tau1, tau0);
         let mut tau2 = tau1.clone();
@@ -86,7 +86,7 @@ fn test_liouville_four_pass_cptp_rank_and_fidelity_wall_n2_to_n6() {
     let mut rng = SplitMix64::new(0x1010_C979_4444);
 
     // Exhaustively test N = 2..=6 across S_q in {0, 1} (L in {1, 4}, D_q^6 + 1 in {2, 65})
-    // under pure unitary, depolarizing, and amplitude-damping 4-pass CPTP channels!
+    // under pure unitary, depolarizing, and amplitude-damping 4-pass CPTP channels.
     let noise_profiles = [
         (0.0, 0.0),   // Pure reversible unitary CPTP
         (0.15, 0.0),  // Local depolarizing noise
@@ -145,12 +145,12 @@ fn test_liouville_four_pass_cptp_rank_and_fidelity_wall_n2_to_n6() {
 fn test_entangled_cvdnt98_phase_kickback_and_nayak_salzman_wall() {
     let mut rng = SplitMix64::new(0xE991_C7D9_1998);
 
-    // 1. Exact zero-error superdense-assisted 4-pass protocol at N = 2, S_q = 1 (D_q = 2, 1 EPR pair):
+    // 1. Zero-error superdense-assisted 4-pass protocol at N = 2, S_q = 1 (D_q = 2, 1 EPR pair):
     let exact_p = EntangledFourPassIp2::exact_superdense_n2_protocol();
     let exact_rep = exact_p.verify_cvdnt_kickback();
     assert!(
         exact_rep.worst_case_error < 1e-12,
-        "Superdense N=2 protocol must have exact zero error, got {}",
+        "Superdense N=2 protocol must have zero error, got {}",
         exact_rep.worst_case_error
     );
     assert!(
@@ -158,7 +158,7 @@ fn test_entangled_cvdnt98_phase_kickback_and_nayak_salzman_wall() {
         "CvDNT98 kickback identity residual too large: {}",
         exact_rep.max_kickback_identity_residual
     );
-    // Exact recovery of all 2^2 = 4 inputs: sum_x Pr[x | x] == 4.0 <= 2^6 = 64.0!
+    // Exact recovery of all 2^2 = 4 inputs: sum_x Pr[x | x] == 4.0 <= 2^6 = 64.0.
     assert!((exact_rep.sum_recovery_prob - 4.0).abs() < 1e-10);
     assert_eq!(exact_rep.nayak_salzman_ceiling, 64.0);
     assert!(exact_rep.cvdnt_lhs <= exact_rep.nayak_salzman_ceiling + 1e-9);
@@ -202,7 +202,7 @@ fn test_bqskincl_s3_c12_simultaneous_dominance() {
     assert_eq!(rep.total_bulk_states, 4096);
 
     // 1. Dephased bulk defeats exact QCL on OracleSlice(4088, 8):
-    //    exact answer + exact restoration across ALL 4,096 bulk states, with variable halting times!
+    //    exact answer + exact restoration across all 4,096 bulk states, with variable halting times.
     assert!(rep.all_bulk_answers_exact);
     assert!(rep.all_bulk_catalysts_restored);
     assert_eq!(rep.min_bulk_queries, 1);
@@ -214,7 +214,7 @@ fn test_bqskincl_s3_c12_simultaneous_dominance() {
     assert!((rep.coherent_superposition_coherence_loss - 0.5).abs() < 1e-12);
 
     // 2. Quantum 3-qubit skin defeats classical CL on 2-Forrelation:
-    //    exact |Phi|^2 = 0.5 for high-Forrelation vs 0.0 for low-Forrelation!
+    //    exact |Phi|^2 = 0.5 for high-Forrelation vs 0.0 for low-Forrelation.
     assert!(
         (rep.high_forr_prob - 0.5).abs() < 1e-12,
         "Expected exact 0.5 Forrelation acceptance prob, got {}",
@@ -231,7 +231,7 @@ fn test_bqskincl_s3_c12_simultaneous_dominance() {
         rep.classical_1q_skin_success_rate
     );
 
-    // Verify all 8 shifts of skin3_forrelation_pair!
+    // Verify all 8 shifts of skin3_forrelation_pair.
     for shift in 0..8usize {
         let (fh, gh) = skin3_forrelation_pair(true, shift);
         let (fl, gl) = skin3_forrelation_pair(false, shift);
@@ -245,6 +245,6 @@ fn test_bqskincl_s3_c12_simultaneous_dominance() {
         assert!(al.abs() < 1e-12);
     }
 
-    // 3. Joint BQSkinCL dominance verified across all 4,096 bulk states!
+    // 3. Joint BQSkinCL dominance verified across all 4,096 bulk states.
     assert!(rep.joint_xor_all_exact);
 }

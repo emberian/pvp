@@ -27,7 +27,8 @@
        any `ipr4Sum` / `deficitM4` threshold test with promise gap `> 8 D² ε` is automatically
        `trunc`-constructive and therefore trapped by `unitary_natural_proofs_barrier`.
 
-  3. Bruhat–Tits 2-Adic Fuel Gauge `sde` Evades Unitary Natural Proofs (`O(2)` vs. `O(3)`):
+  3. Bruhat–Tits 2-Adic Fuel Gauge `sde` vs. Archimedean Metric Density and Exact-NO Quantization
+     (`O(2)` vs. `O(3)`):
      - Quotient-lifted valuation `sdeQ : DyadicQ → Nat` and matrix gauge `maxEntrySde`.
      - `dyadic_O2_sde_bounded_by_one`: `O(2, DyadicQ)` has `maxEntrySde U ≤ 1` everywhere.
      - `rot3Dyadic` (`H_{01} · H_{12} ∈ SO(3, DyadicQ)`): Cayley–Hamilton law
@@ -35,9 +36,17 @@
        `rot3Pow_orthogonal`, `rot3Pow_sde_strict_growth` (`maxEntrySde (rot3Pow k) = 2 * k`),
        `rot3Pow_injective`, and `unbounded_sde_on_O3_dyadic` (plus 2-qubit `O(4, DyadicQ)` lift).
      - `dyadic_identity_perturbation_unbounded_sde`, computable `τ`-bit floor rounder `roundDyadic`,
-       `sde_not_tau_invariant_on_O3`, constructive Dirichlet pigeonhole `evasionWitnessO3`, and
-       `sde_evades_unitary_natural_proofs_on_O3`: `O(3, Z[1/sqrt(2)])` accumulates at `I_3` in `ℓ_∞`
-       with arbitrarily high `sde`, refuting `IsConstructiveOnTrunc` at every precision `2^{-τ}`.
+       `sde_not_tau_invariant_on_O3`, and constructive Dirichlet pigeonhole `evasionWitnessO3`:
+       `O(3, Z[1/sqrt(2)])` accumulates at `I_3` in `ℓ_∞` with arbitrarily high `sde`.
+     - Candid separation of neighborhood-robust vs. exact-NO truncated constructivity:
+       `sde_evades_unitary_natural_proofs_on_O3` refutes `IsConstructiveOnTrunc` (where
+       `rejects_close_no` imposes `ε`-ball rejection around `P_no`, making it a 2-adic vs.
+       Archimedean Diophantine metric-density theorem on `O(3, DyadicQ)` rather than a
+       complexity-bounded Razborov–Rudich natural-proofs barrier).
+       `sde_evades_exact_no_quantized_classifiers_on_O3` and its unconditional instantiation
+       `sde_evades_exact_no_on_quantizeO3AtPrecision` on the concrete `τ`-bit midpoint-rounded
+       fixed-point ADC `quantizeO3AtPrecision` drop `rejects_close_no` completely, refuting
+       `IsExactConstructiveOnTrunc` via bit-for-bit quantization collision `trunc U = trunc I_3`.
 
   All proofs in this module are 100% constructive (`Classical.choice`-free) with zero `sorryAx`.
 -/
@@ -137,6 +146,25 @@ structure IsConstructiveOnTrunc {X Desc R : Type}
     (P_yes P_no : X → Prop) (trunc : X → Desc) (D : Desc → Bool) : Prop where
   accepts_yes : ∀ U : X, P_yes U → D (trunc U) = true
   rejects_close_no : ∀ U V : X, Close ε U V → P_no V → D (trunc U) = false
+
+/-- **`IsExactConstructiveOnTrunc` (Standard Exact-NO Truncated Constructivity)**:
+    A decider `D : Desc → Bool` inspects only the finite-precision presentation `trunc U`,
+    accepts every `U` in `P_yes`, and rejects every exact NO-instance `V` in `P_no`, with zero
+    `Close ε` neighborhood-robustness requirement around `P_no`. -/
+structure IsExactConstructiveOnTrunc {X Desc : Type}
+    (P_yes P_no : X → Prop) (trunc : X → Desc) (D : Desc → Bool) : Prop where
+  accepts_yes : ∀ U : X, P_yes U → D (trunc U) = true
+  rejects_exact_no : ∀ V : X, P_no V → D (trunc V) = false
+
+/-- Forgetful projection from `ε`-neighborhood-robust constructivity to exact-NO constructivity
+    whenever `Close ε` is reflexive. -/
+theorem IsConstructiveOnTrunc.toExact {X Desc R : Type}
+    {Close : R → X → X → Prop} {ε : R}
+    {P_yes P_no : X → Prop} {trunc : X → Desc} {D : Desc → Bool}
+    (hrefl : ∀ x : X, Close ε x x)
+    (hc : IsConstructiveOnTrunc Close ε P_yes P_no trunc D) :
+    IsExactConstructiveOnTrunc P_yes P_no trunc D :=
+  ⟨hc.accepts_yes, fun V hV => hc.rejects_close_no V V (hrefl V) hV⟩
 
 /-- Margin-widening constructor: if `D ∘ trunc` accepts `P_yes` and rejects an outer NO-set
     `P_no_outer` that absorbs `ε`-perturbations of `P_no`, then `D` is `IsConstructiveOnTrunc`. -/
@@ -2158,13 +2186,15 @@ theorem evasionWitnessO3_spec (τ S : Nat) :
     simpa [Nat.one_mul] using Nat.mul_le_mul_right S hd_pos
   exact Nat.mul_le_mul_left 2 hS_le
 
-/-- **`sde_evades_unitary_natural_proofs_on_O3`**:
-    For every precision `τ : Nat` (`ε = 2^{-τ}`) and every `sde` lower-bound threshold `2 * S`,
-    consider the promise property on `O(3, DyadicQ)` separating high-`sde` unitaries
-    (`P_yes U := IsOrthogonalMat U ∧ 2 * S ≤ maxEntrySde U`) from integral signed-permutation
-    unitaries (`P_no V := IsOrthogonalMat V ∧ maxEntrySde V = 0`, which contains `I_3`).
-    NO description map `trunc : Mat 3 3 DyadicQ → Desc` and NO decider `D : Desc → Bool`
-    (regardless of circuit size or runtime) can satisfy `IsConstructiveOnTrunc`. -/
+/-- **`sde_evades_unitary_natural_proofs_on_O3`** (2-Adic vs. Archimedean Metric-Density Theorem):
+    Note on scope: `IsConstructiveOnTrunc.rejects_close_no` imposes `2^{-τ}`-neighborhood rejection
+    (`lInfClose (2^{-τ}) U V → P_no V → D (trunc U) = false`) around `P_no`, so this theorem is an
+    unconditional 2-adic vs. Archimedean Diophantine metric-density theorem on `O(3, DyadicQ)`
+    (high-`sde` orthogonal matrices accumulate arbitrarily close to `I_3` in `ℓ_∞`) rather than a
+    complexity-bounded Razborov–Rudich natural-proofs barrier. For exact-NO constructivity with
+    zero `Close ε` neighborhood assumption on `D`, see
+    `sde_evades_exact_no_quantized_classifiers_on_O3` and
+    `sde_evades_exact_no_on_quantizeO3AtPrecision` below. -/
 theorem sde_evades_unitary_natural_proofs_on_O3 {Desc : Type} (τ S : Nat)
     (trunc : Mat 3 3 DyadicQ → Desc) (D : Desc → Bool) :
     let P_yes : Mat 3 3 DyadicQ → Prop :=
@@ -2182,6 +2212,158 @@ theorem sde_evades_unitary_natural_proofs_on_O3 {Desc : Type} (τ S : Nat)
   have hno : D (trunc U) = false := hc.rejects_close_no U (matId 3) hU_cl hId_no
   rw [hyes] at hno
   cases hno
+
+/-! #### Exact-NO Quantized Classifier Evasion and Concrete `τ`-Bit Fixed-Point ADC on `O(3)` -/
+
+/-- **`sde_evades_exact_no_quantized_classifiers_on_O3`**:
+    Without any `rejects_close_no` neighborhood assumption on `D`, let `trunc : Mat 3 3 DyadicQ → Desc`
+    be any finite-precision presentation whose quantization cell around `I_3` contains the
+    `2^{-τ}`-ball (`hQuant : ∀ U, lInfClose (2^{-τ}) U (matId 3) → trunc U = trunc (matId 3)`).
+    Then no classifier `D : Desc → Bool` satisfies `IsExactConstructiveOnTrunc P_yes P_no trunc D`:
+    the explicit orthogonal matrix `U = evasionWitnessO3 τ S` satisfies `P_yes U`
+    (`maxEntrySde U ≥ 2 * S`) while colliding bit-for-bit (`trunc U = trunc (matId 3)`) with the
+    exact NO-instance `I_3` (`maxEntrySde (matId 3) = 0`). -/
+theorem sde_evades_exact_no_quantized_classifiers_on_O3 {Desc : Type} (τ S : Nat)
+    (trunc : Mat 3 3 DyadicQ → Desc)
+    (hQuant : ∀ U : Mat 3 3 DyadicQ,
+      lInfClose (DyadicQ.mk ⟨1, 0, τ⟩) U (matId 3) → trunc U = trunc (matId 3))
+    (D : Desc → Bool) :
+    let P_yes : Mat 3 3 DyadicQ → Prop :=
+      fun U => IsOrthogonalMat U ∧ 2 * S ≤ maxEntrySde U
+    let P_no : Mat 3 3 DyadicQ → Prop :=
+      fun V => IsOrthogonalMat V ∧ maxEntrySde V = 0
+    ¬ IsExactConstructiveOnTrunc P_yes P_no trunc D := by
+  intro P_yes P_no hc
+  let U := evasionWitnessO3 τ S
+  obtain ⟨hU_orth, hU_cl, hU_sde⟩ := evasionWitnessO3_spec τ S
+  have hyes : D (trunc U) = true := hc.accepts_yes U ⟨hU_orth, hU_sde⟩
+  have hId_no : P_no (matId 3) :=
+    ⟨⟨by rw [transpose_matId, matMul_id_left], by rw [transpose_matId, matMul_id_left]⟩,
+     maxEntrySde_matId 3⟩
+  have hno : D (trunc (matId 3)) = false := hc.rejects_exact_no (matId 3) hId_no
+  rw [hQuant U hU_cl] at hyes
+  rw [hyes] at hno
+  cases hno
+
+/-- Midpoint-rounded `τ`-bit fixed-point integer numerator `⌊2^τ · q + 1/2⌋` on `DyadicQ`, mapping
+    each dyadic grid point `k / 2^τ` to `k` (`-1 ↦ -2^τ`, `0 ↦ 0`, `1 ↦ 2^τ`). -/
+def quantizeEntryNearestInt (τ : Nat) (q : DyadicQ) : Int :=
+  roundDyadicInt τ (q + DyadicQ.mk ⟨1, 0, τ + 1⟩)
+
+/-- Concrete entrywise `τ`-bit midpoint-rounded fixed-point matrix quantizer
+    `Mat 3 3 DyadicQ → Mat 3 3 Int`. -/
+def quantizeO3AtPrecision (τ : Nat) (U : Mat 3 3 DyadicQ) : Mat 3 3 Int :=
+  fun i j => quantizeEntryNearestInt τ (U i j)
+
+private theorem nonneg_num_of_dyadic_nonneg (a : Int) (k : Nat)
+    (ha : le 0 (DyadicQ.mk ⟨a, 0, k⟩)) : 0 ≤ a := by
+  rcases ha with hpos | heq
+  · have hsub : DyadicQ.mk ⟨a, 0, k⟩ - 0 = DyadicQ.mk ⟨a, 0, k⟩ := sub_zero _
+    change DyadicQ.isPos (DyadicQ.mk ⟨a, 0, k⟩ - 0) at hpos
+    rw [hsub] at hpos
+    change 0 < Dyadic.sgnSq a + 2 * Dyadic.sgnSq 0 at hpos
+    unfold Dyadic.sgnSq at hpos
+    by_cases ha0 : 0 ≤ a
+    · exact ha0
+    · simp only [ha0, Int.le_refl, ↓reduceIte] at hpos
+      have ha2 : 0 < a * a := Int.mul_pos_of_neg_of_neg (by omega) (by omega)
+      omega
+  · have eq0 : (⟨0, 0, 0⟩ : Dyadic) ≈ ⟨a, 0, k⟩ := (DyadicQ.mk_eq_mk_iff _ _).mp heq
+    have h1 := eq0.1
+    dsimp [Dyadic.pow2Int_zero] at h1
+    omega
+
+/-- Any `q : DyadicQ` within `2^{-(τ + 2)}` (`1/4` of an LSB `2^{-τ}`) of a `τ`-bit grid point
+    `k / 2^τ` quantizes to the exact grid numerator `k`. -/
+theorem quantizeEntryNearestInt_grid_cell (τ : Nat) (k : Int) (q : DyadicQ)
+    (hcl : absLe (q - DyadicQ.mk ⟨k, 0, τ⟩) (DyadicQ.mk ⟨1, 0, τ + 2⟩)) :
+    quantizeEntryNearestInt τ q = k := by
+  let x := q + DyadicQ.mk ⟨1, 0, τ + 1⟩
+  let m := roundDyadicInt τ x
+  change m = k
+  obtain ⟨hlo, hhi, _⟩ := roundDyadic_floor_bracket τ x
+  have hrnd : roundDyadic τ x = DyadicQ.mk ⟨m, 0, τ⟩ := rfl
+  rw [hrnd] at hlo hhi
+  have hsh_m : DyadicQ.mk ⟨m, 0, τ⟩ = DyadicQ.mk ⟨m * 4, 0, τ + 2⟩ := mk_rat_shift m τ 2
+  have hsh_k : DyadicQ.mk ⟨k, 0, τ⟩ = DyadicQ.mk ⟨k * 4, 0, τ + 2⟩ := mk_rat_shift k τ 2
+  have hsh_1 : DyadicQ.mk ⟨1, 0, τ⟩ = DyadicQ.mk ⟨4, 0, τ + 2⟩ := mk_rat_shift 1 τ 2
+  have hsh_h : DyadicQ.mk ⟨1, 0, τ + 1⟩ = DyadicQ.mk ⟨2, 0, τ + 1 + 1⟩ := mk_rat_shift 1 (τ + 1) 1
+  have hcl_lo : le 0 ((q - DyadicQ.mk ⟨k, 0, τ⟩) + DyadicQ.mk ⟨1, 0, τ + 2⟩) := by
+    have h := (le_iff_sub_nonneg _ _).mp hcl.1
+    rwa [show (q - DyadicQ.mk ⟨k, 0, τ⟩) - -DyadicQ.mk ⟨1, 0, τ + 2⟩ =
+          (q - DyadicQ.mk ⟨k, 0, τ⟩) + DyadicQ.mk ⟨1, 0, τ + 2⟩ by poly_ring_r] at h
+  have hcl_hi : le 0 (DyadicQ.mk ⟨1, 0, τ + 2⟩ - (q - DyadicQ.mk ⟨k, 0, τ⟩)) :=
+    (le_iff_sub_nonneg _ _).mp hcl.2
+  have hhi' : le 0 (DyadicQ.mk ⟨1, 0, τ⟩ - ((q + DyadicQ.mk ⟨1, 0, τ + 1⟩) - DyadicQ.mk ⟨m, 0, τ⟩)) :=
+    (le_iff_sub_nonneg _ _).mp hhi
+  have hlo' : le 0 ((q + DyadicQ.mk ⟨1, 0, τ + 1⟩) - DyadicQ.mk ⟨m, 0, τ⟩) := hlo
+  have hsum1 := add_nonneg hcl_lo hhi'
+  rw [show ((q - DyadicQ.mk ⟨k, 0, τ⟩) + DyadicQ.mk ⟨1, 0, τ + 2⟩) +
+        (DyadicQ.mk ⟨1, 0, τ⟩ - ((q + DyadicQ.mk ⟨1, 0, τ + 1⟩) - DyadicQ.mk ⟨m, 0, τ⟩)) =
+      ((DyadicQ.mk ⟨m, 0, τ⟩ - DyadicQ.mk ⟨k, 0, τ⟩) + DyadicQ.mk ⟨1, 0, τ⟩ +
+        DyadicQ.mk ⟨1, 0, τ + 2⟩) - DyadicQ.mk ⟨1, 0, τ + 1⟩ by poly_ring_r] at hsum1
+  rw [hsh_m, hsh_k, hsh_1, hsh_h, mk_rat_sub, mk_rat_add, mk_rat_add, mk_rat_sub] at hsum1
+  have hge1 : 0 ≤ (m * 4 - k * 4 + 4 + 1) - 2 := nonneg_num_of_dyadic_nonneg _ (τ + 2) hsum1
+  have hsum2 := add_nonneg hcl_hi hlo'
+  rw [show (DyadicQ.mk ⟨1, 0, τ + 2⟩ - (q - DyadicQ.mk ⟨k, 0, τ⟩)) +
+        ((q + DyadicQ.mk ⟨1, 0, τ + 1⟩) - DyadicQ.mk ⟨m, 0, τ⟩) =
+      (DyadicQ.mk ⟨k, 0, τ⟩ - DyadicQ.mk ⟨m, 0, τ⟩) + DyadicQ.mk ⟨1, 0, τ + 2⟩ +
+        DyadicQ.mk ⟨1, 0, τ + 1⟩ by poly_ring_r] at hsum2
+  rw [hsh_m, hsh_k, hsh_h, mk_rat_sub, mk_rat_add, mk_rat_add] at hsum2
+  have hge2 : 0 ≤ (k * 4 - m * 4) + 1 + 2 := nonneg_num_of_dyadic_nonneg _ (τ + 2) hsum2
+  omega
+
+/-- Exact `τ`-bit grid fidelity: `quantizeEntryNearestInt τ` recovers every `τ`-bit fixed-point
+    numerator `k : Int` without loss (`k / 2^τ ↦ k`). -/
+theorem quantizeEntryNearestInt_on_grid (τ : Nat) (k : Int) :
+    quantizeEntryNearestInt τ (DyadicQ.mk ⟨k, 0, τ⟩) = k := by
+  apply quantizeEntryNearestInt_grid_cell τ k
+  rw [sub_self]
+  exact absLe_mono absLe_refl_zero (dyadic_nonneg_of_nonneg_ab (by decide) (by decide) (τ + 2))
+
+/-- Constructive cell-collision theorem for `quantizeO3AtPrecision τ` around `I_3`:
+    every `U` within `2^{-(τ + 2)}` of `matId 3` in `ℓ_∞` has the exact same `τ`-bit fixed-point
+    quantized matrix as `matId 3`. -/
+theorem quantizeO3AtPrecision_id_cell (τ : Nat) (U : Mat 3 3 DyadicQ)
+    (hcl : lInfClose (DyadicQ.mk ⟨1, 0, τ + 2⟩) U (matId 3)) :
+    quantizeO3AtPrecision τ U = quantizeO3AtPrecision τ (matId 3) := by
+  funext i j
+  unfold quantizeO3AtPrecision
+  have hij_cl := hcl i j
+  dsimp only [matId] at hij_cl ⊢
+  by_cases hij : i = j
+  · subst hij
+    simp only [↓reduceIte] at hij_cl ⊢
+    have h1 : (1 : DyadicQ) = DyadicQ.mk ⟨Dyadic.pow2Int τ, 0, τ⟩ := by
+      change DyadicQ.mk ⟨1, 0, 0⟩ = _
+      simpa [Nat.zero_add, Int.one_mul] using mk_rat_shift 1 0 τ
+    rw [h1] at hij_cl ⊢
+    rw [quantizeEntryNearestInt_grid_cell τ (Dyadic.pow2Int τ) (U i i) hij_cl,
+        quantizeEntryNearestInt_on_grid]
+  · simp only [hij, ↓reduceIte] at hij_cl ⊢
+    have h0 : (0 : DyadicQ) = DyadicQ.mk ⟨0, 0, τ⟩ := by
+      change DyadicQ.mk ⟨0, 0, 0⟩ = _
+      simpa [Nat.zero_add, Int.zero_mul] using mk_rat_shift 0 0 τ
+    rw [h0] at hij_cl ⊢
+    rw [quantizeEntryNearestInt_grid_cell τ 0 (U i j) hij_cl,
+        quantizeEntryNearestInt_on_grid]
+
+/-- **`sde_evades_exact_no_on_quantizeO3AtPrecision`**:
+    Unconditional instantiation of `sde_evades_exact_no_quantized_classifiers_on_O3` on the
+    concrete `τ`-bit midpoint-rounded fixed-point matrix reader `quantizeO3AtPrecision τ`:
+    for every precision `τ : Nat`, every `sde` threshold `2 * S`, and every Boolean classifier
+    `D : Mat 3 3 Int → Bool`, `D ∘ quantizeO3AtPrecision τ` cannot separate high-`sde` orthogonal
+    matrices (`P_yes`) from exact signed-permutation NO-instances (`P_no`), with zero `Close ε`
+    neighborhood assumption on `D`. -/
+theorem sde_evades_exact_no_on_quantizeO3AtPrecision (τ S : Nat)
+    (D : Mat 3 3 Int → Bool) :
+    let P_yes : Mat 3 3 DyadicQ → Prop :=
+      fun U => IsOrthogonalMat U ∧ 2 * S ≤ maxEntrySde U
+    let P_no : Mat 3 3 DyadicQ → Prop :=
+      fun V => IsOrthogonalMat V ∧ maxEntrySde V = 0
+    ¬ IsExactConstructiveOnTrunc P_yes P_no (quantizeO3AtPrecision τ) D :=
+  sde_evades_exact_no_quantized_classifiers_on_O3 (τ + 2) S
+    (quantizeO3AtPrecision τ) (quantizeO3AtPrecision_id_cell τ) D
 
 end BruhatTits2AdicEvasion
 

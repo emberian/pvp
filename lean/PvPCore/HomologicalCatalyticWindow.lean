@@ -4378,6 +4378,36 @@ theorem hpw_bdl26_round_area_exceeds_baryons :
     exact Nat.mul_lt_mul_of_pos_right h54_4 (Nat.pow_pos (by decide))
   exact ⟨h80_98, h98_area⟩
 
+/-- **Theorem 4.3a — Parameterized Rescaling vs. de Sitter Horizon Refutation
+    (`hpw_parameterized_rescaling_desitter_refutation`)**:
+    Over any `LinearOrderedCommRing R`, for arbitrary linear rescaling factor `lam_step`, spatial
+    dimension `d`, rescaling step count `r_steps`, and cosmological qubit ceiling `S_cap : Nat`,
+    whenever `S_cap < (lam_step ^ d) ^ r_steps`, the cosmological de Sitter horizon cap
+    `c^2 R_dS ≤ 2 G m_B · S_cap` refutes every non-black-hole baryonic realization inside `R_dS`
+    achieving volume or qubit count `n ≥ (lam_step ^ d) ^ r_steps`. -/
+theorem hpw_parameterized_rescaling_desitter_refutation {R : Type} [LinearOrderedCommRing R]
+    {lam_step d r_steps S_cap : Nat}
+    {n R_ball R_dS c G m_B M : R}
+    (hc : (0 : R) < c) (hG : (0 : R) < G) (hmB : (0 : R) < m_B)
+    (hMass : LinearOrderedCommRing.le (m_B * n) M)
+    (hNoBH : CommRingOps.natCast 2 * G * M < ringPow c 2 * R_ball)
+    (hHorizon : LinearOrderedCommRing.le R_ball R_dS)
+    (hExceedNat : S_cap < (lam_step ^ d) ^ r_steps)
+    (hCosmoCap : LinearOrderedCommRing.le (ringPow c 2 * R_dS)
+      (CommRingOps.natCast 2 * G * m_B * CommRingOps.natCast S_cap))
+    (hRescale : LinearOrderedCommRing.le (CommRingOps.natCast ((lam_step ^ d) ^ r_steps)) n) :
+    False := by
+  have hR_lt : (CommRingOps.natCast S_cap : R) < n :=
+    LinearOrderedCommRing.lt_of_lt_of_le (natCast_lt_natCast_bp hExceedNat) hRescale
+  have hcoeff_pos : (0 : R) < CommRingOps.natCast 2 * G * m_B :=
+    LinearOrderedCommRing.mul_pos (LinearOrderedCommRing.mul_pos zero_lt_two_bp hG) hmB
+  have hmul_lt : CommRingOps.natCast 2 * G * m_B * CommRingOps.natCast S_cap <
+      CommRingOps.natCast 2 * G * m_B * n :=
+    mul_lt_mul_of_pos_left_bp hcoeff_pos hR_lt
+  have hExceed : LinearOrderedCommRing.le (ringPow c 2 * R_dS) (CommRingOps.natCast 2 * G * m_B * n) :=
+    Or.inl (LinearOrderedCommRing.lt_of_le_of_lt hCosmoCap hmul_lt)
+  exact no_unbounded_baryonic_qubits_in_desitter hc hG hMass hNoBH hHorizon hExceed
+
 /-- **Theorem 4.3 — Composition with `BaryonicPhysicsBounds.no_unbounded_baryonic_qubits_in_desitter`
     (`hpw_bdl26_desitter_baryonic_refutation`)**:
     Over any `LinearOrderedCommRing R`, whenever the cosmological de Sitter horizon caps baryonic
@@ -4393,45 +4423,13 @@ theorem hpw_bdl26_desitter_baryonic_refutation {R : Type} [LinearOrderedCommRing
     (hCosmoCap : LinearOrderedCommRing.le (ringPow c 2 * R_dS)
       (CommRingOps.natCast 2 * G * m_B * CommRingOps.natCast hpw_deSitterEntropyBound))
     (hBDL : LinearOrderedCommRing.le (CommRingOps.natCast hpw_bdl26RoundVolumeFactor) n) :
-    False := by
-  have hNatLt : hpw_deSitterEntropyBound < hpw_bdl26RoundVolumeFactor :=
-    Nat.lt_trans hpw_bdl26_first_doubling_exceeds_desitter.1
-      hpw_bdl26_first_doubling_exceeds_desitter.2
-  -- Monotonicity of `natCast : Nat → R` on any `LinearOrderedCommRing R`
-  have hNatCastLt : ∀ {a b : Nat}, a < b →
-      (CommRingOps.natCast a : R) < (CommRingOps.natCast b : R) := by
-    intro a b hab
-    obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le (Nat.succ_le_of_lt hab)
-    induction k with
-    | zero =>
-        rw [Nat.add_zero, CommRingOps.natCast_succ]
-        have h := LinearOrderedCommRing.add_lt_add_left
-          (LinearOrderedCommRing.zero_lt_one (R := R)) (CommRingOps.natCast a : R)
-        rwa [CommRingOps.add_zero] at h
-    | succ k ih =>
-        have hstep : (CommRingOps.natCast (a + 1 + k) : R) <
-            (CommRingOps.natCast (a + 1 + k + 1) : R) := by
-          rw [CommRingOps.natCast_succ]
-          have h := LinearOrderedCommRing.add_lt_add_left
-            (LinearOrderedCommRing.zero_lt_one (R := R)) (CommRingOps.natCast (a + 1 + k) : R)
-          rwa [CommRingOps.add_zero] at h
-        exact LinearOrderedCommRing.lt_trans (ih (by omega)) hstep
-  have hR_lt : (CommRingOps.natCast hpw_deSitterEntropyBound : R) < n :=
-    LinearOrderedCommRing.lt_of_lt_of_le (hNatCastLt hNatLt) hBDL
-  have h2_pos : (0 : R) < CommRingOps.natCast 2 := by
-    have h02 : (0 : Nat) < 2 := by omega
-    simpa [CommRingOps.natCast_zero] using hNatCastLt h02
-  have hcoeff_pos : (0 : R) < CommRingOps.natCast 2 * G * m_B :=
-    LinearOrderedCommRing.mul_pos (LinearOrderedCommRing.mul_pos h2_pos hG) hmB
-  have hmul_lt : CommRingOps.natCast 2 * G * m_B * CommRingOps.natCast hpw_deSitterEntropyBound <
-      CommRingOps.natCast 2 * G * m_B * n := by
-    have hdiff := (LinearOrderedCommRing.sub_pos_iff n (CommRingOps.natCast hpw_deSitterEntropyBound)).mpr hR_lt
-    have hprod := LinearOrderedCommRing.mul_pos hcoeff_pos hdiff
-    rw [CommRingOps.mul_sub] at hprod
-    exact (LinearOrderedCommRing.sub_pos_iff _ _).mp hprod
-  have hExceed : LinearOrderedCommRing.le (ringPow c 2 * R_dS) (CommRingOps.natCast 2 * G * m_B * n) :=
-    Or.inl (LinearOrderedCommRing.lt_of_le_of_lt hCosmoCap hmul_lt)
-  exact no_unbounded_baryonic_qubits_in_desitter hc hG hMass hNoBH hHorizon hExceed
+    False :=
+  hpw_parameterized_rescaling_desitter_refutation
+    (lam_step := hpw_bdl26Lambda) (d := 3) (r_steps := 2) (S_cap := hpw_deSitterEntropyBound)
+    hc hG hmB hMass hNoBH hHorizon
+    (Nat.lt_trans hpw_bdl26_first_doubling_exceeds_desitter.1
+      hpw_bdl26_first_doubling_exceeds_desitter.2)
+    hCosmoCap hBDL
 
 /-- **Theorem 4.4 — Contrast with Compact Homogeneous 3D Ising (`hpw_ising_3d_compact_barrier_600_in_1000_spins`)**:
     In stark contrast to `BDL26`'s `> 10^{148}` single-doubling volume threshold, the homogeneous
