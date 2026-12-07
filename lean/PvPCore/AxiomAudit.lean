@@ -25,6 +25,7 @@ import PvPCore.Syntax
 import PvPCore.MetaCAPP
 import PvPCore.WAYCatalytic
 import PvPCore.KoszulGoI
+import PvPCore.QuantumKolmogorovEFI
 import PvPCore.TensorIdempotence
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
@@ -557,3 +558,43 @@ import PvPCore.TensorIdempotence
 #print axioms PvPCore.idempVanishPoly_zero_on_cube_and_multilinearize
 #print axioms PvPCore.idempVanishPoly_support_card_int
 #print axioms PvPCore.idempVanishPoly_nonzero_formal_yet_zero_on_cube
+
+-- Pillar 19: Quantum state Kolmogorov GapH, EFI/1-PRS equivalence core, Kretschmer CAPP schism, & Aaronson-Kuperberg oracle synthesis
+#print axioms PvPCore.cFrobNormSq_projKet_sub
+#print axioms PvPCore.cFrobNormSq_projKet_sub_unit
+#print axioms PvPCore.cInner_normSq_le_mul_cNormSq
+#print axioms PvPCore.fidelity_loss_triangle_bound
+#print axioms PvPCore.HasFidelityAtLeast_symm
+#print axioms PvPCore.HasFidelityAtLeast_refl_unit
+#print axioms PvPCore.HasFidelityAtLeast_unitary_iff
+#print axioms PvPCore.no_fidelity_gt_one_unit
+#print axioms PvPCore.HasStateKtLe.toSmooth
+#print axioms PvPCore.HasSmoothStateKtLe_stability
+#print axioms PvPCore.stateGapH_yes_no_disjoint
+#print axioms PvPCore.purification_local_measurement_eq_marginal
+#print axioms PvPCore.efi_requires_restricted_observables
+#print axioms PvPCore.maximally_mixed_pure_state_fidelity
+#print axioms PvPCore.dyadic_efi_marginals_and_purity
+#print axioms PvPCore.rhoProd0_rank1_stateKt_zero
+#print axioms PvPCore.bell_marginal_not_high_fidelity_any_pure_state
+#print axioms PvPCore.dyadic_plus_vs_bell_efiPair
+#print axioms PvPCore.gapH_decider_breaks_1prs
+#print axioms PvPCore.secure_1prs_implies_gapH_hardness
+#print axioms PvPCore.one_design_c1_overlap_norm_sum
+#print axioms PvPCore.prsMembershipScore_exact_mean_on_1design
+#print axioms PvPCore.prsMembershipScore_exact_mean_on_2design
+#print axioms PvPCore.classical_oracle_query_state_blind
+#print axioms PvPCore.prsMembershipScore_ge_one_on_family
+#print axioms PvPCore.swapTest_uniform_key_in_offPromiseZone
+#print axioms PvPCore.capp_prs_continuous_scaled_gap
+#print axioms PvPCore.capp_breaks_bounded_key_prs
+#print axioms PvPCore.dyadic_capp_breaks_prs_witness
+#print axioms PvPCore.fin_card_le_of_inj
+#print axioms PvPCore.bool_table_card_le_two_pow
+#print axioms PvPCore.prefixFree_short_code_card_le
+#print axioms PvPCore.plain_short_code_card_le
+#print axioms PvPCore.separated_states_require_distinct_oracles
+#print axioms PvPCore.StateCloseL1_triangle_two
+#print axioms PvPCore.separated_states_require_distinct_oracles_fidelity
+#print axioms PvPCore.aaronson_kuperberg_prefixFree_incompressibility
+#print axioms PvPCore.aaronson_kuperberg_plain_incompressibility

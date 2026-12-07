@@ -9,6 +9,7 @@
 import PvPBridge.DyadicCrtBQL
 import PvPBridge.CatalyticQuantumBridge
 import PvPBridge.BentDesignBridge
+import PvPBridge.KolmogorovEFIBridge
 
 -- Module 1: DyadicCrtBQL (ZSqrt2 / DyadicQ CommRing, regular rep, bi-diagonal Cramer minors, Primorial CRT)
 #print axioms PvPCore.ZSqrt2.instCommRing
@@ -51,3 +52,17 @@ import PvPBridge.BentDesignBridge
 #print axioms PvPBridge.zphiToReal_injective
 #print axioms PvPBridge.twoI_real_catalan_moments_and_design_bridge
 #print axioms PvPBridge.twoI_ensemble_is_5design_not_6design
+
+-- Module 4: KolmogorovEFIBridge (Levin Kt conservation, GapMKtP oracle pullback, Aaronson-Kuperberg state synthesis, & DyadicQ EFI Matrix bridge)
+#print axioms PvPBridge.exists_levinKtNat_le_length_add_clog_of_computableInPolyTime
+#print axioms PvPBridge.exists_levinKtNat_comp_le_of_computableInPolyTime
+#print axioms PvPBridge.gapMKtP_noSet_oracle_lower_bounds
+#print axioms PvPBridge.gapMKtP_noSet_pullback
+#print axioms PvPBridge.oracleTableBits_injective
+#print axioms PvPBridge.card_gapMKtP_noSet_of_injective_oracles
+#print axioms PvPBridge.aaronson_kuperberg_states_force_gapMKtP_hard_oracles
+#print axioms PvPBridge.aaronson_kuperberg_fidelity_states_force_gapMKtP_hard_oracles
+#print axioms PvPBridge.aaronson_kuperberg_polytime_seed_gapMKtP_hard
+#print axioms PvPBridge.pvp_matTrace_eq_matrix_trace
+#print axioms PvPBridge.pvp_matMul_eq_matrix_mul
+#print axioms PvPBridge.dyadic_efi_marginals_matrix_bridge

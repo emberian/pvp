@@ -7,4 +7,5 @@
 import PvPBridge.DyadicCrtBQL
 import PvPBridge.CatalyticQuantumBridge
 import PvPBridge.BentDesignBridge
+import PvPBridge.KolmogorovEFIBridge
 import PvPBridge.BridgeAudit
