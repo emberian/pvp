@@ -1,6 +1,6 @@
 /-
   PvPCore/BaryogenesisTsirelsonFirewall.lean
-  Exact constructive mechanization (100% Classical.choice-free, zero `sorryAx`, zero `Lean.ofReduceBool`) of:
+  Exact constructive mechanization (Classical.choice-free, zero `sorryAx`, zero `Lean.ofReduceBool`) of:
 
   1. Baryogenesis vs. Rung-3 Local Gauss Lock, Sakharov Unitarity/CPT Cancellation,
      & Nanopoulos–Weinberg Two-Path Quantum Interference:
@@ -44,9 +44,12 @@
        `DyadicQ = Z[1/sqrt(2)]` achieving `⟨Φ^+, C Φ^+⟩ = 2 * sqrt(2)` (`2 < 2 * sqrt(2) < 4`).
      - Popescu–Rohrlich (`PR-box`) exact marginal no-signaling (single-box and `N`-box product)
        and `CHSH = 4`, van Dam's (2005) 1-bit exact `IP_2` and universal Boolean-function collapse,
-       contrasted constructively with both the classical 1-way `N`-bit lower bound and an exact
-       algebraic quantum entanglement-assisted superdense-coding channel capacity bound (`K ≤ d_M^2`,
-       hence `N ≤ 2 q` qubits for `N`-bit `IP_2` via Walsh–Hadamard kickback).
+       contrasted with the classical 1-way `N`-bit lower bound and with the quantum one: for any
+       1-way entanglement-assisted quantum protocol (`BtfOneWayQuantumIP2Protocol`) with `q`
+       transmitted qubits, no-signaling is derived from Alice's orthogonal operation, Bob's
+       acceptance observable is turned into phase-kickback operators, Walsh orthogonality makes
+       their signed sums a scaled POVM, and the entanglement-assisted capacity bound (`K ≤ d_M^2`)
+       gives `(1 - 2 ε)^2 2^N ≤ 2^(2 q)` with error `ε`, hence `N ≤ 2 q` for exact protocols.
 -/
 
 import PvPCore.BaryonicPhysicsBounds
@@ -361,15 +364,15 @@ open CommRingOps
 /-- **Local `U(1)` Gauss Exclusion (`btf_local_gauss_forbids_net_charge_and_moment_generation`)**:
     Synthesizing `u1_closed_graph_total_charge_zero` and
     `rung3_local_gauss_marginal_catalysis_locks_all_moments`:
-    1. On ANY finite closed spatial lattice `G : LatticeGraph V E`, any integer charge profile `q`
+    1. On any finite closed spatial lattice `G : LatticeGraph V E`, any integer charge profile `q`
        satisfying local `U(1)` Gauss's law at every vertex has total charge `∑_v q_v = 0` and
        exact region-complement cancellation `Q_R = -Q_{R̄}`.
-    2. Contrapositively, ANY nonzero net cosmic baryon number (`∑_v q_v ≠ 0`, in particular
+    2. Contrapositively, any nonzero net cosmic baryon number (`∑_v q_v ≠ 0`, in particular
        `0 < ∑_v q_v` as required for a massive 3D bulk matter sector) algebraically forbids `q`
        from obeying an unbroken local `U(1)` Gauss law on `G`.
-    3. On ANY physical local-Gauss subspace `S : U1GaugeSubspace V E dInt dExt`, ANY gauge-invariant
+    3. On any physical local-Gauss subspace `S : U1GaugeSubspace V E dInt dExt`, any gauge-invariant
        unitary `W` (including arbitrary Wilson lines crossing `∂R`) restoring exterior/boundary
-       marginal diagonals locks EVERY observable `⟨f(Q_R)⟩`, EVERY moment `⟨Q_R^k⟩`, and EVERY
+       marginal diagonals locks every observable `⟨f(Q_R)⟩`, every moment `⟨Q_R^k⟩`, and every
        charge-eigenvalue probability `p(Q_R = q_0)` identically. -/
 theorem btf_local_gauss_forbids_net_charge_and_moment_generation
     {R : Type} [CommRingOps R]
@@ -465,7 +468,7 @@ theorem btf_unitary_transProb_row_sum {n : Nat} (S : Mat n n (ComplexPair R))
           finSum_congr (fun i => (mul_conj (S f i)).symm)
     _ = 1 := hdiag
 
-/-- **Doubly-Stochastic Unitarity Theorem**: for ANY unitary matrix `S`, `P_{i → f} = |S_{f,i}|^2`
+/-- **Doubly-Stochastic Unitarity Theorem**: for any unitary matrix `S`, `P_{i → f} = |S_{f,i}|^2`
     is doubly stochastic (`∑_f P_{i → f} = 1` and `∑_i P_{i → f} = 1`). -/
 theorem btf_unitary_transProb_doubly_stochastic {n : Nat} (S : Mat n n (ComplexPair R))
     (hU : IsUnitaryMat S) :
@@ -474,7 +477,7 @@ theorem btf_unitary_transProb_doubly_stochastic {n : Nat} (S : Mat n n (ComplexP
   ⟨btf_unitary_transProb_col_sum S hU.1, btf_unitary_transProb_row_sum S hU.2⟩
 
 /-- **CPT-Odd Charge Total Sum Vanishes (`btf_cpt_odd_total_charge_zero`)**:
-    For ANY involution `conjState` (`conjState (conjState i) = i`) and ANY `CPT`-odd charge
+    For any involution `conjState` (`conjState (conjState i) = i`) and any `CPT`-odd charge
     `B (conjState i) = -B i`, we have `2 * ∑_i B_i = 0` over any `CommRingOps R`. -/
 theorem btf_cpt_odd_total_charge_zero {n : Nat}
     (conjState : Fin n → Fin n) (hInv : ∀ i : Fin n, conjState (conjState i) = i)
@@ -497,7 +500,7 @@ theorem btf_cpt_odd_weighted_charge_zero {n : Nat}
 
 /-- **Sakharov Condition 1 (`btf_sakharov1_b_conservation_kills_baryogenesis`)**:
     If every active transition conserves `B` (`∀ i f, P i f * (B f - B i) = 0`), then net baryon
-    change vanishes for ANY initial ensemble `w` (even arbitrarily far from equilibrium and even
+    change vanishes for any initial ensemble `w` (even arbitrarily far from equilibrium and even
     with arbitrary `CP`-violation). -/
 theorem btf_sakharov1_b_conservation_kills_baryogenesis {n : Nat}
     (P : Fin n → Fin n → R) (w B : Fin n → R)
@@ -509,7 +512,7 @@ theorem btf_sakharov1_b_conservation_kills_baryogenesis {n : Nat}
 /-- **Sakharov Condition 2 (`btf_sakharov2_cp_invariance_kills_baryogenesis`)**:
     If `CP`-invariance holds (`P_{i → f} = P_{ī → f̄}`) and the initial ensemble is `CP`-symmetric
     (`w(ī) = w(i)`), then EVEN OUT OF EQUILIBRIUM (no energy-shell balance and no unitarity
-    required!), net baryon generation vanishes identically:
+    required), net baryon generation vanishes identically:
       `2 * ∑_{i, f} w(i) P_{i → f} (B(f) - B(i)) = 0`. -/
 theorem btf_sakharov2_cp_invariance_kills_baryogenesis {n : Nat}
     (conjState : Fin n → Fin n) (hInv : ∀ i : Fin n, conjState (conjState i) = i)
@@ -532,8 +535,8 @@ theorem btf_sakharov2_cp_invariance_kills_baryogenesis {n : Nat}
   poly_ring_r
 
 /-- **Unitarity Alone Kills Max-Entropy Baryogenesis (`btf_unitarity_alone_kills_maxent_baryogenesis`)**:
-    Without assuming `CP`-invariance (`P_{i → f} ≠ P_{ī → f̄}` allowed!) and without assuming
-    `B`-conservation, ANY unitary `S` (`S S† = I_n`) annihilates uniform-equilibrium final baryon
+    Without assuming `CP`-invariance (`P_{i → f} ≠ P_{ī → f̄}` allowed) and without assuming
+    `B`-conservation, any unitary `S` (`S S† = I_n`) annihilates uniform-equilibrium final baryon
     expectation:
       `2 * ∑_{i, f} P_{i → f} B(f) = 2 * ∑_f B(f) (∑_i P_{i → f}) = 2 * ∑_f B(f) = 0`. -/
 theorem btf_unitarity_alone_kills_maxent_baryogenesis {n : Nat}
@@ -552,14 +555,14 @@ theorem btf_unitarity_alone_kills_maxent_baryogenesis {n : Nat}
 
 /-- **Toussaint–Treiman–Wilczek–Zee Doubly-Stochastic Unitarity Zero-Baryogenesis Theorem
     (`btf_unitarity_doubly_stochastic_zero_baryogenesis`)**:
-    For ANY unitary `S` (`IsUnitaryMat S`) — even with arbitrary `B`-violation and arbitrary
+    For any unitary `S` (`IsUnitaryMat S`) — even with arbitrary `B`-violation and arbitrary
     `CP`-violation — `P_{i → f} = |S_{f,i}|^2` is doubly stochastic and:
     1. Uniform-ensemble net baryon change vanishes identically: `∑_{i, f} P_{i → f} (B(f) - B(i)) = 0`.
     2. Uniform-ensemble final baryon expectation vanishes: `2 * ∑_{i, f} P_{i → f} B(f) = 0`.
-    3. For ANY energy-shell Boltzmann weights (`∀ i f, w i * P_{i → f} = w f * P_{i → f}`) with
+    3. For any energy-shell Boltzmann weights (`∀ i f, w i * P_{i → f} = w f * P_{i → f}`) with
        `CPT`-invariant masses (`w (conjState i) = w i`), both net baryon change
        `∑_{i, f} w(i) P_{i → f} (B(f) - B(i)) = 0` and final baryon expectation
-       `2 * ∑_{i, f} w(i) P_{i → f} B(f) = 0` vanish identically! -/
+       `2 * ∑_{i, f} w(i) P_{i → f} B(f) = 0` vanish identically -/
 theorem btf_unitarity_doubly_stochastic_zero_baryogenesis {n : Nat}
     (S : Mat n n (ComplexPair R)) (hU : IsUnitaryMat S)
     (conjState : Fin n → Fin n) (hInv : ∀ i : Fin n, conjState (conjState i) = i)
@@ -625,7 +628,7 @@ theorem btf_unitarity_doubly_stochastic_zero_baryogenesis {n : Nat}
     (`btf_stochastic_cpt_implies_doubly_stochastic`)**:
     Even without explicit complex amplitudes, if a transition kernel `P` conserves total outgoing
     probability (`∀ i, ∑_f P_{i → f} = 1`) and obeys `CPT` reciprocity (`P_{i → f} = P_{f̄ → ī}`),
-    then EVERY incoming row sum equals `1`: `∀ f, ∑_i P_{i → f} = 1`. -/
+    then every incoming row sum equals `1`: `∀ f, ∑_i P_{i → f} = 1`. -/
 theorem btf_stochastic_cpt_implies_doubly_stochastic {n : Nat}
     (conjState : Fin n → Fin n) (hInv : ∀ i : Fin n, conjState (conjState i) = i)
     (P : Fin n → Fin n → R)
@@ -749,7 +752,7 @@ def btf_sakharovP6 (p q : R) (i f : Fin 6) : R :=
     The 6-state `btf_sakharovP6 p q` kernel is stochastic (`∑_f P_{i → f} = 1`) and exact
     `CPT`-reciprocal (`P_{i → f} = P_{f̄ → ī}`), yields `⟨ΔB⟩ = 0` in uniform thermal equilibrium
     `w_eq = (1, 1, 1, 1, 1, 1)`, yet generates exact net baryon asymmetry `⟨ΔB⟩ = p - q` under
-    out-of-equilibrium `CP`-symmetric heavy-boson decay `w_neq = (1, 1, 0, 0, 0, 0)`! -/
+    out-of-equilibrium `CP`-symmetric heavy-boson decay `w_neq = (1, 1, 0, 0, 0, 0)` -/
 theorem btf_sakharov_out_of_equilibrium_witness (p q : R) :
     (∀ i : Fin 6, btf_sakharovConj6 (btf_sakharovConj6 i) = i) ∧
     (∀ i : Fin 6, btf_sakharovB6 (R := R) (btf_sakharovConj6 i) = -btf_sakharovB6 i) ∧
@@ -860,7 +863,7 @@ theorem btf_normSq_finSum_eq_double_re {K : Nat} (z : Fin K → ComplexPair R) :
 
 /-- **General `K`-Path Nanopoulos–Weinberg Quantum Interference Law
     (`btf_multi_path_cp_asymmetry_interference_law`)**:
-    For ANY number `K` of interfering Feynman diagrams:
+    For any number `K` of interfering Feynman diagrams:
       `|∑_a g_a A_a|^2 - |∑_a conj g_a * A_a|^2 = -2 * ∑_{a, b} Im(g_a conj g_b) Im(A_a conj A_b)`. -/
 theorem btf_multi_path_cp_asymmetry_interference_law {K : Nat}
     (g A : Fin K → ComplexPair R) :
@@ -883,8 +886,8 @@ theorem btf_multi_path_cp_asymmetry_interference_law {K : Nat}
           rw [finSum_congr (fun a => finSum_mul_left _ _), finSum_mul_left]
 
 /-- **Necessary Conditions for Two-Path `CP` Asymmetry (`btf_two_path_cp_asymmetry_requires_both_phases`)**:
-    Over any `LinearOrderedCommRing R`, a nonzero two-path `CP` rate asymmetry requires BOTH a
-    complex relative weak/coupling phase (`Im(g1 * conj g2) ≠ 0`) AND a nontrivial absorptive
+    Over any `LinearOrderedCommRing R`, a nonzero two-path `CP` rate asymmetry requires both a
+    complex relative weak/coupling phase (`Im(g1 * conj g2) ≠ 0`) and a nontrivial absorptive
     quantum loop phase (`Im(A1 * conj A2) ≠ 0`). -/
 theorem btf_two_path_cp_asymmetry_requires_both_phases
     {S : Type} [LinearOrderedCommRing S] (g1 g2 A1 A2 : ComplexPair S)
@@ -1062,8 +1065,8 @@ theorem btf_sm_b_plus_l_su2_sphaleron_anomaly :
   decide
 
 /-- **`SM15` Fails `B - L` Gravitational & Cubic Anomalies (`btf_sm15_bl_grav_and_cubic_anomalous`)**:
-    Although `B - L` cancels `SU(3)_c^2` and `SU(2)_L^2` in `SM15`, it fails BOTH
-    `Grav^2 U(1)_{B-L} = -3 ≠ 0` AND `U(1)_{B-L}^3 = -27 ≠ 0`! -/
+    Although `B - L` cancels `SU(3)_c^2` and `SU(2)_L^2` in `SM15`, it fails both
+    `Grav^2 U(1)_{B-L} = -3 ≠ 0` and `U(1)_{B-L}^3 = -27 ≠ 0` -/
 theorem btf_sm15_bl_grav_and_cubic_anomalous :
     btf_gravAnomaly btf_sm15Reps (fun m => m.bl3) = -3 ∧
     btf_gravAnomaly btf_sm15Reps (fun m => m.bl3) ≠ 0 ∧
@@ -1079,8 +1082,8 @@ theorem btf_sm15_bl_anomalous :
 
 /-- **`SM16 = SM15 + ν_R^c` Exact All-Anomaly Cancellation (`btf_sm16_nuR_cancels_all_anomalies`)**:
     Adjoining a single sterile right-handed neutrino `ν_R^c` (`Y_6 = 0, (B-L)_3 = +3`) yields `16`
-    Weyl fermions per generation and simultaneously cancels ALL gauge, mixed, and gravitational
-    anomalies of `SU(3)_c × SU(2)_L × U(1)_Y × U(1)_{B-L}`! -/
+    Weyl fermions per generation and simultaneously cancels all gauge, mixed, and gravitational
+    anomalies of `SU(3)_c × SU(2)_L × U(1)_Y × U(1)_{B-L}` -/
 theorem btf_sm16_nuR_cancels_all_anomalies :
     btf_weylCount btf_sm16Reps = 16 ∧
     btf_su3CubicAnomaly btf_sm16Reps = 0 ∧
@@ -1125,10 +1128,10 @@ theorem btf_int_cube_eq_27_iff (q : Int) : q * q * q = 27 ↔ q = 3 := by
     arbitrary integer `(B-L)_3` charge `q ∈ Z`, extending `SM15` by `btf_smNeutralSinglet q` gives:
     - `Grav^2 U(1)_{B-L} = -3 + q`,
     - `U(1)_{B-L}^3 = -27 + q^3`.
-    Therefore `q = +3` (`ν_R^c`, i.e. right-handed `ν_R` with `B - L = -1`) is the **UNIQUE**
-    integer charge solving the gravitational anomaly, AND the **UNIQUE** integer charge solving
+    Therefore `q = +3` (`ν_R^c`, i.e. right-handed `ν_R` with `B - L = -1`) is the unique
+    integer charge solving the gravitational anomaly, and the unique integer charge solving
     the cubic anomaly — automatically synchronizing both via the exact cubic coincidence
-    `(-27) + 3^3 = 0`! -/
+    `(-27) + 3^3 = 0` -/
 theorem btf_unique_singlet_completing_sm16 (q : Int) :
     let ext := btf_sm15Reps ++ [btf_smNeutralSinglet q]
     btf_gravAnomaly ext (fun m => m.bl3) = -3 + q ∧
@@ -1235,7 +1238,7 @@ private theorem btf_cross_prod {n : Nat} (A1 A2 B1 B2 : Mat n n R)
     _ = matMul (matMul A1 A2) (matMul B1 B2) := by simp only [matMul_assoc]
 
 /-- **Landau's Exact Operator Identity (`btf_landau_chsh_sq_identity`)**:
-    Over ANY `CommRingOps R`, for ANY involutions `A_0^2 = A_1^2 = B_0^2 = B_1^2 = I_n` satisfying
+    Over any `CommRingOps R`, for any involutions `A_0^2 = A_1^2 = B_0^2 = B_1^2 = I_n` satisfying
     bipartite microcausality `[A_i, B_j] = 0`:
       `C^2 = 4 I_n - (A_0 A_1 - A_1 A_0)(B_0 B_1 - B_1 B_0)`. -/
 theorem btf_landau_chsh_sq_identity {n : Nat} (A0 A1 B0 B1 : Mat n n R)
@@ -1294,11 +1297,11 @@ theorem btf_landau_chsh_sq_identity {n : Nat} (A0 A1 B0 B1 : Mat n n R)
   poly_ring_r
 
 /-- **Classical Commuting Bell Bound (`btf_classical_commuting_chsh_le_two`)**:
-    Over ANY `LinearOrderedCommRing R`, if Alice's observables commute (`A_0 A_1 = A_1 A_0`) OR
-    Bob's observables commute (`B_0 B_1 = B_1 B_0`), then `C^2 = 4 I_n` and for EVERY state vector
+    Over any `LinearOrderedCommRing R`, if Alice's observables commute (`A_0 A_1 = A_1 A_0`) or
+    Bob's observables commute (`B_0 B_1 = B_1 B_0`), then `C^2 = 4 I_n` and for every state vector
     `ψ : Fin n → R`:
       `⟨ψ, C ψ⟩^2 ≤ 4 * ‖ψ‖^4`.
-    Thus violating Bell's bound `2` requires non-commuting observables on BOTH wings simultaneously. -/
+    Thus violating Bell's bound `2` requires non-commuting observables on both wings simultaneously. -/
 theorem btf_classical_commuting_chsh_le_two
     {S : Type} [LinearOrderedCommRing S] {n : Nat} (A0 A1 B0 B1 : Mat n n S)
     (hA0s : transpose A0 = A0) (hA1s : transpose A1 = A1)
@@ -1362,7 +1365,7 @@ def btf_tsirelsonS1Neg {n : Nat} (s2 inv2 : R) (A1 B0 B1 : Mat n n R) : Mat n n 
   matAdd A1 (matScale (s2 * inv2) (matSub B0 B1))
 
 /-- **Tsirelson's Exact Sum-of-Squares Operator Identity (`btf_tsirelson_sum_of_squares`)**:
-    Over ANY `CommRingOps R` with `s2 * s2 = 2` and `2 * inv2 = 1`, for ANY symmetric involutions
+    Over any `CommRingOps R` with `s2 * s2 = 2` and `2 * inv2 = 1`, for any symmetric involutions
     `A_0, A_1, B_0, B_1` with microcausality `[A_i, B_j] = 0`:
       `S_0^T S_0 + S_1^T S_1 = 4 I_n - s2 * C`,
     where `S_0 = A_0 - (s2 * inv2)(B_0 + B_1)` and `S_1 = A_1 - (s2 * inv2)(B_0 - B_1)`. -/
@@ -1474,7 +1477,7 @@ theorem btf_tsirelson_sum_of_squares_neg {n : Nat} (s2 inv2 : R)
   funext i j; simp only [matSub, matAdd, matScale]; poly_ring_r
 
 /-- **Tsirelson Quadratic Bound (`btf_tsirelson_quadratic_bound`)**:
-    Over ANY `LinearOrderedCommRing S` with `s2 * s2 = 2`, `2 * inv2 = 1`, and `0 < s2`:
+    Over any `LinearOrderedCommRing S` with `s2 * s2 = 2`, `2 * inv2 = 1`, and `0 < s2`:
     1. Exact SOS gap: `4 ‖ψ‖^2 - s2 ⟨ψ, C ψ⟩ = ‖S_0 ψ‖^2 + ‖S_1 ψ‖^2 ≥ 0`.
     2. Signed Tsirelson upper bound: `s2 * ⟨ψ, C ψ⟩ ≤ 4 * ‖ψ‖^2`, equivalently
        `⟨ψ, C ψ⟩ ≤ (2 * s2) * ‖ψ‖^2`.
@@ -1623,10 +1626,10 @@ def btf_bellPsi : Fin 4 → DyadicQ
 /-- **Concrete `4 × 4` Bell-Pair Saturation of Tsirelson's Bound (`btf_tsirelson_bell_pair_saturation`)**:
     Over `DyadicQ = Z[1/sqrt(2)]`, the two-qubit observables `A_0 = Z ⊗ I`, `A_1 = X ⊗ I`,
     `B_0 = I ⊗ (Z+X)/√2`, `B_1 = I ⊗ (Z-X)/√2` are symmetric commuting involutions, and the
-    normalized Bell state `|Φ^+⟩` annihilates BOTH Tsirelson SOS operators (`S_0 |Φ^+⟩ = 0` and
+    normalized Bell state `|Φ^+⟩` annihilates both Tsirelson SOS operators (`S_0 |Φ^+⟩ = 0` and
     `S_1 |Φ^+⟩ = 0`), saturating Tsirelson's bound identically:
       `‖|Φ^+⟩‖^2 = 1`, `√2 ⟨Φ^+, C Φ^+⟩ = 4`, `⟨Φ^+, C Φ^+⟩ = 2 √2`,
-    strictly separating classical locality (`2 < 2√2`) from super-quantum `PR-boxes` (`2√2 < 4`)! -/
+    strictly separating classical locality (`2 < 2√2`) from super-quantum `PR-boxes` (`2√2 < 4`) -/
 theorem btf_tsirelson_bell_pair_saturation :
     let C := btf_chshOp btf_bellA0 btf_bellA1 btf_bellB0 btf_bellB1
     let S0 := btf_tsirelsonS0 DyadicQ.sqrt2 btf_dyadicHalf btf_bellA0 btf_bellB0 btf_bellB1
@@ -1748,10 +1751,10 @@ def btf_ip2 {N : Nat} (x y : Fin N → Bool) : Bool :=
 def btf_prBoxValid {N : Nat} (x y a b : Fin N → Bool) : Prop :=
   ∀ j : Fin N, xor (a j) (b j) = (x j && y j)
 
-/-- Exact `N`-box product no-signaling: for ANY `N`, ANY inputs `x, y`, and ANY Alice outcome tuple
-    `a : Fin N → Bool`, there exists a UNIQUE valid Bob outcome tuple `b` (`b j = a j ⊕ (x j ∧ y j)`),
-    and symmetrically for any Bob outcome tuple `b`, there exists a UNIQUE valid Alice tuple `a`.
-    Hence Alice's `N`-box marginal distribution is strictly uniform `2^{-N}` independent of `y`! -/
+/-- Exact `N`-box product no-signaling: for any `N`, any inputs `x, y`, and any Alice outcome tuple
+    `a : Fin N → Bool`, there exists a unique valid Bob outcome tuple `b` (`b j = a j ⊕ (x j ∧ y j)`),
+    and symmetrically for any Bob outcome tuple `b`, there exists a unique valid Alice tuple `a`.
+    Hence Alice's `N`-box marginal distribution is strictly uniform `2^{-N}` independent of `y` -/
 theorem btf_prbox_n_tuple_exact_nosignaling {N : Nat} (x y : Fin N → Bool) :
     (∀ a : Fin N → Bool, ∃ b : Fin N → Bool, btf_prBoxValid x y a b ∧
       ∀ b' : Fin N → Bool, btf_prBoxValid x y a b' → b' = b) ∧
@@ -1784,9 +1787,9 @@ def btf_vanDamBobDecode {N : Nat} (m : Bool) (b : Fin N → Bool) : Bool :=
   xor m (finBoolXor b)
 
 /-- **van Dam's (2005) Exact 1-Bit `PR-Box` Collapse of `IP_2` (`btf_vandam_prbox_1bit_ip2_exact`)**:
-    For EVERY `N : Nat`, EVERY input pair `x, y : Fin N → Bool`, and EVERY valid `N`-PR-box outcome
-    tuple `(a, b)`, transmitting ONLY the single classical bit `m = ⊕_j a_j` allows Bob to output
-    `m ⊕ (⊕_j b_j) = IP_2(x, y)` with 100% certainty! -/
+    For every `N : Nat`, every input pair `x, y : Fin N → Bool`, and every valid `N`-PR-box outcome
+    tuple `(a, b)`, transmitting only the single classical bit `m = ⊕_j a_j` allows Bob to output
+    `m ⊕ (⊕_j b_j) = IP_2(x, y)` with certainty -/
 theorem btf_vandam_prbox_1bit_ip2_exact {N : Nat} (x y a b : Fin N → Bool)
     (hValid : btf_prBoxValid x y a b) :
     btf_vanDamBobDecode (btf_vanDamAliceMsg a) b = btf_ip2 x y := by
@@ -1796,10 +1799,10 @@ theorem btf_vandam_prbox_1bit_ip2_exact {N : Nat} (x y a b : Fin N → Bool)
 
 /-- **van Dam's (2005) Universal 1-Bit Boolean Function Collapse
     (`btf_vandam_prbox_1bit_universal_boolean_eval`)**:
-    For ANY finite domains `Fin M`, `Fin K` and ANY distributed Boolean function
+    For any finite domains `Fin M`, `Fin K` and any distributed Boolean function
     `F : Fin M → Fin K → Bool`, feeding Alice's one-hot indicator `e_x(i) = (i == x)` and Bob's
-    truth-table slice `t_y(i) = F i y` into `M` shared `PR-boxes` computes `F x y` with 100%
-    certainty using ONLY **1 single classical bit** of communication! -/
+    truth-table slice `t_y(i) = F i y` into `M` shared `PR-boxes` computes `F x y` with
+    certainty using a single classical bit of communication -/
 theorem btf_vandam_prbox_1bit_universal_boolean_eval {M K : Nat}
     (F : Fin M → Fin K → Bool) (x : Fin M) (y : Fin K)
     (a b : Fin M → Bool)
@@ -1875,7 +1878,7 @@ private theorem btf_le_of_pow2_le {a b : Nat} (h : 2 ^ a ≤ 2 ^ b) : a ≤ b :=
 /-- **Classical 1-Way Exact `IP_2` Requires At Least `N` Bits (`btf_ip2_classical_1way_needs_N_bits`)**:
     Any deterministic 1-way protocol with `c`-bit message `msg : (Fin N → Bool) → Fin (2^c)` and
     decoder `dec` computing `IP_2(x, y)` exactly on all `x, y : Fin N → Bool` must have injective
-    `msg`, hence `2^N ≤ 2^c` and `N ≤ c`! -/
+    `msg`, hence `2^N ≤ 2^c` and `N ≤ c` -/
 theorem btf_ip2_classical_1way_needs_N_bits {N c : Nat}
     (msg : (Fin N → Bool) → Fin (2 ^ c))
     (dec : Fin (2 ^ c) → (Fin N → Bool) → Bool)
@@ -1903,21 +1906,21 @@ theorem btf_ip2_classical_1way_needs_N_bits {N c : Nat}
   have hPow : 2 ^ N ≤ 2 ^ c := btf_nat_le_of_fin_inj f hfInj
   exact ⟨hPow, btf_le_of_pow2_le hPow⟩
 
-/-- **Exact Quantum Entanglement-Assisted Superdense-Coding Channel Capacity Bound
-    (`btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq`)**:
-    Over ANY `LinearOrderedCommRing S`:
-    Suppose Alice and Bob share an arbitrary pre-existing entangled state of ANY finite dimension
-    `dB` (with Bob's reduced density matrix `ρB : Mat dB dB S` independent of Alice's message `x`),
-    Alice sends a quantum message of dimension `dM` (e.g. `q` qubits, `dM = 2^q`) producing for
-    each message `x : Fin K` a mixed Kraus-ensemble state
+/-- **Entanglement-assisted channel capacity bound
+    (`btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq`).**
+    Over any `LinearOrderedCommRing S`: Alice and Bob share an entangled state of arbitrary finite
+    dimension `dB`, with Bob's reduced density matrix `ρB : Mat dB dB S` independent of Alice's
+    message. Alice sends a quantum message of dimension `dM` (`q` qubits: `dM = 2^q`), producing
+    for each message `x : Fin K` the Kraus-ensemble state
       `ρ_x = ∑_{e : Fin dE} |ψ_{x,e}⟩⟨ψ_{x,e}|` on `H_M ⊗ H_B`
-    satisfying exact no-signaling `Tr_M(ρ_x) = ρB`, and Bob applies ANY POVM
-      `Π_x = ∑_{r : Fin dR} |v_{x,r}⟩⟨v_{x,r}|` with `∑_x Π_x = I_{dM * dB}`
-    achieving decoding probability `p_x = ∑_{r, e} ⟨v_{x,r}, ψ_{x,e}⟩^2`.
-    Then WITHOUT any spectral theorem, logarithms, or `Classical.choice`:
-      `∑_{x : Fin K} p_x ≤ dM^2 * Tr(ρB)`.
-    In particular, if `Tr(ρB) = 1` and Bob decodes all `K` messages with certainty (`p_x = 1`),
-    then `K ≤ dM^2` (for `K = 2^N` and `dM = 2^q`, `N ≤ 2 q`, so `q ≥ N / 2` qubits)! -/
+    with no-signaling `Tr_M(ρ_x) = ρB`. Bob measures with operators
+      `Π_x = ∑_{r : Fin dR} |v_{x,r}⟩⟨v_{x,r}|` satisfying the scaled completeness relation
+      `∑_x Π_x = c I_{dM * dB}`
+    (`c = 1` is an ordinary POVM), with decoding weights `p_x = ∑_{r, e} ⟨v_{x,r}, ψ_{x,e}⟩^2`.
+    Then, without spectral theory or logarithms,
+      `∑_{x : Fin K} p_x ≤ c dM^2 Tr(ρB)`.
+    With `c = 1`, `Tr(ρB) = 1` and perfect decoding this gives `K ≤ dM^2`; the scaled form is what
+    `btf_oneway_quantum_ip2_bounded_error_qubit_bound` uses for the Walsh decoders. -/
 theorem btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq
     {S : Type} [LinearOrderedCommRing S]
     {K dM dB dE dR : Nat}
@@ -1927,12 +1930,14 @@ theorem btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq
     (hNoSig : ∀ (x : Fin K) (b1 b2 : Fin dB),
       finSum (fun e : Fin dE => finSum (fun m : Fin dM =>
         ψ x e (encodePair (m, b1)) * ψ x e (encodePair (m, b2)))) = ρB b1 b2)
+    (c : S)
     (hPOVM : ∀ (i j : Fin (dM * dB)),
-      finSum (fun x : Fin K => finSum (fun r : Fin dR => v x r i * v x r j)) = matId (dM * dB) i j) :
+      finSum (fun x : Fin K => finSum (fun r : Fin dR => v x r i * v x r j)) =
+        c * matId (dM * dB) i j) :
     LinearOrderedCommRing.le
       (finSum (fun x : Fin K => finSum (fun r : Fin dR => finSum (fun e : Fin dE =>
         btf_vecInner (v x r) (ψ x e) * btf_vecInner (v x r) (ψ x e)))))
-      ((natCast dM * natCast dM) * matTrace ρB) := by
+      (c * ((natCast dM * natCast dM) * matTrace ρB)) := by
   -- Step 1: Single-branch operator Cauchy-Schwarz on `M`-slices `⟨v, ψ⟩^2 ≤ dM * ∑_m ⟨v_m, ψ_m⟩^2`.
   have hSingle : ∀ (u w : Fin (dM * dB) → S),
       LinearOrderedCommRing.le
@@ -2079,18 +2084,18 @@ theorem btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq
       exact finSum_le_bp (fun e => hAddM' m e)
     exact LinearOrderedCommRing.le_trans h1
       (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp dM) hSumLe)
-  -- Step 3: Sum over `(x, r)` and collapse `∑_{x, r} v_{x,r} v_{x,r}^T = I_{dM * dB}` via `hPOVM`!
+  -- Step 3: Sum over `(x, r)` and collapse `∑_{x, r} v_{x,r} v_{x,r}^T = c I_{dM * dB}` via `hPOVM`.
   have hTotalLe := finSum_le_bp (fun x : Fin K => finSum_le_bp (fun r : Fin dR => hBranch x r))
   have hRHS :
       finSum (fun x : Fin K => finSum (fun r : Fin dR =>
         natCast dM * finSum (fun m : Fin dM =>
           btf_quadForm ρB (fun b : Fin dB => v x r (encodePair (m, b)))))) =
-      (natCast dM * natCast dM) * matTrace ρB := by
+      c * ((natCast dM * natCast dM) * matTrace ρB) := by
     rw [finSum_congr (fun x => finSum_mul_left _ _), finSum_mul_left]
     have hInner :
         finSum (fun x : Fin K => finSum (fun r : Fin dR => finSum (fun m : Fin dM =>
           btf_quadForm ρB (fun b : Fin dB => v x r (encodePair (m, b)))))) =
-        natCast dM * matTrace ρB := by
+        c * (natCast dM * matTrace ρB) := by
       have hExpand : ∀ (x : Fin K) (r : Fin dR) (m : Fin dM),
           btf_quadForm ρB (fun b : Fin dB => v x r (encodePair (m, b))) =
           finSum (fun b1 : Fin dB => finSum (fun b2 : Fin dB =>
@@ -2125,59 +2130,28 @@ theorem btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq
               (v x r (encodePair (m, b1)) * v x r (encodePair (m, b2))) * ρB b1 b2))))) :=
               finSum_congr (fun m => finSum_congr (fun b1 => finSum_comm _))
         _ = finSum (fun m => finSum (fun b1 => finSum (fun b2 =>
-              matId (dM * dB) (encodePair (m, b1)) (encodePair (m, b2)) * ρB b1 b2))) := by
+              (c * matId (dM * dB) (encodePair (m, b1)) (encodePair (m, b2))) * ρB b1 b2))) := by
               refine finSum_congr (fun m => finSum_congr (fun b1 => finSum_congr (fun b2 => ?_)))
               rw [finSum_congr (fun x => finSum_mul_right _ _), finSum_mul_right, hPOVM]
-        _ = finSum (fun m => finSum (fun b1 => ρB b1 b1)) := by
+        _ = finSum (fun m => finSum (fun b1 => c * ρB b1 b1)) := by
               refine finSum_congr (fun m => finSum_congr (fun b1 => ?_))
               rw [finSum_eq_single b1 (fun b2 hne => by
                 have hneP : encodePair (m, b1) ≠ encodePair (m, b2) := fun h =>
                   hne (congrArg Prod.snd (encodePair_inj h)).symm
-                simp [matId, hneP, zero_mul])]
-              simp [matId, one_mul]
-        _ = natCast dM * matTrace ρB := finSum_const dM (matTrace ρB)
-    rw [hInner, mul_assoc]
+                simp [matId, hneP, zero_mul, mul_zero])]
+              simp [matId, mul_one]
+        _ = finSum (fun _ : Fin dM => c * matTrace ρB) :=
+              finSum_congr (fun m => finSum_mul_left c (fun b1 => ρB b1 b1))
+        _ = c * (natCast dM * matTrace ρB) := by
+              rw [finSum_const dM (c * matTrace ρB)]; poly_ring_r
+    rw [hInner]; poly_ring_r
   rwa [hRHS] at hTotalLe
 
-/-- Exact qubit-budget corollary of `btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq`:
-    If `Tr(ρB) = 1` and Bob decodes all `2^N` messages with certainty (`p_x = 1`) using `q`
-    transmitted qubits (`dM = 2^q`) and arbitrary pre-shared entanglement `dB`, then `2^N ≤ 2^(2q)`
-    and hence **`N ≤ 2 * q`** (at least `N / 2` qubits are mandatory)! -/
-theorem btf_quantum_ip2_requires_half_N_qubits
-    {S : Type} [LinearOrderedCommRing S]
-    {N q dB dE dR : Nat}
-    (ψ : Fin (2 ^ N) → Fin dE → Fin ((2 ^ q) * dB) → S)
-    (v : Fin (2 ^ N) → Fin dR → Fin ((2 ^ q) * dB) → S)
-    (ρB : Mat dB dB S)
-    (hTr : matTrace ρB = 1)
-    (hNoSig : ∀ (x : Fin (2 ^ N)) (b1 b2 : Fin dB),
-      finSum (fun e : Fin dE => finSum (fun m : Fin (2 ^ q) =>
-        ψ x e (encodePair (m, b1)) * ψ x e (encodePair (m, b2)))) = ρB b1 b2)
-    (hPOVM : ∀ (i j : Fin ((2 ^ q) * dB)),
-      finSum (fun x : Fin (2 ^ N) => finSum (fun r : Fin dR => v x r i * v x r j)) =
-        matId ((2 ^ q) * dB) i j)
-    (hExact : ∀ x : Fin (2 ^ N),
-      finSum (fun r : Fin dR => finSum (fun e : Fin dE =>
-        btf_vecInner (v x r) (ψ x e) * btf_vecInner (v x r) (ψ x e))) = 1) :
-    2 ^ N ≤ 2 ^ (2 * q) ∧ N ≤ 2 * q := by
-  have hCap := btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq ψ v ρB hNoSig hPOVM
-  rw [finSum_congr hExact, finSum_one, hTr, mul_one, ← natCast_mul] at hCap
-  have hSq : 2 ^ q * 2 ^ q = 2 ^ (2 * q) := by
-    rw [← Nat.pow_add, show q + q = 2 * q by omega]
-  rw [hSq] at hCap
-  have hPow : 2 ^ N ≤ 2 ^ (2 * q) := by
-    rcases Nat.lt_or_ge (2 ^ (2 * q)) (2 ^ N) with hgt | hle
-    · exfalso
-      have hlt : (natCast (2 ^ (2 * q)) : S) < natCast (2 ^ N) := natCast_lt_natCast_bp hgt
-      exact LinearOrderedCommRing.lt_irrefl _ (LinearOrderedCommRing.lt_of_le_of_lt hCap hlt)
-    · exact hle
-  exact ⟨hPow, btf_le_of_pow2_le hPow⟩
-
-/-- **Exact Walsh–Hadamard Phase-Kickback Orthogonality for `IP_2` (`btf_ip2_walsh_orthogonality`)**:
-    Over ANY `CommRingOps R`, summing `(-1)^{IP_2(x, y) ⊕ IP_2(z, y)}` over all `y ∈ {0,1}^N`
-    yields `2^N` if `x = z` and `0` if `x ≠ z`, explaining constructively why any coherent
-    quantum `IP_2` protocol recovers all `N` bits of `x` via `H^{⊗ N}` kickback (triggering
-    `btf_quantum_ip2_requires_half_N_qubits`)! -/
+/-- **Walsh–Hadamard orthogonality for `IP_2` (`btf_ip2_walsh_orthogonality`).**
+    Over any `CommRingOps R`, summing `(-1)^{IP_2(x, y) ⊕ IP_2(z, y)}` over all `y ∈ {0,1}^N`
+    yields `2^N` if `x = z` and `0` if `x ≠ z`. This is the completeness relation behind the Walsh
+    decoders of `btf_oneway_walshDecoder_completeness`, which recover `x` from Bob's side of any
+    1-way quantum `IP_2` protocol by phase kickback. -/
 theorem btf_ip2_walsh_orthogonality {R : Type} [CommRingOps R] :
     ∀ {N : Nat} (x z : Fin N → Bool),
       finSum (fun idx : Fin (2 ^ N) =>
@@ -2285,17 +2259,472 @@ theorem btf_ip2_walsh_orthogonality {R : Type} [CommRingOps R] :
           hTail ((hIdxEqIff xTail zTail).mpr (funext (fun i => congrFun ((hIdxEqIff x z).mp h) i.succ)))
         simp only [hTail, hNe, ↓reduceIte, mul_zero, add_zero]
 
-/-- **Master Holographic Firewall Synthesis (`btf_vandam_prbox_1bit_ip2_collapse`)**:
-    Packages the full 4-level nonlocality firewall for `N ≥ 7` (and arbitrary `N`):
+end BtfPRBoxAndVanDamFirewall
+
+/-! ##### 1-Way Entanglement-Assisted Quantum `IP_2` Protocols and the Phase-Kickback Bound -/
+
+/-- A 1-way entanglement-assisted quantum protocol for `N`-bit `IP_2` with `q` transmitted qubits,
+    over a real scalar ring `S`. The registers are Alice's private register `A` (dimension `dA`),
+    the message register `M` (dimension `2 ^ q`) and Bob's private register `B` (dimension `dB`).
+    The shared prior state `ψ0` is an arbitrary unit vector on `A ⊗ (M ⊗ B)`. On input `x` Alice
+    applies the orthogonal operator `UA x` to `A ⊗ M` and sends `M` to Bob; on input `y` Bob applies
+    the orthogonal operator `VB y` to `M ⊗ B`, measures in the computational basis and outputs `1`
+    exactly on the outcomes `k` with `isAcc k = true`. -/
+structure BtfOneWayQuantumIP2Protocol (N q dA dB : Nat) (S : Type) [CommRingOps S] where
+  ψ0 : Fin (dA * ((2 ^ q) * dB)) → S
+  ψ0_norm : btf_vecInner ψ0 ψ0 = 1
+  UA : (Fin N → Bool) → Mat (dA * 2 ^ q) (dA * 2 ^ q) S
+  UA_orth : ∀ x, IsOrthogonalMat (UA x)
+  VB : (Fin N → Bool) → Mat ((2 ^ q) * dB) ((2 ^ q) * dB) S
+  VB_orth : ∀ y, IsOrthogonalMat (VB y)
+  isAcc : Fin ((2 ^ q) * dB) → Bool
+
+namespace BtfOneWayQuantumIP2Protocol
+
+open CommRingOps
+
+variable {S : Type} [CommRingOps S] {N q dA dB : Nat}
+
+/-- The slice `ψ0(·, ·, b)` of the shared state, as a vector on Alice's side `A ⊗ M`. -/
+def sharedSlice (P : BtfOneWayQuantumIP2Protocol N q dA dB S) (b : Fin dB) :
+    Fin (dA * 2 ^ q) → S :=
+  fun j => P.ψ0 (encodePair ((splitIdx j).1, encodePair ((splitIdx j).2, b)))
+
+/-- After Alice applies `UA x` and keeps `A`, Bob holds the mixture
+    `∑_{a : Fin dA} |bobBranch x a⟩⟨bobBranch x a|` on `M ⊗ B`. -/
+def bobBranch (P : BtfOneWayQuantumIP2Protocol N q dA dB S) (x : Fin N → Bool) (a : Fin dA) :
+    Fin ((2 ^ q) * dB) → S :=
+  fun mb => btf_matVec (P.UA x) (P.sharedSlice (splitIdx mb).2) (encodePair (a, (splitIdx mb).1))
+
+/-- Bob's reduced density matrix `Tr_{A M}(|ψ0⟩⟨ψ0|)` of the shared prior state. -/
+def bobMarginal (P : BtfOneWayQuantumIP2Protocol N q dA dB S) : Mat dB dB S :=
+  fun b1 b2 => finSum (fun a : Fin dA => finSum (fun m : Fin (2 ^ q) =>
+    P.ψ0 (encodePair (a, encodePair (m, b1))) * P.ψ0 (encodePair (a, encodePair (m, b2)))))
+
+/-- Probability that Bob outputs `1` on inputs `(x, y)`. -/
+def acceptProb (P : BtfOneWayQuantumIP2Protocol N q dA dB S) (x y : Fin N → Bool) : S :=
+  finSum (fun a : Fin dA => finSum (fun k : Fin ((2 ^ q) * dB) =>
+    if P.isAcc k then
+      btf_matVec (P.VB y) (P.bobBranch x a) k * btf_matVec (P.VB y) (P.bobBranch x a) k
+    else 0))
+
+/-- The acceptance-sign observable `Z_acc = diag((-1)^{isAcc k})`. -/
+def accSign (P : BtfOneWayQuantumIP2Protocol N q dA dB S) : Mat ((2 ^ q) * dB) ((2 ^ q) * dB) S :=
+  fun i j => if i = j then (if P.isAcc i then -1 else 1) else 0
+
+/-- Bob's phase-kickback operator `W(y) = VB(y)^T Z_acc VB(y)`. -/
+def kickback (P : BtfOneWayQuantumIP2Protocol N q dA dB S) (y : Fin N → Bool) :
+    Mat ((2 ^ q) * dB) ((2 ^ q) * dB) S :=
+  matMul (transpose (P.VB y)) (matMul P.accSign (P.VB y))
+
+/-- The Walsh-combined kickback decoder `D(z) = ∑_y (-1)^{IP_2(z, y)} W(y)`. -/
+def walshDecoder (P : BtfOneWayQuantumIP2Protocol N q dA dB S) (z : Fin N → Bool) :
+    Mat ((2 ^ q) * dB) ((2 ^ q) * dB) S :=
+  fun r i => finSum (fun idx : Fin (2 ^ N) =>
+    (if btf_ip2 z (basisBits idx) then (-1 : S) else 1) * P.kickback (basisBits idx) r i)
+
+end BtfOneWayQuantumIP2Protocol
+
+section BtfOneWayQuantumIP2
+
+open CommRingOps BtfOneWayQuantumIP2Protocol
+
+variable {S : Type} [CommRingOps S] {N q dA dB : Nat}
+
+/-- `IP_2` is symmetric in its two arguments. -/
+theorem btf_ip2_comm {N : Nat} (x y : Fin N → Bool) : btf_ip2 x y = btf_ip2 y x := by
+  unfold btf_ip2
+  exact finBoolXor_congr (fun j => Bool.and_comm _ _)
+
+/-- **No-signaling of a 1-way quantum protocol.** Whatever orthogonal operation Alice applies to
+    `A ⊗ M`, the reduced state of Bob's private register `B` equals the reduced state of the shared
+    prior state; it does not depend on `x`. -/
+theorem btf_oneway_quantum_ip2_nosignaling (P : BtfOneWayQuantumIP2Protocol N q dA dB S)
+    (x : Fin N → Bool) (b1 b2 : Fin dB) :
+    finSum (fun a : Fin dA => finSum (fun m : Fin (2 ^ q) =>
+      P.bobBranch x a (encodePair (m, b1)) * P.bobBranch x a (encodePair (m, b2)))) =
+      P.bobMarginal b1 b2 := by
+  unfold bobBranch
+  simp only [splitIdx_encodePair]
+  let U := P.UA x
+  let χ1 := P.sharedSlice b1
+  let χ2 := P.sharedSlice b2
+  have hL : finSum (fun a : Fin dA => finSum (fun m : Fin (2 ^ q) =>
+      btf_matVec U χ1 (encodePair (a, m)) * btf_matVec U χ2 (encodePair (a, m)))) =
+      btf_vecInner (btf_matVec U χ1) (btf_matVec U χ2) := by
+    unfold btf_vecInner
+    exact (finSum_prod_encodePair (R := S) (fun i : Fin (dA * 2 ^ q) => btf_matVec U χ1 i * btf_matVec U χ2 i)).symm
+  have hU : btf_vecInner (btf_matVec U χ1) (btf_matVec U χ2) = btf_vecInner χ1 χ2 := by
+    rw [btf_vecInner_matVec_transpose, ← btf_matVec_mul, (P.UA_orth x).1, btf_matVec_id]
+  have hR : btf_vecInner χ1 χ2 = P.bobMarginal b1 b2 := by
+    unfold btf_vecInner bobMarginal
+    rw [finSum_prod_encodePair (R := S) (fun j : Fin (dA * 2 ^ q) => χ1 j * χ2 j)]
+    simp only [χ1, χ2, sharedSlice, splitIdx_encodePair]
+  exact hL.trans (hU.trans hR)
+
+/-- The reduced state of the shared prior state has unit trace. -/
+theorem btf_oneway_quantum_ip2_bobMarginal_trace (P : BtfOneWayQuantumIP2Protocol N q dA dB S) :
+    matTrace P.bobMarginal = 1 := by
+  rw [← P.ψ0_norm]
+  unfold matTrace bobMarginal btf_vecInner
+  rw [finSum_prod_encodePair (fun idx : Fin (dA * ((2 ^ q) * dB)) => P.ψ0 idx * P.ψ0 idx)]
+  rw [finSum_congr (fun a => finSum_prod_encodePair
+    (fun mb : Fin ((2 ^ q) * dB) => P.ψ0 (encodePair (a, mb)) * P.ψ0 (encodePair (a, mb))))]
+  exact (finSum_comm _).trans (finSum_congr (fun a => finSum_comm _))
+
+/-- Bob's branches carry total squared norm `1` for every input `x`. -/
+theorem btf_oneway_quantum_ip2_branch_norm (P : BtfOneWayQuantumIP2Protocol N q dA dB S)
+    (x : Fin N → Bool) :
+    finSum (fun a : Fin dA => btf_vecNormSq (P.bobBranch x a)) = 1 := by
+  rw [← btf_oneway_quantum_ip2_bobMarginal_trace P]
+  unfold matTrace btf_vecNormSq btf_vecInner
+  rw [finSum_congr (fun b => (btf_oneway_quantum_ip2_nosignaling P x b b).symm)]
+  rw [finSum_congr (fun a => finSum_prod_encodePair
+    (fun mb : Fin ((2 ^ q) * dB) => P.bobBranch x a mb * P.bobBranch x a mb))]
+  exact ((finSum_congr (fun a => finSum_comm _)).trans (finSum_comm _))
+
+
+/-- The acceptance-sign observable acts diagonally: `(Z_acc u)_k = (-1)^{isAcc k} u_k`. -/
+theorem btf_oneway_accSign_matVec (P : BtfOneWayQuantumIP2Protocol N q dA dB S)
+    (u : Fin ((2 ^ q) * dB) → S) :
+    btf_matVec P.accSign u = fun k => (if P.isAcc k then (-1 : S) else 1) * u k := by
+  funext k
+  unfold btf_matVec accSign
+  rw [finSum_eq_single k (fun j hne => by simp [Ne.symm hne, zero_mul])]
+  simp
+
+/-- `Z_acc` is symmetric. -/
+theorem btf_oneway_accSign_transpose (P : BtfOneWayQuantumIP2Protocol N q dA dB S) :
+    transpose P.accSign = P.accSign := by
+  funext i j
+  unfold transpose accSign
+  by_cases h : i = j
+  · subst h; rfl
+  · simp [h, Ne.symm h]
+
+/-- `Z_acc` is an involution: `Z_acc Z_acc = I`. -/
+theorem btf_oneway_accSign_sq (P : BtfOneWayQuantumIP2Protocol N q dA dB S) :
+    matMul P.accSign P.accSign = matId ((2 ^ q) * dB) := by
+  funext i j
+  unfold matMul accSign matId
+  rw [finSum_eq_single i (fun l hne => by simp [Ne.symm hne, zero_mul])]
+  by_cases h : i = j
+  · subst h
+    cases P.isAcc i <;> simp [neg_mul_neg, one_mul]
+  · simp [h, mul_zero]
+
+/-- Each kickback operator `W(y) = VB(y)^T Z_acc VB(y)` is orthogonal: `W(y)^T W(y) = I`. -/
+theorem btf_oneway_kickback_orthogonal (P : BtfOneWayQuantumIP2Protocol N q dA dB S)
+    (y : Fin N → Bool) :
+    matMul (transpose (P.kickback y)) (P.kickback y) = matId ((2 ^ q) * dB) := by
+  unfold kickback
+  have hV1 := (P.VB_orth y).1
+  have hV2 := (P.VB_orth y).2
+  rw [transpose_matMul, transpose_matMul, transpose_transpose, btf_oneway_accSign_transpose,
+    matMul_assoc, matMul_assoc, ← matMul_assoc (P.VB y) (transpose (P.VB y)), hV2,
+    matMul_id_left, ← matMul_assoc P.accSign P.accSign, btf_oneway_accSign_sq, matMul_id_left, hV1]
+
+/-- Orthogonal operators preserve squared norms. -/
+theorem btf_orth_normSq {n : Nat} (V : Mat n n S) (hV : IsOrthogonalMat V) (φ : Fin n → S) :
+    btf_vecNormSq (btf_matVec V φ) = btf_vecNormSq φ := by
+  rw [← btf_quadForm_transpose_mul, hV.1, btf_quadForm_id]
+
+/-- **Kickback expectation.** Summed over Alice's private branches, the expectation of Bob's
+    kickback operator equals `1 - 2 Pr[accept]`. -/
+theorem btf_oneway_kickback_expectation (P : BtfOneWayQuantumIP2Protocol N q dA dB S)
+    (x y : Fin N → Bool) :
+    finSum (fun a : Fin dA =>
+      btf_vecInner (P.bobBranch x a) (btf_matVec (P.kickback y) (P.bobBranch x a))) =
+      1 - natCast 2 * P.acceptProb x y := by
+  have hk : ∀ a : Fin dA,
+      btf_vecInner (P.bobBranch x a) (btf_matVec (P.kickback y) (P.bobBranch x a)) =
+      btf_vecNormSq (P.bobBranch x a) - natCast 2 * finSum (fun k : Fin ((2 ^ q) * dB) =>
+        if P.isAcc k then
+          btf_matVec (P.VB y) (P.bobBranch x a) k * btf_matVec (P.VB y) (P.bobBranch x a) k
+        else 0) := by
+    intro a
+    unfold kickback
+    rw [btf_matVec_mul, btf_matVec_mul, btf_vecInner_matVec_transpose, transpose_transpose,
+      btf_oneway_accSign_matVec, ← btf_orth_normSq (P.VB y) (P.VB_orth y) (P.bobBranch x a)]
+    unfold btf_vecNormSq btf_vecInner
+    rw [← finSum_mul_left, ← finSum_sub]
+    refine finSum_congr (fun k => ?_)
+    cases hk : P.isAcc k
+    · simp only [hk, Bool.false_eq_true, ↓reduceIte]; poly_ring_r
+    · simp only [hk, ↓reduceIte]; rw [natCast_two_eq_one_add_one]; poly_ring_r
+  rw [finSum_congr hk, finSum_sub, btf_oneway_quantum_ip2_branch_norm, finSum_mul_left]
+  rfl
+
+/-- The Walsh decoder acts as the signed sum of the kickback operators. -/
+theorem btf_oneway_walshDecoder_matVec (P : BtfOneWayQuantumIP2Protocol N q dA dB S)
+    (z : Fin N → Bool) (φ : Fin ((2 ^ q) * dB) → S) :
+    btf_matVec (P.walshDecoder z) φ = fun r => finSum (fun idx : Fin (2 ^ N) =>
+      (if btf_ip2 z (basisBits idx) then (-1 : S) else 1) *
+        btf_matVec (P.kickback (basisBits idx)) φ r) := by
+  funext r
+  unfold btf_matVec walshDecoder
+  rw [finSum_congr (fun i => (finSum_mul_right _ _).symm), finSum_comm]
+  refine finSum_congr (fun idx => ?_)
+  rw [← finSum_mul_left]
+  exact finSum_congr (fun i => mul_assoc _ _ _)
+
+/-- **Walsh expectation of the decoder.** For every pair `(x, z)`,
+    `∑_a ⟨φ_{x,a}, D(z) φ_{x,a}⟩ = ∑_y (-1)^{IP_2(z, y)} (1 - 2 Pr[accept | x, y])`. -/
+theorem btf_oneway_walshDecoder_expectation (P : BtfOneWayQuantumIP2Protocol N q dA dB S)
+    (x z : Fin N → Bool) :
+    finSum (fun a : Fin dA =>
+      btf_vecInner (P.bobBranch x a) (btf_matVec (P.walshDecoder z) (P.bobBranch x a))) =
+      finSum (fun idx : Fin (2 ^ N) => (if btf_ip2 z (basisBits idx) then (-1 : S) else 1) *
+        (1 - natCast 2 * P.acceptProb x (basisBits idx))) := by
+  have hA : ∀ a : Fin dA,
+      btf_vecInner (P.bobBranch x a) (btf_matVec (P.walshDecoder z) (P.bobBranch x a)) =
+      finSum (fun idx : Fin (2 ^ N) => (if btf_ip2 z (basisBits idx) then (-1 : S) else 1) *
+        btf_vecInner (P.bobBranch x a)
+          (btf_matVec (P.kickback (basisBits idx)) (P.bobBranch x a))) := by
+    intro a
+    rw [btf_oneway_walshDecoder_matVec]
+    unfold btf_vecInner
+    rw [finSum_congr (fun r => (finSum_mul_left _ _).symm), finSum_comm]
+    refine finSum_congr (fun idx => ?_)
+    rw [← finSum_mul_left]
+    exact finSum_congr (fun r => mul_left_comm _ _ _)
+  rw [finSum_congr hA, finSum_comm]
+  refine finSum_congr (fun idx => ?_)
+  rw [finSum_mul_left, btf_oneway_kickback_expectation]
+
+/-- Walsh character orthogonality in the form used by the decoder:
+    `∑_z (-1)^{IP_2(z, y) ⊕ IP_2(z, y')} = 2^N [y = y']`, from `btf_ip2_walsh_orthogonality`. -/
+theorem btf_ip2_walsh_pair {N : Nat} (yi yi' : Fin (2 ^ N)) :
+    finSum (fun zi : Fin (2 ^ N) =>
+      (if btf_ip2 (basisBits zi) (basisBits yi) then (-1 : S) else 1) *
+      (if btf_ip2 (basisBits zi) (basisBits yi') then (-1 : S) else 1)) =
+      if yi = yi' then natCast (2 ^ N) else 0 := by
+  have hW := btf_ip2_walsh_orthogonality (R := S) (basisBits yi) (basisBits yi')
+  simp only [basisIndex_basisBits] at hW
+  rw [← hW]
+  refine finSum_congr (fun zi => ?_)
+  rw [btf_ip2_comm (basisBits zi) (basisBits yi), btf_ip2_comm (basisBits zi) (basisBits yi')]
+  cases btf_ip2 (basisBits yi) (basisBits zi) <;> cases btf_ip2 (basisBits yi') (basisBits zi) <;>
+    simp [neg_mul_neg, one_mul, mul_one]
+
+/-- **Scaled completeness of the Walsh decoders.** The rows of the `2^N` decoders `D(z)` form a
+    POVM up to the scalar `4^N`: `∑_z D(z)^T D(z) = 2^N 2^N I`. -/
+theorem btf_oneway_walshDecoder_completeness (P : BtfOneWayQuantumIP2Protocol N q dA dB S)
+    (i j : Fin ((2 ^ q) * dB)) :
+    finSum (fun zi : Fin (2 ^ N) => finSum (fun r : Fin ((2 ^ q) * dB) =>
+      P.walshDecoder (basisBits zi) r i * P.walshDecoder (basisBits zi) r j)) =
+      (natCast (2 ^ N) * natCast (2 ^ N)) * matId ((2 ^ q) * dB) i j := by
+  let s : Fin (2 ^ N) → Fin (2 ^ N) → S := fun zi yi =>
+    if btf_ip2 (basisBits zi) (basisBits yi) then (-1 : S) else 1
+  let W : Fin (2 ^ N) → Mat ((2 ^ q) * dB) ((2 ^ q) * dB) S := fun yi =>
+    P.kickback (basisBits yi)
+  have hProd : ∀ (zi : Fin (2 ^ N)) (r : Fin ((2 ^ q) * dB)),
+      P.walshDecoder (basisBits zi) r i * P.walshDecoder (basisBits zi) r j =
+      finSum (fun yi : Fin (2 ^ N) => finSum (fun yi' : Fin (2 ^ N) =>
+        (s zi yi * s zi yi') * (W yi r i * W yi' r j))) := by
+    intro zi r
+    unfold walshDecoder
+    rw [← finSum_mul_right]
+    refine finSum_congr (fun yi => ?_)
+    rw [← finSum_mul_left]
+    refine finSum_congr (fun yi' => ?_)
+    simp only [s, W]
+    poly_ring_r
+  calc finSum (fun zi : Fin (2 ^ N) => finSum (fun r : Fin ((2 ^ q) * dB) =>
+          P.walshDecoder (basisBits zi) r i * P.walshDecoder (basisBits zi) r j))
+      = finSum (fun zi => finSum (fun r => finSum (fun yi => finSum (fun yi' =>
+          (s zi yi * s zi yi') * (W yi r i * W yi' r j))))) :=
+        finSum_congr (fun zi => finSum_congr (fun r => hProd zi r))
+    _ = finSum (fun zi => finSum (fun yi => finSum (fun yi' => finSum (fun r =>
+          (s zi yi * s zi yi') * (W yi r i * W yi' r j))))) := by
+        refine finSum_congr (fun zi => ?_)
+        rw [finSum_comm]
+        exact finSum_congr (fun yi => finSum_comm _)
+    _ = finSum (fun yi => finSum (fun yi' => finSum (fun zi => finSum (fun r =>
+          (s zi yi * s zi yi') * (W yi r i * W yi' r j))))) := by
+        rw [finSum_comm]
+        exact finSum_congr (fun yi => finSum_comm _)
+    _ = finSum (fun yi => finSum (fun yi' =>
+          (if yi = yi' then natCast (2 ^ N) else 0) *
+            finSum (fun r => W yi r i * W yi' r j))) := by
+        refine finSum_congr (fun yi => finSum_congr (fun yi' => ?_))
+        rw [← btf_ip2_walsh_pair yi yi', ← finSum_mul_right]
+        exact finSum_congr (fun zi => finSum_mul_left _ _)
+    _ = finSum (fun yi => natCast (2 ^ N) * finSum (fun r => W yi r i * W yi r j)) := by
+        refine finSum_congr (fun yi => ?_)
+        rw [finSum_eq_single yi (fun yi' hne => by simp [Ne.symm hne, zero_mul])]
+        simp
+    _ = finSum (fun _ : Fin (2 ^ N) => natCast (2 ^ N) * matId ((2 ^ q) * dB) i j) := by
+        refine finSum_congr (fun yi => ?_)
+        have hO := congrFun (congrFun (btf_oneway_kickback_orthogonal P (basisBits yi)) i) j
+        unfold matMul transpose at hO
+        rw [← hO]
+    _ = (natCast (2 ^ N) * natCast (2 ^ N)) * matId ((2 ^ q) * dB) i j := by
+        rw [finSum_const]; poly_ring_r
+
+end BtfOneWayQuantumIP2
+
+section BtfOneWayQuantumIP2Bounds
+
+open CommRingOps LinearOrderedCommRing BtfOneWayQuantumIP2Protocol
+
+/-- Cauchy–Schwarz for doubly indexed sums over `Fin dA × Fin n`. -/
+theorem btf_finSum2_cauchy_schwarz {S : Type} [LinearOrderedCommRing S] {dA n : Nat}
+    (f g : Fin dA → Fin n → S) :
+    le (finSum (fun a => finSum (fun i => f a i * g a i)) *
+        finSum (fun a => finSum (fun i => f a i * g a i)))
+      (finSum (fun a => finSum (fun i => f a i * f a i)) *
+        finSum (fun a => finSum (fun i => g a i * g a i))) := by
+  have h := finSum_cauchy_schwarz (fun j : Fin (dA * n) => f (splitIdx j).1 (splitIdx j).2)
+    (fun j : Fin (dA * n) => g (splitIdx j).1 (splitIdx j).2)
+  simp only [finSum_prod_encodePair (R := S) (dS := dA) (dC := n), splitIdx_encodePair] at h
+  exact h
+
+/-- **Bounded-error phase-kickback bound for 1-way entanglement-assisted quantum `IP_2`.**
+    Let `P` be any 1-way protocol with `q` transmitted qubits and arbitrary prior entanglement
+    that outputs `IP_2(x, y)` with error at most `ε` on every input pair, `2 ε ≤ 1`. Bob's kickback
+    operators `W(y) = VB(y)^T Z_acc VB(y)`, combined with Walsh signs into
+    `D(z) = ∑_y (-1)^{IP_2(z, y)} W(y)`, satisfy `∑_z D(z)^T D(z) = 4^N I`
+    (`btf_oneway_walshDecoder_completeness`, via `btf_ip2_walsh_orthogonality`) and recover `z`
+    from Bob's state with weight at least `4^N (1 - 2 ε)^2` (Cauchy–Schwarz against
+    `btf_oneway_walshDecoder_expectation`). The no-signaling identity
+    `btf_oneway_quantum_ip2_nosignaling` then feeds
+    `btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq`, giving
+    `(1 - 2 ε)^2 2^N ≤ 2^(2 q)`. -/
+theorem btf_oneway_quantum_ip2_bounded_error_qubit_bound
+    {S : Type} [LinearOrderedCommRing S] {N q dA dB : Nat}
+    (P : BtfOneWayQuantumIP2Protocol N q dA dB S) (ε : S)
+    (hε : le (natCast 2 * ε) 1)
+    (hCorr : ∀ x y : Fin N → Bool,
+      (btf_ip2 x y = true → le (1 - ε) (P.acceptProb x y)) ∧
+      (btf_ip2 x y = false → le (P.acceptProb x y) ε)) :
+    le ((1 - natCast 2 * ε) * (1 - natCast 2 * ε) * natCast (2 ^ N))
+      (natCast (2 ^ (2 * q))) := by
+  have hδ : le 0 (1 - natCast 2 * ε) := le_iff_sub_nonneg_bp.mp hε
+  have hPowPos : (0 : S) < natCast (2 ^ N) := natCast_pos_bp (Nat.pow_pos (by decide))
+  have hcPos : (0 : S) < natCast (2 ^ N) * natCast (2 ^ N) := mul_pos hPowPos hPowPos
+  -- Each Walsh term contributes at least `1 - 2 ε`.
+  have hTerm : ∀ (z : Fin N → Bool) (idx : Fin (2 ^ N)),
+      le (1 - natCast 2 * ε)
+        ((if btf_ip2 z (basisBits idx) then (-1 : S) else 1) *
+          (1 - natCast 2 * P.acceptProb z (basisBits idx))) := by
+    intro z idx
+    cases h : btf_ip2 z (basisBits idx)
+    · have hA := (hCorr z (basisBits idx)).2 h
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      rw [le_iff_sub_nonneg_bp] at hA ⊢
+      rw [show (1 : S) * (1 - natCast 2 * P.acceptProb z (basisBits idx)) - (1 - natCast 2 * ε) =
+        natCast 2 * (ε - P.acceptProb z (basisBits idx)) by poly_ring_r]
+      exact mul_nonneg (natCast_nonneg_bp 2) hA
+    · have hA := (hCorr z (basisBits idx)).1 h
+      simp only [↓reduceIte]
+      rw [le_iff_sub_nonneg_bp] at hA ⊢
+      rw [show (-1 : S) * (1 - natCast 2 * P.acceptProb z (basisBits idx)) - (1 - natCast 2 * ε) =
+        natCast 2 * (P.acceptProb z (basisBits idx) - (1 - ε)) by
+          rw [natCast_two_eq_one_add_one]; poly_ring_r]
+      exact mul_nonneg (natCast_nonneg_bp 2) hA
+  -- Per-`z` lower bound on the decoded weight.
+  have hLower : ∀ z : Fin N → Bool,
+      le ((natCast (2 ^ N) * natCast (2 ^ N)) * ((1 - natCast 2 * ε) * (1 - natCast 2 * ε)))
+        (finSum (fun a : Fin dA =>
+          btf_vecNormSq (btf_matVec (P.walshDecoder z) (P.bobBranch z a)))) := by
+    intro z
+    let G : S := finSum (fun a : Fin dA =>
+      btf_vecInner (P.bobBranch z a) (btf_matVec (P.walshDecoder z) (P.bobBranch z a)))
+    have hG : le (natCast (2 ^ N) * (1 - natCast 2 * ε)) G := by
+      have h1 := finSum_le_bp (hTerm z)
+      rw [finSum_const] at h1
+      change le _ (finSum _)
+      rw [btf_oneway_walshDecoder_expectation]
+      exact h1
+    have hG0 : le 0 (natCast (2 ^ N) * (1 - natCast 2 * ε)) :=
+      mul_nonneg (natCast_nonneg_bp _) hδ
+    have hSq : le ((natCast (2 ^ N) * (1 - natCast 2 * ε)) * (natCast (2 ^ N) * (1 - natCast 2 * ε)))
+        (G * G) :=
+      le_trans (mul_le_mul_of_nonneg_left_bp hG0 hG)
+        (mul_le_mul_of_nonneg_right_bp hG (le_trans hG0 hG))
+    have hCS := btf_finSum2_cauchy_schwarz (fun a i => P.bobBranch z a i)
+      (fun a i => btf_matVec (P.walshDecoder z) (P.bobBranch z a) i)
+    have hNorm := btf_oneway_quantum_ip2_branch_norm P z
+    unfold btf_vecNormSq btf_vecInner at hNorm
+    rw [hNorm, one_mul] at hCS
+    have hEq : (natCast (2 ^ N) * natCast (2 ^ N)) * ((1 - natCast 2 * ε) * (1 - natCast 2 * ε)) =
+        (natCast (2 ^ N) * (1 - natCast 2 * ε)) * (natCast (2 ^ N) * (1 - natCast 2 * ε)) := by
+      poly_ring_r
+    rw [hEq]
+    exact le_trans hSq hCS
+  -- Feed the decoders into the entanglement-assisted capacity bound.
+  have hCap := btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq
+    (fun (zi : Fin (2 ^ N)) (a : Fin dA) => P.bobBranch (basisBits zi) a)
+    (fun (zi : Fin (2 ^ N)) (r : Fin ((2 ^ q) * dB)) (i : Fin ((2 ^ q) * dB)) =>
+      P.walshDecoder (basisBits zi) r i)
+    P.bobMarginal
+    (fun zi b1 b2 => btf_oneway_quantum_ip2_nosignaling P (basisBits zi) b1 b2)
+    (natCast (2 ^ N) * natCast (2 ^ N))
+    (fun i j => btf_oneway_walshDecoder_completeness P i j)
+  rw [btf_oneway_quantum_ip2_bobMarginal_trace, mul_one] at hCap
+  have hLHS : finSum (fun zi : Fin (2 ^ N) => finSum (fun r : Fin ((2 ^ q) * dB) =>
+      finSum (fun a : Fin dA =>
+        btf_vecInner (fun i => P.walshDecoder (basisBits zi) r i) (P.bobBranch (basisBits zi) a) *
+        btf_vecInner (fun i => P.walshDecoder (basisBits zi) r i) (P.bobBranch (basisBits zi) a)))) =
+      finSum (fun zi : Fin (2 ^ N) => finSum (fun a : Fin dA =>
+        btf_vecNormSq (btf_matVec (P.walshDecoder (basisBits zi)) (P.bobBranch (basisBits zi) a)))) :=
+    finSum_congr (fun zi => finSum_comm _)
+  rw [hLHS] at hCap
+  have hSum := finSum_le_bp (fun zi : Fin (2 ^ N) => hLower (basisBits zi))
+  rw [finSum_const] at hSum
+  have hTot := le_trans hSum hCap
+  have hQ : (natCast (2 ^ q) : S) * natCast (2 ^ q) = natCast (2 ^ (2 * q)) := by
+    rw [← natCast_mul, ← Nat.pow_add, show q + q = 2 * q by omega]
+  rw [hQ] at hTot
+  refine le_of_mul_le_mul_pos_left_bp hcPos ?_
+  have hRe : natCast (2 ^ N) *
+        ((natCast (2 ^ N) * natCast (2 ^ N)) * ((1 - natCast 2 * ε) * (1 - natCast 2 * ε))) =
+      (natCast (2 ^ N) * natCast (2 ^ N)) *
+        ((1 - natCast 2 * ε) * (1 - natCast 2 * ε) * natCast (2 ^ N)) := by poly_ring_r
+  rw [← hRe]
+  exact hTot
+
+/-- **Exact 1-way entanglement-assisted quantum `IP_2` needs `N / 2` qubits
+    (Cleve–van Dam–Nielsen–Tapp).** If a 1-way protocol `P` with `q` transmitted qubits and
+    arbitrary prior entanglement outputs `IP_2(x, y)` with certainty on every input pair, then
+    `2^N ≤ 2^(2 q)` and `N ≤ 2 q`. This is the `ε = 0` case of
+    `btf_oneway_quantum_ip2_bounded_error_qubit_bound`. -/
+theorem btf_oneway_quantum_ip2_requires_half_N_qubits
+    {S : Type} [LinearOrderedCommRing S] {N q dA dB : Nat}
+    (P : BtfOneWayQuantumIP2Protocol N q dA dB S)
+    (hExact : ∀ x y : Fin N → Bool, P.acceptProb x y = if btf_ip2 x y then 1 else 0) :
+    2 ^ N ≤ 2 ^ (2 * q) ∧ N ≤ 2 * q := by
+  have hB := btf_oneway_quantum_ip2_bounded_error_qubit_bound P 0
+    (by rw [mul_zero]; exact Or.inl zero_lt_one)
+    (fun x y => ⟨fun h => by rw [hExact x y, h, sub_zero]; exact le_refl _,
+      fun h => by rw [hExact x y, h]; exact le_refl _⟩)
+  rw [mul_zero, sub_zero, one_mul, one_mul] at hB
+  have hPow : 2 ^ N ≤ 2 ^ (2 * q) := by
+    rcases Nat.lt_or_ge (2 ^ (2 * q)) (2 ^ N) with hgt | hle
+    · exfalso
+      have hlt : (natCast (2 ^ (2 * q)) : S) < natCast (2 ^ N) := natCast_lt_natCast_bp hgt
+      exact lt_irrefl _ (lt_of_le_of_lt hB hlt)
+    · exact hle
+  exact ⟨hPow, btf_le_of_pow2_le hPow⟩
+
+end BtfOneWayQuantumIP2Bounds
+
+section BtfPRBoxAndVanDamFirewallSynthesis
+
+open CommRingOps
+
+/-- **Nonlocality firewall synthesis for `IP_2` (`btf_vandam_prbox_1bit_ip2_collapse`).**
+    For `N ≥ 7`:
     1. Every single `PR-box` satisfies exact marginal no-signaling (`btf_prbox_exact_nosignaling`)
-       while achieving `CHSH = 4` (`2 * CHSH = 8`, strictly exceeding Tsirelson's `2√2`).
-    2. `N` shared `PR-boxes` + **1 single classical bit** compute `IP_2(x, y)` with 100% certainty
-       on EVERY valid outcome tuple (`btf_vandam_prbox_1bit_ip2_exact`).
-    3. By contrast, classical 1-way exact `IP_2` requires at least `N` bits (`N ≤ c`), AND
-       quantum entanglement-assisted exact `IP_2` (with arbitrary pre-shared entanglement) requires
-       at least `N / 2` qubits (`N ≤ 2 q`, so for any `N ≥ 7`, even `3` qubits / `6` bits cannot
-       suffice, violating any fixed holographic `q ≤ 3` boundary budget when `PR-boxes` collapse
-       the cost to `1` bit)! -/
+       while achieving `CHSH = 4` (`2 * CHSH = 8`, above Tsirelson's `2√2`).
+    2. `N` shared `PR-boxes` and one classical bit compute `IP_2(x, y)` with certainty on every
+       valid outcome tuple (`btf_vandam_prbox_1bit_ip2_exact`).
+    3. Every exact classical 1-way protocol for `IP_2` sends at least `7` bits
+       (`btf_ip2_classical_1way_needs_N_bits`).
+    4. Every exact 1-way entanglement-assisted quantum protocol for `IP_2`, over any ordered scalar
+       ring and with prior entanglement of any dimension, sends at least `4` qubits
+       (`btf_oneway_quantum_ip2_requires_half_N_qubits`). -/
 theorem btf_vandam_prbox_1bit_ip2_collapse {N : Nat} (hN7 : 7 ≤ N) :
     (∀ x y1 y2 a : Bool,
       btf_prBoxProb2 a false x y1 + btf_prBoxProb2 a true x y1 = 1 ∧
@@ -2307,13 +2736,17 @@ theorem btf_vandam_prbox_1bit_ip2_collapse {N : Nat} (hN7 : 7 ≤ N) :
       btf_vanDamBobDecode (btf_vanDamAliceMsg a) b = btf_ip2 x y) ∧
     (∀ (c : Nat) (msg : (Fin N → Bool) → Fin (2 ^ c)) (dec : Fin (2 ^ c) → (Fin N → Bool) → Bool),
       (∀ x y : Fin N → Bool, dec (msg x) y = btf_ip2 x y) → 7 ≤ c) ∧
-    (∀ (q : Nat), N ≤ 2 * q → 4 ≤ q) := by
+    (∀ (S : Type) [LinearOrderedCommRing S] (q dA dB : Nat)
+      (P : BtfOneWayQuantumIP2Protocol N q dA dB S),
+      (∀ x y : Fin N → Bool, P.acceptProb x y = if btf_ip2 x y then 1 else 0) → 4 ≤ q) := by
   refine ⟨btf_prbox_exact_nosignaling.2.1,
     btf_prbox_exact_nosignaling.2.2.2.1,
     fun x y a b hV => btf_vandam_prbox_1bit_ip2_exact x y a b hV,
     fun c msg dec hC => Nat.le_trans hN7 (btf_ip2_classical_1way_needs_N_bits msg dec hC).2,
-    fun q hQ => by omega⟩
+    fun S _ q dA dB P hP => ?_⟩
+  have hQ := (btf_oneway_quantum_ip2_requires_half_N_qubits P hP).2
+  omega
 
-end BtfPRBoxAndVanDamFirewall
+end BtfPRBoxAndVanDamFirewallSynthesis
 
 end PvPCore

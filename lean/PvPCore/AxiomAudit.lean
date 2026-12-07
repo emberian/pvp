@@ -1230,6 +1230,11 @@ import PvPCore.ThermodynamicCatalyticInversion
 #print axioms PvPCore.wwr_graviton_plus_kepler_forces_d3
 #print axioms PvPCore.wwr_fivefold_d3_singleton
 #print axioms PvPCore.wwr_d3_neighbor_separations
+#print axioms PvPCore.wwr_ym_coupling_dim_eq
+#print axioms PvPCore.wwr_ym_gauge_dim_eq
+#print axioms PvPCore.wwr_ymDims_unique
+#print axioms PvPCore.wwr_ymRenormalizable_iff_forall
+#print axioms PvPCore.wwr_poincarePeierlsWindow_iff
 
 -- Gauss-Law Baryogenesis Exclusion, Sakharov Unitarity/CPT & Nanopoulos-Weinberg Interference, SM15 vs SM16 nu_R Anomaly Cancellation, & Tsirelson 2*sqrt(2) vs van Dam PR-Box Holographic Firewall
 #print axioms PvPCore.btf_local_gauss_forbids_net_charge_and_moment_generation
@@ -1275,7 +1280,14 @@ import PvPCore.ThermodynamicCatalyticInversion
 #print axioms PvPCore.btf_vandam_prbox_1bit_universal_boolean_eval
 #print axioms PvPCore.btf_ip2_classical_1way_needs_N_bits
 #print axioms PvPCore.btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq
-#print axioms PvPCore.btf_quantum_ip2_requires_half_N_qubits
+#print axioms PvPCore.btf_oneway_quantum_ip2_requires_half_N_qubits
+#print axioms PvPCore.btf_oneway_quantum_ip2_bounded_error_qubit_bound
+#print axioms PvPCore.btf_oneway_quantum_ip2_nosignaling
+#print axioms PvPCore.btf_oneway_quantum_ip2_bobMarginal_trace
+#print axioms PvPCore.btf_oneway_kickback_orthogonal
+#print axioms PvPCore.btf_oneway_kickback_expectation
+#print axioms PvPCore.btf_oneway_walshDecoder_completeness
+#print axioms PvPCore.btf_ip2_walsh_pair
 #print axioms PvPCore.btf_ip2_walsh_orthogonality
 #print axioms PvPCore.btf_vandam_prbox_1bit_ip2_collapse
 
@@ -1287,7 +1299,16 @@ import PvPCore.ThermodynamicCatalyticInversion
 #print axioms PvPCore.tci_bulkPinch_eq_kraus
 #print axioms PvPCore.tci_bulkPinch_isPSD
 #print axioms PvPCore.tci_bulkPinch_preserves_diagonal_states
-#print axioms PvPCore.tci_dephased_variable_time_restoration
+#print axioms PvPCore.tci_stepwise_bqskincl_uniform_horizon_restores
+#print axioms PvPCore.tci_unitary_halt_fixing_blocks_halting
+#print axioms PvPCore.TciStepwiseBQSkinCLMachine.stepCPTP_trace
+#print axioms PvPCore.TciStepwiseBQSkinCLMachine.stepCPTP_halted
+#print axioms PvPCore.TciStepwiseBQSkinCLMachine.stepCPTP_running
+#print axioms PvPCore.tci_permCtrl_unitary
+#print axioms PvPCore.tci_clockedSkin_trajectory
+#print axioms PvPCore.tci_clockedSkin_uniform_horizon
+#print axioms PvPCore.tci_skinDJ_support
+#print axioms PvPCore.tci_productBQSkinCL_correct
 #print axioms PvPCore.tci_coherent_vs_dephased_variable_time_dichotomy
 #print axioms PvPCore.tci_classical_catalytic_query_collapse
 #print axioms PvPCore.tci_classical_catalytic_query_collapse_uniform

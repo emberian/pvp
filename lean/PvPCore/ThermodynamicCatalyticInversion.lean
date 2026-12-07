@@ -1,24 +1,29 @@
 /-
   PvPCore/ThermodynamicCatalyticInversion.lean
-  Constructive, `100%` `Classical.choice`-free, zero-`sorryAx`, zero-`Lean.ofReduceBool`
-  mechanization of:
+  Constructive mechanization (no `Classical.choice`, `sorryAx`, or `Lean.ofReduceBool`) of:
     1. `BQSkinCL` — Dephasing as Computational Liberation & Simultaneous Dominance over
        both `CL^O` and exact coherent `QCL^O`:
          * Thermal `Z`-pinching / MASA projection superoperator `tci_bulkPinch` on
            `H_skin ⊗ H_bulk` (`idempotent`, `trace-preserving`, explicit Kraus CPTP form,
            fixes every bulk-diagonal state `∑_τ p_τ ρ_S(τ) ⊗ |τ⟩⟨τ|`).
-         * Variable-time catalytic restoration on bulk-diagonal states
-           (`tci_dephased_variable_time_restoration`) contrasted with exact coherent `QCL`
+         * Operational stepwise machine `TciStepwiseBQSkinCLMachine`: one fixed step unitary, a
+           measured skin halting flag, and per-step bulk dephasing. Halted branches are frozen while
+           slower branches continue; at a single uniform horizon every bulk-diagonal mixture is
+           restored (`tci_stepwise_bqskincl_uniform_horizon_restores`). A purely unitary step that
+           fixes halted states cannot reach them (`tci_unitary_halt_fixing_blocks_halting`).
+         * Clocked skin controllers with branch-dependent halting times
+           (`tci_clockedSkin_uniform_horizon`), contrasted with exact coherent `QCL`
            catalyst-independent halting (`qcl_step_halt_prob_catalyst_independent`, concrete
-           `T(0)=1 ≠ 2=T(1)` dichotomy witness).
+           `T(0) = 2 ≠ 3 = T(1)` witness in `tci_coherent_vs_dephased_variable_time_dichotomy`).
          * Constructive Classical Catalytic Query Collapse (`tci_classical_catalytic_query_collapse`,
            both worst-case and `htArgminFin` pigeonhole total-query collapse).
          * Exact 1-query quantum skin Deutsch–Jozsa / Bernstein–Vazirani speedup vs. constructive
            `2^(m-1)`-query adversary lower bound for any `CL` machine of arbitrary bulk size
            (`tci_skin_hadamard_parity_separation`).
-         * Grand Unification (`tci_bqskincl_strictly_dominates_both_cl_and_qcl`): on the product
-           oracle `O_match × f_skin`, `BQSkinCL` solves the joint XOR task with exact zero error
-           and exact bulk restoration while BOTH `CL` and exact coherent `QCL` provably fail.
+         * Simultaneous dominance (`tci_bqskincl_strictly_dominates_both_cl_and_qcl`): on the product
+           oracle `O_match × f_skin`, the operational `BQSkinCL` machine
+           (`tci_productBQSkinCL_correct`) solves the joint XOR task with zero error and exact bulk
+           restoration at uniform horizon `M + 3`, while both `CL` and exact coherent `QCL` fail.
     2. Exact 4-Pass Streaming `IP_2(x, y)` Catalytic Upper Bound (`tci_four_pass_catalytic_ip2_exact`):
          * 1 clean bit + `N` classical catalytic bits, 4 reversible CNOT/Toffoli passes, exact
            `τ_final = τ_0` restoration and exact `acc_final = ip2(x, y)` for all `N, x, y, τ_0`.
@@ -61,6 +66,18 @@ private theorem tci_ite_pos {p : Prop} [Decidable p] {α : Type} {a b : α} (h :
   split
   · rfl
   · exact absurd h ‹_›
+
+private theorem tci_dite_pos {c : Prop} [Decidable c] {α : Type} {t : c → α} {e : ¬ c → α}
+    (h : c) : dite c t e = t h := by
+  split
+  · rfl
+  · exact absurd h ‹_›
+
+private theorem tci_dite_neg {c : Prop} [Decidable c] {α : Type} {t : c → α} {e : ¬ c → α}
+    (h : ¬ c) : dite c t e = e h := by
+  split
+  · exact absurd ‹_› h
+  · rfl
 
 private theorem tci_ite_neg {p : Prop} [Decidable p] {α : Type} {a b : α} (h : ¬ p) :
     (if p then a else b) = b := by
@@ -609,11 +626,11 @@ theorem tci_real_sum_sq_le_card {n : Nat} (a : Fin n → R) :
       mul_comm (finSum fun i => a i * a i)] at hcs
   exact hcs
 
-/-- Complex Cauchy–Schwarz: `|⟨u, v⟩|^2 ≤ ‖u‖^2 · ‖v‖^2` over ANY `LinearOrderedCommRing R`. -/
+/-- Complex Cauchy–Schwarz: `|⟨u, v⟩|^2 ≤ ‖u‖^2 · ‖v‖^2` over any `LinearOrderedCommRing R`. -/
 theorem tci_complex_cauchy_schwarz {n : Nat} (u v : Fin n → ComplexPair R) :
     le (normSq (cInner u v)) (cNormSq u * cNormSq v) := by
   -- Lagrange identity for complex sequences:
-  -- `2 (‖u‖² ‖v‖² - |⟨u, v⟩|²) = ∑_{i, j} |u_i v_j - u_j v_i|² ≥ 0`!
+  -- `2 (‖u‖² ‖v‖² - |⟨u, v⟩|²) = ∑_{i, j} |u_i v_j - u_j v_i|² ≥ 0`
   rw [le_iff_sub_nonneg_bp]
   apply nonneg_of_two_mul_nonneg
   have hident : finSum (fun i : Fin n => finSum (fun j : Fin n =>
@@ -754,7 +771,7 @@ theorem tci_walshMat_symm (n : Nat) :
     transpose (walshMat n (R := R)) = walshMat n := by
   funext i j; simp only [transpose, walshMat, bitVecDot_comm]
 
-/-- Exact Walsh–Hadamard orthogonality identity over ANY `CommRingOps R`:
+/-- Exact Walsh–Hadamard orthogonality identity over any `CommRingOps R`:
     `W_n · W_n = 2^n · I_{2^n}`. -/
 theorem tci_walshMat_mul_self (n : Nat) :
     matMul (walshMat n (R := R)) (walshMat n (R := R)) =
@@ -959,212 +976,924 @@ theorem tci_bulkPinch_isPSD {R : Type} [LinearOrderedCommRing R] {dSkin dBulk : 
     (fun τ : Fin dBulk => matKron (matId dSkin) (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R)))
     hρ
 
-/-! #### 1B. Dephased Variable-Time Catalytic Restoration vs. Exact Coherent `QCL` Rigidity -/
+/-! #### 1B. Operational Stepwise `BQSkinCL` Machine with Per-Step Bulk Dephasing -/
 
-section VariableTimeLiberation
+section StepwiseBQSkinCL
 
 variable {R : Type} [CommRingOps R]
 
-/-- A variable-time reversible `BQSkinCL` trajectory on `H_skin ⊗ H_bulk`:
-    each bulk sector `τ : Fin dBulk` executes a `τ`-dependent finite trajectory of length
-    `haltTime τ` via unitary operators `stepU τ t`, halting at step `haltTime τ` with restored
-    bulk basis state `|τ⟩` and skin output density matrix `outSkin τ`. -/
-structure TciDephasedVarTimeTrajectory (dSkin dBulk : Nat) (R : Type) [CommRingOps R] where
-  haltTime : Fin dBulk → Nat
-  stepU : Fin dBulk → Nat → Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)
-  stepU_unitary : ∀ τ t, IsUnitaryMat (stepU τ t)
-  initSkin : Mat dSkin dSkin (ComplexPair R)
-  outSkin : Fin dBulk → Mat dSkin dSkin (ComplexPair R)
-  /-- Cumulative unitary evolution `U_{T(τ)-1, τ} ⋯ U_{0, τ}` along branch `τ`. -/
-  cumU : Fin dBulk → Nat → Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R) :=
-    fun τ t =>
-      Nat.rec (matId (dSkin * dBulk)) (fun k acc => matMul (stepU τ k) acc) t
-  /-- At its own halting time `haltTime τ`, branch `τ` cleanly restores `|τ⟩⟨τ|`. -/
-  branch_restores : ∀ τ : Fin dBulk,
-    let U := cumU τ (haltTime τ)
-    matMul (matMul U (matKron initSkin (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R))))
-      (cAdjoint U) =
-      matKron (outSkin τ) (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R))
+private theorem tci_conj_zero : conj (0 : ComplexPair R) = 0 := by ext <;> simp <;> poly_ring_r
 
-theorem TciDephasedVarTimeTrajectory.cumU_unitary {dSkin dBulk : Nat}
-    (T : TciDephasedVarTimeTrajectory dSkin dBulk R)
-    (hcum : ∀ τ t, T.cumU τ t =
-      Nat.rec (matId (dSkin * dBulk)) (fun k acc => matMul (T.stepU τ k) acc) t)
-    (τ : Fin dBulk) : ∀ t : Nat, IsUnitaryMat (T.cumU τ t) := by
-  intro t
-  rw [hcum τ t]
-  induction t with
-  | zero => exact isUnitaryMat_id _
-  | succ k ih => exact isUnitaryMat_mul (T.stepU_unitary τ k) ih
+private theorem tci_conj_one : conj (1 : ComplexPair R) = 1 := by ext <;> simp <;> poly_ring_r
 
-/-- **Dephased Variable-Time Catalytic Restoration (`tci_dephased_variable_time_restoration`)**:
-    On ANY bulk-diagonal state `ρ_init = ∑_τ p_τ (initSkin ⊗ |τ⟩⟨τ|)` (invariant under
-    `tci_bulkPinch`), executing ANY `τ`-dependent variable-time reversible trajectory
-    `{U_{t, τ}}_{t < T(τ)}` — EVEN WHEN `T(τ_1) ≠ T(τ_2)` — produces a bulk-diagonal final
-    state whose bulk marginal equals `Tr_skin(ρ_init)` with **EXACT ZERO ERROR**! -/
-theorem tci_dephased_variable_time_restoration {dSkin dBulk : Nat}
-    (T : TciDephasedVarTimeTrajectory dSkin dBulk R)
-    (hcum_unit : ∀ τ : Fin dBulk, IsUnitaryMat (T.cumU τ (T.haltTime τ)))
-    (p : Fin dBulk → ComplexPair R)
-    (hTrInit : matTrace T.initSkin = 1) :
-    let ρInit := tci_bulkDiagState p (fun _ => T.initSkin)
-    let ρFinal := matFinSum (fun τ : Fin dBulk =>
-      matScale (p τ)
-        (matMul (matMul (T.cumU τ (T.haltTime τ))
-            (matKron T.initSkin (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R))))
-          (cAdjoint (T.cumU τ (T.haltTime τ)))))
-    tci_bulkPinch ρInit = ρInit ∧
-    tci_bulkPinch ρFinal = ρFinal ∧
-    partialTraceSys ρFinal =
-      matFinSum (fun τ : Fin dBulk =>
-        matScale (p τ) (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R))) ∧
-    partialTraceSys ρFinal = partialTraceSys ρInit := by
-  intro ρInit ρFinal
-  have hFinalEq : ρFinal = tci_bulkDiagState p T.outSkin := by
-    funext r c
-    simp only [ρFinal, tci_bulkDiagState, matFinSum]
-    exact finSum_congr (fun τ => congrFun (congrFun (congrArg (matScale (p τ)) (T.branch_restores τ)) r) c)
-  have hTrOut : ∀ τ : Fin dBulk, matTrace (T.outSkin τ) = 1 := by
+private theorem tci_conj_ite {c : Prop} [Decidable c] (x : ComplexPair R) :
+    conj (if c then x else 0) = if c then conj x else 0 := by
+  by_cases h : c
+  · rw [tci_ite_pos h, tci_ite_pos h]
+  · rw [tci_ite_neg h, tci_ite_neg h, tci_conj_zero]
+
+theorem tci_cMatVec_matMul {D : Nat} (A B : Mat D D (ComplexPair R)) (v : Fin D → ComplexPair R) :
+    cMatVec (matMul A B) v = cMatVec A (cMatVec B v) := by
+  funext i; unfold cMatVec matMul
+  calc finSum (fun j => finSum (fun k => A i k * B k j) * v j)
+      = finSum (fun j => finSum (fun k => A i k * (B k j * v j))) :=
+        finSum_congr (fun j => by rw [← finSum_mul_right]; exact finSum_congr (fun k => mul_assoc _ _ _))
+    _ = finSum (fun k => finSum (fun j => A i k * (B k j * v j))) := finSum_comm _
+    _ = finSum (fun k => A i k * finSum (fun j => B k j * v j)) :=
+        finSum_congr (fun k => finSum_mul_left _ _)
+
+theorem tci_cMatVec_matId {D : Nat} (v : Fin D → ComplexPair R) : cMatVec (matId D) v = v := by
+  funext i; unfold cMatVec matId
+  rw [finSum_eq_single i (fun j hj => by rw [tci_ite_neg (Ne.symm hj), zero_mul])]
+  rw [tci_ite_pos rfl, one_mul]
+
+theorem tci_cMatVec_zero {D : Nat} (U : Mat D D (ComplexPair R)) :
+    cMatVec U (fun _ => (0 : ComplexPair R)) = fun _ => 0 := by
+  funext i; unfold cMatVec; exact finSum_eq_zero (fun j => mul_zero _)
+
+theorem tci_cMatVec_stdKet {D : Nat} (U : Mat D D (ComplexPair R)) (j : Fin D) :
+    cMatVec U (stdKet j) = fun i => U i j := by
+  funext i; unfold cMatVec stdKet
+  rw [finSum_eq_single j (fun k hk => by rw [tci_ite_neg hk, mul_zero]), tci_ite_pos rfl, mul_one]
+
+theorem tci_cProjKetCP_zero {D : Nat} :
+    cProjKetCP (fun _ : Fin D => (0 : ComplexPair R)) = fun _ _ => 0 := by
+  funext i j; unfold cProjKetCP cOuterKetCP; exact zero_mul _
+
+theorem tci_stdKet_encodePair {dS dC : Nat} (a : Fin dS) (b : Fin dC) :
+    (stdKet (encodePair (a, b)) : Fin (dS * dC) → ComplexPair R) = vecKron (stdKet a) (stdKet b) := by
+  apply vec_prod_ext; intro i t
+  rw [vecKron_encodePair]; unfold stdKet
+  by_cases hi : i = a
+  · by_cases ht : t = b
+    · subst hi ht; rw [tci_ite_pos rfl, tci_ite_pos rfl, tci_ite_pos rfl, one_mul]
+    · have hne : encodePair (i, t) ≠ encodePair (a, b) :=
+        fun h => ht (congrArg Prod.snd (encodePair_inj h))
+      rw [tci_ite_neg hne, tci_ite_neg ht, mul_zero]
+  · have hne : encodePair (i, t) ≠ encodePair (a, b) :=
+      fun h => hi (congrArg Prod.fst (encodePair_inj h))
+    rw [tci_ite_neg hne, tci_ite_neg hi, zero_mul]
+
+theorem tci_matTrace_cProjKetCP_stdKet {D : Nat} (j : Fin D) :
+    matTrace (cProjKetCP (stdKet j : Fin D → ComplexPair R)) = 1 := by
+  unfold matTrace cProjKetCP cOuterKetCP stdKet
+  rw [finSum_eq_single j (fun k hk => by rw [tci_ite_neg hk, zero_mul])]
+  rw [tci_ite_pos rfl, tci_conj_one, one_mul]
+
+/-- Halting-flag projector on `H_skin ⊗ H_bulk`: the diagonal `0/1` matrix keeping exactly the
+    basis states `|s, τ⟩` whose skin index satisfies `isHalted s = b`. -/
+def tci_haltMask {dSkin dBulk : Nat} (isHalted : Fin dSkin → Bool) (b : Bool) :
+    Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R) :=
+  fun r c => if r = c ∧ isHalted (splitIdx r).1 = b then 1 else 0
+
+theorem tci_haltMask_cMatVec {dSkin dBulk : Nat} (isHalted : Fin dSkin → Bool) (b : Bool)
+    (v : Fin (dSkin * dBulk) → ComplexPair R) :
+    cMatVec (tci_haltMask isHalted b) v =
+      fun i => if isHalted (splitIdx i).1 = b then v i else 0 := by
+  funext i
+  unfold cMatVec tci_haltMask
+  rw [finSum_eq_single i (fun j hj => by
+    rw [tci_ite_neg (p := i = j ∧ isHalted (splitIdx i).1 = b) (fun h => hj h.1.symm), zero_mul])]
+  by_cases h : isHalted (splitIdx i).1 = b
+  · rw [tci_ite_pos (p := i = i ∧ isHalted (splitIdx i).1 = b) ⟨rfl, h⟩, tci_ite_pos h, one_mul]
+  · rw [tci_ite_neg (p := i = i ∧ isHalted (splitIdx i).1 = b) (fun h' => h h'.2),
+      tci_ite_neg h, zero_mul]
+
+theorem tci_haltMask_cAdjoint {dSkin dBulk : Nat} (isHalted : Fin dSkin → Bool) (b : Bool) :
+    cAdjoint (tci_haltMask (dBulk := dBulk) (R := R) isHalted b) = tci_haltMask isHalted b := by
+  funext r c
+  unfold cAdjoint tci_haltMask
+  by_cases hrc : r = c
+  · subst hrc
+    by_cases h : isHalted (splitIdx r).1 = b
+    · rw [tci_ite_pos (p := r = r ∧ isHalted (splitIdx r).1 = b) ⟨rfl, h⟩, tci_conj_one]
+    · rw [tci_ite_neg (p := r = r ∧ isHalted (splitIdx r).1 = b) (fun h' => h h'.2), tci_conj_zero]
+  · rw [tci_ite_neg (p := c = r ∧ isHalted (splitIdx c).1 = b) (fun h' => hrc h'.1.symm),
+      tci_ite_neg (p := r = c ∧ isHalted (splitIdx r).1 = b) (fun h' => hrc h'.1), tci_conj_zero]
+
+theorem tci_haltMask_mul_self {dSkin dBulk : Nat} (isHalted : Fin dSkin → Bool) (b : Bool) :
+    matMul (tci_haltMask (dBulk := dBulk) (R := R) isHalted b) (tci_haltMask isHalted b) =
+      tci_haltMask isHalted b := by
+  funext r c
+  have hcol := congrFun (tci_haltMask_cMatVec (dBulk := dBulk) (R := R) isHalted b
+    (fun i => tci_haltMask isHalted b i c)) r
+  unfold cMatVec at hcol
+  unfold matMul
+  rw [hcol]
+  unfold tci_haltMask
+  by_cases h : isHalted (splitIdx r).1 = b
+  · rw [tci_ite_pos h]
+  · rw [tci_ite_neg h, tci_ite_neg (p := r = c ∧ isHalted (splitIdx r).1 = b) (fun h' => h h'.2)]
+
+theorem tci_haltMask_add {dSkin dBulk : Nat} (isHalted : Fin dSkin → Bool) :
+    matAdd (tci_haltMask (dBulk := dBulk) (R := R) isHalted true) (tci_haltMask isHalted false) =
+      matId (dSkin * dBulk) := by
+  funext r c
+  unfold matAdd tci_haltMask matId
+  by_cases hrc : r = c
+  · subst hrc
+    cases h : isHalted (splitIdx r).1
+    · rw [tci_ite_neg (p := r = r ∧ false = true) (fun h' => Bool.noConfusion h'.2),
+        tci_ite_pos (p := r = r ∧ false = false) ⟨rfl, rfl⟩, tci_ite_pos rfl, zero_add]
+    · rw [tci_ite_pos (p := r = r ∧ true = true) ⟨rfl, rfl⟩,
+        tci_ite_neg (p := r = r ∧ true = false) (fun h' => Bool.noConfusion h'.2),
+        tci_ite_pos rfl, add_zero]
+  · rw [tci_ite_neg (p := r = c ∧ isHalted (splitIdx r).1 = true) (fun h' => hrc h'.1),
+      tci_ite_neg (p := r = c ∧ isHalted (splitIdx r).1 = false) (fun h' => hrc h'.1),
+      tci_ite_neg hrc, zero_add]
+
+theorem tci_haltMask_vecKron {dSkin dBulk : Nat} (isHalted : Fin dSkin → Bool) (b : Bool)
+    (ψ : Fin dSkin → ComplexPair R) (τ : Fin dBulk) :
+    cMatVec (tci_haltMask isHalted b) (vecKron ψ (stdKet τ)) =
+      vecKron (fun s => if isHalted s = b then ψ s else 0) (stdKet τ) := by
+  rw [tci_haltMask_cMatVec]
+  funext i
+  unfold vecKron
+  dsimp only
+  by_cases h : isHalted (splitIdx i).1 = b
+  · rw [tci_ite_pos h, tci_ite_pos h]
+  · rw [tci_ite_neg h, tci_ite_neg h, zero_mul]
+
+theorem tci_bulkPinch_proj_vecKron_stdKet {dSkin dBulk : Nat}
+    (ψ : Fin dSkin → ComplexPair R) (τ : Fin dBulk) :
+    tci_bulkPinch (cProjKetCP (vecKron ψ (stdKet τ))) = cProjKetCP (vecKron ψ (stdKet τ)) := by
+  apply mat_prod_ext; intro i t1 j t2
+  rw [tci_bulkPinch_encodePair]
+  by_cases h12 : t1 = t2
+  · rw [tci_ite_pos h12]
+  · rw [tci_ite_neg h12]
+    unfold cProjKetCP cOuterKetCP
+    rw [vecKron_encodePair, vecKron_encodePair]
+    unfold stdKet
+    by_cases h1 : t1 = τ
+    · have h2 : t2 ≠ τ := fun h => h12 (h1.trans h.symm)
+      rw [tci_ite_neg h2, mul_zero, tci_conj_zero, mul_zero]
+    · rw [tci_ite_neg h1, mul_zero, zero_mul]
+
+/-- Operational stepwise `BQSkinCL` machine on `H_skin ⊗ H_bulk`: one fixed global unitary
+    `stepU`, a skin halting flag `isHalted`, and a skin acceptance flag `accepts`.
+
+    One global step (`stepCPTP`) measures the skin halting flag: branches whose flag is set are left
+    untouched, all other branches are advanced by `stepU`, and the bulk register is then
+    `Z`-dephased by `tci_bulkPinch`. The halting flag is measured instead of being encoded as a fixed
+    subspace of `stepU`, because a unitary fixing every halted basis state leaves the non-halted
+    subspace invariant, so no branch could ever halt (`tci_unitary_halt_fixing_blocks_halting`). -/
+structure TciStepwiseBQSkinCLMachine (dSkin dBulk : Nat) (R : Type) [CommRingOps R] where
+  stepU : Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)
+  stepU_unitary : IsUnitaryMat stepU
+  isHalted : Fin dSkin → Bool
+  accepts : Fin dSkin → Bool
+
+namespace TciStepwiseBQSkinCLMachine
+
+variable {dSkin dBulk : Nat}
+
+/-- One operational global step: halting-flag measurement with Kraus operators
+    `{Π_halt, stepU · Π_run}`, followed by per-step bulk `Z`-dephasing. -/
+def stepCPTP (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
+    (ρ : Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)) :
+    Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R) :=
+  tci_bulkPinch (matAdd
+    (matMul (matMul (tci_haltMask M.isHalted true) ρ) (cAdjoint (tci_haltMask M.isHalted true)))
+    (matMul (matMul (matMul M.stepU (tci_haltMask M.isHalted false)) ρ)
+      (cAdjoint (matMul M.stepU (tci_haltMask M.isHalted false)))))
+
+/-- Fixed-horizon execution: `T` uniform applications of `stepCPTP` (the horizon does not depend
+    on the bulk configuration). -/
+def runCPTP (M : TciStepwiseBQSkinCLMachine dSkin dBulk R) :
+    Nat → Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R) →
+      Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)
+  | 0, ρ => ρ
+  | t + 1, ρ => M.stepCPTP (M.runCPTP t ρ)
+
+/-- Probability mass on halted skin configurations. -/
+def haltMass (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
+    (ρ : Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)) : ComplexPair R :=
+  finSum (fun i : Fin (dSkin * dBulk) => if M.isHalted (splitIdx i).1 then ρ i i else 0)
+
+/-- Probability mass on halted and accepting skin configurations. -/
+def acceptMass (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
+    (ρ : Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)) : ComplexPair R :=
+  finSum (fun i : Fin (dSkin * dBulk) =>
+    if (M.isHalted (splitIdx i).1 && M.accepts (splitIdx i).1) then ρ i i else 0)
+
+theorem stepCPTP_cProjKetCP (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
+    (v : Fin (dSkin * dBulk) → ComplexPair R) :
+    M.stepCPTP (cProjKetCP v) =
+      tci_bulkPinch (matAdd (cProjKetCP (cMatVec (tci_haltMask M.isHalted true) v))
+        (cProjKetCP (cMatVec M.stepU (cMatVec (tci_haltMask M.isHalted false) v)))) := by
+  unfold stepCPTP
+  rw [cConj_cProjKetCP, cConj_cProjKetCP, tci_cMatVec_matMul]
+
+/-- Running branches advance by `stepU`: if the skin vector `ψ` carries no halted amplitude and
+    `stepU (ψ ⊗ |τ⟩) = ψ' ⊗ |τ⟩`, one operational step maps `|ψ⟩⟨ψ| ⊗ |τ⟩⟨τ|` to
+    `|ψ'⟩⟨ψ'| ⊗ |τ⟩⟨τ|`. -/
+theorem stepCPTP_running (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
+    (ψ ψ' : Fin dSkin → ComplexPair R) (τ : Fin dBulk)
+    (hRun : ∀ s, M.isHalted s = true → ψ s = 0)
+    (hU : cMatVec M.stepU (vecKron ψ (stdKet τ)) = vecKron ψ' (stdKet τ)) :
+    M.stepCPTP (cProjKetCP (vecKron ψ (stdKet τ))) = cProjKetCP (vecKron ψ' (stdKet τ)) := by
+  rw [stepCPTP_cProjKetCP, tci_haltMask_vecKron, tci_haltMask_vecKron]
+  have h1 : (fun s => if M.isHalted s = true then ψ s else 0) = fun _ => 0 := by
+    funext s
+    by_cases h : M.isHalted s = true
+    · rw [tci_ite_pos h, hRun s h]
+    · rw [tci_ite_neg h]
+  have h2 : (fun s => if M.isHalted s = false then ψ s else 0) = ψ := by
+    funext s
+    cases h : M.isHalted s
+    · rw [tci_ite_pos rfl]
+    · rw [tci_ite_neg (Bool.noConfusion), hRun s h]
+  have hz : vecKron (fun _ : Fin dSkin => (0 : ComplexPair R)) (stdKet τ) = fun _ => 0 := by
+    funext i; unfold vecKron; exact zero_mul _
+  rw [h1, h2, hU, hz, tci_cProjKetCP_zero]
+  have hadd : matAdd (fun _ _ => (0 : ComplexPair R)) (cProjKetCP (vecKron ψ' (stdKet τ))) =
+      cProjKetCP (vecKron ψ' (stdKet τ)) := by
+    funext r c; unfold matAdd; exact zero_add _
+  rw [hadd, tci_bulkPinch_proj_vecKron_stdKet]
+
+/-- Halting idempotence of the operational step: a product state whose skin vector is supported on
+    halted configurations is an exact fixed point of `stepCPTP`. -/
+theorem stepCPTP_halted (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
+    (ψ : Fin dSkin → ComplexPair R) (τ : Fin dBulk)
+    (hHalt : ∀ s, M.isHalted s = false → ψ s = 0) :
+    M.stepCPTP (cProjKetCP (vecKron ψ (stdKet τ))) = cProjKetCP (vecKron ψ (stdKet τ)) := by
+  rw [stepCPTP_cProjKetCP, tci_haltMask_vecKron, tci_haltMask_vecKron]
+  have h1 : (fun s => if M.isHalted s = true then ψ s else 0) = ψ := by
+    funext s
+    cases h : M.isHalted s
+    · rw [tci_ite_neg (Bool.noConfusion), hHalt s h]
+    · rw [tci_ite_pos rfl]
+  have h2 : (fun s => if M.isHalted s = false then ψ s else 0) = fun _ => 0 := by
+    funext s
+    by_cases h : M.isHalted s = false
+    · rw [tci_ite_pos h, hHalt s h]
+    · rw [tci_ite_neg h]
+  have hz : vecKron (fun _ : Fin dSkin => (0 : ComplexPair R)) (stdKet τ) = fun _ => 0 := by
+    funext i; unfold vecKron; exact zero_mul _
+  rw [h1, h2, hz, tci_cMatVec_zero, tci_cProjKetCP_zero]
+  have hadd : matAdd (cProjKetCP (vecKron ψ (stdKet τ))) (fun _ _ => (0 : ComplexPair R)) =
+      cProjKetCP (vecKron ψ (stdKet τ)) := by
+    funext r c; unfold matAdd; exact add_zero _
+  rw [hadd, tci_bulkPinch_proj_vecKron_stdKet]
+
+/-- `stepCPTP` is trace preserving: `Π_halt† Π_halt + (stepU Π_run)† (stepU Π_run) = I`. -/
+theorem stepCPTP_trace (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
+    (ρ : Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)) :
+    matTrace (M.stepCPTP ρ) = matTrace ρ := by
+  unfold stepCPTP
+  rw [tci_bulkPinch_trace_eq]
+  have hsand : ∀ A : Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R),
+      matTrace (matMul (matMul A ρ) (cAdjoint A)) = matTrace (matMul (matMul (cAdjoint A) A) ρ) := by
+    intro A
+    rw [matTrace_mul_comm, ← matMul_assoc]
+  have hTrAdd : ∀ X Y : Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R),
+      matTrace (matAdd X Y) = matTrace X + matTrace Y := by
+    intro X Y; unfold matTrace matAdd; exact finSum_add _ _
+  rw [hTrAdd, hsand, hsand]
+  have hK : matMul (cAdjoint (matMul M.stepU (tci_haltMask M.isHalted false)))
+      (matMul M.stepU (tci_haltMask M.isHalted false)) = tci_haltMask M.isHalted false := by
+    rw [cAdjoint_matMul_cp, matMul_assoc, ← matMul_assoc (cAdjoint M.stepU), M.stepU_unitary.1,
+      matMul_id_left, tci_haltMask_cAdjoint, tci_haltMask_mul_self]
+  rw [hK, tci_haltMask_cAdjoint, tci_haltMask_mul_self, ← hTrAdd, ← matMul_add_left,
+    tci_haltMask_add, matMul_id_left]
+
+theorem runCPTP_trace (M : TciStepwiseBQSkinCLMachine dSkin dBulk R) :
+    ∀ (t : Nat) (ρ : Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)),
+      matTrace (M.runCPTP t ρ) = matTrace ρ
+  | 0, _ => rfl
+  | t + 1, ρ => by
+      show matTrace (M.stepCPTP (M.runCPTP t ρ)) = matTrace ρ
+      rw [stepCPTP_trace, runCPTP_trace M t ρ]
+
+theorem stepCPTP_mixture (M : TciStepwiseBQSkinCLMachine dSkin dBulk R) {k : Nat}
+    (p : Fin k → ComplexPair R) (X : Fin k → Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)) :
+    M.stepCPTP (matFinSum (fun l => matScale (p l) (X l))) =
+      matFinSum (fun l => matScale (p l) (M.stepCPTP (X l))) := by
+  have hsand : ∀ A : Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R),
+      matMul (matMul A (matFinSum (fun l => matScale (p l) (X l)))) (cAdjoint A) =
+        matFinSum (fun l => matScale (p l) (matMul (matMul A (X l)) (cAdjoint A))) := by
+    intro A
+    rw [matMul_matFinSum_right, matMul_matFinSum_left]
+    funext r c; unfold matFinSum
+    exact finSum_congr (fun l => by dsimp only; rw [matMul_scale_right, matMul_scale_left])
+  unfold stepCPTP
+  rw [hsand, hsand]
+  funext r c
+  unfold tci_bulkPinch matAdd matFinSum matScale
+  by_cases h : (splitIdx r).2 = (splitIdx c).2
+  · rw [tci_ite_pos h, ← finSum_add]
+    exact finSum_congr (fun l => by dsimp only; rw [tci_ite_pos h]; poly_ring_r)
+  · rw [tci_ite_neg h]
+    exact (finSum_eq_zero (fun l => by dsimp only; rw [tci_ite_neg h, mul_zero])).symm
+
+theorem runCPTP_mixture (M : TciStepwiseBQSkinCLMachine dSkin dBulk R) {k : Nat}
+    (p : Fin k → ComplexPair R) (X : Fin k → Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)) :
+    ∀ t : Nat, M.runCPTP t (matFinSum (fun l => matScale (p l) (X l))) =
+      matFinSum (fun l => matScale (p l) (M.runCPTP t (X l)))
+  | 0 => rfl
+  | t + 1 => by
+      show M.stepCPTP (M.runCPTP t _) = _
+      rw [runCPTP_mixture M p X t, stepCPTP_mixture]
+      rfl
+
+theorem runCPTP_add (M : TciStepwiseBQSkinCLMachine dSkin dBulk R) (a : Nat)
+    (ρ : Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)) :
+    ∀ k : Nat, M.runCPTP (a + k) ρ = M.runCPTP k (M.runCPTP a ρ)
+  | 0 => rfl
+  | k + 1 => by
+      show M.stepCPTP (M.runCPTP (a + k) ρ) = M.stepCPTP (M.runCPTP k (M.runCPTP a ρ))
+      rw [runCPTP_add M a ρ k]
+
+theorem runCPTP_fixed (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
+    (X : Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)) (hX : M.stepCPTP X = X) :
+    ∀ k : Nat, M.runCPTP k X = X
+  | 0 => rfl
+  | k + 1 => by
+      show M.stepCPTP (M.runCPTP k X) = X
+      rw [runCPTP_fixed M X hX k, hX]
+
+theorem haltMass_of_halted (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
+    (ψ : Fin dSkin → ComplexPair R) (τ : Fin dBulk)
+    (hHalt : ∀ s, M.isHalted s = false → ψ s = 0) :
+    M.haltMass (cProjKetCP (vecKron ψ (stdKet τ))) = matTrace (cProjKetCP (vecKron ψ (stdKet τ))) := by
+  unfold haltMass matTrace
+  apply finSum_congr; intro i
+  cases h : M.isHalted (splitIdx i).1
+  · show (0 : ComplexPair R) = _
+    unfold cProjKetCP cOuterKetCP vecKron
+    rw [hHalt _ h, zero_mul, zero_mul]
+  · rfl
+
+theorem haltMass_of_running (M : TciStepwiseBQSkinCLMachine dSkin dBulk R)
+    (ψ : Fin dSkin → ComplexPair R) (τ : Fin dBulk)
+    (hRun : ∀ s, M.isHalted s = true → ψ s = 0) :
+    M.haltMass (cProjKetCP (vecKron ψ (stdKet τ))) = 0 := by
+  unfold haltMass
+  apply finSum_eq_zero; intro i
+  cases h : M.isHalted (splitIdx i).1
+  · rfl
+  · show cProjKetCP _ i i = 0
+    unfold cProjKetCP cOuterKetCP vecKron
+    rw [hRun _ h, zero_mul, zero_mul]
+
+end TciStepwiseBQSkinCLMachine
+
+/-- A unitary that fixes every halted basis state `|s, τ⟩` maps every vector with no halted
+    amplitude to a vector with no halted amplitude. Hence halting cannot be modelled by a purely
+    unitary step that freezes halted branches; `TciStepwiseBQSkinCLMachine.stepCPTP` measures the
+    halting flag instead. -/
+theorem tci_unitary_halt_fixing_blocks_halting {dSkin dBulk : Nat}
+    (U : Mat (dSkin * dBulk) (dSkin * dBulk) (ComplexPair R)) (hU : IsUnitaryMat U)
+    (isHalted : Fin dSkin → Bool)
+    (hFix : ∀ s τ, isHalted s = true →
+      cMatVec U (stdKet (encodePair (s, τ))) = stdKet (encodePair (s, τ)))
+    (v : Fin (dSkin * dBulk) → ComplexPair R)
+    (hv : ∀ s τ, isHalted s = true → v (encodePair (s, τ)) = 0) :
+    ∀ s τ, isHalted s = true → cMatVec U v (encodePair (s, τ)) = 0 := by
+  intro s τ hs
+  let e : Fin (dSkin * dBulk) := encodePair (s, τ)
+  -- Row `e` of `U` is the standard basis row: `U e j = conj (U† e j)` and `U† |e⟩ = |e⟩`.
+  have hAdjFix : ∀ j, cAdjoint U j e = stdKet e j := by
+    intro j
+    have h1 : cMatVec (cAdjoint U) (cMatVec U (stdKet e)) = stdKet e := by
+      rw [← tci_cMatVec_matMul, hU.1, tci_cMatVec_matId]
+    rw [hFix s τ hs, tci_cMatVec_stdKet] at h1
+    exact congrFun h1 j
+  have hRow : ∀ j, U e j = if j = e then 1 else 0 := by
+    intro j
+    have h := hAdjFix j
+    unfold cAdjoint at h
+    rw [← conj_conj (U e j), h]
+    unfold stdKet
+    by_cases hj : j = e
+    · rw [tci_ite_pos hj, tci_conj_one]
+    · rw [tci_ite_neg hj, tci_conj_zero]
+  show finSum (fun j => U e j * v j) = 0
+  rw [finSum_eq_single e (fun j hj => by rw [hRow j, tci_ite_neg hj, zero_mul]),
+    hRow e, tci_ite_pos rfl, one_mul]
+  exact hv s τ hs
+
+/-- **Uniform-horizon restoration for the operational stepwise `BQSkinCL` machine
+    (`tci_stepwise_bqskincl_uniform_horizon_restores`)**.
+    Suppose that for every classical bulk configuration `τ`, running the machine from
+    `|s0⟩⟨s0| ⊗ |τ⟩⟨τ|` for a branch-dependent number of steps `T_branch τ ≤ T_max` reaches a
+    product state `|ψ_τ⟩⟨ψ_τ| ⊗ |τ⟩⟨τ|` whose skin vector is supported on halted configurations
+    accepting with answer `ans`. Then at the single uniform horizon `T_max`, for every bulk-diagonal
+    initial state `ρ0 = ∑_τ p_τ |s0⟩⟨s0| ⊗ |τ⟩⟨τ|`:
+    the final state is `∑_τ p_τ |ψ_τ⟩⟨ψ_τ| ⊗ |τ⟩⟨τ|`, it is bulk-diagonal, its bulk marginal equals
+    the initial bulk marginal `∑_τ p_τ |τ⟩⟨τ|`, all trace lies on halted configurations, and the
+    accepting mass is the full trace when `ans = true` and `0` when `ans = false`. -/
+theorem tci_stepwise_bqskincl_uniform_horizon_restores {dSkin dBulk : Nat}
+    (M : TciStepwiseBQSkinCLMachine dSkin dBulk R) (s0 : Fin dSkin)
+    (ψHalt : Fin dBulk → Fin dSkin → ComplexPair R) (T_branch : Fin dBulk → Nat)
+    (T_max : Nat) (ans : Bool)
+    (hT : ∀ τ, T_branch τ ≤ T_max)
+    (hReach : ∀ τ : Fin dBulk,
+      M.runCPTP (T_branch τ)
+          (matKron (cProjKetCP (stdKet s0)) (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R))) =
+        matKron (cProjKetCP (ψHalt τ)) (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R)))
+    (hHalted : ∀ τ s, M.isHalted s = false → ψHalt τ s = 0)
+    (hAns : ∀ τ s, M.accepts s = !ans → ψHalt τ s = 0)
+    (p : Fin dBulk → ComplexPair R) :
+    let ρ0 := tci_bulkDiagState p (fun _ => cProjKetCP (stdKet s0 : Fin dSkin → ComplexPair R))
+    let ρT := M.runCPTP T_max ρ0
+    ρT = tci_bulkDiagState p (fun τ => cProjKetCP (ψHalt τ)) ∧
+    tci_bulkPinch ρT = ρT ∧
+    partialTraceSys ρT = partialTraceSys ρ0 ∧
+    M.haltMass ρT = matTrace ρ0 ∧
+    M.acceptMass ρT = (if ans then matTrace ρ0 else 0) := by
+  intro ρ0 ρT
+  -- Each branch stays frozen from its own halting time up to the uniform horizon.
+  have hBranch : ∀ τ : Fin dBulk,
+      M.runCPTP T_max
+          (matKron (cProjKetCP (stdKet s0)) (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R))) =
+        matKron (cProjKetCP (ψHalt τ)) (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R)) := by
     intro τ
-    have hProjTr : matTrace (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R)) = 1 := by
-      unfold matTrace cProjKetCP cOuterKetCP stdKet
-      rw [finSum_eq_single τ (fun j hne => by simp [hne, zero_mul])]
-      simp only [↓reduceIte, one_mul]
-      ext <;> simp <;> poly_ring_r
-    have htr := congrArg matTrace (T.branch_restores τ)
-    rw [matTrace_matKron, hProjTr, mul_one] at htr
-    rw [← htr]
-    have hU := (hcum_unit τ).1
-    rw [matTrace_mul_comm _ (cAdjoint (T.cumU τ (T.haltTime τ))),
-        ← matMul_assoc (cAdjoint (T.cumU τ (T.haltTime τ))), hU, matMul_id_left,
-        matTrace_matKron, hTrInit, hProjTr, one_mul]
-  have hMargFinal : partialTraceSys ρFinal =
-      matFinSum (fun τ : Fin dBulk =>
-        matScale (p τ) (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R))) := by
-    rw [hFinalEq, tci_partialTraceSys_bulkDiagState]
-    funext τ1 τ2; simp only [matFinSum]
-    exact finSum_congr (fun τ => by rw [hTrOut τ, mul_one])
-  have hMargInit : partialTraceSys ρInit =
-      matFinSum (fun τ : Fin dBulk =>
-        matScale (p τ) (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R))) := by
-    rw [tci_partialTraceSys_bulkDiagState]
-    funext τ1 τ2; simp only [matFinSum]
-    exact finSum_congr (fun τ => by rw [hTrInit, mul_one])
-  refine ⟨tci_bulkPinch_preserves_diagonal_states p (fun _ => T.initSkin),
-          by rw [hFinalEq]; exact tci_bulkPinch_preserves_diagonal_states p T.outSkin,
-          hMargFinal,
-          hMargFinal.trans hMargInit.symm⟩
+    have hsplit : T_branch τ + (T_max - T_branch τ) = T_max := Nat.add_sub_cancel' (hT τ)
+    rw [← hsplit, TciStepwiseBQSkinCLMachine.runCPTP_add, hReach τ]
+    apply TciStepwiseBQSkinCLMachine.runCPTP_fixed
+    rw [matKron_cProjKetCP]
+    exact TciStepwiseBQSkinCLMachine.stepCPTP_halted M (ψHalt τ) τ (hHalted τ)
+  have hFinal : ρT = tci_bulkDiagState p (fun τ => cProjKetCP (ψHalt τ)) := by
+    show M.runCPTP T_max (matFinSum (fun τ => matScale (p τ)
+        (matKron (cProjKetCP (stdKet s0)) (cProjKetCP (stdKet τ : Fin dBulk → ComplexPair R))))) = _
+    rw [TciStepwiseBQSkinCLMachine.runCPTP_mixture]
+    unfold tci_bulkDiagState
+    funext r c; unfold matFinSum
+    exact finSum_congr (fun τ => by dsimp only; rw [hBranch τ])
+  -- Each halted skin vector has unit norm, by trace preservation.
+  have hNorm : ∀ τ, matTrace (cProjKetCP (ψHalt τ)) = 1 := by
+    intro τ
+    have h := congrArg matTrace (hReach τ)
+    rw [TciStepwiseBQSkinCLMachine.runCPTP_trace, matTrace_matKron, matTrace_matKron,
+      tci_matTrace_cProjKetCP_stdKet, tci_matTrace_cProjKetCP_stdKet, mul_one, mul_one] at h
+    exact h.symm
+  have hTr : matTrace ρT = matTrace ρ0 := TciStepwiseBQSkinCLMachine.runCPTP_trace M T_max ρ0
+  -- Diagonal entries of the final state vanish wherever the halted skin vector vanishes.
+  have hDiag : ∀ (s : Fin dSkin) (t : Fin dBulk), ψHalt t s = 0 →
+      ρT (encodePair (s, t)) (encodePair (s, t)) = 0 := by
+    intro s t h0
+    rw [hFinal]
+    unfold tci_bulkDiagState matFinSum matScale
+    apply finSum_eq_zero; intro τ
+    dsimp only
+    rw [matKron_encodePair]
+    unfold cProjKetCP cOuterKetCP stdKet
+    by_cases ht : t = τ
+    · subst ht; rw [h0, zero_mul, zero_mul, mul_zero]
+    · rw [tci_ite_neg ht, zero_mul, mul_zero, mul_zero]
+  have hTrDouble : matTrace ρT =
+      finSum (fun s : Fin dSkin => finSum (fun t : Fin dBulk =>
+        ρT (encodePair (s, t)) (encodePair (s, t)))) := by
+    unfold matTrace; rw [finSum_prod_encodePair]
+  refine ⟨hFinal, by rw [hFinal]; exact tci_bulkPinch_preserves_diagonal_states _ _, ?_, ?_, ?_⟩
+  · rw [hFinal, tci_partialTraceSys_bulkDiagState, tci_partialTraceSys_bulkDiagState]
+    funext τ1 τ2; unfold matFinSum
+    exact finSum_congr (fun τ => by dsimp only; rw [hNorm τ, tci_matTrace_cProjKetCP_stdKet])
+  · rw [← hTr, hTrDouble]
+    unfold TciStepwiseBQSkinCLMachine.haltMass
+    rw [finSum_prod_encodePair]
+    apply finSum_congr; intro s; apply finSum_congr; intro t
+    rw [splitIdx_encodePair]
+    cases h : M.isHalted s
+    · rw [hDiag s t (hHalted t s h)]; rfl
+    · rfl
+  · unfold TciStepwiseBQSkinCLMachine.acceptMass
+    rw [finSum_prod_encodePair]
+    cases ans
+    · show _ = (0 : ComplexPair R)
+      apply finSum_eq_zero; intro s; apply finSum_eq_zero; intro t
+      rw [splitIdx_encodePair]
+      cases hh : M.isHalted s
+      · rfl
+      · cases ha : M.accepts s
+        · rfl
+        · exact hDiag s t (hAns t s ha)
+    · show _ = matTrace ρ0
+      rw [← hTr, hTrDouble]
+      apply finSum_congr; intro s; apply finSum_congr; intro t
+      rw [splitIdx_encodePair]
+      cases hh : M.isHalted s
+      · rw [hDiag s t (hHalted t s hh)]; rfl
+      · cases ha : M.accepts s
+        · rw [hDiag s t (hAns t s ha)]; rfl
+        · rfl
 
-/-- **Concrete Coherent-vs-Dephased Variable-Time Dichotomy (`tci_coherent_vs_dephased_variable_time_dichotomy`)**:
-    1. Constructs a concrete `dSkin = 2, dBulk = 2` variable-time trajectory with `T(0) = 1 ≠ 2 = T(1)`
-       that restores EVERY bulk-diagonal state `p_0 |0⟩⟨0| + p_1 |1⟩⟨1|` with exact zero error!
-    2. Contrasts directly with `PvPCore.qcl_step_halt_prob_catalyst_independent`: for ANY exact
-       coherent `StepwiseQCLMachine` restoring pure catalysts, `stepHaltProb t |0⟩ = stepHaltProb t |1⟩`
-       identically at every step `t`, forbidding variable halting times `T(0) ≠ T(1)`! -/
+/-! #### 1C. Clocked Skin Controllers: Reversible Variable-Time Query Schedules -/
+
+/-- Bulk-controlled permutation unitary on `H_A ⊗ H_B`:
+    `|a, b⟩ ↦ (V_b |a⟩) ⊗ |g b⟩` for a bijection `g` of the control register. -/
+def tci_permCtrl {dA dB : Nat} (g : Fin dB → Fin dB) (V : Fin dB → Mat dA dA (ComplexPair R)) :
+    Mat (dA * dB) (dA * dB) (ComplexPair R) :=
+  fun r c => if (splitIdx r).2 = g (splitIdx c).2 then V (splitIdx c).2 (splitIdx r).1 (splitIdx c).1 else 0
+
+theorem tci_permCtrl_encodePair {dA dB : Nat} (g : Fin dB → Fin dB)
+    (V : Fin dB → Mat dA dA (ComplexPair R)) (a1 a2 : Fin dA) (b1 b2 : Fin dB) :
+    tci_permCtrl g V (encodePair (a1, b1)) (encodePair (a2, b2)) =
+      if b1 = g b2 then V b2 a1 a2 else 0 := by
+  simp only [tci_permCtrl, splitIdx_encodePair]
+
+theorem tci_permCtrl_cMatVec {dA dB : Nat} (g : Fin dB → Fin dB)
+    (V : Fin dB → Mat dA dA (ComplexPair R)) (ψ : Fin dA → ComplexPair R) (b : Fin dB) :
+    cMatVec (tci_permCtrl g V) (vecKron ψ (stdKet b)) =
+      vecKron (cMatVec (V b) ψ) (stdKet (g b)) := by
+  apply vec_prod_ext; intro a1 b1
+  unfold cMatVec
+  rw [finSum_prod_encodePair, vecKron_encodePair]
+  simp only [tci_permCtrl_encodePair, vecKron_encodePair]
+  rw [finSum_congr (fun a2 => finSum_eq_single b (fun b2 hb2 => by
+    unfold stdKet; rw [tci_ite_neg hb2, mul_zero, mul_zero]))]
+  unfold stdKet
+  by_cases h : b1 = g b
+  · rw [tci_ite_pos h, mul_one]
+    exact finSum_congr (fun a2 => by rw [tci_ite_pos h, tci_ite_pos rfl, mul_one])
+  · rw [tci_ite_neg h, mul_zero]
+    exact finSum_eq_zero (fun a2 => by rw [tci_ite_neg h, zero_mul])
+
+theorem tci_permCtrl_unitary {dA dB : Nat} (g ginv : Fin dB → Fin dB)
+    (hgl : ∀ b, ginv (g b) = b) (hgr : ∀ b, g (ginv b) = b)
+    (V : Fin dB → Mat dA dA (ComplexPair R)) (hV : ∀ b, IsUnitaryMat (V b)) :
+    IsUnitaryMat (tci_permCtrl g V) := by
+  have hginj : ∀ b1 b2, g b1 = g b2 → b1 = b2 := fun b1 b2 h => by rw [← hgl b1, h, hgl]
+  have hId : ∀ (a1 a2 : Fin dA) (b1 b2 : Fin dB),
+      (matId (dA * dB) : Mat (dA * dB) (dA * dB) (ComplexPair R)) (encodePair (a1, b1)) (encodePair (a2, b2)) =
+        if b1 = b2 then (matId dA : Mat dA dA (ComplexPair R)) a1 a2 else 0 := by
+    intro a1 a2 b1 b2
+    unfold matId
+    by_cases hb : b1 = b2
+    · subst hb; rw [tci_ite_pos rfl]
+      by_cases ha : a1 = a2
+      · subst ha; rw [tci_ite_pos rfl, tci_ite_pos rfl]
+      · have hne : encodePair (a1, b1) ≠ encodePair (a2, b1) :=
+          fun h => ha (congrArg Prod.fst (encodePair_inj h))
+        rw [tci_ite_neg hne, tci_ite_neg ha]
+    · have hne : encodePair (a1, b1) ≠ encodePair (a2, b2) :=
+        fun h => hb (congrArg Prod.snd (encodePair_inj h))
+      rw [tci_ite_neg hne, tci_ite_neg hb]
+  constructor
+  · apply mat_prod_ext; intro a1 b1 a2 b2
+    rw [hId]
+    unfold matMul cAdjoint
+    rw [finSum_prod_encodePair]
+    simp only [tci_permCtrl_encodePair]
+    rw [finSum_congr (fun a => finSum_eq_single (g b1) (fun b hb => by
+      rw [tci_ite_neg hb, tci_conj_zero, zero_mul]))]
+    by_cases hb : b1 = b2
+    · subst hb
+      rw [tci_ite_pos rfl, ← (hV b1).1]
+      unfold matMul cAdjoint
+      exact finSum_congr (fun a => by rw [tci_ite_pos rfl, tci_ite_pos rfl])
+    · have hg : g b1 ≠ g b2 := fun h => hb (hginj _ _ h)
+      rw [tci_ite_neg hb]
+      exact finSum_eq_zero (fun a => by rw [tci_ite_neg hg, mul_zero])
+  · apply mat_prod_ext; intro a1 b1 a2 b2
+    rw [hId]
+    unfold matMul cAdjoint
+    rw [finSum_prod_encodePair]
+    simp only [tci_permCtrl_encodePair]
+    rw [finSum_congr (fun a => finSum_eq_single (ginv b1) (fun b hb => by
+      have hne : b1 ≠ g b := fun h => hb (by rw [h, hgl])
+      rw [tci_ite_neg hne, zero_mul]))]
+    by_cases hb : b1 = b2
+    · subst hb
+      rw [tci_ite_pos rfl, ← (hV (ginv b1)).2]
+      unfold matMul cAdjoint
+      exact finSum_congr (fun a => by rw [hgr, tci_ite_pos rfl, tci_ite_pos rfl])
+    · rw [tci_ite_neg hb]
+      exact finSum_eq_zero (fun a => by
+        rw [hgr, tci_ite_neg (Ne.symm hb), tci_conj_zero, mul_zero])
+
+/-- Cyclic clock successor and predecessor on `Fin K`. -/
+def tci_clkSucc {K : Nat} (k : Fin K) : Fin K :=
+  if h : k.val + 1 < K then ⟨k.val + 1, h⟩ else ⟨0, by have := k.isLt; omega⟩
+
+def tci_clkPred {K : Nat} (k : Fin K) : Fin K :=
+  if h : k.val = 0 then ⟨K - 1, by have := k.isLt; omega⟩ else ⟨k.val - 1, by have := k.isLt; omega⟩
+
+theorem tci_clkPred_succ {K : Nat} (k : Fin K) : tci_clkPred (tci_clkSucc k) = k := by
+  have hk := k.isLt
+  by_cases h : k.val + 1 < K
+  · have hs : tci_clkSucc k = ⟨k.val + 1, h⟩ := by simp only [tci_clkSucc, h, ↓reduceDIte]
+    have hne : (⟨k.val + 1, h⟩ : Fin K).val ≠ 0 := Nat.succ_ne_zero _
+    rw [hs]; simp only [tci_clkPred, hne, ↓reduceDIte]; exact Fin.ext (by simp)
+  · have hs : tci_clkSucc k = ⟨0, by omega⟩ := by simp only [tci_clkSucc, h, ↓reduceDIte]
+    rw [hs]; simp only [tci_clkPred, ↓reduceDIte]; exact Fin.ext (by simp; omega)
+
+theorem tci_clkSucc_pred {K : Nat} (k : Fin K) : tci_clkSucc (tci_clkPred k) = k := by
+  have hk := k.isLt
+  by_cases h : k.val = 0
+  · have hs : tci_clkPred k = ⟨K - 1, by omega⟩ := by simp only [tci_clkPred, h, ↓reduceDIte]
+    have hlt : ¬ ((⟨K - 1, by omega⟩ : Fin K).val + 1 < K) := by simp; omega
+    rw [hs]; simp only [tci_clkSucc, hlt, ↓reduceDIte]; exact Fin.ext (by simp; omega)
+  · have hs : tci_clkPred k = ⟨k.val - 1, by omega⟩ := by simp only [tci_clkPred, h, ↓reduceDIte]
+    have hlt : (⟨k.val - 1, by omega⟩ : Fin K).val + 1 < K := by simp; omega
+    rw [hs]; simp only [tci_clkSucc, hlt, ↓reduceDIte]; exact Fin.ext (by simp; omega)
+
+theorem tci_clkSucc_of_lt {K : Nat} (t : Nat) (ht : t < K) (ht1 : t + 1 < K) :
+    tci_clkSucc (⟨t, ht⟩ : Fin K) = ⟨t + 1, ht1⟩ := by
+  simp only [tci_clkSucc, ht1, ↓reduceDIte]
+
+/-- Status register code: `0` running, `1` halted with answer `false`, `2` halted with answer `true`. -/
+def tci_statusCode : Option Bool → Fin 3
+  | none => 0
+  | some false => 1
+  | some true => 2
+
+/-- Reversible controller step on `clock ⊗ status`: advance the clock and add the query result
+    code at the current clock value to the status register (mod `3`). -/
+def tci_ctrlStep {K : Nat} (q : Fin K → Option Bool) (c : Fin (K * 3)) : Fin (K * 3) :=
+  encodePair (tci_clkSucc (splitIdx c).1, (splitIdx c).2 + tci_statusCode (q (splitIdx c).1))
+
+def tci_ctrlStepInv {K : Nat} (q : Fin K → Option Bool) (c : Fin (K * 3)) : Fin (K * 3) :=
+  encodePair (tci_clkPred (splitIdx c).1,
+    (splitIdx c).2 - tci_statusCode (q (tci_clkPred (splitIdx c).1)))
+
+theorem tci_ctrlStepInv_step {K : Nat} (q : Fin K → Option Bool) (c : Fin (K * 3)) :
+    tci_ctrlStepInv q (tci_ctrlStep q c) = c := by
+  have h3 : ∀ a b : Fin 3, a + b - b = a := by decide
+  unfold tci_ctrlStepInv tci_ctrlStep
+  rw [splitIdx_encodePair]
+  simp only [tci_clkPred_succ]
+  rw [h3]; exact encodePair_splitIdx c
+
+theorem tci_ctrlStep_stepInv {K : Nat} (q : Fin K → Option Bool) (c : Fin (K * 3)) :
+    tci_ctrlStep q (tci_ctrlStepInv q c) = c := by
+  have h3 : ∀ a b : Fin 3, a - b + b = a := by decide
+  unfold tci_ctrlStepInv tci_ctrlStep
+  rw [splitIdx_encodePair]
+  simp only [tci_clkSucc_pred]
+  rw [h3]; exact encodePair_splitIdx c
+
+/-- Clocked skin controller as an operational stepwise `BQSkinCL` machine.
+    Skin `= work ⊗ (clock ⊗ status)` with `work = Fin dW`, `clock = Fin K`, `status = Fin 3`.
+    At clock `0` the work unitary `Uw` is applied; at every clock value `k` the controller reads the
+    bulk-dependent query result `q τ k` and adds its code to the status register. A branch halts
+    as soon as its status becomes nonzero, so the halting time depends on the bulk configuration
+    `τ`. Acceptance is `(status = 2) xor wAcc(work)`. -/
+def tci_clockedSkinMachine {dW K dBulk : Nat} (Uw : Mat dW dW (ComplexPair R))
+    (hUw : IsUnitaryMat Uw) (wAcc : Fin dW → Bool) (q : Fin dBulk → Fin K → Option Bool) :
+    TciStepwiseBQSkinCLMachine (dW * (K * 3)) dBulk R where
+  stepU := tci_permCtrl (fun τ => τ) (fun τ => tci_permCtrl (tci_ctrlStep (q τ))
+    (fun c => if (splitIdx c).1.val = 0 then Uw else matId dW))
+  stepU_unitary := tci_permCtrl_unitary _ (fun τ => τ) (fun _ => rfl) (fun _ => rfl) _
+    (fun τ => tci_permCtrl_unitary _ (tci_ctrlStepInv (q τ)) (tci_ctrlStepInv_step (q τ))
+      (tci_ctrlStep_stepInv (q τ)) _ (fun c => by
+        by_cases h : (splitIdx c).1.val = 0
+        · rw [tci_ite_pos h]; exact hUw
+        · rw [tci_ite_neg h]; exact isUnitaryMat_id dW))
+  isHalted s := decide ((splitIdx (splitIdx s).2).2 ≠ 0)
+  accepts s := xor (decide ((splitIdx (splitIdx s).2).2 = 2)) (wAcc (splitIdx s).1)
+
+/-- Skin vector `w ⊗ |k, st⟩` of the clocked controller. -/
+def tci_clkSkinVec {dW K : Nat} (w : Fin dW → ComplexPair R) (k : Fin K) (st : Fin 3) :
+    Fin (dW * (K * 3)) → ComplexPair R :=
+  vecKron w (stdKet (encodePair (k, st)))
+
+theorem tci_clockedSkin_stepU {dW K dBulk : Nat} (Uw : Mat dW dW (ComplexPair R))
+    (hUw : IsUnitaryMat Uw) (wAcc : Fin dW → Bool) (q : Fin dBulk → Fin K → Option Bool)
+    (w : Fin dW → ComplexPair R) (k : Fin K) (st : Fin 3) (τ : Fin dBulk) :
+    cMatVec (tci_clockedSkinMachine Uw hUw wAcc q).stepU (vecKron (tci_clkSkinVec w k st) (stdKet τ)) =
+      vecKron (tci_clkSkinVec (cMatVec (if k.val = 0 then Uw else matId dW) w) (tci_clkSucc k)
+        (st + tci_statusCode (q τ k))) (stdKet τ) := by
+  show cMatVec (tci_permCtrl (fun τ => τ) _) _ = _
+  rw [tci_permCtrl_cMatVec]
+  unfold tci_clkSkinVec
+  rw [tci_permCtrl_cMatVec]
+  simp only [tci_ctrlStep, splitIdx_encodePair]
+
+theorem tci_clockedSkin_running_support {dW K dBulk : Nat} (Uw : Mat dW dW (ComplexPair R))
+    (hUw : IsUnitaryMat Uw) (wAcc : Fin dW → Bool) (q : Fin dBulk → Fin K → Option Bool)
+    (w : Fin dW → ComplexPair R) (k : Fin K) :
+    ∀ s, (tci_clockedSkinMachine Uw hUw wAcc q).isHalted s = true → tci_clkSkinVec w k 0 s = 0 := by
+  intro s hs
+  have hs' : (splitIdx (splitIdx s).2).2 ≠ 0 := of_decide_eq_true hs
+  unfold tci_clkSkinVec vecKron stdKet
+  have hne : (splitIdx s).2 ≠ encodePair (k, 0) := fun h => hs' (by rw [h, splitIdx_encodePair])
+  rw [tci_ite_neg hne, mul_zero]
+
+theorem tci_clockedSkin_halted_support {dW K dBulk : Nat} (Uw : Mat dW dW (ComplexPair R))
+    (hUw : IsUnitaryMat Uw) (wAcc : Fin dW → Bool) (q : Fin dBulk → Fin K → Option Bool)
+    (w : Fin dW → ComplexPair R) (k : Fin K) (b : Bool) :
+    ∀ s, (tci_clockedSkinMachine Uw hUw wAcc q).isHalted s = false →
+      tci_clkSkinVec w k (tci_statusCode (some b)) s = 0 := by
+  intro s hs
+  unfold tci_clkSkinVec vecKron stdKet
+  by_cases hc : (splitIdx s).2 = encodePair (k, tci_statusCode (some b))
+  · exfalso
+    have h1 : (splitIdx (splitIdx s).2).2 ≠ 0 := by
+      rw [hc, splitIdx_encodePair]; show tci_statusCode (some b) ≠ 0; cases b <;> decide
+    have h2 : (tci_clockedSkinMachine Uw hUw wAcc q).isHalted s = true := decide_eq_true h1
+    rw [hs] at h2; exact Bool.noConfusion h2
+  · rw [tci_ite_neg hc, mul_zero]
+
+theorem tci_clockedSkin_step {dW K dBulk : Nat} (Uw : Mat dW dW (ComplexPair R))
+    (hUw : IsUnitaryMat Uw) (wAcc : Fin dW → Bool) (q : Fin dBulk → Fin K → Option Bool)
+    (w : Fin dW → ComplexPair R) (k : Fin K) (τ : Fin dBulk) :
+    (tci_clockedSkinMachine Uw hUw wAcc q).stepCPTP
+        (cProjKetCP (vecKron (tci_clkSkinVec w k 0) (stdKet τ))) =
+      cProjKetCP (vecKron (tci_clkSkinVec (cMatVec (if k.val = 0 then Uw else matId dW) w)
+        (tci_clkSucc k) (tci_statusCode (q τ k))) (stdKet τ)) := by
+  apply TciStepwiseBQSkinCLMachine.stepCPTP_running
+  · exact tci_clockedSkin_running_support Uw hUw wAcc q w k
+  · rw [tci_clockedSkin_stepU]
+    have h0 : ∀ a : Fin 3, 0 + a = a := by decide
+    rw [h0]
+
+/-- Branch trajectory of the clocked controller: if the first nonempty query result on branch `τ`
+    occurs at clock `tStar` with value `b` and `tStar + 1 < K`, then after `t ≤ tStar` steps the
+    branch is still running at clock `t`, and after exactly `tStar + 1` steps it has halted with
+    status code `b` and work vector `Uw w0`. -/
+theorem tci_clockedSkin_trajectory {dW K dBulk : Nat} (Uw : Mat dW dW (ComplexPair R))
+    (hUw : IsUnitaryMat Uw) (wAcc : Fin dW → Bool) (q : Fin dBulk → Fin K → Option Bool)
+    (τ : Fin dBulk) (w0 : Fin dW → ComplexPair R) (tStar : Nat) (b : Bool) (hK : tStar + 1 < K)
+    (hNone : ∀ k : Fin K, k.val < tStar → q τ k = none)
+    (hHit : ∀ k : Fin K, k.val = tStar → q τ k = some b) :
+    (∀ (t : Nat) (ht : t ≤ tStar),
+      (tci_clockedSkinMachine Uw hUw wAcc q).runCPTP t
+          (cProjKetCP (vecKron (tci_clkSkinVec w0 ⟨0, by omega⟩ 0) (stdKet τ))) =
+        cProjKetCP (vecKron (tci_clkSkinVec (if t = 0 then w0 else cMatVec Uw w0)
+          ⟨t, by omega⟩ 0) (stdKet τ))) ∧
+    (tci_clockedSkinMachine Uw hUw wAcc q).runCPTP (tStar + 1)
+        (cProjKetCP (vecKron (tci_clkSkinVec w0 ⟨0, by omega⟩ 0) (stdKet τ))) =
+      cProjKetCP (vecKron (tci_clkSkinVec (cMatVec Uw w0) ⟨tStar + 1, hK⟩
+        (tci_statusCode (some b))) (stdKet τ)) := by
+  have hWork : ∀ t : Nat,
+      cMatVec (if t = 0 then Uw else matId dW) (if t = 0 then w0 else cMatVec Uw w0) = cMatVec Uw w0 := by
+    intro t
+    by_cases h : t = 0
+    · rw [tci_ite_pos h, tci_ite_pos h]
+    · rw [tci_ite_neg h, tci_ite_neg h, tci_cMatVec_matId]
+  have hMid : ∀ (t : Nat) (ht : t ≤ tStar),
+      (tci_clockedSkinMachine Uw hUw wAcc q).runCPTP t
+          (cProjKetCP (vecKron (tci_clkSkinVec w0 ⟨0, by omega⟩ 0) (stdKet τ))) =
+        cProjKetCP (vecKron (tci_clkSkinVec (if t = 0 then w0 else cMatVec Uw w0)
+          ⟨t, by omega⟩ 0) (stdKet τ)) := by
+    intro t
+    induction t with
+    | zero => intro _; rfl
+    | succ t ih =>
+        intro ht
+        show (tci_clockedSkinMachine Uw hUw wAcc q).stepCPTP
+          ((tci_clockedSkinMachine Uw hUw wAcc q).runCPTP t _) = _
+        rw [ih (by omega), tci_clockedSkin_step, hWork,
+          tci_clkSucc_of_lt t (by omega) (by omega), hNone ⟨t, by omega⟩ (by simp; omega)]
+        rw [tci_ite_neg (Nat.succ_ne_zero t)]
+        rfl
+  refine ⟨hMid, ?_⟩
+  show (tci_clockedSkinMachine Uw hUw wAcc q).stepCPTP
+    ((tci_clockedSkinMachine Uw hUw wAcc q).runCPTP tStar _) = _
+  rw [hMid tStar (Nat.le_refl _), tci_clockedSkin_step, hWork,
+    tci_clkSucc_of_lt tStar (by omega) hK, hHit ⟨tStar, by omega⟩ rfl]
+
+/-- Uniform-horizon correctness of a clocked skin controller. Every branch `τ` has a first hit at
+    clock `tStar τ` with common value `b`, and `tStar τ + 1 ≤ T_max < K`. If the work vector
+    `Uw |a0⟩` is supported on `wAcc = wAns`, then at the uniform horizon `T_max` every bulk-diagonal
+    mixture is restored, all mass is halted, and the accepting mass equals the trace when
+    `b xor wAns = true` and `0` otherwise. -/
+theorem tci_clockedSkin_uniform_horizon {dW K dBulk : Nat} (Uw : Mat dW dW (ComplexPair R))
+    (hUw : IsUnitaryMat Uw) (wAcc : Fin dW → Bool) (q : Fin dBulk → Fin K → Option Bool)
+    (a0 : Fin dW) (wAns : Bool) (hW : ∀ a, wAcc a = !wAns → cMatVec Uw (stdKet a0) a = 0)
+    (b : Bool) (tStar : Fin dBulk → Nat) (T_max : Nat) (hK : T_max < K)
+    (hT : ∀ τ, tStar τ + 1 ≤ T_max)
+    (hNone : ∀ τ (k : Fin K), k.val < tStar τ → q τ k = none)
+    (hHit : ∀ τ (k : Fin K), k.val = tStar τ → q τ k = some b)
+    (p : Fin dBulk → ComplexPair R) :
+    let Mach := tci_clockedSkinMachine Uw hUw wAcc q
+    let s0 : Fin (dW * (K * 3)) := encodePair (a0, encodePair (⟨0, by omega⟩, 0))
+    let ρ0 := tci_bulkDiagState p (fun _ => cProjKetCP (stdKet s0 : Fin (dW * (K * 3)) → ComplexPair R))
+    let ρT := Mach.runCPTP T_max ρ0
+    ρT = tci_bulkDiagState p (fun τ => cProjKetCP (tci_clkSkinVec (cMatVec Uw (stdKet a0))
+      ⟨tStar τ + 1, Nat.lt_of_le_of_lt (hT τ) hK⟩ (tci_statusCode (some b)))) ∧
+    tci_bulkPinch ρT = ρT ∧
+    partialTraceSys ρT = partialTraceSys ρ0 ∧
+    Mach.haltMass ρT = matTrace ρ0 ∧
+    Mach.acceptMass ρT = (if xor b wAns then matTrace ρ0 else 0) := by
+  intro Mach s0 ρ0 ρT
+  have hs0 : (stdKet s0 : Fin (dW * (K * 3)) → ComplexPair R) =
+      tci_clkSkinVec (stdKet a0) ⟨0, by omega⟩ 0 := by
+    show stdKet (encodePair (a0, _)) = _
+    rw [tci_stdKet_encodePair]; rfl
+  apply tci_stepwise_bqskincl_uniform_horizon_restores Mach s0
+    (fun τ => tci_clkSkinVec (cMatVec Uw (stdKet a0)) ⟨tStar τ + 1, Nat.lt_of_le_of_lt (hT τ) hK⟩
+      (tci_statusCode (some b)))
+    (fun τ => tStar τ + 1) T_max (xor b wAns) hT
+  · intro τ
+    rw [matKron_cProjKetCP, matKron_cProjKetCP, hs0]
+    exact (tci_clockedSkin_trajectory Uw hUw wAcc q τ (stdKet a0) (tStar τ) b
+      (Nat.lt_of_le_of_lt (hT τ) hK) (hNone τ) (hHit τ)).2
+  · intro τ s hs
+    exact tci_clockedSkin_halted_support Uw hUw wAcc q _ _ b s hs
+  · intro τ s hs
+    unfold tci_clkSkinVec vecKron
+    by_cases hc : (splitIdx s).2 = encodePair (⟨tStar τ + 1, Nat.lt_of_le_of_lt (hT τ) hK⟩,
+        tci_statusCode (some b))
+    · have hacc : Mach.accepts s = xor b (wAcc (splitIdx s).1) := by
+        show xor (decide ((splitIdx (splitIdx s).2).2 = 2)) (wAcc (splitIdx s).1) = _
+        rw [hc, splitIdx_encodePair]
+        cases b <;> rfl
+      rw [hacc] at hs
+      have hw : wAcc (splitIdx s).1 = !wAns := by
+        cases b <;> cases wAns <;> cases h : wAcc (splitIdx s).1 <;> simp_all
+      rw [hW _ hw, zero_mul]
+    · unfold stdKet; rw [tci_ite_neg hc, mul_zero]
+
+/-- **Concrete Coherent-vs-Dephased Variable-Time Dichotomy
+    (`tci_coherent_vs_dephased_variable_time_dichotomy`)**:
+    1. A concrete operational stepwise `BQSkinCL` machine (clocked controller with `dBulk = 2`) whose
+       bulk branch `0` halts after `2` steps while branch `1` is still running at step `2` and halts
+       after `3` steps; at the uniform horizon `3` it restores every bulk-diagonal state
+       `p_0 |0⟩⟨0| + p_1 |1⟩⟨1|` exactly, with all mass halted and accepting.
+    2. Contrast with `PvPCore.qcl_step_halt_prob_catalyst_independent`: for an exact coherent
+       `StepwiseQCLMachine` restoring pure catalysts, `stepHaltProb t |j1⟩ = stepHaltProb t |j2⟩` at
+       every step `t`, which forbids branch-dependent halting times. -/
 theorem tci_coherent_vs_dephased_variable_time_dichotomy {R : Type} [LinearOrderedCommRing R] :
-    (∃ (T : TciDephasedVarTimeTrajectory 2 2 R),
-      T.haltTime 0 = 1 ∧ T.haltTime 1 = 2 ∧
-      (∀ τ : Fin 2, IsUnitaryMat (T.cumU τ (T.haltTime τ))) ∧
-      matTrace T.initSkin = 1 ∧
+    (∃ (Mach : TciStepwiseBQSkinCLMachine (1 * (4 * 3)) 2 R) (s0 : Fin (1 * (4 * 3))),
+      let start := fun τ : Fin 2 =>
+        matKron (cProjKetCP (stdKet s0 : Fin (1 * (4 * 3)) → ComplexPair R))
+          (cProjKetCP (stdKet τ : Fin 2 → ComplexPair R))
+      Mach.haltMass (Mach.runCPTP 2 (start 0)) = 1 ∧
+      Mach.haltMass (Mach.runCPTP 2 (start 1)) = 0 ∧
+      Mach.haltMass (Mach.runCPTP 3 (start 1)) = 1 ∧
       ∀ p : Fin 2 → ComplexPair R,
-        let ρInit := tci_bulkDiagState p (fun _ => T.initSkin)
-        let ρFinal := matFinSum (fun τ : Fin 2 =>
-          matScale (p τ)
-            (matMul (matMul (T.cumU τ (T.haltTime τ))
-                (matKron T.initSkin (cProjKetCP (stdKet τ : Fin 2 → ComplexPair R))))
-              (cAdjoint (T.cumU τ (T.haltTime τ)))))
-        partialTraceSys ρFinal = partialTraceSys ρInit) ∧
+        let ρ0 := tci_bulkDiagState p (fun _ => cProjKetCP (stdKet s0 : Fin (1 * (4 * 3)) → ComplexPair R))
+        let ρT := Mach.runCPTP 3 ρ0
+        tci_bulkPinch ρT = ρT ∧
+        partialTraceSys ρT = partialTraceSys ρ0 ∧
+        Mach.haltMass ρT = matTrace ρ0 ∧
+        Mach.acceptMass ρT = matTrace ρ0) ∧
     (∀ {D_s D_c : Nat}, 0 < D_c → ∀ (M : StepwiseQCLMachine D_s D_c R) (T_bound : Nat),
       M.RestoresCatalystPure T_bound →
       ∀ (t : Nat), t ≤ T_bound → ∀ j1 j2 : Fin D_c,
         M.stepHaltProb t (stdKet j1) = M.stepHaltProb t (stdKet j2)) := by
-  -- Skin swap gate `X_2` on `Fin 2`, lifted to `X_2 ⊗ I_2` on `2 * 2`.
-  let X2 : Mat 2 2 (ComplexPair R) := fun i j => if i.val + j.val = 1 then 1 else 0
-  have hX2_adj : cAdjoint X2 = X2 := by
-    funext i j; simp only [cAdjoint, X2]
-    by_cases h : j.val + i.val = 1
-    · have h' : i.val + j.val = 1 := by omega
-      simp only [h, h', ↓reduceIte]; ext <;> simp <;> poly_ring_r
-    · have h' : i.val + j.val ≠ 1 := by omega
-      simp only [h, h', ↓reduceIte]; ext <;> simp <;> poly_ring_r
-  have h01 : ∀ a : Fin 2, a = 0 ∨ a = 1 := fun a => by
-    have ha := a.isLt
-    by_cases h : a.val = 0
-    · exact Or.inl (Fin.ext h)
-    · exact Or.inr (Fin.ext (by omega))
-  have hX2_sq : matMul X2 X2 = matId 2 := by
-    funext i j
-    simp only [matMul, X2, matId, finSum, zero_add]
-    rcases h01 i with rfl | rfl <;> rcases h01 j with rfl | rfl <;>
-      simp [one_mul, zero_mul, add_zero, zero_add]
-  have hX2_unit : IsUnitaryMat X2 := ⟨by rw [hX2_adj, hX2_sq], by rw [hX2_adj, hX2_sq]⟩
-  let XI : Mat (2 * 2) (2 * 2) (ComplexPair R) := matKron X2 (matId 2)
-  have hXI_adj : cAdjoint XI = XI := by
-    unfold XI; rw [tci_cAdjoint_matKron, hX2_adj, cAdjoint_matId_cp]
-  have hXI_unit : IsUnitaryMat XI := by
-    have hsq : matMul XI XI = matId (2 * 2) := by
-      unfold XI; rw [matKron_mul, hX2_sq, matMul_id_left, matKron_id]
-    exact ⟨by rw [hXI_adj, hsq], by rw [hXI_adj, hsq]⟩
-  let ρ0 : Mat 2 2 (ComplexPair R) := cProjKetCP (stdKet (0 : Fin 2))
-  let ρ1 : Mat 2 2 (ComplexPair R) := cProjKetCP (stdKet (1 : Fin 2))
-  have hTr0 : matTrace ρ0 = 1 := by
-    unfold ρ0 matTrace cProjKetCP cOuterKetCP stdKet
-    rw [finSum_eq_single (0 : Fin 2) (fun j hne => by simp [hne, zero_mul])]
-    simp only [↓reduceIte, one_mul]; ext <;> simp <;> poly_ring_r
-  have hXρ0X : matMul (matMul X2 ρ0) X2 = ρ1 := by
-    funext i j
-    simp only [matMul, X2, ρ0, ρ1, cProjKetCP, cOuterKetCP, stdKet, finSum, zero_add]
-    have hc1 : conj (1 : ComplexPair R) = 1 := by ext <;> simp <;> poly_ring_r
-    have hc0 : conj (0 : ComplexPair R) = 0 := by ext <;> simp <;> poly_ring_r
-    rcases h01 i with rfl | rfl <;> rcases h01 j with rfl | rfl <;>
-      simp [hc1, hc0, mul_one, mul_zero, add_zero]
-  let T : TciDephasedVarTimeTrajectory 2 2 R :=
-    { haltTime := fun τ => if τ = 0 then 1 else 2
-      stepU := fun _ _ => XI
-      stepU_unitary := fun _ _ => hXI_unit
-      initSkin := ρ0
-      outSkin := fun τ => if τ = 0 then ρ1 else ρ0
-      branch_restores := fun τ => by
-        by_cases h0 : τ = 0
-        · subst h0
-          show matMul (matMul (matMul XI (matId (2 * 2)))
-              (matKron ρ0 (cProjKetCP (stdKet (0 : Fin 2)))))
-            (cAdjoint (matMul XI (matId (2 * 2)))) =
-            matKron ρ1 (cProjKetCP (stdKet (0 : Fin 2)))
-          rw [matMul_id_right, hXI_adj]
-          unfold XI
-          rw [matKron_mul, matKron_mul, matMul_id_left, matMul_id_right, hXρ0X]
-        · have h1 : τ = 1 := by
-            have ht := τ.isLt
-            have hne : τ.val ≠ 0 := fun hv => h0 (Fin.ext hv)
-            exact Fin.ext (by omega)
-          subst h1
-          have hne10 : (1 : Fin 2) ≠ 0 := by decide
-          simp only [hne10, ↓reduceIte]
-          show matMul (matMul (matMul XI (matMul XI (matId (2 * 2))))
-              (matKron ρ0 (cProjKetCP (stdKet (1 : Fin 2)))))
-            (cAdjoint (matMul XI (matMul XI (matId (2 * 2))))) =
-            matKron ρ0 (cProjKetCP (stdKet (1 : Fin 2)))
-          have hXI2 : matMul XI XI = matId (2 * 2) := by
-            unfold XI; rw [matKron_mul, hX2_sq, matMul_id_left, matKron_id]
-          rw [matMul_id_right, hXI2, cAdjoint_matId_cp, matMul_id_left, matMul_id_right] }
-  have hTunit : ∀ τ : Fin 2, IsUnitaryMat (T.cumU τ (T.haltTime τ)) :=
-    fun τ => T.cumU_unitary (fun _ _ => rfl) τ (T.haltTime τ)
-  refine ⟨⟨T, rfl, rfl, hTunit, hTr0, fun p =>
-      (tci_dephased_variable_time_restoration T hTunit p hTr0).2.2.2⟩, ?_⟩
-  intro D_s D_c hDc M T_bound hRest t ht j1 j2
-  have hT8 := (qcl_step_halt_prob_catalyst_independent M hDc T_bound hRest).2.2.2.1 t ht
-  rw [hT8 (stdKet j1), hT8 (stdKet j2)]
-  have hnorm : ∀ j : Fin D_c, cNormSq (stdKet j : Fin D_c → ComplexPair R) = 1 := by
-    intro j
-    unfold cNormSq stdKet
-    rw [finSum_eq_single j (fun k hne => by simp [hne, normSq, mul_zero, add_zero])]
-    simp [normSq, one_mul, mul_zero, add_zero]
-  rw [hnorm j1, hnorm j2]
+  let q : Fin 2 → Fin 4 → Option Bool := fun τ k => if k.val = τ.val + 1 then some true else none
+  let Uw : Mat 1 1 (ComplexPair R) := matId 1
+  have hUw : IsUnitaryMat Uw := isUnitaryMat_id 1
+  let Mach := tci_clockedSkinMachine Uw hUw (fun _ => false) q
+  have hNone : ∀ (τ : Fin 2) (k : Fin 4), k.val < τ.val + 1 → q τ k = none := by
+    intro τ k hk
+    show (if k.val = τ.val + 1 then some true else none) = none
+    rw [tci_ite_neg (by omega)]
+  have hHit : ∀ (τ : Fin 2) (k : Fin 4), k.val = τ.val + 1 → q τ k = some true := by
+    intro τ k hk
+    show (if k.val = τ.val + 1 then some true else none) = some true
+    rw [tci_ite_pos hk]
+  have hW : ∀ a : Fin 1, (fun _ => false) a = !false → cMatVec Uw (stdKet (0 : Fin 1)) a = 0 :=
+    fun a h => Bool.noConfusion h
+  have hs0 : (stdKet (encodePair ((0 : Fin 1), encodePair ((⟨0, by omega⟩ : Fin 4), (0 : Fin 3)))) :
+      Fin (1 * (4 * 3)) → ComplexPair R) = tci_clkSkinVec (stdKet 0) ⟨0, by omega⟩ 0 := by
+    rw [tci_stdKet_encodePair]; rfl
+  have hs0' : ∀ τ : Fin 2,
+      matKron (cProjKetCP (stdKet (encodePair ((0 : Fin 1), encodePair ((⟨0, by omega⟩ : Fin 4), (0 : Fin 3)))) :
+        Fin (1 * (4 * 3)) → ComplexPair R)) (cProjKetCP (stdKet τ : Fin 2 → ComplexPair R)) =
+      cProjKetCP (vecKron (tci_clkSkinVec (stdKet 0) ⟨0, by omega⟩ 0) (stdKet τ)) := by
+    intro τ; rw [matKron_cProjKetCP, hs0]
+  have hTraj := fun τ : Fin 2 =>
+    tci_clockedSkin_trajectory Uw hUw (fun _ => false) q τ (stdKet 0) (τ.val + 1) true
+      (by have := τ.isLt; omega) (hNone τ) (hHit τ)
+  have hHaltedMass : ∀ (k : Fin 4) (τ : Fin 2),
+      Mach.haltMass (cProjKetCP (vecKron (tci_clkSkinVec (cMatVec Uw (stdKet 0)) k
+        (tci_statusCode (some true))) (stdKet τ))) = 1 := by
+    intro k τ
+    rw [TciStepwiseBQSkinCLMachine.haltMass_of_halted _ _ _
+      (tci_clockedSkin_halted_support Uw hUw (fun _ => false) q _ k true)]
+    unfold tci_clkSkinVec
+    rw [tci_cMatVec_matId, ← tci_stdKet_encodePair, ← tci_stdKet_encodePair,
+      tci_matTrace_cProjKetCP_stdKet]
+  have h02 : Mach.runCPTP 2 (cProjKetCP (vecKron (tci_clkSkinVec (stdKet 0) ⟨0, by omega⟩ 0)
+      (stdKet (0 : Fin 2)))) = cProjKetCP (vecKron (tci_clkSkinVec (cMatVec Uw (stdKet 0))
+        ⟨2, by omega⟩ (tci_statusCode (some true))) (stdKet (0 : Fin 2))) := (hTraj 0).2
+  have h12 : Mach.runCPTP 2 (cProjKetCP (vecKron (tci_clkSkinVec (stdKet 0) ⟨0, by omega⟩ 0)
+      (stdKet (1 : Fin 2)))) = cProjKetCP (vecKron (tci_clkSkinVec (cMatVec Uw (stdKet 0))
+        ⟨2, by omega⟩ 0) (stdKet (1 : Fin 2))) := (hTraj 1).1 2 (by decide)
+  have h13 : Mach.runCPTP 3 (cProjKetCP (vecKron (tci_clkSkinVec (stdKet 0) ⟨0, by omega⟩ 0)
+      (stdKet (1 : Fin 2)))) = cProjKetCP (vecKron (tci_clkSkinVec (cMatVec Uw (stdKet 0))
+        ⟨3, by omega⟩ (tci_statusCode (some true))) (stdKet (1 : Fin 2))) := (hTraj 1).2
+  refine ⟨⟨Mach, encodePair ((0 : Fin 1), encodePair ((⟨0, by omega⟩ : Fin 4), (0 : Fin 3))), ?_⟩,
+    ?_⟩
+  · refine ⟨?_, ?_, ?_, fun p => ?_⟩
+    · dsimp only; rw [hs0' 0, h02]; exact hHaltedMass _ _
+    · dsimp only; rw [hs0' 1, h12]
+      exact TciStepwiseBQSkinCLMachine.haltMass_of_running _ _ _
+        (tci_clockedSkin_running_support Uw hUw (fun _ => false) q _ _)
+    · dsimp only; rw [hs0' 1, h13]; exact hHaltedMass _ _
+    · obtain ⟨_, hPinch, hMarg, hHaltM, hAccM⟩ := tci_clockedSkin_uniform_horizon Uw hUw
+        (fun _ => false) q 0 false hW true (fun τ => τ.val + 1) 3 (by decide)
+        (fun τ => by have := τ.isLt; omega) hNone hHit p
+      exact ⟨hPinch, hMarg, hHaltM, hAccM⟩
+  · intro D_s D_c hDc M T_bound hRest t ht j1 j2
+    have hT8 := (qcl_step_halt_prob_catalyst_independent M hDc T_bound hRest).2.2.2.1 t ht
+    rw [hT8 (stdKet j1), hT8 (stdKet j2)]
+    have hnorm : ∀ j : Fin D_c, cNormSq (stdKet j : Fin D_c → ComplexPair R) = 1 := by
+      intro j
+      unfold cNormSq stdKet
+      rw [finSum_eq_single j (fun k hne => by simp [hne, normSq, mul_zero, add_zero])]
+      simp [normSq, one_mul, mul_zero, add_zero]
+    rw [hnorm j1, hnorm j2]
 
-end VariableTimeLiberation
+end StepwiseBQSkinCL
 
-/-! #### 1C. Constructive Classical Catalytic Query Collapse -/
+/-! #### 1D. Constructive Classical Catalytic Query Collapse -/
 
 section ClassicalCatalyticQueryCollapse
 
@@ -1199,7 +1928,7 @@ def TciClassicalCatQueryMachine.exec {Q A S : Type} {D_bulk : Nat}
       | Sum.inr (q, next) => M.exec O T (next (O q))
 
 /-- Compile a classical catalytic query machine with fixed initial state `(s, τ)` and query budget
-    `T` into a ZERO-CATALYST `T`-query deterministic decision tree. -/
+    `T` into a zero-catalyst `T`-query deterministic decision tree. -/
 def tci_compileCatMachineToTreeAux {Q A S : Type} {D_bulk : Nat}
     (M : TciClassicalCatQueryMachine Q A S D_bulk) :
     (T : Nat) → S × Fin D_bulk → TciQueryTree Q A Bool T
@@ -1252,13 +1981,13 @@ theorem tci_argmin_le_of_sum_le {n T : Nat} (hn : 0 < n) (f : Fin n → Nat)
 
 /-- **Classical Catalytic Query Collapse (`tci_classical_catalytic_query_collapse`)**:
     1. **Worst-case collapse**: if a deterministic classical catalytic query machine `M` with
-       ARBITRARY catalyst space `D_bulk > 0` decides predicate `P` (on promise `Prom`) and restores
+       arbitrary catalyst space `D_bulk > 0` decides predicate `P` (on promise `Prom`) and restores
        `τ` within `T` queries on every `τ : Fin D_bulk`, then fixing `τ0 = ⟨0, hD⟩` compiles `M`
-       into a **zero-catalyst** `T`-query decision tree deciding `P` on `Prom`!
+       into a **zero-catalyst** `T`-query decision tree deciding `P` on `Prom`
     2. **Variable-budget / pigeonhole collapse**: if each catalyst `τ : Fin D_bulk` has its own
        query budget `T_of τ` with total query budget `∑_τ T_of τ ≤ T * D_bulk`, then constructive
        pigeonhole `τ_best = htArgminFin hD T_of` has `T_of τ_best ≤ T` and compiles `M` into a
-       **zero-catalyst** `T`-query decision tree deciding `P` on `Prom`! -/
+       **zero-catalyst** `T`-query decision tree deciding `P` on `Prom` -/
 theorem tci_classical_catalytic_query_collapse {Q A S : Type} {D_bulk T : Nat}
     (hD : 0 < D_bulk)
     (M : TciClassicalCatQueryMachine Q A S D_bulk)
@@ -1315,7 +2044,7 @@ theorem tci_classical_catalytic_query_collapse_uniform {Q A S : Type} {D_bulk T 
 
 end ClassicalCatalyticQueryCollapse
 
-/-! #### 1D. Skin 1-Query Quantum Speedup (Deutsch–Jozsa & Bernstein–Vazirani) vs. `2^(m-1)` `CL` Adversary -/
+/-! #### 1E. Skin 1-Query Quantum Speedup (Deutsch–Jozsa & Bernstein–Vazirani) vs. `2^(m-1)` `CL` Adversary -/
 
 section SkinQuantumSpeedup
 
@@ -1482,7 +2211,7 @@ theorem tci_skinDJUnitary_unitary {m : Nat} (f : (Fin m → Bool) → Bool) :
     (tci_skinHadamard_unitary m)
 
 /-- **Exact 1-Query Quantum Skin Deutsch–Jozsa Amplitude & Born Probability**:
-    1. On EVERY `f`, `⟨0^m | U_DJ(f) | 0^m⟩ = (1/2)^m · phaseSum(f)`.
+    1. On every `f`, `⟨0^m | U_DJ(f) | 0^m⟩ = (1/2)^m · phaseSum(f)`.
     2. If `f` is **constant**, `|⟨0^m | U_DJ(f) | 0^m⟩|^2 = 1` (accepts with exact probability `1`).
     3. If `f` is **balanced**, `|⟨0^m | U_DJ(f) | 0^m⟩|^2 = 0` (accepts with exact probability `0`). -/
 theorem tci_skin_dj_1query_exact {m : Nat} (f : (Fin m → Bool) → Bool) :
@@ -1524,8 +2253,8 @@ theorem tci_skin_dj_1query_exact {m : Nat} (f : (Fin m → Bool) → Bool) :
       rw [hteq, tci_phaseSum_const_true, intCast_neg, intCast_ofNat, mul_neg, hpow2, neg_mul_neg, one_mul]
   · rw [hamp, hb, intCast_zero, mul_zero, normSq_ofReal, zero_mul]
 
-/-- **Bonus 1-Query Bernstein–Vazirani Exact Hidden-Linear-Character Recovery (`tci_skin_bv_1query_exact`)**:
-    For any hidden string `s : Fin m → Bool`, `U_DJ(fun x => x · s) |0^m⟩ = |s⟩` identically! -/
+/-- **1-Query Bernstein–Vazirani Exact Hidden-Linear-Character Recovery (`tci_skin_bv_1query_exact`)**:
+    For any hidden string `s : Fin m → Bool`, `U_DJ(fun x => x · s) |0^m⟩ = |s⟩` identically -/
 theorem tci_skin_bv_1query_exact {m : Nat} (s : Fin m → Bool) :
     cMatVec (tci_skinDJUnitary (fun x => bitVecDot s x)) (stdKet (zeroIdx m)) =
       stdKet (encodeBits s) := by
@@ -1758,8 +2487,8 @@ theorem tci_phaseSum_eq_sub_twice_true_count {m : Nat} (f : (Fin m → Bool) →
   simpa using this
 
 /-- **Constructive Adversary Witness (`tci_exists_balanced_agreeing_on_list`)**:
-    Given `m ≥ 1` and ANY list `L` of `≤ 2^(m-1)` queried inputs in `Fin m → Bool`, constructs an
-    explicit **balanced** function `f_bal` that vanishes identically on `L`! -/
+    Given `m ≥ 1` and any list `L` of `≤ 2^(m-1)` queried inputs in `Fin m → Bool`, constructs an
+    explicit **balanced** function `f_bal` that vanishes identically on `L` -/
 theorem tci_exists_balanced_agreeing_on_list {m : Nat} (hm : 1 ≤ m)
     (L : List (Fin m → Bool)) (hL : L.length ≤ 2 ^ (m - 1)) :
     ∃ f_bal : (Fin m → Bool) → Bool,
@@ -1814,13 +2543,13 @@ theorem tci_exists_balanced_agreeing_on_list {m : Nat} (hm : 1 ≤ m)
     · exact absurd ((tci_memBool_eq_true_iff (encodeBits x) S).mp hb) hnot
 
 /-- **Skin Quantum Speedup vs. Classical Catalytic Collapse (`tci_skin_hadamard_parity_separation`)**:
-    For EVERY `m ≥ 1` (`D_S = 2^m`):
+    For every `m ≥ 1` (`D_S = 2^m`):
     1. **1-Query Quantum Skin Upper Bound**: the `m`-qubit unitary `tci_skinDJUnitary f` uses
        **1 phase query** and decides `tci_DJPromise` with exact probability `1` on constant `f`
-       and exact probability `0` on balanced `f`!
-    2. **`CL` Exponential Lower Bound**: NO deterministic classical catalytic query machine `M`
-       with **ARBITRARY** bulk catalyst size `D_bulk > 0` and average (or worst-case) query budget
-       `T ≤ 2^(m - 1)` can decide `tci_DJPromise`! -/
+       and exact probability `0` on balanced `f`
+    2. **`CL` Exponential Lower Bound**: no deterministic classical catalytic query machine `M`
+       with **arbitrary** bulk catalyst size `D_bulk > 0` and average (or worst-case) query budget
+       `T ≤ 2^(m - 1)` can decide `tci_DJPromise` -/
 theorem tci_skin_hadamard_parity_separation (m : Nat) (hm : 1 ≤ m) :
     (∀ f : (Fin m → Bool) → Bool,
       IsUnitaryMat (tci_skinDJUnitary f) ∧
@@ -1852,7 +2581,7 @@ theorem tci_skin_hadamard_parity_separation (m : Nat) (hm : 1 ≤ m) :
 
 end SkinQuantumSpeedup
 
-/-! #### 1E. Grand Unification: `BQSkinCL` Strictly Dominates BOTH `CL` and Exact Coherent `QCL` -/
+/-! #### 1F. Simultaneous dominance: `BQSkinCL` Strictly Dominates both `CL` and Exact Coherent `QCL` -/
 
 section GrandUnificationBQSkinCL
 
@@ -1885,18 +2614,289 @@ def tci_jointPromise {N0 M m : Nat} (O : TciProductOracle N0 M m) : Prop :=
 def tci_jointBit {N0 M m : Nat} (O : TciProductOracle N0 M m) : Bool :=
   xor O.matchOracle.a_bit (tci_djBit O.skinOracle)
 
-/-- Explicit `BQSkinCL` hybrid solver on `TciProductOracle N0 M m`:
-    - Quantum skin (`m` qubits): executes 1-query `tci_skinDJUnitary O.skinOracle` to obtain
-      exact `|0^m⟩` measurement bit `djBit` (probability `1` for constant, `0` for balanced);
-    - Dephased classical bulk (`Fin N0 ⊕ Fin M`): executes variable-time `clOracleAlg hMN O.matchOracle τ`
-      restoring every bulk state `τ` identically (liberated by `tci_bulkPinch`);
-    - Outputs `(xor matchBit skinBit, τ)`! -/
-def tci_bqskinclJointAlg {N0 M m : Nat} (hMN : M < N0)
-    (O : TciProductOracle N0 M m) (τ : Fin N0 ⊕ Fin M) :
-    Bool × (Fin N0 ⊕ Fin M) :=
-  let (bMatch, τFinal) := clOracleAlg hMN O.matchOracle τ
-  let bSkin : Bool := decide (normSq (tci_skinDJUnitary O.skinOracle (zeroIdx m) (zeroIdx m)) = 1)
-  (xor bMatch bSkin, τFinal)
+theorem tci_normSq_eq_zero {R : Type} [LinearOrderedCommRing R] (z : ComplexPair R)
+    (hz : normSq z = 0) : z = 0 := by
+  rcases lt_trichotomy z.re 0 with hre | hre | hre
+  · have hp := add_pos_of_nonneg_of_pos (mul_self_nonneg z.im) (mul_self_pos (ne_of_lt hre))
+    rw [add_comm, show z.re * z.re + z.im * z.im = normSq z from rfl, hz] at hp
+    exact absurd hp (lt_irrefl 0)
+  · rcases lt_trichotomy z.im 0 with him | him | him
+    · have hp := add_pos_of_nonneg_of_pos (mul_self_nonneg z.re) (mul_self_pos (ne_of_lt him))
+      rw [show z.re * z.re + z.im * z.im = normSq z from rfl, hz] at hp
+      exact absurd hp (lt_irrefl 0)
+    · exact ComplexPair.ext hre him
+    · have hp := add_pos_of_nonneg_of_pos (mul_self_nonneg z.re)
+        (mul_self_pos (fun e => ne_of_lt him e.symm))
+      rw [show z.re * z.re + z.im * z.im = normSq z from rfl, hz] at hp
+      exact absurd hp (lt_irrefl 0)
+  · have hp := add_pos_of_nonneg_of_pos (mul_self_nonneg z.im)
+      (mul_self_pos (fun e => ne_of_lt hre e.symm))
+    rw [add_comm, show z.re * z.re + z.im * z.im = normSq z from rfl, hz] at hp
+    exact absurd hp (lt_irrefl 0)
+
+/-- A unitary column with a unit-modulus entry at row `k` vanishes at every other row. -/
+theorem tci_unitary_col_concentrated {R : Type} [LinearOrderedCommRing R] {D : Nat}
+    {U : Mat D D (ComplexPair R)} (hU : IsUnitaryMat U) (k j : Fin D)
+    (hk : normSq (U k j) = 1) : ∀ d, d ≠ k → U d j = 0 := by
+  have hpt : ∀ z : ComplexPair R, (conj z * z).re = normSq z := fun z => by
+    show _ = z.re * z.re + z.im * z.im
+    simp; poly_ring_r
+  have hcol : finSum (fun d => normSq (U d j)) = 1 := by
+    have h := congrFun (congrFun hU.1 j) j
+    unfold matMul cAdjoint matId at h
+    rw [tci_ite_pos rfl] at h
+    have hre := congrArg ComplexPair.re h
+    rw [tci_re_finSum] at hre
+    rw [← finSum_congr (fun d => hpt (U d j)), hre]
+    rfl
+  let rest : R := finSum (fun d => if d = k then 0 else normSq (U d j))
+  have hsplit : finSum (fun d => normSq (U d j)) =
+      finSum (fun d => if d = k then normSq (U k j) else 0) + rest := by
+    rw [← finSum_add]
+    exact finSum_congr (fun d => by
+      by_cases h : d = k
+      · subst h; rw [tci_ite_pos rfl, tci_ite_pos rfl, add_zero]
+      · rw [tci_ite_neg h, tci_ite_neg h, zero_add])
+  rw [hcol, finSum_single, hk] at hsplit
+  have hrest : rest = 0 := by
+    have e : rest = (1 + rest) + -1 := by poly_ring_r
+    rw [e, ← hsplit]; poly_ring_r
+  have hall := (finSum_eq_zero_iff_forall_eq_zero_of_nonneg (fun d => by
+    by_cases h : d = k
+    · rw [tci_ite_pos h]; exact le_refl 0
+    · rw [tci_ite_neg h]; exact normSq_nonneg _)).1 hrest
+  intro d hd
+  have h0 := hall d
+  rw [tci_ite_neg hd] at h0
+  exact tci_normSq_eq_zero _ h0
+
+/-- Support of the Deutsch–Jozsa output `U_DJ(f) |0^m⟩` under the promise: it is concentrated on
+    `|0^m⟩` for constant `f` and orthogonal to `|0^m⟩` for balanced `f`. -/
+theorem tci_skinDJ_support {m : Nat} (f : (Fin m → Bool) → Bool) (hP : tci_DJPromise f) :
+    ∀ a : Fin (2 ^ m), decide (a = zeroIdx m) = !(tci_djBit f) →
+      cMatVec (tci_skinDJUnitary f) (stdKet (zeroIdx m)) a = 0 := by
+  intro a ha
+  rw [tci_cMatVec_stdKet]
+  show tci_skinDJUnitary f a (zeroIdx m) = 0
+  rcases hP with hc | hb
+  · rw [tci_djBit_of_const hc] at ha
+    exact tci_unitary_col_concentrated (tci_skinDJUnitary_unitary f) (zeroIdx m) (zeroIdx m)
+      ((tci_skin_dj_1query_exact f).2.1 hc) a (of_decide_eq_false ha)
+  · rw [tci_djBit_of_balanced hb] at ha
+    have heq : a = zeroIdx m := of_decide_eq_true ha
+    subst heq
+    exact tci_normSq_eq_zero _ ((tci_skin_dj_1query_exact f).2.2 hb)
+
+/-- Decoding of the bulk register `Fin (N0 + M)` as `Fin N0 ⊕ Fin M`. -/
+def tci_bulkDecode {N0 M : Nat} (τ : Fin (N0 + M)) : Fin N0 ⊕ Fin M :=
+  if h : τ.val < N0 then Sum.inl ⟨τ.val, h⟩ else Sum.inr ⟨τ.val - N0, by have := τ.isLt; omega⟩
+
+/-- Query schedule of the product-oracle controller on clock `Fin (M + 4)`:
+    clock `0` runs the skin Deutsch–Jozsa unitary (no bulk query), clock `1` queries `O_ans` on the
+    bulk configuration itself, and clock `2 + r` (`r ≤ M`) queries `O_ans` on the sweep point `r`. -/
+def tci_prodSchedule {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M) (τ : Fin (N0 + M))
+    (k : Fin (M + 4)) : Option Bool :=
+  if k.val = 1 then O.oAns (tci_bulkDecode τ)
+  else if h : 2 ≤ k.val ∧ k.val - 2 ≤ M then O.oAns (Sum.inl ⟨k.val - 2, by omega⟩)
+  else none
+
+/-- First index `< n` at which `f` is `true` (`n` if there is none). -/
+def tci_firstTrue (f : Nat → Bool) : Nat → Nat
+  | 0 => 0
+  | n + 1 => if tci_firstTrue f n < n then tci_firstTrue f n else if f n then n else n + 1
+
+theorem tci_firstTrue_spec (f : Nat → Bool) : ∀ n : Nat,
+    tci_firstTrue f n ≤ n ∧ (∀ r, r < tci_firstTrue f n → f r = false) ∧
+      (tci_firstTrue f n < n → f (tci_firstTrue f n) = true)
+  | 0 => ⟨Nat.le_refl 0, fun _ h => absurd h (Nat.not_lt_zero _), fun h => absurd h (Nat.lt_irrefl 0)⟩
+  | n + 1 => by
+      obtain ⟨h1, h2, h3⟩ := tci_firstTrue_spec f n
+      have hdef : tci_firstTrue f (n + 1) =
+          if tci_firstTrue f n < n then tci_firstTrue f n else if f n then n else n + 1 := rfl
+      rw [hdef]
+      by_cases hlt : tci_firstTrue f n < n
+      · rw [tci_ite_pos hlt]
+        exact ⟨by omega, h2, fun _ => h3 hlt⟩
+      · rw [tci_ite_neg hlt]
+        have heq : tci_firstTrue f n = n := by omega
+        cases hf : f n
+        · have hv : (if false = true then n else n + 1) = n + 1 := rfl
+          rw [hv]
+          refine ⟨Nat.le_refl _, fun r hr => ?_, fun h => absurd h (Nat.lt_irrefl _)⟩
+          by_cases hrn : r < n
+          · exact h2 r (by omega)
+          · have : r = n := by omega
+            subst this; exact hf
+        · have hv : (if true = true then n else n + 1) = n := rfl
+          rw [hv]
+          exact ⟨by omega, fun r hr => h2 r (by omega), fun _ => hf⟩
+
+theorem tci_firstTrue_lt (f : Nat → Bool) (n r : Nat) (hr : r < n) (hfr : f r = true) :
+    tci_firstTrue f n < n := by
+  obtain ⟨h1, h2, _⟩ := tci_firstTrue_spec f n
+  by_cases hlt : tci_firstTrue f n < n
+  · exact hlt
+  · have heq : tci_firstTrue f n = n := by omega
+    have := h2 r (by omega)
+    rw [hfr] at this; exact Bool.noConfusion this
+
+theorem tci_oAns_some_eq {N0 M : Nat} (O : OracleSlice N0 M) (x : Fin N0 ⊕ Fin M) (b : Bool)
+    (h : O.oAns x = some b) : b = O.a_bit := by
+  cases x with
+  | inr _ => simp [OracleSlice.oAns] at h
+  | inl u =>
+      simp only [OracleSlice.oAns] at h
+      cases hm : O.matchMap u with
+      | none => rw [hm] at h; exact (Option.some.inj h).symm
+      | some _ => rw [hm] at h; simp at h
+
+/-- Sweep predicate: the sweep point `r` is unmatched (`O_ans (inl r) ≠ ⊥`). -/
+def tci_sweepHit {N0 M : Nat} (O : OracleSlice N0 M) (r : Nat) : Bool :=
+  if h : r < N0 then (O.oAns (Sum.inl ⟨r, h⟩)).isSome else false
+
+/-- Clock value of the first nonempty query of the product controller on bulk branch `τ`:
+    `1` if `O_ans(τ) ≠ ⊥`, otherwise `2 + r*` for the first unmatched sweep point `r*`. -/
+def tci_productFirstHit {N0 M : Nat} (O : OracleSlice N0 M) (τ : Fin (N0 + M)) : Nat :=
+  if (O.oAns (tci_bulkDecode τ)).isSome then 1 else 2 + tci_firstTrue (tci_sweepHit O) (M + 1)
+
+/-- Branch-dependent halting time of the product controller on bulk branch `τ`. -/
+def tci_productHaltTime {N0 M : Nat} (O : OracleSlice N0 M) (τ : Fin (N0 + M)) : Nat :=
+  tci_productFirstHit O τ + 1
+
+theorem tci_firstTrue_sweep_lt {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M) :
+    tci_firstTrue (tci_sweepHit O) (M + 1) < M + 1 := by
+  obtain ⟨r, hr⟩ := O.exists_unmatched_in_prefix hMN
+  apply tci_firstTrue_lt _ _ r.val r.isLt
+  unfold tci_sweepHit
+  rw [tci_dite_pos (by omega), hr]; rfl
+
+theorem tci_productFirstHit_le {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M)
+    (τ : Fin (N0 + M)) : tci_productFirstHit O τ + 1 ≤ M + 3 := by
+  have h := tci_firstTrue_sweep_lt hMN O
+  unfold tci_productFirstHit
+  by_cases hs : (O.oAns (tci_bulkDecode τ)).isSome = true
+  · rw [tci_ite_pos hs]; omega
+  · rw [tci_ite_neg hs]; omega
+
+theorem tci_sweepHit_some {N0 M : Nat} (O : OracleSlice N0 M) (r : Nat) (hr : r < N0)
+    (h : tci_sweepHit O r = true) : O.oAns (Sum.inl ⟨r, hr⟩) = some O.a_bit := by
+  unfold tci_sweepHit at h
+  rw [tci_dite_pos hr] at h
+  cases hx : O.oAns (Sum.inl ⟨r, hr⟩) with
+  | none => rw [hx] at h; exact Bool.noConfusion h
+  | some b => rw [tci_oAns_some_eq O _ b hx]
+
+theorem tci_prodSchedule_none {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M)
+    (τ : Fin (N0 + M)) (k : Fin (M + 4)) (hk : k.val < tci_productFirstHit O τ) :
+    tci_prodSchedule hMN O τ k = none := by
+  obtain ⟨_, hpre, _⟩ := tci_firstTrue_spec (tci_sweepHit O) (M + 1)
+  unfold tci_productFirstHit at hk
+  unfold tci_prodSchedule
+  by_cases hs : (O.oAns (tci_bulkDecode τ)).isSome = true
+  · rw [tci_ite_pos hs] at hk
+    rw [tci_ite_neg (by omega), tci_dite_neg (by omega)]
+  · rw [tci_ite_neg hs] at hk
+    by_cases h1 : k.val = 1
+    · rw [tci_ite_pos h1]
+      cases h : O.oAns (tci_bulkDecode τ) with
+      | none => rfl
+      | some _ => rw [h] at hs; exact absurd rfl hs
+    · rw [tci_ite_neg h1]
+      by_cases h2 : 2 ≤ k.val ∧ k.val - 2 ≤ M
+      · rw [tci_dite_pos h2]
+        have hh := hpre (k.val - 2) (by omega)
+        unfold tci_sweepHit at hh
+        rw [tci_dite_pos (by omega)] at hh
+        cases h : O.oAns (Sum.inl ⟨k.val - 2, by omega⟩) with
+        | none => rfl
+        | some _ => rw [h] at hh; exact Bool.noConfusion hh
+      · rw [tci_dite_neg h2]
+
+theorem tci_prodSchedule_hit {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M)
+    (τ : Fin (N0 + M)) (k : Fin (M + 4)) (hk : k.val = tci_productFirstHit O τ) :
+    tci_prodSchedule hMN O τ k = some O.a_bit := by
+  have hlt := tci_firstTrue_sweep_lt hMN O
+  obtain ⟨_, _, hfirst⟩ := tci_firstTrue_spec (tci_sweepHit O) (M + 1)
+  unfold tci_productFirstHit at hk
+  unfold tci_prodSchedule
+  by_cases hs : (O.oAns (tci_bulkDecode τ)).isSome = true
+  · rw [tci_ite_pos hs] at hk
+    rw [tci_ite_pos hk]
+    cases h : O.oAns (tci_bulkDecode τ) with
+    | none => rw [h] at hs; exact Bool.noConfusion hs
+    | some b => rw [tci_oAns_some_eq O _ b h]
+  · rw [tci_ite_neg hs] at hk
+    have hne1 : k.val ≠ 1 := by omega
+    have hrange : 2 ≤ k.val ∧ k.val - 2 ≤ M := ⟨by omega, by omega⟩
+    rw [tci_ite_neg hne1, tci_dite_pos hrange]
+    have hh := tci_sweepHit_some O _ (by omega) (hfirst hlt)
+    have hcongr : (⟨k.val - 2, by omega⟩ : Fin N0) =
+        ⟨tci_firstTrue (tci_sweepHit O) (M + 1), by omega⟩ :=
+      Fin.ext (show k.val - 2 = tci_firstTrue (tci_sweepHit O) (M + 1) by omega)
+    rw [hcongr]; exact hh
+
+/-- Explicit operational stepwise `BQSkinCL` machine for the product oracle `(O_match, f_skin)`:
+    the clocked skin controller with work register `2^m` (the Deutsch–Jozsa skin qubits, acted on
+    once by `U_DJ(f_skin)` at clock `0`), clock `Fin (M + 4)`, and query schedule
+    `tci_prodSchedule`. The bulk catalyst `Fin (N0 + M)` is read but never written; each branch
+    halts at its own time `tci_productHaltTime ≤ M + 3`. -/
+def tci_productBQSkinCLMachine {N0 M m : Nat} (hMN : M < N0) (O : TciProductOracle N0 M m) :
+    TciStepwiseBQSkinCLMachine (2 ^ m * ((M + 4) * 3)) (N0 + M) DyadicQ :=
+  tci_clockedSkinMachine (tci_skinDJUnitary O.skinOracle) (tci_skinDJUnitary_unitary _)
+    (fun a => decide (a = zeroIdx m)) (tci_prodSchedule hMN O.matchOracle)
+
+/-- Initial skin basis index `|0^m⟩ ⊗ |clock 0, running⟩` of the product controller. -/
+def tci_productStart (m M : Nat) : Fin (2 ^ m * ((M + 4) * 3)) :=
+  encodePair (zeroIdx m, encodePair ((⟨0, by omega⟩ : Fin (M + 4)), (0 : Fin 3)))
+
+/-- Halted skin vector of branch `τ`: `U_DJ(f_skin)|0^m⟩ ⊗ |clock T(τ), status a_bit⟩`. -/
+def tci_productHaltSkin {N0 M m : Nat} (hMN : M < N0) (O : TciProductOracle N0 M m)
+    (τ : Fin (N0 + M)) : Fin (2 ^ m * ((M + 4) * 3)) → ComplexPair DyadicQ :=
+  tci_clkSkinVec (cMatVec (tci_skinDJUnitary O.skinOracle) (stdKet (zeroIdx m)))
+    ⟨tci_productFirstHit O.matchOracle τ + 1,
+      Nat.lt_of_le_of_lt (tci_productFirstHit_le hMN O.matchOracle τ) (Nat.lt_succ_self _)⟩
+    (tci_statusCode (some O.matchOracle.a_bit))
+
+/-- **Operational correctness of the product-oracle `BQSkinCL` machine
+    (`tci_productBQSkinCL_correct`)**: under the Deutsch–Jozsa promise, the step unitary is unitary;
+    every bulk branch `τ` halts at its own time `tci_productHaltTime τ ≤ M + 3` in the product state
+    `U_DJ|0^m⟩ ⊗ |clock, a_bit⟩ ⊗ |τ⟩`; and at the uniform horizon `M + 3` every bulk-diagonal
+    mixture `∑_τ p_τ |s0⟩⟨s0| ⊗ |τ⟩⟨τ|` is mapped to a bulk-diagonal state with the same bulk marginal,
+    all mass halted, and accepting mass equal to the trace exactly when `tci_jointBit O = true`. -/
+theorem tci_productBQSkinCL_correct {N0 M m : Nat} (hMN : M < N0) (O : TciProductOracle N0 M m)
+    (hP : tci_jointPromise O) :
+    let Mach := tci_productBQSkinCLMachine hMN O
+    let s0 := tci_productStart m M
+    IsUnitaryMat Mach.stepU ∧
+    (∀ τ : Fin (N0 + M), tci_productHaltTime O.matchOracle τ ≤ M + 3 ∧
+      Mach.runCPTP (tci_productHaltTime O.matchOracle τ)
+          (matKron (cProjKetCP (stdKet s0)) (cProjKetCP (stdKet τ))) =
+        matKron (cProjKetCP (tci_productHaltSkin hMN O τ)) (cProjKetCP (stdKet τ))) ∧
+    ∀ p : Fin (N0 + M) → ComplexPair DyadicQ,
+      let ρ0 := tci_bulkDiagState p (fun _ => cProjKetCP (stdKet s0))
+      let ρT := Mach.runCPTP (M + 3) ρ0
+      ρT = tci_bulkDiagState p (fun τ => cProjKetCP (tci_productHaltSkin hMN O τ)) ∧
+      tci_bulkPinch ρT = ρT ∧
+      partialTraceSys ρT = partialTraceSys ρ0 ∧
+      Mach.haltMass ρT = matTrace ρ0 ∧
+      Mach.acceptMass ρT = (if tci_jointBit O then matTrace ρ0 else 0) := by
+  intro Mach s0
+  have hW := tci_skinDJ_support O.skinOracle hP
+  have hNone := fun τ k hk => tci_prodSchedule_none hMN O.matchOracle τ k hk
+  have hHit := fun τ k hk => tci_prodSchedule_hit hMN O.matchOracle τ k hk
+  have hs0 : (stdKet s0 : Fin (2 ^ m * ((M + 4) * 3)) → ComplexPair DyadicQ) =
+      tci_clkSkinVec (stdKet (zeroIdx m)) ⟨0, by omega⟩ 0 := by
+    show stdKet (encodePair (zeroIdx m, _)) = _
+    rw [tci_stdKet_encodePair]; rfl
+  refine ⟨Mach.stepU_unitary, fun τ => ⟨tci_productFirstHit_le hMN _ τ, ?_⟩, fun p => ?_⟩
+  · rw [matKron_cProjKetCP, matKron_cProjKetCP, hs0]
+    exact (tci_clockedSkin_trajectory _ _ _ _ τ (stdKet (zeroIdx m))
+      (tci_productFirstHit O.matchOracle τ) O.matchOracle.a_bit
+      (Nat.lt_of_le_of_lt (tci_productFirstHit_le hMN _ τ) (Nat.lt_succ_self _))
+      (hNone τ) (hHit τ)).2
+  · exact tci_clockedSkin_uniform_horizon _ _ _ _ (zeroIdx m) (tci_djBit O.skinOracle) hW
+      O.matchOracle.a_bit (fun τ => tci_productFirstHit O.matchOracle τ) (M + 3) (by omega)
+      (fun τ => tci_productFirstHit_le hMN _ τ) hNone hHit p
 
 /-- Depth-padding helper: any query tree of depth `≤ d` embeds into depth `≤ d + 1`. -/
 def tci_treePad {Q A Out : Type} : {d : Nat} → TciQueryTree Q A Out d → TciQueryTree Q A Out (d + 1)
@@ -1936,31 +2936,43 @@ theorem tci_restrictProdTree_eval {N0 M m : Nat} (O_m : OracleSlice N0 M)
       simp only [tci_restrictProdTree, TciQueryTree.eval, TciProductOracle.query]
       exact tci_restrictProdTree_eval O_m f (next (Sum.inr (f x)))
 
-/-- **Grand Unification (`tci_bqskincl_strictly_dominates_both_cl_and_qcl`)**:
-    For EVERY `n ≥ 1` and `m ≥ 2` (`N0 = 2^(4n) - 2^n`, `M = 2^n`, `D_skin = 2^m`):
-    1. **`BQSkinCL` Upper Bound**: `tci_bqskinclJointAlg` uses ONLY **1 quantum skin query** on
-       `m` logarithmic skin qubits + variable-time dephased bulk sweep `clOracleAlg` (`≤ M + 1`
-       queries), decides `tci_jointBit O` with **exact zero error**, and restores EVERY bulk state
-       `τ` (and hence every `tci_bulkPinch`-diagonal bulk density matrix `∑_τ p_τ |τ⟩⟨τ|`) identically!
-    2. **Classical `CL` Failure**: NO deterministic classical catalytic machine `M_cl` of
-       **ARBITRARY** bulk catalyst size `D_bulk > 0` making `T ≤ 2^(m-1)` queries (average or
-       worst-case) can decide `tci_jointBit` on `tci_jointPromise`!
-    3. **Exact Coherent `QCL` Failure**: NO exact coherent `OracleQCLMachine` of **ARBITRARY**
+/-- **Simultaneous dominance (`tci_bqskincl_strictly_dominates_both_cl_and_qcl`)**:
+    For every `n ≥ 1` and `m ≥ 2` (`N0 = 2^(4n) - 2^n`, `M = 2^n`, `D_skin = 2^m`):
+    1. **`BQSkinCL` upper bound**: the operational stepwise machine `tci_productBQSkinCLMachine`
+       (one fixed step unitary, per-step halting-flag measurement and bulk `Z`-dephasing; the skin
+       Deutsch–Jozsa unitary is applied once, at clock `0`) halts on each bulk branch `τ` at its own
+       time `tci_productHaltTime τ ≤ M + 3`. At the uniform horizon `M + 3` it maps every
+       bulk-diagonal mixture to a bulk-diagonal state with the same bulk marginal, all mass halted,
+       and accepting mass equal to the trace exactly when `tci_jointBit O = true`.
+    2. **Classical `CL` failure**: no deterministic classical catalytic machine `M_cl` of
+       arbitrary bulk catalyst size `D_bulk > 0` making `T ≤ 2^(m-1)` queries (average or
+       worst-case) decides `tci_jointBit` on `tci_jointPromise`.
+    3. **Exact coherent `QCL` failure**: no exact coherent `OracleQCLMachine` of arbitrary
        catalyst dimension `D_c > 0`, arbitrary halting times `T_bound(O)`, and
-       `2 * (D_s * q_step) ≤ 2^n` can decide `tci_jointBit` even on the fixed balanced skin slice
-       `f_skin = tci_canonicalBalanced` over ANY `[LinearOrderedCommRing R]`! -/
+       `2 * (D_s * q_step) ≤ 2^n` decides `tci_jointBit`, already on the fixed balanced skin slice
+       `f_skin = tci_canonicalBalanced`, over any `[LinearOrderedCommRing R]`. -/
 theorem tci_bqskincl_strictly_dominates_both_cl_and_qcl (n m : Nat) (hn : 1 ≤ n) (hm : 2 ≤ m) :
     let N0 := 2 ^ (4 * n) - 2 ^ n
     let M := 2 ^ n
     let hMN : M < N0 := oracleSlice_size_lt n hn
-    -- (1) `BQSkinCL` solves the joint task with exact zero error, 1 unitary skin query, and exact bulk restoration!
+    -- (1) operational `BQSkinCL` machine decides the joint task at uniform horizon `M + 3` with exact bulk restoration
     (∀ (O : TciProductOracle N0 M m), tci_jointPromise O →
-      IsUnitaryMat (tci_skinDJUnitary O.skinOracle) ∧
-      (∀ τ : Fin N0 ⊕ Fin M, tci_bqskinclJointAlg hMN O τ = (tci_jointBit O, τ)) ∧
-      (∀ (dBulk : Nat) (p : Fin dBulk → ComplexPair DyadicQ),
-        let ρInit := tci_bulkDiagState p (fun _ => cProjKetCP (stdKet (zeroIdx m)))
-        tci_bulkPinch ρInit = ρInit)) ∧
-    -- (2) Classical `CL` of arbitrary catalyst size `D_bulk > 0` fails whenever `T ≤ 2^(m-1)`!
+      let Mach := tci_productBQSkinCLMachine hMN O
+      let s0 := tci_productStart m M
+      IsUnitaryMat Mach.stepU ∧
+      (∀ τ : Fin (N0 + M), tci_productHaltTime O.matchOracle τ ≤ M + 3 ∧
+        Mach.runCPTP (tci_productHaltTime O.matchOracle τ)
+            (matKron (cProjKetCP (stdKet s0)) (cProjKetCP (stdKet τ))) =
+          matKron (cProjKetCP (tci_productHaltSkin hMN O τ)) (cProjKetCP (stdKet τ))) ∧
+      ∀ p : Fin (N0 + M) → ComplexPair DyadicQ,
+        let ρ0 := tci_bulkDiagState p (fun _ => cProjKetCP (stdKet s0))
+        let ρT := Mach.runCPTP (M + 3) ρ0
+        ρT = tci_bulkDiagState p (fun τ => cProjKetCP (tci_productHaltSkin hMN O τ)) ∧
+        tci_bulkPinch ρT = ρT ∧
+        partialTraceSys ρT = partialTraceSys ρ0 ∧
+        Mach.haltMass ρT = matTrace ρ0 ∧
+        Mach.acceptMass ρT = (if tci_jointBit O then matTrace ρ0 else 0)) ∧
+    -- (2) Classical `CL` of arbitrary catalyst size `D_bulk > 0` fails whenever `T ≤ 2^(m-1)`
     (∀ {S : Type} {D_bulk T : Nat}, 0 < D_bulk →
       T ≤ 2 ^ (m - 1) →
       ∀ (M_cl : TciClassicalCatQueryMachine (TciProductQuery N0 M m) (TciProductAnswer N0 M) S D_bulk)
@@ -1968,7 +2980,7 @@ theorem tci_bqskincl_strictly_dominates_both_cl_and_qcl (n m : Nat) (hn : 1 ≤ 
         htFinSumNat T_of ≤ T * D_bulk →
         ¬ (∀ (O : TciProductOracle N0 M m), tci_jointPromise O → ∀ τ : Fin D_bulk,
           M_cl.exec O.query (T_of τ) (M_cl.s0, τ) = some (tci_jointBit O, τ))) ∧
-    -- (3) Exact coherent `QCL` of arbitrary catalyst size `D_c > 0` fails whenever `2 * (D_s * q_step) ≤ 2^n`!
+    -- (3) Exact coherent `QCL` of arbitrary catalyst size `D_c > 0` fails whenever `2 * (D_s * q_step) ≤ 2^n`
     (∀ {R : Type} [LinearOrderedCommRing R] {D_s D_c D_work q_step : Nat}
       (hDc : 0 < D_c) (Q : OracleQCLMachine N0 M D_s D_c D_work q_step R),
       cNormSq Q.s0 ≠ 0 →
@@ -1982,18 +2994,9 @@ theorem tci_bqskincl_strictly_dominates_both_cl_and_qcl (n m : Nat) (hn : 1 ≤ 
   intro N0 M hMN
   have hm1 : 1 ≤ m := by omega
   refine ⟨?_, ?_, ?_⟩
-  · -- (1) `BQSkinCL` exactness & restoration
+  · -- (1) operational stepwise `BQSkinCL` machine at uniform horizon `M + 3`
     intro O hProm
-    refine ⟨tci_skinDJUnitary_unitary O.skinOracle, fun τ => ?_, fun dBulk p =>
-      tci_bulkPinch_preserves_diagonal_states p _⟩
-    unfold tci_bqskinclJointAlg tci_jointBit
-    rw [cl_oracle_alg_correct_and_restores hMN O.matchOracle τ]
-    have hskin : decide (normSq (tci_skinDJUnitary O.skinOracle (zeroIdx m) (zeroIdx m)) = 1) =
-        tci_djBit O.skinOracle := by
-      rcases hProm with hc | hb
-      · rw [(tci_skin_dj_1query_exact O.skinOracle).2.1 hc, tci_djBit_of_const hc]; decide
-      · rw [(tci_skin_dj_1query_exact O.skinOracle).2.2 hb, tci_djBit_of_balanced hb]; decide
-    rw [hskin]
+    exact tci_productBQSkinCL_correct hMN O hProm
   · -- (2) Classical `CL` failure via restriction to fixed empty matching `O_empty` with `a_bit = false`
     intro S D_bulk T hD hTle M_cl T_of hAvg hDecide
     let O_empty : OracleSlice N0 M :=
@@ -2003,7 +3006,7 @@ theorem tci_bqskincl_strictly_dominates_both_cl_and_qcl (n m : Nat) (hn : 1 ≤ 
         match_inv := fun _ _ h => by cases h
         inv_match := fun _ _ h => by cases h }
     -- Extract the best catalyst `τBest` (`T_of τBest ≤ T`) via constructive pigeonhole, compile
-    -- `M_cl` to a zero-catalyst `T`-query tree, and hardwire `O_empty` to obtain a skin tree!
+    -- `M_cl` to a zero-catalyst `T`-query tree, and hardwire `O_empty` to obtain a skin tree
     let τBest : Fin D_bulk := htArgminFin hD T_of
     have hle : T_of τBest ≤ T := tci_argmin_le_of_sum_le hD T_of hAvg
     let treeProd : TciQueryTree (TciProductQuery N0 M m) (TciProductAnswer N0 M) Bool T :=
@@ -2058,7 +3061,7 @@ theorem tci_bqskincl_strictly_dominates_both_cl_and_qcl (n m : Nat) (hn : 1 ≤ 
     rw [htreeSkin f_bal (Or.inr hbal), htreeSkin (fun _ => false) (Or.inl (Or.inl (fun _ => rfl))),
         tci_djBit_of_balanced hbal, tci_djBit_of_const (Or.inl (fun _ => rfl))] at heq
     exact Bool.noConfusion heq
-  · -- (3) Exact coherent `QCL` failure on balanced skin slice where `tci_jointBit = O_m.a_bit`!
+  · -- (3) Exact coherent `QCL` failure on balanced skin slice where `tci_jointBit = O_m.a_bit`
     intro R _ D_s D_c D_work q_step hDc Q hC hSmall hDecide
     have hQCL := (cl_separates_from_qcl_on_oracleSlice n hn).2 hDc Q hC hSmall
     apply hQCL
@@ -2242,16 +3245,16 @@ def tci_fourPassCatIP2 {N : Nat} (x y : Fin N → Bool) (st : (Fin N → Bool) �
   tci_passToffoli y (tci_passCNOT x (tci_passToffoli y (tci_passCNOT x st)))
 
 /-- **Exact 4-Pass Catalytic Streaming `IP_2` Theorem (`tci_four_pass_catalytic_ip2_exact`)**:
-    For ALL `N : Nat`, ALL `x, y : Fin N → Bool`, ALL initial unknown catalysts `τ_0 : Fin N → Bool`,
-    and ANY initial accumulator `acc_0 : Bool`:
+    For all `N : Nat`, all `x, y : Fin N → Bool`, all initial unknown catalysts `τ_0 : Fin N → Bool`,
+    and any initial accumulator `acc_0 : Bool`:
     1. Every single gate (`tci_cnotBit`, `tci_toffoliBit`), every pass (`tci_passCNOT`,
-       `tci_passToffoli`), AND the composite 4-pass machine `tci_fourPassCatIP2 x y` is an
-       involutive bijection on `(Fin N → Bool) × Bool`!
-    2. After Pass 3 AND after Pass 4, the catalyst is restored identically: `τ_after3 = τ_0` and
-       `τ_final = τ_0`!
+       `tci_passToffoli`), and the composite 4-pass machine `tci_fourPassCatIP2 x y` is an
+       involutive bijection on `(Fin N → Bool) × Bool`
+    2. After Pass 3 and after Pass 4, the catalyst is restored identically: `τ_after3 = τ_0` and
+       `τ_final = τ_0`
     3. After Pass 4, `acc_final = xor acc_0 (tci_ip2 x y)` — in particular, starting from clean
        `acc_0 = false`, `tci_fourPassCatIP2 x y (τ_0, false) = (τ_0, tci_ip2 x y)` with exact
-       **zero error**! -/
+       zero error -/
 theorem tci_four_pass_catalytic_ip2_exact {N : Nat} (x y τ0 : Fin N → Bool) (acc0 : Bool) :
     let st1 := tci_passCNOT x (τ0, acc0)
     let st2 := tci_passToffoli y st1
@@ -2347,9 +3350,9 @@ private theorem tci_cQuadForm_sub_vec {D : Nat}
   poly_ring_r
 
 /-- **Step A — Pure PSD Operator Domination (`tci_psd_le_dim_mul_id_kron_partialTrace`)**:
-    For ANY Hermitian PSD matrix `ρ` on `Fin dM × Fin dB` over ANY `[LinearOrderedCommRing R]`
+    For any Hermitian PSD matrix `ρ` on `Fin dM × Fin dB` over any `[LinearOrderedCommRing R]`
     (zero SVD, zero division, zero `Classical.choice`):
-      `ρ ⪯ dM • (I_{dM} ⊗ Tr_M(ρ))`!
+      `ρ ⪯ dM • (I_{dM} ⊗ Tr_M(ρ))`
     Proved directly by expanding the non-negative sum
     `∑_{m1, m2} ⟨u_{m1} - u_{m2}, ρ (u_{m1} - u_{m2})⟩ = 2 dM ∑_m ⟨u_m, ρ u_m⟩ - 2 ⟨w, ρ w⟩ ≥ 0`
     and adding the non-negative off-sector diagonal terms `⟨e_{m'} ⊗ w_m, ρ (e_{m'} ⊗ w_m)⟩ ≥ 0`. -/
@@ -2503,7 +3506,7 @@ theorem tci_matTrace_applyKraus_of_TP {dB dB' r : Nat}
 
 /-- **No-Signaling Lemma (`tci_partialTraceSys_applyKrausLeft_of_TP`)**:
     Applying any trace-preserving Kraus channel on Alice (`A`) leaves Bob's reduced density matrix
-    `Tr_A(ρ)` **identically invariant**! -/
+    `Tr_A(ρ)` **identically invariant** -/
 theorem tci_partialTraceSys_applyKrausLeft_of_TP {dA dA' dB r : Nat}
     (K : Fin r → Mat dA' dA (ComplexPair R))
     (hTP : matFinSum (fun l => matMul (cAdjoint (K l)) (K l)) = matId dA)
@@ -2675,8 +3678,8 @@ theorem tci_partialTraceSys_castAssoc_symm {dA dN dB' : Nat}
 end KrausChannels
 
 /-- **Interactive Multi-Round Two-Party Quantum Communication Protocol (`TciQuantumCommProtocol`)**:
-    Alice receives input `x : Fin K`. Starting from ANY `x`-independent shared state `ρ_0` on
-    `H_{dA} ⊗ H_{dB}` (arbitrary unbounded prior entanglement `dB`!), Alice and Bob exchange
+    Alice receives input `x : Fin K`. Starting from any `x`-independent shared state `ρ_0` on
+    `H_{dA} ⊗ H_{dB}` (arbitrary unbounded prior entanglement `dB`), Alice and Bob exchange
     any finite sequence of:
     - `aliceToBob`: Alice applies an `x`-dependent TP Kraus channel `H_{dA} → H_{dA' * dM}` and
       transmits register `M` of dimension `dM` to Bob;
@@ -2717,11 +3720,11 @@ def tci_protocolFinalState {R : Type} [CommRingOps R] {K dA dB dB_final : Nat} :
       tci_protocolFinalState rest x (matCast (Nat.mul_assoc dA dN dB').symm (tci_applyKrausRight Kb ρ))
 
 /-- **Inductive Dominating-Operator Invariant (`tci_protocol_exists_dom_op`)**:
-    For ANY interactive protocol `P`, ANY `x`-indexed family of PSD joint states `ρ x`, and ANY
+    For any interactive protocol `P`, any `x`-indexed family of PSD joint states `ρ x`, and any
     `x`-independent PSD operator `Ω` dominating `Tr_A(ρ x) ⪯ Ω` for all `x`, there exists an
     `x`-independent PSD operator `Ω_fin` such that:
     1. `∀ x, P.finalState x (ρ x) ⪯ Ω_fin`, and
-    2. `Tr(Ω_fin) = D_{A→B}^2 · Tr(Ω)`! -/
+    2. `Tr(Ω_fin) = D_{A→B}^2 · Tr(Ω)` -/
 theorem tci_protocol_exists_dom_op {R : Type} [LinearOrderedCommRing R] {K dA dB dB_final : Nat}
     (P : TciQuantumCommProtocol R K dA dB dB_final) :
     ∀ (ρ : Fin K → Mat (dA * dB) (dA * dB) (ComplexPair R))
@@ -2811,12 +3814,12 @@ theorem tci_protocol_exists_dom_op {R : Type} [LinearOrderedCommRing R] {K dA dB
       rw [htrFin, htrΩ']; rfl
 
 /-- **Step B — Multi-Round Entanglement-Assisted Superdense Bound (`tci_multiround_quantum_comm_sum_prob_le`)**:
-    For ANY interactive quantum protocol `P` starting from ANY `x`-independent PSD shared state `ρ_0`
-    (with arbitrary unbounded entanglement dimension `dB`!), and ANY scaled POVM `{E_x}_{x : Fin K}`
+    For any interactive quantum protocol `P` starting from any `x`-independent PSD shared state `ρ_0`
+    (with arbitrary unbounded entanglement dimension `dB`), and any scaled POVM `{E_x}_{x : Fin K}`
     with each `E_x` Gram-PSD and `∑_x E_x = c_povm • I` (`0 ≤ c_povm`):
-      `∑_{x : Fin K} Re Tr(E_x · ρ_Bob^{final}(x)) ≤ c_povm · D_{A→B}^2 · Re Tr(ρ_0)`!
+      `∑_{x : Fin K} Re Tr(E_x · ρ_Bob^{final}(x)) ≤ c_povm · D_{A→B}^2 · Re Tr(ρ_0)`
     (Setting `c_povm = 1` and `Tr(ρ_0) = 1` recovers the standard Nayak–Salzman theorem
-    `∑_x Tr(E_x · ρ_Bob^{final}(x)) ≤ D_{A→B}^2`!) -/
+    `∑_x Tr(E_x · ρ_Bob^{final}(x)) ≤ D_{A→B}^2`) -/
 theorem tci_multiround_quantum_comm_sum_prob_le_scaled {R : Type} [LinearOrderedCommRing R]
     {K dA dB dB_final : Nat}
     (P : TciQuantumCommProtocol R K dA dB dB_final)
@@ -2848,7 +3851,7 @@ theorem tci_multiround_quantum_comm_sum_prob_le_scaled {R : Type} [LinearOrdered
   rwa [← hsum_eq]
 
 /-- Unit-POVM (`∑_x E_x = I`), unit-trace (`Tr(ρ_0) = 1`) form of the multi-round Nayak–Salzman bound:
-    `∑_x Re Tr(E_x · ρ_Bob^{final}(x)) ≤ D_{A→B}^2`! -/
+    `∑_x Re Tr(E_x · ρ_Bob^{final}(x)) ≤ D_{A→B}^2` -/
 theorem tci_multiround_quantum_comm_sum_prob_le {R : Type} [LinearOrderedCommRing R]
     {K dA dB dB_final : Nat}
     (P : TciQuantumCommProtocol R K dA dB dB_final)
@@ -2947,8 +3950,8 @@ theorem tci_cAdjoint_liftBob {dA Dq dB : Nat} (V : Mat (Dq * dB) (Dq * dB) (Comp
   rw [tci_cAdjoint_matKron, cAdjoint_matId_cp]
 
 /-- **4-Pass Unitary Entanglement-Assisted Quantum Streaming Protocol for `IP_2(x, y)`**:
-    Starts from ANY prior shared state `ψ0` on `H_{dA} ⊗ H_{Dq} ⊗ H_{dB}` (arbitrary unbounded
-    prior EPR entanglement / catalytic space `dA, dB`!) and streams `(x, y, x, y)` through a
+    Starts from any prior shared state `ψ0` on `H_{dA} ⊗ H_{Dq} ⊗ H_{dB}` (arbitrary unbounded
+    prior EPR entanglement / catalytic space `dA, dB`) and streams `(x, y, x, y)` through a
     quantum memory register of Hilbert dimension `Dq` (`Dq = 2^{S_q}` for `S_q` qubits). -/
 structure TciFourPassQuantumIP2Protocol (N dA Dq dB : Nat) (R : Type) [CommRingOps R] where
   ψ0 : Fin (dA * (Dq * dB)) → ComplexPair R
@@ -3033,10 +4036,10 @@ section CvDNTProof
 variable {R : Type} [LinearOrderedCommRing R]
 
 /-- **Cleve–van Dam–Nielsen–Tapp Exact Phase-Kickback Identity (`tci_cvdnt_ip2_phase_kickback`)**:
-    For EVERY `x : Fin (2^N)`:
-    1. `⟨ϕ_1(x) | ξ_x⟩ = ofReal (∑_{y : Fin (2^N)} (‖ψ0‖^2 - 2 · errNormSq(x, y)))`!
+    For every `x : Fin (2^N)`:
+    1. `⟨ϕ_1(x) | ξ_x⟩ = ofReal (∑_{y : Fin (2^N)} (‖ψ0‖^2 - 2 · errNormSq(x, y)))`
     2. If `errNormSq(x, y) ≤ ε · ‖ψ0‖^2` for all `y` and `0 ≤ 1 - 2ε`, then:
-       `(2^N · (1 - 2ε) · ‖ψ0‖^2)^2 ≤ ‖ψ0‖^2 · ‖ξ_x‖^2`! -/
+       `(2^N · (1 - 2ε) · ‖ψ0‖^2)^2 ≤ ‖ψ0‖^2 · ‖ξ_x‖^2` -/
 theorem tci_cvdnt_ip2_phase_kickback {N dA Dq dB : Nat}
     (P : TciFourPassQuantumIP2Protocol N dA Dq dB R) (x : Fin (2 ^ N)) :
     cInner (P.stateAfterPass1 (decodeBits x)) (P.hadamardRecoveryVec x) =
@@ -3409,7 +4412,7 @@ private theorem tci_stepBob_pack {N dA Dq dB : Nat}
 
 /-- Explicit 5-round (+ 1 trivial local Bob round with `dN = 1`) interactive quantum protocol
     implementing the Cleve–van Dam–Nielsen–Tapp phase kickback reduction for any 4-pass unitary
-    `IP_2` protocol `P`, with exact Alice→Bob dimension product `D_{A→B} = Dq^3`! -/
+    `IP_2` protocol `P`, with exact Alice→Bob dimension product `D_{A→B} = Dq^3` -/
 def tci_cvdntCommProtocol {N dA Dq dB : Nat}
     (P : TciFourPassQuantumIP2Protocol N dA Dq dB R) :
     TciQuantumCommProtocol R (2 ^ N) (dA * Dq) (2 ^ N * dB) (Dq * (2 ^ N * dB)) :=
@@ -3463,12 +4466,12 @@ def tci_hadamardPOVMFactor {N Dq dB : Nat} (z : Fin (2 ^ N)) :
     let mc := (splitIdx c).1; let yc := (splitIdx (splitIdx c).2).1; let bc := (splitIdx (splitIdx c).2).2
     if mr = mc ∧ br = bc then phaseR (bitVecDot (decodeBits z) (decodeBits yc)) else 0
 
-/-- **Flagship Entanglement-Assisted 4-Pass Quantum `IP_2` Lower Bound (`tci_cvdnt_four_pass_ip2_lower_bound`)**:
-    Over ANY `[LinearOrderedCommRing R]` (`100%` `Classical.choice`-free, zero SVD, zero external
-    axioms!), for ANY 4-pass unitary quantum streaming protocol `P` with memory dimension `Dq`,
-    ARBITRARY unbounded prior shared EPR entanglement / catalytic dimensions `dA, dB`, nonzero
+/-- **Entanglement-Assisted 4-Pass Quantum `IP_2` Lower Bound (`tci_cvdnt_four_pass_ip2_lower_bound`)**:
+    Over any `[LinearOrderedCommRing R]` (`Classical.choice`-free, no SVD, no external
+    axioms), for any 4-pass unitary quantum streaming protocol `P` with memory dimension `Dq`,
+    arbitrary unbounded prior shared EPR entanglement / catalytic dimensions `dA, dB`, nonzero
     initial state `ψ0` (`0 < ‖ψ0‖^2`), and per-input error `≤ ε` (`0 ≤ 1 - 2ε`):
-      **`(1 - 2ε)^2 · 2^N ≤ Dq^6`**! -/
+      **`(1 - 2ε)^2 · 2^N ≤ Dq^6`** -/
 theorem tci_cvdnt_four_pass_ip2_lower_bound {N dA Dq dB : Nat}
     (P : TciFourPassQuantumIP2Protocol N dA Dq dB R)
     (hψ0 : 0 < cNormSq P.ψ0)
@@ -3579,18 +4582,18 @@ theorem tci_cvdnt_four_pass_ip2_lower_bound {N dA Dq dB : Nat}
         hmb ⟨congrArg Prod.fst (encodePair_inj h),
              congrArg Prod.snd (encodePair_inj (congrArg Prod.snd (encodePair_inj h)))⟩
       rw [tci_ite_neg hne, mul_zero]
-  -- Evaluate `Pcomm.finalState x ρ0` = `Tr_A(|tci_packBob (kickBranch x)⟩⟨...|)` and its `E x` trace!
+  -- Evaluate `Pcomm.finalState x ρ0` = `Tr_A(|tci_packBob (kickBranch x)⟩⟨...|)` and its `E x` trace
   have hTraceEx : ∀ x : Fin (2 ^ N),
       (matTrace (matMul (E x) (tci_protocolFinalState Pcomm x ρ0))).re =
         cNormSq (P.hadamardRecoveryVec x) := by
     intro x
     let xv := decodeBits x
-    -- Trace the 5 rounds cleanly via `tci_stepAlice_pack` and `tci_stepBob_pack`!
+    -- Trace the 5 rounds cleanly via `tci_stepAlice_pack` and `tci_stepBob_pack`
     have hfinal_eq : tci_protocolFinalState Pcomm x ρ0 =
         partialTraceSys (cProjKetCP (tci_packBob (fun y => P.kickBranch xv (decodeBits y)))) := by
       dsimp only [Pcomm, tci_cvdntCommProtocol, tci_protocolFinalState, ρ0, Φ0]
       rw [tci_stepAlice_pack, tci_stepBob_pack, tci_stepAlice_pack, tci_stepBob_pack, tci_stepAlice_pack]
-      -- Now evaluate the final `bobToAlice` (`dN = 1`) local Bob unitary `V2(y)†`!
+      -- Now evaluate the final `bobToAlice` (`dN = 1`) local Bob unitary `V2(y)†`
       let vPre : Fin (2 ^ N) → Fin (dA * (Dq * dB)) → ComplexPair R := fun y =>
         cMatVec (tci_liftAlice (cAdjoint (P.U3 xv)))
           (cMatVec (tci_liftBob (matMul (cAdjoint (P.V4 (decodeBits y)))
@@ -3613,12 +4616,12 @@ theorem tci_cvdnt_four_pass_ip2_lower_bound {N dA Dq dB : Nat}
         rw [hliftBob_mul, hliftBob_mul]
         simp only [qco_cMatVec_mul]
       -- Relate `partialTraceSys (castAssoc⁻¹ (applyKrausRight L_fin (cProjKetCP (tci_packBob vPre))))`
-      -- to `partialTraceSys (cProjKetCP (tci_packBob (fun y => V2_y† (vPre y))))`!
+      -- to `partialTraceSys (cProjKetCP (tci_packBob (fun y => V2_y† (vPre y))))`
       let V2dagCtrl := tci_ctrlBobMat (fun y : Fin (2 ^ N) => cAdjoint (P.V2 (decodeBits y)))
       let L_fin : Fin 1 → Mat (1 * (Dq * (2 ^ N * dB))) (Dq * (2 ^ N * dB)) (ComplexPair R) :=
         fun _ r c => V2dagCtrl (splitIdx r).2 c
       rw [tci_partialTraceSys_castAssoc_symm, tci_partialTraceSys_applyKrausRight]
-      -- Simplify `tci_applyKraus L_fin` (`r = 1`) + `partialTraceSys` over `Fin 1`!
+      -- Simplify `tci_applyKraus L_fin` (`r = 1`) + `partialTraceSys` over `Fin 1`
       have hf1 : ∀ f : Fin 1 → Mat (1 * (Dq * (2 ^ N * dB))) (1 * (Dq * (2 ^ N * dB))) (ComplexPair R),
           matFinSum f = f 0 := fun f => funext (fun i => funext (fun j => by simp [matFinSum, finSum, zero_add]))
       have htr1 : ∀ M : Mat (1 * (Dq * (2 ^ N * dB))) (1 * (Dq * (2 ^ N * dB))) (ComplexPair R),
@@ -3631,7 +4634,7 @@ theorem tci_cvdnt_four_pass_ip2_lower_bound {N dA Dq dB : Nat}
           matMul (matMul V2dagCtrl (partialTraceSys (cProjKetCP (tci_packBob vPre)))) (cAdjoint V2dagCtrl) := by
         funext i j; simp only [matMul, cAdjoint, L_fin, splitIdx_encodePair]
       rw [hconj_eq]
-      -- Pull `V2dagCtrl` inside `partialTraceSys` via `tci_partialTraceSys_applyKrausRight`!
+      -- Pull `V2dagCtrl` inside `partialTraceSys` via `tci_partialTraceSys_applyKrausRight`
       have hpull : matMul (matMul V2dagCtrl (partialTraceSys (cProjKetCP (tci_packBob vPre)))) (cAdjoint V2dagCtrl) =
           partialTraceSys (tci_applyKrausRight (fun _ : Fin 1 => V2dagCtrl) (cProjKetCP (tci_packBob vPre))) := by
         rw [tci_partialTraceSys_applyKrausRight]
@@ -3674,7 +4677,7 @@ theorem tci_cvdnt_four_pass_ip2_lower_bound {N dA Dq dB : Nat}
       rw [hvec]
       congr 1; exact funext hkick_eq
     rw [hfinal_eq]
-    -- Compute `Tr((G_x† G_x) · Tr_A(|packBob kick⟩⟨packBob kick|)) = cNormSq (hadamardRecoveryVec x)`!
+    -- Compute `Tr((G_x† G_x) · Tr_A(|packBob kick⟩⟨packBob kick|)) = cNormSq (hadamardRecoveryVec x)`
     let G := tci_hadamardPOVMFactor (R := R) (Dq := Dq) (dB := dB) x
     let ψB := tci_packBob (fun y : Fin (2 ^ N) => P.kickBranch xv (decodeBits y))
     have hTrVal : matTrace (matMul (matMul (cAdjoint G) G) (partialTraceSys (cProjKetCP ψB))) =
@@ -3733,14 +4736,14 @@ theorem tci_cvdnt_four_pass_ip2_lower_bound {N dA Dq dB : Nat}
       unfold cNormSq
       rw [finSum_prod_encodePair]
     rw [hTrVal, ofReal_re]
-  -- Apply Step B (`tci_multiround_quantum_comm_sum_prob_le_scaled`)!
+  -- Apply Step B (`tci_multiround_quantum_comm_sum_prob_le_scaled`)
   have hUpper := tci_multiround_quantum_comm_sum_prob_le_scaled Pcomm ρ0 hρ0_psd E hE_gram
     (natCast (2 ^ N)) hE_sum
   rw [finSum_congr hTraceEx, hTrρ0, tci_cvdntCommProtocol_dimProd] at hUpper
   have hDimEq : (Dq * (Dq * (Dq * 1))) * (Dq * (Dq * (Dq * 1))) = Dq ^ 6 := by
     simp only [Nat.mul_one, Nat.pow_succ, Nat.pow_zero, Nat.one_mul, Nat.mul_assoc]
   rw [hDimEq] at hUpper
-  -- Apply Step C1 (`tci_cvdnt_ip2_phase_kickback`) summed over all `x : Fin (2^N)`!
+  -- Apply Step C1 (`tci_cvdnt_ip2_phase_kickback`) summed over all `x : Fin (2^N)`
   have hLower : le
       (natCast (2 ^ N) * ((natCast (2 ^ N) * (1 - natCast 2 * ε) * cNormSq P.ψ0) *
         (natCast (2 ^ N) * (1 - natCast 2 * ε) * cNormSq P.ψ0)))
@@ -3759,7 +4762,7 @@ theorem tci_cvdnt_four_pass_ip2_lower_bound {N dA Dq dB : Nat}
     exact finSum_le_bp (fun x =>
       (tci_cvdnt_ip2_phase_kickback P x).2 ε h1m2 (fun y => hErr (decodeBits x) (decodeBits y)))
   have hComb := le_trans hLower (mul_le_mul_of_nonneg_left_bp (Or.inl hψ0) hUpper)
-  -- Cancel the strictly positive common factor `(2^N)^2 · (‖ψ0‖^2)^2 > 0`!
+  -- Cancel the strictly positive common factor `(2^N)^2 · (‖ψ0‖^2)^2 > 0`
   have hPosFactor : (0 : R) <
       (natCast (2 ^ N) * natCast (2 ^ N)) * (cNormSq P.ψ0 * cNormSq P.ψ0) :=
     mul_pos (mul_pos (natCast_pos_bp (Nat.two_pow_pos N)) (natCast_pos_bp (Nat.two_pow_pos N)))
@@ -3776,8 +4779,8 @@ theorem tci_cvdnt_four_pass_ip2_lower_bound {N dA Dq dB : Nat}
 
 /-- Qubit-count corollary (`tci_four_pass_quantum_ip2_space_lower_bound`, `Dq = 2^{S_q}`):
     - General error `ε`: `(1 - 2ε)^2 · 2^N ≤ 2^{6 S_q}`.
-    - Bounded error `4ε ≤ 1` (`ε ≤ 1/4`): `2^N ≤ 2^{6 S_q + 2}`, hence `N ≤ 6 S_q + 2`!
-    - Exact zero error (`ε = 0`): `2^N ≤ 2^{6 S_q}`, hence `N ≤ 6 S_q`! -/
+    - Bounded error `4ε ≤ 1` (`ε ≤ 1/4`): `2^N ≤ 2^{6 S_q + 2}`, hence `N ≤ 6 S_q + 2`
+    - Zero error (`ε = 0`): `2^N ≤ 2^{6 S_q}`, hence `N ≤ 6 S_q` -/
 theorem tci_four_pass_quantum_ip2_space_lower_bound {N S_q dA dB : Nat}
     (P : TciFourPassQuantumIP2Protocol N dA (2 ^ S_q) dB R)
     (hψ0 : 0 < cNormSq P.ψ0)
@@ -3829,7 +4832,7 @@ end CvDNTProof
 
 end StepCCvDNT98
 
-/-! #### Step C2: Arbitrary Irreversible 4-Pass CPTP Bilinear Rank Lower Bound (Zero Clean-Uncomputation Assumption!) -/
+/-! #### Step C2: Arbitrary Irreversible 4-Pass CPTP Bilinear Rank Lower Bound (Zero Clean-Uncomputation Assumption) -/
 
 section StepC2IrreversibleCPTP
 
@@ -3861,9 +4864,9 @@ def TciFourPassCPTPMachine.signMat {N L : Nat} {R : Type} [CommRingOps R]
   fun x y => natCast 2 * M.acceptProb (decodeBits x) (decodeBits y) - 1
 
 /-- **Explicit Rank-`(L^3 + 1)` Bilinear Factorization (`tci_fourPassCPTP_sign_factor`)**:
-    For ANY 4-pass CPTP streaming machine of Liouville dimension `L`, the sign matrix
+    For any 4-pass CPTP streaming machine of Liouville dimension `L`, the sign matrix
     `M_{x, y} = 2 P(x, y) - 1` factors identically as `M = A · B^T` with inner dimension
-    `L * (L * L) + 1 = L^3 + 1`! -/
+    `L * (L * L) + 1 = L^3 + 1` -/
 theorem tci_fourPassCPTP_sign_factor {N L : Nat} (M : TciFourPassCPTPMachine N L R) :
     ∃ (A B : Mat (2 ^ N) (L * (L * L) + 1) R),
       M.signMat = matMul A (transpose B) := by
@@ -3944,11 +4947,11 @@ theorem tci_fourPassCPTP_sign_factor {N L : Nat} (M : TciFourPassCPTPMachine N L
   rw [sub_eq_add_neg]
 
 /-- **Constructive Fraction-Free Gram–Schmidt Orthogonalization (`tci_fraction_free_gram_schmidt`)**:
-    Over ANY `[LinearOrderedCommRing R]` (zero division, zero `Decidable` on `R`, zero
-    `Classical.choice`!), for ANY `A, B : Mat n r R`, there exist a strictly positive scalar
+    Over any `[LinearOrderedCommRing R]` (zero division, zero `Decidable` on `R`, zero
+    `Classical.choice`), for any `A, B : Mat n r R`, there exist a strictly positive scalar
     `0 < c` and matrices `A', B' : Mat n r R` such that:
     1. All columns of `A'` are **pairwise orthogonal**: `∀ i ≠ j, ∑_x A'_{x,i} A'_{x,j} = 0`;
-    2. `A' · (B')^T = c • (A · B^T)` identically! -/
+    2. `A' · (B')^T = c • (A · B^T)` identically -/
 theorem tci_fraction_free_gram_schmidt {n : Nat} :
     ∀ (r : Nat) (A B : Mat n r R),
       ∃ (c : R) (A' B' : Mat n r R),
@@ -3964,7 +4967,7 @@ theorem tci_fraction_free_gram_schmidt {n : Nat} :
       let a_last : Fin n → R := fun x => A x (Fin.last r)
       let b_last : Fin n → R := fun y => B y (Fin.last r)
       obtain ⟨c0, A0', B0', hc0, horth0, hfac0⟩ := tci_fraction_free_gram_schmidt r A0 B0
-      -- Inner induction on `k ≤ r`: orthogonalize `a_last` against columns `0..k-1` of `A0'` one at a time!
+      -- Inner induction on `k ≤ r`: orthogonalize `a_last` against columns `0..k-1` of `A0'` one at a time
       have hinner : ∀ (k : Nat) (hk : k ≤ r),
           ∃ (p : R) (a_k : Fin n → R) (B_k : Mat n r R),
             0 < p ∧
@@ -3987,7 +4990,7 @@ theorem tci_fraction_free_gram_schmidt {n : Nat} :
               have hle := finSum_le_bp (f := fun _ : Fin n => (0 : R)) (fun x => mul_self_nonneg (A0' x jk))
               rwa [finSum_zero] at hle
             rcases hd_nn with hd_pos | hd_zero
-            · -- `d_k > 0`: project out column `jk` fraction-free!
+            · -- `d_k > 0`: project out column `jk` fraction-free
               let α : R := finSum (fun x : Fin n => A0' x jk * a_k x)
               let a_next : Fin n → R := fun x => d_k * a_k x - α * A0' x jk
               let B_next : Mat n r R := fun y j =>
@@ -4029,7 +5032,7 @@ theorem tci_fraction_free_gram_schmidt {n : Nat} :
                       rw [hfac_xy]
                   _ = (d_k * p) * (matMul A0' (transpose B0') x y + c0 * (a_last x * b_last y)) := by
                       poly_ring_r
-            · -- `d_k = 0`: column `jk` is identically zero, so `a_k` is already orthogonal to it!
+            · -- `d_k = 0`: column `jk` is identically zero, so `a_k` is already orthogonal to it
               have hcol0 : ∀ x : Fin n, A0' x jk = 0 := by
                 have hsum0 : finSum (fun x : Fin n => A0' x jk * A0' x jk) = 0 := hd_zero.symm
                 have haux : ∀ {m : Nat} (f : Fin m → R),
@@ -4098,10 +5101,10 @@ theorem tci_fraction_free_gram_schmidt {n : Nat} :
         exact congrFun (congrFun hfac_last x) y
 
 /-- **Pairwise-Orthogonal Bilinear Rank Bound for `IP_2` (`tci_ortho_bilinear_rank_ip2_bound`)**:
-    For ANY factorization `M = A · B^T` (`A, B : Mat (2^N) R_rk R`) where `A` has pairwise
+    For any factorization `M = A · B^T` (`A, B : Mat (2^N) R_rk R`) where `A` has pairwise
     orthogonal columns, if `M` approximates `H = walshMat N` (`M_{x,y}^2 ≤ 1` and
     `H_{x,y} M_{x,y} ≥ 1 - 2ε` with `0 ≤ 1 - 2ε`), then:
-      `(1 - 2ε)^2 · 2^N ≤ R_rk`! -/
+      `(1 - 2ε)^2 · 2^N ≤ R_rk` -/
 theorem tci_ortho_bilinear_rank_ip2_bound {N R_rk : Nat}
     (A B : Mat (2 ^ N) R_rk R)
     (hOrth : ∀ r1 r2 : Fin R_rk, r1 ≠ r2 → finSum (fun x : Fin (2 ^ N) => A x r1 * A x r2) = 0)
@@ -4113,7 +5116,7 @@ theorem tci_ortho_bilinear_rank_ip2_bound {N R_rk : Nat}
     (hCorr : ∀ x y : Fin (2 ^ N), le (1 - natCast 2 * ε) (walshMat N x y * M x y)) :
     le ((1 - natCast 2 * ε) * (1 - natCast 2 * ε) * natCast (2 ^ N)) (natCast R_rk) := by
   let H : Mat (2 ^ N) (2 ^ N) R := walshMat N
-  -- 1. Frobenius norm squared of `c • M = A B^T` splits cleanly by orthogonality of `A`'s columns!
+  -- 1. Frobenius norm squared of `c • M = A B^T` splits cleanly by orthogonality of `A`'s columns
   have hFrobM : frobNormSq (matMul A (transpose B)) =
       finSum (fun r : Fin R_rk =>
         finSum (fun x : Fin (2 ^ N) => A x r * A x r) *
@@ -4149,7 +5152,7 @@ theorem tci_ortho_bilinear_rank_ip2_bound {N R_rk : Nat}
             finSum (fun x => A x r1 * A x r1) * finSum (fun y => B y r1 * B y r1)) :=
           finSum_congr (fun r1 => by
             rw [finSum_eq_single r1 (fun r2 hne => by rw [hOrth r1 r2 (Ne.symm hne), zero_mul])])
-  -- 2. For each `r`, `‖H^T a_r‖^2 = 2^N · ‖a_r‖^2`!
+  -- 2. For each `r`, `‖H^T a_r‖^2 = 2^N · ‖a_r‖^2`
   have hHaNorm : ∀ r : Fin R_rk,
       finSum (fun y : Fin (2 ^ N) =>
         finSum (fun x : Fin (2 ^ N) => H x y * A x r) *
@@ -4187,7 +5190,7 @@ theorem tci_ortho_bilinear_rank_ip2_bound {N R_rk : Nat}
           exact finSum_congr (fun x1 => by
             rw [finSum_eq_single x1 (fun x2 hne => by simp [Ne.symm hne, zero_mul])]
             simp only [↓reduceIte])
-  -- 3. Inner product `⟨H, A B^T⟩_F = ∑_r ⟨H^T a_r, b_r⟩`, bounded by Cauchy–Schwarz!
+  -- 3. Inner product `⟨H, A B^T⟩_F = ∑_r ⟨H^T a_r, b_r⟩`, bounded by Cauchy–Schwarz
   let s : Fin R_rk → R := fun r =>
     finSum (fun y : Fin (2 ^ N) => finSum (fun x : Fin (2 ^ N) => H x y * A x r) * B y r)
   have hInnerEq : finSum (fun x : Fin (2 ^ N) => finSum (fun y : Fin (2 ^ N) =>
@@ -4220,7 +5223,7 @@ theorem tci_ortho_bilinear_rank_ip2_bound {N R_rk : Nat}
       rw [hFrobM, ← finSum_mul_left]
       exact finSum_le_bp hs_sq_le
     exact le_trans h1 (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp R_rk) h2)
-  -- 4. Lower bound `finSum s ≥ c · (1 - 2ε) · (2^N)^2`, upper bound `‖c M‖_F^2 ≤ c^2 · (2^N)^2`!
+  -- 4. Lower bound `finSum s ≥ c · (1 - 2ε) · (2^N)^2`, upper bound `‖c M‖_F^2 ≤ c^2 · (2^N)^2`
   have hInnerGe : le (c * (1 - natCast 2 * ε) * (natCast (2 ^ N) * natCast (2 ^ N))) (finSum s) := by
     rw [← hInnerEq, hFac]
     have hconst : c * (1 - natCast 2 * ε) * (natCast (2 ^ N) * natCast (2 ^ N)) =
@@ -4254,7 +5257,7 @@ theorem tci_ortho_bilinear_rank_ip2_bound {N R_rk : Nat}
   have hTop := le_trans (le_trans hSqGe hInnerSqLe)
     (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp R_rk)
       (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp (2 ^ N)) hFrobLe))
-  -- Cancel the strictly positive factor `c^2 · (2^N)^3 > 0`!
+  -- Cancel the strictly positive factor `c^2 · (2^N)^3 > 0`
   have hPos : (0 : R) < (c * c) * (natCast (2 ^ N) * natCast (2 ^ N) * natCast (2 ^ N)) :=
     mul_pos (mul_pos hc hc)
       (mul_pos (mul_pos (natCast_pos_bp (Nat.two_pow_pos N)) (natCast_pos_bp (Nat.two_pow_pos N)))
@@ -4270,13 +5273,13 @@ theorem tci_ortho_bilinear_rank_ip2_bound {N R_rk : Nat}
 
 /-- **Unconditional Bounded-Error Arbitrary Irreversible 4-Pass CPTP Lower Bound
     (`tci_irreversible_4pass_cptp_lower_bound`)**:
-    For ANY arbitrary irreversible / noisy / measuring 4-pass CPTP streaming machine `M` of
-    Liouville dimension `L` (ZERO clean-uncomputation assumption, ZERO orthogonality assumption,
-    ZERO SVD!), if `M` computes `IP_2(x, y)` with error `≤ ε` (i.e., `P(x, y) ∈ [0, 1]` and
+    For any arbitrary irreversible / noisy / measuring 4-pass CPTP streaming machine `M` of
+    Liouville dimension `L` (zero clean-uncomputation assumption, zero orthogonality assumption,
+    zero SVD), if `M` computes `IP_2(x, y)` with error `≤ ε` (i.e., `P(x, y) ∈ [0, 1]` and
     `(-1)^{ip2(x, y)} · (2 P(x, y) - 1) ≥ 1 - 2ε` with `0 ≤ 1 - 2ε`), then:
-      **`(1 - 2ε)^2 · 2^N ≤ L^3 + 1`**!
+      **`(1 - 2ε)^2 · 2^N ≤ L^3 + 1`**
     For an `S_q`-qubit streaming memory (`L = 4^{S_q}`), this yields
-      **`(1 - 2ε)^2 · 2^N ≤ 2^{6 S_q} + 1`**! -/
+      **`(1 - 2ε)^2 · 2^N ≤ 2^{6 S_q} + 1`** -/
 theorem tci_irreversible_4pass_cptp_lower_bound {N L : Nat}
     (M : TciFourPassCPTPMachine N L R)
     (hProbRange : ∀ x y : Fin N → Bool, le 0 (M.acceptProb x y) ∧ le (M.acceptProb x y) 1)
@@ -4312,11 +5315,11 @@ theorem tci_irreversible_4pass_cptp_lower_bound {N L : Nat}
     simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul, Nat.mul_assoc]
   rwa [hL3] at hMain
 
-/-- **Exact Zero-Error Irreversible 4-Pass CPTP Lower Bound (`tci_irreversible_4pass_cptp_exact_lower_bound`)**:
-    For ANY arbitrary irreversible 4-pass CPTP streaming machine `M` of Liouville dimension `L`
-    computing `IP_2(x, y)` with exact zero error (`M.signMat = walshMat N` or `-walshMat N`),
+/-- **Zero-Error Irreversible 4-Pass CPTP Lower Bound (`tci_irreversible_4pass_cptp_exact_lower_bound`)**:
+    For any arbitrary irreversible 4-pass CPTP streaming machine `M` of Liouville dimension `L`
+    computing `IP_2(x, y)` with zero error (`M.signMat = walshMat N` or `-walshMat N`),
     direct Bareiss kernel elimination proves unconditionally:
-      **`2^N ≤ L^3 + 1`** (and for `L = 4^{S_q}`, **`2^N ≤ 2^{6 S_q} + 1`**)! -/
+      **`2^N ≤ L^3 + 1`** (and for `L = 4^{S_q}`, **`2^N ≤ 2^{6 S_q} + 1`**) -/
 theorem tci_irreversible_4pass_cptp_exact_lower_bound {N L : Nat}
     (M : TciFourPassCPTPMachine N L R)
     (hExact : M.signMat = walshMat N) :
@@ -4368,7 +5371,7 @@ theorem tci_irreversible_4pass_cptp_exact_lower_bound {N L : Nat}
         exact finSum_congr (fun γ => mul_assoc _ _ _)
       rw [finSum_congr hcongr, finSum_comm]
       exact finSum_eq_zero (fun γ => by rw [finSum_mul_left, hBv γ, mul_zero])
-    -- Multiply on the left by `walshMat N` (`W_N^2 = 2^N I`) at row `p0`!
+    -- Multiply on the left by `walshMat N` (`W_N^2 = 2^N I`) at row `p0`
     let idx0 : Fin (2 ^ N) := ⟨p0.val, by omega⟩
     have hW2 : finSum (fun x : Fin (2 ^ N) => walshMat N idx0 x *
         finSum (fun y : Fin (2 ^ N) => walshMat N x y * v y)) = 0 :=
@@ -4406,9 +5409,9 @@ section Part4HolographicInversion
 /-- Explicit 3+1D surface-vs-volume arithmetic threshold lemma:
     when `1 ≤ R`, `0 < η`, `η * S_q ≤ C_surf * R^2` (2D Landauer surface cooling bound), and
     `6 * C_surf + 3 * η < η * c_vol * R` (radius above explicit holographic inversion threshold),
-    the 3D Ising volumetric capacity `N(R) = c_vol * R^3` strictly exceeds BOTH `6 * S_q + 2`
-    (entanglement-assisted unitary CvDNT98 ceiling) AND `6 * S_q + 3` (arbitrary irreversible
-    4-pass CPTP ceiling)! -/
+    the 3D Ising volumetric capacity `N(R) = c_vol * R^3` strictly exceeds both `6 * S_q + 2`
+    (entanglement-assisted unitary CvDNT98 ceiling) and `6 * S_q + 3` (arbitrary irreversible
+    4-pass CPTP ceiling) -/
 theorem tci_surface_vs_volume_threshold {R_rad η C_surf c_vol S_q : Nat}
     (hR : 1 ≤ R_rad) (_hη : 0 < η)
     (hCool : η * S_q ≤ C_surf * (R_rad * R_rad))
@@ -4456,7 +5459,7 @@ theorem tci_surface_vs_volume_threshold {R_rad η C_surf c_vol S_q : Nat}
     exact Nat.add_le_add_left (Nat.mul_le_mul_left 4 h1le) _
   exact Nat.lt_of_le_of_lt h4le (htTwoPow_lt_of_lt hGap)
 
-/-- **Flagship 3+1D Holographic Thermodynamic Catalytic Inversion
+/-- **3+1D Holographic Thermodynamic Catalytic Inversion
     (`tci_3d_holographic_catalytic_inversion`)**:
     In 3+1D spacetime, inside a spatial ball of radius `R_rad ≥ 1` with:
     - 3D passive Ising volumetric classical catalytic capacity `N(R) = c_vol · R^3` (`c_vol > 0`),
@@ -4465,42 +5468,42 @@ theorem tci_surface_vs_volume_threshold {R_rad η C_surf c_vol S_q : Nat}
     - radius above the explicit algebraic threshold `6 * C_surf + 3 * η < η * c_vol * R_rad`
       (which holds for every `R_rad ≥ 6 * C_surf + 3 * η + 1` whenever `1 ≤ η, 1 ≤ c_vol`):
     1. **`CL_{3+1D}(R)` Volumetric Upper Bound**: `tci_fourPassCatIP2` (1 clean bit + `N(R)` passive
-       3D classical catalytic bits) solves 4-pass streaming `IP_2` on ALL `N(R)` bits with **exact
-       zero error** and **exact bitwise catalyst restoration** `τ_final = τ_0`!
-    2. **Entanglement-Assisted Quantum `BQCL_{3+1D}(R)` Failure**: NO 4-pass unitary quantum
-       streaming protocol with `S_q` active qubits — even assisted by **UNBOUNDED external EPR
+       3D classical catalytic bits) solves 4-pass streaming `IP_2` on all `N(R)` bits with **exact
+       zero error** and **exact bitwise catalyst restoration** `τ_final = τ_0`
+    2. **Entanglement-Assisted Quantum `BQCL_{3+1D}(R)` Failure**: no 4-pass unitary quantum
+       streaming protocol with `S_q` active qubits — even assisted by **unbounded external EPR
        entanglement / catalytic dimension `dA, dB`** — can solve 4-pass `IP_2` on `N(R)` bits with
-       error `ε ≤ 1/4` (`4ε ≤ 1`) over ANY `[LinearOrderedCommRing K]`!
-    3. **Arbitrary Irreversible CPTP Quantum `BQCL_{3+1D}(R)` Failure**: NO arbitrary noisy /
+       error `ε ≤ 1/4` (`4ε ≤ 1`) over any `[LinearOrderedCommRing K]`
+    3. **Arbitrary Irreversible CPTP Quantum `BQCL_{3+1D}(R)` Failure**: no arbitrary noisy /
        irreversible / measuring 4-pass CPTP streaming machine with `S_q` active qubits
        (Liouville dimension `L = 4^{S_q}`) can solve 4-pass `IP_2` on `N(R)` bits with error
-       `ε ≤ 1/4` (`4ε ≤ 1`) over ANY `[LinearOrderedCommRing K]`!
+       `ε ≤ 1/4` (`4ε ≤ 1`) over any `[LinearOrderedCommRing K]`
     4. **Relativistic 2D Surface Landauer Lightcone Coupling** (from `BaryonicPhysicsBounds`):
        for any causal wall-clock horizon `R_rad · T ≤ c · T_phys`, the active quantum qubits obey
-       the cleared quadratic cooling tax `η · S_q · T^2 ≤ C_surf · c^2 · T_phys^2`! -/
+       the cleared quadratic cooling tax `η · S_q · T^2 ≤ C_surf · c^2 · T_phys^2` -/
 theorem tci_3d_holographic_catalytic_inversion
     {R_rad η C_surf c_vol S_q : Nat}
     (hR : 1 ≤ R_rad) (hη : 0 < η)
     (hCool : η * S_q ≤ C_surf * (R_rad * R_rad))
     (hThresh : 6 * C_surf + 3 * η < η * c_vol * R_rad) :
     let N := c_vol * (R_rad * R_rad * R_rad)
-    -- (1) `CL_{3+1D}(R)` solves 4-pass `IP_2` on `N` bits with 1 clean bit, 0 error, & exact restoration!
+    -- (1) `CL_{3+1D}(R)` solves 4-pass `IP_2` on `N` bits with 1 clean bit, 0 error, & exact restoration
     (∀ (x y τ0 : Fin N → Bool),
       tci_fourPassCatIP2 x y (τ0, false) = (τ0, tci_ip2 x y)) ∧
-    -- (2) NO entanglement-assisted 4-pass unitary quantum protocol with `S_q` qubits succeeds (`4ε ≤ 1`)!
+    -- (2) no entanglement-assisted 4-pass unitary quantum protocol with `S_q` qubits succeeds (`4ε ≤ 1`)
     (∀ {K : Type} [LinearOrderedCommRing K] {dA dB : Nat}
       (P : TciFourPassQuantumIP2Protocol N dA (2 ^ S_q) dB K),
       0 < cNormSq P.ψ0 →
       ∀ ε : K, le 0 (1 - natCast 2 * ε) → le (natCast 4 * ε) 1 →
       ¬ (∀ x y : Fin N → Bool, le (P.errNormSq x y) (ε * cNormSq P.ψ0))) ∧
-    -- (3) NO arbitrary irreversible 4-pass CPTP quantum machine with `S_q` qubits (`L = 4^{S_q}`) succeeds (`4ε ≤ 1`)!
+    -- (3) no arbitrary irreversible 4-pass CPTP quantum machine with `S_q` qubits (`L = 4^{S_q}`) succeeds (`4ε ≤ 1`)
     (∀ {K : Type} [LinearOrderedCommRing K]
       (M : TciFourPassCPTPMachine N (4 ^ S_q) K),
       (∀ x y, le 0 (M.acceptProb x y) ∧ le (M.acceptProb x y) 1) →
       ∀ ε : K, le 0 (1 - natCast 2 * ε) → le (natCast 4 * ε) 1 →
       ¬ (∀ x y : Fin N → Bool,
         le (1 - natCast 2 * ε) (phaseR (tci_ip2 x y) * (natCast 2 * M.acceptProb x y - 1)))) ∧
-    -- (4) 2D surface Landauer cooling lightcone quadratic tax (via `BaryonicPhysicsBounds`)!
+    -- (4) 2D surface Landauer cooling lightcone quadratic tax (via `BaryonicPhysicsBounds`)
     (∀ {K : Type} [LinearOrderedCommRing K] {T c T_phys : K},
       le 0 T → le (natCast R_rad * T) (c * T_phys) →
       le (natCast η * natCast S_q * ringPow T 2)
@@ -4509,12 +5512,12 @@ theorem tci_3d_holographic_catalytic_inversion
   have hSV := tci_surface_vs_volume_threshold hR hη hCool hThresh
   refine ⟨fun x y τ0 => (tci_four_pass_catalytic_ip2_exact x y τ0 false).2.2.2.2.2,
           ?_, ?_, ?_⟩
-  · -- (2) Contradict `tci_four_pass_quantum_ip2_space_lower_bound`!
+  · -- (2) Contradict `tci_four_pass_quantum_ip2_space_lower_bound`
     intro K _ dA dB P hψ0 ε h1m2 h4eps hErr
     have hNle := (tci_four_pass_quantum_ip2_space_lower_bound P hψ0 ε h1m2 hErr).2.1 h4eps
     have hGap := hSV.1
     omega
-  · -- (3) Contradict `tci_irreversible_4pass_cptp_lower_bound`!
+  · -- (3) Contradict `tci_irreversible_4pass_cptp_lower_bound`
     intro K _ M hRange ε h1m2 h4eps hCorr
     have hLB := tci_irreversible_4pass_cptp_lower_bound M hRange ε h1m2 hCorr
     have h4L : (4 ^ S_q) ^ 3 = 2 ^ (6 * S_q) := by
@@ -4522,7 +5525,7 @@ theorem tci_3d_holographic_catalytic_inversion
       rw [h4, ← Nat.pow_mul, ← Nat.pow_mul]
       congr 1; omega
     rw [h4L] at hLB
-    -- `4ε ≤ 1` ⇒ `1 ≤ 4(1 - 2ε)^2`, hence `2^N ≤ 4 * (2^(6 * S_q) + 1)`, contradicting `hSV.2`!
+    -- `4ε ≤ 1` ⇒ `1 ≤ 4(1 - 2ε)^2`, hence `2^N ≤ 4 * (2^(6 * S_q) + 1)`, contradicting `hSV.2`
     have h2 : le (1 : K) (natCast 2 * (1 - natCast 2 * ε)) := by
       rw [le_iff_sub_nonneg_bp] at h4eps ⊢
       have h4 : (natCast 4 : K) = natCast 2 * natCast 2 := by rw [← natCast_mul]
@@ -4543,7 +5546,7 @@ theorem tci_3d_holographic_catalytic_inversion
     rw [← natCast_mul] at h2'
     have h3 : le (natCast (2 ^ N) : K) (natCast (4 * (2 ^ (6 * S_q) + 1))) := le_trans h1 h2'
     exact lt_irrefl _ (lt_of_lt_of_le (natCast_lt_natCast_bp (R := K) hSV.2) h3)
-  · -- (4) Invoke `BaryonicPhysicsBounds.landauer_surface_cooling_quadratic_tax`!
+  · -- (4) Invoke `BaryonicPhysicsBounds.landauer_surface_cooling_quadratic_tax`
     intro K _ T c T_phys hT hCausal
     have hCoolK : le ((natCast η : K) * natCast S_q) (natCast C_surf * ringPow (natCast R_rad) 2) := by
       rw [← natCast_mul, ringPow_succ, ringPow_one, ← natCast_mul, ← natCast_mul]

@@ -55,14 +55,18 @@
        descends and terminates in finitely many levels (halving above `8 C`), while arbitrarily
        large 3D sub-volumes embed cleanly inside sufficiently larger radii.
      - Fivefold `d = 3` singleton theorem: propagating bulk gravitons (`ttDim d > 0`),
-       UV-renormalizable Yang-Mills (`3 - d >= 0`), Ehrenfest stable inverse-flux orbits
-       (`4 - d > 0`), Poincare-Peierls catalytic window (`d in {2, 3}`), and odd-dimension sharp
+       UV-renormalizable Yang-Mills (`2 [g_YM] = 3 - d >= 0`, derived from the canonical mass
+       dimensions of the `(d + 1)`-dimensional action `int d^{d+1}x Tr(F F)`), Ehrenfest stable
+       inverse-flux orbits (`4 - d > 0`), the homological Poincare-Peierls window imported from
+       `HomologicalCatalyticWindow` (unbounded Ising surface tension on `T_l^d` together with a
+       syndrome-barrier-2 logical path for every cubical `(d, k)` toric code), and odd-dimension sharp
        Huygens lightcone (`Odd d /\ d >= 3`) hold simultaneously iff `d = 3`, with separation
        witnesses at `d = 1, 2, 4, 5`.
 -/
 
 import PvPCore.MetaCAPP
 import PvPCore.BaryonicPhysicsBounds
+import PvPCore.HomologicalCatalyticWindow
 
 namespace PvPCore
 
@@ -1045,7 +1049,7 @@ theorem wwr_emergent_spin1_complex_eigenstate {inv2 s2 : R}
     For helicity `h = 2` (`2h = 4`), `e^{2 i (2)(pi/4)} = -1`, so Lorentz covariance gives
     `L(M) = R_45 M R_45^T = -M`. Substituting into `wwr_R45_tensor2_annihilator` yields
     `-4 (2 + sqrt(2)) M = 0`; multiplying by `-(2 - sqrt(2)) * inv2^3` forces `M = 0`
-    identically across all 16 entries! -/
+    identically across all 16 entries -/
 theorem wwr_weinberg_witten_spin2_stress_tensor_zero {inv2 s2 : R}
     (h2 : inv2 + inv2 = 1) (hs2 : s2 * s2 = 1 + 1)
     (M : Mat 4 4 R)
@@ -1133,7 +1137,7 @@ theorem wwr_weinberg_witten_spin3half_stress_tensor_zero {inv2 s2 : R}
   -- Compute the scalar eigenvalue product explicitly:
   -- `lam^2 = -i`, `lam^2 + 1 = 1 - i`, `lam^2 - s2*lam + 1 = 2 - 2i`,
   -- `(1 - i)(2 - 2i) = -4i`, so `(lam - 1)(-4i) = 2*sqrt(2) + 4i + 2*sqrt(2)*i`.
-  -- Its exact inverse is constructed from `conj` and `inv2` + `s2`!
+  -- Its exact inverse is constructed from `conj` and `inv2` + `s2`
   have hLamSq : lam * lam = ⟨0, -1⟩ := by
     ext
     · simp only [lam, ComplexPair.mul_re]; poly_ring_r
@@ -1173,7 +1177,7 @@ theorem wwr_weinberg_witten_spin3half_stress_tensor_zero {inv2 s2 : R}
           = natCast 4 + natCast 2 * (s2 * (inv2 + inv2)) := by poly_ring_r
         _ = natCast 4 + natCast 2 * s2 := by rw [h2, mul_one]
   -- NormSq of `(2 s2, 4 + 2 s2)` is `8 + (16 + 16 s2 + 8) = 32 + 16 s2 = 16 (2 + s2)`,
-  -- whose exact inverse is `(2 - s2) * inv2^5`!
+  -- whose exact inverse is `(2 - s2) * inv2^5`
   let invNorm : R := (1 + 1 - s2) * (inv2 * inv2 * inv2 * inv2 * inv2)
   let invScalar : ComplexPair R :=
     ⟨invNorm * (natCast 2 * s2), invNorm * -(natCast 4 + natCast 2 * s2)⟩
@@ -1438,7 +1442,7 @@ theorem wwr_kContract_pureGauge {m : Nat} (xi : Fin (m + 2) → R) (nu : Fin (m 
   poly_ring_r
 
 /-- Every pure gauge perturbation `delta_xi` automatically satisfies the harmonic de Donder
-    condition `k^mu (h_{mu nu} - inv2 * eta_{mu nu} tr_eta(h)) = 0`! -/
+    condition `k^mu (h_{mu nu} - inv2 * eta_{mu nu} tr_eta(h)) = 0` -/
 theorem wwr_pureGauge_isHarmonic {m : Nat} {inv2 : R} (h2 : inv2 + inv2 = 1)
     (xi : Fin (m + 2) → R) :
     wwr_isHarmonic inv2 (wwr_pureGauge xi) := by
@@ -1550,7 +1554,7 @@ theorem wwr_embedTT_matZero {m : Nat} :
     · rfl
   · rfl
 
-/-- Extracting the transverse block from `delta_xi` always yields `0`! -/
+/-- Extracting the transverse block from `delta_xi` always yields `0` -/
 theorem wwr_extractTransverse_pureGauge {m : Nat} (xi : Fin (m + 2) → R) :
     wwr_extractTransverse (wwr_pureGauge xi) = matZero m m := by
   funext a b
@@ -1598,10 +1602,10 @@ theorem wwr_embedTT_isTT {m : Nat} (inv2 : R) {A : Mat m m R}
     with `inv2`:
     1. Every symmetric harmonic perturbation `h` decomposes as `h = embedTT (extractTransverse h) + delta_xi`,
        where `extractTransverse h` is symmetric and **traceless** (`matTrace = 0`).
-    2. **Uniqueness**: if `embedTT A + delta_xi1 = embedTT B + delta_xi2`, then `A = B` and `xi1 = xi2`!
+    2. **Uniqueness**: if `embedTT A + delta_xi1 = embedTT B + delta_xi2`, then `A = B` and `xi1 = xi2`
     3. **Pure-gauge test**: `embedTT A` is pure gauge iff `A = 0`.
     4. **Residual lightcone gauge**: if `h` is already transverse and `eta`-traceless, then the
-       gauge vector `xi` putting `h` into radiation gauge satisfies `k . xi = 0`! -/
+       gauge vector `xi` putting `h` into radiation gauge satisfies `k . xi = 0` -/
 theorem wwr_harmonic_gauge_quotient_decomp {m : Nat} {inv2 : R} (h2 : inv2 + inv2 = 1)
     {h : Mat (m + 2) (m + 2) R}
     (hSym : wwr_isSymmetric h) (hHarm : wwr_isHarmonic inv2 h) :
@@ -1626,11 +1630,11 @@ theorem wwr_harmonic_gauge_quotient_decomp {m : Nat} {inv2 : R} (h2 : inv2 + inv
     inv2 * 1 * (h 0 0 - h (Fin.last (m + 1)) (Fin.last (m + 1)) - Tperp) = 0 at hEq0
   change h 0 (Fin.last (m + 1)) + h (Fin.last (m + 1)) (Fin.last (m + 1)) -
     inv2 * -1 * (h 0 0 - h (Fin.last (m + 1)) (Fin.last (m + 1)) - Tperp) = 0 at hEqL
-  -- Subtract `hEqL` from `hEq0`: `h_{L,0} = h_{0,L}`, so `inv2 * (h_{00} - h_{LL} - Tperp)` cancels?!
+  -- Subtract `hEqL` from `hEq0`: `h_{L,0} = h_{0,L}`, so `inv2 * (h_{00} - h_{LL} - Tperp)` cancels?
   -- Wait: `hEq0` is `(h00 + hL0) - inv2*(h00 - hLL - Tperp) = 0`,
   --       `hEqL` is `(h0L + hLL) + inv2*(h00 - hLL - Tperp) = 0`.
-  -- Their difference is `(h00 - hLL) - (inv2 + inv2)*(h00 - hLL - Tperp) = Tperp = 0`!
-  -- Their sum is `h00 + 2 h0L + hLL = 0`!
+  -- Their difference is `(h00 - hLL) - (inv2 + inv2)*(h00 - hLL - Tperp) = Tperp = 0`
+  -- Their sum is `h00 + 2 h0L + hLL = 0`
   have hTperp : Tperp = 0 := by
     have hL0 : h (Fin.last (m + 1)) 0 = h 0 (Fin.last (m + 1)) := hSymEntry 0 (Fin.last (m + 1))
     calc Tperp
@@ -1742,7 +1746,7 @@ theorem wwr_harmonic_gauge_quotient_decomp {m : Nat} {inv2 : R} (h2 : inv2 + inv
             rw [wwr_embedTT_zero_colLast, zero_add]
             simp only [wwr_nullKDown, hmu0, hmuL, Fin.val_last, Nat.succ_ne_zero, ↓reduceIte]
             rw [hSymEntry (Fin.last (m + 1)) mu, hMidHarm mu hmu1 hmu2]; poly_ring_r
-          · -- Interior `(mu, nu)` transverse block!
+          · -- Interior `(mu, nu)` transverse block
             have hnu1 : 0 < nu.val := by omega
             have hnu2 : nu.val < m + 1 := by have := nu.isLt; omega
             simp only [wwr_nullKDown, hmu0, hmuL, hnu0, hnuL, ↓reduceIte, zero_mul, add_zero]
@@ -1753,7 +1757,7 @@ theorem wwr_harmonic_gauge_quotient_decomp {m : Nat} {inv2 : R} (h2 : inv2 + inv
             have hnu_cast : (⟨nu.val - 1, by omega⟩ : Fin m).succ.castSucc = nu := by
               ext; dsimp; omega
             rw [hmu_cast, hnu_cast]
-  · -- If `h` is transverse (`k^mu h_{mu nu} = 0`), then `k . xi = 0` (residual lightcone gauge)!
+  · -- If `h` is transverse (`k^mu h_{mu nu} = 0`), then `k . xi = 0` (residual lightcone gauge)
     intro hTr
     rw [wwr_kDotVec_eq_ends]
     simp only [wwr_harmonicGaugeVec, Fin.val_zero, Fin.val_last, Nat.succ_ne_zero, ↓reduceIte]
@@ -1859,7 +1863,7 @@ theorem wwr_embedTT_in_pureGauge_iff {m : Nat} (A : Mat m m R) :
 /-! #### Explicit Specialization to `d = 1` (`1+1D`), `d = 2` (`2+1D`), & `d = 3` (`3+1D`) -/
 
 /-- **Zero Propagating Gravitons in `d = 1` (`1+1D`, `AdS_2`) (`wwr_d1_all_harmonic_pure_gauge`)**:
-    EVERY symmetric `2 x 2` harmonic metric perturbation is pure linearized diffeomorphism gauge! -/
+    EVERY symmetric `2 x 2` harmonic metric perturbation is pure linearized diffeomorphism gauge -/
 theorem wwr_d1_all_harmonic_pure_gauge {inv2 : R} (h2 : inv2 + inv2 = 1)
     (h : Mat 2 2 R) (hSym : wwr_isSymmetric h) (hHarm : wwr_isHarmonic inv2 h) :
     ∃ xi : Fin 2 → R, h = wwr_pureGauge xi := by
@@ -1885,7 +1889,7 @@ theorem wwr_no_propagating_gravitons_d1 {inv2 : R} (h2 : inv2 + inv2 = 1)
 /-- **Zero Propagating Gravitons in `d = 2` (`2+1D`, `AdS_3`) (`wwr_d2_all_harmonic_pure_gauge`)**:
     Even though `2+1D` has one transverse direction `x^1`, harmonic de Donder conservation forces
     the `1 x 1` transverse trace `h_{11} = 0`, killing the sole transverse entry identically.
-    Hence EVERY symmetric `3 x 3` harmonic perturbation is pure gauge! -/
+    Hence EVERY symmetric `3 x 3` harmonic perturbation is pure gauge -/
 theorem wwr_d2_all_harmonic_pure_gauge {inv2 : R} (h2 : inv2 + inv2 = 1)
     (h : Mat 3 3 R) (hSym : wwr_isSymmetric h) (hHarm : wwr_isHarmonic inv2 h) :
     ∃ xi : Fin 3 → R, h = wwr_pureGauge xi := by
@@ -1917,7 +1921,7 @@ theorem wwr_no_propagating_gravitons_d2 {inv2 : R} (h2 : inv2 + inv2 = 1)
        `h = c_+ E_+ + c_x E_x + delta_xi` (`E_+ = wwr_polPlus`, `E_x = wwr_polCross`),
        with `c_+ = h_{11}`, `c_x = h_{12}`, and unique `(c_+, c_x, xi)`.
     2. `c_+ E_+ + c_x E_x` is symmetric, transverse, `eta`-traceless, radiation-gauge, and harmonic.
-    3. `c_+ E_+ + c_x E_x in im(delta)` **if and only if** `c_+ = 0 /\ c_x = 0`! -/
+    3. `c_+ E_+ + c_x E_x in im(delta)` **if and only if** `c_+ = 0 /\ c_x = 0` -/
 theorem wwr_d3_two_graviton_polarizations_exact {inv2 : R} (h2 : inv2 + inv2 = 1) :
     (∀ h : Mat 4 4 R, wwr_isSymmetric h → wwr_isHarmonic inv2 h →
       ∃ (cPlus cCross : R) (xi : Fin 4 → R),
@@ -2222,7 +2226,7 @@ def wwr_ttLinComb {m : Nat} (cd : Fin m → R) (co : Fin (m + 1) × Fin (m + 1) 
 /-- **Exact Dimension Formula (`wwr_tt_dim_general_d`)**:
     For every `d >= 2` (so transverse dim `m + 1 = d - 1`), the explicit basis has exact size
     `m + (m + 1) * m / 2 = (d + 1) * (d - 2) / 2 = d * (d - 1) / 2 - 1`,
-    with `wwr_ttDim 1 = 0`, `wwr_ttDim 2 = 0`, `wwr_ttDim 3 = 2`, and `wwr_ttDim d > 0 <-> d >= 3`! -/
+    with `wwr_ttDim 1 = 0`, `wwr_ttDim 2 = 0`, `wwr_ttDim 3 = 2`, and `wwr_ttDim d > 0 <-> d >= 3` -/
 theorem wwr_tt_dim_general_d (d : Nat) (hd : 2 ≤ d) :
     (d - 2) + (wwr_upperPairs (d - 1)).length = wwr_ttDim d ∧
     wwr_ttDim d = d * (d - 1) / 2 - 1 ∧
@@ -2281,7 +2285,7 @@ theorem wwr_tt_basis_complete_and_indep (m : Nat) :
         (∀ k : Fin m, cd k = 0) ∧ (∀ p ∈ wwr_upperPairs (m + 1), co p = 0)) ∧
     (∀ (cd : Fin m → R) (co : Fin (m + 1) × Fin (m + 1) → R),
       wwr_isSymmetric (wwr_ttLinComb cd co) ∧ matTrace (wwr_ttLinComb cd co) = 0) := by
-  -- Helper entry-evaluation formulas for `wwr_ttLinComb cd co`!
+  -- Helper entry-evaluation formulas for `wwr_ttLinComb cd co`
   have hDiag0 : ∀ (cd : Fin m → R) (co : Fin (m + 1) × Fin (m + 1) → R),
       wwr_ttLinComb cd co 0 0 = -finSum cd := by
     intro cd co
@@ -2416,7 +2420,7 @@ theorem wwr_tt_basis_complete_and_indep (m : Nat) :
 /-- **End-to-End General-`d` Harmonic Gauge-Quotient Basis Theorem**:
     For every `d = m + 2 >= 2`, every symmetric harmonic `(d + 1) x (d + 1)` metric perturbation `h`
     decomposes UNIQUELY as `embedTT (wwr_ttLinComb cd co) + delta_xi` (with exact basis size
-    `wwr_ttDim d = (d + 1)(d - 2) / 2`)! -/
+    `wwr_ttDim d = (d + 1)(d - 2) / 2`) -/
 theorem wwr_general_d_harmonic_basis_quotient {m : Nat} {inv2 : R} (h2 : inv2 + inv2 = 1)
     (h : Mat (m + 3) (m + 3) R) (hSym : wwr_isSymmetric h) (hHarm : wwr_isHarmonic inv2 h) :
     ∃ (cd : Fin m → R) (co : Fin (m + 1) × Fin (m + 1) → R) (xi : Fin (m + 3) → R),
@@ -2842,7 +2846,7 @@ def wwr_flipBit {k : Nat} (a : Fin k) (b : Fin k → Bool) : Fin k → Bool :=
 
 /-- **Omitted-Coordinate Involution Cancellation (`wwr_paritySum_eq_zero_of_indep`)**:
     Whenever `g : (Fin k -> Bool) -> R` is independent of some coordinate `a : Fin k`
-    (`g (flip a b) = g b` for all `b`), its parity-signed hypercube sum vanishes identically! -/
+    (`g (flip a b) = g b` for all `b`), its parity-signed hypercube sum vanishes identically -/
 theorem wwr_paritySum_eq_zero_of_indep : ∀ {k : Nat} (a : Fin k) (g : (Fin k → Bool) → R),
     (∀ b : Fin k → Bool, g (wwr_flipBit a b) = g b) →
     wwr_cubeSum (fun b : Fin k → Bool => wwr_paritySign b * g b) = 0
@@ -3009,7 +3013,7 @@ theorem wwr_evalCubeMono_flip_of_not_mem {k : Nat} {S : List (Fin k)} {a : Fin k
       have hr : a ∉ rest := fun h => hNot (List.mem_cons_of_mem x h)
       simp only [wwr_evalCubeMono, wwr_flipBit, hx, ↓reduceIte, ih hr]
 
-/-- Every cube monomial of degree `< k` has zero parity-signed sum over `{0, 1}^k`! -/
+/-- Every cube monomial of degree `< k` has zero parity-signed sum over `{0, 1}^k` -/
 theorem wwr_paritySum_cubeMono_zero {k : Nat} (S : List (Fin k)) (hLen : S.length < k) :
     wwr_cubeSum (fun b : Fin k → Bool => wwr_paritySign b * wwr_evalCubeMono (R := R) S b) = 0 := by
   obtain ⟨a, hNot⟩ := wwr_exists_omitted_coord S hLen
@@ -3175,7 +3179,7 @@ private theorem wwr_cubeSum_listSum {k : Nat} {α : Type}
     degree `P.deg < k`:
     the `2^{k - 1}` even-parity baryons and `2^{k - 1}` odd-parity baryons produce IDENTICAL
     gravitational multipole moments across ALL orders `0, 1, 2, ..., k - 1`:
-      `sum_{x : Fin (2^{k-1})} m_B * P(L(even(x))) = sum_{x : Fin (2^{k-1})} m_B * P(L(odd(x)))`! -/
+      `sum_{x : Fin (2^{k-1})} m_B * P(L(even(x))) = sum_{x : Fin (2^{k-1})} m_B * P(L(odd(x)))` -/
 theorem wwr_hypercube_parity_cancels_all_multipoles_lt_k
     {m : Nat} (mB : R) (c : Fin 3 → R) (W : Mat 3 (m + 1) R)
     (P : wwr_MPoly 3 R) (hDeg : P.deg < m + 1) :
@@ -3343,7 +3347,7 @@ private theorem wwr_cube_mono {a b : R} (ha : le 0 a) (hab : le a b) :
 /-- **Sub-Horizon Strict Contraction (`wwr_subhorizon_strictly_smaller`)**:
     Over ANY `LinearOrderedCommRing R`, under the 2D boundary cooling cap `r_next^3 <= C * R^2`
     (with `0 <= r_next` and `0 < C < R`), the hosted subsystem radius is STRICTLY smaller:
-    `r_next < R`! -/
+    `r_next < R` -/
 theorem wwr_subhorizon_strictly_smaller {r_next R_out C : R}
     (_hr : le 0 r_next) (hC : 0 < C) (hCR : C < R_out)
     (hCap : le (ringPow r_next 3) (C * ringPow R_out 2)) :
@@ -3426,7 +3430,7 @@ theorem wwr_nat_subhorizon_strictly_smaller {r R_out C : Nat}
     omega
 
 /-- Discrete geometric halving above `8 * C`:
-    whenever `8 * C <= R` and `r^3 <= C * R^2`, the radius at least halves: `2 * r <= R`! -/
+    whenever `8 * C <= R` and `r^3 <= C * R^2`, the radius at least halves: `2 * r <= R` -/
 theorem wwr_nat_subhorizon_halves_above_8C {r R_out C : Nat}
     (h8 : 8 * C ≤ R_out) (hCap : r ^ 3 ≤ C * R_out ^ 2) : 2 * r ≤ R_out := by
   have h2r3 : (2 * r) ^ 3 ≤ R_out ^ 3 := by
@@ -3455,7 +3459,7 @@ theorem wwr_nat_subhorizon_halves_above_8C {r R_out C : Nat}
 /-- **Constructive Sub-Horizon Reflective Tower Termination (`wwr_subhorizon_reflective_tower_terminates`)**:
     For ANY cooling constant `C >= 1` and ANY nested reflective instantiation chain `R : Nat -> Nat`
     satisfying the 2D surface cooling cap `(R (k + 1))^3 <= C * (R k)^2` whenever `R k > C`,
-    the chain strictly descends and terminates in finitely many levels `K <= R 0 - C` with `R K <= C`! -/
+    the chain strictly descends and terminates in finitely many levels `K <= R 0 - C` with `R K <= C` -/
 theorem wwr_subhorizon_reflective_tower_terminates (C : Nat) (R : Nat → Nat)
     (hStep : ∀ k : Nat, C < R k → (R (k + 1)) ^ 3 ≤ C * (R k) ^ 2) :
     ∃ K : Nat, K ≤ R 0 - C ∧ R K ≤ C := by
@@ -3496,10 +3500,70 @@ theorem wwr_no_infinite_subhorizon_tower (C : Nat) (R : Nat → Nat)
 def wwr_hasPropagatingGravitons (d : Nat) : Prop :=
   0 < wwr_ttDim d
 
-/-- Criterion (2): UV-renormalizable (non-negative mass dimension) Yang-Mills coupling
-    `[g_YM^2] = 4 - (d + 1) = 3 - d >= 0`. -/
+/-- Canonical mass-dimension bookkeeping for `(d + 1)`-dimensional Yang-Mills theory with action
+    `S = int d^{d+1}x Tr(F_{mu nu} F^{mu nu})`, `F = dA + g_YM [A, A]`, in units `hbar = c = 1`.
+
+    Dimensions are recorded doubled (`deriv = 2 [d]`, `gauge = 2 [A]`, `coupling = 2 [g_YM]`) so
+    that the half-integer gauge-field dimension `[A] = (d - 1) / 2` of even `d` stays in `Int`.
+    The fields encode:
+    - `deriv_eq`: `[d] = 1`,
+    - `action_dimensionless`: `[d^{d+1}x] + [F^2] = 0`, i.e. `2 ([d] + [A]) = d + 1`,
+    - `field_strength_homogeneous`: both terms of `F` carry one dimension,
+      `[d] + [A] = [g_YM] + 2 [A]`. -/
+structure WwrYMDoubledMassDims (d : Nat) where
+  deriv : Int
+  gauge : Int
+  coupling : Int
+  deriv_eq : deriv = 2
+  action_dimensionless : deriv + gauge = (d : Int) + 1
+  field_strength_homogeneous : deriv + gauge = coupling + 2 * gauge
+
+/-- Every consistent assignment of canonical dimensions forces `2 [g_YM] = 3 - d`. -/
+theorem wwr_ym_coupling_dim_eq {d : Nat} (D : WwrYMDoubledMassDims d) :
+    D.coupling = (3 : Int) - (d : Int) := by
+  have h1 := D.deriv_eq
+  have h2 := D.action_dimensionless
+  have h3 := D.field_strength_homogeneous
+  omega
+
+/-- The gauge-field dimension is forced as well: `2 [A] = d - 1`. -/
+theorem wwr_ym_gauge_dim_eq {d : Nat} (D : WwrYMDoubledMassDims d) :
+    D.gauge = (d : Int) - 1 := by
+  have h1 := D.deriv_eq
+  have h2 := D.action_dimensionless
+  omega
+
+/-- The canonical solution `(2 [d], 2 [A], 2 [g_YM]) = (2, d - 1, 3 - d)`. -/
+def wwr_ymCanonicalDims (d : Nat) : WwrYMDoubledMassDims d where
+  deriv := 2
+  gauge := (d : Int) - 1
+  coupling := (3 : Int) - (d : Int)
+  deriv_eq := rfl
+  action_dimensionless := by omega
+  field_strength_homogeneous := by omega
+
+/-- The dimension assignment is unique. -/
+theorem wwr_ymDims_unique {d : Nat} (D : WwrYMDoubledMassDims d) : D = wwr_ymCanonicalDims d := by
+  obtain ⟨a, b, c, h1, h2, h3⟩ := D
+  have hb : b = (d : Int) - 1 := by omega
+  have hc : c = (3 : Int) - (d : Int) := by omega
+  subst h1 hb hc
+  rfl
+
+/-- Criterion (2): UV-renormalizable (power-counting) Yang-Mills coupling, `[g_YM] >= 0`, imposed
+    on the canonical dimensions derived from the action. -/
 def wwr_ymRenormalizable (d : Nat) : Prop :=
-  (0 : Int) ≤ (3 : Int) - (d : Int)
+  0 ≤ (wwr_ymCanonicalDims d).coupling
+
+/-- Renormalizability holds for every consistent dimension assignment iff `3 - d >= 0`. -/
+theorem wwr_ymRenormalizable_iff (d : Nat) :
+    wwr_ymRenormalizable d ↔ (0 : Int) ≤ (3 : Int) - (d : Int) := Iff.rfl
+
+theorem wwr_ymRenormalizable_iff_forall (d : Nat) :
+    wwr_ymRenormalizable d ↔ ∀ D : WwrYMDoubledMassDims d, 0 ≤ D.coupling := by
+  constructor
+  · intro h D; rw [wwr_ymDims_unique D]; exact h
+  · intro h; exact h _
 
 /-- Ehrenfest (1917) radial effective-potential second-derivative stiffness factor
     `r_0^{d+1} V_eff''(r_0) / k = 3 - (d - 1) = 4 - d`. -/
@@ -3524,9 +3588,18 @@ theorem wwr_ehrenfest_circular_orbit_stiffness {R : Type} [CommRingOps R]
 def wwr_stableKeplerOrbits (d : Nat) : Prop :=
   (0 : Int) < wwr_ehrenfestStiffness d
 
-/-- Criterion (4): Poincare-Peierls catalytic window (`d in {2, 3}`). -/
+/-- Criterion (4): homological Poincare-Peierls catalytic window on the cubical torus `T_l^d`:
+    classical Ising droplets have unbounded surface tension `2 d m^(d-1)`, and every cubical
+    `(d, k)` toric code (`1 <= k <= d - 1`, `l >= 4`) has a single-cell logical path of syndrome
+    barrier at most `2`. -/
 def wwr_poincarePeierlsWindow (d : Nat) : Prop :=
-  d = 2 ∨ d = 3
+  hpw_HasUnboundedIsingSurfaceTension d ∧ hpw_EveryCubicalToricCodeHasBarrierTwo d
+
+/-- For `d >= 1` the homological window is exactly `d in {2, 3}`
+    (`hpw_poincare_peierls_unique_window_2_3`). -/
+theorem wwr_poincarePeierlsWindow_iff {d : Nat} (hd : 1 ≤ d) :
+    wwr_poincarePeierlsWindow d ↔ (d = 2 ∨ d = 3) :=
+  hpw_poincare_peierls_unique_window_2_3 hd
 
 /-- Criterion (5): Odd-dimension sharp Huygens lightcone (`Odd d /\ d >= 3`). -/
 def wwr_sharpHuygensLightcone (d : Nat) : Prop :=
@@ -3535,7 +3608,8 @@ def wwr_sharpHuygensLightcone (d : Nat) : Prop :=
 /-- Pairwise pinning: propagating bulk gravitons + UV-renormalizable Yang-Mills already force `d = 3`. -/
 theorem wwr_graviton_plus_ym_forces_d3 (d : Nat) :
     (wwr_hasPropagatingGravitons d ∧ wwr_ymRenormalizable d) ↔ d = 3 := by
-  unfold wwr_hasPropagatingGravitons wwr_ymRenormalizable
+  rw [wwr_ymRenormalizable_iff]
+  unfold wwr_hasPropagatingGravitons
   rw [wwr_ttDim_pos_iff]
   constructor
   · intro h; omega
@@ -3551,13 +3625,14 @@ theorem wwr_graviton_plus_kepler_forces_d3 (d : Nat) :
   · rintro rfl; decide
 
 /-- **Fivefold `d = 3` Singleton Theorem (`wwr_fivefold_d3_singleton`)**:
-    For spatial dimension `d >= 1`, the conjunction of ALL FIVE independent physical criteria:
-    1. Propagating bulk gravitons in `(d - 1) + 1 = d` spatial dims (`wwr_ttDim d > 0`),
-    2. UV-renormalizable Yang-Mills coupling (`3 - d >= 0`),
+    For spatial dimension `d >= 1`, the conjunction of the five criteria
+    1. propagating bulk gravitons (`wwr_ttDim d > 0`),
+    2. UV-renormalizable Yang-Mills coupling (`2 [g_YM] = 3 - d >= 0`),
     3. Ehrenfest stable inverse-flux bound orbits (`4 - d > 0`),
-    4. Poincare-Peierls catalytic window (`d in {2, 3}`), and
-    5. Odd-dimension sharp Huygens lightcone (`Odd d /\ d >= 3`)
-    holds **if and only if `d = 3`** (`3+1D` spacetime)! -/
+    4. the homological Poincare-Peierls window on `T_l^d`, and
+    5. odd-dimension sharp Huygens lightcone (`Odd d /\ d >= 3`)
+    holds if and only if `d = 3`. Criterion 4 enters through the cellular-homology theorem
+    `hpw_poincare_peierls_unique_window_2_3`. -/
 theorem wwr_fivefold_d3_singleton (d : Nat) :
     (1 ≤ d ∧
      wwr_hasPropagatingGravitons d ∧
@@ -3565,18 +3640,23 @@ theorem wwr_fivefold_d3_singleton (d : Nat) :
      wwr_stableKeplerOrbits d ∧
      wwr_poincarePeierlsWindow d ∧
      wwr_sharpHuygensLightcone d) ↔ d = 3 := by
-  unfold wwr_hasPropagatingGravitons wwr_ymRenormalizable wwr_stableKeplerOrbits
-         wwr_ehrenfestStiffness wwr_poincarePeierlsWindow wwr_sharpHuygensLightcone
-  rw [wwr_ttDim_pos_iff]
+  unfold wwr_hasPropagatingGravitons wwr_stableKeplerOrbits
+         wwr_ehrenfestStiffness wwr_sharpHuygensLightcone
+  rw [wwr_ymRenormalizable_iff, wwr_ttDim_pos_iff]
   constructor
-  · intro h; omega
-  · rintro rfl; decide
+  · rintro ⟨hd, hG, hYM, _, hPP, _⟩
+    have h23 := (wwr_poincarePeierlsWindow_iff hd).mp hPP
+    omega
+  · rintro rfl
+    exact ⟨by decide, by decide, by decide, by decide,
+      (wwr_poincarePeierlsWindow_iff (by decide)).mpr (Or.inr rfl), by decide⟩
 
 /-- Explicit separation witnesses for neighboring spatial dimensions `d = 1, 2, 4, 5`:
     - `d = 1`: YM & Kepler hold, but `ttDim 1 = 0` (no gravitons), Peierls fails, Huygens fails.
     - `d = 2`: YM, Kepler, & Peierls hold, but `ttDim 2 = 0` (no gravitons) and Huygens fails.
-    - `d = 4`: `ttDim 4 = 5` (gravitons exist), but YM, Kepler, Peierls, & Huygens ALL fail.
-    - `d = 5`: `ttDim 5 = 9` (gravitons) & Huygens hold, but YM, Kepler, & Peierls fail. -/
+    - `d = 4`: `ttDim 4 = 5` (gravitons exist), but YM, Kepler, Peierls, & Huygens all fail.
+    - `d = 5`: `ttDim 5 = 9` (gravitons) & Huygens hold, but YM, Kepler, & Peierls fail.
+    The Peierls entries are evaluated through `hpw_poincare_peierls_unique_window_2_3`. -/
 theorem wwr_d3_neighbor_separations :
     (wwr_ymRenormalizable 1 ∧ wwr_stableKeplerOrbits 1 ∧
       ¬ wwr_hasPropagatingGravitons 1 ∧ ¬ wwr_poincarePeierlsWindow 1 ∧ ¬ wwr_sharpHuygensLightcone 1) ∧
@@ -3587,8 +3667,11 @@ theorem wwr_d3_neighbor_separations :
       ¬ wwr_poincarePeierlsWindow 4 ∧ ¬ wwr_sharpHuygensLightcone 4) ∧
     (wwr_hasPropagatingGravitons 5 ∧ wwr_ttDim 5 = 9 ∧ wwr_sharpHuygensLightcone 5 ∧
       ¬ wwr_ymRenormalizable 5 ∧ ¬ wwr_stableKeplerOrbits 5 ∧ ¬ wwr_poincarePeierlsWindow 5) := by
-  unfold wwr_hasPropagatingGravitons wwr_ymRenormalizable wwr_stableKeplerOrbits
-         wwr_ehrenfestStiffness wwr_poincarePeierlsWindow wwr_sharpHuygensLightcone wwr_ttDim
+  rw [wwr_poincarePeierlsWindow_iff (by decide : 1 ≤ 1), wwr_poincarePeierlsWindow_iff (by decide : 1 ≤ 2),
+    wwr_poincarePeierlsWindow_iff (by decide : 1 ≤ 4), wwr_poincarePeierlsWindow_iff (by decide : 1 ≤ 5),
+    wwr_ymRenormalizable_iff, wwr_ymRenormalizable_iff, wwr_ymRenormalizable_iff, wwr_ymRenormalizable_iff]
+  unfold wwr_hasPropagatingGravitons wwr_stableKeplerOrbits
+         wwr_ehrenfestStiffness wwr_sharpHuygensLightcone wwr_ttDim
   decide
 
 end ReflectiveFixedPoint
