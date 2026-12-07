@@ -47,6 +47,7 @@ import PvPCore.ROBPForrelationBPPCollapse
 import PvPCore.ScrambledExtremalAndKloosterman
 import PvPCore.PrimeKloostermanScrambling
 import PvPCore.KasamiFrobeniusJets
+import PvPCore.CrossedROBPk4Cliff
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -1479,3 +1480,38 @@ import PvPCore.KasamiFrobeniusJets
 #print axioms PvPCore.kfj_trace_bilinear_odd_shift_annihilated
 #print axioms PvPCore.kfj_known_primal_up_to_affine_single_query_break
 #print axioms PvPCore.kfj_f4_symmetry_single_query_break
+
+-- Crossed-ROBP k = 4 Forrelation Cliff: 3-Permutation PromiseBPP Collapse, Bounded-Bandwidth GapL Contraction, Inner Width-2 vs. Width-3 Sharpness, Scale-1 Unitary Degree-3 IQP, and Two-Sided Crossing Cliff
+#print axioms PvPCore.crk4_kForrAmplitude_four
+#print axioms PvPCore.crk4_fourForrSum_reverse
+#print axioms PvPCore.crk4_fourForrAmplitude_reverse
+#print axioms PvPCore.crk4_fourForrSum_appendVec
+#print axioms PvPCore.crk4_width2_outer_4forr_exp_decay
+#print axioms PvPCore.crk4_rightHalfAmpInt_eq_walsh
+#print axioms PvPCore.crk4_fourForrSum_eq_rightHalf
+#print axioms PvPCore.crk4_right_paired_transfer_exact
+#print axioms PvPCore.crk4_rightPairedTransferProd_row_l1_le
+#print axioms PvPCore.crk4_walshIntFn_parseval
+#print axioms PvPCore.crk4_right_paired_unit_l2_parseval
+#print axioms PvPCore.crk4_tailAmpInt_parseval
+#print axioms PvPCore.crk4_three_perm_4forr_importance_expectation
+#print axioms PvPCore.crk4_three_perm_4forr_importance_second_moment_le_one
+#print axioms PvPCore.crk4_three_perm_4forr_chebyshev_bound
+#print axioms PvPCore.crk4_left_paired_4forr_chebyshev_bound
+#print axioms PvPCore.crk4_all_same_order_4forr_transfer
+#print axioms PvPCore.crk4_band_perm_robp_compile
+#print axioms PvPCore.crk4_bounded_bandwidth_4forr_exact
+#print axioms PvPCore.crk4_width2_eval_rank1_decomp
+#print axioms PvPCore.crk4_width2_inner_same_outer_exact_collapse
+#print axioms PvPCore.crk4_liftEvenROBP_eval
+#print axioms PvPCore.crk4_liftOddROBP_eval
+#print axioms PvPCore.crk4_even_odd_2forr_decoupling
+#print axioms PvPCore.crk4_iqp_amplitude_eq_4forr_exact
+#print axioms PvPCore.crk4_disjointCCZShiftedROBP4_eval
+#print axioms PvPCore.crk4_bipartite_iqp_eq_width4_4forr
+#print axioms PvPCore.crk4_readOnceCNFROBP3_eval
+#print axioms PvPCore.crk4_copyBlocksROBP3_eval
+#print axioms PvPCore.crk4_width3_inner_4forr_sat_identity
+#print axioms PvPCore.crk4_crossed_4forr_embeds_cubic_iqp
+#print axioms PvPCore.crk4_crossed_4forr_embeds_echo_circuit
+#print axioms PvPCore.crk4_simultaneously_crossed_both_halves_cliff

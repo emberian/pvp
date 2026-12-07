@@ -1,6 +1,7 @@
 pub mod bent_impostor;
 pub mod bgk_hlf;
 pub mod catalytic_ip2_stream;
+pub mod crossed_robp_k4;
 pub mod cubic_f2;
 pub mod dvr_snf;
 pub mod extremal_forr_crypt;
