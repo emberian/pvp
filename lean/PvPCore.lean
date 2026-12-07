@@ -23,4 +23,5 @@ import PvPCore.QuantumKolmogorovEFI
 import PvPCore.TensorIdempotence
 import PvPCore.QuantumNaturalProofs
 import PvPCore.QuantumWilliamsWinWin
+import PvPCore.WhiteBoxForrelation
 import PvPCore.AxiomAudit

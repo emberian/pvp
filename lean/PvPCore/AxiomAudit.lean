@@ -30,6 +30,7 @@ import PvPCore.QuantumKolmogorovEFI
 import PvPCore.TensorIdempotence
 import PvPCore.QuantumNaturalProofs
 import PvPCore.QuantumWilliamsWinWin
+import PvPCore.WhiteBoxForrelation
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -728,3 +729,30 @@ import PvPCore.QuantumWilliamsWinWin
 #print axioms PvPCore.agg_theorem_3_4_natprop_winwin
 #print axioms PvPCore.agg_theorem_1_learning_implies_bqe_not_subset_poly
 #print axioms PvPCore.agg21_interfaces_nonvacuous
+
+-- Pillar 24: White-Box Forrelation PromiseBQP-completeness, Gap-CubicPhase compiler, bent parity-flip, & GL(M, F_2) contragredient invariance
+#print axioms PvPCore.evalCircuitMat_hadamardAll_eq_hadamardCubeQ
+#print axioms PvPCore.two_mul_bornAcceptProb_eq_one_sub_echo
+#print axioms PvPCore.two_mul_bornAcceptWire_eq_one_sub_echo
+#print axioms PvPCore.promiseBQP_iff_echo_amplitude_gap
+#print axioms PvPCore.bornAcceptScaledMass_prepInput_eq_bornScaledMass
+#print axioms PvPCore.evalHDiagCircuitMat_rewrite
+#print axioms PvPCore.circuit_reduces_to_cubic_phase_sum
+#print axioms PvPCore.echo_reduces_to_cubic_phase_sum
+#print axioms PvPCore.promiseBQP_iff_cubic_phase_gap
+#print axioms PvPCore.kForrMat_cz_triple
+#print axioms PvPCore.circuit_reduces_to_whitebox_kforrelation
+#print axioms PvPCore.echo_reduces_to_whitebox_kforrelation
+#print axioms PvPCore.promiseBQP_iff_kforrelation_gap
+#print axioms PvPCore.kforrelation_in_circuitCode
+#print axioms PvPCore.selfDualBent_hadamard_eigenstate
+#print axioms PvPCore.kForr_bent_parity_flip
+#print axioms PvPCore.kForrAmplitude_padFn1_of_odd
+#print axioms PvPCore.adjXor_suffixXor
+#print axioms PvPCore.suffixXor_adjXor
+#print axioms PvPCore.kForrWalshMat_even_eq_twoForr_phaseSum
+#print axioms PvPCore.kForr_even_folds_to_2forrelation
+#print axioms PvPCore.circuit_reduces_to_whitebox_2forrelation
+#print axioms PvPCore.echo_reduces_to_whitebox_2forrelation
+#print axioms PvPCore.echo_2forrelation_gap_iff
+#print axioms PvPCore.forrelation_contragredient_invariance

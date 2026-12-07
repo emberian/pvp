@@ -13,6 +13,7 @@ import PvPBridge.KolmogorovEFIBridge
 import PvPBridge.NaturalProofsBridge
 import PvPBridge.QuantumMCSPBridge
 import PvPBridge.QuantumWilliamsBridge
+import PvPBridge.WhiteBoxForrelationBridge
 
 -- Module 1: DyadicCrtBQL (ZSqrt2 / DyadicQ CommRing, regular rep, bi-diagonal Cramer minors, Primorial CRT)
 #print axioms PvPCore.ZSqrt2.instCommRing
@@ -117,3 +118,27 @@ import PvPBridge.QuantumWilliamsBridge
 #print axioms PvPBridge.padded_hardTable_notMem_cslib_SIZE
 #print axioms PvPBridge.agg21_cslib_learning_implies_bqe_not_subset_SIZE
 #print axioms PvPBridge.agg21_cslib_universal_bqe_not_subset_PPoly
+
+-- Module 8: WhiteBoxForrelationBridge (Cslib.Complexity PromiseProblem / PromiseP completeness of WB-kForr, Gap-CubicPhase, Scaled WB-2Forr, & MQCSP evaluation collapse)
+#print axioms PvPBridge.reduceCircuitToEcho_mapsTo
+#print axioms PvPBridge.reduceCircuitToWBKForr_mapsTo
+#print axioms PvPBridge.reduceCircuitToWBKForr_length_le
+#print axioms PvPBridge.reduceWBKForrToEcho_mapsTo
+#print axioms PvPBridge.reduceCircuitToGapCubic_mapsTo
+#print axioms PvPBridge.reduceCircuitToScaled2Forr_mapsTo
+#print axioms PvPBridge.contragredientMask_preserves_PromiseScaledWB2Forr
+#print axioms PvPBridge.circuitAccept_polyTimeReducible_echoAmp
+#print axioms PvPBridge.circuitAccept_polyTimeReducible_wbKForr
+#print axioms PvPBridge.wbKForr_polyTimeReducible_echoAmp
+#print axioms PvPBridge.circuitAccept_polyTimeReducible_gapCubic
+#print axioms PvPBridge.circuitAccept_polyTimeReducible_scaled2Forr
+#print axioms PvPBridge.wbKForr_in_PromiseP_implies_circuitAccept_in_PromiseP
+#print axioms PvPBridge.circuitAccept_notMem_PromiseP_implies_wbKForr_notMem_PromiseP
+#print axioms PvPBridge.echoAmp_in_PromiseP_implies_wbKForr_in_PromiseP
+#print axioms PvPBridge.gapCubic_in_PromiseP_implies_circuitAccept_in_PromiseP
+#print axioms PvPBridge.scaled2Forr_in_PromiseP_implies_circuitAccept_in_PromiseP
+#print axioms PvPBridge.bornComputesBool_reduces_to_PromiseCircuitAccept
+#print axioms PvPBridge.wbKForr_decider_evaluates_all_MQCSP
+#print axioms PvPBridge.gapCubic_decider_evaluates_all_MQCSP
+#print axioms PvPBridge.scaled2Forr_decider_evaluates_all_MQCSP
+#print axioms PvPBridge.promiseP_wbKForr_yields_polyTime_MQCSP_evaluator
