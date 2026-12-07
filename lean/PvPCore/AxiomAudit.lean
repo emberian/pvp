@@ -34,6 +34,7 @@ import PvPCore.ShallowSupremacyBGK
 import PvPCore.WhiteBoxForrelation
 import PvPCore.BaryonicPhysicsBounds
 import PvPCore.HeavyTailQCL
+import PvPCore.PermutedROBPForrelation
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -897,3 +898,42 @@ import PvPCore.HeavyTailQCL
 #print axioms PvPCore.htF2_kernel_count_eq
 #print axioms PvPCore.symplectic_lagrangian_double_intersection
 #print axioms PvPCore.symplectic_clifford_isotropic_half_support
+
+-- Pillar 27: Permuted ROBP 2-Forrelation phase transition (same-order transfer collapse, width-2 Fourier L1 & exact rank-1 collapse, width-4 Ring-Copy GapP/PromiseBQP reduction, & FGHZ-style lightcone quantization + non-local width-6 escape)
+#print axioms PvPCore.forrTransferProd_entry
+#print axioms PvPCore.sameOrder_robp_2forr_eq_transfer_product
+#print axioms PvPCore.sameOrder_robp_2forr_eq_start_row_dot
+#print axioms PvPCore.forrelation_eq_walsh_dot
+#print axioms PvPCore.walsh_parseval_int
+#print axioms PvPCore.cubeSum_cauchy_schwarz_int
+#print axioms PvPCore.fourier_l1_bounded_forrelation_approx
+#print axioms PvPCore.forrelation_heavy_fourier_parseval_approx
+#print axioms PvPCore.width2_robp_state_fourier_l1_le
+#print axioms PvPCore.width2_robp_fourier_l1_le
+#print axioms PvPCore.width2_robp_permuted_2forr_bound
+#print axioms PvPCore.width2_robp_rank1_decomp
+#print axioms PvPCore.width2_vs_permuted_robp_exact_eval
+#print axioms PvPCore.bentMatchingROBP_eval
+#print axioms PvPCore.bentMatching_walsh_sum
+#print axioms PvPCore.forrelation_with_permuted_bent
+#print axioms PvPCore.robp_width_ge_of_distinct_residuals
+#print axioms PvPCore.myhill_nerode_width4_lower_bound
+#print axioms PvPCore.ringCopyRowROBP_eval
+#print axioms PvPCore.ringCopyPerm_left_inv
+#print axioms PvPCore.ringCopyPerm_right_inv
+#print axioms PvPCore.ringCopy_2forr_eq_pow2_mul_cubicSum
+#print axioms PvPCore.cubicHypergraph_to_width4_ringCopy_2forr
+#print axioms PvPCore.echo_circuit_reduces_to_width4_ringCopy_2forr
+#print axioms PvPCore.dyadic_marginal_quantization_gap
+#print axioms PvPCore.independent_marginal_product_le
+#print axioms PvPCore.psiForr_at_zero
+#print axioms PvPCore.psiForr_unit_norm
+#print axioms PvPCore.cubeSum_masked_dot
+#print axioms PvPCore.forr_marginal_eq_lightcone_restriction
+#print axioms PvPCore.forr_lightcone_marginal_quantization_gap
+#print axioms PvPCore.psi_vanishes_outside_imperfect_set
+#print axioms PvPCore.unit_marginals_factor_pure_state
+#print axioms PvPCore.forr_sign_recovery_identity
+#print axioms PvPCore.bentXorAllOnesROBP_eval
+#print axioms PvPCore.psiForrUnnorm_bentXorAllOnes
+#print axioms PvPCore.nonlocal_width6_breaks_quantization_gap
