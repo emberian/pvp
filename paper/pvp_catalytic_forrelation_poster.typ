@@ -1,0 +1,440 @@
+#set document(
+  title: "Quantum Catalytic Space, Permuted Forrelation, & 3+1D Physical Complexity",
+  author: "Ember Arlynx",
+)
+
+#set page(
+  width: 26in,
+  height: 16.5in,
+  margin: (x: 0.44in, y: 0.40in),
+  fill: rgb("#f8fafc"),
+)
+
+#set text(
+  font: ("Helvetica Neue", "Helvetica"),
+  size: 13pt,
+  fill: rgb("#0f172a"),
+)
+
+#set par(leading: 0.46em, justify: false)
+
+#let navy = rgb("#0f172a")
+#let slate = rgb("#334155")
+#let muted = rgb("#64748b")
+#let border = rgb("#cbd5e1")
+#let cardbg = rgb("#ffffff")
+#let emerald = rgb("#047857")
+#let emeraldbg = rgb("#ecfdf5")
+#let blue = rgb("#1d4ed8")
+#let bluebg = rgb("#eff6ff")
+#let amber = rgb("#b45309")
+#let amberbg = rgb("#fffbeb")
+#let crimson = rgb("#be123c")
+#let crimsonbg = rgb("#fff1f2")
+#let violet = rgb("#6d28d9")
+#let violetbg = rgb("#f5f3ff")
+
+#let badge(label, fg, bg) = box(
+  fill: bg,
+  stroke: 0.85pt + fg.lighten(42%),
+  radius: 4pt,
+  inset: (x: 6.5pt, y: 2.5pt),
+  baseline: 15%,
+  text(size: 10.5pt, weight: "bold", fill: fg, label),
+)
+
+#let panel(title, tag, accent, body) = block(
+  width: 100%,
+  fill: cardbg,
+  stroke: 1.2pt + border,
+  radius: 10pt,
+  clip: true,
+  inset: 0pt,
+)[
+  #block(
+    width: 100%,
+    fill: accent.lighten(90%),
+    stroke: (bottom: 1.2pt + accent.lighten(55%)),
+    inset: (x: 16pt, y: 9.5pt),
+  )[
+    #grid(
+      columns: (1fr, auto),
+      align: (left + horizon, right + horizon),
+      text(size: 16pt, weight: "bold", fill: navy, title),
+      badge(tag, accent, rgb("#ffffff")),
+    )
+  ]
+  #block(width: 100%, inset: (x: 15pt, y: 11pt), body)
+]
+
+#let nodebox(w, h, bg, stroke_col, title, sub) = block(
+  width: w,
+  height: h,
+  fill: bg,
+  stroke: 1.9pt + stroke_col,
+  radius: 7pt,
+  inset: (x: 6pt, y: 4pt),
+)[
+  #align(center + horizon)[
+    #text(size: 14pt, weight: "bold", fill: navy, title)
+    #v(2pt)
+    #text(size: 10.5pt, fill: slate, sub)
+  ]
+]
+
+// Pure geometry-only SVG (ZERO <text> tags => ZERO usvg font-fallback issues!)
+#let svg_hasse_arrows = ```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 220" width="100%" height="100%" preserveAspectRatio="none">
+  <defs>
+    <marker id="ab" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#047857"/>
+    </marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#be123c"/>
+    </marker>
+  </defs>
+  <!-- Background zones -->
+  <rect x="4" y="6" width="648" height="208" rx="10" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.3" stroke-dasharray="5,4"/>
+  <rect x="666" y="6" width="330" height="208" rx="10" fill="#fff1f2" stroke="#fecdd3" stroke-width="1.3"/>
+
+  <!-- Spine solid arrows (y = 76 on 0..205 canvas) -->
+  <line x1="107" y1="80" x2="147" y2="80" stroke="#1d4ed8" stroke-width="2.4" marker-end="url(#ab)"/>
+  <line x1="266" y1="80" x2="311" y2="80" stroke="#047857" stroke-width="2.6" marker-end="url(#ag)"/>
+  <line x1="435" y1="80" x2="468" y2="80" stroke="#047857" stroke-width="2.4" marker-end="url(#ag)"/>
+  <line x1="553" y1="80" x2="584" y2="80" stroke="#047857" stroke-width="2.6" marker-end="url(#ag)"/>
+
+  <!-- Heavy-tail CL -> EQ_U CL curved green arrow -->
+  <path d="M 286 168 Q 356 164 370 110" fill="none" stroke="#047857" stroke-width="2.4" marker-end="url(#ag)"/>
+
+  <!-- Heavy-tail CL -> Oracle Sep 1 clean routed red dashed curve along bottom channel -->
+  <path d="M 286 188 C 460 212, 622 210, 658 60 L 675 60" fill="none" stroke="#be123c" stroke-width="2.0" stroke-dasharray="6,4" marker-end="url(#ar)"/>
+</svg>
+```.text
+
+// ==================== HEADER BANNER ====================
+#block(
+  width: 100%,
+  fill: navy,
+  radius: 11pt,
+  inset: (x: 24pt, y: 14pt),
+)[
+  #grid(
+    columns: (1fr, auto),
+    align: (left + horizon, right + horizon),
+    [
+      #text(size: 24.5pt, weight: "bold", fill: rgb("#ffffff"))[
+        Quantum Catalytic Space, Permuted Forrelation, & 3+1D Physical Complexity
+      ]
+      #v(3pt)
+      #text(size: 13.5pt, fill: rgb("#93c5fd"))[
+        Closing Open Problems of Folkertsma–Buhrman–Mertz–Speelman–Strelchuk–Subramanian–Tupker (`arXiv:2506.16324`) & Girish–Servedio (`ITCS 2026`)
+      ]
+    ],
+    align(right)[
+      #text(size: 16pt, weight: "bold", fill: rgb("#f8fafc"))[Ember Arlynx]
+      #v(3pt)
+      #text(size: 11.5pt, fill: rgb("#cbd5e1"))[`emberian/pvp` • Lean 4.36 (`PvPCore` + `PaperLib`) • Rust 2024]
+    ],
+  )
+]
+
+#v(10pt)
+
+// ==================== MAIN 2x2 GRID ====================
+#grid(
+  columns: (1.30fr, 1fr),
+  column-gutter: 12pt,
+  row-gutter: 12pt,
+
+  // ==================== PANEL 1 ====================
+  panel(
+    "1. Quantum vs. Classical Catalytic Space (BFM+25 Open Problems 1, 3, 4)",
+    "HeavyTailQCL + AdaptiveBQCL",
+    emerald,
+  )[
+    // Hybrid SVG-arrows + Native Typst Math Nodes Canvas
+    #box(width: 100%, height: 205pt)[
+      #image(bytes(svg_hasse_arrows), width: 100%, height: 100%)
+
+      // Zone Titles
+      #place(top + left, dx: 14pt, dy: 10pt)[
+        #text(size: 10.5pt, weight: "bold", fill: slate)[CATALYTIC LOGSPACE & ONE-CLEAN-QUBIT SPINE ($s = O(log n), c = "poly"(n)$)]
+      ]
+      #place(top + left, dx: 676pt, dy: 10pt)[
+        #text(size: 10.5pt, weight: "bold", fill: crimson)[ORACLE SEPARATIONS (NO RELATIVIZING COLLAPSE)]
+      ]
+
+      // Spine Nodes (y = 52pt, height = 48pt)
+      #place(top + left, dx: 16pt, dy: 52pt)[
+        #nodebox(90pt, 48pt, rgb("#ffffff"), muted, $"BQL"$, $c = 0$)
+      ]
+      #place(top + left, dx: 148pt, dy: 52pt)[
+        #nodebox(116pt, 48pt, bluebg, blue, [CLP & RCLP], $"TC"^1 subset.eq "RCLP"$)
+      ]
+      #place(top + left, dx: 312pt, dy: 52pt)[
+        #nodebox(120pt, 48pt, emeraldbg, emerald, $"EQ"_"U""CL" subset.eq "QCL"$, $epsilon = 0 subset.eq "EQP"$)
+      ]
+      #place(top + left, dx: 468pt, dy: 52pt)[
+        #nodebox(82pt, 48pt, emeraldbg, emerald, $"BQCL"_epsilon$, [Meas+Reset])
+      ]
+      #place(top + left, dx: 584pt, dy: 52pt)[
+        #nodebox(56pt, 48pt, amberbg, amber, $"DQC"_1$, [$1$ Clean])
+      ]
+
+      // Arrow Labels on Spine
+      #place(top + left, dx: 107pt, dy: 34pt)[
+        #text(size: 9.5pt, weight: "bold", fill: blue)[Prop 17]
+      ]
+      #place(top + left, dx: 268pt, dy: 34pt)[
+        #text(size: 9.5pt, weight: "bold", fill: emerald)[Thm 1.1 ($S_x$)]
+      ]
+      #place(top + left, dx: 547pt, dy: 34pt)[
+        #text(size: 9.5pt, weight: "bold", fill: emerald)[Thm A4]
+      ]
+
+      // Heavy-Tail CL Node
+      #place(top + left, dx: 148pt, dy: 136pt)[
+        #nodebox(136pt, 48pt, violetbg, violet, [Heavy-Tail $"CL"$], $EE[T] <= 2^s, max 2^(Omega(c))$)
+      ]
+      #place(top + left, dx: 378pt, dy: 136pt)[
+        #block(fill: rgb("#ffffff"), stroke: 0.8pt + emerald.lighten(45%), radius: 5pt, inset: (x: 7pt, y: 4pt))[
+          #text(size: 10.5pt, weight: "bold", fill: emerald)[Thm 1.2: $"CL" slash "poly" subset.eq "EQ"_"U""CL" slash "poly"$] \
+          #text(size: 9.8pt, fill: slate)[$"DSPACE"(n) subset.eq.not "SIZE"(2^(epsilon n)) ==> "CL" subset.eq "EQ"_"U""CL"$]
+        ]
+      ]
+
+      // Right-hand Oracle Separation Cards
+      #place(top + left, dx: 676pt, dy: 34pt)[
+        #block(width: 306pt, fill: rgb("#ffffff"), stroke: 1.4pt + crimson, radius: 6pt, inset: (x: 8pt, y: 5pt))[
+          #text(size: 11pt, weight: "bold", fill: crimson)[Thm 1.3: $"CL"^O subset.eq.not "QCL"^O$ & $"QCL"^O subset.neq "EQ"_"U""CL"_(2^(-Omega(n)))^O$] \
+          #text(size: 9.8pt, fill: slate)[Falling-factorial matching $D(N_0)=0 ==> T >= (2^n+1)/2$]
+        ]
+      ]
+      #place(top + left, dx: 676pt, dy: 93pt)[
+        #block(width: 306pt, fill: rgb("#ffffff"), stroke: 1.4pt + crimson, radius: 6pt, inset: (x: 8pt, y: 5pt))[
+          #text(size: 11pt, weight: "bold", fill: crimson)[Thm B2: $"QNC"^(0,O) subset.eq.not "BQCL"_epsilon^O union "DQC"_1^O union "BPP"^O$] \
+          #text(size: 9.8pt, fill: slate)[Depth-4 Dual-Subspace $(S, S^perp)$ vs. $2^(Omega(n))$ BBBV purity]
+        ]
+      ]
+      #place(top + left, dx: 676pt, dy: 152pt)[
+        #block(width: 306pt, fill: rgb("#ffffff"), stroke: 1.4pt + crimson, radius: 6pt, inset: (x: 8pt, y: 5pt))[
+          #text(size: 11pt, weight: "bold", fill: crimson)[Paper 1: Two-Rung Uniform `URASC` Refutation] \
+          #text(size: 9.8pt, fill: slate)[Exact Dictator ($T >= 2^(m-s)/12$) + Sublinear `2-FORR`]
+        ]
+      ]
+    ]
+
+    #v(6pt)
+    // Mechanism Strip (100% Native Typst Math!)
+    #grid(
+      columns: (1.28fr, 1fr),
+      column-gutter: 10pt,
+      block(fill: bluebg, stroke: 0.9pt + blue.lighten(50%), radius: 7pt, inset: 8.5pt)[
+        #text(size: 11.5pt, weight: "bold", fill: blue)[Truncated Bennett Probe $P_x = (I ⊗ U^dagger) dot "CCNOT"_"root,ans->hit" dot (I ⊗ U)$]
+        #v(2pt)
+        - *Fast ($t(tau) <= T_"cut"$):* Stalls $T_"cut" - t(tau)$ steps; $U^dagger$ uncomputes variable clock.
+        - *Slow $2^(Omega(c))$ ($t(tau) > T_"cut"$):* $"root"=0 ==> "CCNOT"=I ==> U^dagger U = I$ (*0 EPR error!*).
+        - *$M = n+c+1$ shifts* cover all $(x, tau)$; symmetric $W_"fwd"^dagger "CNOT" W_"fwd"$ uncomputes count.
+      ],
+      block(fill: emeraldbg, stroke: 0.9pt + emerald.lighten(50%), radius: 7pt, inset: 8.5pt)[
+        #text(size: 11.5pt, weight: "bold", fill: emerald)[Quantum Catalytic Ben-Or–Cleve (`Thm B4–B5`)]
+        #v(2pt)
+        - *Lie No-Go:* Connected $G subset.eq U(2^c) ==> [A, V B V^dagger] = I_c$ ($det = 1$).
+        - *Finite $FF_q$:* $[I ⊗ X_q^a, W_q (I ⊗ X_q^b) W_q^dagger] = X_q^(a b) ⊗ I$ in *$q^2 < q^3$ states*!
+        - *Zero-Clean `NC¹` Phase ($s=0, c=1$):* $[U_"tree"(x), Z] = (-1)^(f(x)) I_2$.
+      ],
+    )
+    #v(6pt)
+    #grid(
+      columns: (1.08fr, 1fr),
+      column-gutter: 10pt,
+      block(fill: rgb("#f8fafc"), stroke: 0.8pt + border, radius: 7pt, inset: 8pt)[
+        *Resolving `BFM+25` OP4 (`BQCL` $subset.eq$ `DQC₁`, `Thm A4`):* Unreachable resets inflate $kappa(A) = Omega(2^(c/2))$, but CPTP Frobenius $norm(M_cal(F))_F^2 <= 4^(s+c)$ + Binomial Szegedy walk cancels $4^c$:
+        $ p_0 = 1/2 + (1 + sqrt(2)) / (2 K dot 2^(s/2)) ((2 p_"acc" - 1) plus.minus epsilon), quad epsilon < 1/12 $
+      ],
+      block(fill: rgb("#f8fafc"), stroke: 0.8pt + border, radius: 7pt, inset: 8pt)[
+        *Clifford No-Go vs. QSVT-RIP (`Thm 1.4`):* Every $C in "Cl"_c$ admits isotropic stabilizer support $<= 2^(ceil(c/2))$ in *both* bases ($norm(Pi_B C Pi_B)_"op" = 1$), whereas Haar/RIP $V$ + Bennett Chebyshev QSVT yields $"CL" subset.eq "EQ"_"U""CL"_(2^(-Omega(n)))^V$.
+      ],
+    )
+  ],
+
+  // ==================== PANEL 2 ====================
+  panel(
+    "2. Permuted ROBP 2-Forrelation Phase Diagram & Extremal Breaks",
+    "w*_exact = 3  <  w*_approx = 4",
+    crimson,
+  )[
+    #grid(
+      columns: (1.08fr, 1fr),
+      column-gutter: 10pt,
+      // Left: Native 4x4 Phase Grid Table
+      block(width: 100%)[
+        #text(size: 12pt, weight: "bold", fill: navy)[Permuted $S(f, g compose pi)$ Grid (#text(weight: "regular", fill: slate)[Exact / $plus.minus 1/"poly"$])]
+        #v(4pt)
+        #let cellL = table.cell(fill: emeraldbg)[#align(center)[#text(size: 10.5pt, weight: "bold", fill: emerald)[$"L" slash "L"$]]]
+        #let cellL2 = table.cell(fill: rgb("#d1fae5"))[#align(center)[#text(size: 10.5pt, weight: "bold", fill: emerald)[$"L" slash "L"$] \ #text(size: 8.5pt, fill: emerald)[$"CP" <= N+1$]]]
+        #let cellU = table.cell(fill: amberbg)[#align(center)[#text(size: 10pt, weight: "bold", fill: amber)[`GapP`-c] \ #text(size: 9pt, weight: "bold", fill: emerald)[approx $in "P"$]]]
+        #let cellB = table.cell(fill: crimsonbg)[#align(center)[#text(size: 10pt, weight: "bold", fill: crimson)[`GapP`-c] \ #text(size: 8.8pt, weight: "bold", fill: crimson)[$|Phi|=1$ born]]]
+        #table(
+          columns: (auto, 1fr, 1fr, 1fr, 1fr),
+          inset: (x: 4pt, y: 5.5pt),
+          stroke: 0.8pt + border,
+          align: center + horizon,
+          fill: (x, y) => if x == 0 or y == 0 { rgb("#f1f5f9") } else { none },
+          [], [*$w_2=1$*], [*$w_2=2$*], [*$w_2=3$*], [*$w_2=4$*],
+          [*$w_1=1$*], cellL, cellL, cellL, cellL,
+          [*$w_1=2$*], cellL, cellL2, cellL2, cellL2,
+          [*$w_1=3$*], cellL, cellL2, cellU, cellU,
+          [*$w_1=4$*], cellL, cellL2, cellU, cellB,
+        )
+      ],
+
+      // Right: Native Vector Bar Chart of Per-Bit Fourier L1 Base
+      block(fill: rgb("#f8fafc"), stroke: 0.9pt + border, radius: 8pt, inset: 9pt, width: 100%)[
+        #text(size: 11.8pt, weight: "bold", fill: navy)[Fourier Growth Base $lim norm(hat(F))_1^(1 slash N)$]
+        #v(2pt)
+        #text(size: 9.8pt, fill: crimson, weight: "bold")[Bent Threshold $= sqrt(2) approx 1.4142$ (Parseval)]
+        #v(7pt)
+        #let barrow(lbl, pct, col, valtxt) = block(below: 7pt, width: 100%)[
+          #grid(
+            columns: (56pt, 1fr),
+            align: (left + horizon, left + horizon),
+            text(size: 10.2pt, weight: "bold", fill: slate, lbl),
+            box(width: 100%, height: 20pt, fill: rgb("#e2e8f0"), radius: 4pt)[
+              #box(width: pct, height: 20pt, fill: col, radius: 4pt)
+              #place(left + horizon, dx: if pct < 25% { 38pt } else { 6pt })[
+                #text(size: 9.5pt, weight: "bold", fill: if pct < 25% { emerald } else { rgb("#ffffff") }, valtxt)
+              ]
+            ],
+          )
+        ]
+        #barrow([Width 2], 10%, emerald, [$1.000$ ($<= N+1$)])
+        #barrow([Width 3 $S_3$], 76%, blue, [$(1+sqrt(3))/2 = 1.3660$])
+        #barrow([Width 3 All], 89%, amber, [$(11/4)^(1/3) = 1.4010 < sqrt(2)$])
+        #barrow([Width 4], 100%, crimson, [$sqrt(2) = 1.4142$ (`Bent`!)])
+      ],
+    )
+
+    #v(6pt)
+    #block(fill: amberbg, stroke: 0.9pt + amber.lighten(45%), radius: 6pt, inset: 7.5pt)[
+      *Width-3 Unicorn (`Thm 1.2 & 1.4`):* Fixed $S(f_("OR"_2), g_("EVEN"_3) compose pi_G) = 2^(2V+2) \#"VC"(G) - 2^(3V)$ is `#P`-hard in $pi_G$ alone, *yet* 3-step coupled $L_1$-contraction gives *$11/4 < 2 sqrt(2)$* $==> |Phi(f,g)| < 2.6 dot (121/128)^(N/6)$ against *every* $g$ (*no bent width-3 ROBP*!). Local $w=4$ collapses via `FGHZ05` lightcones.
+    ]
+
+    #v(6pt)
+    #table(
+      columns: (1.28fr, 0.68fr, 1.42fr),
+      inset: (x: 7pt, y: 5pt),
+      stroke: 0.7pt + border,
+      fill: (_, y) => if y == 0 { rgb("#f1f5f9") } else { rgb("#ffffff") },
+      [*White-Box Extremal (`|Φ|=1`)*], [*Status*], [*Cryptanalysis (`GS26` / `CCM26`)*],
+      [Any poly-width ROBP $C_f$ or $C_g$], [#text(fill: emerald, weight: "bold")[Broken (`P`)]], [$(-1)^sigma = (-1)^(g(0^n)) 2^(-m) sum_x (-1)^(f(x))$ (`1` query)],
+      [Opaque ANF `GS26` degree-$d$], [#text(fill: emerald, weight: "bold")[Broken $O(n^(d+1))$]], [Derivative chain $V_d -> V_2$ + Arf ($r+s=m$)],
+      [Opaque ANF `CCM26` Gold-APN $cal(M)^\#$], [#text(fill: emerald, weight: "bold")[Broken $O(n^4)$]], [Char-2 $B(r_2)r_2 equiv 0 ==>$ corank-2 kernel harvest],
+      [Modulated Dillon $cal("PS")_"ap"$ / Kasami], [#text(fill: crimson, weight: "bold")[Open Frontier]], [$deg = 4, dim V_2 = 0, in.not cal(M)^\#$; no PQ `iO` (`EQP`)],
+    )
+  ],
+
+  // ==================== PANEL 3 ====================
+  panel(
+    "3. 3+1D Baryonic, Thermodynamic, & Gauge Taxes on Platonic Circuits",
+    "WAY + Koszul + BaryonicBounds",
+    blue,
+  )[
+    // 3-Rung Gauge Rigidity Cards (100% Native Typst Math => Zero Tofu!)
+    #grid(
+      columns: (1fr, 1.05fr, 1.12fr),
+      column-gutter: 9pt,
+      block(fill: emeraldbg, stroke: 1.1pt + emerald.lighten(45%), radius: 8pt, inset: 9pt, width: 100%)[
+        #text(size: 12pt, weight: "bold", fill: emerald)[Rung 1: Global $ZZ_2$ Parity]
+        #v(2pt)
+        #text(size: 10.5pt, fill: slate)[$[W, Z_R ⊗ Z_C] = 0$ (Koszul)]
+        #v(4pt)
+        - *Product Catalysis UNLOCKED:* $W = X_R ⊗ X_C$ on $I_2 / 2$ flips $chevron.l Z_R chevron.r : +1 -> -1$ ($epsilon = 0$).
+        - 1D `fSWAP` = matchgate ($det = -1$); 2D bosonic `SWAP` breaks Pfaffian ($plus.minus 2$).
+      ],
+      block(fill: amberbg, stroke: 1.1pt + amber.lighten(45%), radius: 8pt, inset: 9pt, width: 100%)[
+        #text(size: 12pt, weight: "bold", fill: amber)[Rung 2: Global $U(1)$ (WAY / Åberg)]
+        #v(2pt)
+        #text(size: 10.5pt, fill: slate)[$[W, Q_R + Q_C] = 0$ (Additive Charge)]
+        #v(4pt)
+        - *1st Moment Only:* $"Tr"_R(rho') = sigma_C$ locks $chevron.l Q_R chevron.r$, yet jumps $chevron.l Q_R^2 chevron.r : 0 -> 1$!
+        - Size-$L$ ladder drift $= 1/L$ ($H$), $2/L$ ($X$); 2-qubit dual-rail DFS escapes.
+      ],
+      block(fill: crimsonbg, stroke: 1.3pt + crimson.lighten(40%), radius: 8pt, inset: 9pt, width: 100%)[
+        #text(size: 12pt, weight: "bold", fill: crimson)[Rung 3: Local Gauss Law ($nabla dot E = q$)]
+        #v(2pt)
+        #text(size: 10.5pt, fill: slate)[$Q_R = Phi_(partial R) in cal(Z)(cal(A)_R) subset.eq cal(A)_(overline(R))$]
+        #v(4pt)
+        - *ALL Moments Locked:* $"TV"(p'(Q_R), p(Q_R)) <= D_"tr"(rho'|_(overline(R)), rho|_(overline(R))) = 0$ kills marginal embezzlement!
+        - *Escape:* $Q_R equiv 0$ dipoles & Wilson loops.
+      ],
+    )
+    #v(7pt)
+    #grid(
+      columns: (1.06fr, 1fr),
+      column-gutter: 10pt,
+      block(fill: bluebg, stroke: 0.9pt + blue.lighten(55%), radius: 7pt, inset: 8.5pt)[
+        *Local-Depolarizing $D_C$-Cancellation & 2D Area Law (`Thm 2.1–2.2`):*
+        Under $cal(E)_eta^(⊗ (s+c))$, Pauli weights $w(P) >= 1$ cancel $D_C = 2^c$ identically:
+        $ |Pr["acc"] - 1/2| <= sqrt(2^s - 1) / 2 (1 - eta)^T ==> T <= O((log n) / eta) $
+        Open reset rate $r$ caps steady negentropy at $N <= r / (2 eta - eta^2) = O(R^2 / eta) << Theta(R^3)$.
+      ],
+      block(fill: violetbg, stroke: 0.9pt + violet.lighten(55%), radius: 7pt, inset: 8.5pt)[
+        *Baryonic Rest Mass ($m_B > 0$) & Horizon Staircase:*
+        - *3D Lightcone:* $R = Omega(n^(1/3)) ==> T_"phys" = Omega(n^(1/3) T)$
+        - *2D Landauer Surface:* $R = Omega(sqrt(n)) ==> T_"phys" = Omega(sqrt(n) T)$
+        - *Schwarzschild Hoop:* $c^2 R > 2 G n m_B ==> T_"phys" = Omega(n T)$ + de Sitter qubit ceiling $n < c^2 R_"dS" / (2 G m_B)$.
+      ],
+    )
+  ],
+
+  // ==================== PANEL 4 ====================
+  panel(
+    "4. seL4 Mechanization Scorecard & Unimpeachability Targets",
+    "0 sorryAx • 95%+ Choice-Free",
+    violet,
+  )[
+    #grid(
+      columns: (1fr, 1fr, 1fr),
+      column-gutter: 8pt,
+      block(fill: emeraldbg, stroke: 0.9pt + emerald.lighten(45%), radius: 6pt, inset: 7pt, width: 100%)[
+        #align(center)[
+          #text(size: 16.5pt, weight: "bold", fill: emerald)[`PvPCore` Lean] \
+          #text(size: 10.2pt, fill: slate)[Zero-dep • `>50k` LOC • `>750` thms (`0` `sorryAx`)]
+        ]
+      ],
+      block(fill: bluebg, stroke: 0.9pt + blue.lighten(45%), radius: 6pt, inset: 7pt, width: 100%)[
+        #align(center)[
+          #text(size: 16.5pt, weight: "bold", fill: blue)[`PvPBridge`] \
+          #text(size: 10.2pt, fill: slate)[`PaperLib` + `Cslib` + Mathlib `ℂ` & `ℚ[X]` (`9.9k` jobs)]
+        ]
+      ],
+      block(fill: amberbg, stroke: 0.9pt + amber.lighten(45%), radius: 6pt, inset: 7pt, width: 100%)[
+        #align(center)[
+          #text(size: 16.5pt, weight: "bold", fill: amber)[`pvp-core-rs`] \
+          #text(size: 10.2pt, fill: slate)[Zero-dep Rust • `11.2G` $FF_2$/s • `HLF`, `ROBP`, ANF]
+        ]
+      ],
+    )
+    #v(7pt)
+    #text(size: 12.2pt, weight: "bold", fill: navy)[Focus Tracker — Closing Every Specification Seam to seL4 Unimpeachability:]
+    #v(4pt)
+    #table(
+      columns: (auto, 1fr, auto),
+      inset: (x: 7pt, y: 5pt),
+      stroke: 0.7pt + border,
+      align: (left + horizon, left + horizon, center + horizon),
+      fill: (_, y) => if y == 0 { rgb("#f1f5f9") } else { rgb("#ffffff") },
+      [*Seam*], [*Exact Formal Deliverable to Close*], [*State*],
+      [*Cores*], [`LMT00` Kac, Stall $S_x$, Shift-Cover, Falling-Factorial, 3-Rung Gauss, `BGK18`, `AA15`], [#badge("VERIFIED", emerald, emeraldbg)],
+      [*Width-3 / OP4*], [$11/4$ $L_1$-contraction, $FF_4$ Ben-Or–Cleve, $s=0,c=1$ `NC¹` phase, Choi $4^c$-cancel], [#badge("BUILDING", blue, bluebg)],
+      [*Gap 1 (AST)*], [Compile `lmtPhi` & `shiftCounterUnitary` $->$ `Syntax.CircuitCode` `{X,CNOT,CCX}` + size bound], [#badge("TARGET", amber, amberbg)],
+      [*Gap 2 (Oracle)*], [$T$-query mixed $(U_(O_"ans"), U_Pi)$ matrix $->$ `b ≥ 1` monomials + `BFM+25` $"QCL"^O subset.eq "EQP"^O$], [#badge("TARGET", amber, amberbg)],
+      [*Gap 3 (Walk)*], [End-to-end composed SVD + Binomial Szegedy walk $"BQCL"_("EPR", epsilon) -> "DQC"_1$ bias thm], [#badge("TARGET", amber, amberbg)],
+      [*Paper 2 `.typ`*], [Standalone manuscript + hostile CLI referee pass + theorem$arrow.l.r$`file#line` ledger], [#badge("TARGET", crimson, crimsonbg)],
+    )
+  ],
+)
