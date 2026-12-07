@@ -39,6 +39,7 @@ import PvPCore.AdaptiveBQCLCollapse
 import PvPCore.Width3ExtremalForrelation
 import PvPCore.QuantumCatalyticOracleClosing
 import PvPCore.HeavyTailCircuitCompiler
+import PvPCore.ReflectiveInstantiationFixedPoint
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -1121,3 +1122,70 @@ import PvPCore.HeavyTailCircuitCompiler
 #print axioms PvPCore.compiled_cl_poly_realizesCatalytic
 #print axioms PvPCore.compiled_hsg_derandomizes_cl_to_equ_cl
 #print axioms PvPCore.compiled_lmt00_cl_poly_realizesCatalytic
+
+-- Pillar 31: Weinberg-Witten spin-2 no-go vs. spin-1 survival, linearized graviton TT-polarization threshold d >= 3, positive-mass U1 multipole cancellation, & sub-horizon reflective fixed point
+#print axioms PvPCore.wwr_dyadicQ_inv2_spec
+#print axioms PvPCore.wwr_dyadicQ_sqrt2_sq
+#print axioms PvPCore.wwr_ZSqrt2_instCommRingOps
+#print axioms PvPCore.wwr_ZSqrt2_s2_sq
+#print axioms PvPCore.wwr_R45_orth_left
+#print axioms PvPCore.wwr_R45_orth_right
+#print axioms PvPCore.wwr_R45_preserves_minkowski
+#print axioms PvPCore.wwr_R45_det_one
+#print axioms PvPCore.wwr_R45_sq_eq_R90
+#print axioms PvPCore.wwr_R45_fixes_brickwall_null_pair
+#print axioms PvPCore.wwr_R45_mat_annihilator
+#print axioms PvPCore.wwr_R45_vec_annihilator
+#print axioms PvPCore.wwr_weinberg_witten_spin1_current_zero
+#print axioms PvPCore.wwr_weinberg_witten_spin2_current_zero
+#print axioms PvPCore.wwr_spin_half_current_permitted
+#print axioms PvPCore.wwr_R45_tensor2_annihilator
+#print axioms PvPCore.wwr_emergent_spin1_stress_tensor_permitted
+#print axioms PvPCore.wwr_emergent_spin1_complex_eigenstate
+#print axioms PvPCore.wwr_weinberg_witten_spin2_stress_tensor_zero
+#print axioms PvPCore.wwr_weinberg_witten_spin3half_stress_tensor_zero
+#print axioms PvPCore.wwr_weinberg_witten_dyadicQ_master
+#print axioms PvPCore.wwr_nullK_is_null
+#print axioms PvPCore.wwr_pureGauge_isHarmonic
+#print axioms PvPCore.wwr_pureGauge_transverse_traceless_iff
+#print axioms PvPCore.wwr_embedTT_isTT
+#print axioms PvPCore.wwr_harmonic_gauge_quotient_decomp
+#print axioms PvPCore.wwr_pureGauge_injective
+#print axioms PvPCore.wwr_tt_plus_pureGauge_unique
+#print axioms PvPCore.wwr_embedTT_in_pureGauge_iff
+#print axioms PvPCore.wwr_d1_all_harmonic_pure_gauge
+#print axioms PvPCore.wwr_no_propagating_gravitons_d1
+#print axioms PvPCore.wwr_d2_all_harmonic_pure_gauge
+#print axioms PvPCore.wwr_no_propagating_gravitons_d2
+#print axioms PvPCore.wwr_d3_two_graviton_polarizations_exact
+#print axioms PvPCore.wwr_d3_two_graviton_polarizations_complete
+#print axioms PvPCore.wwr_tt_dim_general_d
+#print axioms PvPCore.wwr_ttDim_pos_iff
+#print axioms PvPCore.wwr_tt_basis_complete_and_indep
+#print axioms PvPCore.wwr_general_d_harmonic_basis_quotient
+#print axioms PvPCore.wwr_adm_positive_mass_unscreenable
+#print axioms PvPCore.wwr_quadrupole_symm_traceless
+#print axioms PvPCore.wwr_tetrahedral_dual_rail_quadrupole_zero
+#print axioms PvPCore.wwr_cubeSum_eq_finSum
+#print axioms PvPCore.wwr_even_sub_odd_eq_paritySum
+#print axioms PvPCore.wwr_paritySum_eq_zero_of_indep
+#print axioms PvPCore.wwr_exists_omitted_coord
+#print axioms PvPCore.wwr_paritySum_cubeMono_zero
+#print axioms PvPCore.wwr_expandMPoly_eval
+#print axioms PvPCore.wwr_expandMPoly_deg
+#print axioms PvPCore.wwr_hypercube_parity_cancels_all_multipoles_lt_k
+#print axioms PvPCore.wwr_hypercube_parity_cancels_linear_embed
+#print axioms PvPCore.wwr_hypercube_parity_sharp_at_deg_k
+#print axioms PvPCore.wwr_holographic_dimension_fixed_point
+#print axioms PvPCore.wwr_subhorizon_strictly_smaller
+#print axioms PvPCore.wwr_no_self_instantiation_at_same_radius
+#print axioms PvPCore.wwr_subholographic_volume_embeds
+#print axioms PvPCore.wwr_nat_subhorizon_strictly_smaller
+#print axioms PvPCore.wwr_nat_subhorizon_halves_above_8C
+#print axioms PvPCore.wwr_subhorizon_reflective_tower_terminates
+#print axioms PvPCore.wwr_no_infinite_subhorizon_tower
+#print axioms PvPCore.wwr_ehrenfest_circular_orbit_stiffness
+#print axioms PvPCore.wwr_graviton_plus_ym_forces_d3
+#print axioms PvPCore.wwr_graviton_plus_kepler_forces_d3
+#print axioms PvPCore.wwr_fivefold_d3_singleton
+#print axioms PvPCore.wwr_d3_neighbor_separations
