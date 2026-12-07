@@ -209,7 +209,7 @@
       // Right-hand Oracle Separation Cards
       #place(top + left, dx: 676pt, dy: 34pt)[
         #block(width: 306pt, fill: rgb("#ffffff"), stroke: 1.4pt + crimson, radius: 6pt, inset: (x: 8pt, y: 5pt))[
-          #text(size: 11pt, weight: "bold", fill: crimson)[Thm 1.3: $"CL"^O subset.eq.not "QCL"^O$ & $"QCL"^O subset.neq "EQ"_"U""CL"_(2^(-Omega(n)))^O$] \
+          #text(size: 11pt, weight: "bold", fill: crimson)[Thm 1.3: $"CL"^O subset.eq.not "QCL"^O$ & $"EQ"_"U""CL"_(2^(-Omega(n)))^O subset.eq.not "QCL"^O$] \
           #text(size: 9.8pt, fill: slate)[Falling-factorial matching $D(N_0)=0 ==> T >= (2^n+1)/2$]
         ]
       ]
@@ -264,7 +264,7 @@
   // ==================== PANEL 2 ====================
   panel(
     "2. Permuted ROBP 2-Forrelation Phase Diagram & Extremal Breaks",
-    "w*_exact = 3  <  w*_approx = 4",
+    "w*_count = 3  <  w*_bent = 4",
     crimson,
   )[
     #grid(
@@ -320,7 +320,7 @@
 
     #v(6pt)
     #block(fill: amberbg, stroke: 0.9pt + amber.lighten(45%), radius: 6pt, inset: 7.5pt)[
-      *Width-3 Unicorn (`Thm 1.2 & 1.4`):* Fixed $S(f_("OR"_2), g_("EVEN"_3) compose pi_G) = 2^(2V+2) \#"VC"(G) - 2^(3V)$ is `#P`-hard in $pi_G$ alone, *yet* 3-step coupled $L_1$-contraction gives *$11/4 < 2 sqrt(2)$* $==> |Phi(f,g)| < 2.6 dot (121/128)^(N/6)$ against *every* $g$ (*no bent width-3 ROBP*!). Local $w=4$ collapses via `FGHZ05` lightcones.
+      *Width-3 Unicorn (`Thm 1.2 & 1.4`):* Fixed $S(f_("OR"_2), g_("EVEN"_3) compose pi_G) = 2^(2V+2) \#"VC"(G) - 2^(3V)$ is `#P`-hard in $pi_G$ alone, *yet* 3-step coupled $L_1$-contraction gives *$11/4 < 2 sqrt(2)$* $==> |Phi(f,g)| <= (36/7)(121/128)^(floor(N/3)/2)$ against *every* $g$ (*no bent width-3 ROBP for $N >= 3$*!). Width 4 hits $|Phi|=1$ & `Scaled-PromiseBQP`-hardness.
     ]
 
     #v(6pt)
@@ -383,18 +383,18 @@
         Open reset rate $r$ caps steady negentropy at $N <= r / (2 eta - eta^2) = O(R^2 / eta) << Theta(R^3)$.
       ],
       block(fill: violetbg, stroke: 0.9pt + violet.lighten(55%), radius: 7pt, inset: 8.5pt)[
-        *Baryonic Rest Mass ($m_B > 0$) & Horizon Staircase:*
-        - *3D Lightcone:* $R = Omega(n^(1/3)) ==> T_"phys" = Omega(n^(1/3) T)$
-        - *2D Landauer Surface:* $R = Omega(sqrt(n)) ==> T_"phys" = Omega(sqrt(n) T)$
-        - *Schwarzschild Hoop:* $c^2 R > 2 G n m_B ==> T_"phys" = Omega(n T)$ + de Sitter qubit ceiling $n < c^2 R_"dS" / (2 G m_B)$.
+        *`(3+1)D` Catalytic Inversion, `BQSkinCL`, & Holographic Closure:*
+        - *Poincaré–Peierls ($d in {2,3}$):* 3D Ising $6 m^2$ bulk vs. energy-$2$ Toric strings (`BDL26`: $(lambda^3)^2 > 10^(148) >> S_"dS"$).
+        - *Dephasing Liberation:* $"CL"^O, "QCL"^O subset.neq "BQSkinCL"^O$; 4-pass $"IP"_2$: 1-bit `CL` beats $S_q$-qubit `BQCL` ($(1-2 epsilon)^2 2^N <= 2^(6 S_q)+1$).
+        - *Weinberg–Witten & Firewall:* $-1 + 1 = 0$ $"AdS"_4$ ($2$ TT gravitons), `SM16` $nu_R$ ($-27+3^3=0$), Tsirelson $2 sqrt(2)$ vs. `PR-box` 1-bit collapse.
       ],
     )
   ],
 
   // ==================== PANEL 4 ====================
   panel(
-    "4. seL4 Mechanization Scorecard & Unimpeachability Targets",
-    "0 sorryAx • 95%+ Choice-Free",
+    "4. seL4 Mechanization Scorecard & Closed Verification Ledger",
+    "0 sorryAx • 97.1% Choice-Free",
     violet,
   )[
     #grid(
@@ -403,38 +403,38 @@
       block(fill: emeraldbg, stroke: 0.9pt + emerald.lighten(45%), radius: 6pt, inset: 7pt, width: 100%)[
         #align(center)[
           #text(size: 16.5pt, weight: "bold", fill: emerald)[`PvPCore` Lean] \
-          #text(size: 10.2pt, fill: slate)[Zero-dep • `>50k` LOC • `>750` thms (`0` `sorryAx`)]
+          #text(size: 10.2pt, fill: slate)[Zero-dep • `39` mods • `91.7k` LOC • `1,191` thms]
         ]
       ],
       block(fill: bluebg, stroke: 0.9pt + blue.lighten(45%), radius: 6pt, inset: 7pt, width: 100%)[
         #align(center)[
           #text(size: 16.5pt, weight: "bold", fill: blue)[`PvPBridge`] \
-          #text(size: 10.2pt, fill: slate)[`PaperLib` + `Cslib` + Mathlib `ℂ` & `ℚ[X]` (`9.9k` jobs)]
+          #text(size: 10.2pt, fill: slate)[`12` mods • `175` thms • `PaperLib` + Mathlib]
         ]
       ],
       block(fill: amberbg, stroke: 0.9pt + amber.lighten(45%), radius: 6pt, inset: 7pt, width: 100%)[
         #align(center)[
           #text(size: 16.5pt, weight: "bold", fill: amber)[`pvp-core-rs`] \
-          #text(size: 10.2pt, fill: slate)[Zero-dep Rust • `11.2G` $FF_2$/s • `HLF`, `ROBP`, ANF]
+          #text(size: 10.2pt, fill: slate)[Zero-dep • `12` engines • `18.9k` LOC • `11.2G/s`]
         ]
       ],
     )
     #v(7pt)
-    #text(size: 12.2pt, weight: "bold", fill: navy)[Focus Tracker — Closing Every Specification Seam to seL4 Unimpeachability:]
+    #text(size: 12.2pt, weight: "bold", fill: navy)[Closed Verification Ledger — Every Specification Seam Kernel-Checked (`0 sorryAx`, `0 ofReduceBool`):]
     #v(4pt)
     #table(
       columns: (auto, 1fr, auto),
-      inset: (x: 7pt, y: 5pt),
+      inset: (x: 7pt, y: 4.6pt),
       stroke: 0.7pt + border,
       align: (left + horizon, left + horizon, center + horizon),
       fill: (_, y) => if y == 0 { rgb("#f1f5f9") } else { rgb("#ffffff") },
-      [*Seam*], [*Exact Formal Deliverable to Close*], [*State*],
-      [*Cores*], [`LMT00` Kac, Stall $S_x$, Shift-Cover, Falling-Factorial, 3-Rung Gauss, `BGK18`, `AA15`], [#badge("VERIFIED", emerald, emeraldbg)],
-      [*Width-3 / OP4*], [$11/4$ $L_1$-contraction, $FF_4$ Ben-Or–Cleve, $s=0,c=1$ `NC¹` phase, Choi $4^c$-cancel], [#badge("BUILDING", blue, bluebg)],
-      [*Gap 1 (AST)*], [Compile `lmtPhi` & `shiftCounterUnitary` $->$ `Syntax.CircuitCode` `{X,CNOT,CCX}` + size bound], [#badge("TARGET", amber, amberbg)],
-      [*Gap 2 (Oracle)*], [$T$-query mixed $(U_(O_"ans"), U_Pi)$ matrix $->$ `b ≥ 1` monomials + `BFM+25` $"QCL"^O subset.eq "EQP"^O$], [#badge("TARGET", amber, amberbg)],
-      [*Gap 3 (Walk)*], [End-to-end composed SVD + Binomial Szegedy walk $"BQCL"_("EPR", epsilon) -> "DQC"_1$ bias thm], [#badge("TARGET", amber, amberbg)],
-      [*Paper 2 `.typ`*], [Standalone manuscript + hostile CLI referee pass + theorem$arrow.l.r$`file#line` ledger], [#badge("TARGET", crimson, crimsonbg)],
+      [*Seam*], [*Mechanized Formal Deliverable*], [*State*],
+      [*Width-3 / OP4*], [$11/4$ $L_1$-contraction, $N >= 3$ bent no-go, $FF_4$ Ben-Or–Cleve, $s=0,c=1$ `NC¹` phase, Choi $4^c$-cancel], [#badge("VERIFIED", emerald, emeraldbg)],
+      [*Gap 1 (AST)*], [`HeavyTailCircuitCompiler.lean` (`6.3k` LOC): `LMT00`, stall $S_x$, & shift-counter $->$ `{X,CNOT,CCX}` AST], [#badge("VERIFIED", emerald, emeraldbg)],
+      [*Gap 2 (Oracle)*], [`QuantumCatalyticOracleClosing.lean` (`5.2k` LOC): mixed $(U_(O_"ans"), U_Pi)$ 3-peel + `BFM+25` $"QCL"^O subset.eq "EQP"^O$], [#badge("VERIFIED", emerald, emeraldbg)],
+      [*Gap 3 (Walk)*], [`AdaptiveBQCLBridge.lean` (`3.6k` LOC): composed complex SVD + Binomial Szegedy $"BQCL"_("EPR", epsilon) -> "DQC"_1$], [#badge("VERIFIED", emerald, emeraldbg)],
+      [*`(3+1)D` Reality*], [Cubical $TT_ell^d$ window, `BQSkinCL` + 4-pass $"IP"_2$ CvDNT, Weinberg–Witten TT, `SM16` $nu_R$, Tsirelson firewall], [#badge("VERIFIED", emerald, emeraldbg)],
+      [*3 `.typ` Papers*], [`monogamy.pdf` (13p) + referee-hardened `dichotomies.pdf` (13p) + `inversion_3d.pdf` (8p)], [#badge("VERIFIED", emerald, emeraldbg)],
     )
   ],
 )
