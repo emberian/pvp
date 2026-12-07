@@ -41,6 +41,7 @@ import PvPCore.QuantumCatalyticOracleClosing
 import PvPCore.HeavyTailCircuitCompiler
 import PvPCore.HomologicalCatalyticWindow
 import PvPCore.ReflectiveInstantiationFixedPoint
+import PvPCore.BaryogenesisTsirelsonFirewall
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -1228,3 +1229,51 @@ import PvPCore.ReflectiveInstantiationFixedPoint
 #print axioms PvPCore.wwr_graviton_plus_kepler_forces_d3
 #print axioms PvPCore.wwr_fivefold_d3_singleton
 #print axioms PvPCore.wwr_d3_neighbor_separations
+
+-- Gauss-Law Baryogenesis Exclusion, Sakharov Unitarity/CPT & Nanopoulos-Weinberg Interference, SM15 vs SM16 nu_R Anomaly Cancellation, & Tsirelson 2*sqrt(2) vs van Dam PR-Box Holographic Firewall
+#print axioms PvPCore.btf_local_gauss_forbids_net_charge_and_moment_generation
+#print axioms PvPCore.btf_nonzero_net_baryon_excludes_unbroken_local_gauss
+#print axioms PvPCore.btf_local_z2_gauss_forbids_odd_net_parity
+#print axioms PvPCore.btf_unitary_transProb_col_sum
+#print axioms PvPCore.btf_unitary_transProb_row_sum
+#print axioms PvPCore.btf_unitary_transProb_doubly_stochastic
+#print axioms PvPCore.btf_cpt_odd_total_charge_zero
+#print axioms PvPCore.btf_cpt_odd_weighted_charge_zero
+#print axioms PvPCore.btf_sakharov1_b_conservation_kills_baryogenesis
+#print axioms PvPCore.btf_sakharov2_cp_invariance_kills_baryogenesis
+#print axioms PvPCore.btf_unitarity_alone_kills_maxent_baryogenesis
+#print axioms PvPCore.btf_unitarity_doubly_stochastic_zero_baryogenesis
+#print axioms PvPCore.btf_stochastic_cpt_implies_doubly_stochastic
+#print axioms PvPCore.btf_cpt_reciprocity_boltzmann_zero_baryogenesis
+#print axioms PvPCore.btf_cpt_boltzmann_equilibrium_zero_baryogenesis
+#print axioms PvPCore.btf_sakharov_out_of_equilibrium_witness
+#print axioms PvPCore.btf_tree_level_cp_asymmetry_zero
+#print axioms PvPCore.btf_two_path_cp_asymmetry_interference_law
+#print axioms PvPCore.btf_multi_path_cp_asymmetry_interference_law
+#print axioms PvPCore.btf_two_path_cp_asymmetry_requires_both_phases
+#print axioms PvPCore.btf_two_path_cp_asymmetry_witness
+#print axioms PvPCore.btf_sm15_all_hypercharge_anomalies_vanish
+#print axioms PvPCore.btf_sm15_hypercharge_anomaly_free
+#print axioms PvPCore.btf_sm15_su3_cubic_witten_and_mixed_y_bl_free
+#print axioms PvPCore.btf_sm_b_plus_l_su2_sphaleron_anomaly
+#print axioms PvPCore.btf_sm15_bl_grav_and_cubic_anomalous
+#print axioms PvPCore.btf_sm15_bl_anomalous
+#print axioms PvPCore.btf_sm16_nuR_cancels_all_anomalies
+#print axioms PvPCore.btf_int_cube_eq_27_iff
+#print axioms PvPCore.btf_unique_singlet_completing_sm16
+#print axioms PvPCore.btf_chshOp_symm
+#print axioms PvPCore.btf_landau_chsh_sq_identity
+#print axioms PvPCore.btf_classical_commuting_chsh_le_two
+#print axioms PvPCore.btf_tsirelson_sum_of_squares
+#print axioms PvPCore.btf_tsirelson_sum_of_squares_neg
+#print axioms PvPCore.btf_tsirelson_quadratic_bound
+#print axioms PvPCore.btf_tsirelson_bell_pair_saturation
+#print axioms PvPCore.btf_prbox_exact_nosignaling
+#print axioms PvPCore.btf_prbox_n_tuple_exact_nosignaling
+#print axioms PvPCore.btf_vandam_prbox_1bit_ip2_exact
+#print axioms PvPCore.btf_vandam_prbox_1bit_universal_boolean_eval
+#print axioms PvPCore.btf_ip2_classical_1way_needs_N_bits
+#print axioms PvPCore.btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq
+#print axioms PvPCore.btf_quantum_ip2_requires_half_N_qubits
+#print axioms PvPCore.btf_ip2_walsh_orthogonality
+#print axioms PvPCore.btf_vandam_prbox_1bit_ip2_collapse
