@@ -29,6 +29,7 @@ import PvPCore.QuantumMCSP
 import PvPCore.QuantumKolmogorovEFI
 import PvPCore.TensorIdempotence
 import PvPCore.QuantumNaturalProofs
+import PvPCore.QuantumWilliamsWinWin
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -685,3 +686,45 @@ import PvPCore.QuantumNaturalProofs
 #print axioms PvPCore.finPigeonholePair_spec
 #print axioms PvPCore.evasionWitnessO3_spec
 #print axioms PvPCore.sde_evades_unitary_natural_proofs_on_O3
+
+-- Pillar 22: Grover/Chebyshev quadratic CAPP, Williams NEXP vs sub-quadratic BQP simulation win-win, Tseitin ceiling, & AGG+21 learning-to-lower-bounds
+#print axioms PvPCore.groverProjGood_idempotent
+#print axioms PvPCore.groverOracle_orthogonal
+#print axioms PvPCore.groverDiffusion_orthogonal
+#print axioms PvPCore.groverIterate_orthogonal
+#print axioms PvPCore.grover_2d_subspace_closure
+#print axioms PvPCore.groverStepMat_det_one
+#print axioms PvPCore.groverStepMat_cayley_hamilton
+#print axioms PvPCore.grover_norm_invariant
+#print axioms PvPCore.grover_iterate_chebyshev
+#print axioms PvPCore.grover_step_recurrence
+#print axioms PvPCore.grover_step1_matches_chebyshev_T3
+#print axioms PvPCore.grover_one_step_quarter_exact
+#print axioms PvPCore.grover_2qubit_concrete_circuit_exact
+#print axioms PvPCore.grover_quadratic_slope_lower_bound
+#print axioms PvPCore.grover_half_window_linear_amplitude
+#print axioms PvPCore.grover_quadratic_amplification_exists
+#print axioms PvPCore.grover_vs_classical_or_quadratic_gap
+#print axioms PvPCore.exists_m0_poly_lt_two_pow
+#print axioms PvPCore.subquadratic_sim_beats_exhaustive_capp
+#print axioms PvPCore.exists_m0_subquadratic_capp_savings
+#print axioms PvPCore.bqp_subquadratic_or_fast_capp_winwin
+#print axioms PvPCore.williamsEasyWitnessLaw_nonvacuous
+#print axioms PvPCore.subquadratic_bqp_disallow_or_circuit_lower_bound
+#print axioms PvPCore.subquadratic_capp_oracle_derandomizes_and_separates
+#print axioms PvPCore.tseitin_savings_iff_linear_budget
+#print axioms PvPCore.tseitin_variable_blowup_stalls_at_superlinear
+#print axioms PvPCore.grover_vs_tseitin_poly_circuit_contrast
+#print axioms PvPCore.learn_then_diagonalize_escapes_class
+#print axioms PvPCore.padded_hardTable_escapes_poly_circuits
+#print axioms PvPCore.cubeSum_rademacher_prod_eq_two_pow
+#print axioms PvPCore.boolean_hypothesis_approx_count_bound
+#print axioms PvPCore.dyadic_amgm_nat
+#print axioms PvPCore.quantum_hypothesis_approx_count_bound
+#print axioms PvPCore.agg_theorem_3_1_union_bound_density
+#print axioms PvPCore.agg_theorem_3_1_quantum_circuit_density
+#print axioms PvPCore.prg_language_circuit_restriction_breaks_natprop
+#print axioms PvPCore.prg_security_forbids_easy_slice
+#print axioms PvPCore.agg_theorem_3_4_natprop_winwin
+#print axioms PvPCore.agg_theorem_1_learning_implies_bqe_not_subset_poly
+#print axioms PvPCore.agg21_interfaces_nonvacuous

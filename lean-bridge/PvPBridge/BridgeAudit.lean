@@ -12,6 +12,7 @@ import PvPBridge.BentDesignBridge
 import PvPBridge.KolmogorovEFIBridge
 import PvPBridge.NaturalProofsBridge
 import PvPBridge.QuantumMCSPBridge
+import PvPBridge.QuantumWilliamsBridge
 
 -- Module 1: DyadicCrtBQL (ZSqrt2 / DyadicQ CommRing, regular rep, bi-diagonal Cramer minors, Primorial CRT)
 #print axioms PvPCore.ZSqrt2.instCommRing
@@ -100,3 +101,19 @@ import PvPBridge.QuantumMCSPBridge
 #print axioms PvPBridge.cmcsp_exists_sparse_antichecker
 #print axioms PvPBridge.gapMCSP_noSet_forces_quantum_antichecker
 #print axioms PvPBridge.point_indicators_require_full_antichecker
+
+-- Module 7: QuantumWilliamsBridge (Real/Matrix Grover, Williams expLazyDiagonal & MCSP/EXP win-win, Tseitin 3-CNF ceiling, AGG+21 NaturalProof/SIZE/PPoly)
+#print axioms PvPBridge.grover_real_chebyshev_and_quarter_exact
+#print axioms PvPBridge.grover_2qubit_mathlib_matrix_exact
+#print axioms PvPBridge.subquadratic_grover_sat_implies_hard_witness_expLazyDiagonal
+#print axioms PvPBridge.williamsEasyWitnessLaw_cslib_nexp_winwin
+#print axioms PvPBridge.subquadratic_bqp_and_mcsp_npHard_implies_exp_not_subset_PPoly
+#print axioms PvPBridge.tseitinFloorSqrt_eq_natSqrt
+#print axioms PvPBridge.tseitinSatCNF_linear_savings_iff
+#print axioms PvPBridge.tseitinSatCNF_quadratic_and_poly_circuit_stalls
+#print axioms PvPBridge.allBoolVecs_filter_length_eq_ncard
+#print axioms PvPBridge.agg_theorem_3_1_implies_naturalProof_isLarge
+#print axioms PvPBridge.agg_theorem_3_1_quantum_circuits_isLarge
+#print axioms PvPBridge.padded_hardTable_notMem_cslib_SIZE
+#print axioms PvPBridge.agg21_cslib_learning_implies_bqe_not_subset_SIZE
+#print axioms PvPBridge.agg21_cslib_universal_bqe_not_subset_PPoly

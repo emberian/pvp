@@ -10,4 +10,5 @@ import PvPBridge.BentDesignBridge
 import PvPBridge.KolmogorovEFIBridge
 import PvPBridge.NaturalProofsBridge
 import PvPBridge.QuantumMCSPBridge
+import PvPBridge.QuantumWilliamsBridge
 import PvPBridge.BridgeAudit
