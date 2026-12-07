@@ -5,6 +5,7 @@ pub mod cubic_f2;
 pub mod dvr_snf;
 pub mod extremal_forr_crypt;
 pub mod homological_peierls;
+pub mod kasami_jet_crypt;
 pub mod mcsp_quantum;
 pub mod mq_yz;
 pub mod prime_kloosterman_qsvt;

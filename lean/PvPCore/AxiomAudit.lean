@@ -46,6 +46,7 @@ import PvPCore.ThermodynamicCatalyticInversion
 import PvPCore.ROBPForrelationBPPCollapse
 import PvPCore.ScrambledExtremalAndKloosterman
 import PvPCore.PrimeKloostermanScrambling
+import PvPCore.KasamiFrobeniusJets
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -1452,3 +1453,29 @@ import PvPCore.PrimeKloostermanScrambling
 #print axioms PvPCore.pks_parallel_inv_cancels_in_relative_transition
 #print axioms PvPCore.pks_prefixCumUnitary_rel_step
 #print axioms PvPCore.pks_cumulative_walk_epr_error_bound
+
+-- Characteristic-2 Frobenius-Truncated Jet Algebra J_2(n), Quadratic Derivative-Span Restricted [2]-Lie Stabilizer, Trace-Bilinear Cancellation, and Non-Normal Kasami Single-Query Breaks
+#print axioms PvPCore.kfj_jetMul_comm
+#print axioms PvPCore.kfj_jetMul_assoc
+#print axioms PvPCore.kfj_jet_sq_zero_of_const_false
+#print axioms PvPCore.kfj_linear_jet_sq_zero
+#print axioms PvPCore.kfj_jetMul_homog
+#print axioms PvPCore.kfj_jetSubst_mul
+#print axioms PvPCore.kfj_jetAction_comp
+#print axioms PvPCore.kfj_jetAction_id
+#print axioms PvPCore.kfj_gl_induces_jet_automorphism
+#print axioms PvPCore.kfj_gl_exterior_annihilator_equiv
+#print axioms PvPCore.kfj_quadSlice_gl_congruence
+#print axioms PvPCore.kfj_quadDerivSpan_gl_covariant
+#print axioms PvPCore.kfj_stabLie_gl_conjugate
+#print axioms PvPCore.kfj_quadDerivSpan_stabLie_gl_conjugate
+#print axioms PvPCore.kfj_stabLie_add_closed
+#print axioms PvPCore.kfj_stabLie_bracket_closed
+#print axioms PvPCore.kfj_stabLie_sq_closed
+#print axioms PvPCore.kfj_f4_even_projection_idempotent
+#print axioms PvPCore.kfj_f4_even_quadSpan_gl_covariant
+#print axioms PvPCore.kfj_trace_bilinear_multiplier_cancellation
+#print axioms PvPCore.kfj_trace_bilinear_even_shift_fixed
+#print axioms PvPCore.kfj_trace_bilinear_odd_shift_annihilated
+#print axioms PvPCore.kfj_known_primal_up_to_affine_single_query_break
+#print axioms PvPCore.kfj_f4_symmetry_single_query_break
