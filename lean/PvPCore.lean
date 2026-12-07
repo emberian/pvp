@@ -29,4 +29,5 @@ import PvPCore.BaryonicPhysicsBounds
 import PvPCore.HeavyTailQCL
 import PvPCore.PermutedROBPForrelation
 import PvPCore.AdaptiveBQCLCollapse
+import PvPCore.Width3ExtremalForrelation
 import PvPCore.AxiomAudit

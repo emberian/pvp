@@ -36,6 +36,7 @@ import PvPCore.BaryonicPhysicsBounds
 import PvPCore.HeavyTailQCL
 import PvPCore.PermutedROBPForrelation
 import PvPCore.AdaptiveBQCLCollapse
+import PvPCore.Width3ExtremalForrelation
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -988,3 +989,46 @@ import PvPCore.AdaptiveBQCLCollapse
 #print axioms PvPCore.center_commutator_root_of_unity
 #print axioms PvPCore.su2_rx_rz_commutator_trace
 #print axioms PvPCore.su2_rx_rz_exact_restoration_locus
+
+-- Pillar 29: Double critical ROBP width threshold (w*_exact = 3 < w*_approx = 4), exact 11/4 3-step L1-contraction, & White-Box Extremal Forrelation cryptanalysis
+#print axioms PvPCore.w3ef_forrSum_le_fourierL1
+#print axioms PvPCore.w3ef_parseval
+#print axioms PvPCore.w3ef_width2_affine_recurrence
+#print axioms PvPCore.w3ef_width2_cp_rank_le_succ
+#print axioms PvPCore.w3ef_width2_fourier_l1_le_succ
+#print axioms PvPCore.w3ef_width2_forrelation_bound
+#print axioms PvPCore.w3ef_finProd_bijection
+#print axioms PvPCore.w3ef_rank1_permuted_forr_eq
+#print axioms PvPCore.w3ef_finXor_bijection
+#print axioms PvPCore.w3ef_cnfROBP_eval
+#print axioms PvPCore.w3ef_evenParityGroupsROBP_eval
+#print axioms PvPCore.w3ef_grouped_evenParityROBP_eq_inDualCopy
+#print axioms PvPCore.w3ef_inDualCopy_walsh_expansion
+#print axioms PvPCore.w3ef_width3_cnf_dualCopy_ring_identity
+#print axioms PvPCore.w3ef_width3_cnf_dualCopy_exact_identity
+#print axioms PvPCore.w3ef_gapP_cnf_selector_identity
+#print axioms PvPCore.w3ef_pure_perm_vertexCover_identity
+#print axioms PvPCore.w3ef_hexagon_decomp
+#print axioms PvPCore.w3ef_canonMap3_exists
+#print axioms PvPCore.w3ef_one_step_l1_le
+#print axioms PvPCore.w3ef_two_step_l1_le
+#print axioms PvPCore.w3ef_width3_three_step_l1_le_11_div_4
+#print axioms PvPCore.w3ef_walshUnnorm_robp_eq_dot
+#print axioms PvPCore.w3ef_branchL1Sum_inW_bound
+#print axioms PvPCore.w3ef_branchL1Sum_nonneg_bound
+#print axioms PvPCore.w3ef_width3_fourier_l1_le
+#print axioms PvPCore.w3ef_width3_forrelation_sixth_pow_decay
+#print axioms PvPCore.w3ef_no_width3_bent_for_N_ge_3
+#print axioms PvPCore.w3ef_no_width3_robp_bent_ge_4
+#print axioms PvPCore.w3ef_no_width3_bent_for_N_ge_4
+#print axioms PvPCore.w3ef_extremal_single_point_sign
+#print axioms PvPCore.w3ef_extremal_forrSum_eq
+#print axioms PvPCore.w3ef_iterDeriv_top_shift_invariant
+#print axioms PvPCore.w3ef_deriv1_cocycle
+#print axioms PvPCore.w3ef_top_degree_derivative_linear
+#print axioms PvPCore.w3ef_linear_chain_subspace
+#print axioms PvPCore.w3ef_gs_kernel_in_V2
+#print axioms PvPCore.w3ef_finXor_symm_zero_diag
+#print axioms PvPCore.w3ef_char2_cubic_slice_singular
+#print axioms PvPCore.w3ef_cubic_block_slice_kernel
+#print axioms PvPCore.w3ef_mm_subspace_single_query_break
