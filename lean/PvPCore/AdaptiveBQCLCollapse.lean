@@ -36,6 +36,17 @@
        `CommRingOps R`, determinant-center commutator identity `det(A B A^{-1} B^{-1}) = 1`
        (`det_commutator_eq_one`, `center_commutator_root_of_unity`), and the exact `SU(2)`
        rotation commutator trace formula (`su2_rx_rz_commutator_trace`).
+
+  4. Shor–Jordan `DQC_k → DQC_1` Pauli Expansion & Dual-Subspace Oracle Identities:
+     - `|0^k⟩⟨0^k| ⊗ I = 2^{-k} ∑_{mask} Z_mask ⊗ I` and the trace decomposition of a `DQC_k`
+       expectation into `2^k` single-trace terms (`abqcl_shor_jordan_pauli_projector_decomp`,
+       `abqcl_dqck_trace_eq_average_dqc1_pauli_traces`), with the one-clean-qubit Hadamard test
+       `Tr((X ⊗ I) C_V (|+⟩⟨+| ⊗ I) C_V^T) = Tr(V)` (`abqcl_dqc1_hadamard_test_trace`).
+     - For graph subspaces `S_M = {(x, M x)}`: the Fourier transform of a coset state is flat on
+       `S_M^⊥` (`abqcl_dual_subspace_fourier`), the `QNC^0` acceptance probability is exactly
+       `1 - 2^{-m}` versus `0` (`abqcl_dual_subspace_qnc0_exact`), and a single `DQC_1` trace query
+       moves the normalized trace by at most `2 (2^m - 1) / 2^{2m}`
+       (`abqcl_dual_subspace_dqc1_bias_sq_le`).
 -/
 
 import PvPCore.MetaCAPP
@@ -2624,7 +2635,7 @@ end DeterminantCenterCollapse
 /-- **Boolean Pauli Locus of `SU(2)` Exact Restoration (`su2_rx_rz_exact_restoration_locus`, Theorem B4(3))**:
     Over ANY `LinearOrderedCommRing R`, `t = 1 - 2 s1^2 s2^2` satisfies `t^2 = 1` (entanglement
     fidelity `F_e = (1 + t^2)/2 = 1`) iff `s1 = 0 ∨ s2 = 0 ∨ (s1^2 = 1 ∧ s2^2 = 1)`—exclusively
-    the discrete Pauli points `{I, X}`! -/
+    the discrete Pauli points `{I, X}`. -/
 theorem su2_rx_rz_exact_restoration_locus {R : Type} [LinearOrderedCommRing R]
     {c1 s1 c2 s2 : R} (h1 : c1 * c1 + s1 * s1 = 1) (h2 : c2 * c2 + s2 * s2 = 1) :
     let t := 1 - CommRingOps.natCast 2 * (s1 * s1) * (s2 * s2)
@@ -2673,5 +2684,407 @@ theorem su2_rx_rz_exact_restoration_locus {R : Type} [LinearOrderedCommRing R]
     · rw [zero_mul, zero_mul, mul_zero, zero_mul]
     · rw [zero_mul, mul_zero, mul_zero, zero_mul]
     · rw [hs1, hs2, one_mul, sub_self, mul_zero]
+
+/-! ### Part 4: Shor–Jordan `DQC_k → DQC_1` Pauli Expansion & Dual-Subspace Oracle Identities -/
+
+section ShorJordanPauliExpansion
+
+open CommRingOps
+
+variable {R : Type} [CommRingOps R]
+
+/-- `inv2^k`. -/
+def abqcl_invPow (inv2 : R) : Nat → R
+  | 0 => 1
+  | k + 1 => inv2 * abqcl_invPow inv2 k
+
+theorem abqcl_intCast_two : (intCast (2 : Int) : R) = 1 + 1 := by
+  show natCast 2 = (1 : R) + 1
+  rw [natCast_succ, natCast_one]
+
+theorem abqcl_invPow_mul_two_pow (inv2 : R) (h2 : inv2 + inv2 = 1) :
+    ∀ k : Nat, abqcl_invPow inv2 k * intCast ((2 : Int) ^ k) = 1
+  | 0 => by show (1 : R) * intCast 1 = 1; rw [intCast_one, one_mul]
+  | k + 1 => by
+      have ih := abqcl_invPow_mul_two_pow inv2 h2 k
+      rw [Int.pow_succ, intCast_mul, abqcl_intCast_two]
+      show inv2 * abqcl_invPow inv2 k * (intCast ((2 : Int) ^ k) * (1 + 1)) = 1
+      calc inv2 * abqcl_invPow inv2 k * (intCast ((2 : Int) ^ k) * (1 + 1))
+          = (inv2 + inv2) * (abqcl_invPow inv2 k * intCast ((2 : Int) ^ k)) := by poly_ring_r
+        _ = 1 := by rw [h2, ih, one_mul]
+
+theorem abqcl_intCast_cubeSum : ∀ {N : Nat} (f : (Fin N → Bool) → Int),
+    (intCast (cubeSum f) : R) = cubeSum (fun x => (intCast (f x) : R))
+  | 0, _ => rfl
+  | N + 1, f => by
+      simp only [cubeSum]
+      rw [intCast_add, abqcl_intCast_cubeSum, abqcl_intCast_cubeSum]
+
+theorem abqcl_cubeSum_zero : ∀ {N : Nat}, cubeSum (fun _ : Fin N → Bool => (0 : R)) = 0
+  | 0 => rfl
+  | N + 1 => by simp only [cubeSum]; rw [abqcl_cubeSum_zero, add_zero]
+
+theorem abqcl_cubeSum_mul_right {N : Nat} (f : (Fin N → Bool) → R) (c : R) :
+    cubeSum (fun x => f x * c) = cubeSum f * c := by
+  rw [show (fun x => f x * c) = (fun x => c * f x) from funext fun x => mul_comm _ _,
+    cubeSum_mul_left, mul_comm]
+
+theorem abqcl_finSum_cubeSum_comm : ∀ {N n : Nat} (f : (Fin N → Bool) → Fin n → R),
+    finSum (fun a => cubeSum (fun m => f m a)) = cubeSum (fun m => finSum (fun a => f m a))
+  | 0, _, _ => rfl
+  | N + 1, _, f => by
+      simp only [cubeSum]
+      rw [finSum_add, abqcl_finSum_cubeSum_comm, abqcl_finSum_cubeSum_comm]
+
+/-- Walsh orthogonality over masks: `∑_{mask ∈ {0,1}^k} (-1)^{mask · i} = 2^k [i = 0^k]`. -/
+theorem abqcl_mask_walsh_sum {k : Nat} (i : Fin (2 ^ k)) :
+    cubeSum (fun mask : Fin k → Bool => walshChar mask (basisBits i)) =
+      if i = basisIndex (fun _ : Fin k => false) then (2 : Int) ^ k else 0 := by
+  by_cases h : i = basisIndex (fun _ : Fin k => false)
+  · subst h
+    simp only [basisBits_basisIndex, ↓reduceIte]
+    rw [show (fun mask : Fin k → Bool => walshChar mask (fun _ : Fin k => false)) = fun _ => (1 : Int)
+      from funext fun mask => by rw [walshChar_symm, walshChar_zero_left]]
+    exact cubeSum_const_one k
+  · simp only [h, ↓reduceIte]
+    have hne : basisBits i ≠ (fun _ : Fin k => false) := by
+      intro e; apply h; rw [← e, basisIndex_basisBits]
+    rw [show (fun mask : Fin k → Bool => walshChar mask (basisBits i)) =
+        fun mask => walshChar (basisBits i) mask from funext fun mask => walshChar_symm _ _]
+    exact cubeSum_walshChar_eq_zero_of_ne_zero hne
+
+/-- `|0^k⟩⟨0^k|` on the `k` clean qubits. -/
+def abqcl_zeroProjK (k : Nat) : Mat (2 ^ k) (2 ^ k) R :=
+  fun i j => if i = j ∧ i = basisIndex (fun _ : Fin k => false) then 1 else 0
+
+/-- Diagonal Pauli product `Z_mask = ⊗_{t ∈ mask} Z_t` with entries `(-1)^{mask · i}`. -/
+def abqcl_zMask (k : Nat) (mask : Fin k → Bool) : Mat (2 ^ k) (2 ^ k) R :=
+  fun i j => if i = j then intCast (walshChar mask (basisBits i)) else 0
+
+theorem abqcl_zeroProjK_expansion (inv2 : R) (h2 : inv2 + inv2 = 1) (k : Nat)
+    (i j : Fin (2 ^ k)) :
+    abqcl_zeroProjK k i j = abqcl_invPow inv2 k * cubeSum (fun mask => abqcl_zMask k mask i j) := by
+  unfold abqcl_zeroProjK abqcl_zMask
+  by_cases hij : i = j
+  · subst hij
+    simp only [true_and, ↓reduceIte]
+    rw [← abqcl_intCast_cubeSum, abqcl_mask_walsh_sum]
+    by_cases h0 : i = basisIndex (fun _ : Fin k => false)
+    · simp only [h0, ↓reduceIte]; rw [abqcl_invPow_mul_two_pow inv2 h2 k]
+    · simp only [h0, ↓reduceIte, intCast_zero, mul_zero]
+  · simp only [hij, false_and, ↓reduceIte]
+    rw [abqcl_cubeSum_zero, mul_zero]
+
+/-- **Shor–Jordan Pauli Projector Expansion (`abqcl_shor_jordan_pauli_projector_decomp`)**:
+    over any `CommRingOps R` with `inv2 + inv2 = 1`, on `k` clean and `c` maximally mixed qubits,
+    `|0^k⟩⟨0^k| ⊗ I_{2^c} = 2^{-k} ∑_{mask ∈ {0,1}^k} Z_mask ⊗ I_{2^c}` entrywise. -/
+theorem abqcl_shor_jordan_pauli_projector_decomp (inv2 : R) (h2 : inv2 + inv2 = 1) (k c : Nat) :
+    matKron (abqcl_zeroProjK k) (matId (2 ^ c)) =
+      fun a b => abqcl_invPow inv2 k *
+        cubeSum (fun mask => matKron (abqcl_zMask k mask) (matId (2 ^ c) : Mat _ _ R) a b) := by
+  apply mat_prod_ext; intro i τ1 j τ2
+  simp only [matKron_encodePair]
+  rw [abqcl_zeroProjK_expansion inv2 h2 k i j, abqcl_cubeSum_mul_right, mul_assoc]
+
+/-- **`DQC_k` Trace as an Average of `DQC_1` Pauli Traces
+    (`abqcl_dqck_trace_eq_average_dqc1_pauli_traces`)**: for every matrix `W` on
+    `Fin (2^k * 2^c)`, `Tr((|0^k⟩⟨0^k| ⊗ I) W) = 2^{-k} ∑_{mask} Tr((Z_mask ⊗ I) W)`. Each summand
+    is the trace of a single matrix, i.e. a one-clean-qubit Hadamard-test value
+    (`abqcl_dqc1_hadamard_test_trace`). -/
+theorem abqcl_dqck_trace_eq_average_dqc1_pauli_traces (inv2 : R) (h2 : inv2 + inv2 = 1)
+    (k c : Nat) (W : Mat (2 ^ k * 2 ^ c) (2 ^ k * 2 ^ c) R) :
+    matTrace (matMul (matKron (abqcl_zeroProjK k) (matId (2 ^ c))) W) =
+      abqcl_invPow inv2 k *
+        cubeSum (fun mask => matTrace (matMul (matKron (abqcl_zMask k mask) (matId (2 ^ c))) W)) := by
+  rw [abqcl_shor_jordan_pauli_projector_decomp inv2 h2 k c]
+  unfold matTrace matMul
+  calc finSum (fun i => finSum (fun l => (abqcl_invPow inv2 k * cubeSum (fun mask =>
+          matKron (abqcl_zMask k mask) (matId (2 ^ c) : Mat _ _ R) i l)) * W l i))
+      = finSum (fun i => abqcl_invPow inv2 k * finSum (fun l => cubeSum (fun mask =>
+          matKron (abqcl_zMask k mask) (matId (2 ^ c) : Mat _ _ R) i l * W l i))) := by
+        refine finSum_congr (fun i => ?_)
+        rw [← finSum_mul_left]
+        exact finSum_congr (fun l => by rw [mul_assoc, abqcl_cubeSum_mul_right])
+    _ = abqcl_invPow inv2 k * finSum (fun i => cubeSum (fun mask => finSum (fun l =>
+          matKron (abqcl_zMask k mask) (matId (2 ^ c) : Mat _ _ R) i l * W l i))) := by
+        rw [← finSum_mul_left]
+        exact finSum_congr (fun i => by rw [abqcl_finSum_cubeSum_comm])
+    _ = _ := by rw [abqcl_finSum_cubeSum_comm]
+
+/-! #### One-Clean-Qubit Hadamard Test -/
+
+/-- Single-qubit `X`, `|0⟩⟨0|`, `|1⟩⟨1|`, and `|+⟩⟨+| = inv2 · J_2`. -/
+def abqcl_X2 : Mat 2 2 R := fun i j => if i = j then 0 else 1
+def abqcl_P0 : Mat 2 2 R := fun i j => if i.val = 0 ∧ j.val = 0 then 1 else 0
+def abqcl_P1 : Mat 2 2 R := fun i j => if i.val = 1 ∧ j.val = 1 then 1 else 0
+def abqcl_plusProj (inv2 : R) : Mat 2 2 R := fun _ _ => inv2
+
+/-- Controlled-`V`: `|0⟩⟨0| ⊗ I + |1⟩⟨1| ⊗ V`. -/
+def abqcl_ctrl {N : Nat} (V : Mat N N R) : Mat (2 * N) (2 * N) R :=
+  matAdd (matKron abqcl_P0 (matId N)) (matKron abqcl_P1 V)
+
+theorem abqcl_matTrace_add {N : Nat} (A B : Mat N N R) :
+    matTrace (matAdd A B) = matTrace A + matTrace B := by
+  unfold matTrace matAdd; exact finSum_add _ _
+
+theorem abqcl_transpose_matAdd {m n : Nat} (A B : Mat m n R) :
+    transpose (matAdd A B) = matAdd (transpose A) (transpose B) := rfl
+
+/-- **One-Clean-Qubit Hadamard Test (`abqcl_dqc1_hadamard_test_trace`)**: preparing
+    `|+⟩⟨+| ⊗ I_N`, applying controlled-`V`, and measuring `X ⊗ I_N` yields exactly `Tr(V)`:
+    `Tr((X ⊗ I) · C_V (|+⟩⟨+| ⊗ I) C_V^T) = Tr(V)` over any `CommRingOps R` with
+    `inv2 + inv2 = 1` (real circuits; the unitary version reads off `Re Tr V`). -/
+theorem abqcl_dqc1_hadamard_test_trace (inv2 : R) (h2 : inv2 + inv2 = 1) {N : Nat}
+    (V : Mat N N R) :
+    matTrace (matMul (matKron abqcl_X2 (matId N))
+      (matMul (matMul (abqcl_ctrl V) (matKron (abqcl_plusProj inv2) (matId N)))
+        (transpose (abqcl_ctrl V)))) = matTrace V := by
+  unfold abqcl_ctrl
+  rw [abqcl_transpose_matAdd, transpose_matKron, transpose_matKron]
+  simp only [matMul_add_left, matMul_add_right, matKron_mul, abqcl_matTrace_add, matTrace_matKron]
+  simp only [matMul_id_left, matMul_id_right, transpose_matId]
+  have t00 : matTrace (matMul abqcl_X2 (matMul (matMul abqcl_P0 (abqcl_plusProj inv2))
+      (transpose abqcl_P0))) = (0 : R) := by
+    simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P0, abqcl_plusProj, transpose]
+    poly_ring_r
+  have t01 : matTrace (matMul abqcl_X2 (matMul (matMul abqcl_P0 (abqcl_plusProj inv2))
+      (transpose abqcl_P1))) = inv2 := by
+    simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P0, abqcl_P1, abqcl_plusProj, transpose]
+    poly_ring_r
+  have t10 : matTrace (matMul abqcl_X2 (matMul (matMul abqcl_P1 (abqcl_plusProj inv2))
+      (transpose abqcl_P0))) = inv2 := by
+    simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P0, abqcl_P1, abqcl_plusProj, transpose]
+    poly_ring_r
+  have t11 : matTrace (matMul abqcl_X2 (matMul (matMul abqcl_P1 (abqcl_plusProj inv2))
+      (transpose abqcl_P1))) = (0 : R) := by
+    simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P1, abqcl_plusProj, transpose]
+    poly_ring_r
+  rw [t00, t01, t10, t11]
+  have htr : matTrace (transpose V) = matTrace V := rfl
+  rw [htr]
+  calc 0 * matTrace (matId N : Mat N N R) + inv2 * matTrace V +
+        (inv2 * matTrace V + 0 * matTrace (matMul V (transpose V)))
+      = (inv2 + inv2) * matTrace V := by poly_ring_r
+    _ = matTrace V := by rw [h2, one_mul]
+
+end ShorJordanPauliExpansion
+
+/-! #### Dual-Subspace Graph Oracle: Exact `QNC^0` Acceptance & One-Query `DQC_1` Trace Bias
+
+  For `M ∈ 𝔽₂^{m×m}` let `S_M = {(x, M x)}` (`|S_M| = 2^m` inside `𝔽₂^{2m}`) with dual
+  `S_M^⊥ = {(M^T v, v)}`. The `B2` oracle pair is `h` constant on cosets of `S_M` and
+  `f_YES = 1_{S_M^⊥ \ 0}` versus `f_NO = 0`. -/
+
+section DualSubspaceOracle
+
+open CommRingOps
+
+/-- `M x` and `M^T v` over `𝔽₂`. -/
+def abqcl_graphMul {m : Nat} (M : Fin m → Fin m → Bool) (x : Fin m → Bool) : Fin m → Bool :=
+  fun i => dotBool (M i) x
+
+def abqcl_graphMulT {m : Nat} (M : Fin m → Fin m → Bool) (v : Fin m → Bool) : Fin m → Bool :=
+  fun j => dotBool (fun i => M i j) v
+
+theorem abqcl_dot_graphMul {m : Nat} (M : Fin m → Fin m → Bool) (v x : Fin m → Bool) :
+    dotBool v (abqcl_graphMul M x) = dotBool (abqcl_graphMulT M v) x := by
+  unfold abqcl_graphMul abqcl_graphMulT dotBool
+  rw [boolParity_congr (fun i => (boolParity_and_left (v i) (fun j => M i j && x j)).symm),
+    boolParity_comm]
+  refine boolParity_congr (fun j => ?_)
+  rw [← boolParity_and_right]
+  refine boolParity_congr (fun i => ?_)
+  dsimp only
+  cases v i <;> cases M i j <;> cases x j <;> rfl
+
+/-- Unnormalized Fourier amplitude `∑_x (-1)^{u · x ⊕ v · M x}` of the uniform state on `S_M`
+    at frequency `(u, v)`. -/
+def abqcl_graphFourier {m : Nat} (M : Fin m → Fin m → Bool) (u v : Fin m → Bool) : Int :=
+  cubeSum (fun x => walshChar u x * walshChar v (abqcl_graphMul M x))
+
+theorem abqcl_graphFourier_eq {m : Nat} (M : Fin m → Fin m → Bool) (u v : Fin m → Bool) :
+    abqcl_graphFourier M u v =
+      cubeSum (fun x => walshChar (fun k => xor (u k) (abqcl_graphMulT M v k)) x) := by
+  unfold abqcl_graphFourier
+  congr 1
+  funext x
+  have h : walshChar v (abqcl_graphMul M x) = walshChar (abqcl_graphMulT M v) x := by
+    rw [walshChar_eq_if_dotBool, walshChar_eq_if_dotBool, dotBool_comm (abqcl_graphMul M x) v,
+      abqcl_dot_graphMul, dotBool_comm]
+  rw [h, walshChar_mul]
+
+/-- **Dual-subspace Fourier support (`abqcl_dual_subspace_fourier`)**: the Hadamard transform of
+    the uniform superposition over `S_M` is supported exactly on `S_M^⊥ = {(M^T v, v)}`, with the
+    flat amplitude `2^m` there. -/
+theorem abqcl_dual_subspace_fourier {m : Nat} (M : Fin m → Fin m → Bool) (u v : Fin m → Bool) :
+    (u = abqcl_graphMulT M v → abqcl_graphFourier M u v = 2 ^ m) ∧
+    (u ≠ abqcl_graphMulT M v → abqcl_graphFourier M u v = 0) := by
+  rw [abqcl_graphFourier_eq]
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · have hz : (fun k => xor (u k) (abqcl_graphMulT M v k)) = fun _ => false := by
+      funext k; rw [h, Bool.xor_self]
+    rw [hz]
+    rw [show (fun x : Fin m → Bool => walshChar (fun _ : Fin m => false) x) = fun _ => (1 : Int)
+      from funext fun x => walshChar_zero_left x]
+    exact cubeSum_const_one m
+  · apply cubeSum_walshChar_eq_zero_of_ne_zero
+    intro e
+    apply h
+    funext k
+    have hk := congrFun e k
+    cases hu : u k <;> cases hw : abqcl_graphMulT M v k <;> simp_all
+
+/-- Boolean equality test on bit vectors. -/
+def abqcl_bitEqB : {m : Nat} → (Fin m → Bool) → (Fin m → Bool) → Bool
+  | 0, _, _ => true
+  | _ + 1, u, w => abqcl_bitEqB (fun i => u i.castSucc) (fun i => w i.castSucc) &&
+      (u (Fin.last _) == w (Fin.last _))
+
+theorem abqcl_bitEqB_iff : ∀ {m : Nat} (u w : Fin m → Bool), abqcl_bitEqB u w = true ↔ u = w
+  | 0, u, w => ⟨fun _ => funext fun i => i.elim0, fun _ => rfl⟩
+  | m + 1, u, w => by
+      simp only [abqcl_bitEqB, Bool.and_eq_true, beq_iff_eq, abqcl_bitEqB_iff]
+      constructor
+      · rintro ⟨h1, h2⟩
+        funext i
+        refine Fin.lastCases h2 (fun j => congrFun h1 j) i
+      · intro h; subst h; exact ⟨rfl, rfl⟩
+
+theorem abqcl_bitEqB_bsnoc {m : Nat} (w : Fin (m + 1) → Bool) (y : Fin m → Bool) (b : Bool) :
+    abqcl_bitEqB (bsnoc y b) w =
+      (abqcl_bitEqB y (fun i => w i.castSucc) && (b == w (Fin.last m))) := by
+  simp only [abqcl_bitEqB, bsnoc_last]
+  congr 2
+  funext i; exact bsnoc_castSucc y b i
+
+/-- Every point of the cube is counted exactly once. -/
+theorem abqcl_cubeSum_point : ∀ {m : Nat} (w : Fin m → Bool),
+    cubeSum (fun u : Fin m → Bool => if abqcl_bitEqB u w then (1 : Int) else 0) = 1
+  | 0, _ => rfl
+  | m + 1, w => by
+      simp only [cubeSum, abqcl_bitEqB_bsnoc w]
+      have ih := abqcl_cubeSum_point (fun i : Fin m => w i.castSucc)
+      have hzero : cubeSum (fun _ : Fin m → Bool => (0 : Int)) = 0 := abqcl_cubeSum_zero
+      have eT : ∀ b c : Bool, (b && (c == c)) = b := by intro b c; cases b <;> cases c <;> rfl
+      have eF : ∀ b c : Bool, (b && (c == !c)) = false := by intro b c; cases b <;> cases c <;> rfl
+      cases hw : w (Fin.last m)
+      · have e2 : ∀ b : Bool, (b && (true == false)) = false := fun b => eF b true
+        simp only [eT, e2, Bool.false_eq_true, ↓reduceIte]
+        rw [ih, hzero]; rfl
+      · have e2 : ∀ b : Bool, (b && (false == true)) = false := fun b => eF b false
+        simp only [eT, e2, Bool.false_eq_true, ↓reduceIte]
+        rw [ih, hzero]; rfl
+
+/-- `f_YES(u, v) = 1` iff `(u, v) ∈ S_M^⊥ \ {0}`, i.e. `u = M^T v` and `v ≠ 0`. -/
+def abqcl_fYes {m : Nat} (M : Fin m → Fin m → Bool) (u v : Fin m → Bool) : Bool :=
+  abqcl_bitEqB u (abqcl_graphMulT M v) && !(abqcl_bitEqB v (fun _ => false))
+
+/-- `|S_M^⊥ \ {0}| = 2^m - 1` for every `M`. -/
+theorem abqcl_fYes_count {m : Nat} (M : Fin m → Fin m → Bool) :
+    cubeSum (fun v => cubeSum (fun u => if abqcl_fYes M u v then (1 : Int) else 0)) = 2 ^ m - 1 := by
+  have hinner : ∀ v : Fin m → Bool,
+      cubeSum (fun u => if abqcl_fYes M u v then (1 : Int) else 0) =
+        1 - (if abqcl_bitEqB v (fun _ => false) then 1 else 0) := by
+    intro v
+    unfold abqcl_fYes
+    cases hv : abqcl_bitEqB v (fun _ => false)
+    · simp only [Bool.not_false, Bool.and_true, Bool.false_eq_true, ↓reduceIte]
+      rw [abqcl_cubeSum_point]; rfl
+    · simp only [Bool.not_true, Bool.and_false, Bool.false_eq_true, ↓reduceIte, ↓reduceIte]
+      exact abqcl_cubeSum_zero
+  rw [show (fun v => cubeSum (fun u => if abqcl_fYes M u v then (1 : Int) else 0)) =
+      fun v => 1 - (if abqcl_bitEqB v (fun _ => false) then 1 else 0) from funext hinner,
+    cubeSum_sub, cubeSum_const_one, abqcl_cubeSum_point]
+
+/-- `QNC^0` acceptance numerator: `∑_{(u,v)} |∑_x (-1)^{(u,v)·(x, Mx)}|^2 f(u, v)`, so that the
+    acceptance probability of `H^{⊗2m}`-sampling a coset state of `S_M` and querying `f` is this
+    number divided by `2^{3m}`. -/
+def abqcl_qnc0AcceptNumer {m : Nat} (M : Fin m → Fin m → Bool)
+    (f : (Fin m → Bool) → (Fin m → Bool) → Bool) : Int :=
+  cubeSum (fun v => cubeSum (fun u =>
+    abqcl_graphFourier M u v * abqcl_graphFourier M u v * (if f u v then 1 else 0)))
+
+/-- **Exact `QNC^0` Dual-Subspace Acceptance (`abqcl_dual_subspace_qnc0_exact`)**: for every
+    `M ∈ 𝔽₂^{m×m}`, the acceptance numerator is `2^{2m} (2^m - 1)` for `f_YES` (probability
+    exactly `1 - 2^{-m}`) and `0` for `f_NO`. -/
+theorem abqcl_dual_subspace_qnc0_exact {m : Nat} (M : Fin m → Fin m → Bool) :
+    abqcl_qnc0AcceptNumer M (abqcl_fYes M) = 2 ^ m * 2 ^ m * (2 ^ m - 1) ∧
+    abqcl_qnc0AcceptNumer M (fun _ _ => false) = 0 := by
+  refine ⟨?_, ?_⟩
+  · have hpt : ∀ u v : Fin m → Bool,
+        abqcl_graphFourier M u v * abqcl_graphFourier M u v * (if abqcl_fYes M u v then 1 else 0) =
+          2 ^ m * 2 ^ m * (if abqcl_fYes M u v then (1 : Int) else 0) := by
+      intro u v
+      cases hf : abqcl_fYes M u v
+      · simp only [Bool.false_eq_true, ↓reduceIte, Int.mul_zero]
+      · have hu : abqcl_bitEqB u (abqcl_graphMulT M v) = true := by
+          unfold abqcl_fYes at hf
+          cases h1 : abqcl_bitEqB u (abqcl_graphMulT M v)
+          · rw [h1, Bool.false_and] at hf; cases hf
+          · rfl
+        rw [(abqcl_dual_subspace_fourier M u v).1 ((abqcl_bitEqB_iff _ _).mp hu)]
+    unfold abqcl_qnc0AcceptNumer
+    simp only [hpt]
+    rw [show (fun v : Fin m → Bool => cubeSum (fun u =>
+        2 ^ m * 2 ^ m * (if abqcl_fYes M u v then (1 : Int) else 0))) =
+        fun v => 2 ^ m * 2 ^ m * cubeSum (fun u => if abqcl_fYes M u v then (1 : Int) else 0)
+      from funext fun v => cubeSum_mul_left _ _,
+      cubeSum_mul_left, abqcl_fYes_count]
+  · unfold abqcl_qnc0AcceptNumer
+    simp only [Bool.false_eq_true, ↓reduceIte, Int.mul_zero]
+    rw [show (fun _ : Fin m → Bool => cubeSum (fun _ : Fin m → Bool => (0 : Int))) =
+        fun _ => (0 : Int) from funext fun _ => abqcl_cubeSum_zero]
+    exact abqcl_cubeSum_zero
+
+theorem abqcl_cubeSum_absLe {R : Type} [LinearOrderedCommRing R] :
+    ∀ {N : Nat} (g b : (Fin N → Bool) → R), (∀ x, absLe (g x) (b x)) →
+      absLe (cubeSum g) (cubeSum b)
+  | 0, _, _, h => h _
+  | N + 1, g, b, h => by
+      simp only [cubeSum]
+      exact absLe_add (abqcl_cubeSum_absLe _ _ (fun x => h _)) (abqcl_cubeSum_absLe _ _ (fun x => h _))
+
+/-- **One-Query `DQC_1` Trace Bias on the Dual-Subspace Oracle
+    (`abqcl_dual_subspace_dqc1_bias_sq_le`)**: let `q(u, v) = ⟨u, v| Q |u, v⟩` be the diagonal of
+    any `2m`-qubit trace test `Q` with `|q| ≤ 1` (e.g. any unitary). Then for every `M`
+    1. `Tr(Q D_YES) - Tr(Q D_NO) = -2 ∑_{(u,v) ∈ S_M^⊥ \ 0} q(u, v)` with `D_f = diag((-1)^f)`, and
+    2. `|∑_{(u,v) ∈ S_M^⊥ \ 0} q(u, v)| ≤ 2^m - 1`,
+    so the normalized one-query trace difference is at most `2 (2^m - 1) / 2^{2m} < 2^{1 - m}`;
+    its square is at most `4 · 2^{-2m}`. -/
+theorem abqcl_dual_subspace_dqc1_bias_sq_le {R : Type} [LinearOrderedCommRing R] {m : Nat}
+    (M : Fin m → Fin m → Bool) (q : (Fin m → Bool) → (Fin m → Bool) → R)
+    (hq : ∀ u v, absLe (q u v) 1) :
+    cubeSum (fun v => cubeSum (fun u => q u v * (if abqcl_fYes M u v then -1 else 1))) -
+        cubeSum (fun v => cubeSum (fun u => q u v)) =
+      -((1 + 1) * cubeSum (fun v => cubeSum (fun u =>
+        (if abqcl_fYes M u v then (1 : R) else 0) * q u v))) ∧
+    absLe (cubeSum (fun v => cubeSum (fun u => (if abqcl_fYes M u v then (1 : R) else 0) * q u v)))
+      (intCast ((2 : Int) ^ m - 1)) := by
+  refine ⟨?_, ?_⟩
+  · rw [← cubeSum_sub, ← cubeSum_mul_left, ← cubeSum_neg]
+    congr 1; funext v
+    rw [← cubeSum_sub, ← cubeSum_mul_left, ← cubeSum_neg]
+    congr 1; funext u
+    cases abqcl_fYes M u v <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> poly_ring_r
+  · have hbound := abqcl_cubeSum_absLe
+      (fun v => cubeSum (fun u => (if abqcl_fYes M u v then (1 : R) else 0) * q u v))
+      (fun v => cubeSum (fun u => if abqcl_fYes M u v then (1 : R) else 0))
+      (fun v => abqcl_cubeSum_absLe _ _ (fun u => by
+        cases abqcl_fYes M u v
+        · simp only [Bool.false_eq_true, ↓reduceIte, zero_mul]; exact absLe_refl_zero
+        · simp only [↓reduceIte, one_mul]; exact hq u v))
+    have hcount : cubeSum (fun v => cubeSum (fun u => if abqcl_fYes M u v then (1 : R) else 0)) =
+        intCast ((2 : Int) ^ m - 1) := by
+      rw [← abqcl_fYes_count M, abqcl_intCast_cubeSum]
+      congr 1; funext v
+      rw [abqcl_intCast_cubeSum]
+      congr 1; funext u
+      cases abqcl_fYes M u v
+      · rfl
+      · exact intCast_one.symm
+    rw [hcount] at hbound
+    exact hbound
+
+end DualSubspaceOracle
 
 end PvPCore

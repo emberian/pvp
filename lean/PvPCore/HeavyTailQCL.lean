@@ -20,10 +20,19 @@
             Obstruction (`matching_monomial_falling_factorial_identity`,
             `poly_roots_bound_degree`, `eqp_oracle_degree_lower_bound`,
             `symplectic_lagrangian_double_intersection`,
+            `symplectic_clifford_linked_isotropic_supports`,
             `symplectic_clifford_isotropic_half_support`).
+  - Part 5: Hilbert-space Clifford layer over `Z[1/sqrt(2), i]`: Weyl operators and their
+            product law, Clifford circuits `{H, S, CNOT, X, Z}` with unitary and symplectic
+            semantics and the covariance law `U_C W(v) U_C† = η W(M_C v)`, unit-norm stabilizer
+            states by sign filtering, `Z`-eigenstate support confinement, and bad-set retention
+            (`htClifford_conjugation`, `htLagrangian_stabilizer_state`, `htZ_eigen_support`,
+            `htClifford_stabilizer_unit_retention`).
 -/
 
 import PvPCore.Algebra
+import PvPCore.MetaCAPP
+import PvPCore.Syntax
 
 namespace PvPCore
 
@@ -1112,7 +1121,7 @@ theorem disjoint_trajectory_markov_2S_le
     constant along directed edges `u → parent u`, valid start darts `d0 τ` in tree `τ`, and
     first-hitting times `t τ` of any root predicate `isRoot`, the sum of Euler-tour first-hit
     times across all catalysts obeys `∑_τ t(τ) ≤ 2 * (S * C)` — independent of `D_max`, and
-    even in the presence of Garden-of-Eden trees and unreachable cycles! -/
+    even in the presence of Garden-of-Eden trees and unreachable cycles. -/
 theorem lmt00_euler_kac_sum_le
     {S C D_max : Nat} (G : LMTGraph (Fin S × Fin C) D_max)
     (label : Fin S × Fin C → Option (Fin C))
@@ -1146,7 +1155,7 @@ theorem lmt00_euler_kac_sum_le
     exact Option.some.inj hl
   refine ⟨htau, ?_⟩
   subst htau
-  -- Within a single orbit before first root hit, no dart can repeat (otherwise periodic -> earlier hit!)
+  -- Within a single orbit before first root hit, no dart can repeat (otherwise periodic -> earlier hit)
   have hno_lt : ∀ {a b : Nat}, a < b → b < tHit tau1 →
       htIter (lmtPhi G) a (d0 tau1) ≠ htIter (lmtPhi G) b (d0 tau1) := by
     intro a b hab hbt hcol
@@ -1238,7 +1247,7 @@ theorem lmtPhi_reversible_step_to_root {V : Type} (G : LMTGraph V 1)
 /-- Path-following theorem for `D_max = 1` reversible machines: if `u0 → u1 → ... → uT` is a
     directed path of length `T ≥ 1` with `u_0, ..., u_{T-1}` non-root and `u_T` a root
     (`G.parent u_T = none`), then `lmtPhi G` hits root dart `(u_T, 1)` at exact step `T` and
-    is non-root at all steps `0 ≤ k < T`! -/
+    is non-root at all steps `0 ≤ k < T`. -/
 theorem lmt00_reversible_exact_hit_time {V : Type} (G : LMTGraph V 1)
     (path : Nat → V) (T : Nat) (hT : 0 < T)
     (hstep : ∀ k, k < T → G.parent (path k) = some (path (k + 1)))
@@ -1452,7 +1461,7 @@ def bennettProbe {α : Type} (phi phiInv : α → α) (atRoot ans : α → Bool)
       (b2, htIter (stallStepInv phiInv atRoot T_cut) T_cut s2)
 
 /-- Exact diagonal simplification of `bennettProbe` for EVERY state `(b, s)` (including
-    unhalted slow branches and dirty clean states): `s` is restored identically! -/
+    unhalted slow branches and dirty clean states): `s` is restored identically. -/
 theorem bennettProbe_diagonal_all {α : Type} (phi phiInv : α → α)
     (hleft : ∀ d, phiInv (phi d) = d)
     (atRoot ans : α → Bool) (T_cut : Nat) (b : Bool) (s : α × Fin (T_cut + 1)) :
@@ -1493,7 +1502,7 @@ def initProbeEPR {Clean : Type} [DecidableEq Clean] {C T_cut Rdim : Nat} {R : Ty
     acts diagonally as:
       `|b0⟩ |0_clean⟩ |τ⟩ |r⟩ ↦ |b0 ⊕ (f_x ∧ ¬inBad(τ))⟩ |0_clean⟩ |τ⟩ |r⟩`,
     restoring ALL clean ancillas AND restoring EVERY catalyst branch (including `τ ∈ B_x`)
-    with zero phase error! -/
+    with zero phase error. -/
 theorem truncated_bennett_probe_exact_epr
     {Clean : Type} [DecidableEq Clean] {C T_cut Rdim : Nat} {R : Type} [Zero R]
     (phi phiInv : Clean × Fin C → Clean × Fin C)
@@ -1547,7 +1556,7 @@ theorem truncated_bennett_probe_exact_epr
     configuration carrying output bit `f_x`, the `LMT00` Truncated Bennett Probe at cutoff
     `T_cut = T_max` acts on EVERY entangled catalyst+reference state `|Ψ⟩_{CR}` as:
       `(P_x ⊗ I_R) |0⟩_hit |0_clean⟩ |Ψ⟩_{CR} = |f_x⟩_hit |0_clean⟩ |Ψ⟩_{CR}`
-    with exact `0` error! -/
+    with exact `0` error. -/
 theorem variable_halting_rclp_in_equ_cl
     {S C T_max Rdim : Nat} {R : Type} [Zero R]
     (G : LMTGraph (Fin S × Fin C) 1)
@@ -1768,7 +1777,7 @@ theorem greedyShiftCover_spec {n c : Nat}
             · exact Or.inr ⟨r, List.mem_cons_of_mem _ hr, hrf⟩
 
 /-- **Constructive Adelman Shift Cover (`exists_shift_cover_constructive`)**:
-    100% `Classical.choice`-free existence (explicitly constructed via greedy halving!) of
+    100% `Classical.choice`-free existence (explicitly constructed via greedy halving) of
     `M = n + c + 1` input-independent XOR shift masks `shifts : Fin (n + c + 1) → Fin (2^c)`
     covering EVERY `(x, τ) ∈ Fin (2^n) × Fin (2^c)` whenever every bad set obeys
     `2 * |B_x| ≤ 2^c`. -/
@@ -2101,7 +2110,7 @@ def initShiftCounterEPR {Clean : Type} [DecidableEq Clean] {c T_cut M Rdim : Nat
     for EVERY catalyst `τ ∈ Fin (2^c)`, the Symmetric Shift-Counter Unitary restores ALL clean
     ancillas (`cnt = 0`, `cl = clean0`, `k = 0`) AND EVERY entangled catalyst+reference state
     `|Ψ⟩_{CR}` over ANY ring `R` with **exact `0` error**:
-      `(W_sym ⊗ I_R) |out0⟩ |0_cnt⟩ |0_clean⟩ |Ψ⟩_{CR} = |out0 ⊕ f_x⟩ |0_cnt⟩ |0_clean⟩ |Ψ⟩_{CR}`! -/
+      `(W_sym ⊗ I_R) |out0⟩ |0_cnt⟩ |0_clean⟩ |Ψ⟩_{CR} = |out0 ⊕ f_x⟩ |0_cnt⟩ |0_clean⟩ |Ψ⟩_{CR}`. -/
 theorem shift_counter_exact_epr_of_hitting
     {Clean : Type} [DecidableEq Clean] {c T_cut M Rdim : Nat} {R : Type} [Zero R]
     (phi phiInv : Clean × Fin (2 ^ c) → Clean × Fin (2 ^ c))
@@ -2157,10 +2166,10 @@ theorem shift_counter_exact_epr_of_hitting
 /-- **Theorem 1.2(1) (`cl_poly_in_equ_cl_poly`, Unconditional `CL/poly ⊆ EQ_U CL/poly`)**:
     For ANY family of catalytic machines indexed by `x ∈ Fin (2^n)` with clean space `S > 0`,
     catalytic space `c` (`2^c` tapes), and `LMT00` Euler-tour hitting times `tHit x τ` obeying
-    `∑_τ tHit x τ ≤ 2 * (S * 2^c)` (proved in Part 1!), setting cutoff `T_cut = 4 * S` yields
+    `∑_τ tHit x τ ≤ 2 * (S * 2^c)` (proved in Part 1), setting cutoff `T_cut = 4 * S` yields
     `2 * |B_x| ≤ 2^c` for every `x`, and there exists a SINGLE input-independent advice list of
     `M = n + c + 1` shift masks such that for EVERY `x ∈ Fin (2^n)` and EVERY entangled
-    `|Ψ⟩_{CR}`, the Symmetric Shift-Counter Unitary computes `f(x)` with exact `0` error! -/
+    `|Ψ⟩_{CR}`, the Symmetric Shift-Counter Unitary computes `f(x)` with exact `0` error. -/
 theorem cl_poly_in_equ_cl_poly
     {Clean : Type} [DecidableEq Clean] {n c S Rdim : Nat} (hS : 0 < S) {R : Type} [Zero R]
     (phi phiInv : Fin (2 ^ n) → Clean × Fin (2 ^ c) → Clean × Fin (2 ^ c))
@@ -2247,7 +2256,7 @@ structure QuarterHSG (c M : Nat) (admissible : (Fin (2 ^ c) → Bool) → Prop) 
     hitting times satisfy `∑_τ tHit(τ) ≤ 2 * (S * 2^c)` and whose shifted good-catalyst
     distinguishers `D_τ(r) := ¬(8*S < tHit(τ ⊕ r))` belong to `admissible`, the Symmetric
     Shift-Counter Unitary with shifts `[H.gen 0, ..., H.gen (M - 1)]` at cutoff `T_cut = 8 * S`
-    computes `f_x` with exact `0` error on EVERY entangled catalyst+reference state `|Ψ⟩_{CR}`! -/
+    computes `f_x` with exact `0` error on EVERY entangled catalyst+reference state `|Ψ⟩_{CR}`. -/
 theorem hsg_derandomizes_cl_to_equ_cl
     {Clean : Type} [DecidableEq Clean] {c S M Rdim : Nat} (hS : 0 < S) {R : Type} [Zero R]
     (admissible : (Fin (2 ^ c) → Bool) → Prop)
@@ -2480,7 +2489,7 @@ def monomialMatchingCount (N0 M a b c k : Nat) : Nat :=
     For ALL `N0, M, a, b, c, k : Nat` with `a + b ≤ N0`, `a + c ≤ M`, `k ≤ N0`, `k ≤ M`,
     the exact monomial matching count obeys the universal cross-multiplied falling-factorial
     identity (no fractions needed, and automatically vanishing for `k < a`, `k > N0 - b`, or
-    `k > M - c`!):
+    `k > M - c`):
       `monomialMatchingCount N0 M a b c k * (N0^{\underline{a+b}} * M^{\underline{a+c}})
         = numMatchings N0 M k * (k^{\underline{a}} * (N0 - k)^{\underline{b}} * (M - k)^{\underline{c}})`. -/
 theorem matching_monomial_falling_factorial_identity
@@ -2976,7 +2985,7 @@ theorem uniPoly_factor_of_root {R : Type} [CommRingOps R] (r : R) :
 /-- **Constructive Root-Count Degree Bound (`poly_roots_bound_degree`)**:
     Over ANY integral domain `[LinearOrderedCommRing R]`, if a polynomial `p : UniPoly R` of
     length `≤ d + 1` (degree `≤ d`) vanishes on `> d` pairwise distinct points `roots`, then
-    `evalUniPoly p x = 0` identically for ALL `x : R`! (100% `Classical.choice`-free.) -/
+    `evalUniPoly p x = 0` identically for ALL `x : R`. (100% `Classical.choice`-free.) -/
 theorem poly_roots_bound_degree {R : Type} [LinearOrderedCommRing R] :
     ∀ (roots : List R) (d : Nat) (p : UniPoly R),
       p.length ≤ d + 1 →
@@ -3092,7 +3101,7 @@ theorem evalUniPoly_monomialPoly {R : Type} [CommRingOps R] (N0 M a b c : Nat) (
   rw [evalUniPoly_mulFallingSubPoly, evalUniPoly_mulFallingSubPoly, evalUniPoly_fallingShiftPoly]
 
 /-- **Key Vanishing Lemma**: whenever `b ≥ 1` (i.e., the monomial contains at least one
-    unmatched-`U` indicator `F_u` multiplying the oracle answer `a_n`), `P_{a,b,c}(N0) = 0`! -/
+    unmatched-`U` indicator `F_u` multiplying the oracle answer `a_n`), `P_{a,b,c}(N0) = 0`. -/
 theorem monomialPoly_vanishes_at_N0 {R : Type} [CommRingOps R]
     (N0 M a b c : Nat) (hb : 0 < b) :
     evalUniPoly (monomialPoly (R := R) N0 M a b c) (CommRingOps.natCast N0) = 0 := by
@@ -3197,7 +3206,7 @@ theorem natCastRange_pairwise {R : Type} [LinearOrderedCommRing R] :
     Over ANY integral domain `[LinearOrderedCommRing R]`, let `D : UniPoly R` have degree
     `≤ 2 * T` (`D.length ≤ 2 * T + 1`), equal a nonzero constant `C_scale ≠ 0` at every matching
     size `k ∈ {0, 1, ..., M}`, and vanish at `k = N0` (`D(N0) = 0`). Then necessarily:
-      `M + 1 ≤ 2 * T` (i.e., `T ≥ (M + 1) / 2`)! -/
+      `M + 1 ≤ 2 * T` (i.e., `T ≥ (M + 1) / 2`). -/
 theorem eqp_oracle_degree_lower_bound {R : Type} [LinearOrderedCommRing R]
     (N0 M T : Nat) (D : UniPoly R) (C_scale : R)
     (hC : C_scale ≠ 0)
@@ -3228,7 +3237,7 @@ theorem eqp_oracle_degree_lower_bound {R : Type} [LinearOrderedCommRing R]
 /-- **Combined Falling-Factorial `EQP^O` Lower Bound (`eqp_oracle_terms_lower_bound`)**:
     Any `T`-query difference combination `D = diffPolyFromTerms N0 M terms` (every term of
     degree `a + b + c ≤ 2 * T` and `b ≥ 1`) that separates `a_n = 1` from `a_n = 0` exactly
-    (`D(k) = C_scale ≠ 0` for all `k = 0, ..., M`) forces `M + 1 ≤ 2 * T`! -/
+    (`D(k) = C_scale ≠ 0` for all `k = 0, ..., M`) forces `M + 1 ≤ 2 * T`. -/
 theorem eqp_oracle_terms_lower_bound {R : Type} [LinearOrderedCommRing R]
     (N0 M T : Nat) (terms : List (DiffMonomialTerm R)) (C_scale : R)
     (hC : C_scale ≠ 0)
@@ -3279,7 +3288,7 @@ theorem OracleSlice.oPi_involutive {N0 M : Nat} (O : OracleSlice N0 M)
 /-- Pigeonhole search for a non-`⊥` witness in `U \ B'` whenever `M < N0`:
     since `O.matchMap` injects matched `U`-elements into `Fin M`, at most `M` elements of
     `Fin (M + 1) ↪ Fin N0` can be matched, so sweeping `r = 0, ..., M` MUST find an unmatched
-    `u ∈ U` returning `some O.a_bit`! -/
+    `u ∈ U` returning `some O.a_bit`. -/
 theorem OracleSlice.exists_unmatched_in_prefix {N0 M : Nat} (hMN : M < N0)
     (O : OracleSlice N0 M) :
     ∃ r : Fin (M + 1), O.oAns (Sum.inl ⟨r.val, by omega⟩) = some O.a_bit := by
@@ -3315,9 +3324,9 @@ theorem OracleSlice.exists_unmatched_in_prefix {N0 M : Nat} (hMN : M < N0)
     omega
 
 /-- Explicit `CL^O` catalytic oracle algorithm on `Fin N0 ⊕ Fin M` (with `M < N0`):
-    1. Query `O.oAns τ`; if `some b`, halt immediately returning `(b, τ)`!
+    1. Query `O.oAns τ`; if `some b`, halt immediately returning `(b, τ)`.
     2. Otherwise compress `τ` into `S` via `O.oPi` if `τ ∈ U`, sweep `r = 0..M` in clean space
-       using the `3n` freed zero bits until `O.oAns (inl r) = some b`, and uncompress via `O.oPi`! -/
+       using the `3n` freed zero bits until `O.oAns (inl r) = some b`, and uncompress via `O.oPi`. -/
 def clOracleSweep {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M) : Nat → Bool
   | 0 => false
   | r + 1 =>
@@ -3362,7 +3371,7 @@ def clOracleAlg {N0 M : Nat} (hMN : M < N0) (O : OracleSlice N0 M)
       let tau2 := if compressed then O.oPi tau1 else tau1
       (ans, tau2)
 
-/-- Exact correctness and exact catalyst restoration of `clOracleAlg` on EVERY `τ ∈ U ⊔ S`! -/
+/-- Exact correctness and exact catalyst restoration of `clOracleAlg` on EVERY `τ ∈ U ⊔ S`. -/
 theorem cl_oracle_alg_correct_and_restores {N0 M : Nat} (hMN : M < N0)
     (O : OracleSlice N0 M) (tau : Fin N0 ⊕ Fin M) :
     clOracleAlg hMN O tau = (O.a_bit, tau) := by
@@ -3389,7 +3398,7 @@ theorem cl_oracle_alg_correct_and_restores {N0 M : Nat} (hMN : M < N0)
 
 /-- Exact Frobenius-norm square-root beat for `H^{⊗4n}` on `|B_n| ≤ 2^{n+1}` (`D = 2^{4n}`):
     for all `n ≥ 2`, `4 * |B_n|² ≤ D` (i.e., `‖Π_{B_n} H^{⊗4n} Π_{B_n}‖_op ≤ |B_n|/√D ≤ 1/2`),
-    driving Theorem 1.3(3)'s `L(O) ∈ EQ_U CL_{2^{-Ω(n)}}^O` QSVT separation! -/
+    driving Theorem 1.3(3)'s `L(O) ∈ EQ_U CL_{2^{-Ω(n)}}^O` QSVT separation. -/
 theorem hadamard_frobenius_half_bound (n B_size : Nat) (hn : 2 ≤ n)
     (hB : B_size ≤ 2 ^ (n + 1)) :
     4 * (B_size * B_size) ≤ 2 ^ (4 * n) := by
@@ -3697,7 +3706,7 @@ theorem htF2Indep_standard (n : Nat) : htF2Indep (htF2Basis (n := n)) := by
 /-- **Constructive 1-Equation Hyperplane Restriction Lemma over `𝔽₂`**:
     Given `d + 1` linearly independent vectors `B` in `𝔽₂ⁿ` and ANY linear functional `L`,
     constructs `d` linearly independent vectors `B'` in `span(B)` all annihilated by `L`
-    (hence preserving every previous linear constraint vanishing on `B`!). -/
+    (hence preserving every previous linear constraint vanishing on `B`). -/
 theorem htF2_hyperplane_restrict_indep {d n : Nat}
     (B : Fin (d + 1) → BitVecF2 n) (hind : htF2Indep B)
     (L : BitVecF2 n → Bool) (hL_add : ∀ u v, L (htF2Add u v) = xor (L u) (L v)) :
@@ -3787,7 +3796,7 @@ theorem htF2_hyperplane_restrict_indep {d n : Nat}
 /-- **Constructive Rank-Nullity Kernel Basis Theorem over `𝔽₂` (`htF2_kernel_indep_basis`)**:
     For ANY `m ≤ d`, ANY `d` linearly independent vectors `B` in `𝔽₂ⁿ`, and ANY `m` linear
     functionals `Ls : Fin m → (BitVecF2 n → Bool)`, constructs `d - m` linearly independent
-    vectors in `span(B)` annihilated by ALL `m` functionals! -/
+    vectors in `span(B)` annihilated by ALL `m` functionals. -/
 theorem htF2_kernel_indep_basis {n : Nat} :
     ∀ (m d : Nat), m ≤ d →
       ∀ (B : Fin d → BitVecF2 n), htF2Indep B →
@@ -3801,7 +3810,7 @@ theorem htF2_kernel_indep_basis {n : Nat} :
       have hmd' : m ≤ d := Nat.le_of_succ_le_succ hmd
       obtain ⟨B1, hind1, hLlast, hpres⟩ :=
         htF2_hyperplane_restrict_indep B hind (Ls (Fin.last m)) (hL_add (Fin.last m))
-      -- Restrict to the remaining `m` functionals on `d` vectors `B1`, keeping `Ls (Fin.last m) = 0`!
+      -- Restrict to the remaining `m` functionals on `d` vectors `B1`, keeping `Ls (Fin.last m) = 0`.
       have ih_rec : ∀ (k : Nat), k ≤ d →
           ∀ (C : Fin d → BitVecF2 n), htF2Indep C →
           (∀ j : Fin d, Ls (Fin.last m) (C j) = false) →
@@ -3961,7 +3970,7 @@ def countBoolVecs (c : Nat) (p : BitVecF2 c → Bool) : Nat :=
 
 /-- **Constructive Gram-Schmidt Dual-Basis Theorem over `𝔽₂` (`htF2_exists_dual_basis`)**:
     For EVERY `k` linearly independent vectors `G : Fin k → BitVecF2 c`, constructs a dual
-    family `D : Fin k → BitVecF2 c` with `htF2Dot (G i) (D j) = decide (i = j)`! -/
+    family `D : Fin k → BitVecF2 c` with `htF2Dot (G i) (D j) = decide (i = j)`. -/
 theorem htF2_exists_dual_basis {c : Nat} :
     ∀ (k : Nat) (G : Fin k → BitVecF2 c), htF2Indep G →
       ∃ D : Fin k → BitVecF2 c, ∀ i j : Fin k, htF2Dot (G i) (D j) = decide (i = j)
@@ -3982,7 +3991,7 @@ theorem htF2_exists_dual_basis {c : Nat} :
         have hi := congrFun hcz i.castSucc
         simpa [cExt, htF2Zero] using hi
       obtain ⟨Dpre, hDpre⟩ := htF2_exists_dual_basis k (fun i => G i.castSucc) hind_pre
-      -- Construct `v = G(last k) ⊕ ∑_{j < k} ⟨G(last k), Dpre j⟩ • G j`, nonzero by independence!
+      -- Construct `v = G(last k) ⊕ ∑_{j < k} ⟨G(last k), Dpre j⟩ • G j`, nonzero by independence.
       let a : Fin k → Bool := fun j => htF2Dot (G (Fin.last k)) (Dpre j)
       let v : BitVecF2 c := htF2Add (G (Fin.last k)) (htF2LinComb a (fun j => G j.castSucc))
       have hv_ne : v ≠ htF2Zero c := by
@@ -3998,7 +4007,7 @@ theorem htF2_exists_dual_basis {c : Nat} :
         have hcz := hind cExt hcomb
         have hlast := congrFun hcz (Fin.last k)
         simp [cExt, htF2Zero] at hlast
-      -- Constructively find a coordinate `coord : Fin c` where `v coord = true`!
+      -- Constructively find a coordinate `coord : Fin c` where `v coord = true`.
       have hcoord : ∃ coord : Fin c, v coord = true := by
         cases hft : htFindTrueFin v with
         | some coord => exact ⟨coord, htFindTrueFin_some hft⟩
@@ -4061,7 +4070,7 @@ theorem htF2_exists_dual_basis {c : Nat} :
 
 /-- **Exact `Z`-Stabilizer Kernel Cardinality (`htF2_kernel_count_eq`)**:
     For ANY `k` linearly independent vectors `G : Fin k → BitVecF2 c` (`k ≤ c`), the number of
-    computational-basis strings `x ∈ {0,1}^c` orthogonal to ALL `G i` is **EXACTLY `2 ^ (c - k)`**! -/
+    computational-basis strings `x ∈ {0,1}^c` orthogonal to ALL `G i` is **EXACTLY `2 ^ (c - k)`**. -/
 theorem htF2_kernel_count_eq {c k : Nat} (G : Fin k → BitVecF2 c) (hind : htF2Indep G) :
     k ≤ c ∧
     countBoolVecs c (fun x => (List.finRange k).all (fun i => !(htF2Dot (G i) x))) =
@@ -4081,7 +4090,7 @@ theorem htF2_kernel_count_eq {c k : Nat} (G : Fin k → BitVecF2 c) (hind : htF2
         · have h' : i ≠ j := fun hc => h hc.symm
           simp [h, h'])]
     exact htFinXorSum_single i (y i)
-  -- Every fiber `{x | evalG x = y}` has the EXACT same cardinality as `ker(evalG)` via `x ↦ x ⊕ linComb y D`!
+  -- Every fiber `{x | evalG x = y}` has the EXACT same cardinality as `ker(evalG)` via `x ↦ x ⊕ linComb y D`.
   have hfiber_eq : ∀ y : BitVecF2 k,
       ((allBitVecs c).filter (fun x => decide (evalG x = y))).length =
       ((allBitVecs c).filter (fun x => decide (evalG x = htF2Zero k))).length := by
@@ -4447,7 +4456,7 @@ theorem sympIndep_snoc {d c : Nat} {B : Fin d → SympVec c} (hind : sympIndep B
       refine Fin.lastCases hlast (fun j => congrFun hcz j) i
 
 /-- Pigeonhole dimension witness: if `A` has `d1` linearly independent vectors and `B` has `d2 < d1`
-    vectors, then constructively some `A i ∉ span(B)`! -/
+    vectors, then constructively some `A i ∉ span(B)`. -/
 theorem symp_exists_outside_smaller_span {c d1 d2 : Nat} (hlt : d2 < d1)
     (A : Fin d1 → SympVec c) (hindA : sympIndep A) (B : Fin d2 → SympVec c) :
     ∃ i : Fin d1, ¬ sympInSpan B (A i) := by
@@ -4465,7 +4474,7 @@ theorem symp_exists_outside_smaller_span {c d1 d2 : Nat} (hlt : d2 < d1)
         have hf := htFindTrueFin_none hfind i
         simp only [Bool.not_eq_false'] at hf
         exact (sympInSpanDec_eq_true_iff B (A i)).mp hf
-      -- Every `sympLinComb coeff A` lies in `span(B)` (so in `(allBitVecs d2).map (sympLinComb · B)`)!
+      -- Every `sympLinComb coeff A` lies in `span(B)` (so in `(allBitVecs d2).map (sympLinComb · B)`).
       have hcomb_in : ∀ coeff : Fin d1 → Bool,
           sympLinComb coeff A ∈ (allBitVecs d2).map (fun cB => sympLinComb cB B) := by
         intro coeff
@@ -4514,7 +4523,7 @@ theorem symp_exists_outside_smaller_span {c d1 d2 : Nat} (hlt : d2 < d1)
       omega
 
 /-- Constructively extend ANY isotropic basis `B` of dimension `d ≤ c` in `(𝔽₂²ᶜ, ω)` to a
-    full `c`-dimensional Lagrangian `L` containing `span(B)`! -/
+    full `c`-dimensional Lagrangian `L` containing `span(B)`. -/
 theorem htSymp_extend_isotropic_to_lagrangian {c : Nat} :
     ∀ (rem d : Nat), d + rem = c →
       ∀ (B : Fin d → SympVec c), sympIndep B → sympIsIsotropic B →
@@ -4525,7 +4534,7 @@ theorem htSymp_extend_isotropic_to_lagrangian {c : Nat} :
       subst hEq
       exact ⟨B, hind, hiso, fun i => ⟨htF2Basis i, sympLinComb_basis i B⟩⟩
   | rem + 1, d, hdc, B, hind, hiso => by
-      -- Build `B^⊥` in `𝔽₂^{2c}` via `htF2_kernel_indep_basis`: `2c - d` independent vectors!
+      -- Build `B^⊥` in `𝔽₂^{2c}` via `htF2_kernel_indep_basis`: `2c - d` independent vectors.
       have hd2c : d ≤ c + c := by omega
       let Ls : Fin d → (BitVecF2 (c + c) → Bool) := fun i v => sympForm (B i) (flatToSymp v)
       have hL_add : ∀ i u v, Ls i (htF2Add u v) = xor (Ls i u) (Ls i v) := by
@@ -4565,7 +4574,7 @@ theorem htSymp_extend_isotropic_to_lagrangian {c : Nat} :
 
 /-- Constructively deduplicate and merge two mutually symplectic-orthogonal isotropic families
     `U1` (`k1` vectors) and `U2` (`k2` vectors) into a single independent isotropic basis `B` of
-    dimension `d ≤ k1 + k2` spanning BOTH `U1` and `U2`! -/
+    dimension `d ≤ k1 + k2` spanning BOTH `U1` and `U2`. -/
 private theorem htSymp_merge_isotropic {c : Nat} :
     ∀ (k2 d : Nat) (B : Fin d → SympVec c),
       sympIndep B → sympIsIsotropic B →
@@ -4650,7 +4659,7 @@ private theorem htSymp_merge_isotropic {c : Nat} :
     - a full `c`-dimensional Lagrangian `L : Fin c → SympVec c` (linearly independent & isotropic),
     - a `⌊c/2⌋`-dimensional independent family `U1 ⊆ L ∩ Z_0`, and
     - a `⌈c/2⌉`-dimensional independent family `U2 ⊆ L ∩ M⁻¹(Z_0)` (so `M(U2) ⊆ Z_0`),
-    with `U1 + U2 ⊆ span(L)` isotropic! (100% `Classical.choice`-free.) -/
+    with `U1 + U2 ⊆ span(L)` isotropic. (100% `Classical.choice`-free.) -/
 theorem symplectic_lagrangian_double_intersection (c : Nat) (M : SympMap c) :
     ∃ (L : Fin c → SympVec c)
       (U1 : Fin (c / 2) → SympVec c)
@@ -4680,7 +4689,7 @@ theorem symplectic_lagrangian_double_intersection (c : Nat) (M : SympMap c) :
     rwa [htFinXorSum_single] at hi
   have hU1_iso : sympIsIsotropic U1 := fun i j => sympForm_eq_false_of_inZ0 (hU1_Z0 i) (hU1_Z0 j)
   -- 2. Construct `k2 = c - k1 = ⌈c/2⌉` independent `α_r ∈ 𝔽₂ᶜ` in `ker(E)`, where
-  --    `E_i(α) = ω(U1_i, M⁻¹(0, α))`!
+  --    `E_i(α) = ω(U1_i, M⁻¹(0, α))`.
   let Ls : Fin k1 → (BitVecF2 c → Bool) := fun i alpha => sympForm (U1 i) (M.inv (htF2Zero c, alpha))
   have hL_add : ∀ i a1 a2, Ls i (htF2Add a1 a2) = xor (Ls i a1) (Ls i a2) := by
     intro i a1 a2
@@ -4707,7 +4716,7 @@ theorem symplectic_lagrangian_double_intersection (c : Nat) (M : SympMap c) :
     exact sympForm_eq_false_of_inZ0 (hU2_Z0 r1) (hU2_Z0 r2)
   have horth : ∀ i r, sympForm (U1 i) (U2 r) = false := halpha_ker
   -- 3. Merge `U1` and `U2` into an independent isotropic basis `B` of dim `d ≤ k1 + (c - k1) = c`,
-  --    then extend `B` to a full `c`-dimensional Lagrangian `L`!
+  --    then extend `B` to a full `c`-dimensional Lagrangian `L`.
   obtain ⟨d, B, hd, hB_ind, hB_iso, hB_U1, hB_U2⟩ :=
     htSymp_merge_isotropic (c - k1) k1 U1 hU1_ind hU1_iso U2 hU2_iso horth
   have hdc : d + (c - d) = c := by omega
@@ -4744,27 +4753,60 @@ theorem symplectic_lagrangian_double_intersection (c : Nat) (M : SympMap c) :
   exact ⟨L, U1, U2, hL_ind, hL_iso, hU1_ind, hU1_Z0, fun i => hspan_trans _ (hB_U1 i),
     hU2_ind, hU2_Z0, fun r => hspan_trans _ (hB_U2 r)⟩
 
-/-- **Theorem 1.4(1) Support-Size Obstruction (`symplectic_clifford_isotropic_half_support`)**:
-    For EVERY `c : Nat` and EVERY `c`-qubit Clifford symplectic matrix `M ∈ Sp(2c, 𝔽₂)`,
-    there exists a `c`-dimensional Lagrangian `L` whose computational-basis `Z`-stabilizer
-    support `S1` (bounding `supp(|ψ_L⟩)`) and Clifford-rotated `Z`-stabilizer support `S2`
-    (bounding `supp(C |ψ_L⟩)`) satisfy:
-    - `|S1| = 2 ^ ⌈c/2⌉`,
-    - `|S2| = 2 ^ ⌊c/2⌋`,
-    - `|S1 ∪ S2| ≤ 2 ^ ⌈c/2⌉ + 2 ^ ⌊c/2⌋`, and
-    - exponential sparsity `2 ^ ⌊c/2⌋ * |S1 ∪ S2| ≤ 2 * 2 ^ c` (density `≤ 2^{1 - ⌊c/2⌋}`)!
-    Thus NO single Clifford unitary `C ∈ Cl_c` can escape sparse bad sets of density `2^{1 - ⌊c/2⌋}`! -/
-theorem symplectic_clifford_isotropic_half_support (c : Nat) (M : SympMap c) :
+/-- Union bound for `countBoolVecs`. -/
+theorem countBoolVecs_or_le (c : Nat) (S1 S2 : BitVecF2 c → Bool) :
+    countBoolVecs c (fun x => S1 x || S2 x) ≤ countBoolVecs c S1 + countBoolVecs c S2 := by
+  unfold countBoolVecs
+  have hfilt_or : ∀ (L : List (BitVecF2 c)),
+      (L.filter (fun x => S1 x || S2 x)).length ≤
+        (L.filter S1).length + (L.filter S2).length := by
+    intro L
+    induction L with
+    | nil => exact Nat.le_refl 0
+    | cons x tl ih =>
+        simp only [List.filter_cons]
+        cases S1 x <;> cases S2 x <;> simp <;> omega
+  exact hfilt_or (allBitVecs c)
+
+/-- Density arithmetic: `2^⌊c/2⌋ (2^⌈c/2⌉ + 2^⌊c/2⌋) ≤ 2 · 2^c`. -/
+theorem htHalfSupport_density_le (c n : Nat) (h : n ≤ 2 ^ (c - c / 2) + 2 ^ (c / 2)) :
+    2 ^ (c / 2) * n ≤ 2 * 2 ^ c := by
+  have h1 : 2 ^ (c / 2) * n ≤ 2 ^ (c / 2) * (2 ^ (c - c / 2) + 2 ^ (c / 2)) :=
+    Nat.mul_le_mul_left _ h
+  have h2 : 2 ^ (c / 2) * (2 ^ (c - c / 2) + 2 ^ (c / 2)) ≤ 2 * 2 ^ c := by
+    rw [Nat.mul_add, ← Nat.pow_add, ← Nat.pow_add]
+    have ha : c / 2 + (c - c / 2) = c := by omega
+    have hb : c / 2 + c / 2 ≤ c := by omega
+    rw [ha]
+    have hpow_le : 2 ^ (c / 2 + c / 2) ≤ 2 ^ c := Nat.pow_le_pow_right (by omega) hb
+    omega
+  exact Nat.le_trans h1 h2
+
+/-- **Theorem 1.4(1), Subspace-Linked Form (`symplectic_clifford_linked_isotropic_supports`)**:
+    For every `c` and every `M ∈ Sp(2c, 𝔽₂)` there are a Lagrangian `L` and independent families
+    `G1 : Fin ⌊c/2⌋ → 𝔽₂ᶜ`, `G2 : Fin ⌈c/2⌉ → 𝔽₂ᶜ` such that
+    - every `(0, G1 i)` lies in `span(L) ∩ Z_0`,
+    - every `(0, G2 r)` lies in `M(span(L)) ∩ Z_0`, and
+    - the `Z`-supports `S1 = G1^⊥`, `S2 = G2^⊥` (the supports of `|ψ_L⟩` and `C |ψ_L⟩` up to an
+      affine shift) have `|S1| = 2^⌈c/2⌉`, `|S2| = 2^⌊c/2⌋`, and `2^⌊c/2⌋ |S1 ∪ S2| ≤ 2 · 2^c`.
+    The supports are defined from `G1`, `G2`, which are in turn tied to `L` and `M`. -/
+theorem symplectic_clifford_linked_isotropic_supports (c : Nat) (M : SympMap c) :
     ∃ (L : Fin c → SympVec c)
-      (S1 S2 : BitVecF2 c → Bool),
+      (G1 : Fin (c / 2) → BitVecF2 c) (G2 : Fin (c - c / 2) → BitVecF2 c),
       sympIndep L ∧ sympIsIsotropic L ∧
-      countBoolVecs c S1 = 2 ^ (c - c / 2) ∧
-      countBoolVecs c S2 = 2 ^ (c / 2) ∧
-      countBoolVecs c (fun x => S1 x || S2 x) ≤ 2 ^ (c - c / 2) + 2 ^ (c / 2) ∧
-      2 ^ (c / 2) * countBoolVecs c (fun x => S1 x || S2 x) ≤ 2 * 2 ^ c := by
-  obtain ⟨L, U1, U2, hL_ind, hL_iso, hU1_ind, hU1_Z0, _, hU2_ind, hU2_Z0, _⟩ :=
+      htF2Indep G1 ∧ (∀ i : Fin (c / 2), sympInSpan L (htF2Zero c, G1 i)) ∧
+      htF2Indep G2 ∧
+        (∀ r : Fin (c - c / 2), ∃ u, sympInSpan L u ∧ M.apply u = (htF2Zero c, G2 r)) ∧
+      countBoolVecs c (fun x => (List.finRange (c / 2)).all (fun i => !(htF2Dot (G1 i) x))) =
+        2 ^ (c - c / 2) ∧
+      countBoolVecs c (fun x => (List.finRange (c - c / 2)).all (fun r => !(htF2Dot (G2 r) x))) =
+        2 ^ (c / 2) ∧
+      2 ^ (c / 2) * countBoolVecs c (fun x =>
+          (List.finRange (c / 2)).all (fun i => !(htF2Dot (G1 i) x)) ||
+          (List.finRange (c - c / 2)).all (fun r => !(htF2Dot (G2 r) x))) ≤ 2 * 2 ^ c := by
+  obtain ⟨L, U1, U2, hL_ind, hL_iso, hU1_ind, hU1_Z0, hU1_span, hU2_ind, hU2_Z0, hU2_span⟩ :=
     symplectic_lagrangian_double_intersection c M
-  -- Extract the independent `Z`-part vectors of `U1` and `M(U2)`!
+  -- The independent `Z`-parts of `U1` and `M(U2)`.
   let G1 : Fin (c / 2) → BitVecF2 c := fun i => (U1 i).2
   let G2 : Fin (c - c / 2) → BitVecF2 c := fun r => (M.apply (U2 r)).2
   have hG1_ind : htF2Indep G1 := by
@@ -4783,6 +4825,13 @@ theorem symplectic_clifford_isotropic_half_support (c : Nat) (M : SympMap c) :
       exact htFinXorSum_eq_false (fun r => by rw [hU2_Z0 r]; simp [htF2Zero])
     have hinv := congrArg M.inv happ
     rwa [M.left_inv, M.inv_zero] at hinv
+  have hG1_span : ∀ i : Fin (c / 2), sympInSpan L (htF2Zero c, G1 i) := by
+    intro i
+    have hEq : ((htF2Zero c, G1 i) : SympVec c) = U1 i := Prod.ext (hU1_Z0 i).symm rfl
+    rw [hEq]; exact hU1_span i
+  have hG2_img : ∀ r : Fin (c - c / 2),
+      ∃ u, sympInSpan L u ∧ M.apply u = (htF2Zero c, G2 r) :=
+    fun r => ⟨U2 r, hU2_span r, Prod.ext (hU2_Z0 r) rfl⟩
   let S1 : BitVecF2 c → Bool := fun x => (List.finRange (c / 2)).all (fun i => !(htF2Dot (G1 i) x))
   let S2 : BitVecF2 c → Bool := fun x => (List.finRange (c - c / 2)).all (fun r => !(htF2Dot (G2 r) x))
   have hcnt1 : countBoolVecs c S1 = 2 ^ (c - c / 2) := (htF2_kernel_count_eq G1 hG1_ind).2
@@ -4790,34 +4839,1240 @@ theorem symplectic_clifford_isotropic_half_support (c : Nat) (M : SympMap c) :
     have h := (htF2_kernel_count_eq G2 hG2_ind).2
     have hsub : c - (c - c / 2) = c / 2 := by omega
     rwa [hsub] at h
-  have hunion : countBoolVecs c (fun x => S1 x || S2 x) ≤ countBoolVecs c S1 + countBoolVecs c S2 := by
-    unfold countBoolVecs
-    have hfilt_or : ∀ (L : List (BitVecF2 c)),
-        (L.filter (fun x => S1 x || S2 x)).length ≤
-          (L.filter S1).length + (L.filter S2).length := by
-      intro L
-      induction L with
-      | nil => exact Nat.le_refl 0
-      | cons x tl ih =>
-          simp only [List.filter_cons]
-          cases S1 x <;> cases S2 x <;> simp <;> omega
-    exact hfilt_or (allBitVecs c)
-  have hunion_bound : countBoolVecs c (fun x => S1 x || S2 x) ≤ 2 ^ (c - c / 2) + 2 ^ (c / 2) := by
-    rw [hcnt1, hcnt2] at hunion; exact hunion
+  have hunion : countBoolVecs c (fun x => S1 x || S2 x) ≤ countBoolVecs c S1 + countBoolVecs c S2 :=
+    countBoolVecs_or_le c S1 S2
   have hexp_bound : 2 ^ (c / 2) * countBoolVecs c (fun x => S1 x || S2 x) ≤ 2 * 2 ^ c := by
-    have h1 : 2 ^ (c / 2) * countBoolVecs c (fun x => S1 x || S2 x) ≤
-        2 ^ (c / 2) * (2 ^ (c - c / 2) + 2 ^ (c / 2)) :=
-      Nat.mul_le_mul_left _ hunion_bound
-    have h2 : 2 ^ (c / 2) * (2 ^ (c - c / 2) + 2 ^ (c / 2)) ≤ 2 * 2 ^ c := by
-      rw [Nat.mul_add, ← Nat.pow_add, ← Nat.pow_add]
-      have ha : c / 2 + (c - c / 2) = c := by omega
-      have hb : c / 2 + c / 2 ≤ c := by omega
-      rw [ha]
-      have hpow_le : 2 ^ (c / 2 + c / 2) ≤ 2 ^ c := Nat.pow_le_pow_right (by omega) hb
-      omega
-    exact Nat.le_trans h1 h2
-  exact ⟨L, S1, S2, hL_ind, hL_iso, hcnt1, hcnt2, hunion_bound, hexp_bound⟩
+    rw [hcnt1, hcnt2] at hunion
+    exact htHalfSupport_density_le c _ hunion
+  exact ⟨L, G1, G2, hL_ind, hL_iso, hG1_ind, hG1_span, hG2_ind, hG2_img, hcnt1, hcnt2, hexp_bound⟩
+
+/-- **Theorem 1.4(1) Support-Size Obstruction (`symplectic_clifford_isotropic_half_support`)**:
+    Counting form of `symplectic_clifford_linked_isotropic_supports`, kept with its original
+    statement for downstream users: the supports `S1`, `S2` are the `Z`-kernels of the linked
+    families `G1 ⊆ span(L) ∩ Z_0` and `G2 ⊆ M(span(L)) ∩ Z_0` built there, with
+    `|S1| = 2^⌈c/2⌉`, `|S2| = 2^⌊c/2⌋`, `|S1 ∪ S2| ≤ 2^⌈c/2⌉ + 2^⌊c/2⌋`, and
+    `2^⌊c/2⌋ |S1 ∪ S2| ≤ 2 · 2^c` (density at most `2^{1 - ⌊c/2⌋}`). -/
+theorem symplectic_clifford_isotropic_half_support (c : Nat) (M : SympMap c) :
+    ∃ (L : Fin c → SympVec c)
+      (S1 S2 : BitVecF2 c → Bool),
+      sympIndep L ∧ sympIsIsotropic L ∧
+      countBoolVecs c S1 = 2 ^ (c - c / 2) ∧
+      countBoolVecs c S2 = 2 ^ (c / 2) ∧
+      countBoolVecs c (fun x => S1 x || S2 x) ≤ 2 ^ (c - c / 2) + 2 ^ (c / 2) ∧
+      2 ^ (c / 2) * countBoolVecs c (fun x => S1 x || S2 x) ≤ 2 * 2 ^ c := by
+  obtain ⟨L, G1, G2, hL_ind, hL_iso, _, _, _, _, hcnt1, hcnt2, hexp⟩ :=
+    symplectic_clifford_linked_isotropic_supports c M
+  refine ⟨L, _, _, hL_ind, hL_iso, hcnt1, hcnt2, ?_, hexp⟩
+  have h := countBoolVecs_or_le c
+    (fun x => (List.finRange (c / 2)).all (fun i => !(htF2Dot (G1 i) x)))
+    (fun x => (List.finRange (c - c / 2)).all (fun r => !(htF2Dot (G2 r) x)))
+  rw [hcnt1, hcnt2] at h
+  exact h
 
 end SymplecticCliffordObstruction
+
+/-! ### Part 5: Hilbert-Space Clifford Unitaries, Pauli Covariance, & Stabilizer Retention
+
+  The symplectic obstruction above is lifted to actual `c`-qubit operators over the exact ring
+  `Z[1/sqrt(2), i]` (`ComplexPair DyadicQ`):
+  - unsigned Weyl operators `W(x, z) = X(x) Z(z)` on `Fin (2^c)` with the product law
+    `W(a) W(b) = (-1)^{z_a · x_b} W(a + b)`;
+  - Clifford generators `H_j`, `S_j`, `CNOT_{jk}`, `X_j`, `Z_j` written as Pauli combinations,
+    their unitarity, and the covariance law `C W(v) = η W(M_C v) C` with `η ∈ {±1, ±i}`;
+  - a constructive unit-norm stabilizer state for every Lagrangian, built by sign filtering
+    from `|0^c⟩` while keeping the norm exactly `1`;
+  - `Z`-eigenstate support confinement and the bad-set retention theorem
+    `htClifford_stabilizer_unit_retention`. -/
+
+section HilbertCliffordStabilizer
+
+open ComplexPair
+
+/-- Scalars `Z[1/sqrt(2), i]`, `c`-qubit kets, and `c`-qubit operators. -/
+abbrev HtCP := ComplexPair DyadicQ
+abbrev HtKet (c : Nat) := Fin (2 ^ c) → HtCP
+abbrev HtOp (c : Nat) := Mat (2 ^ c) (2 ^ c) HtCP
+
+/-- Sign `(-1)^b`. -/
+def htSgn (b : Bool) : HtCP := if b then -1 else 1
+
+theorem htSgn_false : htSgn false = 1 := rfl
+theorem htSgn_true : htSgn true = -1 := rfl
+
+theorem htSgn_xor (a b : Bool) : htSgn (xor a b) = htSgn a * htSgn b := by
+  cases a <;> cases b <;> simp only [htSgn, Bool.xor_false, Bool.xor_true, Bool.not_true,
+    Bool.not_false, Bool.false_eq_true, ↓reduceIte] <;> poly_ring_r
+
+theorem htSgn_mul_self (b : Bool) : htSgn b * htSgn b = 1 := by
+  rw [← htSgn_xor, Bool.xor_self]; rfl
+
+theorem conj_htSgn (b : Bool) : conj (htSgn b) = htSgn b := by
+  cases b <;> ext <;> simp [htSgn, conj] <;> poly_ring_r
+
+/-- Basis shift `|k⟩ ↦ |k ⊕ x⟩` on indices. -/
+def htShift {c : Nat} (k : Fin (2 ^ c)) (x : BitVecF2 c) : Fin (2 ^ c) :=
+  basisIndex (htF2Add (basisBits k) x)
+
+theorem htShift_bits {c : Nat} (k : Fin (2 ^ c)) (x : BitVecF2 c) :
+    basisBits (htShift k x) = htF2Add (basisBits k) x := basisBits_basisIndex _
+
+theorem htShift_shift {c : Nat} (k : Fin (2 ^ c)) (x y : BitVecF2 c) :
+    htShift (htShift k x) y = htShift k (htF2Add x y) := by
+  unfold htShift; rw [basisBits_basisIndex, htF2Add_assoc]
+
+theorem htShift_zero {c : Nat} (k : Fin (2 ^ c)) : htShift k (htF2Zero c) = k := by
+  unfold htShift; rw [htF2Add_zero, basisIndex_basisBits]
+
+theorem htShift_self {c : Nat} (k : Fin (2 ^ c)) (x : BitVecF2 c) :
+    htShift (htShift k x) x = k := by
+  rw [htShift_shift, htF2Add_self, htShift_zero]
+
+theorem htShift_eq_iff {c : Nat} (i k : Fin (2 ^ c)) (x : BitVecF2 c) :
+    i = htShift k x ↔ k = htShift i x := by
+  constructor
+  · intro h; rw [h, htShift_self]
+  · intro h; rw [h, htShift_self]
+
+/-- Unsigned Weyl operator `W(x, z) = X(x) Z(z)`: `W(x, z) |k⟩ = (-1)^{z · k} |k ⊕ x⟩`. -/
+def htWeyl {c : Nat} (v : SympVec c) : HtOp c := fun i k =>
+  if i = htShift k v.1 then htSgn (htF2Dot v.2 (basisBits k)) else 0
+
+/-- **Weyl product law**: `W(a) W(b) = (-1)^{z_a · x_b} W(a + b)`. -/
+theorem htWeyl_mul {c : Nat} (a b : SympVec c) :
+    matMul (htWeyl a) (htWeyl b) = matScale (htSgn (htF2Dot a.2 b.1)) (htWeyl (sympAdd a b)) := by
+  funext i k
+  simp only [matMul, matScale]
+  rw [finSum_eq_single (htShift k b.1) (fun l hl => by
+    simp only [htWeyl, hl, ↓reduceIte, mul_zero])]
+  simp only [htWeyl, ↓reduceIte, htShift_shift, sympAdd, htShift_bits, htF2Dot_add_right,
+    htF2Dot_add_left, htSgn_xor, htF2Add_comm b.1 a.1]
+  by_cases h : i = htShift k (htF2Add a.1 b.1)
+  · simp only [h, ↓reduceIte]; poly_ring_r
+  · simp only [h, ↓reduceIte, zero_mul, mul_zero]
+
+theorem htWeyl_zero (c : Nat) : htWeyl (sympZero c) = matId (2 ^ c) := by
+  funext i k
+  simp only [htWeyl, matId, sympZero, htShift_zero, htF2Dot_zero_left, htSgn_false]
+
+theorem htWeyl_cAdjoint {c : Nat} (v : SympVec c) :
+    cAdjoint (htWeyl v) = matScale (htSgn (htF2Dot v.2 v.1)) (htWeyl v) := by
+  funext i k
+  simp only [cAdjoint, matScale, htWeyl]
+  by_cases h : i = htShift k v.1
+  · subst h
+    simp only [htShift_self, ↓reduceIte, htShift_bits, htF2Dot_add_right, htSgn_xor]
+    rw [conj_mul, conj_htSgn, conj_htSgn, mul_comm]
+  · have h' : ¬ k = htShift i v.1 := fun e => h ((htShift_eq_iff i k v.1).mpr e)
+    simp only [h, h', ↓reduceIte, mul_zero]
+    ext <;> simp [conj, neg_zero]
+
+theorem htCAdj_matMul {m k n : Nat} (A : Mat m k HtCP) (B : Mat k n HtCP) :
+    cAdjoint (matMul A B) = matMul (cAdjoint B) (cAdjoint A) := by
+  funext i j
+  simp only [cAdjoint, matMul]
+  rw [conj_finSum]
+  exact finSum_congr (fun l => by rw [conj_mul, mul_comm])
+
+theorem htCAdj_matScale {m n : Nat} (α : HtCP) (A : Mat m n HtCP) :
+    cAdjoint (matScale α A) = matScale (conj α) (cAdjoint A) :=
+  funext (fun i => funext (fun j => conj_mul α (A j i)))
+
+theorem htCAdj_matAdd {m n : Nat} (A B : Mat m n HtCP) :
+    cAdjoint (matAdd A B) = matAdd (cAdjoint A) (cAdjoint B) :=
+  funext (fun i => funext (fun j => conj_add (A j i) (B j i)))
+
+theorem htMatScale_mul {m n : Nat} (a b : HtCP) (A : Mat m n HtCP) :
+    matScale a (matScale b A) = matScale (a * b) A :=
+  funext (fun i => funext (fun j => (mul_assoc a b (A i j)).symm))
+
+theorem htMatScale_one {m n : Nat} (A : Mat m n HtCP) : matScale (1 : HtCP) A = A :=
+  funext (fun i => funext (fun j => one_mul (A i j)))
+
+theorem htIsUnitary_mul {n : Nat} {A B : Mat n n HtCP}
+    (hA : IsUnitaryMat A) (hB : IsUnitaryMat B) : IsUnitaryMat (matMul A B) := by
+  refine ⟨?_, ?_⟩
+  · rw [htCAdj_matMul, matMul_assoc, ← matMul_assoc (cAdjoint A) A B,
+        hA.1, matMul_id_left, hB.1]
+  · rw [htCAdj_matMul, matMul_assoc, ← matMul_assoc B (cAdjoint B) (cAdjoint A),
+        hB.2, matMul_id_left, hA.2]
+
+/-- Every Weyl operator is unitary. -/
+theorem htWeyl_unitary {c : Nat} (v : SympVec c) : IsUnitaryMat (htWeyl v) := by
+  have hvv : sympAdd v v = sympZero c := Prod.ext (htF2Add_self _) (htF2Add_self _)
+  have hsq : matMul (htWeyl v) (htWeyl v) = matScale (htSgn (htF2Dot v.2 v.1)) (matId (2 ^ c)) := by
+    rw [htWeyl_mul, hvv, htWeyl_zero]
+  refine ⟨?_, ?_⟩
+  · rw [htWeyl_cAdjoint, matMul_scale_left, hsq, htMatScale_mul, htSgn_mul_self, htMatScale_one]
+  · rw [htWeyl_cAdjoint, matMul_scale_right, hsq, htMatScale_mul, htSgn_mul_self, htMatScale_one]
+
+/-- Commutation law `W(a) W(b) = (-1)^{ω(a, b)} W(b) W(a)`. -/
+theorem htWeyl_comm {c : Nat} (a b : SympVec c) :
+    matMul (htWeyl a) (htWeyl b) = matScale (htSgn (sympForm a b)) (matMul (htWeyl b) (htWeyl a)) := by
+  have hab : sympAdd b a = sympAdd a b := Prod.ext (htF2Add_comm _ _) (htF2Add_comm _ _)
+  rw [htWeyl_mul, htWeyl_mul, hab, htMatScale_mul]
+  congr 1
+  unfold sympForm
+  rw [htF2Dot_comm a.1 b.2, htSgn_xor]
+  rw [mul_comm (htSgn (htF2Dot b.2 a.1)) (htSgn (htF2Dot a.2 b.1)), mul_assoc, htSgn_mul_self,
+    mul_one]
+
+/-- Entry formulas for multiplying by a Weyl operator on either side. -/
+theorem htMul_weyl_right {c : Nat} (A : HtOp c) (v : SympVec c) (i k : Fin (2 ^ c)) :
+    matMul A (htWeyl v) i k = A i (htShift k v.1) * htSgn (htF2Dot v.2 (basisBits k)) := by
+  simp only [matMul]
+  rw [finSum_eq_single (htShift k v.1) (fun l hl => by simp only [htWeyl, hl, ↓reduceIte, mul_zero])]
+  simp only [htWeyl, ↓reduceIte]
+
+theorem htMul_weyl_left {c : Nat} (A : HtOp c) (v : SympVec c) (i k : Fin (2 ^ c)) :
+    matMul (htWeyl v) A i k =
+      htSgn (htF2Dot v.2 (basisBits (htShift i v.1))) * A (htShift i v.1) k := by
+  simp only [matMul]
+  rw [finSum_eq_single (htShift i v.1) (fun l hl => by
+    have hne : ¬ i = htShift l v.1 := fun e => hl ((htShift_eq_iff i l v.1).mp e)
+    simp only [htWeyl, hne, ↓reduceIte, zero_mul])]
+  simp only [htWeyl, htShift_self, ↓reduceIte]
+
+theorem htConj_zero : conj (0 : HtCP) = 0 := by decide
+
+/-- Monomial matrix `|k⟩ ↦ α(k) |π k⟩`. -/
+def htMonoMat {c : Nat} (π : Fin (2 ^ c) → Fin (2 ^ c)) (α : Fin (2 ^ c) → HtCP) : HtOp c :=
+  fun i k => if i = π k then α k else 0
+
+/-- A monomial matrix with involutive permutation and unit phases is unitary. -/
+theorem htMonoMat_unitary {c : Nat} (π : Fin (2 ^ c) → Fin (2 ^ c)) (α : Fin (2 ^ c) → HtCP)
+    (hπ : ∀ k, π (π k) = k) (hα : ∀ k, conj (α k) * α k = 1) :
+    IsUnitaryMat (htMonoMat π α) := by
+  have hiff : ∀ i l, i = π l ↔ l = π i := fun i l =>
+    ⟨fun h => by rw [h, hπ], fun h => by rw [h, hπ]⟩
+  refine ⟨?_, ?_⟩
+  · funext i k
+    simp only [matMul, cAdjoint, htMonoMat, matId]
+    rw [finSum_eq_single (π i) (fun l hl => by
+      have hne : ¬ l = π i := hl
+      simp only [hne, ↓reduceIte]; rw [htConj_zero, zero_mul])]
+    by_cases h : i = k
+    · subst h; simp only [↓reduceIte]; exact hα i
+    · have hne : ¬ π i = π k := fun e => h (by rw [← hπ i, e, hπ])
+      simp only [h, hne, ↓reduceIte, mul_zero]
+  · funext i k
+    simp only [matMul, cAdjoint, htMonoMat, matId]
+    rw [finSum_eq_single (π i) (fun l hl => by
+      have hne : ¬ i = π l := fun e => hl ((hiff i l).mp e)
+      simp only [hne, ↓reduceIte, zero_mul])]
+    by_cases h : i = k
+    · subst h; simp only [hπ, ↓reduceIte]; rw [mul_comm]; exact hα (π i)
+    · have hne : ¬ k = i := fun e => h e.symm
+      simp only [hπ, ↓reduceIte, h, hne]
+      rw [htConj_zero, mul_zero]
+
+/-- Scaled basis vector `b · e_j` in `𝔽₂ᶜ`. -/
+def htBasisIf {c : Nat} (b : Bool) (j : Fin c) : BitVecF2 c := fun t => b && decide (t = j)
+
+theorem htF2Dot_basisIf_left {c : Nat} (b : Bool) (j : Fin c) (w : BitVecF2 c) :
+    htF2Dot (htBasisIf b j) w = (b && w j) := by
+  cases b
+  · have h0 : htBasisIf false j = htF2Zero c := funext (fun _ => rfl)
+    rw [h0, htF2Dot_zero_left]; rfl
+  · have h1 : htBasisIf true j = htF2Basis j := funext (fun _ => rfl)
+    rw [h1, htF2Dot_basis_left]; rfl
+
+theorem htF2Dot_basisIf_right {c : Nat} (w : BitVecF2 c) (b : Bool) (j : Fin c) :
+    htF2Dot w (htBasisIf b j) = (b && w j) := by
+  rw [htF2Dot_comm, htF2Dot_basisIf_left]
+
+theorem htSympAdd_self {c : Nat} (u : SympVec c) : sympAdd u u = sympZero c :=
+  Prod.ext (htF2Add_self u.1) (htF2Add_self u.2)
+
+theorem htSympAdd_comm {c : Nat} (u v : SympVec c) : sympAdd u v = sympAdd v u :=
+  Prod.ext (htF2Add_comm u.1 v.1) (htF2Add_comm u.2 v.2)
+
+/-- Pauli `X_j` and `Z_j` as symplectic vectors. -/
+def htSympX {c : Nat} (j : Fin c) : SympVec c := (htF2Basis j, htF2Zero c)
+def htSympZ {c : Nat} (j : Fin c) : SympVec c := (htF2Zero c, htF2Basis j)
+
+/-- Exact scalars: `1/sqrt(2)`, `i`. -/
+def htInvSqrt2 : HtCP := ofReal DyadicQ.invSqrt2
+def htI : HtCP := ⟨0, 1⟩
+
+theorem htInvSqrt2_sq_two : htInvSqrt2 * htInvSqrt2 + htInvSqrt2 * htInvSqrt2 = 1 := by decide
+theorem htI_mul_htI : htI * htI = -1 := by decide
+theorem conj_htI_mul_htI : conj htI * htI = 1 := by decide
+theorem conj_htInvSqrt2 : conj htInvSqrt2 = htInvSqrt2 := by decide
+
+/-! ##### Clifford generators: matrices, symplectic action, unitarity, covariance -/
+
+/-- Elementary `c`-qubit Clifford generators. -/
+inductive HtCliffordGate (c : Nat) where
+  | had (j : Fin c)
+  | phaseS (j : Fin c)
+  | cnot (j k : Fin c) (hjk : j ≠ k)
+  | pauliX (j : Fin c)
+  | pauliZ (j : Fin c)
+
+/-- A Clifford circuit, listed in time order (head applied first). -/
+abbrev HtCliffordCircuit (c : Nat) := List (HtCliffordGate c)
+
+/-- `H_j = (X_j + Z_j) / sqrt(2)`. -/
+def htHadMat {c : Nat} (j : Fin c) : HtOp c :=
+  matScale htInvSqrt2 (matAdd (htWeyl (htSympX j)) (htWeyl (htSympZ j)))
+
+/-- `S_j = diag(1, i)` on qubit `j`. -/
+def htPhaseSMat {c : Nat} (j : Fin c) : HtOp c :=
+  htMonoMat (fun k => k) (fun k => if basisBits k j then htI else 1)
+
+/-- `CNOT` with control `j` and target `t`: `|k⟩ ↦ |k ⊕ k_j e_t⟩`. -/
+def htCnotPerm {c : Nat} (j t : Fin c) (k : Fin (2 ^ c)) : Fin (2 ^ c) :=
+  htShift k (htBasisIf (basisBits k j) t)
+
+def htCnotMat {c : Nat} (j t : Fin c) : HtOp c := htMonoMat (htCnotPerm j t) (fun _ => 1)
+
+def htGateMat {c : Nat} : HtCliffordGate c → HtOp c
+  | .had j => htHadMat j
+  | .phaseS j => htPhaseSMat j
+  | .cnot j t _ => htCnotMat j t
+  | .pauliX j => htWeyl (htSympX j)
+  | .pauliZ j => htWeyl (htSympZ j)
+
+theorem htHadMat_cAdjoint {c : Nat} (j : Fin c) : cAdjoint (htHadMat j) = htHadMat j := by
+  unfold htHadMat
+  rw [htCAdj_matScale, htCAdj_matAdd, htWeyl_cAdjoint, htWeyl_cAdjoint, conj_htInvSqrt2]
+  simp only [htSympX, htSympZ, htF2Dot_zero_left, htF2Dot_zero_right, htSgn_false, htMatScale_one]
+
+theorem htHadMat_sq {c : Nat} (j : Fin c) : matMul (htHadMat j) (htHadMat j) = matId (2 ^ c) := by
+  unfold htHadMat
+  rw [matMul_scale_left, matMul_scale_right, matMul_add_left, matMul_add_right, matMul_add_right,
+    htWeyl_mul, htWeyl_mul, htWeyl_mul, htWeyl_mul]
+  have hjj : htF2Dot (htF2Basis j) (htF2Basis j) = true := by
+    rw [htF2Dot_basis_left]; simp [htF2Basis]
+  rw [htSympAdd_self, htSympAdd_self, htSympAdd_comm (htSympZ j), htWeyl_zero]
+  simp only [htSympX, htSympZ, htF2Dot_zero_left, htF2Dot_zero_right, hjj, htSgn_false, htSgn_true]
+  funext i k
+  simp only [matScale, matAdd]
+  have key : ∀ a b : HtCP, htInvSqrt2 * (htInvSqrt2 * (1 * a + 1 * b + (-1 * b + 1 * a))) = a := by
+    intro a b
+    calc htInvSqrt2 * (htInvSqrt2 * (1 * a + 1 * b + (-1 * b + 1 * a)))
+        = (htInvSqrt2 * htInvSqrt2 + htInvSqrt2 * htInvSqrt2) * a := by poly_ring_r
+      _ = a := by rw [htInvSqrt2_sq_two, one_mul]
+  exact key _ _
+
+theorem htGateMat_unitary {c : Nat} (g : HtCliffordGate c) : IsUnitaryMat (htGateMat g) := by
+  cases g with
+  | had j =>
+      show IsUnitaryMat (htHadMat j)
+      unfold IsUnitaryMat
+      rw [htHadMat_cAdjoint, htHadMat_sq]; exact ⟨rfl, rfl⟩
+  | phaseS j =>
+      refine htMonoMat_unitary _ _ (fun _ => rfl) (fun k => ?_)
+      cases basisBits k j
+      · decide
+      · exact conj_htI_mul_htI
+  | cnot j t hjt =>
+      refine htMonoMat_unitary _ _ (fun k => ?_) (fun _ => by decide)
+      unfold htCnotPerm
+      have hbit : basisBits (htShift k (htBasisIf (basisBits k j) t)) j = basisBits k j := by
+        rw [htShift_bits]
+        have hd : decide (j = t) = false := decide_eq_false hjt
+        simp [htF2Add, htBasisIf, hd]
+      rw [hbit, htShift_self]
+  | pauliX j => exact htWeyl_unitary _
+  | pauliZ j => exact htWeyl_unitary _
+
+/-- Symplectic actions of the generators (all involutions). -/
+def htHadApply {c : Nat} (j : Fin c) (v : SympVec c) : SympVec c :=
+  (htF2Add v.1 (htBasisIf (xor (v.1 j) (v.2 j)) j), htF2Add v.2 (htBasisIf (xor (v.1 j) (v.2 j)) j))
+
+def htPhaseSApply {c : Nat} (j : Fin c) (v : SympVec c) : SympVec c :=
+  (v.1, htF2Add v.2 (htBasisIf (v.1 j) j))
+
+def htCnotApply {c : Nat} (j t : Fin c) (v : SympVec c) : SympVec c :=
+  (htF2Add v.1 (htBasisIf (v.1 j) t), htF2Add v.2 (htBasisIf (v.2 t) j))
+
+/-- A linear, form-preserving involution of `(𝔽₂²ᶜ, ω)` as a `SympMap`. -/
+def htInvolSympMap {c : Nat} (f : SympVec c → SympVec c)
+    (hadd : ∀ u v, f (sympAdd u v) = sympAdd (f u) (f v))
+    (hinv : ∀ v, f (f v) = v)
+    (hform : ∀ u v, sympForm (f u) (f v) = sympForm u v) : SympMap c where
+  apply := f
+  inv := f
+  apply_add := hadd
+  left_inv := hinv
+  right_inv := hinv
+  preserves_form := hform
+
+theorem htF2Add_basisIf_xor {c : Nat} (a b : Bool) (j : Fin c) :
+    htBasisIf (xor a b) j = htF2Add (htBasisIf a j) (htBasisIf b j) := by
+  funext t; simp only [htBasisIf, htF2Add]; cases a <;> cases b <;> simp
+
+theorem htF2Dot_basisIf_basisIf {c : Nat} (a b : Bool) (j t : Fin c) :
+    htF2Dot (htBasisIf a j) (htBasisIf b t) = (a && (b && decide (j = t))) := by
+  rw [htF2Dot_basisIf_left]; rfl
+
+theorem htF2Add_apply {c : Nat} (u v : BitVecF2 c) (s : Fin c) :
+    htF2Add u v s = xor (u s) (v s) := rfl
+
+theorem htF2Add_basisIf_apply {c : Nat} (w : BitVecF2 c) (b : Bool) (t s : Fin c) :
+    htF2Add w (htBasisIf b t) s = xor (w s) (b && decide (s = t)) := rfl
+
+theorem htF2Add_basisIf_apply_self {c : Nat} (w : BitVecF2 c) (b : Bool) (j : Fin c) :
+    htF2Add w (htBasisIf b j) j = xor (w j) b := by
+  simp [htF2Add, htBasisIf]
+
+def htHadSymp {c : Nat} (j : Fin c) : SympMap c :=
+  htInvolSympMap (htHadApply j)
+    (fun u v => by
+      refine Prod.ext (funext fun t => ?_) (funext fun t => ?_) <;>
+      · simp only [htHadApply, sympAdd, htF2Add, htBasisIf]
+        cases u.1 t <;> cases v.1 t <;> cases u.2 t <;> cases v.2 t <;> cases u.1 j <;>
+          cases v.1 j <;> cases u.2 j <;> cases v.2 j <;> cases decide (t = j) <;> rfl)
+    (fun v => by
+      refine Prod.ext (funext fun t => ?_) (funext fun t => ?_) <;>
+      · simp only [htHadApply, htF2Add, htBasisIf, decide_true, Bool.and_true]
+        cases v.1 t <;> cases v.2 t <;> cases v.1 j <;> cases v.2 j <;> cases decide (t = j) <;> rfl)
+    (fun u v => by
+      simp only [sympForm, htHadApply, htF2Dot_add_left, htF2Dot_add_right, htF2Dot_basisIf_left,
+        htF2Dot_basisIf_right, htF2Add_basisIf_apply_self]
+      cases htF2Dot u.1 v.2 <;> cases htF2Dot u.2 v.1 <;> cases u.1 j <;> cases v.1 j <;>
+        cases u.2 j <;> cases v.2 j <;> rfl)
+
+def htPhaseSSymp {c : Nat} (j : Fin c) : SympMap c :=
+  htInvolSympMap (htPhaseSApply j)
+    (fun u v => by
+      refine Prod.ext rfl (funext fun t => ?_)
+      simp only [htPhaseSApply, sympAdd, htF2Add, htBasisIf]
+      cases u.2 t <;> cases v.2 t <;> cases u.1 j <;> cases v.1 j <;> cases decide (t = j) <;> rfl)
+    (fun v => by
+      refine Prod.ext rfl (funext fun t => ?_)
+      simp only [htPhaseSApply, htF2Add, htBasisIf]
+      cases v.2 t <;> cases v.1 j <;> cases decide (t = j) <;> rfl)
+    (fun u v => by
+      simp only [sympForm, htPhaseSApply, htF2Dot_add_left, htF2Dot_add_right, htF2Dot_basisIf_left,
+        htF2Dot_basisIf_right]
+      cases htF2Dot u.1 v.2 <;> cases htF2Dot u.2 v.1 <;> cases u.1 j <;> cases v.1 j <;> rfl)
+
+def htCnotSymp {c : Nat} (j t : Fin c) (hjt : j ≠ t) : SympMap c :=
+  have hd : decide (j = t) = false := decide_eq_false hjt
+  have hd' : decide (t = j) = false := decide_eq_false (fun e => hjt e.symm)
+  htInvolSympMap (htCnotApply j t)
+    (fun u v => by
+      refine Prod.ext (funext fun s => ?_) (funext fun s => ?_)
+      · simp only [htCnotApply, sympAdd, htF2Add, htBasisIf]
+        cases u.1 s <;> cases v.1 s <;> cases u.1 j <;> cases v.1 j <;> cases decide (s = t) <;> rfl
+      · simp only [htCnotApply, sympAdd, htF2Add, htBasisIf]
+        cases u.2 s <;> cases v.2 s <;> cases u.2 t <;> cases v.2 t <;> cases decide (s = j) <;> rfl)
+    (fun v => by
+      refine Prod.ext (funext fun s => ?_) (funext fun s => ?_)
+      · simp only [htCnotApply, htF2Add, htBasisIf, hd, Bool.and_false, Bool.xor_false]
+        cases v.1 s <;> cases v.1 j <;> cases decide (s = t) <;> rfl
+      · simp only [htCnotApply, htF2Add, htBasisIf, hd', Bool.and_false, Bool.xor_false]
+        cases v.2 s <;> cases v.2 t <;> cases decide (s = j) <;> rfl)
+    (fun u v => by
+      simp only [sympForm, htCnotApply, htF2Dot_add_left, htF2Dot_add_right, htF2Dot_basisIf_left,
+        htF2Dot_basisIf_right, htF2Add_basisIf_apply, hd, hd', Bool.and_false, Bool.xor_false]
+      cases htF2Dot u.1 v.2 <;> cases htF2Dot u.2 v.1 <;> cases u.1 j <;> cases v.1 j <;>
+        cases u.2 t <;> cases v.2 t <;> rfl)
+
+def htGateSymp {c : Nat} : HtCliffordGate c → SympMap c
+  | .had j => htHadSymp j
+  | .phaseS j => htPhaseSSymp j
+  | .cnot j t hjt => htCnotSymp j t hjt
+  | .pauliX _ => SympMap.id c
+  | .pauliZ _ => SympMap.id c
+
+/-- Composition `M ∘ N` in `Sp(2c, 𝔽₂)`. -/
+def htSympComp {c : Nat} (M N : SympMap c) : SympMap c where
+  apply := fun v => M.apply (N.apply v)
+  inv := fun v => N.inv (M.inv v)
+  apply_add := fun u v => by rw [N.apply_add, M.apply_add]
+  left_inv := fun v => by rw [M.left_inv, N.left_inv]
+  right_inv := fun v => by rw [N.right_inv, M.right_inv]
+  preserves_form := fun u v => by rw [M.preserves_form, N.preserves_form]
+
+/-- Covariance phases `η(g, v)`. -/
+def htGatePhase {c : Nat} : HtCliffordGate c → SympVec c → HtCP
+  | .had j, v => htSgn (v.1 j && v.2 j)
+  | .phaseS j, v => if v.1 j then htI else 1
+  | .cnot _ _ _, _ => 1
+  | .pauliX j, v => htSgn (v.2 j)
+  | .pauliZ j, v => htSgn (v.1 j)
+
+theorem htHadApply_add_X {c : Nat} (j : Fin c) (v : SympVec c) :
+    sympAdd (htHadApply j v) (htSympX j) =
+      sympAdd (if xor (v.1 j) (v.2 j) then htSympZ j else htSympX j) v := by
+  refine Prod.ext (funext fun t => ?_) (funext fun t => ?_) <;>
+  · by_cases ht : t = j
+    · subst ht
+      cases h1 : v.1 t <;> cases h2 : v.2 t <;>
+        simp [htHadApply, sympAdd, htF2Add, htBasisIf, htSympX, htSympZ, htF2Basis, htF2Zero, h1, h2]
+    · cases h1 : v.1 j <;> cases h2 : v.2 j <;>
+        simp [htHadApply, sympAdd, htF2Add, htBasisIf, htSympX, htSympZ, htF2Basis, htF2Zero, h1, h2, ht]
+
+theorem htHadApply_add_Z {c : Nat} (j : Fin c) (v : SympVec c) :
+    sympAdd (htHadApply j v) (htSympZ j) =
+      sympAdd (if xor (v.1 j) (v.2 j) then htSympX j else htSympZ j) v := by
+  refine Prod.ext (funext fun t => ?_) (funext fun t => ?_) <;>
+  · by_cases ht : t = j
+    · subst ht
+      cases h1 : v.1 t <;> cases h2 : v.2 t <;>
+        simp [htHadApply, sympAdd, htF2Add, htBasisIf, htSympX, htSympZ, htF2Basis, htF2Zero, h1, h2]
+    · cases h1 : v.1 j <;> cases h2 : v.2 j <;>
+        simp [htHadApply, sympAdd, htF2Add, htBasisIf, htSympX, htSympZ, htF2Basis, htF2Zero, h1, h2, ht]
+
+/-- `H_j W(v) = (-1)^{x_j z_j} W(H_j v) H_j`. -/
+theorem htHad_covariance {c : Nat} (j : Fin c) (v : SympVec c) :
+    matMul (htHadMat j) (htWeyl v) =
+      matScale (htSgn (v.1 j && v.2 j)) (matMul (htWeyl (htHadApply j v)) (htHadMat j)) := by
+  unfold htHadMat
+  rw [matMul_scale_left, matMul_add_left, htWeyl_mul, htWeyl_mul, matMul_scale_right,
+    matMul_add_right, htWeyl_mul, htWeyl_mul, htHadApply_add_X, htHadApply_add_Z]
+  have hz : (htHadApply j v).2 j = v.1 j := by
+    simp only [htHadApply, htF2Add_basisIf_apply_self]
+    cases v.1 j <;> cases v.2 j <;> rfl
+  simp only [htSympX, htSympZ, htF2Dot_zero_left, htF2Dot_zero_right, htF2Dot_basis_left,
+    htF2Dot_basis_right, hz]
+  cases h1 : v.1 j <;> cases h2 : v.2 j <;>
+    simp only [Bool.xor_false, Bool.xor_true, Bool.not_false, Bool.not_true, Bool.false_eq_true,
+      ↓reduceIte, Bool.and_false, Bool.and_true, htSgn_false, htSgn_true] <;>
+    funext i k <;> simp only [matScale, matAdd] <;> poly_ring_r
+
+/-- `S_j W(v) = i^{x_j} W(S_j v) S_j`. -/
+theorem htPhaseS_covariance {c : Nat} (j : Fin c) (v : SympVec c) :
+    matMul (htPhaseSMat j) (htWeyl v) =
+      matScale (if v.1 j then htI else 1) (matMul (htWeyl (htPhaseSApply j v)) (htPhaseSMat j)) := by
+  funext i k
+  rw [htMul_weyl_right]
+  simp only [matScale]
+  rw [htMul_weyl_left]
+  simp only [htPhaseSMat, htMonoMat, htPhaseSApply]
+  by_cases h : i = htShift k v.1
+  · subst h
+    simp only [htShift_self, ↓reduceIte, htShift_bits, htF2Dot_add_left, htF2Dot_basisIf_left,
+      htSgn_xor, htF2Add_apply]
+    generalize htSgn (htF2Dot v.2 (basisBits k)) = sg
+    cases h1 : v.1 j <;> cases h2 : basisBits k j <;>
+      simp only [Bool.xor_false, Bool.xor_true, Bool.not_false, Bool.xor_self, Bool.false_eq_true,
+        ↓reduceIte, Bool.and_false, Bool.and_true, htSgn_false, htSgn_true]
+    · poly_ring_r
+    · poly_ring_r
+    · poly_ring_r
+    · rw [show htI * (sg * -1 * htI) = -(htI * htI) * sg by poly_ring_r, htI_mul_htI]
+      poly_ring_r
+  · have h' : ¬ htShift i v.1 = k := fun e => h ((htShift_eq_iff i k v.1).mpr e.symm)
+    simp only [h, h', ↓reduceIte, zero_mul, mul_zero]
+
+theorem htCnotPerm_shift {c : Nat} (j t : Fin c) (k : Fin (2 ^ c)) (x : BitVecF2 c) :
+    htCnotPerm j t (htShift k x) = htShift (htCnotPerm j t k) (htF2Add x (htBasisIf (x j) t)) := by
+  unfold htCnotPerm
+  rw [htShift_shift, htShift_shift, htShift_bits]
+  congr 1
+  funext s
+  simp only [htF2Add, htBasisIf]
+  cases basisBits k j <;> cases x j <;> cases x s <;> cases decide (s = t) <;> rfl
+
+/-- `CNOT_{jt} W(v) = W(CNOT_{jt} v) CNOT_{jt}`. -/
+theorem htCnot_covariance {c : Nat} (j t : Fin c) (hjt : j ≠ t) (v : SympVec c) :
+    matMul (htCnotMat j t) (htWeyl v) =
+      matScale 1 (matMul (htWeyl (htCnotApply j t v)) (htCnotMat j t)) := by
+  have hd' : decide (t = j) = false := decide_eq_false (fun e => hjt e.symm)
+  funext i k
+  rw [htMul_weyl_right]
+  simp only [matScale]
+  rw [htMul_weyl_left]
+  simp only [htCnotMat, htMonoMat]
+  have hkey := htCnotPerm_shift j t k v.1
+  by_cases h : i = htCnotPerm j t (htShift k v.1)
+  · have h' : htShift i (htCnotApply j t v).1 = htCnotPerm j t k := by
+      rw [h, hkey]; exact htShift_self _ _
+    rw [h']
+    simp only [h, ↓reduceIte]
+    have hdot : htF2Dot (htCnotApply j t v).2 (basisBits (htCnotPerm j t k)) =
+        htF2Dot v.2 (basisBits k) := by
+      simp only [htCnotApply, htCnotPerm, htShift_bits, htF2Dot_add_left, htF2Dot_add_right,
+        htF2Dot_basisIf_left, htF2Dot_basisIf_right, hd', Bool.and_false, Bool.xor_false,
+        htF2Add_basisIf_apply]
+      cases htF2Dot v.2 (basisBits k) <;> cases v.2 t <;> cases basisBits k j <;> rfl
+    rw [hdot]; poly_ring_r
+  · have h' : ¬ htShift i (htCnotApply j t v).1 = htCnotPerm j t k := by
+      intro e
+      apply h
+      rw [hkey]
+      exact (htShift_eq_iff _ _ _).mpr e.symm
+    simp only [h, h', ↓reduceIte, zero_mul, mul_zero]
+
+/-- **Gate-level Pauli covariance**: `g W(v) = η(g, v) W(M_g v) g`. -/
+theorem htGate_covariance {c : Nat} (g : HtCliffordGate c) (v : SympVec c) :
+    matMul (htGateMat g) (htWeyl v) =
+      matScale (htGatePhase g v) (matMul (htWeyl ((htGateSymp g).apply v)) (htGateMat g)) := by
+  cases g with
+  | had j => exact htHad_covariance j v
+  | phaseS j => exact htPhaseS_covariance j v
+  | cnot j t hjt => exact htCnot_covariance j t hjt v
+  | pauliX j =>
+      show matMul (htWeyl (htSympX j)) (htWeyl v) =
+        matScale (htSgn (v.2 j)) (matMul (htWeyl v) (htWeyl (htSympX j)))
+      rw [htWeyl_comm]
+      congr 2
+      simp [sympForm, htSympX, htF2Dot_basis_left, htF2Dot_zero_left]
+  | pauliZ j =>
+      show matMul (htWeyl (htSympZ j)) (htWeyl v) =
+        matScale (htSgn (v.1 j)) (matMul (htWeyl v) (htWeyl (htSympZ j)))
+      rw [htWeyl_comm]
+      congr 2
+      simp [sympForm, htSympZ, htF2Dot_basis_left, htF2Dot_zero_left]
+
+/-! ##### Clifford circuits: unitary semantics, symplectic semantics, covariance -/
+
+/-- Unitary semantics: `U_{g :: C} = U_C · g` (the head gate acts first). -/
+def htEvalCliffordMat {c : Nat} : HtCliffordCircuit c → HtOp c
+  | [] => matId (2 ^ c)
+  | g :: C => matMul (htEvalCliffordMat C) (htGateMat g)
+
+/-- Symplectic semantics: `M_{g :: C} = M_C ∘ M_g`. -/
+def htCliffordToSymp {c : Nat} : HtCliffordCircuit c → SympMap c
+  | [] => SympMap.id c
+  | g :: C => htSympComp (htCliffordToSymp C) (htGateSymp g)
+
+/-- Accumulated covariance phase. -/
+def htCliffordPhase {c : Nat} : HtCliffordCircuit c → SympVec c → HtCP
+  | [], _ => 1
+  | g :: C, v => htGatePhase g v * htCliffordPhase C ((htGateSymp g).apply v)
+
+theorem htEvalCliffordMat_unitary {c : Nat} (C : HtCliffordCircuit c) :
+    IsUnitaryMat (htEvalCliffordMat C) := by
+  induction C with
+  | nil => exact isUnitaryMat_id _
+  | cons g C ih => exact htIsUnitary_mul ih (htGateMat_unitary g)
+
+/-- **Circuit-level Pauli covariance**: `U_C W(v) = η(C, v) W(M_C v) U_C`. -/
+theorem htClifford_covariance {c : Nat} (C : HtCliffordCircuit c) (v : SympVec c) :
+    matMul (htEvalCliffordMat C) (htWeyl v) =
+      matScale (htCliffordPhase C v)
+        (matMul (htWeyl ((htCliffordToSymp C).apply v)) (htEvalCliffordMat C)) := by
+  induction C generalizing v with
+  | nil =>
+      simp only [htEvalCliffordMat, htCliffordPhase, htCliffordToSymp, SympMap.id]
+      rw [matMul_id_left, matMul_id_right, htMatScale_one]
+  | cons g C ih =>
+      simp only [htEvalCliffordMat, htCliffordPhase, htCliffordToSymp, htSympComp]
+      rw [matMul_assoc, htGate_covariance, matMul_scale_right, ← matMul_assoc, ih,
+        matMul_scale_left, matMul_assoc, htMatScale_mul]
+
+/-- Phases in `{1, -1, i, -i}`. -/
+def htIsQuarterPhase (η : HtCP) : Prop := η = 1 ∨ η = -1 ∨ η = htI ∨ η = -htI
+
+theorem htIsQuarterPhase_mul {a b : HtCP} (ha : htIsQuarterPhase a) (hb : htIsQuarterPhase b) :
+    htIsQuarterPhase (a * b) := by
+  rcases ha with rfl | rfl | rfl | rfl <;> rcases hb with rfl | rfl | rfl | rfl <;>
+    unfold htIsQuarterPhase <;> decide
+
+theorem htIsQuarterPhase_unit {a : HtCP} (ha : htIsQuarterPhase a) :
+    conj a * a = 1 ∧ normSq a = 1 := by
+  rcases ha with rfl | rfl | rfl | rfl <;> decide
+
+theorem htIsQuarterPhase_sgn (b : Bool) : htIsQuarterPhase (htSgn b) := by
+  cases b
+  · exact Or.inl rfl
+  · exact Or.inr (Or.inl rfl)
+
+theorem htGatePhase_quarter {c : Nat} (g : HtCliffordGate c) (v : SympVec c) :
+    htIsQuarterPhase (htGatePhase g v) := by
+  cases g with
+  | had j => exact htIsQuarterPhase_sgn _
+  | phaseS j =>
+      show htIsQuarterPhase (if v.1 j then htI else 1)
+      cases v.1 j
+      · exact Or.inl rfl
+      · exact Or.inr (Or.inr (Or.inl rfl))
+  | cnot j t hjt => exact Or.inl rfl
+  | pauliX j => exact htIsQuarterPhase_sgn _
+  | pauliZ j => exact htIsQuarterPhase_sgn _
+
+theorem htCliffordPhase_quarter {c : Nat} (C : HtCliffordCircuit c) (v : SympVec c) :
+    htIsQuarterPhase (htCliffordPhase C v) := by
+  induction C generalizing v with
+  | nil => exact Or.inl rfl
+  | cons g C ih => exact htIsQuarterPhase_mul (htGatePhase_quarter g v) (ih _)
+
+/-- **Clifford conjugation law (`htClifford_conjugation`)**: for every Clifford circuit `C` and
+    every Pauli `v`, `U_C W(v) U_C† = η W(M_C v)` with `η ∈ {±1, ±i}` and `|η|² = 1`. -/
+theorem htClifford_conjugation {c : Nat} (C : HtCliffordCircuit c) (v : SympVec c) :
+    ∃ η : HtCP, htIsQuarterPhase η ∧ normSq η = 1 ∧
+      matMul (matMul (htEvalCliffordMat C) (htWeyl v)) (cAdjoint (htEvalCliffordMat C)) =
+        matScale η (htWeyl ((htCliffordToSymp C).apply v)) := by
+  refine ⟨htCliffordPhase C v, htCliffordPhase_quarter C v,
+    (htIsQuarterPhase_unit (htCliffordPhase_quarter C v)).2, ?_⟩
+  rw [htClifford_covariance, matMul_scale_left, matMul_assoc, (htEvalCliffordMat_unitary C).2,
+    matMul_id_right]
+
+/-! ##### Kets: operator action, norms, and the stabilizer predicate -/
+
+theorem htCMatVec_weyl {c : Nat} (v : SympVec c) (φ : HtKet c) (i : Fin (2 ^ c)) :
+    cMatVec (htWeyl v) φ i = htSgn (htF2Dot v.2 (basisBits (htShift i v.1))) * φ (htShift i v.1) := by
+  simp only [cMatVec]
+  rw [finSum_eq_single (htShift i v.1) (fun l hl => by
+    have hne : ¬ i = htShift l v.1 := fun e => hl ((htShift_eq_iff i l v.1).mp e)
+    simp only [htWeyl, hne, ↓reduceIte, zero_mul])]
+  simp only [htWeyl, htShift_self, ↓reduceIte]
+
+theorem htCMatVec_matMul {c : Nat} (A B : HtOp c) (φ : HtKet c) :
+    cMatVec (matMul A B) φ = cMatVec A (cMatVec B φ) := by
+  funext i
+  simp only [cMatVec, matMul]
+  calc finSum (fun j => finSum (fun l => A i l * B l j) * φ j)
+      = finSum (fun j => finSum (fun l => A i l * B l j * φ j)) :=
+        finSum_congr (fun j => (finSum_mul_right _ _).symm)
+    _ = finSum (fun l => finSum (fun j => A i l * B l j * φ j)) := finSum_comm _
+    _ = finSum (fun l => A i l * finSum (fun j => B l j * φ j)) :=
+        finSum_congr (fun l => by
+          rw [← finSum_mul_left]; exact finSum_congr (fun j => mul_assoc _ _ _))
+
+theorem htCMatVec_scale_mat {c : Nat} (a : HtCP) (A : HtOp c) (φ : HtKet c) :
+    cMatVec (matScale a A) φ = fun i => a * cMatVec A φ i := by
+  funext i
+  simp only [cMatVec, matScale]
+  rw [← finSum_mul_left]
+  exact finSum_congr (fun j => mul_assoc _ _ _)
+
+theorem htCMatVec_scale_vec {c : Nat} (A : HtOp c) (a : HtCP) (φ : HtKet c) :
+    cMatVec A (fun i => a * φ i) = fun i => a * cMatVec A φ i := by
+  funext i
+  simp only [cMatVec]
+  rw [← finSum_mul_left]
+  exact finSum_congr (fun j => mul_left_comm _ _ _)
+
+theorem htCMatVec_add_vec {c : Nat} (A : HtOp c) (φ χ : HtKet c) :
+    cMatVec A (fun i => φ i + χ i) = fun i => cMatVec A φ i + cMatVec A χ i := by
+  funext i
+  simp only [cMatVec]
+  rw [← finSum_add]
+  exact finSum_congr (fun j => left_distrib _ _ _)
+
+theorem htCMatVec_sub_vec {c : Nat} (A : HtOp c) (φ χ : HtKet c) :
+    cMatVec A (fun i => φ i - χ i) = fun i => cMatVec A φ i - cMatVec A χ i := by
+  funext i
+  simp only [cMatVec]
+  rw [← finSum_sub]
+  exact finSum_congr (fun j => mul_sub _ _ _)
+
+theorem htCMatVec_id {c : Nat} (φ : HtKet c) : cMatVec (matId (2 ^ c)) φ = φ := by
+  funext i
+  simp only [cMatVec, matId]
+  rw [finSum_eq_single i (fun l hl => by
+    have hne : ¬ i = l := fun e => hl e.symm
+    simp only [hne, ↓reduceIte, zero_mul])]
+  simp only [↓reduceIte, one_mul]
+
+/-- Parallelogram law for kets. -/
+theorem htCNormSq_parallelogram {c : Nat} (φ χ : HtKet c) :
+    cNormSq (fun i => φ i + χ i) + cNormSq (fun i => φ i - χ i) =
+      (cNormSq φ + cNormSq φ) + (cNormSq χ + cNormSq χ) := by
+  unfold cNormSq
+  rw [← finSum_add, ← finSum_add, ← finSum_add, ← finSum_add]
+  exact finSum_congr (fun i => by simp only [normSq, add_re, add_im, sub_re, sub_im]; poly_ring_r)
+
+/-- `φ` is an eigenvector of `W(v)`. -/
+def htStab {c : Nat} (φ : HtKet c) (v : SympVec c) : Prop :=
+  ∃ lam : HtCP, cMatVec (htWeyl v) φ = fun i => lam * φ i
+
+/-- Lagrangian-type stabilizer dichotomy: every `b` is either a stabilizer of `φ` or anticommutes
+    with one. -/
+def htLagr {c : Nat} (φ : HtKet c) : Prop :=
+  ∀ b : SympVec c, htStab φ b ∨ ∃ g, htStab φ g ∧ sympForm g b = true
+
+theorem htStab_zero {c : Nat} (φ : HtKet c) : htStab φ (sympZero c) :=
+  ⟨1, by rw [htWeyl_zero, htCMatVec_id]; funext i; exact (one_mul _).symm⟩
+
+theorem htStab_add {c : Nat} {φ : HtKet c} {a b : SympVec c}
+    (ha : htStab φ a) (hb : htStab φ b) : htStab φ (sympAdd a b) := by
+  obtain ⟨la, hla⟩ := ha
+  obtain ⟨lb, hlb⟩ := hb
+  have hW : htWeyl (sympAdd a b) =
+      matScale (htSgn (htF2Dot a.2 b.1)) (matMul (htWeyl a) (htWeyl b)) := by
+    rw [htWeyl_mul, htMatScale_mul, htSgn_mul_self, htMatScale_one]
+  refine ⟨htSgn (htF2Dot a.2 b.1) * (lb * la), ?_⟩
+  rw [hW, htCMatVec_scale_mat, htCMatVec_matMul, hlb, htCMatVec_scale_vec, hla]
+  funext i; poly_ring_r
+
+theorem htStab_linComb {c d : Nat} {φ : HtKet c} :
+    ∀ (L : Fin d → SympVec c), (∀ j, htStab φ (L j)) →
+      ∀ coeff : Fin d → Bool, htStab φ (sympLinComb coeff L) := by
+  induction d with
+  | zero =>
+      intro L _ coeff
+      have h0 : sympLinComb coeff L = sympZero c :=
+        Prod.ext (funext fun _ => htFinXorSum_eq_false (fun i => i.elim0))
+          (funext fun _ => htFinXorSum_eq_false (fun i => i.elim0))
+      rw [h0]; exact htStab_zero φ
+  | succ d ih =>
+      intro L hL coeff
+      have hsplit : sympLinComb coeff L =
+          sympAdd (sympLinComb (fun i : Fin d => coeff i.castSucc) (fun i => L i.castSucc))
+            (if coeff (Fin.last d) then L (Fin.last d) else sympZero c) := by
+        refine Prod.ext (funext fun _ => ?_) (funext fun _ => ?_) <;>
+          (simp only [sympLinComb, sympAdd, htF2LinComb, htFinXorSum, htF2Add, sympZero];
+           cases coeff (Fin.last d) <;> rfl)
+      rw [hsplit]
+      refine htStab_add (ih _ (fun i => hL i.castSucc) _) ?_
+      cases coeff (Fin.last d)
+      · exact htStab_zero φ
+      · exact hL (Fin.last d)
+
+theorem htStab_span {c d : Nat} {φ : HtKet c} {L : Fin d → SympVec c}
+    (hL : ∀ j, htStab φ (L j)) {v : SympVec c} (hv : sympInSpan L v) : htStab φ v := by
+  obtain ⟨coeff, rfl⟩ := hv
+  exact htStab_linComb L hL coeff
+
+/-- Eigenvalues of Weyl operators on unit kets are unit scalars. -/
+theorem htStab_eigen_unit {c : Nat} {φ : HtKet c} (hn : cNormSq φ = 1) {v : SympVec c}
+    {lam : HtCP} (h : cMatVec (htWeyl v) φ = fun i => lam * φ i) : normSq lam = 1 := by
+  have h1 := cNormSq_cMatVec_of_unitary (htWeyl_unitary v) φ
+  rw [h, cNormSq_scale, hn, mul_one] at h1
+  exact h1
+
+/-! ##### Constructive unit-norm stabilizer states by sign filtering -/
+
+/-- Phase `μ(a)` making `μ(a) W(a)` an involution: `(μ W(a))² = I`. -/
+def htPhaseFix {c : Nat} (a : SympVec c) : HtCP := if htF2Dot a.2 a.1 then htI else 1
+
+theorem htPhaseFix_sq {c : Nat} (a : SympVec c) :
+    htPhaseFix a * (htPhaseFix a * htSgn (htF2Dot a.2 a.1)) = 1 := by
+  unfold htPhaseFix
+  cases htF2Dot a.2 a.1 <;> decide
+
+theorem htPhaseFix_unit {c : Nat} (a : SympVec c) :
+    conj (htPhaseFix a) * htPhaseFix a = 1 ∧ normSq (htPhaseFix a) = 1 := by
+  unfold htPhaseFix
+  cases htF2Dot a.2 a.1 <;> decide
+
+/-- The involutive unitary `A_a = μ(a) W(a)` acting on kets. -/
+def htHermW {c : Nat} (a : SympVec c) (φ : HtKet c) : HtKet c :=
+  fun i => htPhaseFix a * cMatVec (htWeyl a) φ i
+
+theorem htHermW_invol {c : Nat} (a : SympVec c) (φ : HtKet c) : htHermW a (htHermW a φ) = φ := by
+  unfold htHermW
+  rw [htCMatVec_scale_vec, ← htCMatVec_matMul, htWeyl_mul, htSympAdd_self, htWeyl_zero,
+    htCMatVec_scale_mat, htCMatVec_id]
+  funext i
+  calc htPhaseFix a * (htPhaseFix a * (htSgn (htF2Dot a.2 a.1) * φ i))
+      = (htPhaseFix a * (htPhaseFix a * htSgn (htF2Dot a.2 a.1))) * φ i := by poly_ring_r
+    _ = φ i := by rw [htPhaseFix_sq, one_mul]
+
+theorem htHermW_norm {c : Nat} (a : SympVec c) (φ : HtKet c) : cNormSq (htHermW a φ) = cNormSq φ := by
+  unfold htHermW
+  rw [cNormSq_scale, (htPhaseFix_unit a).2, one_mul,
+    cNormSq_cMatVec_of_unitary (htWeyl_unitary a)]
+
+theorem htHermW_add {c : Nat} (a : SympVec c) (φ χ : HtKet c) :
+    htHermW a (fun i => φ i + χ i) = fun i => htHermW a φ i + htHermW a χ i := by
+  unfold htHermW
+  rw [htCMatVec_add_vec]
+  funext i; exact left_distrib _ _ _
+
+theorem htHermW_scale {c : Nat} (a : SympVec c) (k : HtCP) (φ : HtKet c) :
+    htHermW a (fun i => k * φ i) = fun i => k * htHermW a φ i := by
+  unfold htHermW
+  rw [htCMatVec_scale_vec]
+  funext i; exact mul_left_comm _ _ _
+
+/-- `W(x) A_a = (-1)^{ω(x, a)} A_a W(x)` on kets. -/
+theorem htWeyl_hermW {c : Nat} (x a : SympVec c) (φ : HtKet c) :
+    cMatVec (htWeyl x) (htHermW a φ) =
+      fun i => htSgn (sympForm x a) * htHermW a (cMatVec (htWeyl x) φ) i := by
+  unfold htHermW
+  rw [htCMatVec_scale_vec, ← htCMatVec_matMul, htWeyl_comm, htCMatVec_scale_mat, htCMatVec_matMul]
+  funext i; exact mul_left_comm _ _ _
+
+theorem htDyadic_half_add_half :
+    DyadicQ.invSqrt2 * DyadicQ.invSqrt2 + DyadicQ.invSqrt2 * DyadicQ.invSqrt2 = 1 := by decide
+
+/-- **Sign-filter step**: from a unit ket `ψ` satisfying the Lagrangian dichotomy and any `a`,
+    build a unit ket `ψ'` that is an eigenvector of `W(a)`, still satisfies the dichotomy, and
+    keeps every old stabilizer commuting with `a`. If `a` anticommutes with a stabilizer `g`, then
+    `ψ' = (ψ + A_a ψ) / sqrt(2)` and `W(g)` swaps the two halves, so `‖ψ + A_a ψ‖² = 2` exactly. -/
+theorem htStab_filter_step {c : Nat} (ψ : HtKet c) (hn : cNormSq ψ = 1) (hL : htLagr ψ)
+    (a : SympVec c) :
+    ∃ ψ' : HtKet c, cNormSq ψ' = 1 ∧ htLagr ψ' ∧ htStab ψ' a ∧
+      ∀ x, htStab ψ x → sympForm x a = false → htStab ψ' x := by
+  rcases hL a with ha | ⟨g, hg, hga⟩
+  · exact ⟨ψ, hn, hL, ha, fun x hx _ => hx⟩
+  · have hg0 := hg
+    obtain ⟨lam, hlam⟩ := hg0
+    let p : HtKet c := fun i => ψ i + htHermW a ψ i
+    let m : HtKet c := fun i => ψ i - htHermW a ψ i
+    let ψ' : HtKet c := fun i => htInvSqrt2 * p i
+    have hWp : cMatVec (htWeyl g) p = fun i => lam * m i := by
+      show cMatVec (htWeyl g) (fun i => ψ i + htHermW a ψ i) = fun i => lam * (ψ i - htHermW a ψ i)
+      rw [htCMatVec_add_vec, htWeyl_hermW, hlam, hga, htHermW_scale]
+      funext i; simp only [htSgn_true]; poly_ring_r
+    have hlamu : normSq lam = 1 := htStab_eigen_unit hn hlam
+    have hpm : cNormSq p = cNormSq m := by
+      have h1 := cNormSq_cMatVec_of_unitary (htWeyl_unitary g) p
+      rw [hWp, cNormSq_scale, hlamu, one_mul] at h1
+      exact h1.symm
+    have hpar : cNormSq p + cNormSq m = (1 + 1) + (1 + 1) := by
+      have h := htCNormSq_parallelogram ψ (htHermW a ψ)
+      rw [htHermW_norm, hn] at h
+      exact h
+    rw [← hpm] at hpar
+    have hnorm' : cNormSq ψ' = 1 := by
+      show cNormSq (fun i => htInvSqrt2 * p i) = 1
+      rw [cNormSq_scale]
+      have hX : cNormSq p = DyadicQ.invSqrt2 * DyadicQ.invSqrt2 * ((1 + 1) + (1 + 1)) := by
+        calc cNormSq p
+            = (DyadicQ.invSqrt2 * DyadicQ.invSqrt2 + DyadicQ.invSqrt2 * DyadicQ.invSqrt2) *
+                cNormSq p := by rw [htDyadic_half_add_half, one_mul]
+          _ = DyadicQ.invSqrt2 * DyadicQ.invSqrt2 * (cNormSq p + cNormSq p) := by poly_ring_r
+          _ = _ := by rw [hpar]
+      rw [hX]; decide
+    have hAp : htHermW a p = p := by
+      show htHermW a (fun i => ψ i + htHermW a ψ i) = fun i => ψ i + htHermW a ψ i
+      rw [htHermW_add, htHermW_invol]
+      funext i; exact add_comm _ _
+    have hAψ' : htHermW a ψ' = ψ' := by
+      show htHermW a (fun i => htInvSqrt2 * p i) = fun i => htInvSqrt2 * p i
+      rw [htHermW_scale, hAp]
+    have hstab_a : htStab ψ' a := by
+      refine ⟨conj (htPhaseFix a), ?_⟩
+      have hW : cMatVec (htWeyl a) ψ' = fun i => conj (htPhaseFix a) * htHermW a ψ' i := by
+        funext i
+        unfold htHermW
+        rw [← mul_assoc, (htPhaseFix_unit a).1, one_mul]
+      rw [hW, hAψ']
+    have hpres : ∀ x, htStab ψ x → sympForm x a = false → htStab ψ' x := by
+      intro x hx hxa
+      obtain ⟨κ, hκ⟩ := hx
+      refine ⟨κ, ?_⟩
+      show cMatVec (htWeyl x) (fun i => htInvSqrt2 * (ψ i + htHermW a ψ i)) =
+        fun i => κ * (htInvSqrt2 * (ψ i + htHermW a ψ i))
+      rw [htCMatVec_scale_vec, htCMatVec_add_vec, htWeyl_hermW, hxa, hκ, htHermW_scale]
+      funext i; simp only [htSgn_false]; poly_ring_r
+    refine ⟨ψ', hnorm', ?_, hstab_a, hpres⟩
+    intro b
+    cases hab : sympForm a b
+    · cases hgb : sympForm g b
+      · rcases hL b with hb | ⟨h, hh, hhb⟩
+        · exact Or.inl (hpres b hb (by rw [sympForm_symm]; exact hab))
+        · cases hha : sympForm h a
+          · exact Or.inr ⟨h, hpres h hh hha, hhb⟩
+          · refine Or.inr ⟨sympAdd h g, hpres _ (htStab_add hh hg) ?_, ?_⟩
+            · rw [sympForm_add_left, hha, hga]; rfl
+            · rw [sympForm_add_left, hhb, hgb]; rfl
+      · rcases hL (sympAdd b a) with hba | ⟨g2, hg2, hg2ba⟩
+        · have h1 : htStab ψ' (sympAdd b a) := hpres _ hba (by
+            rw [sympForm_add_left, sympForm_symm b a, hab, sympForm_self]; rfl)
+          have h2 := htStab_add h1 hstab_a
+          have heq : sympAdd (sympAdd b a) a = b :=
+            Prod.ext (by show htF2Add (htF2Add b.1 a.1) a.1 = b.1
+                         rw [htF2Add_assoc, htF2Add_self, htF2Add_zero])
+              (by show htF2Add (htF2Add b.2 a.2) a.2 = b.2
+                  rw [htF2Add_assoc, htF2Add_self, htF2Add_zero])
+          rw [heq] at h2
+          exact Or.inl h2
+        · rw [sympForm_add_right] at hg2ba
+          cases hg2a : sympForm g2 a
+          · rw [hg2a, Bool.xor_false] at hg2ba
+            exact Or.inr ⟨g2, hpres g2 hg2 hg2a, hg2ba⟩
+          · have hg2b : sympForm g2 b = false := by
+              cases h' : sympForm g2 b
+              · rfl
+              · rw [h', hg2a] at hg2ba; cases hg2ba
+            refine Or.inr ⟨sympAdd g2 g, hpres _ (htStab_add hg2 hg) ?_, ?_⟩
+            · rw [sympForm_add_left, hg2a, hga]; rfl
+            · rw [sympForm_add_left, hg2b, hgb]; rfl
+    · exact Or.inr ⟨a, hstab_a, hab⟩
+
+/-- `|0^c⟩`. -/
+def htZeroKet (c : Nat) : HtKet c := fun i => if i = basisIndex (htF2Zero c) then 1 else 0
+
+theorem htZeroKet_norm (c : Nat) : cNormSq (htZeroKet c) = 1 := by
+  unfold cNormSq htZeroKet
+  rw [finSum_eq_single (basisIndex (htF2Zero c)) (fun l hl => by
+    simp only [hl, ↓reduceIte]; decide)]
+  simp only [↓reduceIte]; decide
+
+theorem htZeroKet_stabZ (c : Nat) (z : BitVecF2 c) : htStab (htZeroKet c) (htF2Zero c, z) := by
+  refine ⟨1, ?_⟩
+  funext i
+  rw [htCMatVec_weyl]
+  simp only [htShift_zero]
+  unfold htZeroKet
+  by_cases h : i = basisIndex (htF2Zero c)
+  · subst h
+    simp only [basisBits_basisIndex, htF2Dot_zero_right, htSgn_false, ↓reduceIte]
+  · simp only [h, ↓reduceIte, mul_zero]
+
+theorem htZeroKet_lagr (c : Nat) : htLagr (htZeroKet c) := by
+  intro b
+  by_cases hb : b.1 = htF2Zero c
+  · have hbeq : b = (htF2Zero c, b.2) := Prod.ext hb rfl
+    rw [hbeq]
+    exact Or.inl (htZeroKet_stabZ c b.2)
+  · obtain ⟨j, hj⟩ := exists_bit_true_of_ne_zero (s := b.1) (fun h => hb h)
+    refine Or.inr ⟨htSympZ j, htZeroKet_stabZ c (htF2Basis j), ?_⟩
+    simp only [sympForm, htSympZ, htF2Dot_zero_left, htF2Dot_basis_left, hj, Bool.false_xor]
+
+/-- Every isotropic family has a joint unit-norm eigenvector (with the Lagrangian dichotomy). -/
+theorem htStabilizer_family {c : Nat} :
+    ∀ (m : Nat) (F : Fin m → SympVec c), sympIsIsotropic F →
+      ∃ ψ : HtKet c, cNormSq ψ = 1 ∧ htLagr ψ ∧ ∀ i, htStab ψ (F i)
+  | 0, _, _ => ⟨htZeroKet c, htZeroKet_norm c, htZeroKet_lagr c, fun i => i.elim0⟩
+  | m + 1, F, hiso => by
+      obtain ⟨ψ, hn, hL, hS⟩ :=
+        htStabilizer_family m (fun i => F i.castSucc) (fun i j => hiso i.castSucc j.castSucc)
+      obtain ⟨ψ', hn', hL', ha, hpres⟩ := htStab_filter_step ψ hn hL (F (Fin.last m))
+      exact ⟨ψ', hn', hL', fun i =>
+        Fin.lastCases ha (fun i' => hpres _ (hS i') (hiso i'.castSucc (Fin.last m))) i⟩
+
+/-- **Unit-norm stabilizer state of a Lagrangian (`htLagrangian_stabilizer_state`)**:
+    every isotropic `L` has an explicit ket `ψ_L` over `Z[1/sqrt(2), i]` with `‖ψ_L‖² = 1`
+    exactly, which is a unit-eigenvalue eigenvector of `W(v)` for every `v ∈ span(L)`. -/
+theorem htLagrangian_stabilizer_state {c d : Nat} (L : Fin d → SympVec c)
+    (hiso : sympIsIsotropic L) :
+    ∃ ψ : HtKet c, cNormSq ψ = 1 ∧
+      ∀ v, sympInSpan L v →
+        ∃ lam : HtCP, normSq lam = 1 ∧ cMatVec (htWeyl v) ψ = fun i => lam * ψ i := by
+  obtain ⟨ψ, hn, _, hS⟩ := htStabilizer_family d L hiso
+  refine ⟨ψ, hn, fun v hv => ?_⟩
+  obtain ⟨lam, hlam⟩ := htStab_span hS hv
+  exact ⟨lam, htStab_eigen_unit hn hlam, hlam⟩
+
+/-! ##### `Z`-eigenstate support confinement and bad-set retention -/
+
+theorem htCMatVec_weylZ {c : Nat} (z : BitVecF2 c) (φ : HtKet c) (i : Fin (2 ^ c)) :
+    cMatVec (htWeyl (htF2Zero c, z)) φ i = htSgn (htF2Dot z (basisBits i)) * φ i := by
+  rw [htCMatVec_weyl]; simp only [htShift_zero]
+
+theorem htTwo_mul_eq_zero {w : HtCP} (h : (1 + 1) * w = 0) : w = 0 :=
+  calc w = (htInvSqrt2 * htInvSqrt2 + htInvSqrt2 * htInvSqrt2) * w := by
+          rw [htInvSqrt2_sq_two, one_mul]
+    _ = htInvSqrt2 * htInvSqrt2 * ((1 + 1) * w) := by poly_ring_r
+    _ = 0 := by rw [h, mul_zero]
+
+/-- **`Z`-eigenstate support confinement (`htZ_eigen_support`)**: if `Z(z) ψ = (-1)^b ψ`, then
+    `ψ u = 0` for every basis state `u` with `⟨z, u⟩ ≠ b`. -/
+theorem htZ_eigen_support {c : Nat} (ψ : HtKet c) (z : BitVecF2 c) (b : Bool)
+    (h : cMatVec (htWeyl (htF2Zero c, z)) ψ = fun i => htSgn b * ψ i) :
+    ∀ u, htF2Dot z (basisBits u) ≠ b → ψ u = 0 := by
+  intro u hu
+  have hu' := congrFun h u
+  rw [htCMatVec_weylZ] at hu'
+  have hnb : htF2Dot z (basisBits u) = !b := by
+    cases hz : htF2Dot z (basisBits u) <;> cases b <;> simp_all
+  rw [hnb] at hu'
+  apply htTwo_mul_eq_zero
+  cases b
+  · simp only [Bool.not_false, htSgn_true, htSgn_false] at hu'
+    calc (1 + 1) * ψ u = 1 * ψ u - -1 * ψ u := by poly_ring_r
+      _ = 1 * ψ u - 1 * ψ u := by rw [hu']
+      _ = 0 := sub_self _
+  · simp only [Bool.not_true, htSgn_true, htSgn_false] at hu'
+    calc (1 + 1) * ψ u = 1 * ψ u - -1 * ψ u := by poly_ring_r
+      _ = 1 * ψ u - 1 * ψ u := by rw [← hu']
+      _ = 0 := sub_self _
+
+/-- `Z[1/sqrt(2), i]` has no zero divisors. -/
+theorem htCP_eq_zero_of_mul {x y : HtCP} (h : x * y = 0) (hy : y ≠ 0) : x = 0 := by
+  have h2 : x * ofReal (normSq y) = 0 := by rw [← mul_conj, ← mul_assoc, h, zero_mul]
+  have hn : normSq y ≠ 0 := by
+    intro hn0
+    apply hy
+    by_cases hre : y.re = 0
+    · by_cases him : y.im = 0
+      · exact ComplexPair.ext hre him
+      · have hpos : 0 < normSq y := add_pos_of_nonneg_of_pos (mul_self_nonneg y.re) (mul_self_pos him)
+        exact absurd hn0 (ne_of_lt hpos).symm
+    · have hpos : 0 < normSq y := by
+        unfold normSq
+        rw [add_comm]
+        exact add_pos_of_nonneg_of_pos (mul_self_nonneg y.im) (mul_self_pos hre)
+      exact absurd hn0 (ne_of_lt hpos).symm
+  have hre : x.re * normSq y = 0 := by
+    have := congrArg ComplexPair.re h2
+    simp only [mul_re, ofReal_re, ofReal_im, zero_re, mul_zero, sub_zero] at this
+    exact this
+  have him : x.im * normSq y = 0 := by
+    have := congrArg ComplexPair.im h2
+    simp only [mul_im, ofReal_re, ofReal_im, zero_im, mul_zero, zero_add] at this
+    exact this
+  exact ComplexPair.ext ((mul_eq_zero hre).resolve_right hn) ((mul_eq_zero him).resolve_right hn)
+
+theorem htSgn_inj {a b : Bool} (h : htSgn a = htSgn b) : a = b := by
+  cases a <;> cases b
+  · rfl
+  · exact absurd h (by decide)
+  · exact absurd h (by decide)
+  · rfl
+
+/-- A `Z(z)` eigenvalue is read off from any nonzero amplitude. -/
+theorem htZ_eigen_sign {c : Nat} {φ : HtKet c} {z : BitVecF2 c} {lam : HtCP}
+    (h : cMatVec (htWeyl (htF2Zero c, z)) φ = fun i => lam * φ i) {u : Fin (2 ^ c)}
+    (hu : φ u ≠ 0) : lam = htSgn (htF2Dot z (basisBits u)) := by
+  have hu' := congrFun h u
+  rw [htCMatVec_weylZ] at hu'
+  have hz : (lam - htSgn (htF2Dot z (basisBits u))) * φ u = 0 := by
+    rw [sub_mul, ← hu', sub_self]
+  exact (sub_eq_zero_iff _ _).mp (htCP_eq_zero_of_mul hz hu)
+
+/-- A unit ket has a nonzero amplitude, found by finite search. -/
+theorem htExists_ne_zero {c : Nat} (ψ : HtKet c) (h : cNormSq ψ = 1) : ∃ u, ψ u ≠ 0 := by
+  cases hf : htFindTrueFin (fun u => !(decide (ψ u = 0))) with
+  | some u =>
+      have hu := htFindTrueFin_some hf
+      exact ⟨u, by simpa using hu⟩
+  | none =>
+      have hall : ∀ u, ψ u = 0 := fun u => by
+        have hu := htFindTrueFin_none hf u
+        simpa using hu
+      have h0 : cNormSq ψ = 0 := by
+        unfold cNormSq
+        exact finSum_eq_zero (fun u => by rw [hall u]; decide)
+      rw [h0] at h
+      exact absurd h (by decide)
+
+/-- Affine `Z`-kernel `{x : G_i · (x ⊕ u0) = 0 ∀ i}`. -/
+def htShiftedKernel {c k : Nat} (G : Fin k → BitVecF2 c) (u0 : BitVecF2 c) (x : BitVecF2 c) : Bool :=
+  (List.finRange k).all (fun i => !(htF2Dot (G i) (htF2Add x u0)))
+
+/-- Union of two affine `Z`-kernels. -/
+def htCosetBad {c k1 k2 : Nat} (G1 : Fin k1 → BitVecF2 c) (G2 : Fin k2 → BitVecF2 c)
+    (u0 u1 : BitVecF2 c) (x : BitVecF2 c) : Bool :=
+  htShiftedKernel G1 u0 x || htShiftedKernel G2 u1 x
+
+/-- Diagonal projector `Π_B` onto the computational-basis bad set `B`. -/
+def htBadProj {c : Nat} (B : BitVecF2 c → Bool) : HtOp c :=
+  fun i k => if i = k ∧ B (basisBits i) = true then 1 else 0
+
+theorem htBadProj_apply {c : Nat} (B : BitVecF2 c → Bool) (φ : HtKet c) :
+    cMatVec (htBadProj B) φ = fun i => if B (basisBits i) = true then φ i else 0 := by
+  funext i
+  simp only [cMatVec, htBadProj]
+  rw [finSum_eq_single i (fun l hl => by
+    have hne : ¬ (i = l ∧ B (basisBits i) = true) := fun e => hl e.1.symm
+    simp only [hne, ↓reduceIte, zero_mul])]
+  cases B (basisBits i) <;> simp [one_mul, zero_mul]
+
+theorem htCountBoolVecs_shift_le {c : Nat} (P : BitVecF2 c → Bool) (u0 : BitVecF2 c) :
+    countBoolVecs c (fun x => P (htF2Add x u0)) ≤ countBoolVecs c P := by
+  unfold countBoolVecs
+  refine htList_length_le_of_inj (htList_nodup_filter _ (allBitVecs_nodup c))
+    (fun x => htF2Add x u0) (fun x _ y _ hxy => ?_) (fun x hx => ?_)
+  · have h := congrArg (fun w => htF2Add w u0) hxy
+    simp only [htF2Add_assoc, htF2Add_self, htF2Add_zero] at h
+    exact h
+  · exact List.mem_filter.mpr ⟨mem_allBitVecs _, (List.mem_filter.mp hx).2⟩
+
+theorem htShiftedKernel_count {c k : Nat} (G : Fin k → BitVecF2 c) (u0 : BitVecF2 c) :
+    countBoolVecs c (htShiftedKernel G u0) ≤
+      countBoolVecs c (fun x => (List.finRange k).all (fun i => !(htF2Dot (G i) x))) :=
+  htCountBoolVecs_shift_le (fun x => (List.finRange k).all (fun i => !(htF2Dot (G i) x))) u0
+
+/-- A joint eigenvector of all `Z(G_i)` is supported inside the affine kernel through any of its
+    nonzero amplitudes. -/
+theorem htZ_family_support {c k : Nat} (φ : HtKet c) (G : Fin k → BitVecF2 c)
+    (hZ : ∀ i, ∃ lam : HtCP, cMatVec (htWeyl (htF2Zero c, G i)) φ = fun j => lam * φ j)
+    (u0 : Fin (2 ^ c)) (hu0 : φ u0 ≠ 0) :
+    ∀ u, φ u ≠ 0 → htShiftedKernel G (basisBits u0) (basisBits u) = true := by
+  intro u hu
+  unfold htShiftedKernel
+  refine List.all_eq_true.mpr (fun i _ => ?_)
+  obtain ⟨lam, hlam⟩ := hZ i
+  have hsame : htF2Dot (G i) (basisBits u) = htF2Dot (G i) (basisBits u0) :=
+    htSgn_inj ((htZ_eigen_sign hlam hu).symm.trans (htZ_eigen_sign hlam hu0))
+  rw [htF2Dot_add_right, hsame, Bool.xor_self]
+  rfl
+
+/-- **Stabilizer Bad-Set Unit Retention (`htClifford_stabilizer_unit_retention`)**:
+    for every `c`-qubit Clifford circuit `C` (unitary `U_C`, symplectic image `M_C`) there are
+    - a Lagrangian `L` with independent `G1 ⊆ span(L) ∩ Z_0` and `G2 ⊆ M_C(span(L)) ∩ Z_0`,
+    - a stabilizer ket `ψ_L` over `Z[1/sqrt(2), i]` with `‖ψ_L‖² = 1` exactly, a unit-eigenvalue
+      eigenvector of `W(v)` for every `v ∈ span(L)`, and
+    - shifts `u0, u1` defining the bad set `B = (u0 + G1^⊥) ∪ (u1 + G2^⊥)` with
+      `|B| ≤ 2^⌈c/2⌉ + 2^⌊c/2⌋` and `2^⌊c/2⌋ |B| ≤ 2 · 2^c`,
+    such that `Π_B ψ_L = ψ_L`, `Π_B U_C ψ_L = U_C ψ_L`, and `‖Π_B U_C Π_B ψ_L‖² = 1`. -/
+theorem htClifford_stabilizer_unit_retention (c : Nat) (C : HtCliffordCircuit c) :
+    ∃ (L : Fin c → SympVec c) (G1 : Fin (c / 2) → BitVecF2 c) (G2 : Fin (c - c / 2) → BitVecF2 c)
+      (ψ : HtKet c) (u0 u1 : BitVecF2 c),
+      sympIndep L ∧ sympIsIsotropic L ∧
+      htF2Indep G1 ∧ (∀ i, sympInSpan L (htF2Zero c, G1 i)) ∧
+      htF2Indep G2 ∧
+        (∀ r, ∃ w, sympInSpan L w ∧ (htCliffordToSymp C).apply w = (htF2Zero c, G2 r)) ∧
+      cNormSq ψ = 1 ∧
+      (∀ v, sympInSpan L v →
+        ∃ lam : HtCP, normSq lam = 1 ∧ cMatVec (htWeyl v) ψ = fun i => lam * ψ i) ∧
+      countBoolVecs c (htCosetBad G1 G2 u0 u1) ≤ 2 ^ (c - c / 2) + 2 ^ (c / 2) ∧
+      2 ^ (c / 2) * countBoolVecs c (htCosetBad G1 G2 u0 u1) ≤ 2 * 2 ^ c ∧
+      cMatVec (htBadProj (htCosetBad G1 G2 u0 u1)) ψ = ψ ∧
+      cMatVec (htBadProj (htCosetBad G1 G2 u0 u1)) (cMatVec (htEvalCliffordMat C) ψ) =
+        cMatVec (htEvalCliffordMat C) ψ ∧
+      cNormSq (cMatVec (htBadProj (htCosetBad G1 G2 u0 u1))
+        (cMatVec (htEvalCliffordMat C) (cMatVec (htBadProj (htCosetBad G1 G2 u0 u1)) ψ))) = 1 := by
+  obtain ⟨L, G1, G2, hLind, hLiso, hG1ind, hG1span, hG2ind, hG2img, hcnt1, hcnt2, _⟩ :=
+    symplectic_clifford_linked_isotropic_supports c (htCliffordToSymp C)
+  obtain ⟨ψ, hn, hstab⟩ := htLagrangian_stabilizer_state L hLiso
+  let U := htEvalCliffordMat C
+  let φ := cMatVec U ψ
+  have hφn : cNormSq φ = 1 := by
+    show cNormSq (cMatVec U ψ) = 1
+    rw [cNormSq_cMatVec_of_unitary (htEvalCliffordMat_unitary C), hn]
+  obtain ⟨u0, hu0⟩ := htExists_ne_zero ψ hn
+  obtain ⟨u1, hu1⟩ := htExists_ne_zero φ hφn
+  have hZψ : ∀ i, ∃ lam : HtCP, cMatVec (htWeyl (htF2Zero c, G1 i)) ψ = fun j => lam * ψ j := by
+    intro i
+    obtain ⟨lam, _, hlam⟩ := hstab _ (hG1span i)
+    exact ⟨lam, hlam⟩
+  have hZφ : ∀ r, ∃ lam : HtCP, cMatVec (htWeyl (htF2Zero c, G2 r)) φ = fun j => lam * φ j := by
+    intro r
+    obtain ⟨w, hw, hMw⟩ := hG2img r
+    obtain ⟨κ, _, hκ⟩ := hstab w hw
+    have hunit := (htIsQuarterPhase_unit (htCliffordPhase_quarter C w)).1
+    have hcomm : matMul (htWeyl ((htCliffordToSymp C).apply w)) U =
+        matScale (conj (htCliffordPhase C w)) (matMul U (htWeyl w)) := by
+      show _ = matScale (conj (htCliffordPhase C w)) (matMul (htEvalCliffordMat C) (htWeyl w))
+      rw [htClifford_covariance, htMatScale_mul, hunit, htMatScale_one]
+    refine ⟨conj (htCliffordPhase C w) * κ, ?_⟩
+    rw [← hMw]
+    show cMatVec (htWeyl ((htCliffordToSymp C).apply w)) (cMatVec U ψ) = _
+    rw [← htCMatVec_matMul, hcomm, htCMatVec_scale_mat, htCMatVec_matMul, hκ, htCMatVec_scale_vec]
+    funext j; exact (mul_assoc _ _ _).symm
+  have hsuppψ := htZ_family_support ψ G1 hZψ u0 hu0
+  have hsuppφ := htZ_family_support φ G2 hZφ u1 hu1
+  let B := htCosetBad G1 G2 (basisBits u0) (basisBits u1)
+  have hPψ : cMatVec (htBadProj B) ψ = ψ := by
+    rw [htBadProj_apply]
+    funext u
+    by_cases hz : ψ u = 0
+    · simp only [hz]; split <;> rfl
+    · have hB : B (basisBits u) = true := by
+        show (htShiftedKernel G1 (basisBits u0) (basisBits u) ||
+          htShiftedKernel G2 (basisBits u1) (basisBits u)) = true
+        rw [hsuppψ u hz, Bool.true_or]
+      simp only [hB, ↓reduceIte]
+  have hPφ : cMatVec (htBadProj B) φ = φ := by
+    rw [htBadProj_apply]
+    funext u
+    by_cases hz : φ u = 0
+    · simp only [hz]; split <;> rfl
+    · have hB : B (basisBits u) = true := by
+        show (htShiftedKernel G1 (basisBits u0) (basisBits u) ||
+          htShiftedKernel G2 (basisBits u1) (basisBits u)) = true
+        rw [hsuppφ u hz, Bool.or_true]
+      simp only [hB, ↓reduceIte]
+  have hcount : countBoolVecs c B ≤ 2 ^ (c - c / 2) + 2 ^ (c / 2) := by
+    have h1 := countBoolVecs_or_le c (htShiftedKernel G1 (basisBits u0))
+      (htShiftedKernel G2 (basisBits u1))
+    have h2 := htShiftedKernel_count G1 (basisBits u0)
+    have h3 := htShiftedKernel_count G2 (basisBits u1)
+    rw [hcnt1] at h2
+    rw [hcnt2] at h3
+    show countBoolVecs c (fun x => htShiftedKernel G1 (basisBits u0) x ||
+      htShiftedKernel G2 (basisBits u1) x) ≤ _
+    omega
+  refine ⟨L, G1, G2, ψ, basisBits u0, basisBits u1, hLind, hLiso, hG1ind, hG1span, hG2ind, hG2img,
+    hn, hstab, hcount, htHalfSupport_density_le c _ hcount, hPψ, hPφ, ?_⟩
+  show cNormSq (cMatVec (htBadProj B) (cMatVec U (cMatVec (htBadProj B) ψ))) = 1
+  rw [hPψ]
+  show cNormSq (cMatVec (htBadProj B) φ) = 1
+  rw [hPφ, hφn]
+
+end HilbertCliffordStabilizer
 
 end PvPCore

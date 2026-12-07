@@ -906,6 +906,20 @@ import PvPCore.ThermodynamicCatalyticInversion
 #print axioms PvPCore.htF2_kernel_count_eq
 #print axioms PvPCore.symplectic_lagrangian_double_intersection
 #print axioms PvPCore.symplectic_clifford_isotropic_half_support
+#print axioms PvPCore.symplectic_clifford_linked_isotropic_supports
+#print axioms PvPCore.htWeyl_mul
+#print axioms PvPCore.htWeyl_unitary
+#print axioms PvPCore.htWeyl_comm
+#print axioms PvPCore.htGateMat_unitary
+#print axioms PvPCore.htGate_covariance
+#print axioms PvPCore.htEvalCliffordMat_unitary
+#print axioms PvPCore.htClifford_covariance
+#print axioms PvPCore.htClifford_conjugation
+#print axioms PvPCore.htStab_filter_step
+#print axioms PvPCore.htStabilizer_family
+#print axioms PvPCore.htLagrangian_stabilizer_state
+#print axioms PvPCore.htZ_eigen_support
+#print axioms PvPCore.htClifford_stabilizer_unit_retention
 
 -- Pillar 27: Permuted ROBP 2-Forrelation phase transition (same-order transfer collapse, width-2 Fourier L1 & exact rank-1 collapse, width-4 Ring-Copy GapP/PromiseBQP reduction, & FGHZ-style lightcone quantization + non-local width-6 escape)
 #print axioms PvPCore.forrTransferProd_entry
@@ -995,6 +1009,13 @@ import PvPCore.ThermodynamicCatalyticInversion
 #print axioms PvPCore.center_commutator_root_of_unity
 #print axioms PvPCore.su2_rx_rz_commutator_trace
 #print axioms PvPCore.su2_rx_rz_exact_restoration_locus
+#print axioms PvPCore.abqcl_shor_jordan_pauli_projector_decomp
+#print axioms PvPCore.abqcl_dqck_trace_eq_average_dqc1_pauli_traces
+#print axioms PvPCore.abqcl_dqc1_hadamard_test_trace
+#print axioms PvPCore.abqcl_dual_subspace_fourier
+#print axioms PvPCore.abqcl_fYes_count
+#print axioms PvPCore.abqcl_dual_subspace_qnc0_exact
+#print axioms PvPCore.abqcl_dual_subspace_dqc1_bias_sq_le
 
 -- Pillar 29: Double critical ROBP width threshold (w*_exact = 3 < w*_approx = 4), exact 11/4 3-step L1-contraction, & White-Box Extremal Forrelation cryptanalysis
 #print axioms PvPCore.w3ef_forrSum_le_fourierL1
