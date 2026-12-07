@@ -28,4 +28,5 @@ import PvPCore.WhiteBoxForrelation
 import PvPCore.BaryonicPhysicsBounds
 import PvPCore.HeavyTailQCL
 import PvPCore.PermutedROBPForrelation
+import PvPCore.AdaptiveBQCLCollapse
 import PvPCore.AxiomAudit

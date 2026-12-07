@@ -35,6 +35,7 @@ import PvPCore.WhiteBoxForrelation
 import PvPCore.BaryonicPhysicsBounds
 import PvPCore.HeavyTailQCL
 import PvPCore.PermutedROBPForrelation
+import PvPCore.AdaptiveBQCLCollapse
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -937,3 +938,53 @@ import PvPCore.PermutedROBPForrelation
 #print axioms PvPCore.bentXorAllOnesROBP_eval
 #print axioms PvPCore.psiForrUnnorm_bentXorAllOnes
 #print axioms PvPCore.nonlocal_width6_breaks_quantization_gap
+
+-- Pillar 28: Adaptive BQCL in DQC_1 algebraic core, 2-register F_4 Quantum Ben-Or-Cleve, & s=0,c=1 Clifford+T NC^1 phase oracle
+#print axioms PvPCore.cmatComm_scale_both
+#print axioms PvPCore.cmatComm_scale_both_normSq
+#print axioms PvPCore.cH2_unitary
+#print axioms PvPCore.cT2_unitary
+#print axioms PvPCore.cliffordT_1qubit_and_commutator
+#print axioms PvPCore.cmatComm_cX2Pow_cZ2
+#print axioms PvPCore.DeMorganFormula.queryCount_le_four_pow_depth
+#print axioms PvPCore.evalCliffordTPhase_unit
+#print axioms PvPCore.evalCliffordTTree_correct
+#print axioms PvPCore.evalCliffordTTree_unitary
+#print axioms PvPCore.zero_clean_qubit_nc1_phase_oracle
+#print axioms PvPCore.zero_clean_qubit_nc1_phase_oracle_unitary
+#print axioms PvPCore.f4Mul_inv
+#print axioms PvPCore.f4Trace_add
+#print axioms PvPCore.controlled_conj_commutator_block_decomp
+#print axioms PvPCore.swapKron_conj_kron
+#print axioms PvPCore.dft4_orthogonal
+#print axioms PvPCore.heisenberg_weyl_f4_comm
+#print axioms PvPCore.wGateF4_orthogonal
+#print axioms PvPCore.quantum_ben_or_cleve_f4_mul
+#print axioms PvPCore.evalArithF4_correct
+#print axioms PvPCore.evalArithF4_orthogonal
+#print axioms PvPCore.evalArithF4_restores_catalyst
+#print axioms PvPCore.exact_catalyst_reflection_decoupling
+#print axioms PvPCore.exact_catalyst_grover_iterate_decoupling
+#print axioms PvPCore.exact_catalyst_reflection_decoupling_complex
+#print axioms PvPCore.exact_trajectory_channel_factorization
+#print axioms PvPCore.exact_prefix_scalar_gram
+#print axioms PvPCore.psd_gram_trace_sq_le_sq_trace
+#print axioms PvPCore.frobNormSq_liouvilleMat_eq_choi_trace_sq
+#print axioms PvPCore.cptp_liouville_frobenius_le_dim_sq
+#print axioms PvPCore.block_lower_tri_cptp_frob_bound
+#print axioms PvPCore.markov_small_sv_count_bound
+#print axioms PvPCore.neumann_series_telescope
+#print axioms PvPCore.neumann_truncation_shrinkage
+#print axioms PvPCore.neumann_small_sv_4c_cancellation
+#print axioms PvPCore.szegedy_walk_chebyshev_step
+#print axioms PvPCore.szegedy_walk_projector_chebyshev
+#print axioms PvPCore.szegedy_walk_block_encoding_chebyshev
+#print axioms PvPCore.binomial_chebyshev_expansion
+#print axioms PvPCore.altMultilinearRow_eq_det_mul_id
+#print axioms PvPCore.matDet_mul
+#print axioms PvPCore.matDet_matScale
+#print axioms PvPCore.det_commutator_eq_one
+#print axioms PvPCore.det_commutator_eq_one_of_inv
+#print axioms PvPCore.center_commutator_root_of_unity
+#print axioms PvPCore.su2_rx_rz_commutator_trace
+#print axioms PvPCore.su2_rx_rz_exact_restoration_locus
