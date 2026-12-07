@@ -37,6 +37,7 @@ import PvPCore.HeavyTailQCL
 import PvPCore.PermutedROBPForrelation
 import PvPCore.AdaptiveBQCLCollapse
 import PvPCore.Width3ExtremalForrelation
+import PvPCore.QuantumCatalyticOracleClosing
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -1032,3 +1033,39 @@ import PvPCore.Width3ExtremalForrelation
 #print axioms PvPCore.w3ef_char2_cubic_slice_singular
 #print axioms PvPCore.w3ef_cubic_block_slice_kernel
 #print axioms PvPCore.w3ef_mm_subspace_single_query_break
+
+-- End-to-End Relativized Mixed-Oracle Quantum Circuit Lower Bound, BFM+25 QCL^O <= EQP^O, & CL^O !<= QCL^O Separation
+#print axioms PvPCore.exists_nonzero_kernel_complex
+#print axioms PvPCore.complex_linIndep_card_le
+#print axioms PvPCore.allMatchings_nodup
+#print axioms PvPCore.oracleAnsPerm_involutive
+#print axioms PvPCore.oraclePiPerm_involutive
+#print axioms PvPCore.oracleAnsMat_unitary
+#print axioms PvPCore.oraclePiMat_unitary
+#print axioms PvPCore.oracleMat_unitary
+#print axioms PvPCore.mixedAlgStatePolyTriple_spec
+#print axioms PvPCore.mixedAlgDiffSymPoly_spec
+#print axioms PvPCore.dedupSymMonomial_eval_eq
+#print axioms PvPCore.pruneSymMonomial_spec
+#print axioms PvPCore.cleanMonomial_matching_count_eq
+#print axioms PvPCore.compileToDiffTerms_deg_le
+#print axioms PvPCore.compileToDiffTerms_eval_eq
+#print axioms PvPCore.mixed_quantum_alg_diff_expectation_is_poly_vanishing_at_N0
+#print axioms PvPCore.no_T_query_mixed_eqp_alg_solves_oracleSlice
+#print axioms PvPCore.no_T_query_mixed_quantum_alg_decides_oracle_slice
+#print axioms PvPCore.qcl_kraus_scalar_of_pure_restoration
+#print axioms PvPCore.qcl_kraus_scalar_of_epr_restoration
+#print axioms PvPCore.stepwise_norm_conservation
+#print axioms PvPCore.StepwiseQCLMachine.restoresPure_of_restoresEPR
+#print axioms PvPCore.qcl_step_halt_prob_catalyst_independent
+#print axioms PvPCore.StepwiseQCLMachine.runState_catalyst_orth
+#print axioms PvPCore.qcl_worst_case_runtime_le_clean_dim
+#print axioms PvPCore.qcl_kac_worst_case_halting_bound
+#print axioms PvPCore.qco_matCast_oracleMat_eq_blockDiag
+#print axioms PvPCore.StepOracleBlock.evalMat_unitary
+#print axioms PvPCore.compileOracleQCLToMixedAlg_unitary
+#print axioms PvPCore.compileOracleQCLToMixedAlg_acceptProb_eq
+#print axioms PvPCore.oracle_qcl_clean_dim_lower_bound
+#print axioms PvPCore.oracle_qcl_clean_dim_lower_bound_epr
+#print axioms PvPCore.oracleSlice_size_lt
+#print axioms PvPCore.cl_separates_from_qcl_on_oracleSlice
