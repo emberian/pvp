@@ -14,6 +14,7 @@ import PvPBridge.NaturalProofsBridge
 import PvPBridge.QuantumMCSPBridge
 import PvPBridge.QuantumWilliamsBridge
 import PvPBridge.WhiteBoxForrelationBridge
+import PvPBridge.HeavyTailQCLBridge
 
 -- Module 1: DyadicCrtBQL (ZSqrt2 / DyadicQ CommRing, regular rep, bi-diagonal Cramer minors, Primorial CRT)
 #print axioms PvPCore.ZSqrt2.instCommRing
@@ -142,3 +143,24 @@ import PvPBridge.WhiteBoxForrelationBridge
 #print axioms PvPBridge.gapCubic_decider_evaluates_all_MQCSP
 #print axioms PvPBridge.scaled2Forr_decider_evaluates_all_MQCSP
 #print axioms PvPBridge.promiseP_wbKForr_yields_polyTime_MQCSP_evaluator
+
+-- Module 9: HeavyTailQCLBridge (Mathlib Polynomial.card_roots' over Q[X]/R[X], complex EuclideanSpace unitary EPR restoration for RCLP/Shift-Counter, PaperLib catalytic unification, & ZMod 2 symplectic Clifford real density)
+#print axioms PvPBridge.htFact_eq_factorial
+#print axioms PvPBridge.htChoose_eq_choose
+#print axioms PvPBridge.fallingNat_eq_descFactorial
+#print axioms PvPBridge.matching_monomial_rat_expectation
+#print axioms PvPBridge.natDegree_uniPolyToMathlib_le
+#print axioms PvPBridge.eval_uniPolyToMathlib_intCast
+#print axioms PvPBridge.mathlib_poly_roots_oracle_degree_lb
+#print axioms PvPBridge.mathlib_poly_roots_oracle_degree_lb_rat
+#print axioms PvPBridge.mathlib_poly_roots_oracle_degree_lb_real
+#print axioms PvPBridge.pvpcore_diffPoly_mathlib_roots_lb
+#print axioms PvPBridge.bijectionTensorUnitary_apply
+#print axioms PvPBridge.bijectionTensorUnitary_inner
+#print axioms PvPBridge.complex_hilbert_rclp_in_equ_cl
+#print axioms PvPBridge.complex_hilbert_shift_counter_epr
+#print axioms PvPBridge.paperlib_program_stallStep_bijective
+#print axioms PvPBridge.paperlib_transparent_program_bennett_epr
+#print axioms PvPBridge.paperlib_catalyst_vs_heavy_tail_equ_cl
+#print axioms PvPBridge.htF2Dot_eq_zmod2_dotProduct
+#print axioms PvPBridge.symplectic_clifford_zmod2_real_density

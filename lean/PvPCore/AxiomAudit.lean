@@ -33,6 +33,7 @@ import PvPCore.QuantumWilliamsWinWin
 import PvPCore.ShallowSupremacyBGK
 import PvPCore.WhiteBoxForrelation
 import PvPCore.BaryonicPhysicsBounds
+import PvPCore.HeavyTailQCL
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -856,3 +857,43 @@ import PvPCore.BaryonicPhysicsBounds
 #print axioms PvPCore.baryonic_exponent_staircase_dominance
 #print axioms PvPCore.desitter_finite_qubit_ceiling
 #print axioms PvPCore.no_unbounded_baryonic_qubits_in_desitter
+
+-- Pillar 26: Heavy-tail CL vs QCL / EQ_U CL dichotomy (LMT00 rotation system, collision-free stall bijection, RCLP in EQ_U CL, Adelman/HSG shift-counter lift, falling-factorial CL^O != QCL^O, & F_2-symplectic Clifford obstruction)
+#print axioms PvPCore.alpha_involutive
+#print axioms PvPCore.rho_bijective
+#print axioms PvPCore.phi_bijective
+#print axioms PvPCore.lmt00_phi_bijective
+#print axioms PvPCore.disjoint_trajectory_kac_sum_le
+#print axioms PvPCore.disjoint_trajectory_markov_2S_le
+#print axioms PvPCore.lmt00_euler_kac_sum_le
+#print axioms PvPCore.lmt00_markov_slow_le
+#print axioms PvPCore.lmt00_reversible_exact_hit_time
+#print axioms PvPCore.stallStep_left_inv
+#print axioms PvPCore.stallStep_right_inv
+#print axioms PvPCore.stallStep_bijective
+#print axioms PvPCore.bennettProbe_involutive
+#print axioms PvPCore.truncated_bennett_probe_exact_epr
+#print axioms PvPCore.variable_halting_rclp_in_equ_cl
+#print axioms PvPCore.exists_shift_cover_constructive
+#print axioms PvPCore.shiftCounterUnitary_involutive
+#print axioms PvPCore.shift_counter_exact_epr_of_hitting
+#print axioms PvPCore.cl_poly_in_equ_cl_poly
+#print axioms PvPCore.hsg_derandomizes_cl_to_equ_cl
+#print axioms PvPCore.matching_monomial_falling_factorial_identity
+#print axioms PvPCore.matching_monomial_falling_factorial_ring
+#print axioms PvPCore.allMatchings_length
+#print axioms PvPCore.allMatchings_valid
+#print axioms PvPCore.mem_allMatchings_of_valid
+#print axioms PvPCore.uniPoly_factor_of_root
+#print axioms PvPCore.poly_roots_bound_degree
+#print axioms PvPCore.monomialPoly_vanishes_at_N0
+#print axioms PvPCore.eqp_oracle_degree_lower_bound
+#print axioms PvPCore.eqp_oracle_terms_lower_bound
+#print axioms PvPCore.OracleSlice.oPi_involutive
+#print axioms PvPCore.cl_oracle_alg_correct_and_restores
+#print axioms PvPCore.hadamard_frobenius_half_bound
+#print axioms PvPCore.htF2_kernel_indep_basis
+#print axioms PvPCore.htF2_exists_dual_basis
+#print axioms PvPCore.htF2_kernel_count_eq
+#print axioms PvPCore.symplectic_lagrangian_double_intersection
+#print axioms PvPCore.symplectic_clifford_isotropic_half_support

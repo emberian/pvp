@@ -26,4 +26,5 @@ import PvPCore.QuantumWilliamsWinWin
 import PvPCore.ShallowSupremacyBGK
 import PvPCore.WhiteBoxForrelation
 import PvPCore.BaryonicPhysicsBounds
+import PvPCore.HeavyTailQCL
 import PvPCore.AxiomAudit

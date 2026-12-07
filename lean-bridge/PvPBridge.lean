@@ -12,4 +12,5 @@ import PvPBridge.NaturalProofsBridge
 import PvPBridge.QuantumMCSPBridge
 import PvPBridge.QuantumWilliamsBridge
 import PvPBridge.WhiteBoxForrelationBridge
+import PvPBridge.HeavyTailQCLBridge
 import PvPBridge.BridgeAudit
