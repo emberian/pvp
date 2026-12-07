@@ -15,6 +15,7 @@ import PvPBridge.QuantumMCSPBridge
 import PvPBridge.QuantumWilliamsBridge
 import PvPBridge.WhiteBoxForrelationBridge
 import PvPBridge.HeavyTailQCLBridge
+import PvPBridge.AdaptiveBQCLBridge
 
 -- Module 1: DyadicCrtBQL (ZSqrt2 / DyadicQ CommRing, regular rep, bi-diagonal Cramer minors, Primorial CRT)
 #print axioms PvPCore.ZSqrt2.instCommRing
@@ -164,3 +165,49 @@ import PvPBridge.HeavyTailQCLBridge
 #print axioms PvPBridge.paperlib_catalyst_vs_heavy_tail_equ_cl
 #print axioms PvPBridge.htF2Dot_eq_zmod2_dotProduct
 #print axioms PvPBridge.symplectic_clifford_zmod2_real_density
+
+-- Module 10: AdaptiveBQCLBridge (End-to-end BQCL_{EPR,eps} subseteq DQC_1: doubled-catalyst trace, Binomial-Chebyshev Szegedy walk, SVD 4^c-cancellation, & composed acceptance-bias theorem)
+#print axioms PvPBridge.bipartiteLiouvilleMat_id
+#print axioms PvPBridge.bipartiteLiouvilleMat_comp
+#print axioms PvPBridge.complex_cptp_liouville_frob_sq_le_dim_sq
+#print axioms PvPBridge.accObservable_isHermitian
+#print axioms PvPBridge.psiOutVec_accObservable_norm_sq
+#print axioms PvPBridge.channelApplyEPR_isHermitian
+#print axioms PvPBridge.obsTensorEPR_isHermitian
+#print axioms PvPBridge.doubled_catalyst_liouville_trace_eq_epr_fidelity
+#print axioms PvPBridge.norm_trace_mul_le_hermitianTraceNorm
+#print axioms PvPBridge.obsTensorEPR_accObservable_num_radius_le_one
+#print axioms PvPBridge.trace_obsTensorEPR_ideal
+#print axioms PvPBridge.epr_catalytic_trace_norm_to_bias_error
+#print axioms PvPBridge.chebPoly_eval_eq_pvpChebyshevT
+#print axioms PvPBridge.chebPoly_eval_cos
+#print axioms PvPBridge.dqcCoinSteps_lt
+#print axioms PvPBridge.binomial_chebyshev_coin_expansion
+#print axioms PvPBridge.binomial_chebyshev_coin_poly_eq
+#print axioms PvPBridge.uniform_coin_walk_expectation_eq_neumann
+#print axioms PvPBridge.szegedyWalkMat_unitary
+#print axioms PvPBridge.complex_szegedy_walk_block_encoding_chebyshev
+#print axioms PvPBridge.uniform_coin_szegedy_walk_eq_truncated_neumann
+#print axioms PvPBridge.exists_complex_svd_of_invertible
+#print axioms PvPBridge.halmos_unitary_block_encoding_exists
+#print axioms PvPBridge.truncatedNeumannInv_sub_inv_svd
+#print axioms PvPBridge.truncated_neumann_svd_4c_error_bound
+#print axioms PvPBridge.clockTransitionMat_mul_inv
+#print axioms PvPBridge.clockInvMat_block_T_0
+#print axioms PvPBridge.clockInvMat_frob_sq_le
+#print axioms PvPBridge.clockVIn_norm_sq
+#print axioms PvPBridge.clockVOut_accObservable_norm_sq
+#print axioms PvPBridge.clockInvMat_pin_frob_sq_le
+#print axioms PvPBridge.trace_clockInvMat_shiftOp_eq
+#print axioms PvPBridge.clockTransitionMat_op_norm_ge_one
+#print axioms PvPBridge.clockTransitionMat_op_norm_of_step_bound
+#print axioms PvPBridge.dqcDelta0_pos
+#print axioms PvPBridge.dqcDelta0_le_inv24
+#print axioms PvPBridge.dqcDelta0_inv_poly_bound
+#print axioms PvPBridge.dqcWalkK_pos
+#print axioms PvPBridge.dqcWalkK_poly_bound
+#print axioms PvPBridge.dqcWalkK_large_mode_error_le
+#print axioms PvPBridge.dqcDelta0_small_mode_error_eq
+#print axioms PvPBridge.dqcHadamardAcceptProb_mem_Icc
+#print axioms PvPBridge.bqcl_epr_eps_in_dqc1_composed_bias_gap
+#print axioms PvPBridge.bqcl_epr_eps_in_dqc1_exists_block_encoding
