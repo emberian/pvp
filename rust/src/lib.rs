@@ -9,5 +9,6 @@ pub mod mcsp_quantum;
 pub mod mq_yz;
 pub mod psap_kloosterman_frontier;
 pub mod robp_forr;
+pub mod robp_kforr_bpp;
 pub mod tensor_pricing;
 pub mod wbforr_hinge_lab;

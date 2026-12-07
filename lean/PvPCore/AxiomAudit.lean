@@ -43,6 +43,7 @@ import PvPCore.HomologicalCatalyticWindow
 import PvPCore.ReflectiveInstantiationFixedPoint
 import PvPCore.BaryogenesisTsirelsonFirewall
 import PvPCore.ThermodynamicCatalyticInversion
+import PvPCore.ROBPForrelationBPPCollapse
 import PvPCore.ScrambledExtremalAndKloosterman
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
@@ -1357,6 +1358,41 @@ import PvPCore.ScrambledExtremalAndKloosterman
 #print axioms PvPCore.tci_irreversible_4pass_cptp_exact_lower_bound
 #print axioms PvPCore.tci_surface_vs_volume_threshold
 #print axioms PvPCore.tci_3d_holographic_catalytic_inversion
+
+-- Poly-Width Permuted ROBP 2-Forrelation & 3-Forrelation PromiseBPP Collapse, Doubled-Transfer Fourier Sampling, Poly-k Width-2/3/4 PromiseBQP-Completeness, k = 4 CT-State Wall, & Derandomization Barriers
+#print axioms PvPCore.robpk_permuted_walsh_eq_transfer_prod
+#print axioms PvPCore.robpk_walshTransferProd_row_l1_le
+#print axioms PvPCore.robpk_walshTransferProd_entry_abs_le
+#print axioms PvPCore.robpk_2forr_estimator_expectation
+#print axioms PvPCore.robpk_2forr_estimator_second_moment_eq_one
+#print axioms PvPCore.robpk_2forr_estimator_variance_int
+#print axioms PvPCore.robpk_2forrBadBatch_iff_dyadic
+#print axioms PvPCore.robpk_2forr_chebyshev_sample_bound
+#print axioms PvPCore.robpk_threeForrSum_eq_walsh_sum
+#print axioms PvPCore.robpk_kForrAmplitude_three
+#print axioms PvPCore.robpk_doubled_transfer_marginal_exact
+#print axioms PvPCore.robpk_doubled_marginal_eq_quad_form
+#print axioms PvPCore.robpk_permuted_doubled_marginal_exact
+#print axioms PvPCore.robpk_doubled_marginal_nonneg
+#print axioms PvPCore.robpk_3forr_importance_prob_sum_eq_one
+#print axioms PvPCore.robpk_3forr_importance_expectation
+#print axioms PvPCore.robpk_3forr_importance_second_moment_le_one
+#print axioms PvPCore.robpk_3forr_chebyshev_sample_bound
+#print axioms PvPCore.robpk_junta3ToROBP2_eval
+#print axioms PvPCore.robpk_width3_toffoli_phase_robp_eval
+#print axioms PvPCore.robpk_poly_kforr_width3_universal
+#print axioms PvPCore.robpk_poly_kforr_width2_universal
+#print axioms PvPCore.robpk_4forr_bent_reduction
+#print axioms PvPCore.robpk_4forr_uniform_second_moment_eq_pow2
+#print axioms PvPCore.robpk_4forr_ct_product_second_moment_exact
+#print axioms PvPCore.robpk_4forr_bent_ct_second_moment_eq_pow2
+#print axioms PvPCore.robpk_am_hm_cubeSum
+#print axioms PvPCore.robpk_4forr_bent_l1_sign_problem
+#print axioms PvPCore.robpk_induced_matching_width_lb
+#print axioms PvPCore.robpk_aa15_block_fold_width_lb
+#print axioms PvPCore.robpk_clock_mux_width_lb
+#print axioms PvPCore.robpk_no_prg_raw_walsh_estimator
+#print axioms PvPCore.robpk_bent_zero_set_small_bias_breaks
 
 -- Coordinate-Free Secret-GL(2m, F_2) White-Box Extremal Recovery, Parseval Coset-Balance, GL(n, F_2) Extended-Derivation Covariance, and F_{2^c} Kloosterman Stabilizer Separation
 #print axioms PvPCore.sek_affine_scrambled_bent_dual
