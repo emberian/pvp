@@ -37,7 +37,7 @@
        unconditional exponential decay for `N = 3Q + R` (`R < 3`):
        `49 · 128^Q · 2^R · S(f, g)^2 ≤ 1296 · 121^Q · 2^{3(3Q + R)}` (`121 < 128`).
      - `w3ef_no_width3_bent_for_N_ge_4` (proved unconditionally for all `N ≥ 3` via exact
-       Parseval + last-layer pigeonhole sign-definiteness!).
+       Parseval + last-layer pigeonhole sign-definiteness).
   4. **Part 4 — White-Box Extremal Forrelation Collapse, Linear-Derivative Chain, & Char-2 Cubic `M^#` Singularity (`Theorems 2.1, 2.3, 2.4`)**:
      - `w3ef_extremal_single_point_sign` & `w3ef_extremal_forrSum_eq`:
        `(-1)^σ · 2^m = (-1)^{g(0^n)} · ∑_x (-1)^{f(x)}` and `S(f, g) = (-1)^σ · 2^{3m}`.
@@ -894,7 +894,7 @@ theorem w3ef_width2_fourier_l1_le_succ {N : Nat} (P : W3efROBP N 2) :
     _ = ((N + 1 : Nat) : Int) * ((2 ^ N : Nat) : Int) := w3ef_finSum_const _
 
 /-- **Theorem 1.1(3) Corollary (`w3ef_width2_forrelation_bound`)**:
-    For every width-2 ROBP `P` and EVERY Boolean function `g : (Fin N → Bool) → Bool` whatsoever,
+    For every width-2 ROBP `P` and every Boolean function `g : (Fin N → Bool) → Bool` whatsoever,
     `|S(P, g)| ≤ (N + 1) · 2^N` (equivalently `|Φ(P, g)| ≤ (N + 1) · 2^{-N/2}`). -/
 theorem w3ef_width2_forrelation_bound {N : Nat} (P : W3efROBP N 2) (g : (Fin N → Bool) → Bool) :
     w3ef_abs (w3ef_forrSum (w3ef_eval P) g) ≤ ((N + 1 : Nat) : Int) * ((2 ^ N : Nat) : Int) :=
@@ -1127,7 +1127,7 @@ theorem w3ef_finProd_bijection {R : Type} [CommRingOps R] :
       exact w3ef_finProd_swap_last a p
 
 /-- **Theorem 1.1(2) (`w3ef_rank1_permuted_forr_eq`)**:
-    Under ANY wire permutation `π` (with inverse `πInv`), the `2`-Forrelation of a rank-1 tensor
+    Under any wire permutation `π` (with inverse `πInv`), the `2`-Forrelation of a rank-1 tensor
     product `∏_j ψ_j(x_j)` against `g ∘ π` (for any width-`w_g` ROBP `Q`) collapses to a single
     `O(N w_g)` transfer-vector inner product in `Q`'s own variable order. -/
 theorem w3ef_rank1_permuted_forr_eq {N w : Nat}
@@ -1892,7 +1892,7 @@ theorem w3ef_inDualCopy_walsh_expansion {R : Type} [CommRingOps R] {N V : Nat}
     simp only [h, h0, Bool.false_eq_true, ↓reduceIte, mul_zero]
 
 /-- **Theorem 1.2(1) Ring Form (`w3ef_width3_cnf_dualCopy_ring_identity`)**:
-    Over ANY commutative ring `CommRingOps R`, for any Boolean function `f : F_2^N → Bool`
+    Over any commutative ring `CommRingOps R`, for any Boolean function `f : F_2^N → Bool`
     and any surjective variable map `varOf : Fin N → Fin V` (witnessed by a right-inverse `rep`),
     `2^V · S_R(f, V_copy^⊥) = 2^{N+2} · #SAT_R(Ψ) - 2^{N+V} · (1 + 2 Ψ(0^V))`
     where `Ψ(z) = f(replicate(z))`. -/
@@ -2059,7 +2059,7 @@ theorem w3ef_width3_cnf_dualCopy_ring_identity {R : Type} [CommRingOps R] {N V :
       · rename_i hx; rw [hx]
       · rfl
     rw [h3, w3ef_cubeSum_single]
-  -- Combine with algebra!
+  -- Combine with algebra.
   have _ := hrep -- surjectivity witness used in the `Int` specialization for `V ≤ N`
   rw [hexpand]
   have h4 : (CommRingOps.natCast (4 * 2 ^ N) : R) = ((1 + 1) * (1 + 1)) * CommRingOps.natCast (2 ^ N) := by
@@ -2127,8 +2127,8 @@ private theorem w3ef_le_of_fin_inj :
       exact Nat.succ_le_succ (w3ef_le_of_fin_inj rep' hinj')
 
 /-- **Theorem 1.2(1) (`w3ef_width3_cnf_dualCopy_exact_identity`)**:
-    For ANY read-once CNF `f` on `N` literal occurrences over `V` variables (every variable occurring
-    at least once via `rep`) with induced CNF `Ψ(z) := f(replicate(z))`, and ANY wire-permuted
+    For any read-once CNF `f` on `N` literal occurrences over `V` variables (every variable occurring
+    at least once via `rep`) with induced CNF `Ψ(z) := f(replicate(z))`, and any wire-permuted
     disjoint even-parity ROBP `g_π` computing `V_copy^⊥`, the exact integer `2`-Forrelation sum is
     `S(f, g_π) = 2^{N - V + 2} · #SAT(Ψ) - 2^N · (1 + 2 · Ψ(0^V))`. -/
 theorem w3ef_width3_cnf_dualCopy_exact_identity {N V : Nat}
@@ -2217,7 +2217,7 @@ def w3ef_even3ROBP (V : Nat) : W3efROBP (3 * V) 3 :=
 /-- **Theorem 1.2(3) (`w3ef_pure_perm_vertexCover_identity`)**:
     For any `3`-regular graph incidence on `V ≥ 1` vertices (`N = 3V` wires, every edge a positive
     `2`-clause `z_u ∨ z_v` so `Ψ_G(0^V) = false`), fixing BOTH universal width-3 ROBPs
-    `f_{OR_2}` and `g_{EVEN_3}` and varying ONLY the wire permutation `π` yields
+    `f_{OR_2}` and `g_{EVEN_3}` and varying only the wire permutation `π` yields
     `S(f_{OR_2}, g_{EVEN_3} ∘ π) = 2^{2V + 2} · #VC(G) - 2^{3V}`. -/
 theorem w3ef_pure_perm_vertexCover_identity {V : Nat}
     (varOf : Fin (3 * V) → Fin V) (rep : Fin V → Fin (3 * V)) (hrep : ∀ v, varOf (rep v) = v)
@@ -2696,7 +2696,7 @@ theorem w3ef_step3L1_permVec (p : W3efPerm3) (L1 L2 L3 : W3efLayer3) (u : W3efVe
   rw [w3ef_step0_permVec, w3ef_step1_permVec]
 
 /-- The 5 canonical `S_3`-output orbits of `T_3`: bijection `(0,1,2)`, three rank-2 merges,
-    and constant `(0,0,0)`. Reduces every `729`-case layer check to `5 × 27 = 135` cases! -/
+    and constant `(0,0,0)`. Reduces every `729`-case layer check to `5 × 27 = 135` cases. -/
 inductive W3efCanonMap3 where
   | c012 | c001 | c010 | c100 | c000
   deriving DecidableEq
@@ -3067,7 +3067,7 @@ theorem w3ef_three_step_uA_le_44 (L1 L2 L3 : W3efLayer3) :
       exact w3ef_step2L1_S1crit_le_44 (p.inv.precompLayer L2) L3
 
 /-- **Theorem 1.4(1) (`w3ef_width3_three_step_l1_le_11_div_4`)**:
-    For EVERY triple of arbitrary width-3 transition layers `L1, L2, L3 ∈ T_3 × T_3` and EVERY
+    For every triple of arbitrary width-3 transition layers `L1, L2, L3 ∈ T_3 × T_3` and every
     zero-sum integer vector `u ∈ W = {u_0 + u_1 + u_2 = 0}`, the exact scaled 3-step coupled
     `L_1`-contraction satisfies
     `∑_{α ∈ {0,1}^3} ‖u^T M_{2,α_1}^{(1)} M_{2,α_2}^{(2)} M_{2,α_3}^{(3)}‖_1 ≤ 22 · ‖u‖_1`
@@ -3369,7 +3369,7 @@ private theorem w3ef_branchL1Sum_peel1 {m : Nat} (p : W3efVec) (layers : Fin (1 
 
 /-- Peeling 3 layers from the front of a nonnegative vector `p`:
     branch `(0,0,0)` stays nonnegative with `l1 = 8 * p.l1`, while the 7 nonzero branches lie in `W`
-    and sum in `L_1` to at most `36 * p.l1`! -/
+    and sum in `L_1` to at most `36 * p.l1`. -/
 private theorem w3ef_branchL1Sum_nonneg_peel3 {m : Nat} (p : W3efVec) (hp : p.nonneg)
     (layers : Fin (3 + m) → W3efLayer3) :
     ∃ (p3 : W3efVec) (tail : Fin m → W3efLayer3),
@@ -3455,7 +3455,7 @@ private theorem w3ef_branchL1Sum_nonneg_peel3 {m : Nat} (p : W3efVec) (hp : p.no
   have hC36 : C * (36 * p.l1) = 36 * C * p.l1 := by poly_ring_r
   omega
 
-/-- Exact global `L_1`-norm ceiling for ANY nonnegative starting vector `p` over `3 * Q + R` layers:
+/-- Exact global `L_1`-norm ceiling for any nonnegative starting vector `p` over `3 * Q + R` layers:
     `7 * w3ef_branchL1Sum p layers ≤ K_R * 22^Q * p.l1` where `K_0 = 18`, `K_1 = 54`, `K_2 = 144`
     (equivalently `≤ 36 * 22^Q * 2^R * p.l1`). -/
 theorem w3ef_branchL1Sum_nonneg_bound :
@@ -3521,7 +3521,7 @@ theorem w3ef_branchL1Sum_nonneg_bound :
         _ = KR * (22 : Int) ^ (Q + 1) * p.l1 := by rw [Int.pow_succ]; poly_ring_r
 
 /-- **Theorem 1.4(2) (`w3ef_width3_fourier_l1_le`)**:
-    For EVERY `N = 3Q + R` (`R < 3`) and EVERY general width-3 ROBP `P : W3efROBP (3 * Q + R) 3`,
+    For every `N = 3Q + R` (`R < 3`) and every general width-3 ROBP `P : W3efROBP (3 * Q + R) 3`,
     `7 · ∑_α |W_P(α)| ≤ 36 · 22^Q · 2^R`
     (equivalently `‖(-1)^P̂‖_1 ≤ (36 / 7) · (11 / 4)^Q = O(1.40102^N)`). -/
 theorem w3ef_width3_fourier_l1_le {Q R : Nat} (hR : R < 3) (P : W3efROBP (3 * Q + R) 3) :
@@ -3545,7 +3545,7 @@ theorem w3ef_width3_fourier_l1_le {Q R : Nat} (hR : R < 3) (P : W3efROBP (3 * Q 
   omega
 
 /-- **Theorem 1.4(3) (`w3ef_width3_forrelation_sixth_pow_decay`)**:
-    For EVERY `N = 3Q + R` (`R < 3`), EVERY general width-3 ROBP `P`, and EVERY Boolean function `g`
+    For every `N = 3Q + R` (`R < 3`), every general width-3 ROBP `P`, and every Boolean function `g`
     whatsoever (even an arbitrary circuit or oracle),
     `49 · 128^Q · 2^R · S(P, g)^2 ≤ 1296 · 121^Q · 2^{3(3Q + R)}`
     (equivalently `Φ(P, g)^2 ≤ (1296 / (49 · 2^R)) · (121 / 128)^Q`, decaying exponentially since `121 < 128`). -/
@@ -3644,7 +3644,7 @@ private theorem w3ef_pigeonhole_3_to_4 (g : Fin 3 → Bool × Bool) :
   · right; right; right; intro s; rcases hcase s with rfl | rfl | rfl <;> assumption
 
 /-- Helper: if a half-Walsh slice `h : F_2^n → {-2, 0, +2}` is sign-definite (`h(x')^2 = ±2 h(x')`)
-    and every Walsh coefficient satisfies `W_h(α')^2 = 2^{n+1}`, then `n = 1` (`N = 2`)! -/
+    and every Walsh coefficient satisfies `W_h(α')^2 = 2^{n+1}`, then `n = 1` (`N = 2`). -/
 private theorem w3ef_sign_definite_bent_forces_n_eq_1 {n : Nat}
     (h : (Fin n → Bool) → Int) (sgn : Int) (hsgn : sgn * sgn = 1)
     (hquad : ∀ x', h x' * h x' = (2 * sgn) * h x')
@@ -3695,7 +3695,7 @@ private theorem w3ef_sign_definite_bent_forces_n_eq_1 {n : Nat}
 
 /-- **Unconditional Bent Impossibility for ALL Width-3 ROBPs on `N ≥ 3` (`w3ef_no_width3_bent_for_N_ge_3`)**:
     No width-3 ROBP on `N ≥ 3` bits can be bent (i.e., have `W_P(α)^2 = 2^N` for all `α`).
-    (Tight: `x_0 x_1` is bent at `N = 2` with width 2 ≤ 3!) -/
+    (Tight: `x_0 x_1` is bent at `N = 2` with width 2 ≤ 3) -/
 theorem w3ef_no_width3_bent_for_N_ge_3 {N : Nat} (hN : 3 ≤ N) (P : W3efROBP N 3) :
     ¬ (∀ α : Fin N → Bool,
         w3ef_walshUnnorm (fun x => bsign (w3ef_eval P x)) α *
@@ -3925,8 +3925,8 @@ private theorem w3ef_iterDeriv_comm_deriv1 {n : Nat} :
       rw [hc]
       rfl
 
-/-- Translating the input of ANY degree-`≤ k` polynomial leaves its homogeneous degree-`k`
-    iterated derivative identically unchanged! -/
+/-- Translating the input of any degree-`≤ k` polynomial leaves its homogeneous degree-`k`
+    iterated derivative identically unchanged. -/
 theorem w3ef_iterDeriv_top_shift_invariant {n : Nat} {k : Nat} {g : (Fin n → Bool) → Bool}
     (hdeg : w3ef_degLe k g) (v : Fin n → Bool) (dirs : Fin k → Fin n → Bool) (x : Fin n → Bool) :
     w3ef_iterDeriv k (fun z => g (vecXor z v)) dirs x = w3ef_iterDeriv k g dirs x := by
@@ -3953,11 +3953,11 @@ theorem w3ef_deriv1_cocycle {n : Nat} (f : (Fin n → Bool) → Bool) (u v x : F
   cases f (vecXor (vecXor x v) u) <;> cases f (vecXor x v) <;> cases f x <;> rfl
 
 /-- **Theorem 2.3(1) (`w3ef_top_degree_derivative_linear`)**:
-    For ANY Boolean function `f : F_2^n → Bool`, ANY `k` (representing degree `r - 1`), and ANY
+    For any Boolean function `f : F_2^n → Bool`, any `k` (representing degree `r - 1`), and any
     `u, v` with `deg(D_u f) ≤ k` and `deg(D_v f) ≤ k`:
     1. `deg(D_{u ⊕ v} f) ≤ k` (`V_{k+1}` is closed under XOR), AND
     2. the top homogeneous degree-`k` derivative is strictly `F_2`-linear in `u`:
-       `w3ef_iterDeriv k (D_{u ⊕ v} f) = w3ef_iterDeriv k (D_u f) ⊕ w3ef_iterDeriv k (D_v f)`! -/
+       `w3ef_iterDeriv k (D_{u ⊕ v} f) = w3ef_iterDeriv k (D_u f) ⊕ w3ef_iterDeriv k (D_v f)`. -/
 theorem w3ef_top_degree_derivative_linear {n : Nat} (f : (Fin n → Bool) → Bool) (k : Nat)
     {u v : Fin n → Bool}
     (hu : w3ef_degLe k (deriv1 f u)) (hv : w3ef_degLe k (deriv1 f v)) :
@@ -3990,7 +3990,7 @@ theorem w3ef_linear_chain_subspace {n : Nat} (f : (Fin n → Bool) → Bool) (k 
     exact (w3ef_top_degree_derivative_linear f k hu hv).1
 
 /-- **Theorem 2.3(3) (`w3ef_gs_kernel_in_V2`)**:
-    For EVERY Girish–Servedio affine-scrambled Maiorana–McFarland function
+    For every Girish–Servedio affine-scrambled Maiorana–McFarland function
     `f(x) = ⟨A_1 x, A_2 x⟩ ⊕ ⟨x, a⟩ ⊕ h(A_2 x)` (with arbitrary worst-case `h : F_2^m → Bool`),
     every vector `u ∈ ker(A_2)` yields a strictly affine derivative `D_u f` (`deg(D_u f) ≤ 1`),
     so `ker(A_2) ⊆ V_2` unconditionally. -/
@@ -4033,7 +4033,7 @@ theorem w3ef_gs_kernel_in_V2 {m : Nat}
 
 /-! #### Characteristic-2 Cubic `M^#` Singularity & Corank-2 Kernel Attack (`Theorem 2.4`) -/
 
-/-- Characteristic-2 double-XOR pairing identity: for EVERY symmetric zero-diagonal matrix `M` over
+/-- Characteristic-2 double-XOR pairing identity: for every symmetric zero-diagonal matrix `M` over
     `F_2`, `⨁_{i, j} M(i, j) = false` (off-diagonal pairs `(i, j)` and `(j, i)` cancel identically). -/
 theorem w3ef_finXor_symm_zero_diag :
     {m : Nat} → (M : Fin m → Fin m → Bool) →
@@ -4058,8 +4058,8 @@ def w3ef_cubicSliceB {m : Nat} (qsym : Fin m → Fin m → Fin m → Bool)
   fun a j => finXor (fun i : Fin m => qsym a i j && r2 i)
 
 /-- **Theorem 2.4(1) (`w3ef_char2_cubic_slice_singular`)**:
-    For EVERY quadratic map `π : F_2^m → F_2^m` (encoded by any symmetric zero-diagonal tensor
-    `qsym`) and EVERY slice direction `r_2 ∈ F_2^m`, the off-diagonal slice matrix `B(r_2)` satisfies
+    For every quadratic map `π : F_2^m → F_2^m` (encoded by any symmetric zero-diagonal tensor
+    `qsym`) and every slice direction `r_2 ∈ F_2^m`, the off-diagonal slice matrix `B(r_2)` satisfies
     `B(r_2) · r_2 = 0` over `F_2`, proving `r_2 ∈ ker(B(r_2))` unconditionally. -/
 theorem w3ef_char2_cubic_slice_singular {m : Nat}
     (qsym : Fin m → Fin m → Fin m → Bool)

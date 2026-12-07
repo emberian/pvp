@@ -313,7 +313,7 @@ def kauffmanSigmaInv (e : α) : α :=
   add (smul Zeta10.kauffmanAInv one) (smul Zeta10.kauffmanA e)
 
 /-- Abstract Kauffman-Braid Right Invertibility:
-    for ANY `e` in ANY `Zeta10`-algebra with `e^2 = phi • e`, `sigma(e) * sigma^{-1}(e) = 1`. -/
+    for any `e` in any `Zeta10`-algebra with `e^2 = phi • e`, `sigma(e) * sigma^{-1}(e) = 1`. -/
 theorem kauffman_braid_mul_inv (e : α) (he : mul e e = smul Zeta10.phi e) :
     mul (kauffmanSigma e) (kauffmanSigmaInv e) = one := by
   unfold kauffmanSigma kauffmanSigmaInv
@@ -419,7 +419,7 @@ private theorem kauffman_triple_normal_form (x y : α)
           rw [← add_assoc tx1 ty]
 
 /-- Abstract Artin Braid Theorem:
-    in ANY associative unital `Zeta10`-algebra, Temperley-Lieb generators `e1, e2`
+    in any associative unital `Zeta10`-algebra, Temperley-Lieb generators `e1, e2`
     (`e_i^2 = phi • e_i`, `e1 e2 e1 = e1`, `e2 e1 e2 = e2`) satisfy the exact
     Artin braid relation `sigma(e1) * sigma(e2) * sigma(e1) = sigma(e2) * sigma(e1) * sigma(e2)`. -/
 theorem kauffman_artin_braid (e1 e2 : α)

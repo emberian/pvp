@@ -4,8 +4,8 @@
 
 This mechanization formalizes four new complexity theorems resolving the heavy-tail catalytic barrier around `CL` vs. `QCL` / `EQ_U CL` / `QCL_ε` (`BFM+25`, arXiv:2506.16324 §1.4, Footnote 1, & §5.1) across two formal layers:
 
-- **Zero-dependency constructive core (`lean/PvPCore/HeavyTailQCL.lean`, Pillar 26):** 38 flagship theorems audited in `lean/PvPCore/AxiomAudit.lean` — **100% `Classical.choice`-free**, **`0` `sorryAx`**, **`0` `Lean.ofReduceBool`**, strictly on `[propext]` / `[propext, Quot.sound]`.
-- **Mathlib / `PaperLib` dual-layer bridge (`lean-bridge/PvPBridge/HeavyTailQCLBridge.lean`, Module 9):** 19 flagship theorems audited in `lean-bridge/PvPBridge/BridgeAudit.lean` — **`0` `sorryAx`**, **`0` `.megatheoremAx`**, **`0` `Lean.ofReduceBool`**, connecting `PvPCore.HeavyTailQCL` to Mathlib `Polynomial.card_roots'` over `ℚ[X]` / `ℝ[X]`, complex Hilbert-space `LinearIsometryEquiv ℂ` unitaries on `EuclideanSpace ℂ`, `PaperLib.Computability.Complexity.Catalytic.Defs`, `PaperLib.Computability.Quantum.CatalystGate`, and `ZMod 2` real density bounds.
+- **Zero-dependency constructive core (`lean/PvPCore/HeavyTailQCL.lean`, Pillar 26):** 38 theorems audited in `lean/PvPCore/AxiomAudit.lean` — `Classical.choice`-free, **`0` `sorryAx`**, **`0` `Lean.ofReduceBool`**, strictly on `[propext]` / `[propext, Quot.sound]`.
+- **Mathlib / `PaperLib` dual-layer bridge (`lean-bridge/PvPBridge/HeavyTailQCLBridge.lean`, Module 9):** 19 theorems audited in `lean-bridge/PvPBridge/BridgeAudit.lean` — **`0` `sorryAx`**, **`0` `.megatheoremAx`**, **`0` `Lean.ofReduceBool`**, connecting `PvPCore.HeavyTailQCL` to Mathlib `Polynomial.card_roots'` over `ℚ[X]` / `ℝ[X]`, complex Hilbert-space `LinearIsometryEquiv ℂ` unitaries on `EuclideanSpace ℂ`, `PaperLib.Computability.Complexity.Catalytic.Defs`, `PaperLib.Computability.Quantum.CatalystGate`, and `ZMod 2` real density bounds.
 
 ---
 
@@ -32,7 +32,7 @@ This mechanization formalizes four new complexity theorems resolving the heavy-t
 
 ### 3. Constructive Adelman Shift Cover, Symmetric Shift-Counter Unitary, & HSG Lift (`Theorem 1.2`)
 - **`PvPCore.exists_shift_cover_constructive`**:
-  Constructive greedy-halving proof (100% `Classical.choice`-free) exhibiting `M = n + c + 1` input-independent XOR shift masks `shifts : Fin (n + c + 1) → Fin (2^c)` covering every `(x, τ) ∈ Fin (2^n) × Fin (2^c)` whenever `2 * |B_x| ≤ 2^c`.
+  Constructive greedy-halving proof (`Classical.choice`-free) exhibiting `M = n + c + 1` input-independent XOR shift masks `shifts : Fin (n + c + 1) → Fin (2^c)` covering every `(x, τ) ∈ Fin (2^n) × Fin (2^c)` whenever `2 * |B_x| ≤ 2^c`.
 - **`PvPCore.shiftCounterUnitary_involutive`, `PvPCore.shift_counter_exact_epr_of_hitting`, `PvPBridge.complex_hilbert_shift_counter_epr`**:
   Formalizes `W_sym = (I_out ⊗ W_fwd†) · CNOT_{[cnt ≠ 0] → out} · (I_out ⊗ W_fwd)` and proves exact `0` error restoration of `|out0 ⊕ f_x⟩ |0_cnt⟩ |0_clean⟩ |Ψ⟩_{CR}` on every entangled catalyst+reference state whenever the shift family hits the complement of `B_x`.
 - **`PvPCore.cl_poly_in_equ_cl_poly` & `PvPCore.hsg_derandomizes_cl_to_equ_cl`**:

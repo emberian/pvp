@@ -15,11 +15,11 @@
   2. Sparse Quantum Antichecker Certificates (`≤ 16 * b`) via `Cslib.MCSP.exists_isAntiChecker_image`
      and `exists_card_le_sixteen_mul_eval`:
      - `quantum_good_string_sixteenth_refutation`: single-input `1/16` description elimination,
-     - `quantum_exists_sparse_antichecker` & `quantum_exists_sparse_antichecker_of_le`: for ANY
-       quantum Boolean evaluator `qEval : CircuitCode w → BitString n → Bool` and ANY `f` outside
+     - `quantum_exists_sparse_antichecker` & `quantum_exists_sparse_antichecker_of_le`: for any
+       quantum Boolean evaluator `qEval : CircuitCode w → BitString n → Bool` and any `f` outside
        `m`-wise `strictMajority` of size-`≤ s` circuits, `(allCircuitsLe w s).length < 2^b` yields
        `Y : Finset (BitString n)` of size `#Y ≤ 16 * b` (and `≤ 2^b` yields `#Y ≤ 16 * (b + 1)`)
-       refuting EVERY size-`≤ s` quantum circuit on `Y`,
+       refuting every size-`≤ s` quantum circuit on `Y`,
      - `mqcsp_and_cmcsp_sparse_anticheckers`: instantiated directly for bounded-error `InMQCSP`,
        clean `InCleanMCSP`, and arbitrary-catalyst `InCMCSP`.
   3. Unconditional Magnification Bridge from `Cslib.GapMCSP.noSet` & `Cslib.SuccinctMCSP`
@@ -127,8 +127,8 @@ theorem quantum_good_string_sixteenth_refutation {w n m : ℕ}
   exact exists_card_le_sixteen_mul_eval qEval hm hcard hG hmaj
 
 /-- **Sparse Quantum Antichecker Theorem (`quantum_exists_sparse_antichecker`, Strict `< 2^b` Form)**:
-    For ANY quantum Boolean evaluator `qEval : CircuitCode w → BitString n → Bool`, `0 < m`, `n ≤ m`,
-    and ANY function `f : BooleanFunction n` not expressible as a pointwise `strictMajority m` of
+    For any quantum Boolean evaluator `qEval : CircuitCode w → BitString n → Bool`, `0 < m`, `n ≤ m`,
+    and any function `f : BooleanFunction n` not expressible as a pointwise `strictMajority m` of
     size-`≤ s` quantum circuits, if `(allCircuitsLe w s).length < 2 ^ b`, there exists a sparse
     **Quantum Antichecker Set** `Y : Finset (BitString n)` with **`#Y ≤ 16 * b`** witnessing both
     `IsAntiChecker (quantumComputableSet qEval s) f Y` and explicit circuit-wise refutation
@@ -194,10 +194,10 @@ theorem quantum_exists_sparse_antichecker_poly {w n s m b : ℕ}
 
 /-- **Concrete Instantiation for Bounded-Error `MQCSP`, Clean `CleanMCSP`, & Catalytic `CMCSP`**:
     1. Under `mqcspEval n a` (`w = (n + 1) + a`), `#Y ≤ 16 * b` certifies that NO quantum circuit `c`
-       of size `≤ s` computes ANY function agreeing with `f` on `Y` with Born probability `≥ 2/3`
+       of size `≤ s` computes any function agreeing with `f` on `Y` with Born probability `≥ 2/3`
        (nor cleanly with amplitude `1`).
     2. Under `cmcspEval n a cat` (`w = (n + 1) + a + cat`), `#Y ≤ 16 * b` certifies that NO
-       quantum catalytic circuit `c` of size `≤ s` catalytically computes ANY function agreeing
+       quantum catalytic circuit `c` of size `≤ s` catalytically computes any function agreeing
        with `f` on `Y`. -/
 theorem mqcsp_exists_sparse_antichecker {n a s m b : ℕ}
     (hm : 0 < m) (hnm : n ≤ m)
@@ -244,9 +244,9 @@ theorem cmcsp_exists_sparse_antichecker {n a cat s m b : ℕ}
 
 /-- **Unconditional `GapMCSP.noSet` → Sparse Quantum Antichecker Bridge**:
     Whenever size-`≤ s` quantum circuits under `qEval` admit De Morgan circuit simulations of
-    size `≤ S` (`∀ c, c.length ≤ s → qEval c ∈ computableFunctions n S`), ANY truth table in
+    size `≤ S` (`∀ c, c.length ≤ s → qEval c ∈ computableFunctions n S`), any truth table in
     `Cslib.GapMCSP.noSet s₂` with `s₂ n ≥ m * S + complexity(strictMajority m)` automatically
-    satisfies `hmaj` (zero majority hypothesis needed!) and possesses a `#Y ≤ 16 * b` quantum
+    satisfies `hmaj` (zero majority hypothesis needed) and possesses a `#Y ≤ 16 * b` quantum
     antichecker set `Y` against `quantumComputableSet qEval s`. -/
 theorem gapMCSP_noSet_forces_quantum_antichecker {w n s S m b : ℕ} {s₂ : ℕ → ℕ}
     (qEval : PvPCore.CircuitCode w → BitString n → Bool)

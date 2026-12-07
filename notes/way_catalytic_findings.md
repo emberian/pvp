@@ -56,8 +56,8 @@ In infinite dimensions, Åberg (*Phys. Rev. Lett.* **113**, 150402, 2014) cataly
 | Exact product catalysis | $Q_S \otimes I + I \otimes Q_C$ | Any finite $d_C$ | $0$ (product) | $0$ on eigenstates (`[U, Q_S] = 0`) | `way_product_catalysis_commutes` |
 | Entangled marginal catalysis | $Z_S \otimes I + I \otimes Q_C$ | Any finite $d_C$ | $0$ ($\sigma'_C = \sigma_C$) | **$0$** ($\rho'_S \equiv |0\rangle\langle 0|$ frozen) | `aberg_no_marginal_catalytic_hadamard` |
 | Bounded-charge battery drain | $Q_S \otimes I + I \otimes \operatorname{diag}(q_C)$ | $|q_C(\tau)| \le C_{\max}$ | $\delta_1$ | **$\le C_{\max} \cdot \delta_1$** | `way_battery_drain_bound` |
-| Åberg $L$-rung block ladder ($V$) | $Z_S \otimes I_L + I_2 \otimes \operatorname{diag}(2\tau - (L-1))$ | $L \ge 2$, $C_{\max} = L - 1$ | $\dfrac{2|V_{1,0}|^2}{L}$ (`2/L` for $X$, `1/L` for $H$) | **$= (L - 1) \cdot \delta_1$ (tight!)** | `aberg_ladder_general_drift`, `way_battery_drain_tight_aberg_ladder` |
-| 2-qubit Dual-Rail DFS (`uDualH4Q`) | $Z \otimes I + I \otimes Z = \operatorname{diag}(2, 0, 0, -2)$ | **Zero catalyst** ($d_C = 1$) | $0$ | Logical $\langle Z_L \rangle : 1 \mapsto 0$ (**exact!**) | `dual_rail_dfs_exact_hadamard` |
+| Åberg $L$-rung block ladder ($V$) | $Z_S \otimes I_L + I_2 \otimes \operatorname{diag}(2\tau - (L-1))$ | $L \ge 2$, $C_{\max} = L - 1$ | $\dfrac{2|V_{1,0}|^2}{L}$ (`2/L` for $X$, `1/L` for $H$) | **$= (L - 1) \cdot \delta_1$ (tight)** | `aberg_ladder_general_drift`, `way_battery_drain_tight_aberg_ladder` |
+| 2-qubit Dual-Rail DFS (`uDualH4Q`) | $Z \otimes I + I \otimes Z = \operatorname{diag}(2, 0, 0, -2)$ | **Zero catalyst** ($d_C = 1$) | $0$ | Logical $\langle Z_L \rangle : 1 \mapsto 0$ (**exact**) | `dual_rail_dfs_exact_hadamard` |
 
 1. **Quantitative Battery-Drain Bound (`way_battery_drain_bound`, `way_battery_min_l1_drift`)**:
    For any diagonal catalyst charge $Q_C = \operatorname{diag}(q_C)$ with $|q_C(\tau)| \le C_{\max}$ (e.g., $c$ additive Pauli-$Z$ catalyst qubits where $C_{\max} = c$),

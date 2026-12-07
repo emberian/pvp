@@ -743,7 +743,7 @@ theorem clifford_stabilizer_exact_3design (n : Nat) :
 
 /-- **Exact `k = 4` Gottesman-Knill / Magic `M₂` Snap**: at `k = 4`, `2² = 4 ≠ 3`, so the
     cross-multiplied excess of stabilizer 4th moments over Haar equals
-    `6 * 2^n * (2^n + 1) * (2^n + 2) * (2^n - 1)`, which is **strictly positive for every `n ≥ 1`**! -/
+    `6 * 2^n * (2^n + 1) * (2^n + 2) * (2^n - 1)`, which is **strictly positive for every `n ≥ 1`**. -/
 theorem clifford_stabilizer_snaps_at_k4 {n : Nat} (hn : 1 ≤ n) :
     (stabMomentNum 4 : Int) * haarStateDen n 4 - (haarStateNum 4 : Int) * stabMomentDen n 4 =
       6 * (2 ^ n : Int) * ((2 ^ n : Int) + 1) * ((2 ^ n : Int) + 2) * ((2 ^ n : Int) - 1) ∧

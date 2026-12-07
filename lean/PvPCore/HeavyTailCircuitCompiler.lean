@@ -220,7 +220,7 @@ def applyCircuitTensor {n Rdim : Nat} (c : CircuitCode n)
   fun (y, r) => finSum (fun x : Fin (2 ^ n) => evalCircuitMat c y x * psi (x, r))
 
 /-- For any `{X, CNOT, Toffoli}` circuit `c`, `(evalCircuitMat c ⊗ I_{Rdim})` equals
-    `HeavyTailQCL.applyBijectionTensor` along `toffoliCircuitAction c.reverse`! -/
+    `HeavyTailQCL.applyBijectionTensor` along `toffoliCircuitAction c.reverse`. -/
 theorem applyCircuitTensor_eq_applyBijectionTensor {n Rdim : Nat} {c : CircuitCode n}
     (hc : isToffoliOnlyCircuit c) (psi : Fin (2 ^ n) × Fin Rdim → DyadicQ) :
     applyCircuitTensor c psi =
@@ -438,7 +438,7 @@ theorem mcxPosWires_length_tight {n : Nat} :
       simp only [hgt, ↓reduceIte]
       split at ih <;> omega
 
-/-- Exact basis-bit semantics of `mcxPosWires` on clean `|0⟩` scratch wires (zero garbage!). -/
+/-- Exact basis-bit semantics of `mcxPosWires` on clean `|0⟩` scratch wires (zero garbage). -/
 theorem mcxPosWires_action_on_zero_scratch {n : Nat} :
     ∀ (cs sc : List (Fin n)) (t : Fin n) (x : Fin n → Bool),
       cs.length ≤ sc.length + 2 →
@@ -790,7 +790,7 @@ theorem mcxClean_length_le {n : Nat} (ctrls : List (QReg 1 n × Bool))
     (scratch.map (fun r => r.wires 0)) (target.wires 0)
   rw [List.length_map] at h; unfold mcxClean; omega
 
-/-- Exact basis-bit semantics of `mcxClean` on clean `|0⟩` scratch wires (zero garbage!). -/
+/-- Exact basis-bit semantics of `mcxClean` on clean `|0⟩` scratch wires (zero garbage). -/
 theorem mcxClean_action_on_zero_scratch {n : Nat}
     (ctrls : List (QReg 1 n × Bool)) (scratch : List (QReg 1 n)) (target : QReg 1 n)
     (x : Fin n → Bool)
@@ -1215,7 +1215,7 @@ theorem compileSwapReg_action {m n : Nat} (r1 r2 : Fin m → Fin n)
     For any Boolean function `F : (Fin k → Bool) → (Fin m → Bool)`, compiles
     `outReg ← outReg ⊕ F(inReg)` using a 1-bit clean `flag` wire plus clean `scratch`
     (`scratch.length + 2 ≥ k`), in `≤ 2^k * (8 * k + m + 2)` elementary `{X, CNOT, Toffoli}`
-    gates, restoring `flag` and all `scratch` wires back to `false`! -/
+    gates, restoring `flag` and all `scratch` wires back to `false`. -/
 def compileLutXor {k m n : Nat} (inReg : Fin k → Fin n) (outReg : Fin m → Fin n)
     (flag : Fin n) (scratch : List (Fin n)) (F : (Fin k → Bool) → (Fin m → Bool)) :
     CircuitCode n :=
@@ -1340,7 +1340,7 @@ theorem compileLutXor_action {k m n : Nat} (inReg : Fin k → Fin n) (outReg : F
   simp only [List.mem_finRange, ↓reduceIte, key, basisBits_basisIndex]
 
 /-- **Local Reversible Bijection Compiler (`compileLocalBijection`)**:
-    Given ANY bijection `(f, fInv)` on `(Fin k → Bool)` (`fInv (f a) = a`), compiles
+    Given any bijection `(f, fInv)` on `(Fin k → Bool)` (`fInv (f a) = a`), compiles
     `reg ↦ f(reg)` in-place using a `k`-bit clean `|0⟩` temp register `tmpReg`, a 1-bit `flag`,
     and clean `scratch`, in `≤ 2 * 2^k * (9 * k + 2) + 3 * k` `{X, CNOT, Toffoli}` gates. -/
 def compileLocalBijection {k n : Nat} (reg tmpReg : Fin k → Fin n)
@@ -2251,9 +2251,9 @@ theorem packControlledLocalStep_cases {s hBits : Nat}
     3. Uncompute `win` back to `0`.
     4. Obliviously XOR `cat[flipAddr] ← cat[flipAddr] ⊕ flipBit`.
     5. Obliviously read new 3-bit window around `head(cfgNext)` from `cat` into `win`.
-    6. Apply identical `localStep(cfgNext, win')` to XOR-erase `(cfg, flipAddr, flipBit)` to `0`!
+    6. Apply identical `localStep(cfgNext, win')` to XOR-erase `(cfg, flipAddr, flipBit)` to `0`.
     7. Uncompute `win'` back to `0`.
-    8. Swap `cfg` (`0`) and `cfgNext` (`cfg'`), leaving ALL scratch wires at `0`! -/
+    8. Swap `cfg` (`0`) and `cfgNext` (`cfg'`), leaving ALL scratch wires at `0`. -/
 def compileObliviousInvolution {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
     (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c) : CircuitCode N :=
   let headCfg : Fin hBits → Fin N := fun j => R.cfg (inv.headReg.wires j)
@@ -2296,7 +2296,7 @@ theorem compileObliviousInvolution_toffoliOnly {N s hBits c : Nat} (hc : c ≤ 2
 
 /-- **Explicit Closed-Form Polynomial Gate-Count Bound (`compileObliviousInvolution_gate_count_poly`)**:
     `length ≤ 13 * c * (4 * hBits + 5) + 16 * 2^s * (9 * s + hBits + 27) + 3 * s`
-    (explicit polynomial in `S = 2^s` and `c`!). -/
+    (explicit polynomial in `S = 2^s` and `c`). -/
 theorem compileObliviousInvolution_gate_count_poly {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
     (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c) :
     (compileObliviousInvolution hc R inv).length ≤
@@ -2369,9 +2369,9 @@ private theorem nodup_split_blocks {α : Type} {A B C D E F G : List α}
     fun x hx y hy => h6.2.2 x (by simp [hx]) y hy⟩
 
 /-- **Exact Zero-Garbage Action Theorem (`compileObliviousInvolution_exact_action`)**:
-    Starting from ANY state `x` with clean scratch wires `R.ScratchZero x`,
+    Starting from any state `x` with clean scratch wires `R.ScratchZero x`,
     `compileObliviousInvolution` updates `(cfg, cat)` to `evalLocalCatInvolution inv (cfg, cat)`
-    and restores EVERY clean scratch wire back to `false` while leaving all external wires untouched! -/
+    and restores every clean scratch wire back to `false` while leaving all external wires untouched. -/
 theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
     (R : ObliviousStepRegs N s hBits c) (hV : R.Valid)
     (inv : LocalCatInvolution s hBits c) (x : Fin N → Bool) (hZ : R.ScratchZero x) :
@@ -2507,7 +2507,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     · exact hCfgSc _ (mCfg _) s0 hs0
     · exact hFASc _ (mFA _) s0 hs0
     · exact hFSc _ mFB s0 hs0
-  -- Execute all 8 steps!
+  -- Execute all 8 steps.
   dsimp only
   unfold compileObliviousInvolution
   simp only [toffoliCircuitAction_append]
@@ -2634,7 +2634,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
   rw [hx4_headNext, hx4_cat, show readWindow3 (fun j => cfg1 (inv.headReg.wires j)) tau1 = win1 from rfl,
     xorRegBits_eq_setRegBits_of_zero win1 x4 hx4_win0]
   let x5 := setRegBits R.win win1 x4
-  -- Step 6: erase `(cfg, flipAddr, flipBit)` using `inv.involution_local`!
+  -- Step 6: erase `(cfg, flipAddr, flipBit)` using `inv.involution_local`.
   have hx5_lf : x5 R.lutFlag = false := by
     dsimp only [x5, x4, x3, x2]
     rw [setRegBits_outside _ _ (fun k => hWinF _ (mWin k) _ mLF),
@@ -2713,7 +2713,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
   rw [hx6_headNext, hx6_cat, show readWindow3 (fun j => cfg1 (inv.headReg.wires j)) tau1 = win1 from rfl,
     xorRegBits_eq_zero_of_eq win1 x6 hx6_win]
   let x7 := setRegBits R.win (fun _ => false) x6
-  -- Step 8: swap `R.cfg` (`0`) and `R.cfgNext` (`cfg1`)!
+  -- Step 8: swap `R.cfg` (`0`) and `R.cfgNext` (`cfg1`).
   rw [compileSwapReg_action R.cfg R.cfgNext hCfgInj hNextInj (fun i j => hCfgNext _ (mCfg i) _ (mNext j))]
   have hx7_next : readRegBits R.cfgNext x7 = cfg1 := by
     rw [readRegBits_setRegBits_disjoint (fun i k => hWinNext _ (mWin k) _ (mNext i)), hx6_next]
@@ -2724,7 +2724,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
       simp [out2, concatReg, i.isLt, show i.val < s + hBits by omega]
     rw [← hidx, setRegBits_apply hOut2Inj]
   rw [hx7_next, hx7_cfg]
-  -- Wire-by-wire equality with `setRegBits R.cfg cfg1 (setRegBits R.cat tau1 x)`!
+  -- Wire-by-wire equality with `setRegBits R.cfg cfg1 (setRegBits R.cat tau1 x)`.
   funext w
   by_cases hmw : ∃ i : Fin s, R.cfg i = w
   · obtain ⟨i, rfl⟩ := hmw
@@ -2779,7 +2779,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
 /-- **Controlled Oblivious Involution Compiler (`compileControlledObliviousInvolution`)**:
     Applies `evalLocalCatInvolution inv` iff `en = true` (leaving `(cfg, cat)` unchanged when
     `en = false`), restoring all clean scratch wires to `false`, in
-    `≤ 13 * c * (4 * hBits + 5) + 32 * 2^s * (9 * s + hBits + 35) + 3 * s` gates! -/
+    `≤ 13 * c * (4 * hBits + 5) + 32 * 2^s * (9 * s + hBits + 35) + 3 * s` gates. -/
 def compileControlledObliviousInvolution {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
     (en : Fin N) (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c) :
     CircuitCode N :=
@@ -3317,7 +3317,7 @@ theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (h
 /-! #### Local Port Rotation `ρ` (`compileLocalPortRotation`) & Full `LMT00` Step (`compileLMTPhi`) -/
 
 /-- Local port rotation `ρ` acting strictly on the `s`-qubit clean register (touching zero
-    catalytic wires!) in `≤ 2 * 2^s * (9 * s + 2) + 3 * s = O(S * s)` `{X, CNOT, Toffoli}` gates. -/
+    catalytic wires) in `≤ 2 * 2^s * (9 * s + 2) + 3 * s = O(S * s)` `{X, CNOT, Toffoli}` gates. -/
 def compileLocalPortRotation {N s hBits c : Nat} (R : ObliviousStepRegs N s hBits c)
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) : CircuitCode N :=
   compileLocalBijection R.cfg R.cfgNext R.lutFlag R.mcxScratch rho rhoInv
@@ -3509,7 +3509,7 @@ theorem compileControlledLocalPortRotation_exact_action {N s hBits c : Nat} (en 
 
 /-- **Compiled `LMT00` Oblivious Catalytic-Tape Step (`compileLMTPhi` / `compileObliviousCatStep`)**:
     Composes `compileObliviousInvolution` (`α`) followed by `compileLocalPortRotation` (`ρ`),
-    computing `Φ = ρ ∘ α` with zero garbage in `O(S * s + c * hBits)` `{X, CNOT, Toffoli}` gates! -/
+    computing `Φ = ρ ∘ α` with zero garbage in `O(S * s + c * hBits)` `{X, CNOT, Toffoli}` gates. -/
 def compileLMTPhi {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
     (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c)
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) : CircuitCode N :=
@@ -3982,7 +3982,7 @@ theorem compileControlledBinInc_action {n : Nat} :
 /-- **Clean `O(k^2)` Controlled Modular Increment (`compileControlledInc`)**:
     Given `M` with `M + 1 < 2^k`, increments `cntReg` modulo `M + 1` (`HeavyTailQCL.modInc`) iff
     `en = true`, restoring `wrapFlag` and all `scratch` wires to `false`, in
-    `≤ 4 * k^2 + 14 * k + 10` elementary `{X, CNOT, Toffoli}` gates! -/
+    `≤ 4 * k^2 + 14 * k + 10` elementary `{X, CNOT, Toffoli}` gates. -/
 def compileControlledInc {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
     (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n)) :
     CircuitCode n :=
@@ -4017,7 +4017,7 @@ theorem compileControlledInc_length_le {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k
   omega
 
 /-- Exact zero-garbage action of `compileControlledInc`: for any counter value `cnt ≤ M`,
-    updates `cntReg` to `modInc cnt` iff `x en = true`, restoring `wrapFlag = false` and `scratch = 0`! -/
+    updates `cntReg` to `modInc cnt` iff `x en = true`, restoring `wrapFlag = false` and `scratch = 0`. -/
 theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
     (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n))
     (x : Fin n → Bool) (cnt : Fin (M + 1))
@@ -4105,7 +4105,7 @@ theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
             have := congrArg Fin.val (basisBits_injective heq); simp only at this; omega)]
       rw [hcm1]
       by_cases hwrap : cnt.val = M
-      · -- Wrap case: `cnt = M`, so `cnt + 1 = M + 1 ↦ 0 = modInc cnt`!
+      · -- Wrap case: `cnt = M`, so `cnt + 1 = M + 1 ↦ 0 = modInc cnt`.
         rw [decide_eq_true hwrap]; simp only [↓reduceIte]
         have htf : toggleWireBit x1 wrapFlag wrapFlag = true := by simp [toggleWireBit, hx1_wf]
         rw [compileControlledXorMask_action wrapFlag cntReg patM1 (toggleWireBit x1 wrapFlag) hcnt_inj hne_wf_cnt,
@@ -4149,7 +4149,7 @@ theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
               Bool.not_false, Bool.not_true, hwf0]
           · simp only [toggleWireBit, hwf, ↓reduceIte, x2, xorRegBits_outside _ _ hneC, x1,
               setRegBits_outside _ _ hneC]
-      · -- Non-wrap case: `cnt < M`, so `cnt + 1 ∈ {1, ..., M} = modInc cnt`!
+      · -- Non-wrap case: `cnt < M`, so `cnt + 1 ∈ {1, ..., M} = modInc cnt`.
         rw [decide_eq_false hwrap]; simp only [Bool.false_eq_true, ↓reduceIte]
         rw [compileControlledXorMask_action wrapFlag cntReg patM1 x1 hcnt_inj hne_wf_cnt, hx1_wf]
         simp only [Bool.false_eq_true, ↓reduceIte]
@@ -4284,7 +4284,7 @@ theorem htMcxScratch_length (s hBits c kStall kShift : Nat) :
 theorem htStepRegs_valid (s hBits c kStall kShift : Nat) :
     (htStepRegs s hBits c kStall kShift).Valid := by
   refine ⟨?_, ?_, ?_⟩
-  · -- Prove `allWires.Nodup` directly from disjoint contiguous `.val` intervals!
+  · -- Prove `allWires.Nodup` directly from disjoint contiguous `.val` intervals.
     unfold ObliviousStepRegs.allWires htStepRegs htCfgReg htCatReg htWinReg htCfgNextReg
       htFlipAddrReg htMcxScratch htMcxScratchReg
     dsimp only
@@ -4397,7 +4397,7 @@ def encodeHTState (s hBits c kStall kShift : Nat)
       tau ⟨w.val - (1 + htCleanWidth s hBits kStall kShift), by have := w.isLt; unfold htTotalWires at this; omega⟩
     else false
 
-/-- Fundamental bridge between `encodeHTState` at clean zero registers and `Syntax.packCatIdx`! -/
+/-- Fundamental bridge between `encodeHTState` at clean zero registers and `Syntax.packCatIdx`. -/
 theorem encodeHTState_zero_eq_packCatIdx (s hBits c kStall kShift : Nat)
     (b : Bool) (tau : Fin (2 ^ c)) :
     encodeHTState s hBits c kStall kShift b (fun _ => false) (zeroBasis kStall) (zeroBasis kShift) (basisBits tau) =
@@ -4430,7 +4430,7 @@ theorem encodeHTState_zero_eq_packCatIdx (s hBits c kStall kShift : Nat)
 
 /-- Master `Syntax.RealizesCatalytic` bridge: any `{X, CNOT, Toffoli}` circuit on `1 + a + c` wires
     that computes `out ↦ out ⊕ f_x` on `encodeHTState` while restoring all clean wires and catalyst
-    satisfies `Syntax.RealizesCatalytic (boolXorMat f_x) (evalCircuitMat circ)`! -/
+    satisfies `Syntax.RealizesCatalytic (boolXorMat f_x) (evalCircuitMat circ)`. -/
 theorem realizesCatalytic_of_encodeHTState {s hBits c kStall kShift : Nat}
     (circ : CircuitCode (htTotalWires s hBits c kStall kShift))
     (htof : isToffoliOnlyCircuit circ) (f_x : Bool)
@@ -4486,10 +4486,10 @@ theorem initCompiledEPR_packCatIdx {a c Rdim : Nat} (b0 : Bool)
   simp [initCompiledEPR, packCatIdx, unpackCleanIdx_packCleanIdx]
 
 /-- **Entangled Reference-Tensor Exactness (`applyCircuitTensor_of_realizesCatalytic`)**:
-    ANY circuit `c : CircuitCode (1 + a + c_cat)` satisfying
-    `Syntax.RealizesCatalytic (boolXorMat f_x) (evalCircuitMat c)` acts on EVERY entangled
+    any circuit `c : CircuitCode (1 + a + c_cat)` satisfying
+    `Syntax.RealizesCatalytic (boolXorMat f_x) (evalCircuitMat c)` acts on every entangled
     catalyst+reference state `|b0⟩ |0^a⟩ |Ψ⟩_{CR}` via `(evalCircuitMat c ⊗ I_{dR})` as
-    `|b0 ⊕ f_x⟩ |0^a⟩ |Ψ⟩_{CR}` with exact `0` error! -/
+    `|b0 ⊕ f_x⟩ |0^a⟩ |Ψ⟩_{CR}` with exact `0` error. -/
 theorem applyCircuitTensor_of_realizesCatalytic {a c_cat Rdim : Nat}
     (circ : CircuitCode (1 + a + c_cat)) (f_x : Bool)
     (hreal : RealizesCatalytic (k := 1) (a := a) (c := c_cat) (boolXorMat f_x) (evalCircuitMat circ))
@@ -4896,7 +4896,7 @@ theorem ObliviousCatMachine.iter_phiIdx_comm {s hBits c : Nat} (M : ObliviousCat
 /-- **Gate-Level 4-Case Collision-Free Stall Bijection Compiler (`compileStallStep`)**:
     Implements the exact two-phase factorization
       `S_x = C-Φ_{[stallCnt = 0]} ∘ C-INC_{atRoot → stallCnt mod (T_cut + 1)}`
-    in `O(2^s * s + c * hBits + kStall^2)` elementary `{X, CNOT, Toffoli}` gates with zero garbage! -/
+    in `O(2^s * s + c * hBits + kStall^2)` elementary `{X, CNOT, Toffoli}` gates with zero garbage. -/
 def compileStallStep {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
     CircuitCode (htTotalWires s hBits c kStall kShift) :=
@@ -5036,7 +5036,7 @@ private theorem htNodup_en_shift_sc_wf (s hBits c kStall kShift : Nat) :
 /-- **Exact 4-Case Stall Bijection Semantics (`compileStallStep_exact_action`)**:
     For every state with `cnt ≤ T_cut`, `compileStallStep` executes the EXACT 4-case
     `HeavyTailQCL.stallStep` bijection on `((cfg, tau), cnt)` with zero garbage on all clean
-    scratch wires! -/
+    scratch wires. -/
 theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
     (out : Bool) (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1))
@@ -5142,7 +5142,7 @@ theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
     · have hrf : M.atRootClean cfg = false := Bool.eq_false_iff.mpr hr
       simp [cnt1, hrf, x2_base, x1, x0]
   rw [hx2_eq]
-  -- Phase A, Step 3: uncompute `en ← 0`!
+  -- Phase A, Step 3: uncompute `en ← 0`.
   have hx2Z := encodeHTState_scratchZero s hBits c kStall kShift out cfg ⟨cnt1.val, by have := cnt1.isLt; omega⟩ sh tau
   have hx2_lf : xorRegBits enReg (fun _ => M.atRootClean cfg) x2_base lf = false := by
     rw [xorRegBits_outside _ _ (fun j => (hDisjLfEn j).symm)]
@@ -5154,7 +5154,7 @@ theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
     (by rw [htMcxScratch_length]; omega) (htNodup_cfg_sc_lf _ _ _ _ _)
     hEnInj hDisjCfgEn hDisjLfEn hDisjScEn hx2_lf hx2_sc]
   rw [readRegBits_xorRegBits_disjoint hDisjCfgEn, encodeHTState_cfg, xorRegBits_involutive]
-  -- Now we are cleanly at `x2_base`!
+  -- Now we are cleanly at `x2_base`.
   -- Phase B, Step 4: `en ← (stall == 0)`
   rw [mcxCleanWires_action_on_zero_scratch _ sc en x2_base
     (by rw [regMatchPattern_length, htMcxScratch_length]; omega) hndCheck0 hx2Z.2.2.2.2.2]
@@ -5190,7 +5190,7 @@ theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
       (hkeep _ (by simp [ObliviousStepRegs.allWires, htStepRegs])).trans hx2Z.2.2.2.1,
       (hkeep _ (by simp [ObliviousStepRegs.allWires, htStepRegs])).trans hx2Z.2.2.2.2.1,
       fun s0 hs0 => (hkeep s0 (by unfold ObliviousStepRegs.allWires; simp only [List.mem_append]; right; exact hs0)).trans (hx2Z.2.2.2.2.2 s0 hs0)⟩
-  -- Phase B, Step 5: `compileControlledLMTPhi` controlled on `en`!
+  -- Phase B, Step 5: `compileControlledLMTPhi` controlled on `en`.
   rw [compileControlledLMTPhi_exact_action M.hc en (htStepRegs s hBits c kStall kShift)
     (htStepRegs_valid s hBits c kStall kShift) (htEnFlag_notin_stepRegs s hBits c kStall kShift)
     (by unfold htStepRegs; dsimp only; rw [htMcxScratch_length]; omega)
@@ -5250,7 +5250,7 @@ theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
   change toffoliCircuitAction _ (setRegBits (htStepRegs s hBits c kStall kShift).cfg st'.1
       (setRegBits (htStepRegs s hBits c kStall kShift).cat st'.2 x3)) = _
   rw [hx4_eq]
-  -- Phase B, Step 6: uncompute `en ← 0`!
+  -- Phase B, Step 6: uncompute `en ← 0`.
   have hx4Z := encodeHTState_scratchZero s hBits c kStall kShift out st'.1 ⟨cnt1.val, by have := cnt1.isLt; omega⟩ sh st'.2
   have hx4_sc : ∀ s0 ∈ sc, (if decide (cnt1.val = 0) then toggleWireBit x4_base en else x4_base) s0 = false :=
     fun s0 hs0 => by
@@ -5271,7 +5271,7 @@ theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
     else if decide (cnt1.val = 0) then toggleWireBit x4_base en else x4_base) = x4_base := by
     cases decide (cnt1.val = 0) <;> simp [toggleWireBit_involutive]
   rw [hx4_clean]
-  -- Match `(st', cnt1)` with the 4-case definition of `HeavyTailQCL.stallStep`!
+  -- Match `(st', cnt1)` with the 4-case definition of `HeavyTailQCL.stallStep`.
   have h4case : (st', cnt1) = stallStep M.phiBits M.atRootBits T_cut ((cfg, tau), cnt) := by
     unfold stallStep ObliviousCatMachine.atRootBits
     dsimp only [st', cnt1]
@@ -5373,7 +5373,7 @@ theorem compileStallWalk_reverse_exact_action {s hBits c kStall kShift : Nat}
 
 /-- **Gate-Level Truncated Bennett Probe Compiler (`compileBennettProbe`)**:
     `prepClean0 ++ S_x^{T_cut} ++ CCNOT_{atRoot ∧ ans → out} ++ (S_x^{T_cut})† ++ prepClean0†`
-    in `≤ 2 * T_cut * stallStepGateBound + 2^s * (8*s + 3) + 2*s` `{X, CNOT, Toffoli}` gates! -/
+    in `≤ 2 * T_cut * stallStepGateBound + 2^s * (8*s + 3) + 2*s` `{X, CNOT, Toffoli}` gates. -/
 def compileBennettProbe {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
     (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
@@ -5481,14 +5481,14 @@ theorem compileBennettProbe_exact_action {s hBits c kStall kShift : Nat}
   rw [hself]; rfl
 
 /-- **Flagship Theorem (`compiled_rclp_evalCircuitMat_exact` & `compiled_rclp_realizesCatalytic`)**:
-    For ANY oblivious catalytic machine `M` halting from `(clean0, τ)` within `T_max` steps with
-    output `f_x` on EVERY catalyst `τ ∈ Fin (2^c)` (e.g. any `RCLP` machine!), the compiled
+    For any oblivious catalytic machine `M` halting from `(clean0, τ)` within `T_max` steps with
+    output `f_x` on every catalyst `τ ∈ Fin (2^c)` (e.g. any `RCLP` machine), the compiled
     elementary `{X, CNOT, Toffoli}` circuit `compileBennettProbe M clean0 T_max hT`:
     1. Contains strictly `{pauliX, cnot, toffoli}` gates (`hadamardCount = 0`).
     2. Obeys the explicit closed-form polynomial gate-count bound.
-    3. Satisfies `Syntax.RealizesCatalytic (boolXorMat f_x) (evalCircuitMat circ)`!
-    4. Acts on EVERY entangled catalyst+reference state `|b0⟩ |0^a⟩ |Ψ⟩_{CR}` via
-       `(evalCircuitMat circ ⊗ I_{dR})` as `|b0 ⊕ f_x⟩ |0^a⟩ |Ψ⟩_{CR}` with exact `0` error! -/
+    3. Satisfies `Syntax.RealizesCatalytic (boolXorMat f_x) (evalCircuitMat circ)`.
+    4. Acts on every entangled catalyst+reference state `|b0⟩ |0^a⟩ |Ψ⟩_{CR}` via
+       `(evalCircuitMat circ ⊗ I_{dR})` as `|b0 ⊕ f_x⟩ |0^a⟩ |Ψ⟩_{CR}` with exact `0` error. -/
 theorem compiled_rclp_evalCircuitMat_exact {s hBits c kStall Rdim : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin (2 ^ s))
     (T_max : Nat) (hT : T_max + 1 < 2 ^ kStall) (f_x : Bool)
@@ -5778,7 +5778,7 @@ theorem compileShiftedProbeInc_exact_action {s hBits c kStall kShift : Nat}
   have hself : (fun i : Fin s => xor (clean0 i) (clean0 i)) = fun _ => false :=
     funext (fun i => by cases clean0 i <;> rfl)
   rw [hself]
-  -- 9. `X(r)` restores `tau`!
+  -- 9. `X(r)` restores `tau`.
   rw [compileXorConst_action _ (basisBits r) hCatInj, xorRegBits_cat_encodeHTState,
     ← basisBits_htFinXor, htFinXor_involutive]
   rfl
@@ -5800,7 +5800,7 @@ def compileReadoutNonZeroCnt (s hBits c kStall kShift : Nat) :
 
 /-- **Full Compiled Symmetric Shift-Counter Circuit (`compileShiftCounterCircuit`)**:
     `W_sym := W_fwd ++ CNOT_{[cnt ≠ 0] → out} ++ W_fwd†`
-    compiled 100% down to `{pauliX, cnot, toffoli}` `Syntax.CircuitCode`! -/
+    compiled 100% down to `{pauliX, cnot, toffoli}` `Syntax.CircuitCode`. -/
 def compileShiftCounterCircuit {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
     (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
@@ -5827,7 +5827,7 @@ theorem compileShiftCounterCircuit_toffoliOnly {s hBits c kStall kShift : Nat}
 /-- **Deliverable 3(2) (`compileShiftCounterCircuit_length_le`)**:
     Explicit closed-form polynomial gate-count bound
     `≤ 2 * rs.length * shiftedProbeGateBound(s, hBits, c, kStall, kShift, T_cut) + (4 * kShift + 2)`
-    (which is `O(M * T_cut * (S * s + c * hBits + kStall^2) + M * kShift^2)`!). -/
+    (which is `O(M * T_cut * (S * s + c * hBits + kStall^2) + M * kShift^2)`). -/
 theorem compileShiftCounterCircuit_length_le {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
     (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
@@ -5846,7 +5846,7 @@ theorem compileShiftCounterCircuit_length_le {s hBits c kStall kShift : Nat}
   rw [regMatchPattern_length] at hro
   omega
 
-/-- Exact correspondence between `compileShiftSweepFwd` and `HeavyTailQCL.shiftSweepFwd`! -/
+/-- Exact correspondence between `compileShiftSweepFwd` and `HeavyTailQCL.shiftSweepFwd`. -/
 private theorem compileShiftSweepFwd_exact_action {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin (2 ^ s))
     (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
@@ -5867,7 +5867,7 @@ private theorem compileShiftSweepFwd_exact_action {s hBits c kStall kShift : Nat
       unfold compileShiftSweepFwd
       rw [List.flatMap_cons, toffoliCircuitAction_append]
       rw [compileShiftedProbeInc_exact_action M (basisBits clean0) T_cut hT M_cnt hM r out cnt tau]
-      -- Show the `stallStep` walk on bit-vectors agrees with `HeavyTailQCL.stallStep` on `Fin (2^s) × Fin (2^c)`!
+      -- Show the `stallStep` walk on bit-vectors agrees with `HeavyTailQCL.stallStep` on `Fin (2^s) × Fin (2^c)`.
       have hstep_comm : ∀ (p : (Fin (2 ^ s) × Fin (2 ^ c)) × Fin (T_cut + 1)),
           let r1 := stallStep M.phiIdx (fun q => M.atRootClean (basisBits q.1)) T_cut p
           stallStep M.phiBits M.atRootBits T_cut ((basisBits p.1.1, basisBits p.1.2), p.2) =
@@ -5943,7 +5943,7 @@ private theorem compileShiftSweepFwd_exact_action {s hBits c kStall kShift : Nat
     Whenever `rs : List (Fin (2^c))` of length `≤ M_cnt` hits the good set (`inBad (τ ⊕ r) = false`)
     for every catalyst `τ ∈ Fin (2^c)`, the compiled `{X, CNOT, Toffoli}` circuit
     `compileShiftCounterCircuit` satisfies `Syntax.RealizesCatalytic (boolXorMat f_x)` AND acts
-    on every entangled `|Ψ⟩_{CR}` with exact `0` error! -/
+    on every entangled `|Ψ⟩_{CR}` with exact `0` error. -/
 theorem compiled_shiftCounter_realizesCatalytic {s hBits c kStall kShift Rdim : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin (2 ^ s))
     (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
@@ -6016,7 +6016,7 @@ theorem compiled_shiftCounter_realizesCatalytic {s hBits c kStall kShift Rdim : 
           have hlt : countGoodShifts inBad tau rs < M_cnt + 1 := Nat.lt_succ_of_le hle
           simp only [↓reduceIte, Nat.mod_eq_of_lt hlt]
           exact decide_eq_true (Nat.ne_of_gt hpos)
-    -- 2. Non-zero counter readout flipping `outWire` iff `cntOut ≠ 0` (= `f_x`)!
+    -- 2. Non-zero counter readout flipping `outWire` iff `cntOut ≠ 0` (= `f_x`).
     unfold compileReadoutNonZeroCnt
     simp only [toffoliCircuitAction_append, toffoliCircuitAction, toffoliGateAction]
     have htog_out : ∀ o, toggleWireBit
@@ -6060,7 +6060,7 @@ theorem compiled_shiftCounter_realizesCatalytic {s hBits c kStall kShift Rdim : 
       · have hfx : f_x = true := by rw [← hcnt_nz]; simp [hc0]
         rw [decide_eq_false (fun h => hc0 (hzero_iff.mp h))]; simp [hfx]
     rw [hro_eq]
-    -- 3. Reverse shift sweep `W_fwd†` uncomputes `cntOut` back to `0`!
+    -- 3. Reverse shift sweep `W_fwd†` uncomputes `cntOut` back to `0`.
     have hfwd_rev := toffoliCircuitAction_reverse_of_clean_bijection
       (compileShiftSweepFwd M (basisBits clean0) T_cut hT M_cnt hM rs)
       (fun cnt : Fin (M_cnt + 1) =>
@@ -6132,16 +6132,16 @@ theorem compiled_shiftCounter_realizesCatalytic {s hBits c kStall kShift Rdim : 
     fun b0 psiCR => applyCircuitTensor_of_realizesCatalytic circ f_x hreal b0 psiCR⟩
 
 /-- **Flagship Theorem (`compiled_cl_poly_realizesCatalytic`, Gate-Level `CL/poly ⊆ EQ_U CL/poly`)**:
-    For ANY input-indexed family of oblivious catalytic machines `M_x` (`x ∈ Fin (2^n)`) with
+    For any input-indexed family of oblivious catalytic machines `M_x` (`x ∈ Fin (2^n)`) with
     `S = 2^s` clean configurations, `c`-qubit catalyst, and `LMT00` Euler-tour hitting times
     satisfying the Kac bound `∑_τ tHit x τ ≤ 2 * (2^s * 2^c)`, there exists a SINGLE constructive,
     `Classical.choice`-free, input-independent advice list of `M = n + c + 1` shift masks such
-    that for EVERY `x : Fin (2^n)`, the compiled elementary `{X, CNOT, Toffoli}` circuit
+    that for every `x : Fin (2^n)`, the compiled elementary `{X, CNOT, Toffoli}` circuit
     `c_x := compileShiftCounterCircuit (M x) ...` at cutoff `T_cut = 4 * 2^s`:
     1. Uses strictly `{pauliX, cnot, toffoli}` gates (`0` Hadamards).
     2. Obeys the explicit closed-form polynomial gate-count bound in `(n, c, S = 2^s)`.
     3. Satisfies `Syntax.RealizesCatalytic (boolXorMat (f x)) (evalCircuitMat c_x)`.
-    4. Acts on EVERY entangled `|Ψ⟩_{CR}` via `(evalCircuitMat c_x ⊗ I_{dR})` with exact `0` error! -/
+    4. Acts on every entangled `|Ψ⟩_{CR}` via `(evalCircuitMat c_x ⊗ I_{dR})` with exact `0` error. -/
 theorem compiled_cl_poly_realizesCatalytic {n s hBits c kStall kShift Rdim : Nat}
     (hT : 4 * 2 ^ s + 1 < 2 ^ kStall)
     (hM : (n + c + 1) + 1 < 2 ^ kShift)
@@ -6212,7 +6212,7 @@ theorem compiled_cl_poly_realizesCatalytic {n s hBits c kStall kShift Rdim : Nat
 /-- **Gate-Level HSG Derandomization (`compiled_hsg_derandomizes_cl_to_equ_cl`)**:
     Upgrades `HeavyTailQCL.hsg_derandomizes_cl_to_equ_cl` to explicit `{X, CNOT, Toffoli}`
     `Syntax.CircuitCode`, closed-form polynomial gate count, `Syntax.RealizesCatalytic`, and
-    exact entangled reference-tensor preservation! -/
+    exact entangled reference-tensor preservation. -/
 theorem compiled_hsg_derandomizes_cl_to_equ_cl {s hBits c kStall kShift M_cnt Rdim : Nat}
     (hT : 8 * 2 ^ s + 1 < 2 ^ kStall)
     (hM : M_cnt + 1 < 2 ^ kShift)
@@ -6298,14 +6298,14 @@ theorem compiled_hsg_derandomizes_cl_to_equ_cl {s hBits c kStall kShift M_cnt Rd
 
 /-- **End-to-End `LMT00` Configuration-Graph to Compiled `Syntax.CircuitCode` Theorem
     (`compiled_lmt00_cl_poly_realizesCatalytic`)**:
-    Combines `HeavyTailQCL.lmt00_euler_kac_sum_le` directly with `compiled_cl_poly_realizesCatalytic`!
-    Given ANY input-indexed family of `LMT00` configuration graphs `G x : LMTGraph (Fin S_v × Fin (2^c)) D_max`
+    Combines `HeavyTailQCL.lmt00_euler_kac_sum_le` directly with `compiled_cl_poly_realizesCatalytic`.
+    Given any input-indexed family of `LMT00` configuration graphs `G x : LMTGraph (Fin S_v × Fin (2^c)) D_max`
     (`S_v ≤ 2^s`) simulated by oblivious catalytic machines `M x` on `s` clean bits + `c` catalytic
     bits (`toDart ((M x).phiIdx st) = lmtPhi (G x) (toDart st)`), the Kac sum bound
-    `∑_τ tHit x τ ≤ 2 * (S_v * 2^c) ≤ 2 * (2^s * 2^c)` is DERIVED automatically (not assumed!),
+    `∑_τ tHit x τ ≤ 2 * (S_v * 2^c) ≤ 2 * (2^s * 2^c)` is DERIVED automatically (not assumed),
     yielding an explicit, `Classical.choice`-free, input-independent advice list of `M = n + c + 1`
     shifts whose compiled `{pauliX, cnot, toffoli}` `Syntax.CircuitCode` computes `f x` with exact
-    `0` error under `Syntax.RealizesCatalytic` and on every entangled `|Ψ⟩_{CR}`! -/
+    `0` error under `Syntax.RealizesCatalytic` and on every entangled `|Ψ⟩_{CR}`. -/
 theorem compiled_lmt00_cl_poly_realizesCatalytic {n s hBits c kStall kShift S_v D_max Rdim : Nat}
     (hSv : S_v ≤ 2 ^ s)
     (hT : 4 * 2 ^ s + 1 < 2 ^ kStall)

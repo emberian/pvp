@@ -706,7 +706,7 @@ private theorem natCast_le_natCast {m n : Nat} (h : m ≤ n) : le (natCast m : R
   exact natCast_nonneg d
 
 /-- **`grover_quadratic_slope_lower_bound`**:
-    Over ANY `[LinearOrderedCommRing R]` with `0 ≤ p`, throughout the monotone window
+    Over any `[LinearOrderedCommRing R]` with `0 ≤ p`, throughout the monotone window
     `2 * t * (t + 1) * p ≤ 1`:
     1. `1 - 2 t (t + 1) p ≤ b_t ≤ 1`,
     2. `(2 t + 1) (1 - 2 t (t + 1) p) ≤ a_t ≤ 2 t + 1` and `0 ≤ a_t`,
@@ -933,10 +933,10 @@ private theorem grover_first_crossing_below_half (p : R) :
         · exact ⟨T + 1, Nat.le_refl _, hlt, fun j hj => hall j (Nat.lt_succ_iff.mp hj)⟩
 
 /-- **`grover_quadratic_amplification_exists`**:
-    Over ANY `[LinearOrderedCommRing R]` and ANY `0 < p ≤ 1` with step horizon `T` satisfying
-    `1 < 2 * T * (T + 1) * p`, there constructively exists (zero `Classical.choice`!) an iteration
+    Over any `[LinearOrderedCommRing R]` and any `0 < p ≤ 1` with step horizon `T` satisfying
+    `1 < 2 * T * (T + 1) * p`, there constructively exists (zero `Classical.choice`) an iteration
     count `t ≤ T` such that:
-    1. **`2 * (t - 1) * t * p ≤ 1`** (so `t = O(1 / √p)` — exact quadratic speedup!), and
+    1. **`2 * (t - 1) * t * p ≤ 1`** (so `t = O(1 / √p)` — exact quadratic speedup), and
     2. **`1 ≤ 2 * (p * a_t^2)`** (acceptance probability reaches `≥ 1/2`, and in fact `> 3/4`
        whenever `12 * p ≤ 1`). -/
 theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : le p 1)
@@ -944,12 +944,12 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
     ∃ t : Nat, t ≤ T ∧
       le (natCast (2 * (t - 1) * t) * p) 1 ∧
       le (1 : R) (natCast 2 * (p * (groverCoeffA p t * groverCoeffA p t))) := by
-  -- Case 1: `p ≥ 1/2` (`1 ≤ 2 * p`) -> `t = 0` suffices!
+  -- Case 1: `p ≥ 1/2` (`1 ≤ 2 * p`) -> `t = 0` suffices.
   rcases lt_trichotomy (natCast 2 * p) 1 with hp_lt_half | hp_eq_half | hp_gt_half
-  · -- Now `2 * p < 1`. Subcase 1b: `12 * p ≥ 1` (`1/12 ≤ p < 1/2`) -> `t = 1` suffices!
+  · -- Now `2 * p < 1`. Subcase 1b: `12 * p ≥ 1` (`1/12 ≤ p < 1/2`) -> `t = 1` suffices.
     rcases lt_trichotomy (natCast 12 * p) 1 with hp_small | hp_eq_12 | hp_gt_12
-    · -- Main small-`p` regime: `12 * p < 1`!
-      -- Step 1: `2 * b_k < 1` MUST hold for some `k ≤ T`, otherwise `b_T ≤ 1 - T(T+1)p < 1/2`.
+    · -- Main small-`p` regime: `12 * p < 1`.
+      -- Step 1: `2 * b_k < 1` must hold for some `k ≤ T`, otherwise `b_T ≤ 1 - T(T+1)p < 1/2`.
       have hex : ∃ k : Nat, k ≤ T ∧ natCast 2 * groverCoeffB p k < 1 := by
         have hdec : (∃ k : Nat, k ≤ T ∧ natCast 2 * groverCoeffB p k < 1) ∨
             (∀ k : Nat, k ≤ T → le (1 : R) (natCast 2 * groverCoeffB p k)) := by
@@ -1007,7 +1007,7 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
             rw [le_iff_sub_nonneg] at hle1 ⊢
             rwa [show natCast 2 * (1 - natCast (m * (m + 1)) * p) - 1 =
                 1 - natCast (2 * m * (m + 1)) * p by rw [h2m]; poly_ring_r] at hle1
-          -- Lower bound on `b_{m+1}`: prove `-1 < 2 * b_{m+1}` (in fact `-1/6 < b_{m+1}`)!
+          -- Lower bound on `b_{m+1}`: prove `-1 < 2 * b_{m+1}` (in fact `-1/6 < b_{m+1}`).
           -- First: `(2 * p * a_m)^2 = 4 * p * (p * a_m^2) ≤ 4 * p < 1/3 < (7/12)^2`, so `12 * (2 * p * a_m) < 7`.
           have hinv_m := grover_norm_invariant p m
           have hpa2_le1 : le (p * (groverCoeffA p m * groverCoeffA p m)) 1 := by
@@ -1036,7 +1036,7 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
             exact lt_of_le_of_lt hstep1 (lt_trans hstep2 hstep3)
           have h2pa_lt : natCast 12 * (natCast 2 * p * groverCoeffA p m) < natCast 7 :=
             lt_of_sq_lt_sq_nonneg (natCast_nonneg 7) h2pa_sq_lt
-          -- Also `12 * (1 - 2p) * b_m ≥ 5`: since `12 * p < 1`, `5 ≤ 6 * (1 - 2p)` and `1 ≤ 2 * b_m`!
+          -- Also `12 * (1 - 2p) * b_m ≥ 5`: since `12 * p < 1`, `5 ≤ 6 * (1 - 2p)` and `1 ≤ 2 * b_m`.
           have h12_1m2p : le (natCast 5) (natCast 6 * (1 - natCast 2 * p)) := by
             rw [le_iff_sub_nonneg, show natCast 6 * (1 - natCast 2 * p) - natCast 5 =
                 1 - natCast 12 * p by poly_ring_r]
@@ -1051,7 +1051,7 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
             have h3 := le_trans h1 h2
             rwa [show natCast 6 * (1 - natCast 2 * p) * (natCast 2 * groverCoeffB p m) =
                 natCast 12 * ((1 - natCast 2 * p) * groverCoeffB p m) by poly_ring_r] at h3
-          -- Therefore `12 * b_{m+1} > 5 - 7 = -2 > -6`, so `-1 < 2 * b_{m+1}`!
+          -- Therefore `12 * b_{m+1} > 5 - 7 = -2 > -6`, so `-1 < 2 * b_{m+1}`.
           have hb_lower : (-1 : R) < natCast 2 * groverCoeffB p (m + 1) := by
             apply lt_of_mul_lt_mul_left_pos (natCast_pos (n := 6) (by decide))
             rw [groverCoeffB_succ, ← sub_pos_iff]
@@ -1061,7 +1061,7 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
                 (natCast 7 - natCast 12 * (natCast 2 * p * groverCoeffA p m)) + natCast 4 by poly_ring_r]
             exact add_pos (add_pos_of_nonneg_of_pos (sub_nonneg_of_le hterm1)
               ((sub_pos_iff _ _).mpr h2pa_lt)) (natCast_pos (by decide))
-          -- Combine `-1 < 2 * b_{m+1} < 1` -> `4 * b_{m+1}^2 < 1` -> `2 * p * a_{m+1}^2 > 1`!
+          -- Combine `-1 < 2 * b_{m+1} < 1` -> `4 * b_{m+1}^2 < 1` -> `2 * p * a_{m+1}^2 > 1`.
           have h4b2_lt1 : natCast 4 * (groverCoeffB p (m + 1) * groverCoeffB p (m + 1)) < 1 := by
             have hsq := sq_le_sq_of_absLe (x := natCast 2 * groverCoeffB p (m + 1)) (b := (1 : R))
               ⟨Or.inl hb_lower, Or.inl hbt_lt⟩
@@ -1109,7 +1109,7 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
       rw [show natCast 2 * (1 : R) * (natCast 36 - natCast 4 * 1) * (natCast 36 - natCast 4 * 1) - natCast 1728 =
           natCast 320 by poly_ring_r]
       exact natCast_nonneg 320
-    · -- `1/12 < p < 1/2` -> `t = 1` works since `2p(3 - 4p)^2 - 1 = (1 - 2p)(16p(1 - p) - 1) > 0`!
+    · -- `1/12 < p < 1/2` -> `t = 1` works since `2p(3 - 4p)^2 - 1 = (1 - 2p)(16p(1 - p) - 1) > 0`.
       have hT1 : 1 ≤ T := by
         cases T with
         | zero => simp only [Nat.mul_zero, Nat.zero_mul, natCast_zero, zero_mul] at hT
@@ -1120,12 +1120,8 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
       rw [show natCast 2 * (p * ((natCast 3 - natCast 4 * p) * (natCast 3 - natCast 4 * p))) - 1 =
           (1 - natCast 2 * p) * (natCast 16 * p * (1 - p) - 1) by poly_ring_r]
       have hf1 : le 0 (1 - natCast 2 * p) := Or.inl ((sub_pos_iff _ _).mpr hp_lt_half)
-      -- Since `1/12 < p < 1/2`, `1 - p > 1/2`, so `16 * p * (1 - p) > 16 * (1/12) * (1/2) = 2/3`?
-      -- Wait: at `p = 1/12`, `16 * (1/12) * (11/12) = 176/144 > 1`! Check `16p(1-p) - 1` directly:
-      -- `16 p (1 - p) - 1` is concave in `p`, positive at BOTH endpoints `p = 1/12` (`32/144`) and `p = 1/2` (`3`)!
-      -- Algebraically: `9 * (16p(1-p) - 1) = (12p - 1)(12 - 12p) + 3 * (1 - 2p)`? Wait:
-      -- Check: `(12p - 1)(11 - 12p) = -144p^2 + 144p - 11 = 9(16p - 16p^2) - 11`, so
-      -- `9 * (16p(1-p) - 1) = (12p - 1)(11 - 12p) + 2 > 0` since `12p > 1` and `12p < 6 < 11`!!
+      -- Since `(12p - 1)(11 - 12p) = 9 * (16p(1 - p)) - 11`, we have
+      -- `9 * (16p(1 - p) - 1) = (12p - 1)(11 - 12p) + 2 > 0` for `1/12 < p < 1/2`.
       have hf2 : le 0 (natCast 16 * p * (1 - p) - 1) := by
         apply le_of_mul_le_mul_left_pos (natCast_pos (n := 9) (by decide))
         rw [mul_zero, show natCast 9 * (natCast 16 * p * (1 - p) - 1) =
@@ -1139,10 +1135,10 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
         exact Or.inl (add_pos (mul_pos ((sub_pos_iff _ _).mpr hp_gt_12)
           ((sub_pos_iff _ _).mpr h12lt11)) (natCast_pos (by decide)))
       exact mul_nonneg hf1 hf2
-  · -- `2 * p = 1` -> `t = 0` suffices!
+  · -- `2 * p = 1` -> `t = 0` suffices.
     refine ⟨0, Nat.zero_le T, (by simp only [Nat.zero_sub, Nat.mul_zero, natCast_zero, zero_mul]; exact Or.inl zero_lt_one), ?_⟩
     simp only [groverCoeffA_zero, mul_one, hp_eq_half]; exact le_refl 1
-  · -- `1 < 2 * p` -> `t = 0` suffices!
+  · -- `1 < 2 * p` -> `t = 0` suffices.
     refine ⟨0, Nat.zero_le T, (by simp only [Nat.zero_sub, Nat.mul_zero, natCast_zero, zero_mul]; exact Or.inl zero_lt_one), ?_⟩
     simp only [groverCoeffA_zero, mul_one]; exact Or.inl hp_gt_half
 
@@ -1189,7 +1185,7 @@ theorem dyadicInvPow4_le_one (m : Nat) : le (dyadicInvPow4 m) 1 := by
 /-- **`grover_vs_classical_or_quadratic_gap`**:
     At search space size `N = 4^m = 2^{2m}` (`p = 1 / 4^m` in `DyadicQ`):
     1. **Quantum Grover upper bound**: there constructively exists `t ≤ 2^m` with `2 * (t - 1) * t ≤ 4^m`
-       such that `t` Grover iterates boost acceptance probability from `1 / 4^m` to **`≥ 1/2`**!
+       such that `t` Grover iterates boost acceptance probability from `1 / 4^m` to **`≥ 1/2`**.
     2. **Classical / 0-clean-qubit sensitivity lower bound** (via `SensitivityBounds.boolean_or_sensitivity_tradeoff`):
        any query algorithm on `OR_{4^m}` with edge sensitivity `≤ 4 T / N` requires **`4^m ≤ 12 * T`**
        (`Ω(2^{2m})` queries vs. Grover's `O(2^m)`). -/
@@ -1322,7 +1318,7 @@ theorem exists_m0_poly_lt_two_pow (C k : Nat) :
     Exact integer-exponent arithmetic for Williams's padded `Gap-CAPP` / `CircuitSAT` reduction
     (`n = 2 * m`, padded quantum runtime `T_Q ≤ c_Q * 2^m * s`):
     Whenever a deterministic simulator achieves sub-quadratic exponent `p / q < 2`
-    (`T_D ^ q ≤ C * T_Q ^ p` with `0 < q`, `p < 2 * q`, `gap := 2 * q - p ≥ 1`), for EVERY
+    (`T_D ^ q ≤ C * T_Q ^ p` with `0 < q`, `p < 2 * q`, `gap := 2 * q - p ≥ 1`), for every
     polynomial circuit size bound `s ≤ A * (2 * m + 1) ^ k` there exists `m0` such that for all
     `m ≥ m0`:
     1. `T_D ^ (2 * q) * 2 ^ (gap * m) < (2 ^ (2 * m)) ^ (2 * q)` (strict `2^{(1 - gap/(4q)) n}` bound),
@@ -1499,7 +1495,7 @@ theorem williamsEasyWitnessLaw_nonvacuous :
     1. Any sub-quadratic deterministic simulation of `PromiseBQTIME(O(L))` (`HasSubquadraticBQPSim`)
        constructively produces an explicit language `L ∈ NEXP \ PPoly` (`NEXP ⊈ P/poly`).
     2. Contrapositively, if `NEXP ⊆ P/poly`, NO deterministic simulator of `PromiseBQTIME(O(L))`
-       can achieve ANY sub-quadratic exponent `p / q < 2` (`Ω(L^{2 - o(1)})` barrier).
+       can achieve any sub-quadratic exponent `p / q < 2` (`Ω(L^{2 - o(1)})` barrier).
     3. Whenever `HasSubquadraticBQPSim` is decidable, the explicit dichotomy
        `¬ HasSubquadraticBQPSim ∨ ∃ L, NEXP L ∧ ¬ PPoly L` holds constructively. -/
 theorem subquadratic_bqp_disallow_or_circuit_lower_bound
@@ -1623,10 +1619,10 @@ theorem log2_n_add_sq_lt (n : Nat) (hn : 5 ≤ n) : Nat.log2 (n + n ^ 2) < n := 
     For quadratic circuits `s = n^2` and every `n ≥ 5` (in particular `n ≥ 16`), the Tseitin
     3-CNF variable count `V = n + n^2` satisfies ALL of:
     1. `0 < Nat.log2 V` and `0 < tseitinFloorSqrt (Nat.log2 V)`,
-    2. For ANY `1 ≤ B ≤ Nat.log2 V`, `n < V / B` (and hence for ANY `1 ≤ B` with `B * B ≤ Nat.log2 V`,
+    2. For any `1 ≤ B ≤ Nat.log2 V`, `n < V / B` (and hence for any `1 ≤ B` with `B * B ≤ Nat.log2 V`,
        including `B = ⌊√log₂ V⌋`),
-    3. `n < V / Nat.log2 V` (zero savings over `2^n` even with speedup divisor `B = ⌊log₂ V⌋`!), and
-    4. `n < V / tseitinFloorSqrt (Nat.log2 V)` (a fortiori zero savings for `B = ⌊√log₂ V⌋`!).
+    3. `n < V / Nat.log2 V` (zero savings over `2^n` even with speedup divisor `B = ⌊log₂ V⌋`), and
+    4. `n < V / tseitinFloorSqrt (Nat.log2 V)` (a fortiori zero savings for `B = ⌊√log₂ V⌋`).
     Thus subexponential `#3-SAT` in `2^{V / √log V}` yields superlinear `s = O(n √log n)` bounds
     (`tseitin_savings_iff_linear_budget`) but cannot reach `s = n^2` (let alone `P/poly`). -/
 theorem tseitin_variable_blowup_stalls_at_superlinear (n : Nat) (hn : 5 ≤ n) :
@@ -1676,7 +1672,7 @@ theorem tseitin_variable_blowup_stalls_at_superlinear (n : Nat) (hn : 5 ≤ n) :
 
 /-- Side-by-side structural contrast: for `s = n^2` (and in fact any polynomial `s = A * (n + 1)^k`),
     Tseitin `#3-SAT` stalls at `V / B > n` for all `B ≤ log₂ V`, whereas Grover's `2^{n/2} * s`
-    complexity keeps `s` multiplicative so ANY sub-quadratic `BQP` simulation beats `2^n` by `2^{Ω(n)}`. -/
+    complexity keeps `s` multiplicative so any sub-quadratic `BQP` simulation beats `2^n` by `2^{Ω(n)}`. -/
 theorem grover_vs_tseitin_poly_circuit_contrast (p q C cQ : Nat)
     (hq : 0 < q) (hsub : p < 2 * q) :
     (∀ n : Nat, 5 ≤ n → n < (n + n ^ 2) / Nat.log2 (n + n ^ 2)) ∧
@@ -1758,14 +1754,14 @@ theorem gate_alphabet_poly_le_two_pow (w : Nat) :
         rw [← Nat.pow_mul, ← Nat.pow_add, Nat.mul_comm (Nat.log2 w + 1) 3, Nat.add_comm]
 
 /-- **`padded_hardTable_escapes_poly_circuits`** (`AGG+21` Lemma 3.3 Constructive Core):
-    For ANY polynomial wire bound `w(n) ≤ B * (n + 1)^d` and gate bound `s(n) ≤ A * (n + 1)^k`,
+    For any polynomial wire bound `w(n) ≤ B * (n + 1)^d` and gate bound `s(n) ≤ A * (n + 1)^k`,
     there exists `n0` such that for every `n ≥ n0`, choosing the `O(log n)` active-bit window
     `m = Nat.log2 (s(n) * (3 * (Nat.log2 (w n) + 1) + 3) + 1) + 1`:
-    1. `m ≤ n` (`2^m = poly(n)`, so `hardTable` on `m` active bits runs in `PSPACE`!),
+    1. `m ≤ n` (`2^m = poly(n)`, so `hardTable` on `m` active bits runs in `PSPACE`),
     2. `(allCircuitsLe (w n) (s n)).length < 2 ^ (2 ^ m)`, and
-    3. For ANY quantum Boolean evaluator `qEval : CircuitCode (w n) → (Fin n → Bool) → Bool`,
-       the padded function `padPrefix n m hm (hardTable ...)` disagrees with EVERY size-`≤ s(n)`
-       quantum circuit on `n` input bits! -/
+    3. For any quantum Boolean evaluator `qEval : CircuitCode (w n) → (Fin n → Bool) → Bool`,
+       the padded function `padPrefix n m hm (hardTable ...)` disagrees with every size-`≤ s(n)`
+       quantum circuit on `n` input bits. -/
 theorem padded_hardTable_escapes_poly_circuits (A k B d : Nat)
     (w s : Nat → Nat)
     (hw : ∀ n, w n ≤ B * (n + 1) ^ d)
@@ -1810,7 +1806,7 @@ theorem padded_hardTable_escapes_poly_circuits (A k B d : Nat)
           rw [← Nat.add_mul, ← Nat.mul_assoc]
   have hE2_lt : 2 * (E + 1) < 2 ^ n := Nat.lt_of_le_of_lt hE_bound (hn0 n hn_n0)
   have hm_le : m ≤ n := by
-    -- `2^m = 2 * 2^(log2(E+1)) ≤ 2 * (E+1) < 2^n`, so `m < n`, hence `m ≤ n`!
+    -- `2^m = 2 * 2^(log2(E+1)) ≤ 2 * (E+1) < 2^n`, so `m < n`, hence `m ≤ n`.
     have hpowm : 2 ^ m ≤ 2 * (E + 1) := by
       show 2 ^ (Nat.log2 (E + 1) + 1) ≤ 2 * (E + 1)
       rw [Nat.pow_succ, Nat.mul_comm]
@@ -1935,23 +1931,9 @@ theorem bernoulli_sub_scaled (d u : Nat) :
 theorem mgf_single_step_factor (k : Nat) (hk : 1 ≤ k) :
     (2 * k + 1) * ((2 * k - 1) * (4 * k * k) ^ k) ≤
       (2 * k) * ((2 * k + 1) * (4 * k * k - 1) ^ k) := by
-  -- Cancel the positive common factor `(2 * k + 1)`! Wait: `(2k + 1)` is on BOTH sides!
-  -- Actually wait: `(2k+1) * (2k-1) = 4k^2 - 1`, wait: we wanted `(1 - 1/(4k))(1 + 1/k) ≥ 1 + 1/(2k)`:
-  -- `(4k^2 - 1)^k / (4k^2)^k ≥ (4k - 1)/(4k)`, and `(2k + 1)/(2k - 1) ≥ (k + 1)/k`,
-  -- product `≥ (4k - 1)(k + 1)/(4 k^2) ≥ (2k + 1)/(2k)`!
-  -- Notice the factor `(2k + 1)` here is the SAME on both sides only if we forgot `(2k + 1)/(2k - 1)`!
-  -- In `(q + 1)/(q - 1) ≥ (2k + 1)/(2k) / (1 - 1/(4k))`:
-  -- Wait: `(2k - 1) * (2k + 1) = 4k^2 - 1`, so LHS has `(2k+1)*(2k-1)` and RHS has `2k * (2k+1)` —
-  -- THAT's NOT true (`4k^2 - 1` vs `4k^2`), let's check the EXACT inequality we want!
-  -- We want: `((4k^2 - 1) / (4k^2))^k * ((2k + 1) / (2k - 1)) ≥ (2k + 1) / (2k)`!
-  -- Cross-multiplied:
-  -- `(2k + 1) * (2k - 1) * (4k^2)^k ≤ (2k) * (2k + 1) * (4k^2 - 1)^k`!
-  -- Wait: cancel `(2k + 1)`! That's `(2k - 1) * (4k^2)^k ≤ 2k * (4k^2 - 1)^k`!
-  -- CHECK `k = 1`: `(1) * 4^1 = 4 ≤ 2 * 3^1 = 6`!! TRUE!!
-  -- CHECK `k = 2`: `3 * 16^2 = 768 ≤ 4 * 15^2 = 900`!! TRUE!!
-  -- CHECK general `k`: by Bernoulli, `(4k^2 - 1)^k ≥ (4k^2 - k) * (4k^2)^(k - 1) = (4k - 1) * k * (4k^2)^(k - 1)`!
-  -- Multiply by `2k`: `2k * (4k - 1) * k * (4k^2)^(k - 1) = (2k - 1/2) * (4k^2)^k > (2k - 1) * (4k^2)^k`!!
-  -- WHOA!! IT'S EVEN CLEANER THAN WE THOUGHT!!
+  -- Cancel the common factor `(2k + 1)`; it suffices that `(2k - 1) * (4k^2)^k ≤ 2k * (4k^2 - 1)^k`.
+  -- Bernoulli gives `(4k^2 - 1)^k ≥ (4k^2 - k) * (4k^2)^(k - 1)`, and
+  -- `2k * (4k^2 - k) = (2k - 1/2) * 4k^2 ≥ (2k - 1) * 4k^2`.
   have hbern := bernoulli_sub_scaled (4 * k * k) 1 k hk
   rw [Nat.mul_one] at hbern
   -- `2k * (4k^2 - k) * (4k^2)^(k - 1) = (2k * 4k - 2k) * k * (4k^2)^(k-1)` vs `(2k - 1) * (4k^2)^k`:
@@ -1994,26 +1976,9 @@ theorem mgf_discrete_weight_ge_two_pow (N t k a : Nat) (hk : 1 ≤ k)
   -- `(2^E * q^N)^2 ≤ ((q + 1)^a * (q - 1)^(N - a))^2`.
   have hsq : (2 ^ E * q ^ N) * (2 ^ E * q ^ N) ≤
       ((q + 1) ^ a * (q - 1) ^ (N - a)) * ((q + 1) ^ a * (q - 1) ^ (N - a)) := by
-    -- Express RHS as `(q^2 - 1)^(N - a) * (q + 1)^(2a - N) * (q - 1)^(N - a)`?
-    -- Wait: `((q + 1)^a * (q - 1)^(N - a))^2 = (q + 1)^(2a) * (q - 1)^(2N - 2a)`
-    -- `= ((q + 1)(q - 1))^(2N - 2a) * (q + 1)^(4a - 2N)`
-    -- Multiply both sides by `(q - 1)^(2a - N)`? Even cleaner:
-    -- `((q + 1)^a * (q - 1)^(N - a))^2 * (q - 1)^(2a - N) = ...` NO! Just write `d := 2*a - N ≥ 2*t`:
-    -- Note `2 * (N - a) + d = N` and `2 * a = 2 * (N - a) + 2 * d`!
-    -- Actually `((q + 1)^a * (q - 1)^(N - a))^2 * (q - 1)^d`?
-    -- Wait: `(q + 1)^(2a) * (q - 1)^(2N - 2a)` with `m := N - a`:
-    -- `2a = 2m + 2d`? NO: `a + m = N`, so `2a = 2N - 2m` and `a - m = 2a - N = d`!
-    -- Therefore:
-    -- `(q + 1)^a * (q - 1)^m = ((q + 1)(q - 1))^m * (q + 1)^d = (q^2 - 1)^m * (q + 1)^d`!
-    -- Square BOTH sides:
-    -- `((q + 1)^a * (q - 1)^m)^2 = (q^2 - 1)^(2m) * (q + 1)^(2d)`!
-    -- Since `2m + d = N` (`2(N - a) + (2a - N) = N`):
-    -- Multiply by `(q - 1)^d` on BOTH sides:
-    -- `RHS * (q - 1)^d = (q^2 - 1)^(2m) * (q + 1)^d * ((q + 1)(q - 1))^d = (q^2 - 1)^N * (q + 1)^d`!
-    -- WAIT A SECOND!! CHECK THAT!!
-    -- `(q + 1)^d * (q - 1)^d = (q^2 - 1)^d`, so:
-    -- `(q^2 - 1)^(2m) * (q + 1)^(2d) * (q - 1)^d = (q^2 - 1)^(2m + d) * (q + 1)^d = (q^2 - 1)^N * (q + 1)^d`!!
-    -- OH!! THAT'S ONE LINE AND ZERO DIVISION!!
+    -- With `m := N - a` and `d := 2a - N` (so `2m + d = N`):
+    -- `(q + 1)^a * (q - 1)^m = (q^2 - 1)^m * (q + 1)^d`, hence
+    -- `((q + 1)^a * (q - 1)^m)^2 * (q - 1)^d = (q^2 - 1)^N * (q + 1)^d`, with no division.
     let m := N - a
     let d := 2 * a - N
     have h4k_pos : 0 < 4 * k * k := Nat.mul_pos (Nat.mul_pos (by decide) hk) hk
@@ -2066,7 +2031,7 @@ theorem mgf_discrete_weight_ge_two_pow (N t k a : Nat) (hk : 1 ≤ k)
         _ ≤ ((q + 1) ^ (2 * k)) ^ (2 * E) * (q + 1) ^ (2 * t - (2 * k) * (2 * E)) :=
             Nat.mul_le_mul hpow_blk (Nat.pow_le_pow_left hqle _)
         _ = (q + 1) ^ (2 * t) := by rw [← Nat.pow_mul, ← Nat.pow_add, hrem]
-    -- Step 3: combine `hblock`, `hstep_pow`, and `N ≤ 2 * t * k`, then cancel `(q - 1)^d > 0`!
+    -- Step 3: combine `hblock`, `hstep_pow`, and `N ≤ 2 * t * k`, then cancel `(q - 1)^d > 0`.
     have hq1_pos : 0 < q - 1 := by dsimp [q]; omega
     have h4km1_le : 4 * k * k - 1 ≤ 4 * k * k := Nat.sub_le _ 1
     have hN_gap : N + (2 * t * k - N) = 2 * t * k := Nat.add_sub_cancel' hNle
@@ -2080,7 +2045,7 @@ theorem mgf_discrete_weight_ge_two_pow (N t k a : Nat) (hk : 1 ≤ k)
           ((q + 1) ^ a * (q - 1) ^ m) * ((q + 1) ^ a * (q - 1) ^ m) * (q - 1) ^ d * (4 * k * k) ^ (2 * t * k - N) :=
         (Nat.mul_assoc _ _ _).symm
       rw [hl_assoc, hr_assoc, hrhs_id]
-      -- First notice `(q^N)^2 * (4k^2)^(2tk - N) = (4k^2)^N * (4k^2)^(2tk - N) = (4k^2)^(2tk) = ((4k^2)^k)^(2t)`!
+      -- First notice `(q^N)^2 * (4k^2)^(2tk - N) = (4k^2)^N * (4k^2)^(2tk - N) = (4k^2)^(2tk) = ((4k^2)^k)^(2t)`.
       have hLHS_pow : (2 ^ E * q ^ N) * (2 ^ E * q ^ N) * (q - 1) ^ d * (4 * k * k) ^ (2 * t * k - N) =
           (2 ^ E * 2 ^ E) * (q - 1) ^ d * ((4 * k * k) ^ k) ^ (2 * t) := by
         have hq2N : q ^ N * q ^ N = (4 * k * k) ^ N := by
@@ -2092,7 +2057,7 @@ theorem mgf_discrete_weight_ge_two_pow (N t k a : Nat) (hk : 1 ≤ k)
               rw [hq2N, ← Nat.pow_add (a := 4 * k * k), hN_gap]
           _ = (2 ^ E * 2 ^ E) * (q - 1) ^ d * ((4 * k * k) ^ k) ^ (2 * t) := by
               rw [← Nat.pow_mul, Nat.mul_comm k (2 * t)]
-      -- And on RHS: `(4k^2 - 1)^N * (4k^2)^(2tk - N) ≥ (4k^2 - 1)^(2tk) = ((4k^2 - 1)^k)^(2t)`!
+      -- And on RHS: `(4k^2 - 1)^N * (4k^2)^(2tk - N) ≥ (4k^2 - 1)^(2tk) = ((4k^2 - 1)^k)^(2t)`.
       have hRHS_ge : ((4 * k * k - 1) ^ k) ^ (2 * t) * (q + 1) ^ d ≤
           (4 * k * k - 1) ^ N * (q + 1) ^ d * (4 * k * k) ^ (2 * t * k - N) := by
         calc ((4 * k * k - 1) ^ k) ^ (2 * t) * (q + 1) ^ d
@@ -2104,7 +2069,7 @@ theorem mgf_discrete_weight_ge_two_pow (N t k a : Nat) (hk : 1 ≤ k)
           _ = (4 * k * k - 1) ^ N * (q + 1) ^ d * (4 * k * k) ^ (2 * t * k - N) := by
               rw [Nat.mul_right_comm]
       rw [hLHS_pow]
-      -- Also split `d = 2*t + (d - 2*t)` since `(q - 1) ≤ (q + 1)`!
+      -- Also split `d = 2*t + (d - 2*t)` since `(q - 1) ≤ (q + 1)`.
       have hd_split : 2 * t + (d - 2 * t) = d := Nat.add_sub_cancel' hd_ge
       have hqm1_le : q - 1 ≤ q + 1 := by omega
       have hstep_clean : (q + 1) ^ (2 * t) * ((q - 1) ^ (2 * t) * ((4 * k * k) ^ k) ^ (2 * t)) ≤
@@ -2150,7 +2115,7 @@ def rademacherProd : {N : Nat} → Int → Int → (Fin N → Int) → (Fin N �
         (q + p * bsign (v (Fin.last _)) * b (Fin.last _))
 
 /-- Exact Rademacher MGF expectation identity over `{0,1}^N` (using `SensitivityBounds.cubeSum`):
-    `∑_{v ∈ {0,1}^N} ∏_i (q + p * (-1)^{v_i} * b_i) = 2^N * q^N` for ANY bias vector `b : Fin N → Int`! -/
+    `∑_{v ∈ {0,1}^N} ∏_i (q + p * (-1)^{v_i} * b_i) = 2^N * q^N` for any bias vector `b : Fin N → Int`. -/
 theorem cubeSum_rademacher_prod_eq_two_pow :
     ∀ {N : Nat} (q p : Int) (b : Fin N → Int),
       cubeSum (fun v : Fin N → Bool => rademacherProd q p b v) = ((2 ^ N : Nat) : Int) * q ^ N
@@ -2248,7 +2213,7 @@ theorem cubeSum_indicator_eq_filter_length :
   | N + 1, P => by
       -- `allBoolVecs (N+1)` splits on coordinate `0`, while `cubeSum` splits on `Fin.last N`.
       -- Prove via permutation / direct `finSum` bridge? Even simpler: define a matching `bsnoc`
-      -- enumeration or prove `cubeSum` equals `listSum (allBoolVecs N)` directly!
+      -- enumeration or prove `cubeSum` equals `listSum (allBoolVecs N)` directly.
       have hlist : ∀ {M : Nat} (F : (Fin M → Bool) → Int),
           cubeSum F = ((allBoolVecs M).map F).foldl (· + ·) 0 := by
         intro M
@@ -2257,7 +2222,7 @@ theorem cubeSum_indicator_eq_filter_length :
             intro F; simp [cubeSum, allBoolVecs]
         | succ M ih =>
             intro F
-            -- Reorder coordinates: `bsnoc` on last vs `Fin.cases` on `0`!
+            -- Reorder coordinates: `bsnoc` on last vs `Fin.cases` on `0`.
             -- First prove `foldl` of `L1 ++ L2` splits as sum of `foldl`s:
             have hfold_acc : ∀ (L : List Int) (acc : Int),
                 L.foldl (· + ·) acc = acc + L.foldl (· + ·) 0 := by
@@ -2352,8 +2317,8 @@ theorem cubeSum_markov_int {N : Nat} (F : (Fin N → Bool) → Int) (P : (Fin N 
     _ ≤ cubeSum F := hmono _ _ hpt
 
 /-- **`boolean_hypothesis_approx_count_bound`** (Constructive Exponential Chernoff–Hoeffding Tail):
-    Over ALL `2 ^ N` Boolean vectors `v ∈ allBoolVecs N` (for truth tables, `N = 2^n`), for ANY
-    fixed Boolean hypothesis `h : Fin N → Bool` and ANY advantage count `t ≥ 1` with `k := N / (2 * t) + 1`,
+    Over ALL `2 ^ N` Boolean vectors `v ∈ allBoolVecs N` (for truth tables, `N = 2^n`), for any
+    fixed Boolean hypothesis `h : Fin N → Bool` and any advantage count `t ≥ 1` with `k := N / (2 * t) + 1`,
     the number of vectors `v` agreeing with `h` on at least `N/2 + t` positions (`N + 2*t ≤ 2 * agreeCountVec h v`)
     satisfies the exact `Nat` exponential bound (`0` `Real.exp`, `0` `Classical.choice`):
     **`((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * agreeCountVec h v))).length * 2 ^ (t / (2 * k)) ≤ 2 ^ N`**.
@@ -2404,7 +2369,7 @@ theorem boolean_hypothesis_approx_count_bound (N t : Nat) (ht : 1 ≤ t) (h : Fi
 
 /-- Exact `2^d`-term AM-GM inequality in pure `Nat` arithmetic (`0` `Classical.choice`):
     `(2^d)^(2^d) * ∏_{i : Fin (2^d)} a_i ≤ (∑_{i : Fin (2^d)} a_i)^(2^d)`.
-    Powers the dyadic-valued quantum hypothesis extension of the MGF tail bound! -/
+    Powers the dyadic-valued quantum hypothesis extension of the MGF tail bound. -/
 def finProdNat : {N : Nat} → (Fin N → Nat) → Nat
   | 0, _ => 1
   | _ + 1, f => finProdNat (fun i => f i.castSucc) * f (Fin.last _)
@@ -2553,12 +2518,12 @@ theorem dyadic_amgm_two_val (d q : Nat) (hq : 1 ≤ q) (r : Nat) (hr : r ≤ 2 ^
 
 /-- **`quantum_hypothesis_approx_count_bound`** (`AGG+21` Theorem 3.1 Density Engine for Dyadic
     Quantum Hypotheses):
-    For ANY fixed quantum/probabilistic hypothesis with dyadic acceptance probabilities
+    For any fixed quantum/probabilistic hypothesis with dyadic acceptance probabilities
     `Pr[U(x) = 1] = num_x / 2^d` (`0 ≤ num_x ≤ 2^d`, centered bias `b_x = 2 * num_x - 2^d ∈ [-2^d, 2^d]`),
     over all `2^N` Boolean vectors `v ∈ allBoolVecs N`, the count of vectors where the centered
     quantum agreement `∑_i bsign(v_i) * b_i ≥ 2 * t * 2^d` (`t ≥ 1`, `k = N / (2 * t) + 1`) obeys
     the EXACT same `2^{-Ω(t^2 / N)}` exponential tail bound:
-    `count * 2 ^ (t / (2 * k)) ≤ 2 ^ N`! -/
+    `count * 2 ^ (t / (2 * k)) ≤ 2 ^ N`. -/
 theorem quantum_hypothesis_approx_count_bound (N d t : Nat) (ht : 1 ≤ t)
     (num : Fin N → Nat) (hnum : ∀ i, num i ≤ 2 ^ d) :
     let D := 2 ^ d
@@ -2586,14 +2551,14 @@ theorem quantum_hypothesis_approx_count_bound (N d t : Nat) (ht : 1 ≤ t)
       have h1 := Int.ofNat_le.mpr (Nat.mul_le_mul_right D hq1)
       rw [Nat.one_mul] at h1; rw [Int.one_mul]; exact h1) bias hbias_bd v
   -- For every `v` satisfying `goodP`, prove `(2^(t/(2k)) * (q*D)^N) ≤ F v` by raising to power `2 * D`
-  -- using `dyadic_amgm_two_val` coordinatewise and `mgf_discrete_weight_ge_two_pow` at the end!
+  -- using `dyadic_amgm_two_val` coordinatewise and `mgf_discrete_weight_ge_two_pow` at the end.
   have hF_M : ∀ v : Fin N → Bool,
       decide ((2 * t * D : Int) ≤ finSum (fun i : Fin N => bsign (v i) * bias i)) = true →
       ((2 ^ (t / (2 * k)) * (q * D) ^ N : Nat) : Int) ≤ F v := by
     intro v hv
     have hsum_ge : (2 * t * D : Int) ≤ finSum (fun i : Fin N => bsign (v i) * bias i) :=
       of_decide_eq_true hv
-    -- Define `r_i := D + bsign(v_i) * bias_i ∈ [0, 2*D]` as a `Nat`, so `∑ r_i = N * D + ∑ bsign * bias`!
+    -- Define `r_i := D + bsign(v_i) * bias_i ∈ [0, 2*D]` as a `Nat`, so `∑ r_i = N * D + ∑ bsign * bias`.
     let rNat : Fin N → Nat := fun i =>
       if v i then 2 * D - 2 * num i else 2 * num i
     have hr_le : ∀ i : Fin N, rNat i ≤ 2 ^ (d + 1) := by
@@ -2696,7 +2661,7 @@ theorem quantum_hypothesis_approx_count_bound (N d t : Nat) (ht : 1 ≤ t)
               (((K + 1) * D : Nat) : Int) + (finSum (fun i : Fin K => g i.castSucc) + g (Fin.last K))
             rw [Nat.succ_mul]; push_cast; poly_ring_r
       exact hgen rNat (fun i => bsign (v i) * bias i) hr_int
-    -- Now apply `mgf_discrete_weight_ge_two_pow` at length `N' = 2 * D * N`, advantage `t' = 2 * D * t`, `k = k`!
+    -- Now apply `mgf_discrete_weight_ge_two_pow` at length `N' = 2 * D * N`, advantage `t' = 2 * D * t`, `k = k`.
     have hRge : 2 * D * N + 2 * (2 * D * t) ≤ 2 * Rsum := by
       apply Int.ofNat_le.mp
       have h1 : (2 * (N * D : Int) + 2 * (2 * t * D : Int)) ≤ 2 * (Rsum : Int) := by
@@ -2739,7 +2704,7 @@ theorem quantum_hypothesis_approx_count_bound (N d t : Nat) (ht : 1 ≤ t)
       refine Int.le_trans ?_ hRpow
       have := Int.ofNat_le.mpr hmgf2
       simpa only [Int.natCast_pow, Int.natCast_mul] using this
-    -- Since both sides are nonnegative and `2 * D ≥ 2 > 0`, `a^(2D) ≤ b^(2D)` implies `a ≤ b`!
+    -- Since both sides are nonnegative and `2 * D ≥ 2 > 0`, `a^(2D) ≤ b^(2D)` implies `a ≤ b`.
     have hFnn : 0 ≤ F v := hF_nn v
     rcases Int.le_total ((2 ^ (t / (2 * k)) * (q * D) ^ N : Nat) : Int) (F v) with hle | hge
     · exact hle
@@ -2815,12 +2780,12 @@ private theorem filter_any_length_le_sum {α β : Type} (L : List β) (H : List 
       omega
 
 /-- **`agg_theorem_3_1_union_bound_density`** (`AGG+21` Theorem 3.1 Largeness / Density Core):
-    Given ANY list `H` of candidate Boolean hypotheses on `N = 2^n` points and advantage count `t ≥ 1`
+    Given any list `H` of candidate Boolean hypotheses on `N = 2^n` points and advantage count `t ≥ 1`
     with `k := N / (2 * t) + 1`, if `2 * H.length ≤ 2 ^ (t / (2 * k))` (the exact `AGG+21` regime
     `T(n) ≤ γ(n)^2 * 2^n / (λ * n)`), then:
     1. At most `2^N / 2` vectors in `allBoolVecs N` are `(t / N)`-approximated by SOME `h ∈ H`, and
-    2. **At least `1/2` of all `2^N` truth tables** are NOT `(t / N)`-approximated by ANY `h ∈ H`
-       (i.e. `2 * hardCount ≥ 2^N` — exact `≥ 1/2` natural-property density!). -/
+    2. **At least `1/2` of all `2^N` truth tables** are NOT `(t / N)`-approximated by any `h ∈ H`
+       (i.e. `2 * hardCount ≥ 2^N` — exact `≥ 1/2` natural-property density). -/
 theorem agg_theorem_3_1_union_bound_density (N t : Nat) (ht : 1 ≤ t)
     (H : List (Fin N → Bool))
     (hsize : 2 * H.length ≤ 2 ^ (t / (2 * (N / (2 * t) + 1)))) :
@@ -2900,7 +2865,7 @@ theorem agg_theorem_3_1_union_bound_density (N t : Nat) (ht : 1 ≤ t)
 /-- Direct instantiation of `agg_theorem_3_1_union_bound_density` on `{H, X, Z, CNOT, Toffoli}`
     quantum circuits `allCircuitsLe w s` (`N = 2^n`): whenever
     `2 * (1 + 3*w + w^2 + w^3)^s ≤ 2 ^ (t / (2 * (2^n / (2 * t) + 1)))`, at least `1/2` of all
-    `2 ^ (2 ^ n)` truth tables are `(t / 2^n)`-inapproximable by ALL size-`≤ s` quantum circuits! -/
+    `2 ^ (2 ^ n)` truth tables are `(t / 2^n)`-inapproximable by ALL size-`≤ s` quantum circuits. -/
 theorem agg_theorem_3_1_quantum_circuit_density (w n s t : Nat) (ht : 1 ≤ t)
     (qEval : CircuitCode w → (Fin n → Bool) → Bool)
     (hbudget : 2 * (1 + 3 * w + w ^ 2 + w ^ 3) ^ s ≤
@@ -2941,7 +2906,7 @@ def prgEncodedSlice {ℓ n : Nat} (G : (Fin ℓ → Bool) → (Fin (2 ^ n) → B
     let x : Fin n → Bool := fun j => u (Fin.natAdd ℓ j)
     prgTruthTable G seed x
 
-/-- Fixing the `ℓ`-bit prefix of `prgEncodedSlice G` to `seed` recovers `prgTruthTable G seed`! -/
+/-- Fixing the `ℓ`-bit prefix of `prgEncodedSlice G` to `seed` recovers `prgTruthTable G seed`. -/
 def fixPrefix {ℓ n : Nat} (seed : Fin ℓ → Bool) (f : (Fin (ℓ + n) → Bool) → Bool) :
     (Fin n → Bool) → Bool :=
   fun x => f (fun k : Fin (ℓ + n) =>
@@ -3008,7 +2973,7 @@ private theorem cubeSum_ge_of_dense {M : Nat} (f : (Fin M → Bool) → R) (P : 
         natCast ((allBoolVecs K).filter Q).length := by
     intro K Q
     have hInt := cubeSum_indicator_eq_filter_length Q
-    -- Map `cubeSum` over `Int` to `R` via `intCast`!
+    -- Map `cubeSum` over `Int` to `R` via `intCast`.
     have hmap : ∀ {J : Nat} (g : (Fin J → Bool) → Int),
         cubeSum (fun v => (intCast (g v) : R)) = intCast (cubeSum g) := by
       intro J; induction J with
@@ -3044,13 +3009,13 @@ private theorem cubeSum_le_const {M : Nat} (f : (Fin M → Bool) → R) (β : R)
 /-- **`prg_language_circuit_restriction_breaks_natprop`** (`AGG+21` Lemma 3.5 Core):
     Suppose a circuit class `Easy` on `n` bits receives every prefix-restriction `fixPrefix seed (prgEncodedSlice G)`
     (e.g., because `prgEncodedSlice G` lies in `C[S]` and `C` is closed under input restrictions).
-    Then ANY `PromiseQuantumNatProp n Easy α_yes β_no ρ_num ρ_den` with `0 ≤ α_yes` achieves
+    Then any `PromiseQuantumNatProp n Easy α_yes β_no ρ_num ρ_den` with `0 ≤ α_yes` achieves
     **exact cleared-denominator distinguishing advantage** between the uniform distribution on
     `{0,1}^{2^n}` and the PRG distribution `G(U_ℓ)`:
     `ρ_num * α_yes - ρ_den * β_no` (multiplied by `2^(2^n) * 2^ℓ`):
     `natCast (2 ^ (2 ^ n) * 2 ^ ℓ) * (natCast ρ_num * α_yes - natCast ρ_den * β_no) ≤`
     `natCast ρ_den * (natCast (2 ^ ℓ) * E_U[accProb] - natCast (2 ^ (2 ^ n)) * E_G[accProb])`.
-    In particular, at `ρ = 1/2`, `α_yes = 3/4`, `β_no = 1/4`, distinguishing advantage is `≥ 1/8`! -/
+    In particular, at `ρ = 1/2`, `α_yes = 3/4`, `β_no = 1/4`, distinguishing advantage is `≥ 1/8`. -/
 theorem prg_language_circuit_restriction_breaks_natprop {ℓ n : Nat}
     {Easy : ((Fin n → Bool) → Bool) → Prop} {α_yes β_no : R} {ρ_num ρ_den : Nat}
     (G : (Fin ℓ → Bool) → (Fin (2 ^ n) → Bool))
@@ -3091,7 +3056,7 @@ theorem prg_language_circuit_restriction_breaks_natprop {ℓ n : Nat}
     have he := hEasy_all seed
     rw [fixPrefix_prgEncodedSlice] at he
     exact D.rejects_easy (G seed) he
-  -- 3. Combine!
+  -- 3. Combine.
   have hA := mul_le_mul_of_nonneg_left_ord (natCast_nonneg (2 ^ ℓ)) hUnif
   have hB := mul_le_mul_of_nonneg_left_ord (mul_nonneg (natCast_nonneg ρ_den) (natCast_nonneg (2 ^ (2 ^ n)))) hPRG
   rw [le_iff_sub_nonneg] at hA hB ⊢
@@ -3116,7 +3081,7 @@ def IsPRGSecureAgainst {ℓ n : Nat} {R : Type} [LinearOrderedCommRing R]
 
 /-- Contrapositive of Lemma 3.5: if `G` is `ε`-PRG-secure against `D` with
     `ρ_den * ε < ρ_num * α_yes - ρ_den * β_no` (and `0 < ρ_den`), then `prgEncodedSlice G`
-    CANNOT have all its seed-restrictions in `Easy`! -/
+    CANNOT have all its seed-restrictions in `Easy`. -/
 theorem prg_security_forbids_easy_slice {ℓ n : Nat}
     {Easy : ((Fin n → Bool) → Bool) → Prop} {α_yes β_no ε : R} {ρ_num ρ_den : Nat}
     (G : (Fin ℓ → Bool) → (Fin (2 ^ n) → Bool))
@@ -3170,7 +3135,7 @@ structure AGG21Framework (Lang : Type) where
     exponent blowup factor `υ ≥ 1` and an `E`-computable PRG language `L_G ∈ E` that at infinitely
     many slice sizes `(ℓ, n)` satisfies `slice L_G (ℓ + n) = prgEncodedSlice G` and fools every
     polynomial-time `PromiseQuantumNatProp n (SliceEasy n a)` (`a = k * υ`) with advantage
-    `< ρ_num * α_yes / ρ_den - β_no`! -/
+    `< ρ_num * α_yes / ρ_den - β_no`. -/
 structure UniformQuantumPRGLaw {Lang : Type} (F : AGG21Framework Lang)
     {R : Type} [LinearOrderedCommRing R] where
   υ : Nat
@@ -3189,14 +3154,14 @@ structure UniformQuantumPRGLaw {Lang : Type} (F : AGG21Framework Lang)
           ∀ D : PromiseQuantumNatProp n (F.SliceEasy n (k * υ)) α_yes β_no ρ_num ρ_den,
             IsPRGSecureAgainst G D.accProb ε
 
-/-- **`agg_theorem_3_4_natprop_winwin`** (`AGG+21` Theorem 3.4 — 100% Constructive, Zero `Classical.em`!):
+/-- **`agg_theorem_3_4_natprop_winwin`** (`AGG+21` Theorem 3.4 — 100% Constructive, Zero `Classical.em`):
     Under `UniformQuantumPRGLaw F` (over any `[LinearOrderedCommRing R]`):
     If for a target degree `k` there exists a uniform family of `PromiseQuantumNatProp` distinguishers
     against `C[n^{k * υ}]` with positive distinguishing gap `ρ_den * ε < ρ_num * α_yes - ρ_den * β_no`,
-    then **`¬ (∀ L, F.InBQE L → F.InCircuitClass k L)`** (`BQE ⊈ C[n^k]`)!
+    then **`¬ (∀ L, F.InBQE L → F.InCircuitClass k L)`** (`BQE ⊈ C[n^k]`).
     Crucially, the proof is 100% intuitionistic (`Classical.choice`-free): assuming `BQE ⊆ C[n^k]`
     constructively refutes `PSPACE ⊆ BQSUBEXP` via Lemma 3.3, invokes `UniformQuantumPRGLaw` to
-    obtain `L_G ∈ E ⊆ BQE`, and applies `prg_security_forbids_easy_slice` (Lemma 3.5) to derive `False`! -/
+    obtain `L_G ∈ E ⊆ BQE`, and applies `prg_security_forbids_easy_slice` (Lemma 3.5) to derive `False`. -/
 theorem agg_theorem_3_4_natprop_winwin {Lang : Type} {F : AGG21Framework Lang}
     {R : Type} [LinearOrderedCommRing R]
     (hPRG : UniformQuantumPRGLaw F (R := R))
@@ -3208,25 +3173,25 @@ theorem agg_theorem_3_4_natprop_winwin {Lang : Type} {F : AGG21Framework Lang}
     (hmono : ∀ (n a b : Nat) (f : (Fin n → Bool) → Bool), a ≤ b → F.SliceEasy n a f → F.SliceEasy n b f) :
     ¬ (∀ L : Lang, F.InBQE L → F.InCircuitClass k L) := by
   intro hBQE_sub
-  -- Step 1 (Constructive!): `BQE ⊆ C[n^k]` immediately refutes `PSPACE ⊆ BQSUBEXP` via Lemma 3.3!
+  -- Step 1 (Constructive): `BQE ⊆ C[n^k]` immediately refutes `PSPACE ⊆ BQSUBEXP` via Lemma 3.3.
   have hPSPACE_hard : ¬ (∀ L : Lang, F.InPSPACE L → F.InBQSUBEXP L) := by
     intro hpspace_sub
     obtain ⟨L_k, hL_pspace, hL_hard⟩ := F.pspace_diag k
     exact hL_hard (hBQE_sub L_k (F.BQSUBEXP_subset_BQE L_k (hpspace_sub L_k hL_pspace)))
-  -- Step 2: Invoke `UniformQuantumPRGLaw` to get `L_G ∈ E` fooling `hnat` infinitely often!
+  -- Step 2: Invoke `UniformQuantumPRGLaw` to get `L_G ∈ E` fooling `hnat` infinitely often.
   obtain ⟨L_G, hLG_E, hLG_io⟩ :=
     hPRG.prg_from_pspace_hard hPSPACE_hard k α_yes β_no ε ρ_num ρ_den hα_nn hε_nn hgap hnat
   -- Step 3: Since `L_G ∈ E ⊆ BQE ⊆ C[n^k]`, its slices lie in `SliceEasy m k` for all `m ≥ N0`.
   have hLG_C : F.InCircuitClass k L_G := hBQE_sub L_G (F.E_subset_BQE L_G hLG_E)
   obtain ⟨N0, hN0⟩ := F.circuit_slice_eventually k L_G hLG_C
-  -- Step 4: Pick `(ℓ, n, G)` with `ℓ + n ≥ N0`; every seed-restriction lies in `SliceEasy n (k * υ)`!
+  -- Step 4: Pick `(ℓ, n, G)` with `ℓ + n ≥ N0`; every seed-restriction lies in `SliceEasy n (k * υ)`.
   obtain ⟨ℓ, n, G, hlen, hslice, hsec⟩ := hLG_io N0
   have hslice_easy : F.SliceEasy (ℓ + n) k (prgEncodedSlice G) := by
     rw [← hslice]; exact hN0 (ℓ + n) hlen
   have hk_le : k ≤ k * hPRG.υ := Nat.le_mul_of_pos_right k hPRG.hυ
   have hall_easy : ∀ seed : Fin ℓ → Bool, F.SliceEasy n (k * hPRG.υ) (fixPrefix seed (prgEncodedSlice G)) :=
     fun seed => hmono n k (k * hPRG.υ) _ hk_le (F.closed_under_prefix k ℓ n _ hslice_easy seed)
-  -- Step 5: Contradiction with Lemma 3.5 (`prg_security_forbids_easy_slice`)!
+  -- Step 5: Contradiction with Lemma 3.5 (`prg_security_forbids_easy_slice`).
   exact prg_security_forbids_easy_slice G (hnat n) hα_nn (hsec (hnat n)) hgap hall_easy
 
 /-- **`QuantumLearnerFamily`** (`AGG+21` Theorem 3.1 interface):
@@ -3251,8 +3216,8 @@ structure QuantumLearnerFamily {Lang : Type} (F : AGG21Framework Lang)
 /-- **`agg_theorem_1_learning_implies_bqe_not_subset_poly`** (`AGG+21` Theorem 1 / Theorem 3.7):
     If for every `a`, `C[n^a]` admits a nontrivial quantum PAC learner yielding a promise quantum
     natural property (`QuantumLearnerFamily F`, backed by `agg_theorem_3_1_quantum_circuit_density`),
-    and `UniformQuantumPRGLaw F` holds (with `SliceEasy` monotone in degree), then for **EVERY**
-    `k : Nat`, **`BQE ⊈ C[n^k]`** (`¬ ∀ L, F.InBQE L → F.InCircuitClass k L`), 100% constructively! -/
+    and `UniformQuantumPRGLaw F` holds (with `SliceEasy` monotone in degree), then for **every**
+    `k : Nat`, **`BQE ⊈ C[n^k]`** (`¬ ∀ L, F.InBQE L → F.InCircuitClass k L`), 100% constructively. -/
 theorem agg_theorem_1_learning_implies_bqe_not_subset_poly
     {Lang : Type} {F : AGG21Framework Lang} {R : Type} [LinearOrderedCommRing R]
     (hPRG : UniformQuantumPRGLaw F (R := R))
@@ -3266,7 +3231,7 @@ theorem agg_theorem_1_learning_implies_bqe_not_subset_poly
 
 /-- Constructive non-vacuity witness for `AGG21Framework` + `UniformQuantumPRGLaw` +
     `QuantumLearnerFamily` over `Int` (using the identity generator `G = id` at `(ℓ = 2^n, n)` so
-    PRG advantage is identically `0`, proving our interfaces are consistent and inhabited!). -/
+    PRG advantage is identically `0`, proving our interfaces are consistent and inhabited). -/
 theorem agg21_interfaces_nonvacuous :
     ∃ (Lang : Type) (F : AGG21Framework Lang),
       Nonempty (UniformQuantumPRGLaw F (R := Int)) ∧
@@ -3290,8 +3255,8 @@ theorem agg21_interfaces_nonvacuous :
       have h0 := congrFun (congrFun h 0) (fun i => i.elim0)
       exact Bool.noConfusion h0⟩
   }
-  -- Build a single language `L_id` whose `(2^n + n)`-th slice equals `prgEncodedSlice id`!
-  -- Notice `n ↦ 2^n + n` is strictly increasing, so we recover `n` uniquely by scanning `≤ m`!
+  -- Build a single language `L_id` whose `(2^n + n)`-th slice equals `prgEncodedSlice id`.
+  -- Notice `n ↦ 2^n + n` is strictly increasing, so we recover `n` uniquely by scanning `≤ m`.
   let findN (m : Nat) : Option Nat :=
     (List.range (m + 1)).find? (fun n => decide (2 ^ n + n = m))
   have hfind_hit : ∀ n : Nat, findN (2 ^ n + n) = some n := by

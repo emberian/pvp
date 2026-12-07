@@ -8,7 +8,7 @@
 - **Explicit closed-form polynomial gate-count bounds** in `(M, T_cut, S = 2^s, c, hBits, kStall, kShift)`.
 - **Exact `Syntax.evalCircuitMat` and `Syntax.RealizesCatalytic` semantics** on the packed `(1 + a + c)` wire layout (`k = 1` output qubit, `a = htCleanWidth s hBits kStall kShift` clean qubits, `c` catalytic qubits).
 - **Exact entangled reference-tensor preservation** `(evalCircuitMat circ ⊗ I_{dR}) |b_0⟩ |0^a⟩ |Ψ⟩_{CR} = |b_0 ⊕ f(x)⟩ |0^a⟩ |Ψ⟩_{CR}` with exact `0` error over `DyadicQ` for every entangled `|Ψ⟩_{CR}`.
-- **100% constructive, `Classical.choice`-free verification**: `0` `sorryAx`, `0` `Lean.ofReduceBool`/`Lean.trustCompiler`, `0` `Classical.choice` across every declaration in the module (strictly `[propext, Quot.sound]` at most).
+- **Constructive, `Classical.choice`-free verification**: `0` `sorryAx`, `0` `Lean.ofReduceBool`/`Lean.trustCompiler`, `0` `Classical.choice` across every declaration in the module (strictly `[propext, Quot.sound]` at most).
 
 ---
 
@@ -80,7 +80,7 @@ $$\left|\mathrm{compileShiftCounterCircuit}\right| = O\!\left(M \cdot T_{\mathrm
 
 ---
 
-## Flagship Theorems Verified (0 `sorryAx`, 0 `Classical.choice`, 0 `Lean.ofReduceBool`)
+## Theorems Verified (0 `sorryAx`, 0 `Classical.choice`, 0 `Lean.ofReduceBool`)
 
 - **Part 1 (Permutation Semantics & Clean-Ancilla `mcxClean`)**:
   - `evalCircuitMat_perm_of_basisAction`, `evalCircuitMat_reverse_inv`, `applyCircuitTensor_eq_applyBijectionTensor`

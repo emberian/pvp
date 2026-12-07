@@ -137,7 +137,7 @@ theorem eval_uniPolyToMathlib_intCast {R : Type*} [CommRing R] :
 /-- **Mathlib `Polynomial.card_roots'` Oracle Degree Lower Bound (Arbitrary `CharZero` Domain)**:
     Using Mathlib's `Polynomial.card_roots'`, any polynomial `D : Polynomial R` (`IsDomain R`,
     `CharZero R`, e.g. `ℚ` or `ℝ`) of degree `≤ 2 * T` satisfying `D(k) = C_scale ≠ 0` for all
-    `k ∈ {0, 1, ..., M}` and `D(N0) = 0` must have `M + 1 ≤ 2 * T`! -/
+    `k ∈ {0, 1, ..., M}` and `D(N0) = 0` must have `M + 1 ≤ 2 * T`. -/
 theorem mathlib_poly_roots_oracle_degree_lb
     {R : Type*} [CommRing R] [IsDomain R] [CharZero R]
     (N0 M T : ℕ) (D : Polynomial R) (C_scale : R)
@@ -256,7 +256,7 @@ section ComplexHilbertUnitaryBridge
 
 /-- Every finite basis bijection `(π, π⁻¹)` on `X` lifts to a genuine complex Hilbert-space
     unitary (`LinearIsometryEquiv ℂ`) `(U_π ⊗ I_R)` on `EuclideanSpace ℂ (X × Fin Rdim)`,
-    agreeing coordinatewise with `PvPCore.applyBijectionTensor π⁻¹`! -/
+    agreeing coordinatewise with `PvPCore.applyBijectionTensor π⁻¹`. -/
 noncomputable def bijectionTensorUnitary {X : Type} [Fintype X] {Rdim : ℕ}
     (pi piInv : X → X)
     (hleft : ∀ x, piInv (pi x) = x) (hright : ∀ x, pi (piInv x) = x) :
@@ -307,11 +307,11 @@ noncomputable def complexProbeState {Clean : Type} [Fintype Clean] [DecidableEq 
   (EuclideanSpace.equiv _ ℂ).symm (PvPCore.initProbeEPR b0 clean0 psiCR)
 
 /-- **Complex Hilbert-Space `RCLP ⊆ EQ_U CL` Theorem (`complex_hilbert_rclp_in_equ_cl`)**:
-    For EVERY `D_max = 1` reversible catalytic machine (`LMTGraph (Fin S × Fin C) 1`) halting in
+    For every `D_max = 1` reversible catalytic machine (`LMTGraph (Fin S × Fin C) 1`) halting in
     arbitrary `τ`-dependent time `1 ≤ T(τ) ≤ T_max`, the Truncated Bennett Probe defines a
     genuine complex Hilbert-space unitary `U ∈ U(ℋ)` satisfying
     `‖U |0⟩_hit |0_clean⟩ |Ψ⟩_{CR} - |f_x⟩_hit |0_clean⟩ |Ψ⟩_{CR}‖ = 0`
-    on EVERY arbitrarily entangled catalyst+reference state `|Ψ⟩_{CR}`! -/
+    on every arbitrarily entangled catalyst+reference state `|Ψ⟩_{CR}`. -/
 theorem complex_hilbert_rclp_in_equ_cl
     {S C T_max Rdim : ℕ}
     (G : PvPCore.LMTGraph (Fin S × Fin C) 1)
@@ -372,8 +372,8 @@ noncomputable def complexShiftCounterState {Clean : Type} [Fintype Clean] [Decid
 
 /-- **Complex Hilbert-Space Symmetric Shift-Counter Unitary (`complex_hilbert_shift_counter_epr`)**:
     Under any hitting shift list `rs` of length `≤ M`, `PvPCore.shiftCounterUnitary` defines a
-    genuine complex Hilbert-space unitary `W_sym ∈ U(ℋ)` achieving exact `0` `L₂` error on EVERY
-    entangled catalyst+reference state `|Ψ⟩_{CR}`! -/
+    genuine complex Hilbert-space unitary `W_sym ∈ U(ℋ)` achieving exact `0` `L₂` error on every
+    entangled catalyst+reference state `|Ψ⟩_{CR}`. -/
 theorem complex_hilbert_shift_counter_epr
     {Clean : Type} [Fintype Clean] [DecidableEq Clean] {c T_cut M Rdim : ℕ}
     (phi phiInv : Clean × Fin (2 ^ c) → Clean × Fin (2 ^ c))
@@ -417,7 +417,7 @@ section PaperLibCatalyticBridge
 
 /-- Every `PaperLib` transparent register program `P : Program R ι ρ` yields a collision-free
     stall bijection `PvPCore.stallStep (P.exec x)` on `(ρ → R) × Fin (T_cut + 1)` with exact
-    explicit inverse `PvPCore.stallStepInv (P.inv.exec x)`! -/
+    explicit inverse `PvPCore.stallStepInv (P.inv.exec x)`. -/
 theorem paperlib_program_stallStep_bijective
     {R ι ρ : Type} [CommRing R] [DecidableEq ρ]
     (P : Program R ι ρ) (x : ι → R) (atRoot : (ρ → R) → Bool) (T_cut : ℕ) :
@@ -426,12 +426,12 @@ theorem paperlib_program_stallStep_bijective
     (P.exec_inv_left x) (P.exec_inv_right x) atRoot T_cut
 
 /-- **Lifting `PaperLib` Transparent Register Programs to Exact Complex-Hilbert EPR Restoration**:
-    Given ANY finite-state `PaperLib` transparent register program `P : Program R ι ρ`
+    Given any finite-state `PaperLib` transparent register program `P : Program R ι ρ`
     (`Fintype R`, `Fintype ρ`) computing a Boolean predicate `f x` into register `o` (with
     catalyst index `Fin C` indexing all arbitrary auxiliary register assignments), its 1-step
     `PvPCore.bennettProbe` unitary over `EuclideanSpace ℂ` computes `f x` into the clean `hit`
-    qubit while restoring EVERY arbitrarily entangled catalyst+reference state `|Ψ⟩_{CR}` with
-    exact `0` norm error! -/
+    qubit while restoring every arbitrarily entangled catalyst+reference state `|Ψ⟩_{CR}` with
+    exact `0` norm error. -/
 theorem paperlib_transparent_program_bennett_epr
     {R ι ρ : Type} [CommRing R] [Fintype R] [DecidableEq R] [Fintype ρ] [DecidableEq ρ]
     {C Rdim : ℕ}
@@ -475,7 +475,7 @@ theorem paperlib_transparent_program_bennett_epr
        specific `+1`-eigenstate `catalystQubit` (`H |cat⟩ = |cat⟩`).
     2. `PvPCore.HeavyTailQCL`'s `bennettProbe` (`RCLP ⊆ EQ_U CL`) lifts arbitrary variable-time
        reversible catalytic machines to a complex Hilbert-space unitary `U ∈ U(ℋ)` restoring
-       **every** arbitrarily entangled catalyst+reference state `|Ψ⟩_{CR}` with exact `0` error! -/
+       **every** arbitrarily entangled catalyst+reference state `|Ψ⟩_{CR}` with exact `0` error. -/
 theorem paperlib_catalyst_vs_heavy_tail_equ_cl
     (aux : Fin 4 → Bool) (hand : aux 2 = false) (ψ : Qubits 1)
     {S C T_max Rdim : ℕ}
@@ -541,10 +541,10 @@ theorem htF2Dot_eq_zmod2_dotProduct {c : ℕ} (u v : PvPCore.BitVecF2 c) :
   refine Finset.sum_congr rfl (fun i _ => htBoolToZMod2_and (u i) (v i))
 
 /-- **Real Density Formulation of Theorem 1.4(1) (`symplectic_clifford_zmod2_real_density`)**:
-    For EVERY `c : ℕ` and EVERY `c`-qubit Clifford symplectic matrix `M : PvPCore.SympMap c`,
+    For every `c : ℕ` and every `c`-qubit Clifford symplectic matrix `M : PvPCore.SympMap c`,
     there exists a `c`-dimensional Lagrangian `L` whose computational-basis and Clifford-rotated
     supports `S₁, S₂` satisfy `|S₁| = 2^{⌈c/2⌉}`, `|S₂| = 2^{⌊c/2⌋}`, and real density
-    `|S₁ ∪ S₂| / 2^c ≤ 2 / 2^{⌊c/2⌋}` (exponentially small for all `c`)! -/
+    `|S₁ ∪ S₂| / 2^c ≤ 2 / 2^{⌊c/2⌋}` (exponentially small for all `c`). -/
 theorem symplectic_clifford_zmod2_real_density (c : ℕ) (M : PvPCore.SympMap c) :
     ∃ (L : Fin c → PvPCore.SympVec c) (S1 S2 : PvPCore.BitVecF2 c → Bool),
       PvPCore.sympIndep L ∧ PvPCore.sympIsIsotropic L ∧

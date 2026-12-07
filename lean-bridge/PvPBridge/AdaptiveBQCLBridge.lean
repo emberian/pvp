@@ -365,7 +365,7 @@ theorem bipartiteLiouvilleMat_comp {Ds Dc : ℕ}
         exact Finset.sum_congr rfl fun β _ => (Finset.mul_sum _ _ _).symm
 
 /-- **Complex Universal CPTP Choi–Frobenius Bound (`complex_cptp_liouville_frob_sq_le_dim_sq`)**:
-    For EVERY complex CPTP channel `E` on `H_s ⊗ H_c` (`dim = D_s D_c`), its Liouville
+    For every complex CPTP channel `E` on `H_s ⊗ H_c` (`dim = D_s D_c`), its Liouville
     superoperator `M_E = ∑_α K_α ⊗ K_α*` obeys `‖M_E‖_F^2 = ∑_{α, β} |Tr(K_α† K_β)|^2 ≤ (D_s D_c)^2`. -/
 theorem complex_cptp_liouville_frob_sq_le_dim_sq {Ds Dc : ℕ}
     (E : ComplexKrausChannel (Fin Ds × Fin Dc)) :
@@ -651,7 +651,7 @@ theorem obsTensorEPR_isHermitian {Ds Dc : ℕ} {O : Matrix (Fin Ds) (Fin Ds) ℂ
     simp [h, h']
 
 /-- **Stage 1 Main Identity (`doubled_catalyst_liouville_trace_eq_epr_fidelity`)**:
-    For ANY Kraus channel `Φ(ρ) = ∑_α K_α ρ K_α†` on `H_s ⊗ H_c` (`D_s, D_c > 0`) and ANY
+    For any Kraus channel `Φ(ρ) = ∑_α K_α ρ K_α†` on `H_s ⊗ H_c` (`D_s, D_c > 0`) and any
     Hermitian clean observable `O`, the normalized `DQC` doubled-catalyst trace equals the exact
     weighted EPR entanglement fidelity:
     `(√D_s / D_c^2) Tr_{D_c^2}(⟨ψ_out^(s)| M_Φ |s_0, s_0⟩)
@@ -996,7 +996,7 @@ theorem trace_obsTensorEPR_ideal {Ds Dc : ℕ} (hDc : 0 < Dc)
   ring
 
 /-- **Stage 1 Corollary (`epr_catalytic_trace_norm_to_bias_error`)**:
-    For ANY `ε`-EPR-catalytic Kraus channel `Φ` (`‖(Φ ⊗ Id_R)(|s_0⟩⟨s_0| ⊗ |Φ^+⟩⟨Φ^+|) -
+    For any `ε`-EPR-catalytic Kraus channel `Φ` (`‖(Φ ⊗ Id_R)(|s_0⟩⟨s_0| ⊗ |Φ^+⟩⟨Φ^+|) -
     η ⊗ |Φ^+⟩⟨Φ^+|‖_1 ≤ ε`), the normalized `DQC` doubled-catalyst Liouville trace lies within
     `± ε` of `2 p_acc(η) - 1`. -/
 theorem epr_catalytic_trace_norm_to_bias_error
@@ -1511,7 +1511,7 @@ theorem szegedyWalkMat_unitary {dA : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
 
 /-- **Complex Unitary Szegedy Walk Block-Encoding Chebyshev Identity
     (`complex_szegedy_walk_block_encoding_chebyshev`)**:
-    For ANY unitary block-encoding `U` (`U† U = I`) of `Atilde = ⟨a0| U |a0⟩`, the projected
+    For any unitary block-encoding `U` (`U† U = I`) of `Atilde = ⟨a0| U |a0⟩`, the projected
     walk power satisfies `⟨a0| W^j |a0⟩ = T_j(I - 2 Atilde Atilde†)` identically for all `j : ℕ`. -/
 theorem complex_szegedy_walk_block_encoding_chebyshev {dA : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (a0 : Fin dA) (U : Matrix (Fin dA × ι) (Fin dA × ι) ℂ) (Atilde : Matrix ι ι ℂ)
@@ -1639,9 +1639,9 @@ def walkBlockOp {dA : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
 
 /-- **Stage 2 Matrix-Level Coin-Walk-to-Neumann Identity
     (`uniform_coin_szegedy_walk_eq_truncated_neumann`)**:
-    For ANY unitary block-encoding `U` of `Ã = α_A^{-1} A` (`α_A > 0`, `K > 0`), averaging
+    For any unitary block-encoding `U` of `Ã = α_A^{-1} A` (`α_A > 0`, `K > 0`), averaging
     `walkBlockOp a0 U (dqcCoinSteps k b)` over uniformly random
-    `(k, b) ∈ Fin K × (Fin (2K) → Bool)` equals `((α_A / K) : ℂ) • P_K(A†)` **identically**! -/
+    `(k, b) ∈ Fin K × (Fin (2K) → Bool)` equals `((α_A / K) : ℂ) • P_K(A†)` **identically**. -/
 theorem uniform_coin_szegedy_walk_eq_truncated_neumann
     {dA K : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (_hK : 0 < K) (a0 : Fin dA)
@@ -2140,7 +2140,7 @@ theorem truncatedNeumannInv_sub_inv_svd {ι : Type*} [Fintype ι] [DecidableEq �
     `0 < δ_0 ≤ α_A` yields:
     1. `|(√D_s / D_c^2) Tr((P_K(A†) - A^{-1}) U_shift†)| ≤ E_large + E_small`;
     2. `E_large ≤ (√D_s / δ_0) (1 - (δ_0 / α_A)^2)^K`;
-    3. `E_small ≤ δ_0 (T + 1) √((T + 2) / 2) D_s^{5/2}` (**with `D_c^2 = 4^c` canceling identically!**). -/
+    3. `E_small ≤ δ_0 (T + 1) √((T + 2) / 2) D_s^{5/2}` (**with `D_c^2 = 4^c` canceling identically**). -/
 theorem truncated_neumann_svd_4c_error_bound
     {κ : Type*} [Fintype κ] [DecidableEq κ]
     {T Ds Dc : ℕ} (_hDs : 0 < Ds) (hDc : 0 < Dc)
@@ -2772,7 +2772,7 @@ theorem clockVOut_accObservable_norm_sq {T Ds : ℕ} (hDs : 0 < Ds) (acc : Fin D
   · intro h; exact absurd (Finset.mem_univ _) h
 
 /-- Universal CPTP reachable-column Frobenius bound
-    `‖A^{-1} P_in‖_F^2 ≤ (T + 1) D_s^2 D_c^2` for ANY `T`-step CPTP circuit. -/
+    `‖A^{-1} P_in‖_F^2 ≤ (T + 1) D_s^2 D_c^2` for any `T`-step CPTP circuit. -/
 theorem clockInvMat_pin_frob_sq_le {T Ds Dc : ℕ}
     (steps : Fin T → ComplexKrausChannel (Fin Ds × Fin Dc)) (s0 : Fin Ds) :
     frobNormSqC (clockInvMat steps * inputProjOp (Dc := Dc) (clockVIn (T := T) s0)) ≤
@@ -3426,18 +3426,18 @@ theorem dqcHadamardAcceptProb_mem_Icc {T Ds Dc dA K : ℕ}
 
 /-- **Stage 4 Flagship End-to-End Composed Theorem (`bqcl_epr_eps_in_dqc1_composed_bias_gap`)**:
     Composes Stages 1, 2, and 3 into ONE unified theorem for `BQCL_{EPR,ε} ⊆ DQC_1`:
-    For ANY `T`-step CPTP circuit `Φ = E_T ∘ ⋯ ∘ E_1` on `H_s ⊗ H_c` (`D_s > 0`, arbitrary
-    `D_c > 0`), ANY operator-norm bound `α_A > 0` on its `(T + 1)`-step clock transition matrix
-    `A = I - S`, ANY unitary block-encoding `U_A` of `Ã = α_A^{-1} A`, and ANY target clean
+    For any `T`-step CPTP circuit `Φ = E_T ∘ ⋯ ∘ E_1` on `H_s ⊗ H_c` (`D_s > 0`, arbitrary
+    `D_c > 0`), any operator-norm bound `α_A > 0` on its `(T + 1)`-step clock transition matrix
+    `A = I - S`, any unitary block-encoding `U_A` of `Ã = α_A^{-1} A`, and any target clean
     density matrix `η` (`η† = η`, `Tr η = 1`) with `ε`-EPR-catalytic trace distance
     `‖(Φ ⊗ Id_R)(|s_0⟩⟨s_0| ⊗ |Φ^+⟩⟨Φ^+|) - η ⊗ |Φ^+⟩⟨Φ^+|‖_1 ≤ ε < 1/12`:
     Setting the **explicit `D_c`-independent polynomial parameters** `δ_0 := dqcDelta0 T Ds` and
     `K := dqcWalkK T Ds α_A = 2^m`, the Binomial–Chebyshev Hadamard-test `DQC` acceptance
     probability `p_0 := dqcHadamardAcceptProb hdA U_A acc s0 K ∈ [0, 1]` satisfies:
     1. `0 < δ_0` with `δ_0⁻¹ ≤ 24 (T + 2)^2 D_s^3` and `0 < K` with
-       `K ≤ 2 (24 α_A^2 D_s (24 (T + 2)^2 D_s^3)^3 + 1)` (completely independent of `D_c`!);
+       `K ≤ 2 (24 α_A^2 D_s (24 (T + 2)^2 D_s^3)^3 + 1)` (completely independent of `D_c`);
     2. **YES soundness**: if `p_acc(η) ≥ 2/3`, then `p_0 ≥ 1/2 + α_A / (12 K √D_s)`;
-    3. **NO soundness**: if `p_acc(η) ≤ 1/3`, then `p_0 ≤ 1/2 - α_A / (12 K √D_s)`! -/
+    3. **NO soundness**: if `p_acc(η) ≤ 1/3`, then `p_0 ≤ 1/2 - α_A / (12 K √D_s)`. -/
 theorem bqcl_epr_eps_in_dqc1_composed_bias_gap
     {T Ds Dc dA : ℕ} (hDs : 0 < Ds) (hDc : 0 < Dc) (hdA : 0 < dA)
     (steps : Fin T → ComplexKrausChannel (Fin Ds × Fin Dc))
@@ -3605,7 +3605,7 @@ theorem bqcl_epr_eps_in_dqc1_composed_bias_gap
 
 /-- **Unconditional Existence Corollary (`bqcl_epr_eps_in_dqc1_exists_block_encoding`)**:
     Combining `halmos_unitary_block_encoding_exists` with `bqcl_epr_eps_in_dqc1_composed_bias_gap`,
-    EVERY `T`-step `ε`-EPR-catalytic CPTP circuit (`ε < 1/12`) with step-wise Liouville norm
+    every `T`-step `ε`-EPR-catalytic CPTP circuit (`ε < 1/12`) with step-wise Liouville norm
     `≤ α_step` (e.g. `α_step = √2`, `α_A = 1 + √2`) admits an explicit 1-ancilla-qubit (`dA = 2`)
     unitary block-encoding `U_A` whose `D_c`-independent Binomial–Chebyshev `DQC` walk separates
     `YES` (`p_acc ≥ 2/3`) from `NO` (`p_acc ≤ 1/3`) by `± α_A / (12 K √D_s)`. -/

@@ -15,11 +15,11 @@ Our two PvP games expose a sharp **double-edged white-box structure**:
    - **Blue-Team breakthrough (Coset-Collapse BPP Theorem)**: We prove that knowing *only* the hidden $m$-dimensional flat subspace $W$ on which $F$ is coset-affine collapses $\Phi_{f,g}$ to an **exact $O(n^2/\epsilon^2)$-query BPP expectation** *without ever inverting the cryptographic permutation $\pi$*.
    - **White-box escalation on $\mathcal{MM}$**:
      - Black-box low-degree Fourier truncation ($\Phi^{(d=2)} = 0.0065$ at $n=14$), weight-truncated Pauli propagation ($+0.032$ at $n=12$), and discrete Hessian kernels (`dim = 0`) all fail completely.
-     - Yet a **polynomial-time white-box DAG linear-cone analyzer** recovers $W$ from dense $GL(n, \mathbb{F}_2)$ affine-obfuscated $\mathcal{MM}$ in **2.5–5.1 ms** up to $n = 14$ (faster than SAT/SMT!) and collapses $\Phi_{f,g}$ exactly.
+     - Yet a **polynomial-time white-box DAG linear-cone analyzer** recovers $W$ from dense $GL(n, \mathbb{F}_2)$ affine-obfuscated $\mathcal{MM}$ in **2.5–5.1 ms** up to $n = 14$ (faster than SAT/SMT) and collapses $\Phi_{f,g}$ exactly.
      - **2-share ISW Boolean masking** (splitting every wire into nonlinear shares depending on all $n$ inputs) completely blinds the DAG analyzer (`BLINDED`) and breaks Tseitin structural equivalence inside Z3, pushing Z3 CEGAR from **0.56–1.08 s** into **>10 s timeout** for $n \ge 10$ with $\ge 2$ Feistel rounds.
    - **Red-Team algebraic checkmate (Dillon Partial Spread $\mathcal{PS}_{ap}$ & Non-Bent Perturbation)**:
      - Using finite-field inversion $y \mapsto y^{2^m - 2}$ in $\mathbb{F}_{2^m}$ and trace-matrix duality $G(a, b) = g_0((T^{-1} b)/(T^{-1} a))$, Dillon's $\mathcal{PS}_{ap}$ yields poly-size $O(m^3)$-gate pairs with **exact $\Phi_{f,g} = 1.0$**, maximal degree $m$, lowest Gowers $U^3$ norm of all tested families, and **ZERO flat 2-planes** (`0 / 32,385` exhaustively at $n=8$!). Even perturbed to be non-bent ($\Phi = 0.75$), $\mathcal{PS}_{ap}$ is **algebraically immune** to every flat-subspace dequantizer.
-     - **Subtle caveat discovered by Z3 on Carlet Indirect Sum**: At $n = 8$ ($4 + 4$ split), all 4-bit bent components are quadratic and frequently share isotropic 2-planes, causing `IndirectSum(4+4)` to collapse back into $\mathcal{MM}^\#$ (which Z3 caught and cracked in **0.44 s**!). For $n \ge 10$ ($4+6$, $6+6$, $6+8$), cubic/quartic Dillon components eliminate the 4-bit degeneracy and defeat both DAG and Z3 attacks.
+     - **Subtle caveat discovered by Z3 on Carlet Indirect Sum**: At $n = 8$ ($4 + 4$ split), all 4-bit bent components are quadratic and frequently share isotropic 2-planes, causing `IndirectSum(4+4)` to collapse back into $\mathcal{MM}^\#$ (which Z3 caught and cracked in **0.44 s**). For $n \ge 10$ ($4+6$, $6+6$, $6+8$), cubic/quartic Dillon components eliminate the 4-bit degeneracy and defeat both DAG and Z3 attacks.
 
 2. **Game 2 (Scrambled $\{\mathrm{Toffoli}, H\}$ Loschmidt Echoes, $n = 6 \dots 12$, depth $20 \dots 60$)**:
    - **Blue-Team symbolic + spectral escalation**:
@@ -96,7 +96,7 @@ All instances below are dense $GL(n, \mathbb{F}_2)$ affine-obfuscated YES instan
 - Exact low-degree Fourier truncation on any bent YES pair equals $2^{-n}\sum_{k=0}^d \binom{n}{k}$, collapsing exponentially to `+0.0065` ($d=2$) and `+0.0287` ($d=3$) at $n = 14$.
 - Weight-truncated Pauli back-propagation ($w \le 3$) collapses from `+0.55` ($n=6$) to `+0.032` ($n=12$).
 - Discrete Hessian kernel intersection (`HessKer`) is `0` on every single instance (non-bilinear for $\deg \ge 3$; full-rank symplectic for $\deg = 2$).
-- At $n = 8$, `MM_high` has exactly $\binom{15}{2} = 105$ flat derivative pairs (purely the hidden 4-dim subspace $W$), while `DillonPS` has **0 / 32,385** (exhaustive proof of zero flat 2-planes!).
+- At $n = 8$, `MM_high` has exactly $\binom{15}{2} = 105$ flat derivative pairs (purely the hidden 4-dim subspace $W$), while `DillonPS` has **0 / 32,385** (exhaustive proof of zero flat 2-planes).
 - Across every $n \ge 6$, `DillonPS` achieves the **strictly lowest Gowers $U^3$ norm** (`0.7477 -> 0.6426 -> 0.5371 -> 0.4505 -> 0.3792`), whereas quadratic bent functions sit identically at $\|f\|_{U^3} = 1.0000$.
 
 ---

@@ -48,7 +48,7 @@ with explicit exact witnesses verified in $\mathbb{Z}[\zeta_{10}]$:
 | $\{1\} \subsetneq \langle\!\langle \sigma_1^{10} \rangle\!\rangle$ | $\sigma_1^{10}$ | $\sigma_1$ has eigenvalues $A = z^3$ and $-z = z^6$ (order 10); $\sigma_1^{10} = 1$ in $TL_n(\phi)$ while $\mathrm{writhe} = 10 \neq 0$ in $B_n$. |
 | $\langle\!\langle \sigma_1^{10} \rangle\!\rangle \subsetneq \ker(\rho_{TL})$ | $(\Delta_3^2)^5 = (\sigma_1 \sigma_2)^{15}$ | Exact $1$ in $TL_4(\phi)$; in reduced Burau rep at $t = e^{i\pi/5}$, $\sigma_1^{10} = \sigma_2^{10} = I_2$ yet $(\Delta_3^2)^5 = t^{15} I_2 = -I_2 \neq I_2$. |
 | $\ker(\rho_{TL}) \subsetneq \ker(\rho_{\mathrm{Fib}})$ | $(\Delta_5^2)^5 = (\sigma_1\sigma_2\sigma_3\sigma_4)^{25}$ | Exact $I$ in `FibonacciRep(5)` (modulo $JW_4=0$), yet in $TL_5(\phi)$, $\rho_{TL}((\Delta_5^2)^5) = 1 + N$ with **$N \neq 0$, $N^2 = 0$, $N \in \mathrm{Rad}_{\mathrm{Markov}}(TL_5(\phi)) = \langle JW_4 \rangle$**. Hence $((\Delta_5^2)^5)^k = 1 + k N$ has **infinite order** in $TL_5(\phi)$ (a genuine non-semisimple $2 \times 2$ Jordan block gluing spin $j=3$ and $j=5$!). |
-| $\ker(\rho_{\mathrm{Fib}}) \subsetneq \mathrm{NearKer}_\varepsilon$ | `w1` (len 14), `SK pair0` (len 18), `[w1, s1 w1 s1^-1]` (len 52) | Operator distance $0.1856, 0.0709, 0.0513$ from $I$ in `Fib(3)` (and identically in `Fib(n)` at every shift!), non-trivial in $TL_3(\phi)$ and **infinite order** in $\rho_{\mathrm{Fib}}(B_3)$. |
+| $\ker(\rho_{\mathrm{Fib}}) \subsetneq \mathrm{NearKer}_\varepsilon$ | `w1` (len 14), `SK pair0` (len 18), `[w1, s1 w1 s1^-1]` (len 52) | Operator distance $0.1856, 0.0709, 0.0513$ from $I$ in `Fib(3)` (and identically in `Fib(n)` at every shift), non-trivial in $TL_3(\phi)$ and **infinite order** in $\rho_{\mathrm{Fib}}(B_3)$. |
 
 ---
 
@@ -65,7 +65,7 @@ Hence:
 | `SK pair0` (`g + g_tilde_inv`) | 18 | $2 - \phi^{-11} = 57 - 89\phi^{-1}$ | $\phi^{-11/2} = 0.070887$ | $2 + \phi^{11} \approx +201.005$ | $-1$ |
 | `[w1, s1 w1 s1^-1]` | 52 | $-63556 + 102839\phi^{-1}$ | $0.051293$ | $-229952.997$ | $+605$ |
 
-This exact unit-norm law explains the sharp spectral floor $\phi^{-11/2} = 0.0708872344$ observed across our 280-pair length-18..20 Solovay-Kitaev approximate-inverse bank!
+This exact unit-norm law explains the sharp spectral floor $\phi^{-11/2} = 0.0708872344$ observed across our 280-pair length-18..20 Solovay-Kitaev approximate-inverse bank.
 
 ---
 
@@ -144,11 +144,11 @@ Subtypes: `C1a` = 1–3 scrambled conjugates of $\sigma_i^{10}$; `C1b` = scrambl
 
 ---
 
-### Table 5: Family C2 — The Killer Test: Solovay-Kitaev Near-Kernel & Disguised Fibonacci Echoes
+### Table 5: Family C2 — Solovay-Kitaev Near-Kernel & Disguised Fibonacci Echoes
 
-All paired YES (`|tr| >= 0.89`) vs. NO (`|tr| <= 0.17`) instances are **outside** $\ker(B_n \to \mathrm{Fib}_n)$ (Galois hyperbolic!).
+All paired YES (`|tr| >= 0.89`) vs. NO (`|tr| <= 0.17`) instances are **outside** $\ker(B_n \to \mathrm{Fib}_n)$ (Galois hyperbolic).
 
-#### Table 5A: `C2a` — Pure Non-Algebraic Brick-Wall Disguised Echoes (0% Exact Inverses Anywhere!)
+#### Table 5A: `C2a` — Pure Non-Algebraic Brick-Wall Disguised Echoes (0% Exact Inverses Anywhere)
 
 Every 3-strand gate $g_j$ in $V$ is inverted by a **non-algebraic** approximate inverse $\tilde g_j^{\mathrm{inv}}$ ($\|\rho(\tilde g_j^{\mathrm{inv}} g_j) - I\|_{\mathrm{op}} = \phi^{-11/2} = 0.0709$, Dehornoy length $\ge 16$).
 
@@ -172,7 +172,7 @@ Every 3-strand gate $g_j$ in $V$ is inverted by a **non-algebraic** approximate 
 | 9 | 470 | 0.9905 | 0.0208 | 404 | 382 | 0.985 | 0.972 | 0.807 | 0.078 | 0.970, 0.791, 0.080 | 0.358, 0.674, 0.884, 0.987 |
 | 10 | 500 | **0.9896** | **0.0077** | **608** | **418** | **0.986** | **0.970** | **0.807** | **0.342** | **0.966, 0.810, 0.350** | 0.656, 0.610, 0.817, 0.942 |
 
-#### Table 5C: `C2c` — Two-Stage Disguised Echoes $E_1 E_2$ (Defeats Even Cosine-Normalized Midpoint MPO!)
+#### Table 5C: `C2c` — Two-Stage Disguised Echoes $E_1 E_2$ (Defeats Even Cosine-Normalized Midpoint MPO)
 
 On a single centered echo, cosine renormalization $\langle M_2, M_1 \rangle / (\|M_2\|\|M_1\|)$ partially masks norm loss because $M_1$ and $M_2$ approximate the same intermediate unitary at the cut. Composing two independent disguised echoes $E_1 \cdot E_2$ forces **both** halves through independent volume-law scrambling bottlenecks, collapsing **even cosine-normalized midpoint MPO**:
 
@@ -197,4 +197,4 @@ On a single centered echo, cosine renormalization $\langle M_2, M_1 \rangle / (\
    Characterize the exact minimal-strand generators of $\ker(B_n \to \mathrm{Fib}_n) / \ker(B_n \to TL_n(\phi))$ for $n \ge 5$ via the tilting-module Jordan blocks of central full twists $\Delta_{2m+1}^2$ at $r=5$, and test whether the exact word problem of $B_n / \ker(\rho_{\mathrm{Fib}_n})$ is even finitely presented (or requires unboundedly many multi-strand relations as $n$ grows).
 
 4. **Theorem Candidate C (Approximate-Kernel Equivalence / Metrized Rewriting)**:  
-   Our Galois-hyperbolic obstruction shows that *exact* symbolic rewriting fails because near-identities are infinite-order hyperbolic elements of $\Delta(2,3,10)$. Any viable white-box approach would need **metrized (approximate) peephole rewriting** (replacing small-strand blocks that are $\varepsilon$-close to $I$ in `Fib(3)`/`Fib(4)`). Yet even a metrized $k$-strand peephole rewriter is defeated once a disguised echo interleaves overlapping non-commuting gates across $> k$ strands (just like $O(1)$-local circuit obfuscation / quantum circuit equivalence, which is `QMA`-complete!).
+   Our Galois-hyperbolic obstruction shows that *exact* symbolic rewriting fails because near-identities are infinite-order hyperbolic elements of $\Delta(2,3,10)$. Any viable white-box approach would need **metrized (approximate) peephole rewriting** (replacing small-strand blocks that are $\varepsilon$-close to $I$ in `Fib(3)`/`Fib(4)`). Yet even a metrized $k$-strand peephole rewriter is defeated once a disguised echo interleaves overlapping non-commuting gates across $> k$ strands (just like $O(1)$-local circuit obfuscation / quantum circuit equivalence, which is `QMA`-complete).

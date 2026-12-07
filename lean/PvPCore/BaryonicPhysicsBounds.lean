@@ -408,7 +408,7 @@ theorem bernoulli_decay_bound {η : R} (hη1 : le η 1) (n : Nat) :
     have hmul := mul_le_mul_of_nonneg_left_bp (ringPow_nonneg h1m n) hstep
     rw [← mul_assoc] at hmul; exact le_trans hmul ih
 
-/-- Constructive Cauchy-Schwarz inequality over ANY `LinearOrderedCommRing R` (via Lagrange's identity). -/
+/-- Constructive Cauchy-Schwarz inequality over any `LinearOrderedCommRing R` (via Lagrange's identity). -/
 theorem finSum_cauchy_schwarz {n : Nat} (a b : Fin n → R) :
     le (finSum (fun i => a i * b i) * finSum (fun i => a i * b i))
        (finSum (fun i => a i * a i) * finSum (fun i => b i * b i)) := by
@@ -731,7 +731,7 @@ theorem localDepol_matKron (inv2 η : R) (m : Nat)
   · simp only [hab, ↓reduceIte, matScale]; poly_ring_r
 
 /-- **Exact Pauli-String Eigenoperator Theorem (`localDepol_pauliStrMat`)**:
-    Under `m`-qubit local 1-qubit depolarizing noise `E_η^{⊗ m}`, EVERY Pauli string `P`
+    Under `m`-qubit local 1-qubit depolarizing noise `E_η^{⊗ m}`, every Pauli string `P`
     is an exact eigenoperator with eigenvalue `(1 - η)^{w(P)}`. -/
 theorem localDepol_pauliStrMat (inv2 η : R) (h2 : inv2 + inv2 = 1) :
     ∀ (m : Nat) (p : Fin (fourPow m)),
@@ -983,8 +983,8 @@ variable {R : Type} [LinearOrderedCommRing R]
 
 /-- **Theorem 1.1 — Local 1-Qubit Depolarizing Pauli Frobenius Contraction
     (`local_depol_pauli_frobenius_contraction`)**:
-    Over ANY `LinearOrderedCommRing R` with `2 * inv2 = 1`, for ANY traceless `2^m × 2^m`
-    matrix `A` (`Tr(A) = 0`) and depolarizing rate `0 ≤ 1 - η ≤ 1`, EVERY non-identity Pauli
+    Over any `LinearOrderedCommRing R` with `2 * inv2 = 1`, for any traceless `2^m × 2^m`
+    matrix `A` (`Tr(A) = 0`) and depolarizing rate `0 ≤ 1 - η ≤ 1`, every non-identity Pauli
     component `P ≠ I^{⊗ m}` has Hamming weight `w(P) ≥ 1`, hence `(1 - η)^{2 w(P)} ≤ (1 - η)^2`,
     yielding `‖E_η^{⊗ m}(A)‖_F^2 ≤ (1 - η)^2 ‖A‖_F^2`. -/
 theorem local_depol_pauli_frobenius_contraction (inv2 η : R) (h2 : inv2 + inv2 = 1)
@@ -1108,9 +1108,9 @@ theorem noisyCircuitState_traceless_frob_bound (inv2 η : R) (h2 : inv2 + inv2 =
     On `m = s + c` qubits (`D_S = 2^s` work qubits, `D_C = 2^c` catalytic qubits), starting from
     `ρ_0 = ρ_S ⊗ (I_{2^c} / 2^c)` with `Tr(ρ_S) = 1` and `‖ρ_S‖_F^2 ≤ 1`, after `T` rounds of
     arbitrary joint orthogonal gates `U_t` interleaved with `E_η^{⊗ (s+c)}` (`0 ≤ 1 - η ≤ 1`),
-    and ANY balanced symmetric projector `P_acc`:
+    and any balanced symmetric projector `P_acc`:
       `4 * (Pr_acc(T) - 1/2)^2 ≤ (2^s - 1) * (1 - η)^{2T}`
-    — **`D_C = 2^c` cancels identically!** -/
+    — **`D_C = 2^c` cancels identically.** -/
 theorem closed_box_noisy_bqcl_dc_cancellation (inv2 η : R) (h2 : inv2 + inv2 = 1)
     (h1m0 : le 0 (1 - η)) (h1m1 : le (1 - η) 1) (s c T : Nat)
     (U : Nat → Mat (twoPow (s + c)) (twoPow (s + c)) R)
@@ -1237,7 +1237,7 @@ theorem qubit0AcceptProj_balanced (inv2 : R) (h2 : inv2 + inv2 = 1) (k : Nat) :
 
 /-- **Theorem 1.3 — Pure-to-Mixed Convexity Pullback (`universal_pure_catalyst_implies_maximally_mixed`)**:
     Any noisy quantum catalytic circuit achieving acceptance probability `≥ p_lo` (resp. `≤ p_hi`)
-    on EVERY pure basis catalyst `|τ⟩⟨τ|` (`τ : Fin (2^c)`) achieves the exact same bound on
+    on every pure basis catalyst `|τ⟩⟨τ|` (`τ : Fin (2^c)`) achieves the exact same bound on
     the uniform maximally mixed catalyst `I_{2^c} / 2^c`. -/
 theorem universal_pure_catalyst_implies_maximally_mixed (inv2 η : R) (h2 : inv2 + inv2 = 1)
     (s c T : Nat) (U : Nat → Mat (twoPow (s + c)) (twoPow (s + c)) R)
@@ -1278,7 +1278,7 @@ theorem universal_pure_catalyst_implies_maximally_mixed (inv2 η : R) (h2 : inv2
     (`closed_box_noisy_bqcl_depth_collapse`)**:
     Any closed-box noisy quantum catalytic circuit achieving `Pr_acc ≥ 2/3` (`3 * Pr_acc ≥ 2`)
     OR `Pr_acc ≤ 1/3` (`3 * Pr_acc ≤ 1`) on every pure basis catalyst `|τ⟩⟨τ|` satisfies:
-      1. `1 ≤ 9 * (2^s - 1) * (1 - η)^{2T}` (independent of `c`!).
+      1. `1 ≤ 9 * (2^s - 1) * (1 - η)^{2T}` (independent of `c`).
       2. For every half-life block `B : Nat` with `1 ≤ 2 B η`, **`T < B * (s + 4)`** (`T = O((s + 1)/η)`). -/
 theorem closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + inv2 = 1)
     (hη0 : le 0 η) (hη1 : le η 1) (s c T : Nat)
@@ -1540,8 +1540,8 @@ private theorem pauliXZ_anticomm_bp :
 /-- **Theorem 2.1 (Rung 1 — Global `Z_2` Symmetry: UNLOCKED)**:
     Under global multiplicative `Z_2` symmetry `[W, Z_R ⊗ Z_C] = 0`, the orthogonal unitary
     `W = X_R ⊗ X_C` with catalyst `σ_C = (1/2) I_2` achieves **exact product catalysis**
-    (`W (|0⟩⟨0| ⊗ σ_C) W^T = |1⟩⟨1| ⊗ σ_C`), flipping `⟨Z_R⟩` from `+1` to `-1` with ZERO error
-    and ZERO entanglement! -/
+    (`W (|0⟩⟨0| ⊗ σ_C) W^T = |1⟩⟨1| ⊗ σ_C`), flipping `⟨Z_R⟩` from `+1` to `-1` with zero error
+    and zero entanglement. -/
 theorem rung1_global_z2_product_catalysis_flips_parity (inv2 : R) (h2 : inv2 + inv2 = 1) :
     let W : Mat (2 * 2) (2 * 2) R := matKron pauliX2R pauliX2R
     let Ztot : Mat (2 * 2) (2 * 2) R := matKron pauliZ2R pauliZ2R
@@ -1610,13 +1610,13 @@ def rung2W : Mat (3 * 2) (3 * 2) R :=
 private theorem finSum3_eq (f : Fin 3 → R) : finSum f = (f 0 + f 1) + f 2 := by
   change ((0 + f 0) + f 1) + f 2 = _; rw [zero_add]
 
-/-- **Theorem 2.2 (Rung 2 — Global `U(1)` Symmetry: FIRST-MOMENT LOCK ONLY, SECOND MOMENT UNLOCKED)**:
+/-- **Theorem 2.2 (Rung 2 — Global `U(1)` Symmetry: FIRST-MOMENT LOCK only, SECOND MOMENT UNLOCKED)**:
     With `Q_R = diag(-1, 0, +1)`, `Q_C = diag(0, +1)`, `ρ_R = |q_R = 0⟩⟨q_R = 0|`, and
     `σ_C = (1/2) I_2`, the symmetric orthogonal charge-conserving unitary `W = rung2W` satisfies:
       1. `W^T W = W W^T = I_6` and `[W, Q_R ⊗ I_2 + I_3 ⊗ Q_C] = 0`.
       2. **Exact marginal restoration**: `Tr_R(W (ρ_R ⊗ σ_C) W^T) = σ_C`.
       3. **First moment locked**: `⟨Q_R⟩ = 0 → 0` (confirming Åberg's Theorem 2A).
-      4. **Second moment UNLOCKED**: `⟨Q_R^2⟩` jumps strictly from **`0` to `1`**!
+      4. **Second moment UNLOCKED**: `⟨Q_R^2⟩` jumps strictly from **`0` to `1`**.
       5. **Genuine marginal entanglement/correlation**: `ρ'_(0,0) = 0 ≠ inv2^2 = (Tr_C(ρ') ⊗ σ_C)_(0,0)`. -/
 theorem rung2_global_u1_marginal_catalysis_unlocks_second_moment (inv2 : R) (h2 : inv2 + inv2 = 1) :
     let QR : Mat 3 3 R := diagMat rung2QR
@@ -1834,10 +1834,10 @@ def u1BoundaryFlux {V E : Nat} (G : LatticeGraph V E) (inR : Fin V → Bool) (fl
   finSum (fun e : Fin E => boundarySign G inR e * flux e)
 
 /-- **Discrete `U(1)` Divergence Theorem (`gauss_law_region_sum_eq_boundary_flux`)**:
-    On ANY finite graph `G : LatticeGraph V E`, ANY region `inR : Fin V → Bool`, ANY integer
-    charges `q : Fin V → Int`, and ANY link fluxes `flux : Fin E → Int`, if local Gauss's law
+    On any finite graph `G : LatticeGraph V E`, any region `inR : Fin V → Bool`, any integer
+    charges `q : Fin V → Int`, and any link fluxes `flux : Fin E → Int`, if local Gauss's law
     `∇_v · E = q_v` holds at every vertex `v ∈ R`, then **interior links cancel identically**:
-      `Q_R = ∑_{v ∈ R} q_v = ∑_{e ∈ ∂R} sign_{∂R}(e) E_e = Φ_{∂R}`! -/
+      `Q_R = ∑_{v ∈ R} q_v = ∑_{e ∈ ∂R} sign_{∂R}(e) E_e = Φ_{∂R}`. -/
 theorem gauss_law_region_sum_eq_boundary_flux {V E : Nat} (G : LatticeGraph V E)
     (inR : Fin V → Bool) (q : Fin V → Int) (flux : Fin E → Int)
     (hGauss : ∀ v : Fin V, inR v = true → u1GaussAt G q flux v) :
@@ -1871,7 +1871,7 @@ theorem gauss_law_region_sum_eq_boundary_flux {V E : Nat} (G : LatticeGraph V E)
   rw [hSrc, hDst]; rfl
 
 /-- Closed-manifold `U(1)` global neutrality: if Gauss's law holds at every vertex, `∑_v q_v = 0`
-    and `Q_R = -Q_{R̄}` identically! -/
+    and `Q_R = -Q_{R̄}` identically. -/
 theorem u1_closed_graph_total_charge_zero {V E : Nat} (G : LatticeGraph V E)
     (q : Fin V → Int) (flux : Fin E → Int) (hGauss : ∀ v : Fin V, u1GaussAt G q flux v) :
     finSum q = 0 ∧
@@ -1960,9 +1960,9 @@ def z2BoundaryFlux {V E : Nat} (G : LatticeGraph V E) (inR : Fin V → Bool) (li
   finBoolXor (fun e : Fin E => xor (inR (G.src e)) (inR (G.dst e)) && link e)
 
 /-- **Discrete `Z_2` Divergence Theorem (`gauss_law_region_parity_eq_boundary_flux`)**:
-    On ANY finite graph `G : LatticeGraph V E` and ANY region `inR : Fin V → Bool`, if local
+    On any finite graph `G : LatticeGraph V E` and any region `inR : Fin V → Bool`, if local
     `Z_2` Gauss's law holds at every `v ∈ R`, then interior links cancel mod 2:
-      `P_R = ⊕_{v ∈ R} q_v = ⊕_{e ∈ ∂R} l_e = Φ_{∂R}^{(2)}`! -/
+      `P_R = ⊕_{v ∈ R} q_v = ⊕_{e ∈ ∂R} l_e = Φ_{∂R}^{(2)}`. -/
 theorem gauss_law_region_parity_eq_boundary_flux {V E : Nat} (G : LatticeGraph V E)
     (inR : Fin V → Bool) (q : Fin V → Bool) (link : Fin E → Bool)
     (hGauss : ∀ v : Fin V, inR v = true → z2GaussAt G q link v) :
@@ -2038,7 +2038,7 @@ def U1GaugeSubspace.phiBdryVal {V E dInt dExt : Nat} (S : U1GaugeSubspace V E dI
     (x : Fin dExt) : Int :=
   u1BoundaryFlux S.graph S.inR (S.bdryFlux x)
 
-/-- On `H_phys`, local Gauss's law forces `Q_R(i, x) = Φ_{∂R}(x)` independently of interior index `i`! -/
+/-- On `H_phys`, local Gauss's law forces `Q_R(i, x) = Φ_{∂R}(x)` independently of interior index `i`. -/
 theorem U1GaugeSubspace.qRVal_eq_phiBdryVal {V E dInt dExt : Nat}
     (S : U1GaugeSubspace V E dInt dExt) (i : Fin dInt) (x : Fin dExt) :
     S.qRVal (encodePair (i, x)) = S.phiBdryVal x := by
@@ -2062,8 +2062,8 @@ def chargeFnOp {V E dInt dExt : Nat} (S : U1GaugeSubspace V E dInt dExt) (f : In
   diagMat (fun idx => f (S.qRVal idx))
 
 /-- **Operator Factorization into the Exterior Electric Center (`u1_gauss_charge_op_factors_to_boundary`)**:
-    For EVERY function `f : Int → R` (every moment `q ↦ q^k`, every spectral projector `1[q = q_0]`),
-    `f(Q_R) = I_{dInt} ⊗ f(Φ_{∂R})` identically on `H_phys`! -/
+    For every function `f : Int → R` (every moment `q ↦ q^k`, every spectral projector `1[q = q_0]`),
+    `f(Q_R) = I_{dInt} ⊗ f(Φ_{∂R})` identically on `H_phys`. -/
 theorem u1_gauss_charge_op_factors_to_boundary {V E dInt dExt : Nat}
     (S : U1GaugeSubspace V E dInt dExt) (f : Int → R) :
     chargeFnOp S f = matKron (matId dInt) (diagMat (fun x : Fin dExt => f (S.phiBdryVal x))) := by
@@ -2089,17 +2089,17 @@ theorem u1_gauss_expectation_eq_boundary_marginal {V E dInt dExt : Nat}
   refine finSum_congr (fun x => ?_)
   rw [finSum_eq_single x (fun l hne => by simp [Ne.symm hne, zero_mul])]; simp
 
-/-- **Theorem 2.3 (Rung 3 — Local Gauss's Law: EXACT ALL-MOMENTS & FULL-DISTRIBUTION LOCK!)
+/-- **Theorem 2.3 (Rung 3 — Local Gauss's Law: EXACT ALL-MOMENTS & FULL-DISTRIBUTION LOCK)
     (`rung3_local_gauss_marginal_catalysis_locks_all_moments`)**:
-    On ANY physical gauge-invariant subspace `S : U1GaugeSubspace V E dInt dExt`, for ANY
+    On any physical gauge-invariant subspace `S : U1GaugeSubspace V E dInt dExt`, for any
     arbitrary gauge-invariant unitary `W : Mat (dInt * dExt) (dInt * dExt) R` (including
-    arbitrary charge-transporting Wilson lines `c_u^† U_e c_v` crossing `∂R`!) and ANY state `ρ`:
+    arbitrary charge-transporting Wilson lines `c_u^† U_e c_v` crossing `∂R`) and any state `ρ`:
     if the exterior/boundary marginal diagonals are restored (`∀ x, σ'_{x,x} = σ_{x,x}`, in
     particular whenever full marginal catalysis `Tr_{R,int}(W ρ W^T) = Tr_{R,int}(ρ)` holds), then:
       1. **Every observable `f(Q_R)`** has identical expectation: `⟨f(Q_R)⟩_{ρ'} = ⟨f(Q_R)⟩_ρ`.
       2. **Every integer moment `k : Nat`** is frozen identically: `⟨Q_R^k⟩_{ρ'} = ⟨Q_R^k⟩_ρ`
-         (completely shutting down Rung 2's `⟨Q_R^2⟩: 0 → 1` jump!).
-      3. **Every charge eigenvalue probability** `p(Q_R = q_0)` is frozen identically! -/
+         (completely shutting down Rung 2's `⟨Q_R^2⟩: 0 → 1` jump).
+      3. **Every charge eigenvalue probability** `p(Q_R = q_0)` is frozen identically. -/
 theorem rung3_local_gauss_marginal_catalysis_locks_all_moments {V E dInt dExt : Nat}
     (S : U1GaugeSubspace V E dInt dExt)
     (W ρ : Mat (dInt * dExt) (dInt * dExt) R)
@@ -2140,7 +2140,7 @@ def z2ParityOp {V E dInt dExt : Nat} (S : Z2GaugeSubspace V E dInt dExt) :
 
 /-- **Local `Z_2` Gauss-Law Parity Lock (`rung3_local_z2_gauss_locks_parity`)**:
     Under local `Z_2` Gauss's law, `P_R = I_{dInt} ⊗ diag(±1 of Φ_{∂R}^{(2)})`, so restoring the
-    exterior/boundary marginal freezes `⟨P_R⟩` identically (shutting down Rung 1's parity flip!). -/
+    exterior/boundary marginal freezes `⟨P_R⟩` identically (shutting down Rung 1's parity flip). -/
 theorem rung3_local_z2_gauss_locks_parity {V E dInt dExt : Nat}
     (S : Z2GaugeSubspace V E dInt dExt)
     (W ρ : Mat (dInt * dExt) (dInt * dExt) R)
@@ -2185,12 +2185,12 @@ variable {R : Type} [LinearOrderedCommRing R] [DecidableRel (α := R) (· < ·)]
 
 /-- **Theorem 2.4 — Quantitative `L_1` / Total-Variation Data-Processing Chain
     (`rung3_local_gauss_tv_data_processing_bound`)**:
-    For ANY gauge-invariant unitary `W` (including arbitrary Wilson lines crossing `∂R`), ANY state
-    `ρ` with `ρ' := W ρ W^T`, ANY boundary-flux sector decomposition `sector : Fin dExt → Fin dFlux`
-    through which `Φ_{∂R}` factors, and ANY injective finite charge-spectrum list `qVals : Fin K → Int`:
+    For any gauge-invariant unitary `W` (including arbitrary Wilson lines crossing `∂R`), any state
+    `ρ` with `ρ' := W ρ W^T`, any boundary-flux sector decomposition `sector : Fin dExt → Fin dFlux`
+    through which `Φ_{∂R}` factors, and any injective finite charge-spectrum list `qVals : Fin K → Int`:
       1. `L_1(p'(Q_R), p(Q_R)) ≤ L_1(p'(E_{∂R}), p(E_{∂R}))` (charge TV ≤ boundary-flux TV).
       2. `L_1(p'(E_{∂R}), p(E_{∂R})) ≤ ∑_x |σ'_{x,x} - σ_{x,x}|` (boundary-flux TV ≤ exterior diagonal `L_1`).
-      3. For ANY bounded observable `|f(Φ_{∂R}(x))| ≤ M`:
+      3. For any bounded observable `|f(Φ_{∂R}(x))| ≤ M`:
          `|⟨f(Q_R)⟩_{ρ'} - ⟨f(Q_R)⟩_ρ| ≤ M * ∑_x |σ'_{x,x} - σ_{x,x}|`. -/
 theorem rung3_local_gauss_tv_data_processing_bound {V E dInt dExt dFlux K : Nat}
     (S : U1GaugeSubspace V E dInt dExt)
@@ -2248,7 +2248,7 @@ theorem rung3_local_gauss_tv_data_processing_bound {V E dInt dExt dFlux K : Nat}
     refine le_trans (finSum_le_bp hTri) ?_
     rw [finSum_comm]
     refine finSum_le_bp (fun f => ?_)
-    -- At most one `k : Fin K` satisfies `phiOfSector f = qVals k` (by `hInj`)!
+    -- At most one `k : Fin K` satisfies `phiOfSector f = qVals k` (by `hInj`).
     have hAtMostOne : ∀ (n : Nat) (g : Fin n → Int) (v : R), le 0 v →
         (∀ a b : Fin n, g a = g b → a = b) →
         le (finSum (fun k : Fin n => if phiOfSector f = g k then v else 0)) v := by
@@ -2302,10 +2302,10 @@ end Rung3QuantitativeTVBound
 /-! #### Part 2D: Neutral Dipole & Closed Plaquette Wilson-Loop Escape Routes (General Graph + Concrete Witness) -/
 
 /-- **General Interior Neutral-Dipole Escape (`interior_dipole_preserves_gauss_and_boundary`)**:
-    On ANY finite graph `G : LatticeGraph V E` and ANY interior edge `e0` (`src e0, dst e0 ∈ R`),
+    On any finite graph `G : LatticeGraph V E` and any interior edge `e0` (`src e0, dst e0 ∈ R`),
     shifting charge `q(src e0) += δ, q(dst e0) -= δ` together with interior link flux `E(e0) += δ`
-    preserves local Gauss's law at EVERY vertex, preserves `Q_R`, and leaves EVERY boundary flux
-    `E_e` (`e ∈ ∂R`) strictly untouched! -/
+    preserves local Gauss's law at every vertex, preserves `Q_R`, and leaves every boundary flux
+    `E_e` (`e ∈ ∂R`) strictly untouched. -/
 theorem interior_dipole_preserves_gauss_and_boundary {V E : Nat} (G : LatticeGraph V E)
     (inR : Fin V → Bool) (q : Fin V → Int) (flux : Fin E → Int)
     (e0 : Fin E) (hSrcR : inR (G.src e0) = true) (hDstR : inR (G.dst e0) = true) (δ : Int)
@@ -2337,9 +2337,9 @@ theorem interior_dipole_preserves_gauss_and_boundary {V E : Nat} (G : LatticeGra
   · rw [hBdry e hb]
 
 /-- **General Closed 4-Plaquette Wilson-Loop Escape (`closed_plaquette_wilson_loop_preserves_gauss_and_boundary`)**:
-    On ANY finite graph `G : LatticeGraph V E`, shifting electric flux by `+δ` around any oriented
-    closed 4-cycle `(e0, e1, e2, e3)` lying inside `R` preserves local Gauss's law at EVERY vertex
-    with ZERO change to ANY vertex charge `q` and ZERO change to ANY boundary flux! -/
+    On any finite graph `G : LatticeGraph V E`, shifting electric flux by `+δ` around any oriented
+    closed 4-cycle `(e0, e1, e2, e3)` lying inside `R` preserves local Gauss's law at every vertex
+    with zero change to any vertex charge `q` and zero change to any boundary flux. -/
 theorem closed_plaquette_wilson_loop_preserves_gauss_and_boundary {V E : Nat} (G : LatticeGraph V E)
     (inR : Fin V → Bool) (q : Fin V → Int) (flux : Fin E → Int)
     (e0 e1 e2 e3 : Fin E)
@@ -2406,9 +2406,9 @@ def plaquetteInR : Fin 5 → Bool := fun v => decide (v.val < 4)
       1. Creating an interior neutral dipole across `e0 : 0 → 1` preserves Gauss's law at all 5
          vertices, preserves `Q_R = q_ext`, and leaves `E_4` untouched.
       2. Circulating a closed plaquette Wilson loop `+1` around `(e0, e1, e2, e3)` preserves
-         Gauss's law at all 5 vertices with ZERO charge change and leaves `E_4` untouched.
+         Gauss's law at all 5 vertices with zero charge change and leaves `E_4` untouched.
       3. Applying the dual-rail logical Hadamard `uDualH4Q ⊗ I_2` inside `H_{R,int}` leaves every
-         exterior/boundary marginal `σ_ext` `100%` invariant while rotating `|0_L⟩ ↦ |+_L⟩`! -/
+         exterior/boundary marginal `σ_ext` `100%` invariant while rotating `|0_L⟩ ↦ |+_L⟩`. -/
 theorem neutral_dipole_and_wilson_loop_preserve_gauss_and_boundary (q_ext : Int) :
     let q0 : Fin 5 → Int := fun v => match v.val with | 0 => q_ext | 4 => -q_ext | _ => 0
     let flux0 : Fin 5 → Int := fun e => if e.val = 4 then q_ext else 0
@@ -2517,7 +2517,7 @@ def wilsonLineSwapMat {R : Type} [CommRingOps R] : Mat (1 * 4) (1 * 4) R :=
 /-- **Concrete Wilson-Line Boundary-Disturbance Witness (`wilson_line_disturbs_boundary_flux`)**:
     Applying `wilsonLineSwapMat` to the vacuum state `|E=(0,0)⟩⟨E=(0,0)|` in `twoLinkU1Subspace`
     preserves local Gauss's law everywhere, shifts `⟨Q_R⟩` from `0` to `1`, and forces exterior
-    boundary-flux `L_1` disturbance `= 2 > 0` (witnessing Rung 3's rigidity against Wilson lines!). -/
+    boundary-flux `L_1` disturbance `= 2 > 0` (witnessing Rung 3's rigidity against Wilson lines). -/
 theorem wilson_line_disturbs_boundary_flux :
     let W : Mat (1 * 4) (1 * 4) DyadicQ := wilsonLineSwapMat
     let ρ : Mat (1 * 4) (1 * 4) DyadicQ := projKet (stdKet (0 : Fin (1 * 4)))
@@ -2615,10 +2615,10 @@ theorem landauer_surface_cooling_quadratic_tax {n T R_ball c φ_max ε_L T_phys 
     avoiding gravitational black-hole collapse requires the enclosing ball radius `R_ball` to
     strictly exceed the Schwarzschild radius (`2 G M < c^2 R_ball`, `G > 0, c > 0`). Combined with
     relativistic lightcone causality `R_ball * T ≤ c * T_phys` (`T > 0`):
-      1. **`2 * G * m_B * n * T < c^3 * T_phys`** (`T_phys = Ω(n · T)` linear tax!).
+      1. **`2 * G * m_B * n * T < c^3 * T_phys`** (`T_phys = Ω(n · T)` linear tax).
       2. **Strict dominance over 2D Landauer surface cooling above threshold**: whenever `0 < n`,
          `0 < φ_max`, `0 ≤ ε_L`, and `ε_L * c^4 < 4 * φ_max * G^2 * m_B^2 * n`, the Schwarzschild
-         tax strictly forces `ε_L * n * T^2 < φ_max * c^2 * T_phys^2`! -/
+         tax strictly forces `ε_L * n * T^2 < φ_max * c^2 * T_phys^2`. -/
 theorem schwarzschild_hoop_linear_tax {n T R_ball c G m_B M T_phys : R}
     (hc : 0 < c) (hG : 0 < G) (hT : 0 < T)
     (hMass : le (m_B * n) M)
@@ -2670,7 +2670,7 @@ theorem schwarzschild_hoop_linear_tax {n T R_ball c G m_B M T_phys : R}
   exact lt_of_mul_lt_mul_pos_left_bp (ringPow_pos hc 4) (lt_trans hStep1 hStep2)
 
 /-- **Theorem 3.4 — Complete 3-Tier Exponent Staircase Dominance (`baryonic_exponent_staircase_dominance`)**:
-    Over ANY `LinearOrderedCommRing R`, compares the three cleared physical lower-bound scales
+    Over any `LinearOrderedCommRing R`, compares the three cleared physical lower-bound scales
     (`Ω(n^{1/3} T)` 3D lightcone packing < `Ω(n^{1/2} T)` 2D Landauer cooling < `Ω(n T)` Schwarzschild hoop):
       1. Above `φ_max^3 < ε_L^3 * κ_3^2 * n`: Landauer `Ω(n^{1/2} T)` strictly dominates Packing `Ω(n^{1/3} T)`.
       2. Above `ε_L * c^4 < 4 * φ_max * G^2 * m_B^2 * n`: Schwarzschild `Ω(n T)` strictly dominates Landauer `Ω(n^{1/2} T)`.
@@ -2728,10 +2728,10 @@ theorem baryonic_exponent_staircase_dominance {n T c κ_3 φ_max ε_L G m_B : R}
     computer (`m_B > 0`, `M ≥ m_B * n`) fitting within the cosmological horizon (`R_ball ≤ R_dS`)
     without collapsing inside its own Schwarzschild radius (`2 G M < c^2 R_ball`) is strictly
     capped in TOTAL qubit count `n`:
-      1. **`2 * G * m_B * n < c^2 * R_dS`** (hard finite qubit ceiling — no `n → ∞` limit!).
+      1. **`2 * G * m_B * n < c^2 * R_dS`** (hard finite qubit ceiling — no `n → ∞` limit).
       2. **Cosmological-constant `Λ > 0` form**: when `Λ * R_dS^2 = 3` and `0 ≤ 2 G m_B n`,
-         **`4 * Λ * G^2 * m_B^2 * n^2 < 3 * c^4`**!
-      3. **Asymptotic refutation**: if `c^2 * R_dS ≤ 2 * G * m_B * n`, no radius `R_ball` exists! -/
+         **`4 * Λ * G^2 * m_B^2 * n^2 < 3 * c^4`**.
+      3. **Asymptotic refutation**: if `c^2 * R_dS ≤ 2 * G * m_B * n`, no radius `R_ball` exists. -/
 theorem desitter_finite_qubit_ceiling {n R_ball R_dS c G m_B M : R}
     (hc : 0 < c) (hG : 0 < G)
     (hMass : le (m_B * n) M)

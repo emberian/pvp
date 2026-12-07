@@ -256,7 +256,7 @@ theorem monic_deg3_rat_root_den_eq_one (a b c p : Int) (q : Nat)
   grind
 
 /-- Unreduced Gauss Monic Rational-Root Lemma:
-    for ANY `(p : Int)` and `(q : Nat)` with `q > 0` (no coprimality hypothesis required),
+    for any `(p : Int)` and `(q : Nat)` with `q > 0` (no coprimality hypothesis required),
     if `evalMonicHom coeffs p q = 0`, then `q ∣ p` and `p / q` is an exact integer root. -/
 theorem monic_rat_root_is_int (coeffs : List Int) (p : Int) (q : Nat)
     (hq : 0 < q) (hroot : evalMonicHom coeffs p q = 0) :
@@ -311,7 +311,7 @@ theorem monic_rat_root_in_unitary_interval (coeffs : List Int) (p : Int) (q : Na
   exact ⟨hq1, (open_unitary_int_trichotomy p).mp hbound, hint⟩
 
 /-- **Master Crystallographic Obstruction Theorem**:
-    Any monic integer polynomial nonzero at `D = 1, 2, 3` has ZERO rational roots
+    Any monic integer polynomial nonzero at `D = 1, 2, 3` has zero rational roots
     (reduced or unreduced) strictly inside the unitary interval `(0, 4)`. -/
 theorem monic_poly_no_rat_root_in_unitary_interval (coeffs : List Int)
     (h1 : evalMonic coeffs 1 ≠ 0)
@@ -386,7 +386,7 @@ private theorem evalMonic_subCoeffs_append_one (as bs : List Int)
           poly_ring_r
 
 /-- Exact lower-coefficient lists of `(qDimEven m, qDimOddDiv m)`, certifying
-    that EVERY `Delta_{2m}(D)` and `Delta_{2m+1}(D)/delta` is a monic integer polynomial
+    that every `Delta_{2m}(D)` and `Delta_{2m+1}(D)/delta` is a monic integer polynomial
     of degree `m`. -/
 def qDimCoeffsPair : Nat → List Int × List Int
   | 0 => ([], [])
@@ -461,9 +461,9 @@ theorem qDimRed_odd (m : Nat) (D : Int) : qDimRed (2 * m + 1) D = qDimOddDiv m D
   exact (qDimCoeffsPair_spec m).2.2.2 D
 
 /-- **All-Levels Crystallographic Dichotomy (`∀ r ≥ 3`)**:
-    Across EVERY Temperley-Lieb truncation level `r ≥ 3`, a reduced rational `p / q ∈ (0, 4)`
+    Across every Temperley-Lieb truncation level `r ≥ 3`, a reduced rational `p / q ∈ (0, 4)`
     is a primitive level-`r` quantum-dimension root (vanishing at `k = r - 1` and nonzero
-    at every intermediate `1 ≤ k < r - 1`) IF AND ONLY IF `(r, p, q)` is one of the
+    at every intermediate `1 ≤ k < r - 1`) IF AND only IF `(r, p, q)` is one of the
     three classical crystallographic islands `(3, 1, 1)`, `(4, 2, 1)`, or `(6, 3, 1)`. -/
 theorem crystallographic_all_levels_dichotomy (r : Nat) (hr : 3 ≤ r)
     (p : Int) (q : Nat) (hcop : p.natAbs.Coprime q)
@@ -514,8 +514,8 @@ theorem crystallographic_all_levels_dichotomy (r : Nat) (hr : 3 ≤ r)
       rcases hk with rfl | rfl | rfl | rfl <;> decide
 
 /-- **All-Levels Crystallographic Dichotomy (Unreduced Rational Form, `∀ r ≥ 3`)**:
-    For ANY positive denominator `q > 0` and integer `p` with `0 < p / q < 4` (no coprimality
-    assumption required), `p / q` is a primitive level-`r` quantum-dimension root IF AND ONLY IF
+    For any positive denominator `q > 0` and integer `p` with `0 < p / q < 4` (no coprimality
+    assumption required), `p / q` is a primitive level-`r` quantum-dimension root IF AND only IF
     `(r, p/q) ∈ {(3, 1), (4, 2), (6, 3)}`. -/
 theorem crystallographic_all_levels_dichotomy_unreduced (r : Nat) (hr : 3 ≤ r)
     (p : Int) (q : Nat) (hq : 0 < q) (hlow : 0 < p) (hhigh : p < 4 * (q : Int)) :
@@ -634,7 +634,7 @@ theorem r6_exact_int_root :
     0 < qDimOddDiv 0 3 ∧ 0 < qDimEven 1 3 ∧ 0 < qDimOddDiv 1 3 ∧ 0 < qDimEven 2 3 := by
   decide
 
--- Zero integer roots & zero rational roots (anywhere in Q!) for P_5, P_7, P_8
+-- Zero integer roots & zero rational roots (anywhere in Q) for P_5, P_7, P_8
 
 theorem P5_no_int_root (D : Int) : P5 D ≠ 0 := by
   unfold P5

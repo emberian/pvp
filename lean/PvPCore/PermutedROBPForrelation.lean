@@ -8,8 +8,8 @@
     the classical width-2 ROBP spectral bounds of **Bogdanov–Dvir–Verbin–Yehudayoff (2013)** and
     **Steinke–Vadhan–Wan (2014)**; here we give a self-contained elementary recurrence yielding the
     exact bound `‖f̂‖_1 ≤ n + 1`, an exact `n + 1`-term rank-1 tensor decomposition solving
-    `S(P, Q ∘ π)` in `O(n^2 w^2)` (`L` for constant `w`) for ANY permutation `π`, and an exact
-    exponential `2`-Forrelation collapse `|Φ(P ∘ π, g)| ≤ (n + 1) · 2^{-n/2}` against ANY `g`.
+    `S(P, Q ∘ π)` in `O(n^2 w^2)` (`L` for constant `w`) for any permutation `π`, and an exact
+    exponential `2`-Forrelation collapse `|Φ(P ∘ π, g)| ≤ (n + 1) · 2^{-n/2}` against any `g`.
   - Part 3's constant-depth backward-lightcone quantization collapse directly adapts the
     constant-depth quantum lightcone-quantization technique of **Fenner–Green–Homer–Zhang
     (`quant-ph/0312209`, *Theory of Computing* 2005)** (`EQNC^0 ⊆ P` & `NQNC^0 = coC_=P`).
@@ -795,7 +795,7 @@ theorem cubeSum_cauchy_schwarz_int {v : Nat} (a b : (Fin v → Bool) → Int) :
   omega
 
 /-- **Exact `L_1`-Tail Sparse-Fourier Approximation Theorem (`fourier_l1_bounded_forrelation_approx`)**:
-    for ANY Boolean functions `f, g` and ANY heavy-frequency predicate `H : (Fin n → Bool) → Bool`:
+    for any Boolean functions `f, g` and any heavy-frequency predicate `H : (Fin n → Bool) → Bool`:
     1. `|S(f, g) - ∑_{α ∈ H} W(f, α) (-1)^{g(α)}| ≤ ∑_{α ∉ H} |W(f, α)|`.
     2. If `∑_α |W(f, α)| ≤ B`, then
        `|S(f, g) - ∑_{α ∈ H} W(f, α) (-1)^{g(α)}| ≤ B - ∑_{α ∈ H} |W(f, α)|`
@@ -840,7 +840,7 @@ theorem fourier_l1_bounded_forrelation_approx {n : Nat}
 
 /-- **Cauchy–Schwarz / Parseval Heavy-Fourier Approximation Theorem
     (`forrelation_heavy_fourier_parseval_approx`)**:
-    for ANY Boolean functions `f, g` and ANY heavy-frequency set `H`,
+    for any Boolean functions `f, g` and any heavy-frequency set `H`,
     `(S(f, g) - ∑_{α ∈ H} W(f, α) (-1)^{g(α)})^2 ≤ 2^n · (2^{2n} - ∑_{α ∈ H} W(f, α)^2)`.
     Dividing by `2^{3n}` gives `(Φ(f, g) - Φ_H(f, g))^2 ≤ 1 - ∑_{α ∈ H} f̂(α)^2`. -/
 theorem forrelation_heavy_fourier_parseval_approx {n : Nat}
@@ -931,7 +931,7 @@ private theorem intAbs_pair_sum_diff_le_two {a b : Int}
   have hb3 : b = -1 ∨ b = 0 ∨ b = 1 := by omega
   rcases ha3 with rfl | rfl | rfl <;> rcases hb3 with rfl | rfl | rfl <;> decide
 
-/-- Exact Walsh `L_1`-norm bound for the state-sign function `width2Sign (P.run x)` of ANY
+/-- Exact Walsh `L_1`-norm bound for the state-sign function `width2Sign (P.run x)` of any
     width-2 ROBP `P : ROBP n 2`: `∑_α |W(width2Sign ∘ P.run, α)| ≤ (n + 1) · 2^n`. -/
 theorem width2_robp_state_fourier_l1_le :
     {n : Nat} → (P : ROBP n 2) →
@@ -1065,7 +1065,7 @@ theorem width2_robp_state_fourier_l1_le :
 
 /-- **Width-2 ROBP Exact `O(n)` Fourier `L_1`-Norm Theorem (`width2_robp_fourier_l1_le`)**
     (sharpening Bogdanov–Dvir–Verbin–Yehudayoff 2013 & Steinke–Vadhan–Wan 2014 to explicit
-    constant `n + 1`): for EVERY `P : ROBP n 2`, `∑_α |W(P.eval, α)| ≤ (n + 1) · 2^n`. -/
+    constant `n + 1`): for every `P : ROBP n 2`, `∑_α |W(P.eval, α)| ≤ (n + 1) · 2^n`. -/
 theorem width2_robp_fourier_l1_le {n : Nat} (P : ROBP n 2) :
     cubeSum (fun α : Fin n → Bool => intAbs (boolWalshInt P.eval α)) ≤
       ((n + 1 : Nat) : Int) * (2 ^ n : Int) := by
@@ -1187,10 +1187,10 @@ theorem bitVecDot_perm {n : Nat} (π π_inv : Fin n → Fin n)
 
 /-- **Width-2 ROBP Exponential Permuted `2`-Forrelation Collapse
     (`width2_robp_permuted_2forr_bound`)**:
-    for EVERY width-2 ROBP `P : ROBP n 2`, EVERY wire permutation `π : Fin n ≃ Fin n`, and
-    EVERY Boolean function `g : (Fin n → Bool) → Bool`:
+    for every width-2 ROBP `P : ROBP n 2`, every wire permutation `π : Fin n ≃ Fin n`, and
+    every Boolean function `g : (Fin n → Bool) → Bool`:
     1. `|S(P.eval ∘ π, g)| ≤ (n + 1) · 2^n`,
-    2. `(Φ(P.eval ∘ π, g))^2 ≤ (n + 1)^2 · (1/2)^n` in `DyadicQ`! -/
+    2. `(Φ(P.eval ∘ π, g))^2 ≤ (n + 1)^2 · (1/2)^n` in `DyadicQ`. -/
 theorem width2_robp_permuted_2forr_bound {n : Nat}
     (P : ROBP n 2) (π π_inv : Fin n → Fin n)
     (hL : ∀ i, π_inv (π i) = i) (hR : ∀ i, π (π_inv i) = i)
@@ -1332,7 +1332,7 @@ theorem width2_robp_permuted_2forr_bound {n : Nat}
   rwa [hrhs] at hmul
 
 /-- Weighted ROBP sum `∑_{y ∈ F_2^n} (-1)^{Q.eval y} ∏_{i=0}^{n-1} wt(i, y_i)` computed in
-    `O(n w^2)` via a `w × w` weighted transition matrix product (works in ANY variable order!). -/
+    `O(n w^2)` via a `w × w` weighted transition matrix product (works in any variable order). -/
 def robpWeightedLayerMat {n w : Nat} {R : Type} [CommRingOps R]
     (Q : ROBP n w) (wt : Fin n → Bool → R) (i : Fin n) : Mat w w R :=
   matAdd (matScale (wt i false) (Q.transMat i false))
@@ -1546,12 +1546,12 @@ private theorem finProd_bijection {R : Type} [CommRingOps R] {n : Nat}
     (f : Fin n → R) :
     finProd (fun i => f (π i)) = finProd f := by
   -- Prove via inserting one element at a time using a Fin-predicate product over `m ≤ n`
-  -- Wait: simpler! Over `Fin n`, `finProd f = finProd_filter`? Even cleaner: swap induction on `n`!
+  -- Wait: simpler. Over `Fin n`, `finProd f = finProd_filter`? Even cleaner: swap induction on `n`.
   induction n with
   | zero => rfl
   | succ n ih =>
       -- Consider `p := π (Fin.last n)` and `q := π_inv (Fin.last n)`.
-      -- Define a bijection `σ : Fin n → Fin n` on the first `n` elements by routing `q` to `p`!
+      -- Define a bijection `σ : Fin n → Fin n` on the first `n` elements by routing `q` to `p`.
       by_cases hlast : π (Fin.last n) = Fin.last n
       · have hlast_inv : π_inv (Fin.last n) = Fin.last n := by
           calc π_inv (Fin.last n) = π_inv (π (Fin.last n)) := by rw [hlast]
@@ -1586,7 +1586,7 @@ private theorem finProd_bijection {R : Type} [CommRingOps R] {n : Nat}
           funext i; congr 1
         rw [heq]
         exact ih σ σ_inv hσL hσR (fun j => f j.castSucc)
-      · -- Compose with transposition swapping `p := π (Fin.last n)` and `Fin.last n`!
+      · -- Compose with transposition swapping `p := π (Fin.last n)` and `Fin.last n`.
         let p := π (Fin.last n)
         let swap : Fin (n + 1) → Fin (n + 1) := fun k =>
           if k = p then Fin.last n else if k = Fin.last n then p else k
@@ -1675,11 +1675,11 @@ private theorem finProd_bijection {R : Type} [CommRingOps R] {n : Nat}
 
 /-- **Exact Width-2 vs. Arbitrarily Permuted Width-`w` ROBP `O(n^2 w^2)` Collapse
     (`width2_vs_permuted_robp_exact_eval`)**:
-    for ANY width-2 ROBP `P : ROBP n 2` whose output is `width2Sign ∘ P.run` (i.e., `P.accept = (· = 1)`),
-    ANY width-`w` ROBP `Q : ROBP n w`, and ANY wire permutation `π : Fin n ≃ Fin n`,
+    for any width-2 ROBP `P : ROBP n 2` whose output is `width2Sign ∘ P.run` (i.e., `P.accept = (· = 1)`),
+    any width-`w` ROBP `Q : ROBP n w`, and any wire permutation `π : Fin n ≃ Fin n`,
     the exact integer `2`-Forrelation sum `S(P.eval, Q.eval ∘ π)` equals the `(n + 1)`-term sum of
     `w × w` weighted ROBP transfer-matrix products — in deterministic logspace `L` for constant `w`
-    and `GapL` for `w = poly(n)`, completely independent of permutation cutwidth! -/
+    and `GapL` for `w = poly(n)`, completely independent of permutation cutwidth. -/
 theorem width2_vs_permuted_robp_exact_eval {n w : Nat}
     (P : ROBP n 2) (hacc : ∀ s : Fin 2, bsign (P.accept s) = width2Sign s)
     (Q : ROBP n w) (π π_inv : Fin n → Fin n)
@@ -1726,7 +1726,7 @@ theorem width2_vs_permuted_robp_exact_eval {n w : Nat}
     funext y; poly_ring_r
   rw [hmul, cubeSum_mul_left]
   congr 1
-  -- Reindex `y' = y ∘ π` via `cubeSum_bijection` and permute `finProd` via `finProd_bijection`!
+  -- Reindex `y' = y ∘ π` via `cubeSum_bijection` and permute `finProd` via `finProd_bijection`.
   let σ : (Fin n → Bool) → (Fin n → Bool) := fun y i => y (π i)
   let ρ : (Fin n → Bool) → (Fin n → Bool) := fun y i => y (π_inv i)
   have hσL : ∀ y, ρ (σ y) = y := fun y => funext fun i => by dsimp [σ, ρ]; rw [hR i]
@@ -1932,7 +1932,7 @@ theorem bentMatching_walsh_sum :
       have hdot : bitVecDot x (fun k : Fin 0 => k.elim0) = false := rfl
       rw [hdot]; rfl
   | m + 1, x => by
-      -- Peel off the last two coordinates `2m` and `2m + 1` via two `bsnoc`s!
+      -- Peel off the last two coordinates `2m` and `2m + 1` via two `bsnoc`s.
       let x0 : Fin (2 * m) → Bool := fun j => x ⟨j.val, by omega⟩
       let a0 : Bool := x ⟨2 * m, by omega⟩
       let a1 : Bool := x ⟨2 * m + 1, by omega⟩
@@ -1999,7 +1999,7 @@ theorem bentMatching_walsh_sum :
       poly_ring_r
 
 /-- **Exact Permuted-Bent `y`-Summation Theorem (`forrelation_with_permuted_bent`)**:
-    for ANY bijection `π : Fin (2 * m) ≃ Fin (2 * m)` and ANY Boolean function `f`:
+    for any bijection `π : Fin (2 * m) ≃ Fin (2 * m)` and any Boolean function `f`:
     `S(f, b_m ∘ π) = 2^m · ∑_{x ∈ F_2^{2m}} (-1)^{f(x) ⊕ b_m(x ∘ π)}`. -/
 theorem forrelation_with_permuted_bent {m : Nat}
     (π π_inv : Fin (2 * m) → Fin (2 * m))
@@ -2043,7 +2043,7 @@ theorem le_of_fin_injective :
   | 0, _, _, _ => Nat.zero_le _
   | r + 1, 0, f, _ => (f ⟨0, Nat.succ_pos r⟩).elim0
   | r + 1, w + 1, f, hinj => by
-      -- Map `i : Fin r` into `Fin w` by skipping `f (Fin.last r)`!
+      -- Map `i : Fin r` into `Fin w` by skipping `f (Fin.last r)`.
       let lastVal := f (Fin.last r)
       let g : Fin r → Fin w := fun i =>
         let y := f i.castSucc
@@ -2073,7 +2073,7 @@ theorem le_of_fin_injective :
 
 /-- **General Myhill–Nerode ROBP Width Lower Bound (`robp_width_ge_of_distinct_residuals`)**:
     if `f : (Fin (k + m) → Bool) → Bool` has `r` prefixes `pref : Fin r → (Fin k → Bool)` with
-    pairwise distinct residual functions on `Fin m → Bool`, then EVERY ROBP `P : ROBP (k + m) w`
+    pairwise distinct residual functions on `Fin m → Bool`, then every ROBP `P : ROBP (k + m) w`
     computing `f` must have width `w ≥ r`. -/
 theorem robp_width_ge_of_distinct_residuals {k m w r : Nat}
     (P : ROBP (k + m) w) (f : (Fin (k + m) → Bool) → Bool) (heval : ∀ x, P.eval x = f x)
@@ -2139,7 +2139,7 @@ private def pref2Hub3 (i : Fin 3) : Fin 2 → Bool := fun j =>
 
 /-- **Myhill–Nerode Exact Minimal ROBP Width-4 Theorem (`myhill_nerode_width4_lower_bound`)**:
     1. `p ⊕ (a ∧ b ∧ c)` has exact minimal ROBP width `4` (witnessed by width-4 ROBP and
-       lower-bounded by `≥ 4` for EVERY ROBP computing it);
+       lower-bounded by `≥ 4` for every ROBP computing it);
     2. `p ⊕ (u ∧ (t ⊕ s))` has exact minimal ROBP width `4`;
     3. `(y_0 ∧ y_1) ⊕ (y_2 ∧ y_3)` (`bentMatching 2`) has exact minimal ROBP width `4`;
     4. Standalone `u ∧ (t ⊕ s)` has minimal ROBP width `≥ 3` (and achieves `3`). -/
@@ -2414,7 +2414,7 @@ def ringCopyRowFn {v : Nat} (ms : List (Mono3 v)) (x : Fin (4 * polyArity ms) �
         x ⟨D + 3 * e.val, by omega⟩ &&
         xor (x ⟨D + 3 * e.val + 1, by omega⟩) (x ⟨D + 3 * e.val + 2, by omega⟩)))
 
-/-- Certification: `ringCopyRowROBP ms` (exact width 4!) computes `ringCopyRowFn ms`. -/
+/-- Certification: `ringCopyRowROBP ms` (exact width 4) computes `ringCopyRowFn ms`. -/
 theorem ringCopyRowROBP_eval {v : Nat} (ms : List (Mono3 v)) (x : Fin (4 * polyArity ms) → Bool) :
     (ringCopyRowROBP ms).eval x = ringCopyRowFn ms x := by
   unfold ringCopyRowROBP
@@ -2974,14 +2974,14 @@ private theorem bentMatching_ringCopyPerm {v : Nat} (ms : List (Mono3 v))
   rw [ha, hb, hc, hd, h0, h1, h2, h3]
 
 /-- **Theorem 3.2 (Exact Ring-Copy Width-4 ROBP Reduction from Arbitrary Cubic Exponential Sums)**:
-    for ANY degree-`≤ 3` polynomial `ms : List (Mono3 v)` where every variable `i : Fin v` occurs
+    for any degree-`≤ 3` polynomial `ms : List (Mono3 v)` where every variable `i : Fin v` occurs
     at least once (`hocc`), letting `D := polyArity ms` and `N := 4 * D`:
     - `f_row := (ringCopyRowROBP ms).eval` is computed by an explicit **width-4 ROBP**,
     - `g_col := fun y => (bentMatchingROBP (2 * D)).eval (fun k => y (ringCopyPerm ms k))` is the
       fixed universal degree-2 bent matching composed with a single bijection `π`,
     and their exact integer `2`-Forrelation sum satisfies BOTH:
     1. `phaseSum (forrelationPhase f_row g_col) = 2^N · phaseSum (evalPoly3 ms)`, AND
-    2. `phaseSum (forrelationPhase f_row g_col) = 2^N · ∑_{z : Fin (2^v)} (-1)^{evalPoly3 ms (decodeBits z)}`! -/
+    2. `phaseSum (forrelationPhase f_row g_col) = 2^N · ∑_{z : Fin (2^v)} (-1)^{evalPoly3 ms (decodeBits z)}`. -/
 theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
     (hocc : ∀ i : Fin v, ∃ e : Fin (polyArity ms), occVar ms e = i) :
     let D := polyArity ms
@@ -3054,7 +3054,7 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
           bsign (xor (ringCopyRowFn ms x) (bentMatching (2 * D) (fun k => x (ringCopyPerm ms ⟨k.val, by omega⟩)))))
       rw [← hlhs, hforr, hrhs]
     rw [hStep1]
-    -- Step 2: Re-coordinate `x : Fin N → Bool` into `(u, w, t, s) : (Fin D → Bool)^4`!
+    -- Step 2: Re-coordinate `x : Fin N → Bool` into `(u, w, t, s) : (Fin D → Bool)^4`.
     let pack : (Fin (((D + D) + D) + D) → Bool) → (Fin N → Bool) := fun z k =>
       let u := splitLeft (splitLeft (splitLeft z))
       let w := splitRight (splitLeft (splitLeft z))
@@ -3125,7 +3125,7 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
       have hN4 : (((D + D) + D) + D) = N := by dsimp [N]; omega
       let σ : (Fin (((D + D) + D) + D) → Bool) → (Fin (((D + D) + D) + D) → Bool) :=
         fun z => unpack (fun k => z ⟨k.val, hN4.symm ▸ k.isLt⟩)
-      -- Simply transport via `hN4` + `cubeSum_bijection` on `Fin (((D+D)+D)+D) → Bool`!
+      -- Simply transport via `hN4` + `cubeSum_bijection` on `Fin (((D+D)+D)+D) → Bool`.
       have hcast_sum : cubeSum (fun x : Fin N → Bool =>
             bsign (xor (ringCopyRowFn ms x)
                        (bentMatching (2 * D) (fun k => x (ringCopyPerm ms ⟨k.val, by omega⟩))))) =
@@ -3139,7 +3139,7 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
           intro n1 n2 h p q hL hR F; subst h; exact (cubeSum_bijection p q hL hR F).symm
         exact hc (((D + D) + D) + D) N hN4 pack unpack hpack_L hpack_R _
       rw [hcast_sum]
-      -- Simplify integrand on `pack z` and split via `cubeSum_appendVec` × 3!
+      -- Simplify integrand on `pack z` and split via `cubeSum_appendVec` × 3.
       have hint : ∀ z : Fin (((D + D) + D) + D) → Bool,
           let u := splitLeft (splitLeft (splitLeft z))
           let w := splitRight (splitLeft (splitLeft z))
@@ -3224,7 +3224,7 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
               (fun e => xor (splitLeft (splitLeft z1) e)
                             (splitLeft (splitLeft z1) (nextSameVar (occVar ms) e)))) *
             bsign (bitVecDot s (fun e => xor (splitLeft (splitLeft z1) e) (splitRight (splitLeft z1) e))))]
-      -- Sum out `s` using `phaseSum_bitVecDot`!
+      -- Sum out `s` using `phaseSum_bitVecDot`.
       have hs_sum : ∀ z1 : Fin ((D + D) + D) → Bool,
           cubeSum (fun s : Fin D → Bool =>
             bsign (evalLeafMono3 ms (splitRight (splitLeft z1))) *
@@ -3275,7 +3275,7 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
               bsign (evalLeafMono3 ms (splitLeft z2)) *
               bsign (bitVecDot t (fun e => xor (splitLeft z2 e) (splitLeft z2 (nextSameVar (occVar ms) e))))
             else 0)]
-      -- Sum out `t` using `phaseSum_bitVecDot`!
+      -- Sum out `t` using `phaseSum_bitVecDot`.
       have ht_sum : ∀ z2 : Fin (D + D) → Bool,
           cubeSum (fun t : Fin D → Bool =>
             if splitRight z2 = splitLeft z2 then
@@ -3308,7 +3308,7 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
                 bsign (evalLeafMono3 ms u)
               else 0
             else 0)]
-      -- Sum out `w` using `cubeSum_single`!
+      -- Sum out `w` using `cubeSum_single`.
       have hw_sum : ∀ u : Fin D → Bool,
           cubeSum (fun w : Fin D → Bool =>
             if w = u then
@@ -3321,7 +3321,7 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
           else 0 := fun u => cubeSum_single u _
       have hhw := funext hw_sum
       rw [hhw]
-      -- Step 3: Double-sum collapse of fiber-constant `u` onto `z : Fin v → Bool`!
+      -- Step 3: Double-sum collapse of fiber-constant `u` onto `z : Fin v → Bool`.
       have hdouble :
           cubeSum (fun u : Fin D → Bool =>
             if (fun e => xor (u e) (u (nextSameVar (occVar ms) e))) = vecZero then
@@ -3349,7 +3349,7 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
             intro e
             have he := congrFun hinv e; unfold vecZero zeroVec at he
             cases h1 : u e <;> cases h2 : u (nextSameVar (occVar ms) e) <;> simp [h1, h2] at he ⊢
-          -- Construct unique `z0 : Fin v → Bool` via `findMinFin` (100% constructive, zero Choice!)
+          -- Construct unique `z0 : Fin v → Bool` via `findMinFin` (100% constructive, zero Choice)
           let z0 : Fin v → Bool := fun i =>
             match findMinFin (fun e : Fin D => decide (occVar ms e = i)) D (Nat.le_refl D) with
             | some e0 => u e0
@@ -3601,7 +3601,7 @@ theorem hypergraphToMonos_all_vars_occur {v : Nat} (H : CubicHypergraph v) (i : 
   refine ⟨⟨e0'.val, by rw [polyArity_append]; have := e0'.isLt; omega⟩, ?_⟩
   rw [occVar_append_left (dummyOccMonos v) _ e0', he0']
 
-/-- Flip the output bit of any ROBP by a constant `c : Bool` (preserving width identically!). -/
+/-- Flip the output bit of any ROBP by a constant `c : Bool` (preserving width identically). -/
 def ROBP.xorConst {n w : Nat} (P : ROBP n w) (c : Bool) : ROBP n w where
   start := P.start
   step := P.step
@@ -3789,7 +3789,7 @@ private theorem intCast_lt_intCast_iff_dyadic (a b : Int) :
 
 /-- **FGHZ-Style Discrete Dyadic Marginal Quantization Gap (`dyadic_marginal_quantization_gap`)**:
     following Fenner–Green–Homer–Zhang (`quant-ph/0312209`, *Theory of Computing* 2005),
-    if a dyadic marginal `p ∈ 2^{-L} Z` satisfies `p < 1`, then `1 - p ≥ 2^{-L}` identically! -/
+    if a dyadic marginal `p ∈ 2^{-L} Z` satisfies `p < 1`, then `1 - p ≥ 2^{-L}` identically. -/
 theorem dyadic_marginal_quantization_gap {L : Nat} {m : Int} {p : DyadicQ}
     (hp : p = CommRingOps.intCast m * npow halfQ L) (hlt : p < 1) :
     le (npow halfQ L) (1 - p) := by
@@ -3813,7 +3813,7 @@ theorem dyadic_marginal_quantization_gap {L : Nat} {m : Int} {p : DyadicQ}
   exact hscaled
 
 /-- **Independent-Set Product Decay Bound (`independent_marginal_product_le`)**:
-    over ANY `LinearOrderedCommRing R`, if `r` independent marginals satisfy `0 ≤ p_i ≤ 1 - γ`
+    over any `LinearOrderedCommRing R`, if `r` independent marginals satisfy `0 ≤ p_i ≤ 1 - γ`
     with `γ ≤ 1`, then their product obeys `∏_{i=0}^{r-1} p_i ≤ (1 - γ)^r`. -/
 theorem independent_marginal_product_le {R : Type} [LinearOrderedCommRing R] :
     {r : Nat} → (p : Fin r → R) → (γ : R) →
@@ -3877,7 +3877,7 @@ theorem psiForr_at_zero {n : Nat} (f g : (Fin n → Bool) → Bool) :
   rw [bitVecDot_zero_left]
   cases f x <;> cases bitVecDot x y <;> cases g y <;> rfl
 
-/-- Exact unit-norm identity `∑_z |ψ(f, g)(z)|^2 = 1` in `DyadicQ` for EVERY pair `(f, g)`. -/
+/-- Exact unit-norm identity `∑_z |ψ(f, g)(z)|^2 = 1` in `DyadicQ` for every pair `(f, g)`. -/
 theorem psiForr_unit_norm {n : Nat} (f g : (Fin n → Bool) → Bool) :
     cubeSum (fun z : Fin n → Bool => psiForr f g z * psiForr f g z) = 1 := by
   have hint : cubeSum (fun z : Fin n → Bool => psiForrUnnorm f g z * psiForrUnnorm f g z) =
@@ -3970,7 +3970,7 @@ theorem cubeSum_masked_dot :
       let d0 : Fin n → Bool := fun j => d j.castSucc
       simp only [cubeSum, countFalse]
       cases hSl : S (Fin.last n)
-      · -- `S (last n) = false`: both `z_last = false` and `true` survive!
+      · -- `S (last n) = false`: both `z_last = false` and `true` survive.
         have hcond : ∀ (z : Fin n → Bool) (b : Bool),
             (∀ i : Fin (n + 1), S i = true → bsnoc z b i = false) ↔
             (∀ j : Fin n, S0 j = true → z j = false) := by
@@ -4017,7 +4017,7 @@ theorem cubeSum_masked_dot :
             intro h; have := h (Fin.last n) hSl; rw [hdl] at this; exact Bool.noConfusion this
           have hbt : bsign true = -1 := rfl
           rw [ite_eq_right hnot, hbt]; poly_ring_r
-      · -- `S (last n) = true`: `z_last = true` vanishes identically, `z_last = false` passes through!
+      · -- `S (last n) = true`: `z_last = true` vanishes identically, `z_last = false` passes through.
         have hfalse_part : (fun z : Fin n → Bool =>
             if ∀ i : Fin (n + 1), S i = true → bsnoc z false i = false then bsign (bitVecDot (bsnoc z false) d) else 0) =
             (fun z => if ∀ j : Fin n, S0 j = true → z j = false then bsign (bitVecDot z d0) else 0) := by
@@ -4064,7 +4064,7 @@ theorem cubeSum_masked_dot :
     if `f = fA ⊕ fRest` where `fA` depends only on `A ⊇ S` and `fRest` does not touch `S`, and
     `g = gL ⊕ gRest` where `gRest` does not touch `A`, then every term in `fRest` and `gRest`
     cancels identically from the `S`-marginal:
-    `subsetMarginalZero (psiForr f g) S = subsetMarginalZero (psiForr fA gL) S`! -/
+    `subsetMarginalZero (psiForr f g) S = subsetMarginalZero (psiForr fA gL) S`. -/
 theorem forr_marginal_eq_lightcone_restriction {n : Nat}
     (S A : Fin n → Bool) (fA fRest gL gRest : (Fin n → Bool) → Bool)
     (hfA_supp : ∀ x x', (∀ i, A i = true → x i = x' i) → fA x = fA x')
@@ -4092,7 +4092,7 @@ theorem forr_marginal_eq_lightcone_restriction {n : Nat}
     · rw [ite_eq_right hz, ite_eq_right hz, intCast_zero, mul_zero]
   rw [hsq_dy f g, hsq_dy fA gL]
   congr 2
-  -- Expand integer marginal sum via `cubeSum_masked_dot`!
+  -- Expand integer marginal sum via `cubeSum_masked_dot`.
   have hexpand : ∀ (p q : (Fin n → Bool) → Bool),
       cubeSum (fun z : Fin n → Bool =>
         if ∀ i : Fin n, S i = true → z i = false then psiForrUnnorm p q z * psiForrUnnorm p q z else 0) =
@@ -4140,7 +4140,7 @@ theorem forr_marginal_eq_lightcone_restriction {n : Nat}
           simp only [ite_eq_right hz, Int.zero_mul, cubeSum_zero_const]
         rw [hz0, cubeSum_zero_const]
     rw [funext hterm]
-    -- Push `z`-sum all the way inside and apply `cubeSum_masked_dot`!
+    -- Push `z`-sum all the way inside and apply `cubeSum_masked_dot`.
     rw [cubeSum_comm]
     have hpush1 : ∀ x : Fin n → Bool,
         cubeSum (fun z => cubeSum (fun x' => cubeSum (fun y => cubeSum (fun y' =>
@@ -4193,7 +4193,7 @@ theorem forr_marginal_eq_lightcone_restriction {n : Nat}
       rw [funext hinner, cubeSum_mul_left]
     rw [funext hpush1, cubeSum_mul_left]
     congr 1
-    -- Swap sums `(x, Δ, y, y') ↦ (y, y', Δ, x)`!
+    -- Swap sums `(x, Δ, y, y') ↦ (y, y', Δ, x)`.
     rw [cubeSum_comm]
     have hsw1 : ∀ Δ : Fin n → Bool,
         cubeSum (fun x =>
@@ -4247,7 +4247,7 @@ theorem forr_marginal_eq_lightcone_restriction {n : Nat}
     rw [cubeSum_mul_left]
   rw [hexpand f g, hexpand fA gL]
   congr 1; congr 1; funext y; congr 1; funext y'
-  -- Step 1: On every surviving `Δ` (`Δ|_{S̄} = 0`), `fRest x = fRest (x ⊕ Δ)`, so `f` collapses to `fA`!
+  -- Step 1: On every surviving `Δ` (`Δ|_{S̄} = 0`), `fRest x = fRest (x ⊕ Δ)`, so `f` collapses to `fA`.
   have hf_cancel : ∀ (Δ x : Fin n → Bool), (∀ i, S i = false → Δ i = false) →
       xor (f x) (f (vecXor x Δ)) = xor (fA x) (fA (vecXor x Δ)) := by
     intro Δ x hΔ
@@ -4256,7 +4256,7 @@ theorem forr_marginal_eq_lightcone_restriction {n : Nat}
       unfold vecXor; rw [hΔ i hi, Bool.xor_false]
     dsimp only [f]; rw [hfr]
     cases fA x <;> cases fA (vecXor x Δ) <;> cases fRest (vecXor x Δ) <;> rfl
-  -- Step 2: If `∃ i, A i = false ∧ y i ≠ y' i`, then `∑_x (-1)^{fA(x) ⊕ fA(x⊕Δ) ⊕ x·(y⊕y')} = 0`!
+  -- Step 2: If `∃ i, A i = false ∧ y i ≠ y' i`, then `∑_x (-1)^{fA(x) ⊕ fA(x⊕Δ) ⊕ x·(y⊕y')} = 0`.
   by_cases hy : ∀ i : Fin n, A i = false → y i = y' i
   · have hgr : gRest y = gRest y' := hgRest_disj y y' hy
     have hg_eq : xor (g y) (g y') = xor (gL y) (gL y') := by
@@ -4268,7 +4268,7 @@ theorem forr_marginal_eq_lightcone_restriction {n : Nat}
     · rw [ite_eq_left hΔ, ite_eq_left hΔ]
       congr 1; congr 1; funext x; rw [hf_cancel Δ x hΔ]
     · rw [ite_eq_right hΔ, ite_eq_right hΔ]
-  · -- Constructively find a disagreeing coordinate `i0` with `A i0 = false ∧ y i0 ≠ y' i0`!
+  · -- Constructively find a disagreeing coordinate `i0` with `A i0 = false ∧ y i0 ≠ y' i0`.
     have hex : ∃ i : Fin n, A i = false ∧ y i ≠ y' i := by
       cases hm : findMinFin (fun i : Fin n => (!A i) && decide (y i ≠ y' i)) n (Nat.le_refl n) with
       | some i0 =>
@@ -4527,9 +4527,9 @@ private theorem cubeSum_eq_pow2_mul_div :
     if `f = fA ⊕ fRest` and `g = gL ⊕ gRest` satisfy the backward-lightcone containment `S ⊆ A ⊆ L`
     with `fA` supported on `A`, `fRest` disjoint from `S`, `gL` supported on `L`, and `gRest`
     disjoint from `A`, then:
-    1. `subsetMarginalZero (psiForr f g) S` lies in `2^{-3|L|} Z` (independent of `n`!), and
+    1. `subsetMarginalZero (psiForr f g) S` lies in `2^{-3|L|} Z` (independent of `n`), and
     2. whenever `subsetMarginalZero (psiForr f g) S < 1`, the defect satisfies the sharp
-       `n`-independent quantization floor `1 - p_S(0) ≥ (1/2)^{3|L|}`! -/
+       `n`-independent quantization floor `1 - p_S(0) ≥ (1/2)^{3|L|}`. -/
 theorem forr_lightcone_marginal_quantization_gap {n : Nat}
     (S A L : Fin n → Bool) (fA fRest gL gRest : (Fin n → Bool) → Bool)
     (hSA : ∀ i, S i = true → A i = true)
@@ -4649,8 +4649,8 @@ private theorem cubeSum_nonneg_eq_zero {R : Type} [LinearOrderedCommRing R] :
       | true => exact cubeSum_nonneg_eq_zero (fun y => hnn (bsnoc y true)) hboth.2 _
 
 /-- **Pure-State Zero-Support Vanishing (`psi_vanishes_outside_imperfect_set`)**:
-    over ANY `LinearOrderedCommRing R`, if a unit vector `ψ : (Fin n → Bool) → R`
-    (`∑_z ψ(z)^2 = 1`) has `marginalZero ψ i = 1` for every `i ∉ S` (`S i = false`), then EVERY
+    over any `LinearOrderedCommRing R`, if a unit vector `ψ : (Fin n → Bool) → R`
+    (`∑_z ψ(z)^2 = 1`) has `marginalZero ψ i = 1` for every `i ∉ S` (`S i = false`), then every
     basis amplitude `ψ z` with any bit `i ∉ S` set to `true` vanishes identically (`ψ z = 0`). -/
 theorem psi_vanishes_outside_imperfect_set {R : Type} [LinearOrderedCommRing R] {n : Nat}
     (ψ : (Fin n → Bool) → R) (S : Fin n → Bool)
@@ -4686,7 +4686,7 @@ def maskToSubset {n : Nat} (S : Fin n → Bool) (z : Fin n → Bool) : Fin n →
 /-- **Unit-Marginal Pure-State Factorization (`unit_marginals_factor_pure_state`)**:
     under the hypotheses of `psi_vanishes_outside_imperfect_set`, `|ψ⟩` factors identically as
     `|0^{S̄}⟩_{S̄} ⊗ |φ⟩_S`, and the all-zero probability `ψ(0^n)^2` equals the `S`-marginal
-    `subsetMarginalZero ψ S`! -/
+    `subsetMarginalZero ψ S`. -/
 theorem unit_marginals_factor_pure_state {R : Type} [LinearOrderedCommRing R] {n : Nat}
     (ψ : (Fin n → Bool) → R) (S : Fin n → Bool)
     (hunit : cubeSum (fun z => ψ z * ψ z) = 1)
@@ -4739,11 +4739,11 @@ theorem unit_marginals_factor_pure_state {R : Type} [LinearOrderedCommRing R] {n
     rw [hsingle, cubeSum_single]
 
 /-- **Exact `2`-Forrelation Sign-Recovery Identity (`forr_sign_recovery_identity`)**:
-    for ANY `f, g` and ANY query point `x : Fin n → Bool`:
+    for any `f, g` and any query point `x : Fin n → Bool`:
     `∑_z ψ_unnorm(f, g)(z) · (-1)^{z · x} = 2^n · (-1)^{f(x)} · W(g, x)`.
     When `psiForr f g` has unit marginals outside `S`, the LHS restricts solely to `z` supported
     on `S`, fixing the global sign `σ ∈ {-1, +1}` of `|φ⟩_S` (and `sgn(Φ(f, g))`) from a single
-    query to `f(x)` and `W(g, x)`! -/
+    query to `f(x)` and `W(g, x)`. -/
 theorem forr_sign_recovery_identity {n : Nat} (f g : (Fin n → Bool) → Bool) (x : Fin n → Bool) :
     cubeSum (fun z : Fin n → Bool => psiForrUnnorm f g z * bsign (bitVecDot z x)) =
       (2 ^ n : Int) * bsign (f x) * boolWalshInt g x := by
@@ -4986,11 +4986,11 @@ private theorem cubeSum_bit_true_count :
     and `g = (bentMatchingROBP m).eval` (exact width 4):
     1. Exact unnormalized `2`-Forrelation sum: `S(f, g) = 2^{3m} - 2^{m+1}`,
     2. Exact `2`-Forrelation amplitude: `Φ(f, g) = 1 - (1/2)^{2m - 1}` in `DyadicQ`,
-    3. Exact single-qubit defect on EVERY qubit `i : Fin (2 * m)`:
+    3. Exact single-qubit defect on every qubit `i : Fin (2 * m)`:
        `1 - marginalZero (psiForr f g) i = (1/2)^{2m - 1}`,
-    4. Breaking EVERY constant quantization floor `2^{-L}`: at `m = L + 1`, EVERY qubit `i` has
+    4. Breaking every constant quantization floor `2^{-L}`: at `m = L + 1`, every qubit `i` has
        `0 < 1 - p_i(0) < (1/2)^L` (so `|S_imp| = 2(L + 1)` violates any constant gap `2^{-L}`),
-       while `Φ(f, g) = 1 - (1/2)^{2L + 1} > 1 - (1/2)^L`! -/
+       while `Φ(f, g) = 1 - (1/2)^{2L + 1} > 1 - (1/2)^L`. -/
 theorem nonlocal_width6_breaks_quantization_gap (m : Nat) (hm : 1 ≤ m) :
     let f := (bentXorAllOnesROBP m).eval
     let g := (bentMatchingROBP m).eval
@@ -5109,7 +5109,7 @@ theorem nonlocal_width6_breaks_quantization_gap (m : Nat) (hm : 1 ≤ m) :
   intro L hL i
   rw [hmarg i]
   refine ⟨npow_halfQ_pos (2 * m - 1), ?_⟩
-  -- Prove `npow halfQ (2 * m - 1) < npow halfQ L` from `L < 2 * m - 1`!
+  -- Prove `npow halfQ (2 * m - 1) < npow halfQ L` from `L < 2 * m - 1`.
   have hhalf_lt_one : halfQ < (1 : DyadicQ) := by
     have hsub : (1 : DyadicQ) - halfQ = halfQ := by
       show DyadicQ.mk Dyadic.one - DyadicQ.mk Dyadic.half = DyadicQ.mk Dyadic.half

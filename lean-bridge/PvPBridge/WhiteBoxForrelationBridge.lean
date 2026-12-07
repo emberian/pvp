@@ -14,7 +14,7 @@
      - `PromiseGapCubicPhase`: degree-`≤ 3` `F_2` phase-hypergraph integer sum gap (`3 * S ≤ -2^K` vs `≥ 2^K`)
      - `PromiseScaledWB2Forr`: folded White-Box `2`-Forrelation with dyadic scale exponent `E`
   2. Exact Gap-Preserving Reductions (`Set.MapsTo` on `.yes` and `.no`) & Converse Embedding:
-     - `reduceCircuitToEcho`, `reduceCircuitToWBKForr`, `reduceWBKForrToEcho` (converse!),
+     - `reduceCircuitToEcho`, `reduceCircuitToWBKForr`, `reduceWBKForrToEcho` (converse),
        `reduceCircuitToGapCubic`, `reduceCircuitToScaled2Forr`, plus exact `GL(M, F_2)`
        contragredient automorphism `contragredientMaskInstance_preserves_PromiseScaledWB2Forr`.
   3. `Cslib.Complexity.PromiseProblem.PolyTimeReducible` & `PromiseP` Collapse Equivalences:
@@ -520,9 +520,9 @@ theorem bornComputesBool_reduces_to_PromiseCircuitAccept {n a : ℕ}
     exact hmul
 
 /-- **Exact `InMQCSP` Evaluation Collapse via White-Box `k`-Forrelation**:
-    ANY decider `D : WBKForrInstance → Bool` solving `PromiseWBKForr` evaluates EVERY bounded-error
+    any decider `D : WBKForrInstance → Bool` solving `PromiseWBKForr` evaluates every bounded-error
     quantum circuit `c` (`PvPCore.BornComputesBool n a c f`) identically to `f` (and to
-    `PvPCore.mqcspEval n a c`) at every input `x : BitString n`! -/
+    `PvPCore.mqcspEval n a c`) at every input `x : BitString n`. -/
 theorem wbKForr_decider_evaluates_all_MQCSP {n a : ℕ}
     {D : WBKForrInstance → Bool} (hD : PromiseWBKForr.SolvedBy D)
     {c : PvPCore.CircuitCode ((n + 1) + a)} {f : BooleanFunction n}
@@ -579,7 +579,7 @@ theorem scaled2Forr_decider_evaluates_all_MQCSP {n a : ℕ}
 /-- **Combined `InMQCSP` + `PromiseP` Collapse Theorem**:
     if `PromiseWBKForr ∈ PromiseP encK`, then there exists a polynomial-time decider `D` solving
     `PromiseWBKForr` whose induced evaluator `(c, x) ↦ D (reduceCircuitToWBKForr (mqcspPointInstance c x))`
-    agrees with EVERY `f` in `PvPCore.InMQCSP n a s` (hence captures the entire bounded-error
+    agrees with every `f` in `PvPCore.InMQCSP n a s` (hence captures the entire bounded-error
     quantum circuit class `quantumComputableSet (PvPCore.mqcspEval n a) s` on all promise circuits). -/
 theorem promiseP_wbKForr_yields_polyTime_MQCSP_evaluator
     {encK : WBKForrInstance ↪ List Bool}

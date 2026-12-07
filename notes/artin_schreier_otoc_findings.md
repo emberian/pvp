@@ -13,7 +13,7 @@ Two adversarial probes on the two halves of `kloosterman_triple.py`:
    - **Sub-optimal AI of bare Kloosterman**: Feng–Liao–Yang / Nawaz–Gong–Gupta prove the upper bound
      $$\mathrm{AI}\!\left(h_{\mathrm{Kloos}}\right) \;\le\; \min_{a \cdot b \ge n}(a + b - 2) \;=\; \lceil 2\sqrt{n} \rceil - 2$$
      for the trace-inverse $h_{\mathrm{Kloos}}(z) = \mathrm{Tr}_{\mathbb{F}_{2^n}/\mathbb{F}_2}(z^{2^n-2})$. Exact $\mathbb{F}_2$ Reed–Muller annihilator computation shows equality for every $n = 5 \dots 12$; nothing is claimed beyond $n = 12$.
-     It drops strictly below the Carlet–Feng ceiling $\lceil n/2 \rceil$ at **$n = 9$** ($\mathrm{AI} = 4 < 5$, $\dim \operatorname{Ann}_4 = 3$), **$n = 11$ (prime!)** ($\mathrm{AI} = 5 < 6$, $\dim \operatorname{Ann}_5 = 33$), and **$n = 12$** ($\mathrm{AI} = 5 < 6$, $\dim \operatorname{Ann}_5 = 7$). Moreover, because $\mathrm{AI}$ and every $\dim \operatorname{Ann}_d$ are exact $GL(n, \mathbb{F}_2)$-affine invariants, dense affine obfuscation cannot hide this annihilator subspace, and bare $\mathrm{Tr}(a z^{-1})$ has $0$ bits of key entropy mod $GL(n, \mathbb{F}_2)$ (at most $n$ bits with a linear shift).
+     It drops strictly below the Carlet–Feng ceiling $\lceil n/2 \rceil$ at **$n = 9$** ($\mathrm{AI} = 4 < 5$, $\dim \operatorname{Ann}_4 = 3$), **$n = 11$ (prime)** ($\mathrm{AI} = 5 < 6$, $\dim \operatorname{Ann}_5 = 33$), and **$n = 12$** ($\mathrm{AI} = 5 < 6$, $\dim \operatorname{Ann}_5 = 7$). Moreover, because $\mathrm{AI}$ and every $\dim \operatorname{Ann}_d$ are exact $GL(n, \mathbb{F}_2)$-affine invariants, dense affine obfuscation cannot hide this annihilator subspace, and bare $\mathrm{Tr}(a z^{-1})$ has $0$ bits of key entropy mod $GL(n, \mathbb{F}_2)$ (at most $n$ bits with a linear shift).
    - **Laurent Artin–Schreier curves: optimal AI, $\Theta(k n)$ key entropy, Gaussian-looking Forrelation** (a Boolean-function design observation):
      Upgrading to Laurent polynomials $L(z) = \sum_{j=1}^k a_j z^{-(2j-1)} + \sum_{j=1}^k c_j z^{2j-1}$ over $\mathbb{F}_{2^n}$ pairs $f(z) = (-1)^{\mathrm{Tr}(L(z))}$ with smooth projective Artin–Schreier curves $C_{L,b} : w^2 + w = L(z) + b z$ of Hasse–Arf genus $g = 2k - 1$ (symmetric $k=2 \Rightarrow g=3$, $k=3 \Rightarrow g=5$) or $g = 2$ (asymmetric $m_0=3, m_\infty=1$). Its Walsh transform satisfies the exact curve-counting identity
      $$W_L(b) \;=\; \#\widetilde{C}_{L, b}(\mathbb{F}_{2^n}) - 2^n$$
@@ -62,10 +62,10 @@ satisfies $q \cdot h_{\mathrm{Kloos}} \equiv 0$ identically. At $n = 9$ ($a=3, b
 | 6 | 3 | 3 | 3 | (0, 0) | (10, 10) | 9 (3) | **3** ($c_1=16$) | (0, 0) | **3** ($c_1=33$) | (0, 0) | 3 |
 | 7 | 4 | 4 | 4 | (0, 0) | (35, 35) | 17 (4) | **4** ($c_1=11$) | (0, 0) | **4** ($c_1=8$) | (0, 0) | 4 |
 | 8 | 4 | 4 | 4 | (0, 0) | (35, 35) | 17 (4) | **4** ($c_1=67$) | (0, 0) | **4** ($c_1=109$) | (0, 0) | 4 |
-| **9** | **5** | **4** | **4 (DROP!)** | **(3, 3)** | (126, 126) | **73 (4)** | **5** ($c_1=420$) | **(0, 0)** | **5** ($c_1=411$) | **(0, 0)** | 5 |
+| **9** | **5** | **4** | **4 (DROP)** | **(3, 3)** | (126, 126) | **73 (4)** | **5** ($c_1=420$) | **(0, 0)** | **5** ($c_1=411$) | **(0, 0)** | 5 |
 | 10 | 5 | 5 | 5 | (0, 0) | (126, 126) | 33 (5) | **5** ($c_1=874$) | (0, 0) | **5** ($c_1=290$) | (0, 0) | 5 |
-| **11** | **6** | **5** | **5 (DROP!)** | **(33, 33)** | (462, 462) | **273 (5)** | **6** ($c_1=1660$) | **(0, 0)** | **6** ($c_1=1625$) | **(0, 0)** | 6 (thm) |
-| **12** | **6** | **5** | **5 (DROP!)** | **(7, 7)** | (469, 469) | **273 (5)** | **6** ($c_1=1945$) | **(0, 0)** | **6** ($c_1=130$) | **(0, 0)** | 6 (thm) |
+| **11** | **6** | **5** | **5 (DROP)** | **(33, 33)** | (462, 462) | **273 (5)** | **6** ($c_1=1660$) | **(0, 0)** | **6** ($c_1=1625$) | **(0, 0)** | 6 (thm) |
+| **12** | **6** | **5** | **5 (DROP)** | **(7, 7)** | (469, 469) | **273 (5)** | **6** ($c_1=1945$) | **(0, 0)** | **6** ($c_1=130$) | **(0, 0)** | 6 (thm) |
 
 ---
 

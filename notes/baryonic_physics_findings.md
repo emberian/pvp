@@ -1,6 +1,6 @@
 # Baryonic Physical Complexity Bounds: Local-Depolarizing $D_C$-Cancellation, 3-Rung Gauss-Law Catalytic Rigidity, & 3+1D Schwarzschild/Landauer Limits
 
-Companion Lean 4 formalization: `lean/PvPCore/BaryonicPhysicsBounds.lean` (`48` flagship theorems audited in `PvPCore/AxiomAudit.lean`, `100%` `Classical.choice`-free, zero `sorryAx`, zero `Lean.ofReduceBool`).
+Companion Lean 4 formalization: `lean/PvPCore/BaryonicPhysicsBounds.lean` (`48` theorems audited in `PvPCore/AxiomAudit.lean`, `Classical.choice`-free, zero `sorryAx`, zero `Lean.ofReduceBool`).
 
 ---
 
@@ -53,12 +53,12 @@ Over any `LinearOrderedCommRing R`, we mechanize:
 
 In `PvPCore/WAYCatalytic.lean`, we mechanized **Åberg's (`PRL 2014`)** finite-dimensional marginal-catalysis first-moment lock (`aberg_marginal_catalysis_locks_first_moment`). Subsequently, marginal catalysis with residual system–catalyst correlations (developed systematically by **Takagi–Shiraishi**, *Phys. Rev. Lett.* **128**, 240501, 2022, and in catalytic quantum resource/embezzlement frameworks such as **Wakaura–Tanimae**, `arXiv:2603.25774`) raises a sharp structural question: *how much charge structure can marginal catalysis unlock once we move from global symmetries to local lattice gauge theories?*
 
-We mechanize the complete **3-Rung Hierarchy** constructively (`100%` `Classical.choice`-free):
+We mechanize the complete **3-Rung Hierarchy** constructively (`Classical.choice`-free):
 
 | Rung | Symmetry / Constraint | Catalyst Protocol | Charge / Moment Behavior | Lean Theorem |
 |:---|:---|:---|:---|:---|
-| **Rung 1** | Global $\mathbb{Z}_2$: $[W, Z_R \otimes Z_C] = 0$ | Exact **product** catalysis ($W = X_R \otimes X_C$, $\sigma_C = \frac{1}{2}I_2$) | **UNLOCKED:** $\langle Z_R \rangle : +1 \to -1$, zero entanglement, zero drift | `rung1_global_z2_product_catalysis_flips_parity` |
-| **Rung 2** | Global $U(1)$: $[W, Q_R + Q_C] = 0$ | Exact **marginal** catalysis (`rung2W` swap $(0,0)\leftrightarrow(-1,1)$, $(0,1)\leftrightarrow(+1,0)$) | **FIRST MOMENT ONLY:** $\langle Q_R \rangle : 0 \to 0$ locked, **$\langle Q_R^2 \rangle : 0 \to 1$ UNLOCKED!** | `rung2_global_u1_marginal_catalysis_unlocks_second_moment` |
+| **Rung 1** | Global $\mathbb{Z}_2$: $[W, Z_R \otimes Z_C] = 0$ | Exact **product** catalysis ($W = X_R \otimes X_C$, $\sigma_C = \frac{1}{2}I_2$) | **unlocked:** $\langle Z_R \rangle : +1 \to -1$, zero entanglement, zero drift | `rung1_global_z2_product_catalysis_flips_parity` |
+| **Rung 2** | Global $U(1)$: $[W, Q_R + Q_C] = 0$ | Exact **marginal** catalysis (`rung2W` swap $(0,0)\leftrightarrow(-1,1)$, $(0,1)\leftrightarrow(+1,0)$) | **FIRST MOMENT ONLY:** $\langle Q_R \rangle : 0 \to 0$ locked, **$\langle Q_R^2 \rangle : 0 \to 1$ unlocked** | `rung2_global_u1_marginal_catalysis_unlocks_second_moment` |
 | **Rung 3** | Local Graph Gauss's Law ($\nabla_v \cdot E = q_v$ for $U(1)$; $(\prod_{e \ni v} X_e) Z_v = +1$ for $\mathbb{Z}_2$) | Arbitrary gauge-invariant $W$ on $\mathcal{H}_{\mathrm{phys}}$ (incl. Wilson lines $c_u^\dagger U_e c_v$ crossing $\partial R$) | **EXACT ALL-MOMENTS & DISTRIBUTION LOCK:** $\forall f$, $\langle f(Q_R)\rangle' = \langle f(Q_R)\rangle$; $\mathrm{TV}(Q_R) \le \mathrm{TV}(\mathbf{E}_{\partial R}) \le \frac{1}{2}\|\mathrm{diag}(\sigma'-\sigma)\|_1$ | `rung3_local_gauss_marginal_catalysis_locks_all_moments`, `rung3_local_z2_gauss_locks_parity`, `rung3_local_gauss_tv_data_processing_bound` |
 | **Escape** | Local Gauss's Law, neutral interior / closed loop | Interior dipole ($Q_R$ invariant) or closed 4-plaquette Wilson loop ($q_v$ invariant) + dual-rail $H_L$ | Preserves Gauss's law at all vertices, preserves $Q_R$, leaves **all** boundary fluxes & $\sigma_{\mathrm{ext}}$ untouched | `interior_dipole_preserves_gauss_and_boundary`, `closed_plaquette_wilson_loop_preserves_gauss_and_boundary`, `neutral_dipole_and_wilson_loop_preserve_gauss_and_boundary` |
 

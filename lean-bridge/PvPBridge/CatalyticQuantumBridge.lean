@@ -211,7 +211,7 @@ private theorem exec_compileZSqrt2Instr_step {ι ρ : Type*} [DecidableEq ρ]
 
 /-- **Quadratic-Extension Register-Splitting Simulation Theorem**:
 Executing `compileZSqrt2Program P` over `ℤ` on doubled registers `ρ × Fin 2` commutes
-identically with executing `P` over `PvPCore.ZSqrt2`! -/
+identically with executing `P` over `PvPCore.ZSqrt2`. -/
 theorem exec_compileZSqrt2Program {ι ρ : Type*} [DecidableEq ρ]
     (P : Program PvPCore.ZSqrt2 ι ρ)
     (x : ι → PvPCore.ZSqrt2) (τ : ρ → PvPCore.ZSqrt2) :
@@ -226,7 +226,7 @@ theorem exec_compileZSqrt2Program {ι ρ : Type*} [DecidableEq ρ]
     exact ih (ins.exec x τ)
 
 /-- **Exact Catalyst Restoration under `ZSqrt2 → ℤ` Register Splitting**:
-If `P : Program PvPCore.ZSqrt2 ι ρ` transparently computes `f` into register `o`, then for EVERY
+If `P : Program PvPCore.ZSqrt2 ι ρ` transparently computes `f` into register `o`, then for every
 arbitrary `ℤ`-register catalyst state `σ : ρ × Fin 2 → ℤ`:
 - `(o, 0)` becomes `σ (o, 0) + (f x).a`,
 - `(o, 1)` becomes `σ (o, 1) + (f x).b`, and

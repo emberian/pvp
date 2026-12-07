@@ -84,13 +84,13 @@ All results below are computed by `src/pvp_core/multiway_squier.py` and verified
 | `Idemp` $\{aa \to a\}$ | `aaaaaa` | Yes | 6 | 15 | 20 | $(1, 0, 10)$ | `CRIT XOR PEIF == 0` | **2 / 4** | $(-1,+1): 4,\; (+1,-1): 4$ |
 | `CommIdemp` $\{aa,bb,ba\}$ | `bbaa` | Yes | 14 | 21 | 9 | $(1, 0, 1)$ | `PEIF == 0` | **2 / 4** | $(+1,-1): 9,\; (-1,-1): 9$ |
 | `CommIdemp` $\{aa,bb,ba\}$ | `bbbaa` | Yes | 28 | 58 | 42 | $(1, 0, 11)$ | `PEIF == 0` | **2 / 4** | $(+1,-1): 7,\; (-1,-1): 7$ |
-| `CommIdemp` $\{aa,bb,ba\}$ | `bbbbaa` | Yes | 48 | 129 | 136 | $(1, 0, 54)$ | **`CRIT == 0`, `PEIF == 0`** (rigid!) | **1 / 4** | $(-1,+1): 4,\; (+1,-1): 4,\; (-1,-1): 9$ |
-| `Z2_R0` $\{aa \to b, ab \to a\}$ | `aaaa` | **No** | 7 | 8 | 1 | $(1, \mathbf{1}, 0)$ | None ($\beta_1 = 1$ hole!) | 4 / 4 | — |
+| `CommIdemp` $\{aa,bb,ba\}$ | `bbbbaa` | Yes | 48 | 129 | 136 | $(1, 0, 54)$ | **`CRIT == 0`, `PEIF == 0`** (rigid) | **1 / 4** | $(-1,+1): 4,\; (+1,-1): 4,\; (-1,-1): 9$ |
+| `Z2_R0` $\{aa \to b, ab \to a\}$ | `aaaa` | **No** | 7 | 8 | 1 | $(1, \mathbf{1}, 0)$ | None ($\beta_1 = 1$ hole) | 4 / 4 | — |
 | `Z2_R0_KB` (KB completed) | `aaaa` | Yes | 7 | 11 | 6 | $(1, \mathbf{0}, \mathbf{1})$ | `CRIT XOR PEIF == 0` | **2 / 4** | $(-1,+1): 6,\; (+1,-1): 6$ |
 | `Z2_R0_KB` (KB completed) | `aabba` | Yes | 8 | 16 | 14 | $(1, 0, 5)$ | `CRIT XOR PEIF == 0` | **2 / 4** | $(-1,+1): 4,\; (+1,-1): 4$ |
 | `LP_R0` $\{bb \to ba, ba \to aa\}$ | `bbbb` | **No** | 12 | 18 | 7 | $(1, 0, \mathbf{0})$ | None (2 distinct NFs: `aaaa`, `aaab`) | 4 / 4 | — |
 | `LP_R0_KB` $\{ba,bb \to aa, aab \to aaa\}$ | `bbbb` | Yes | 7 | 11 | 6 | $(1, 0, \mathbf{1})$ | `CRIT XOR PEIF == 0` | **2 / 4** | $(-1,+1): 6,\; (+1,-1): 6$ |
-| `LP_R0_KB` $\{ba,bb \to aa, aab \to aaa\}$ | `bbbbb` | Yes | 12 | 26 | 22 | $(1, 0, \mathbf{7})$ | **`CRIT == 0`, `PEIF == 0`** (rigid!) | **1 / 4** | $(-1,+1): 6,\; (+1,-1): 6,\; (-1,-1): 5$ |
+| `LP_R0_KB` $\{ba,bb \to aa, aab \to aaa\}$ | `bbbbb` | Yes | 12 | 26 | 22 | $(1, 0, \mathbf{7})$ | **`CRIT == 0`, `PEIF == 0`** (rigid) | **1 / 4** | $(-1,+1): 6,\; (+1,-1): 6,\; (-1,-1): 5$ |
 
 Key topological observations:
 - For `Idemp {aa -> a}` on $a^n$, the multiway 2-complex has exact Betti numbers $\beta_0 = 1$, $\beta_1 = 0$, $\beta_2(a^n) = \binom{n-1}{3}$ over $\mathbb{F}_2$. The minimal frustrated 2-cycle at $a^4$ consists of **3 critical-pair digons + 1 Peiffer square**, forcing $\varepsilon_{\mathrm{crit}}^3 \varepsilon_{\mathrm{peif}} = +1$ for an edge gauge to exist. This 4-sphere is exactly $\partial_3$ of the 3-cell that the critical triple at $aaaa$ contributes to Squier's full complex, so in that complex it is a boundary; the `Idemp` obstruction is "no edge gauge realizes $\varepsilon$", not a nonzero class of Squier's $H^2$.
@@ -159,9 +159,9 @@ Both `Sort2 {ba -> ab}` and `R_par {bb -> aa, ba -> ab}` (1D) as well as `R_par2
 | 1D `R_par` $\{bb \to aa, ba \to ab\}$ | `det = -1` (Hadamard $H$) | Yes | $n=4$ | 2\|2 (16) | **12** | 2.425 | 16 | 3.344 |
 | 1D `R_par` $\{bb \to aa, ba \to ab\}$ | `det = -1` (Hadamard $H$) | Yes | $n=6$ | 3\|3 (64) | **64** | 5.233 | 64 | 5.221 |
 | 1D `R_par` $\{bb \to aa, ba \to ab\}$ | `det = -1` (Hadamard $H$) | Yes | $n=8$ | 4\|4 (256) | **256** | 7.257 | 256 | 7.257 |
-| **2D `R_par2D` ($2 \times 2$)** | **`det = +1` (same matchgate!)** | **Yes** | $n=4$ | 2\|2 (16) | **10** | 2.588 | 14 | 2.965 |
-| **2D `R_par2D` ($2 \times 3$)** | **`det = +1` (same matchgate!)** | **Yes** | $n=6$ | 2\|4 (16) | **16** | 3.952 | 16 | 3.891 |
-| **2D `R_par2D` ($2 \times 4$)** | **`det = +1` (same matchgate!)** | **Yes** | $n=8$ | 4\|4 (256) | **240** | 7.243 | 256 | 7.243 |
+| **2D `R_par2D` ($2 \times 2$)** | **`det = +1` (same matchgate)** | **Yes** | $n=4$ | 2\|2 (16) | **10** | 2.588 | 14 | 2.965 |
+| **2D `R_par2D` ($2 \times 3$)** | **`det = +1` (same matchgate)** | **Yes** | $n=6$ | 2\|4 (16) | **16** | 3.952 | 16 | 3.891 |
+| **2D `R_par2D` ($2 \times 4$)** | **`det = +1` (same matchgate)** | **Yes** | $n=8$ | 4\|4 (256) | **240** | 7.243 | 256 | 7.243 |
 | 2D `R_par2D` ($2 \times 4$) | `det = -1` (Hadamard $H$) | Yes | $n=8$ | 4\|4 (256) | **256** | 7.266 | 256 | 7.281 |
 
 **Mechanism**: In 1D, both $G_{ba \leftrightarrow ab}(+1)$ (odd-parity block) and $G_{bb \leftrightarrow aa}(+1)$ (even-parity block) preserve the matchgate determinant equality $\det(\text{even}) = \det(\text{odd}) = +1$. Thus $U$ is a free-fermion (Gaussian) circuit keeping $U^T Z_0 U$ quadratic in Majorana operators, bounding its operator Schmidt rank across any cut by $O(1)$ (`4` for $Z_0$). Flipping the local block sign to $\det = -1$ introduces a $\mathrm{CZ}$-class 4-fermion interaction, while moving the *same* $\det = +1$ matchgate onto a 2D confluent grid introduces non-local Jordan-Wigner $Z$-strings along vertical bonds — in both cases taking operator Schmidt rank to $4^{n/2}$. Neither effect depends on confluence: replacing the rewrite gates by any generic non-matchgate (or the same matchgate on a non-planar layout) gives the same jump, whether or not the underlying rules are confluent.
@@ -191,6 +191,6 @@ For every string $w = w_L w_R \in \Sigma^{2m}$ ($N = |\Sigma|^m$), we compare th
 | `Z2_R0` | **No** | 4 / 6 / 8 (4 / 8 / 16) | 8 / 52 / 240 | 4 / 8 / 14 | 2 / 4 / 7 | 2 / 4 / 8 | 0/16, 4/64, 10/256 |
 | `Z2_R0_KB` | Yes | 4 / 6 / 8 (4 / 8 / 16) | 0 / 0 / 0 | **2 / 2 / 2** ($O(1)$) | **1 / 1 / 1** | **0 / 0 / 0** | **16/16, 64/64, 256/256** |
 | `LP_R0` | **No** | 4 / 6 / 8 (4 / 8 / 16) | 2 / 8 / 32 | 2 / 1 / 1 | 3 / 4 / 5 | 3 / 6 / 9 | 3/16, 22/64, 120/256 |
-| `LP_R0_KB` | Yes | 4 / 6 / 8 (4 / 8 / 16) | 0 / 0 / 0 | **1 / 1 / 1** (const!) | 3 / 8 / **15** | 3 / 8 / **15** ($2^{n/2}-1$) | 3/16, 5/64, 8/256 |
+| `LP_R0_KB` | Yes | 4 / 6 / 8 (4 / 8 / 16) | 0 / 0 / 0 | **1 / 1 / 1** (const) | 3 / 8 / **15** | 3 / 8 / **15** ($2^{n/2}-1$) | 3/16, 5/64, 8/256 |
 
 **Synthesis**: Classical normal-form complexity ($O(1)$ Myhill-Nerode classes on `R_par`, `CommIdemp`, `LP_R0_KB`) does not bound the rank of the signed path-sum Hankel matrix for the chosen alternating-position signs (which are a convention, not part of the rewrite system). Even in 1D confluent systems, path-sum Hankel rank can saturate $2^{n/2}$ (`Sort2`), $2^{n/2-1}$ (`R_par`), or jump from linear to $2^{n/2}-1$ upon Knuth-Bendix completion (`LP_R0 -> LP_R0_KB`), while flat simplicial edge phases can annihilate up to 100% of strings (`Z2_R0_KB`: 256/256 exact zeros) or 93% of strings (`CommIdemp`: 238/256 exact zeros).

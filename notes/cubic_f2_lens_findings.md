@@ -95,7 +95,7 @@ $$\text{Translation-Flip } (\mathcal{K}_1 \neq \mathcal{K}_0) \;\subsetneq\; \te
 
 ---
 
-## 3. Index of Flagship Machine-Checked Theorems (`lean/PvPCore/CubicPhase.lean`)
+## 3. Index of Machine-Checked Theorems (`lean/PvPCore/CubicPhase.lean`)
 
 | Theorem | Statement Summary |
 |---|---|

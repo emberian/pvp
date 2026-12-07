@@ -54,7 +54,7 @@
 ## Verification & Axiom Audit
 
 - **Build**: `cd lean && lake build` completed cleanly (**72/72 jobs**, **0 errors**, **0 warnings**, **0 FQN collisions** across `lean/PvPCore/*.lean`).
-- **Axiom Audit (`lean/PvPCore/AxiomAudit.lean`)**: All **34/34** audited flagship theorems depend solely on `[propext, Quot.sound]`.
+- **Axiom Audit (`lean/PvPCore/AxiomAudit.lean`)**: All **34/34** audited theorems depend solely on `[propext, Quot.sound]`.
 - **Exhaustive Module Audit**: Every declaration in `PvPCore.QuantumCatalyticOracleClosing` (**823/823** total declarations, **302/302** public theorems) depends exclusively on `{propext, Quot.sound}` (or no axioms):
   - **`sorryAx`**: `0`
   - **`Classical.choice`**: `0`

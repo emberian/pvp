@@ -82,7 +82,7 @@
   ]
 ]
 
-// Pure geometry-only SVG (ZERO <text> tags => ZERO usvg font-fallback issues!)
+// Geometry-only SVG (no <text> elements, so usvg needs no font fallback)
 #let svg_hasse_arrows = ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 220" width="100%" height="100%" preserveAspectRatio="none">
   <defs>
@@ -228,7 +228,7 @@
     ]
 
     #v(6pt)
-    // Mechanism Strip (100% Native Typst Math!)
+    // Mechanism strip
     #grid(
       columns: (1.28fr, 1fr),
       column-gutter: 10pt,
@@ -236,14 +236,14 @@
         #text(size: 11.5pt, weight: "bold", fill: blue)[Truncated Bennett Probe $P_x = (I ⊗ U^dagger) dot "CCNOT"_"root,ans->hit" dot (I ⊗ U)$]
         #v(2pt)
         - *Fast ($t(tau) <= T_"cut"$):* Stalls $T_"cut" - t(tau)$ steps; $U^dagger$ uncomputes variable clock.
-        - *Slow $2^(Omega(c))$ ($t(tau) > T_"cut"$):* $"root"=0 ==> "CCNOT"=I ==> U^dagger U = I$ (*0 EPR error!*).
+        - *Slow $2^(Omega(c))$ ($t(tau) > T_"cut"$):* $"root"=0 ==> "CCNOT"=I ==> U^dagger U = I$ (zero EPR error).
         - *$M = n+c+1$ shifts* cover all $(x, tau)$; symmetric $W_"fwd"^dagger "CNOT" W_"fwd"$ uncomputes count.
       ],
       block(fill: emeraldbg, stroke: 0.9pt + emerald.lighten(50%), radius: 7pt, inset: 8.5pt)[
         #text(size: 11.5pt, weight: "bold", fill: emerald)[Quantum Catalytic Ben-Or–Cleve (`Thm B4–B5`)]
         #v(2pt)
         - *Lie No-Go:* Connected $G subset.eq U(2^c) ==> [A, V B V^dagger] = I_c$ ($det = 1$).
-        - *Finite $FF_q$:* $[I ⊗ X_q^a, W_q (I ⊗ X_q^b) W_q^dagger] = X_q^(a b) ⊗ I$ in *$q^2 < q^3$ states*!
+        - *Finite $FF_q$:* $[I ⊗ X_q^a, W_q (I ⊗ X_q^b) W_q^dagger] = X_q^(a b) ⊗ I$ in $q^2 < q^3$ states.
         - *Zero-Clean `NC¹` Phase ($s=0, c=1$):* $[U_"tree"(x), Z] = (-1)^(f(x)) I_2$.
       ],
     )
@@ -314,13 +314,13 @@
         #barrow([Width 2], 10%, emerald, [$1.000$ ($<= N+1$)])
         #barrow([Width 3 $S_3$], 76%, blue, [$(1+sqrt(3))/2 = 1.3660$])
         #barrow([Width 3 All], 89%, amber, [$(11/4)^(1/3) = 1.4010 < sqrt(2)$])
-        #barrow([Width 4], 100%, crimson, [$sqrt(2) = 1.4142$ (`Bent`!)])
+        #barrow([Width 4], 100%, crimson, [$sqrt(2) = 1.4142$ (bent)])
       ],
     )
 
     #v(6pt)
     #block(fill: amberbg, stroke: 0.9pt + amber.lighten(45%), radius: 6pt, inset: 7.5pt)[
-      *Width-3 Unicorn (`Thm 1.2 & 1.4`):* Fixed $S(f_("OR"_2), g_("EVEN"_3) compose pi_G) = 2^(2V+2) \#"VC"(G) - 2^(3V)$ is `#P`-hard in $pi_G$ alone, *yet* 3-step coupled $L_1$-contraction gives *$11/4 < 2 sqrt(2)$* $==> |Phi(f,g)| <= (36/7)(121/128)^(floor(N/3)/2)$ against *every* $g$ (*no bent width-3 ROBP for $N >= 3$*!). Width 4 hits $|Phi|=1$ & `Scaled-PromiseBQP`-hardness.
+      *Width-3 Counting-vs-Correlation Split (`Thm 1.2 & 1.4`):* Fixed $S(f_("OR"_2), g_("EVEN"_3) compose pi_G) = 2^(2V+2) \#"VC"(G) - 2^(3V)$ is `#P`-hard in $pi_G$ alone, *yet* 3-step coupled $L_1$-contraction gives *$11/4 < 2 sqrt(2)$* $==> |Phi(f,g)| <= (36/7)(121/128)^(floor(N/3)/2)$ against *every* $g$ (no bent width-3 ROBP for $N >= 3$). Width 4 hits $|Phi|=1$ & `Scaled-PromiseBQP`-hardness.
     ]
 
     #v(6pt)
@@ -343,7 +343,7 @@
     "WAY + Koszul + BaryonicBounds",
     blue,
   )[
-    // 3-Rung Gauge Rigidity Cards (100% Native Typst Math => Zero Tofu!)
+    // Three-rung gauge rigidity cards
     #grid(
       columns: (1fr, 1.05fr, 1.12fr),
       column-gutter: 9pt,
@@ -352,7 +352,7 @@
         #v(2pt)
         #text(size: 10.5pt, fill: slate)[$[W, Z_R ⊗ Z_C] = 0$ (Koszul)]
         #v(4pt)
-        - *Product Catalysis UNLOCKED:* $W = X_R ⊗ X_C$ on $I_2 / 2$ flips $chevron.l Z_R chevron.r : +1 -> -1$ ($epsilon = 0$).
+        - *Product catalysis:* $W = X_R ⊗ X_C$ on $I_2 / 2$ flips $chevron.l Z_R chevron.r : +1 -> -1$ ($epsilon = 0$).
         - 1D `fSWAP` = matchgate ($det = -1$); 2D bosonic `SWAP` breaks Pfaffian ($plus.minus 2$).
       ],
       block(fill: amberbg, stroke: 1.1pt + amber.lighten(45%), radius: 8pt, inset: 9pt, width: 100%)[
@@ -360,7 +360,7 @@
         #v(2pt)
         #text(size: 10.5pt, fill: slate)[$[W, Q_R + Q_C] = 0$ (Additive Charge)]
         #v(4pt)
-        - *1st Moment Only:* $"Tr"_R(rho') = sigma_C$ locks $chevron.l Q_R chevron.r$, yet jumps $chevron.l Q_R^2 chevron.r : 0 -> 1$!
+        - *First moment only:* $"Tr"_R(rho') = sigma_C$ locks $chevron.l Q_R chevron.r$, but $chevron.l Q_R^2 chevron.r : 0 -> 1$.
         - Size-$L$ ladder drift $= 1/L$ ($H$), $2/L$ ($X$); 2-qubit dual-rail DFS escapes.
       ],
       block(fill: crimsonbg, stroke: 1.3pt + crimson.lighten(40%), radius: 8pt, inset: 9pt, width: 100%)[
@@ -368,7 +368,7 @@
         #v(2pt)
         #text(size: 10.5pt, fill: slate)[$Q_R = Phi_(partial R) in cal(Z)(cal(A)_R) subset.eq cal(A)_(overline(R))$]
         #v(4pt)
-        - *ALL Moments Locked:* $"TV"(p'(Q_R), p(Q_R)) <= D_"tr"(rho'|_(overline(R)), rho|_(overline(R))) = 0$ kills marginal embezzlement!
+        - *All moments locked:* $"TV"(p'(Q_R), p(Q_R)) <= D_"tr"(rho'|_(overline(R)), rho|_(overline(R))) = 0$ excludes marginal embezzlement.
         - *Escape:* $Q_R equiv 0$ dipoles & Wilson loops.
       ],
     )
@@ -393,48 +393,53 @@
 
   // ==================== PANEL 4 ====================
   panel(
-    "4. seL4 Mechanization Scorecard & Closed Verification Ledger",
-    "0 sorryAx • 97.1% Choice-Free",
+    "4. Holographic Streaming Separation, Reflective Loop, & Open Thresholds",
+    "BQSkinCL vs. BQCL  •  Open Frontiers",
     violet,
   )[
     #grid(
-      columns: (1fr, 1fr, 1fr),
-      column-gutter: 8pt,
-      block(fill: emeraldbg, stroke: 0.9pt + emerald.lighten(45%), radius: 6pt, inset: 7pt, width: 100%)[
-        #align(center)[
-          #text(size: 16.5pt, weight: "bold", fill: emerald)[`PvPCore` Lean] \
-          #text(size: 10.2pt, fill: slate)[Zero-dep • `39` mods • `91.7k` LOC • `1,191` thms]
-        ]
+      columns: (1fr, 1fr),
+      column-gutter: 10pt,
+      block(fill: violetbg, stroke: 0.9pt + violet.lighten(50%), radius: 7pt, inset: 8.5pt, width: 100%)[
+        #text(size: 11.5pt, weight: "bold", fill: violet)[`(3+1)D` `BQSkinCL` Streaming Separation ($4$-Pass $"IP"_2$)]
+        #v(2pt)
+        - *Passive bulk:* $d = 3$ Ising bulk $tilde(Theta)(R^3)$ plus $1$ clean bit; four passes realize Toffoli cancellation
+          $ (((tau_0 xor x) and y) xor (tau_0 and y)) = x and y $
+          with exact restoration of $tau_0$.
+        - *Coherent `BQCL`:* arbitrary prior EPR, steady quantum memory capped at $S_q <= O(R^2 slash eta)$.
+        - *Lower bound:* multi-round Nayak–Salzman / CvDNT and a rank-$(4^(3 S_q) + 1)$ CPTP factorization give
+          $ (1 - 2 epsilon)^2 2^N <= 2^(6 S_q) + 1. $
       ],
-      block(fill: bluebg, stroke: 0.9pt + blue.lighten(45%), radius: 6pt, inset: 7pt, width: 100%)[
-        #align(center)[
-          #text(size: 16.5pt, weight: "bold", fill: blue)[`PvPBridge`] \
-          #text(size: 10.2pt, fill: slate)[`12` mods • `175` thms • `PaperLib` + Mathlib]
-        ]
-      ],
-      block(fill: amberbg, stroke: 0.9pt + amber.lighten(45%), radius: 6pt, inset: 7pt, width: 100%)[
-        #align(center)[
-          #text(size: 16.5pt, weight: "bold", fill: amber)[`pvp-core-rs`] \
-          #text(size: 10.2pt, fill: slate)[Zero-dep • `12` engines • `18.9k` LOC • `11.2G/s`]
-        ]
+      block(fill: bluebg, stroke: 0.9pt + blue.lighten(50%), radius: 7pt, inset: 8.5pt, width: 100%)[
+        #text(size: 11.5pt, weight: "bold", fill: blue)[$(-1) + (+1) = 0$ Weinberg–Witten Gravitational Loop]
+        #v(2pt)
+        - *In-bulk annihilator:* conjugation by the $45 degree$ Lorentz rotation $R_45$ gives $cal(L)(M) = -M$ on spin-2, hence $-8 M = 0$; on spin-1, $cal(L)^2(M) = -M$ and the amplitude survives.
+        - *Reflective loop:* 2D surface cooling ($d -> d - 1$, $"CFT"_3$) followed by radial holographic emergence ($d - 1 -> d$, $"AdS"_4$).
+        - *Polarization count:*
+          $ dim "TT"(d) = ((d + 1)(d - 2)) / 2 = 2 quad "first at" d = 3, $
+          and $r^3 <= C R^2 ==> r < R$ terminates the tower.
       ],
     )
     #v(7pt)
-    #text(size: 12.2pt, weight: "bold", fill: navy)[Closed Verification Ledger — Every Specification Seam Kernel-Checked (`0 sorryAx`, `0 ofReduceBool`):]
-    #v(4pt)
     #table(
-      columns: (auto, 1fr, auto),
-      inset: (x: 7pt, y: 4.6pt),
+      columns: (0.82fr, 1.25fr, 1.25fr),
+      inset: (x: 7pt, y: 5pt),
       stroke: 0.7pt + border,
-      align: (left + horizon, left + horizon, center + horizon),
+      align: left + horizon,
       fill: (_, y) => if y == 0 { rgb("#f1f5f9") } else { rgb("#ffffff") },
-      [*Seam*], [*Mechanized Formal Deliverable*], [*State*],
-      [*Width-3 / OP4*], [$11/4$ $L_1$-contraction, $N >= 3$ bent no-go, $FF_4$ Ben-Or–Cleve, $s=0,c=1$ `NC¹` phase, Choi $4^c$-cancel], [#badge("VERIFIED", emerald, emeraldbg)],
-      [*Gap 1 (AST)*], [`HeavyTailCircuitCompiler.lean` (`6.3k` LOC): `LMT00`, stall $S_x$, & shift-counter $->$ `{X,CNOT,CCX}` AST], [#badge("VERIFIED", emerald, emeraldbg)],
-      [*Gap 2 (Oracle)*], [`QuantumCatalyticOracleClosing.lean` (`5.2k` LOC): mixed $(U_(O_"ans"), U_Pi)$ 3-peel + `BFM+25` $"QCL"^O subset.eq "EQP"^O$], [#badge("VERIFIED", emerald, emeraldbg)],
-      [*Gap 3 (Walk)*], [`AdaptiveBQCLBridge.lean` (`3.6k` LOC): composed complex SVD + Binomial Szegedy $"BQCL"_("EPR", epsilon) -> "DQC"_1$], [#badge("VERIFIED", emerald, emeraldbg)],
-      [*`(3+1)D` Reality*], [Cubical $TT_ell^d$ window, `BQSkinCL` + 4-pass $"IP"_2$ CvDNT, Weinberg–Witten TT, `SM16` $nu_R$, Tsirelson firewall], [#badge("VERIFIED", emerald, emeraldbg)],
-      [*3 `.typ` Papers*], [`monogamy.pdf` (13p) + referee-hardened `dichotomies.pdf` (13p) + `inversion_3d.pdf` (8p)], [#badge("VERIFIED", emerald, emeraldbg)],
+      [*Problem / Threshold*], [*Established Regime*], [*Open Frontier*],
+      [Unrelativized $"CL"$ vs. $"BQ"_"U""CL"$],
+      [$"CL" slash "poly" subset.eq "EQ"_"U""CL" slash "poly"$; Clifford density $>= 2^(1 - floor(c slash 2))$; $"CL"^O subset.eq.not "QCL"^O$],
+      [Explicit $"L"$-uniform non-Clifford scramblers (e.g. $FF_(2^c)$ Kloosterman) on $1 slash "poly"(n)$ bad sets],
+      [Permuted ROBP $k$-Forrelation],
+      [$k in {2, 3}$, poly width: $in "PromiseBPP"$; $k = "poly"(N)$, width 4: `PromiseBQP`-c],
+      [Constant $k >= 4$ at width 4; derandomizing width-4 2-Forrelation from $"BPP"$ to $"P"$],
+      [White-Box Extremal ($|Phi| = 1$)],
+      [ROBP $in "P"$; `GS26` degree-$d$ in $O(n^(d+1))$; `CCM26` Gold $cal(M)^\#$ in $O(n^4)$],
+      [Affine-scrambled non-$cal(M)^\#$ Dillon $cal("PS")_"ap"$ projective spreads and Kasami bents],
+      [Dynamic Gravitational QEC],
+      [$k$-cube parity cancels static multipoles of order $< k$; `SM16` $nu_R$ ($-27 + 3^3 = 0$)],
+      [3D QEC threshold vs. coherent $N^2$ Margolus–Levitin octupole bremsstrahlung],
     )
   ],
 )

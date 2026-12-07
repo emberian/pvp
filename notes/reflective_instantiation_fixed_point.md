@@ -1,6 +1,6 @@
 # Reflective Instantiation Fixed Point: Exact Algebraic Weinberg–Witten Selection, Graviton TT-Polarization Threshold $d \ge 3$, Positive-Mass Multipole Cancellation (`U1`), & Sub-Horizon Well-Foundedness
 
-Companion Lean 4 formalization: `lean/PvPCore/ReflectiveInstantiationFixedPoint.lean` (`65` flagship `wwr_*` theorems audited in `PvPCore/AxiomAudit.lean`, `100%` `Classical.choice`-free, zero `sorryAx`, zero `Lean.ofReduceBool`).
+Companion Lean 4 formalization: `lean/PvPCore/ReflectiveInstantiationFixedPoint.lean` (`65` `wwr_*` theorems audited in `PvPCore/AxiomAudit.lean`, `Classical.choice`-free, zero `sorryAx`, zero `Lean.ofReduceBool`).
 
 ---
 
@@ -105,7 +105,7 @@ We resolve the static-field core of `U1` with a sharp **two-sided algebraic dich
 
 Combining Parts 1 and 2 explains the **holographic dimension-preserving loop** (`wwr_holographic_dimension_fixed_point`):
 - A $(d + 1)$-dimensional bulk governed by a 2D/boundary cooling or Bekenstein–Hawking skin projects onto a $(d - 1)$-spatial-dimensional boundary (`wwr_skinDim d = d - 1`, e.g. $2+1\mathrm{D}$ skin for $3+1\mathrm{D}$ bulk).
-- A holographic boundary theory (such as $2+1\mathrm{D}$ ABJM / boundary CFT, whose holographic complexity dictionary is studied in **Bouland–Fefferman–Vazirani**, *ITCS 2020*) bypasses Weinberg–Witten by instantiating an emergent bulk with one additional radial dimension (`wwr_emergentBulkDim dSkin = dSkin + 1`), restoring $(d - 1) + 1 = d$ spatial dimensions!
+- A holographic boundary theory (such as $2+1\mathrm{D}$ ABJM / boundary CFT, whose holographic complexity dictionary is studied in **Bouland–Fefferman–Vazirani**, *ITCS 2020*) bypasses Weinberg–Witten by instantiating an emergent bulk with one additional radial dimension (`wwr_emergentBulkDim dSkin = dSkin + 1`), restoring $(d - 1) + 1 = d$ spatial dimensions.
 - By Part 2 (`wwr_ttDim_pos_iff`), $d = 3$ ($3+1\mathrm{D} \to 2+1\mathrm{D} \to 3+1\mathrm{D}$) is the **minimal** dimension where this loop supports propagating spin-2 gravitons ($\dim \mathrm{TT}(3+1) = 2 > 0$, while $d = 1, 2$ collapse to $0$).
 
 Meanwhile, the 2D surface Landauer cooling cap $r_{\mathrm{next}}^3 \le C \cdot R^2$ from `BaryonicPhysicsBounds.lean` thermodynamically enforces **Breuer's (`1995`)** self-measurement / **Lawvere's (`1969`)** reflective non-paradox without logical contradiction:

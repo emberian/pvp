@@ -259,8 +259,8 @@ theorem ketDot_matVec_pullback {m n : Nat} (U : Mat m n R) (Q : Mat m m R) (ψ :
       ← matMul_assoc Q U (projKet ψ), ← matMul_assoc (transpose U) (matMul Q U) (projKet ψ), matTrace_mul_projKet]
 
 /-- **Single-State Product WAY Expectation Lock (`way_product_state_expectation_eq`)**:
-    Over ANY `CommRingOps R`, if `W^T W = I`, `[W, QS ⊗ I_C + I_S ⊗ QC] = 0`, `⟨τ | τ⟩ = 1`,
-    and `W (ψ ⊗ τ) = ψ' ⊗ τ` for a SINGLE input state `ψ`, then `⟨ψ' | QS | ψ'⟩ = ⟨ψ | QS | ψ⟩`! -/
+    Over any `CommRingOps R`, if `W^T W = I`, `[W, QS ⊗ I_C + I_S ⊗ QC] = 0`, `⟨τ | τ⟩ = 1`,
+    and `W (ψ ⊗ τ) = ψ' ⊗ τ` for a SINGLE input state `ψ`, then `⟨ψ' | QS | ψ'⟩ = ⟨ψ | QS | ψ⟩`. -/
 theorem way_product_state_expectation_eq {dS dC : Nat}
     (QS : Mat dS dS R) (QC : Mat dC dC R) (W : Mat (dS * dC) (dS * dC) R)
     (ψ ψ' : Fin dS → R) (τ : Fin dC → R)
@@ -333,9 +333,9 @@ theorem symm_eq_zero_of_basis_and_pair_quad {n : Nat} (M : Mat n n R)
   exact eq_zero_of_add_self_eq_zero h2
 
 /-- **Theorem 1A — Exact Product-State WAY Pullback Lock (`way_product_catalysis_pullback_eq`)**:
-    Over ANY `LinearOrderedCommRing R`, if `QS` is symmetric, `W^T W = I`,
+    Over any `LinearOrderedCommRing R`, if `QS` is symmetric, `W^T W = I`,
     `[W, QS ⊗ I_C + I_S ⊗ QC] = 0`, `⟨τ | τ⟩ = 1`, and `W (|i⟩ ⊗ τ) = (U |i⟩) ⊗ τ` for every
-    system basis state `|i⟩`, then `U^T * QS * U = QS`! -/
+    system basis state `|i⟩`, then `U^T * QS * U = QS`. -/
 theorem way_product_catalysis_pullback_eq {dS dC : Nat}
     (QS U : Mat dS dS R) (QC : Mat dC dC R)
     (W : Mat (dS * dC) (dS * dC) R) (τ : Fin dC → R)
@@ -371,7 +371,7 @@ theorem way_product_catalysis_pullback_eq {dS dC : Nat}
 
 /-- **Theorem 1B — Exact Product-State WAY Commutation Law (`way_product_catalysis_commutes`)**:
     Under the hypotheses of `way_product_catalysis_pullback_eq`, if `U * U^T = I_S`,
-    then `[U, QS] = 0` (`U * QS = QS * U`) identically! -/
+    then `[U, QS] = 0` (`U * QS = QS * U`) identically. -/
 theorem way_product_catalysis_commutes {dS dC : Nat}
     (QS U : Mat dS dS R) (QC : Mat dC dC R)
     (W : Mat (dS * dC) (dS * dC) R) (τ : Fin dC → R)
@@ -409,7 +409,7 @@ theorem hadamard2Q_orthogonal :
 /-- **Concrete WAY Obstruction on Single Input `|0⟩` (`no_exact_catalytic_hadamard_any_finite_catalyst`)**:
     Over `DyadicQ`, for `QS = pauliZ2Q = diag(1, -1)` and `U = hadamard2Q`, there exists NO
     catalyst dimension `dC`, NO charge `QC : Mat dC dC DyadicQ`, NO unit state `τ` (`⟨τ | τ⟩ = 1`),
-    and NO charge-conserving orthogonal/isometric `W` mapping `(|0⟩ ⊗ τ) ↦ ((H |0⟩) ⊗ τ)`! -/
+    and NO charge-conserving orthogonal/isometric `W` mapping `(|0⟩ ⊗ τ) ↦ ((H |0⟩) ⊗ τ)`. -/
 theorem no_exact_catalytic_hadamard_any_finite_catalyst
     (dC : Nat) (QC : Mat dC dC DyadicQ)
     (W : Mat (2 * dC) (2 * dC) DyadicQ) (τ : Fin dC → DyadicQ)
@@ -444,7 +444,7 @@ open CommRingOps
 
 variable {R : Type} [CommRingOps R]
 
-/-- Kraus / Gram square-root reshaper: `Tr_C(F F^T) = M M^T` (`M = partialTraceFactor F`) unconditionally! -/
+/-- Kraus / Gram square-root reshaper: `Tr_C(F F^T) = M M^T` (`M = partialTraceFactor F`) unconditionally. -/
 def partialTraceFactor {dS dC K : Nat} (F : Mat (dS * dC) K R) : Mat dS (dC * K) R :=
   fun i u => let (τ, k) := splitIdx u; F (encodePair (i, τ)) k
 
@@ -468,8 +468,8 @@ theorem conj_kron_gram_eq {dS rS dC rC : Nat}
       ← matMul_assoc W (matKron AS BC) _, matMul_assoc (matMul W (matKron AS BC)) _ (transpose W)]
 
 /-- **Unconditional PSD of Reduced Evolved Bipartite States (`partialTraceCat_conj_kron_gram`)**:
-    For ANY `P_S = AS AS^T` and `P_C = BC BC^T` and ANY `W`, `Tr_C(W (P_S ⊗ P_C) W^T)` is
-    unconditionally `M M^T` = an explicit sum of `dC * (rS * rC)` rank-1 squares `M_u M_u^T`! -/
+    For any `P_S = AS AS^T` and `P_C = BC BC^T` and any `W`, `Tr_C(W (P_S ⊗ P_C) W^T)` is
+    unconditionally `M M^T` = an explicit sum of `dC * (rS * rC)` rank-1 squares `M_u M_u^T`. -/
 theorem partialTraceCat_conj_kron_gram {dS rS dC rC : Nat}
     (W : Mat (dS * dC) (dS * dC) R) (AS : Mat dS rS R) (BC : Mat dC rC R) :
     let M := partialTraceFactor (matMul W (matKron AS BC))
@@ -505,10 +505,10 @@ theorem conserved_charge_marginal_balance {dS dC : Nat}
 
 /-- **Theorem 2A — Johan Åberg (`PRL 2014`) Entangled Marginal Catalysis Lock
     (`aberg_marginal_catalysis_locks_first_moment`)**:
-    Over ANY `CommRingOps R` and in EVERY finite catalyst dimension `dC`, even allowing arbitrary
+    Over any `CommRingOps R` and in every finite catalyst dimension `dC`, even allowing arbitrary
     system-catalyst entanglement in `ρ' = W (ρ_S ⊗ σ_C) W^T`, if `Tr(ρ_S) = 1`, `Tr(σ_C) = 1`,
     and `Tr_S(ρ') = σ_C` (**exact marginal catalyst restoration**), then
-    `Tr(QS · Tr_C(ρ')) = Tr(QS · ρ_S)` (`Tr(QC · σ_C)` cancels identically!). -/
+    `Tr(QS · Tr_C(ρ')) = Tr(QS · ρ_S)` (`Tr(QC · σ_C)` cancels identically). -/
 theorem aberg_marginal_catalysis_locks_first_moment {dS dC : Nat}
     (QS : Mat dS dS R) (QC : Mat dC dC R) (W : Mat (dS * dC) (dS * dC) R)
     (ρS : Mat dS dS R) (σC : Mat dC dC R)
@@ -555,9 +555,9 @@ theorem gram_diag_zero_vanish {d K : Nat} (M : Mat d K R) (i : Fin d)
   · exact finSum_eq_zero (fun k => by show M j k * M i k = 0; rw [hrow k, mul_zero])
 
 /-- **Theorem 2B — Extremal Eigenstate Freezing (`aberg_extremal_eigenstate_frozen`)**:
-    Over ANY `LinearOrderedCommRing R`, if `ρ'_S = M M^T` (`M : Mat 2 K R`), `Tr(ρ'_S) = 1`,
+    Over any `LinearOrderedCommRing R`, if `ρ'_S = M M^T` (`M : Mat 2 K R`), `Tr(ρ'_S) = 1`,
     and `Tr(Z · ρ'_S) = 1`, then `2 * ρ'_{1,1} = 0 ⟹ ρ'_{1,1} = 0 ⟹ ∀ k, M_{1,k} = 0`,
-    forcing `ρ'_{0,1} = ρ'_{1,0} = 0` and **`ρ'_S = |0⟩⟨0|` IDENTICALLY**! -/
+    forcing `ρ'_{0,1} = ρ'_{1,0} = 0` and **`ρ'_S = |0⟩⟨0|` identically**. -/
 theorem aberg_extremal_eigenstate_frozen {K : Nat} (M : Mat 2 K R)
     (hTr : matTrace (matMul M (transpose M)) = 1)
     (hZ : matTrace (matMul pauliZ2R (matMul M (transpose M))) = 1) :
@@ -582,7 +582,7 @@ theorem aberg_extremal_eigenstate_frozen {K : Nat} (M : Mat 2 K R)
 
 /-- Arbitrary-dimension generalization (`aberg_unique_max_eigenstate_frozen`):
     if `qS : Fin dS → R` attains a strict unique maximum at `i0 : Fin dS`, `ρ'_S = M M^T`,
-    `Tr(ρ'_S) = 1`, and `Tr(diag(qS) · ρ'_S) = qS i0`, then `ρ'_S = |i0⟩⟨i0|` identically! -/
+    `Tr(ρ'_S) = 1`, and `Tr(diag(qS) · ρ'_S) = qS i0`, then `ρ'_S = |i0⟩⟨i0|` identically. -/
 theorem aberg_unique_max_eigenstate_frozen {dS K : Nat}
     (qS : Fin dS → R) (i0 : Fin dS) (M : Mat dS K R)
     (hMax : ∀ i : Fin dS, i ≠ i0 → qS i < qS i0)
@@ -633,9 +633,9 @@ def projPlusQ : Mat 2 2 DyadicQ := projKet (matVec hadamard2Q (stdKet (0 : Fin 2
 
 /-- **Theorem 2C — No Marginal Catalytic Hadamard (`aberg_no_marginal_catalytic_hadamard`)**:
     Under `[W, Z_S ⊗ I_C + I_S ⊗ QC] = 0` and exact marginal catalyst restoration `σ'_C = σ_C`
-    on ANY finite-dimensional PSD catalyst `σ_C = B B^T` (`Tr(σ_C) = 1`), starting from `|0⟩⟨0|`
+    on any finite-dimensional PSD catalyst `σ_C = B B^T` (`Tr(σ_C) = 1`), starting from `|0⟩⟨0|`
     leaves the reduced system state **100% frozen in `|0⟩⟨0|`** (`‖ρ'_S - |+⟩⟨+|‖_F^2 = 1`,
-    Born overlap `⟨+ | ρ'_S | +⟩ = 1/2 < 2/3` — impossible even at bounded error `2/3`)! -/
+    Born overlap `⟨+ | ρ'_S | +⟩ = 1/2 < 2/3` — impossible even at bounded error `2/3`). -/
 theorem aberg_no_marginal_catalytic_hadamard
     (dC rC : Nat) (B : Mat dC rC DyadicQ) (QC : Mat dC dC DyadicQ)
     (W : Mat (2 * dC) (2 * dC) DyadicQ)
@@ -754,10 +754,10 @@ theorem absR_neg (x : R) : absR (-x) = absR x := by
   rw [h1, one_mul]
 
 /-- **Theorem 3A — Quantitative WAY Battery-Drain Inequality (`way_battery_drain_bound`)**:
-    Over ANY decidably-ordered `LinearOrderedCommRing R`, for ANY diagonal catalyst charge
+    Over any decidably-ordered `LinearOrderedCommRing R`, for any diagonal catalyst charge
     `QC = diagMat qC` bounded by `∀ τ, |qC(τ)| ≤ C_max` (e.g. `c` additive Pauli-`Z` modes with
     `C_max = c`), every charge-conserving evolution `ρ' = W ρ W^T` satisfies:
-    `|Tr(QS ρ'_S) - Tr(QS ρ_S)| = |Tr(QC (σ_C - σ'_C))| ≤ C_max * ∑_τ |σ_C(τ,τ) - σ'_C(τ,τ)|`! -/
+    `|Tr(QS ρ'_S) - Tr(QS ρ_S)| = |Tr(QC (σ_C - σ'_C))| ≤ C_max * ∑_τ |σ_C(τ,τ) - σ'_C(τ,τ)|`. -/
 theorem way_battery_drain_bound {dS dC : Nat}
     (QS : Mat dS dS R) (qC : Fin dC → R) (C_max : R) (W ρ : Mat (dS * dC) (dS * dC) R)
     (hW : matMul (transpose W) W = matId (dS * dC))
@@ -841,7 +841,7 @@ private theorem additiveCharge_ladder_diag {L : Nat} (p q : Fin 2 × Fin L) :
     · exact absurd rfl hb
 
 /-- Coupled qubit-flip + cyclic-shift unitary `pauliX2R ⊗ cyclicShiftMat L` conserves total
-    charge `Z_S ⊗ I_L + I_2 ⊗ diag(2τ)` **identically on every interior rung `0 ≤ τ < L - 1`**! -/
+    charge `Z_S ⊗ I_L + I_2 ⊗ diag(2τ)` **identically on every interior rung `0 ≤ τ < L - 1`**. -/
 theorem cyclicShift_conserves_charge_away_from_boundary {L : Nat}
     (τ : Fin L) (hInt : τ.val + 1 < L) :
     let W_cyc : Mat (2 * L) (2 * L) R := matKron pauliX2R (cyclicShiftMat L)
@@ -891,7 +891,7 @@ def abergLadderUnitary (L : Nat) (V : Mat 2 2 R) : Mat (2 * L) (2 * L) R :=
     if chargeSector p = k then if 1 ≤ k ∧ k < L then V p.1 q.1 else if p = q then 1 else 0 else 0
 
 /-- **Exact Global Charge Commutation (`abergLadderUnitary_commutes_charge`)**:
-    For EVERY `L : Nat` and EVERY `V : Mat 2 2 R`, `[abergLadderUnitary L V, Q_tot] = 0`! -/
+    For every `L : Nat` and every `V : Mat 2 2 R`, `[abergLadderUnitary L V, Q_tot] = 0`. -/
 theorem abergLadderUnitary_commutes_charge (L : Nat) (V : Mat 2 2 R) :
     let W := abergLadderUnitary L V
     let Q := additiveCharge pauliZ2R (diagMat (abergLadderCharge (R := R) L))
@@ -922,7 +922,7 @@ theorem abergLadderUnitary_commutes_charge (L : Nat) (V : Mat 2 2 R) :
   · simp [hsec, zero_mul, mul_zero]
 
 /-- **Exact Orthogonality of `abergLadderUnitary` (`abergLadderUnitary_orthogonal`)**:
-    Whenever `V^T V = I_2`, `abergLadderUnitary L V` is orthogonal on `2 * L` for ALL `L : Nat`! -/
+    Whenever `V^T V = I_2`, `abergLadderUnitary L V` is orthogonal on `2 * L` for ALL `L : Nat`. -/
 theorem abergLadderUnitary_orthogonal (L : Nat) (V : Mat 2 2 R)
     (hV : matMul (transpose V) V = matId 2) :
     matMul (transpose (abergLadderUnitary L V)) (abergLadderUnitary L V) = matId (2 * L) := by
@@ -1007,12 +1007,12 @@ open CommRingOps LinearOrderedCommRing
 variable {R : Type} [LinearOrderedCommRing R] [DecidableRel (α := R) (· < ·)]
 
 /-- **Master Finite-`L` Ladder Drift Law (`aberg_ladder_general_drift`)**:
-    For ANY `L ≥ 2`, ANY `w ≥ 0`, and ANY `V : Mat 2 2 R` with unit first column
+    For any `L ≥ 2`, any `w ≥ 0`, and any `V : Mat 2 2 R` with unit first column
     `V 0 0 ^ 2 + V 1 0 ^ 2 = 1` (let `p := V 1 0 ^ 2 ≥ 0`), evolving `|0⟩⟨0| ⊗ (w I_L)` under
     `W = abergLadderUnitary L V` leaves all interior rungs `0 < τ < L - 1` invariant (`σ'_C(τ,τ) = w`),
-    shifts boundaries to `(1 - p)w` and `(1 + p)w`, and produces exact `ℓ_1` trace-norm drift `2 * p * w`!
-    - For `V = pauliX2R` (`p = 1`, `w = 1/L`): exact **`2/L` trace-norm (`1/L` TVD) drift**!
-    - For `V = hadamard2Q` (`p = 1/2`, `w = 1/L`): exact **`1/L` trace-norm drift**! -/
+    shifts boundaries to `(1 - p)w` and `(1 + p)w`, and produces exact `ℓ_1` trace-norm drift `2 * p * w`.
+    - For `V = pauliX2R` (`p = 1`, `w = 1/L`): exact **`2/L` trace-norm (`1/L` TVD) drift**.
+    - For `V = hadamard2Q` (`p = 1/2`, `w = 1/L`): exact **`1/L` trace-norm drift**. -/
 theorem aberg_ladder_general_drift {L : Nat} (hL : 2 ≤ L) (V : Mat 2 2 R)
     (hColUnit : V 0 0 * V 0 0 + V 1 0 * V 1 0 = 1) (w : R) (hw : le 0 w) :
     let p := V 1 0 * V 1 0
@@ -1124,7 +1124,7 @@ theorem aberg_ladder_general_drift {L : Nat} (hL : 2 ≤ L) (V : Mat 2 2 R)
     rw [show w - (1 + p) * w = -(p * w) by poly_ring_r, absR_neg, hpw_abs]
   rw [hTerm0, hTermMid, hTermLast]; show (p * w + 0) + p * w = ((0 + 1) + 1) * p * w; poly_ring_r
 
-/-- Specialization to ladder flip `V = pauliX2R` (`p = 1`): exact **`2/L` trace-norm (`1/L` TVD) drift**! -/
+/-- Specialization to ladder flip `V = pauliX2R` (`p = 1`): exact **`2/L` trace-norm (`1/L` TVD) drift**. -/
 theorem aberg_ladder_uniform_drift_exact {L : Nat} (hL : 2 ≤ L) (w : R) (hw : le 0 w) :
     let σC : Mat L L R := matScale w (matId L)
     let W : Mat (2 * L) (2 * L) R := abergLadderUnitary L pauliX2R
@@ -1153,10 +1153,10 @@ private theorem absR_intCast_way (z : Int) : absR (intCast z : R) = natCast z.na
       rw [absR_neg, absR_of_nonneg (natCast_nonneg_way (n + 1))]
 
 /-- **Exact Battery-Drain Saturation (`way_battery_drain_tight_aberg_ladder`)**:
-    For EVERY `L ≥ 2`, EVERY orthogonal `V : Mat 2 2 R`, and `C_max = L - 1` (`c = L - 1`
+    For every `L ≥ 2`, every orthogonal `V : Mat 2 2 R`, and `C_max = L - 1` (`c = L - 1`
     additive spin modes), `abergLadderUnitary L V` on `|0⟩⟨0| ⊗ (w I_L)` (`w ≥ 0`) saturates
     `way_battery_drain_bound` with **EXACT EQUALITY**:
-    `|Tr(Z_S ρ'_S) - Tr(Z_S ρ_S)| = (L - 1) * ∑_τ |σ_C(τ,τ) - σ'_C(τ,τ)|`! -/
+    `|Tr(Z_S ρ'_S) - Tr(Z_S ρ_S)| = (L - 1) * ∑_τ |σ_C(τ,τ) - σ'_C(τ,τ)|`. -/
 theorem way_battery_drain_tight_aberg_ladder {L : Nat} (hL : 2 ≤ L) (V : Mat 2 2 R)
     (hV : matMul (transpose V) V = matId 2) (w : R) (hw : le 0 w) :
     let qC := abergCenteredCharge (R := R) L; let W := abergLadderUnitary L V
@@ -1232,7 +1232,7 @@ theorem way_battery_drain_tight_aberg_ladder {L : Nat} (hL : 2 ≤ L) (V : Mat 2
 
 end AbergLadderDrift
 
-/-- Specialization to Hadamard ladder `V = hadamard2Q` (`p = 1/2`): exact **`1/L` trace-norm drift**! -/
+/-- Specialization to Hadamard ladder `V = hadamard2Q` (`p = 1/2`): exact **`1/L` trace-norm drift**. -/
 theorem aberg_hadamard_ladder_drift_exact {L : Nat} (hL : 2 ≤ L) (w : DyadicQ)
     (hw : LinearOrderedCommRing.le 0 w) :
     let σC : Mat L L DyadicQ := matScale w (matId L)
@@ -1275,7 +1275,7 @@ def dualLogicalZ4Q : Mat 4 4 DyadicQ := fun i j =>
     On a 2-qubit (`4`-dim) system with total additive charge `QS_2 = Z ⊗ I + I ⊗ Z = diag(2, 0, 0, -2)`,
     `uDualH4Q` is symmetric and orthogonal, commutes **identically** with `Z ⊗ I + I ⊗ Z`, and maps
     `|0_L⟩ = |01⟩ ↦ |+_L⟩ = (|01⟩ + |10⟩)/√2` (shifting logical `⟨Z_L⟩` from `1` to `0`) with
-    **ZERO catalyst and ZERO error**! -/
+    **zero catalyst and zero error**. -/
 theorem dual_rail_dfs_exact_hadamard :
     transpose uDualH4Q = uDualH4Q ∧
     matMul (transpose uDualH4Q) uDualH4Q = matId 4 ∧

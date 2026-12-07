@@ -531,7 +531,7 @@ theorem efi_requires_restricted_observables {Obs : Type} {dS dE : Nat}
   rw [htr] at hbias
   exact not_lt_of_le_ord (le_trans P.stat_separated.2 hbias) hgap
 
-/-- Exact single-copy pure-state overlap `<φ | (c · I_D) | φ> = c` for ANY unit complex state `φ`. -/
+/-- Exact single-copy pure-state overlap `<φ | (c · I_D) | φ> = c` for any unit complex state `φ`. -/
 theorem maximally_mixed_pure_state_fidelity {D : Nat} (c : R)
     {φ : CState D R} (hφ : cNormSq φ = 1) :
     cQuadForm φ (matOfRealC (matScale c (matId D))) φ = ofReal c := by
@@ -607,8 +607,8 @@ theorem rhoProd0_rank1_stateKt_zero :
 
 /-- **`bell_marginal_not_high_fidelity_any_pure_state`**:
     Whereas `rhoProd0 = |0⟩⟨0|` is pure (`Tr(ρ₀²) = 1`, `StateKt = 0`), the Bell marginal
-    `rhoBell1 = I₂ / 2` has exact single-copy overlap `⟨φ | rhoBell1 | φ⟩ = 1/2` with **EVERY**
-    unit pure state `φ : CState 2 DyadicQ` (real or complex, of ANY description complexity!),
+    `rhoBell1 = I₂ / 2` has exact single-copy overlap `⟨φ | rhoBell1 | φ⟩ = 1/2` with **every**
+    unit pure state `φ : CState 2 DyadicQ` (real or complex, of any description complexity),
     so NO unit pure state achieves fidelity `fidMin > 1/2` (in particular `fidMin = 1`). -/
 theorem bell_marginal_not_high_fidelity_any_pure_state :
     (∀ φ : CState 2 DyadicQ, cNormSq φ = 1 →
@@ -629,7 +629,7 @@ theorem bell_marginal_not_high_fidelity_any_pure_state :
     `psiPlus00 = |+0⟩` (1-gate circuit `[H₀]`, pure marginal `|+⟩⟨+|`, purity `1`) vs.
     `psiBell00 = (|00⟩ + |11⟩)/√2` (2-gate circuit `[H₀, CNOT_{0→1}]`, mixed marginal `I₂/2`,
     purity `1/2`) has Frobenius separation `Δ_stat = 1/2 > 0` yet **exact zero bias (`ε_comp = 0`)**
-    under **EVERY** classical computational-basis (`Z`-diagonal) observable `diag(d₀, d₁)`! -/
+    under **every** classical computational-basis (`Z`-diagonal) observable `diag(d₀, d₁)`. -/
 def dyadic_plus_vs_bell_efiPair : EFIPair (Fin 2 → DyadicQ) 2 2 DyadicQ where
   ψ₀ := psiPlus00
   ψ₁ := psiBell00
@@ -710,10 +710,10 @@ variable {R : Type} [LinearOrderedCommRing R]
     Suppose `G : Fin K → CState D R` is a keyed unit-state family where every `G k` has exact
     synthesis of description length `≤ k_yes`, and `H : Fin M → CState D R` is a reference
     ensemble with a certified `NO`-indicator `isNo : Fin M → Bool` covering fraction `≥ 1 - δ`
-    (`(1 - δ) · M ≤ ∑_m [isNo m]`). Then ANY single-copy `GapH` decider `dec`:
+    (`(1 - δ) · M ≤ ∑_m [isNo m]`). Then any single-copy `GapH` decider `dec`:
     1. Accepts `100%` of `G` (`prsAcceptCount dec G = K`),
     2. Accepts at most `δ · M` of `H` (`prsAcceptCount dec H ≤ δ · M`), and
-    3. Breaks `1-PRS` security with scaled advantage `prsScaledAdvantage dec G H ≥ (1 - δ) · K · M`! -/
+    3. Breaks `1-PRS` security with scaled advantage `prsScaledAdvantage dec G H ≥ (1 - δ) · K · M`. -/
 theorem gapH_decider_breaks_1prs {P : Type} {D K M : Nat}
     {descLen : P → Nat} {S : StateSynthesizer P D R} {fidMin δ : R} {k_yes k_no : Nat}
     (G : Fin K → CState D R) (H : Fin M → CState D R)
@@ -765,7 +765,7 @@ theorem gapH_decider_breaks_1prs {P : Type} {D K M : Nat}
 /-- **Converse Equivalence Core (`secure_1prs_implies_gapH_hardness`)**:
     If a short-key `1-PRS` `(G, H)` is `ε_prs`-secure against a distinguisher class `𝒟`
     (`prsScaledAdvantage dec G H ≤ ε_prs · K · M` for all `dec ∈ 𝒟`) with `ε_prs < 1 - δ`
-    and `K > 0, M > 0`, then NO distinguisher in `𝒟` can decide `GapH`! -/
+    and `K > 0, M > 0`, then NO distinguisher in `𝒟` can decide `GapH`. -/
 theorem secure_1prs_implies_gapH_hardness {P : Type} {D K M : Nat}
     {descLen : P → Nat} {S : StateSynthesizer P D R} {fidMin δ ε_prs : R} {k_yes k_no : Nat}
     (hK : 0 < K) (hM : 0 < M)
@@ -882,9 +882,9 @@ theorem one_design_c1_overlap_norm_sum {M D : Nat} (E : ComplexProj1Design M D R
       ← mul_assoc, ← ofReal_mul, mul_comm (natCast D) E.c1, E.c1_norm]
 
 /-- **`prsMembershipScore_exact_mean_on_1design`**:
-    For ANY keyed unit-state family `G : Fin K → CState D R` and ANY exact 1-design
+    For any keyed unit-state family `G : Fin K → CState D R` and any exact 1-design
     `E : ComplexProj1Design M D R`, `D · ∑_{m < M} prsMembershipScore G (E_m) = K · M`
-    (so the exact ensemble mean over ANY 1-design is `K / D`!). -/
+    (so the exact ensemble mean over any 1-design is `K / D`). -/
 theorem prsMembershipScore_exact_mean_on_1design {K M D : Nat}
     (G : Fin K → CState D R) (hG_unit : ∀ k : Fin K, cNormSq (G k) = 1)
     (E : ComplexProj1Design M D R) :
@@ -911,7 +911,7 @@ theorem prsMembershipScore_exact_mean_on_2design {K M D : Nat}
 /-- **Classical-Oracle (`NP`) Blindness to Quantum Input States (`classical_oracle_query_state_blind`)**:
     Any classical oracle algorithm `A : (Q_cl → Bool) → Bool` whose oracle queries are purely
     classical strings `q : Q_cl` (independent of the quantum state `φ : CState D R`) achieves
-    exact `0` scaled distinguishing advantage (`prsScaledAdvantage = 0`) for EVERY oracle `L`! -/
+    exact `0` scaled distinguishing advantage (`prsScaledAdvantage = 0`) for every oracle `L`. -/
 theorem classical_oracle_query_state_blind {Q_cl : Type} {K M D : Nat}
     (A : (Q_cl → Bool) → Bool) (L : Q_cl → Bool)
     (G : Fin K → CState D R) (H : Fin M → CState D R) :
@@ -955,10 +955,10 @@ theorem prsMembershipScore_ge_one_on_family {K D : Nat}
 
 /-- **Why `PromiseBQP` (`PromiseGapOracle`) Cannot Run the Uniform-Key Swap Test Alone**:
     If `p` is the physical uniform-key Swap-Test acceptance probability
-    (`2 · K · p = K + prsMembershipScore G φ`), then for ANY `K ≥ 4` and any input state `φ`
+    (`2 · K · p = K + prsMembershipScore G φ`), then for any `K ≥ 4` and any input state `φ`
     with `prsMembershipScore G φ ≤ 1` (including BOTH orthonormal `PRS` states `G k₀` where
-    `score = 1` AND 1-design states where mean `score = K / D ≤ 1`!), `p` lies strictly inside
-    `OffPromiseZone` `(1/3, 2/3)`, so `¬ InPromiseGap p`! -/
+    `score = 1` AND 1-design states where mean `score = K / D ≤ 1`), `p` lies strictly inside
+    `OffPromiseZone` `(1/3, 2/3)`, so `¬ InPromiseGap p`. -/
 theorem swapTest_uniform_key_in_offPromiseZone {K D : Nat} (hK4 : 4 ≤ K)
     (G : Fin K → CState D R) (φ : CState D R) (hscore_le : le (prsMembershipScore G φ) 1)
     {p : R} (hp : natCast 2 * natCast K * p = natCast K + prsMembershipScore G φ) :
@@ -1055,7 +1055,7 @@ theorem cappPrsDecider_eq_true_iff {D : Nat} {μ : CState D R → R} {ε : R}
     exact Or.inl hgt
 
 /-- **`capp_breaks_bounded_key_prs` (Kretschmer's Schism Core — `CAPP` Breaks Every Bounded-Key `PRS`)**:
-    Let `G : Fin K → CState D R` be ANY keyed unit-state family (`2 * K ≤ D`), let `E` be ANY
+    Let `G : Fin K → CState D R` be any keyed unit-state family (`2 * K ≤ D`), let `E` be any
     exact 1-design `ComplexProj1Design M D R`, and let `O` be a `CAPPOracle` for
     `prsMembershipScore G` with `4 * ε < 1`. Then the 1-call threshold decider `cappPrsDecider O`:
     1. Accepts **every** `PRS` state `G k₀` (`prsAcceptCount = K`, `100%` completeness),
@@ -1236,7 +1236,7 @@ end SchismBooleanDecider
 
 /-- Concrete `DyadicQ` non-vacuity check for `capp_breaks_bounded_key_prs` (`D = 4, K = 1, M = 4`):
     1-key 2-qubit Bell family vs. 4-state computational-basis 1-design, exact `CAPPOracle` (`ε = 0`),
-    accepting `1 / 1` of `G` and rejecting `3 / 4` (`≥ 1/2`) of the 1-design! -/
+    accepting `1 / 1` of `G` and rejecting `3 / 4` (`≥ 1/2`) of the 1-design. -/
 theorem dyadic_capp_breaks_prs_witness :
     let bellKey : Fin 1 → CState 4 DyadicQ :=
       fun _ idx => ComplexPair.ofReal (psiBell00 idx)
@@ -1364,7 +1364,7 @@ private theorem isBoolPrefix_of_getD_eq :
 
 /-- **5-Line Constructive Kraft Cylinder Bound (`prefixFree_short_code_card_le`)**:
     Any pairwise prefix-incomparable family `short : Fin C → List Bool` of codewords of length
-    `≤ L` injects into `Fin L → Bool` via `padBoolListTo L`, forcing `C ≤ 2 ^ L`! -/
+    `≤ L` injects into `Fin L → Bool` via `padBoolListTo L`, forcing `C ≤ 2 ^ L`. -/
 theorem prefixFree_short_code_card_le {C L : Nat} (short : Fin C → List Bool)
     (hpf : ∀ a b : Fin C, a ≠ b → isBoolPrefix (short a) (short b) = false)
     (hlen : ∀ a : Fin C, (short a).length ≤ L) : C ≤ 2 ^ L := by
@@ -1527,7 +1527,7 @@ theorem extractTrueFin_injective : ∀ {N : Nat} (pred : Fin N → Bool)
     and `O_for : Fin N → (Fin Q → Bool)` `ε`-approximates each `ψ i`
     (`∀ i, Close ε (synthFromOracle (O_for i)) (ψ i)`), then:
     1. `O_for` is **strictly injective** (`O_for i = O_for j → i = j`), and
-    2. **`N ≤ 2 ^ Q`**! -/
+    2. **`N ≤ 2 ^ Q`**. -/
 theorem separated_states_require_distinct_oracles {D Q N : Nat}
     {R : Type} [CommRingOps R]
     (synthFromOracle : (Fin Q → Bool) → CState D R)
@@ -1594,7 +1594,7 @@ theorem StateCloseL1_triangle_two {D : Nat} {R : Type} [LinearOrderedCommRing R]
     If `ψ : Fin N → CState D R` are unit states with pairwise squared-overlap `< 1 - 4δ`
     (`¬ HasFidelityAtLeast (1 - 4δ) (ψ i) (ψ j)` for `i ≠ j`), and `synthFromOracle (O_for i)`
     are unit states achieving `HasFidelityAtLeast (1 - δ) (synthFromOracle (O_for i)) (ψ i)`,
-    then `O_for` is strictly injective and `N ≤ 2 ^ Q`! -/
+    then `O_for` is strictly injective and `N ≤ 2 ^ Q`. -/
 theorem separated_states_require_distinct_oracles_fidelity {D Q N : Nat}
     {R : Type} [LinearOrderedCommRing R]
     (synthFromOracle : (Fin Q → Bool) → CState D R) (δ : R)
@@ -1631,11 +1631,11 @@ theorem separated_states_require_distinct_oracles_fidelity {D Q N : Nat}
   exact ⟨hinj, bool_table_card_le_two_pow O_for hinj⟩
 
 /-- **Prefix-Free Classical Description Length Lower Bound (`aaronson_kuperberg_prefixFree_incompressibility`)**:
-    Under the hypotheses of `separated_states_require_distinct_oracles` with `1 ≤ N`, for ANY
+    Under the hypotheses of `separated_states_require_distinct_oracles` with `1 ≤ N`, for any
     prefix-free classical decoder `decode : List Bool → Option (Fin Q → Bool)` and program
     assignment `progOf : Fin N → List Bool` (`decode (progOf i) = some (O_for i)` and pairwise
     prefix-incomparable), **at least half** of the `N` oracle tables require prefix-free
-    classical description length `≥ ⌊log₂ N⌋` (and a fortiori `≥ ⌊log₂ N⌋ - 1`)! -/
+    classical description length `≥ ⌊log₂ N⌋` (and a fortiori `≥ ⌊log₂ N⌋ - 1`). -/
 theorem aaronson_kuperberg_prefixFree_incompressibility {D Q N : Nat}
     {R : Type} [CommRingOps R]
     (hN : 1 ≤ N)
@@ -1700,10 +1700,10 @@ theorem aaronson_kuperberg_prefixFree_incompressibility {D Q N : Nat}
   exact ⟨hlong_ge, by omega⟩
 
 /-- **Plain (Non-Prefix-Free) Classical Description Length Lower Bound (`aaronson_kuperberg_plain_incompressibility`)**:
-    Even WITHOUT prefix-freeness, for ANY classical decoder `decode : List Bool → Option (Fin Q → Bool)`
+    Even WITHOUT prefix-freeness, for any classical decoder `decode : List Bool → Option (Fin Q → Bool)`
     and `progOf : Fin N → List Bool` (`decode (progOf i) = some (O_for i)`), at least half of the
-    `N` oracle tables (`N ≤ 2 * count`, and strictly `N + 2 ≤ 2 * count` for `N ≥ 2`!) require
-    plain classical description length `≥ ⌊log₂ N⌋ - 1`! -/
+    `N` oracle tables (`N ≤ 2 * count`, and strictly `N + 2 ≤ 2 * count` for `N ≥ 2`) require
+    plain classical description length `≥ ⌊log₂ N⌋ - 1`. -/
 theorem aaronson_kuperberg_plain_incompressibility {D Q N : Nat}
     {R : Type} [CommRingOps R]
     (hN : 1 ≤ N)

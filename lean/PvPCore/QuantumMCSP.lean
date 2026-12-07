@@ -1019,7 +1019,7 @@ theorem hardSeq_disagrees {α : Type} (evalIdx : α → Nat → Bool) :
 /-- **Constructive Hard Truth-Table Constructor (`hardTable`)**:
     Given any list `L : List α` of `< 2 ^ (2 ^ n)` circuits and any evaluator
     `eval : α → (Fin n → Bool) → Bool`, builds a concrete Boolean function `(Fin n → Bool) → Bool`
-    not computed by ANY `c ∈ L`, using zero `Classical.choice`. -/
+    not computed by any `c ∈ L`, using zero `Classical.choice`. -/
 def hardTable {α : Type} {n : Nat} (L : List α) (eval : α → (Fin n → Bool) → Bool) :
     (Fin n → Bool) → Bool :=
   fun x =>
@@ -1047,7 +1047,7 @@ theorem hardTable_disagrees_witness {α : Type} {n : Nat} (L : List α)
   exact hne
 
 /-- **Combinatorial Pigeonhole / Constructive Shannon Diagonalization (`exists_bool_table_outside_circuit_list`)**:
-    For ANY list `L` of circuits and evaluator `eval : α → (Fin n → Bool) → Bool`, if
+    For any list `L` of circuits and evaluator `eval : α → (Fin n → Bool) → Bool`, if
     `L.length < 2 ^ (2 ^ n)`, then `hardTable L eval` is computed by NO circuit in `L`. -/
 theorem hardTable_not_computed_by_list {α : Type} {n : Nat} (L : List α)
     (eval : α → (Fin n → Bool) → Bool) (hL : L.length < 2 ^ (2 ^ n)) :
@@ -1212,7 +1212,7 @@ private theorem filter_any_length_le {α β : Type} (T : List β) (hnd : T.Nodup
 
 /-- **Exact Anti-Largeness Counting Bound (`anti_largeness_count_le_circuit_list`)**:
     Among all `2 ^ (2 ^ n)` Boolean functions in `allBoolTables n`, the number of functions
-    computed by ANY circuit in `L` is at most `L.length`. -/
+    computed by any circuit in `L` is at most `L.length`. -/
 theorem anti_largeness_count_le_circuit_list {α : Type} {n : Nat} (L : List α)
     (eval : α → (Fin n → Bool) → Bool) :
     ((allBoolTables n).filter (isComputedByList L eval)).length ≤ L.length := by
@@ -1230,7 +1230,7 @@ theorem anti_largeness_count_le_circuit_list {α : Type} {n : Nat} (L : List α)
        (and hence outside `InCleanMCSP n a s` and `InRevCleanMCSP n a s`).
     2. Whenever `2 * (1 + 3 * w + w^2 + w^3) ^ s < 2 ^ (2 ^ n)`, strictly fewer than HALF
        (`< 2 ^ (2 ^ n) / 2` in doubled form `2 * easyCount < 2 ^ (2 ^ n)`) of all `n`-bit Boolean
-       truth tables admit size-`≤ s` bounded-error quantum circuits! -/
+       truth tables admit size-`≤ s` bounded-error quantum circuits. -/
 theorem shannon_quantum_mcsp_anti_largeness (n a s : Nat) :
     let w := (n + 1) + a
     let L := allCircuitsLe w s

@@ -516,7 +516,7 @@ theorem bornAcceptProb_eq_scaled_mass {n : Nat} (c : CircuitCode n) (q : Fin n) 
       simp only [↓reduceIte]
       exact (evalCircuitMat_born_scaled_int_bound c r (zeroBasis n)).1
 
-/-- Exact integer path-gap formula for `echoCircuit` (NO `√2` because `hadamardCount` doubles!):
+/-- Exact integer path-gap formula for `echoCircuit` (NO `√2` because `hadamardCount` doubles):
     `pathGapMat (echoCircuit c q) 0 0 = 2^{hadamardCount c} - 2 * bornAcceptScaledMass c q`. -/
 theorem pathGapMat_echoCircuit_eq_scaled_mass {n : Nat} (c : CircuitCode n) (q : Fin n) :
     pathGapMat (echoCircuit c q) (zeroBasis n) (zeroBasis n) =
@@ -1504,7 +1504,7 @@ theorem compileCircuitToCubic_vars_le {n : Nat} (c : CircuitCode n) :
   omega
 
 /-- **Universal `{H, X, Z, CNOT, Toffoli} → Gap-CubicPhase` Reduction (`circuit_reduces_to_cubic_phase_sum`)**:
-    for EVERY `c : CircuitCode n`, `evalCircuitMat c 0 0` equals `(1/√2)^{h' + 2n}` times the exact
+    for every `c : CircuitCode n`, `evalCircuitMat c 0 0` equals `(1/√2)^{h' + 2n}` times the exact
     integer cubic phase sum `phaseSum (compileCircuitToCubic c).eval`, where `h' = hDiagHCount (rewriteCircuitToHDiag c) ≤ 2 |c|`. -/
 theorem circuit_reduces_to_cubic_phase_sum {n : Nat} (c : CircuitCode n) :
     evalCircuitMat c (zeroBasis n) (zeroBasis n) =
@@ -1551,9 +1551,9 @@ theorem circuit_reduces_to_cubic_phase_sum {n : Nat} (c : CircuitCode n) :
   rfl
 
 /-- **Universal Echo → Pure-Dyadic `Gap-CubicPhase` Reduction (`echo_reduces_to_cubic_phase_sum`)**:
-    for EVERY `c : CircuitCode n` and wire `q : Fin n`, `compileCircuitToCubic (echoCircuit c q)`
+    for every `c : CircuitCode n` and wire `q : Fin n`, `compileCircuitToCubic (echoCircuit c q)`
     has an EVEN Hadamard normalization exponent `2 * (h' + n)`, so the `√2` cancels completely:
-    `1 - 2 * bornAcceptProb c q = (1/2)^{h' + n} * phaseSum (compileCircuitToCubic (echoCircuit c q)).eval`! -/
+    `1 - 2 * bornAcceptProb c q = (1/2)^{h' + n} * phaseSum (compileCircuitToCubic (echoCircuit c q)).eval`. -/
 theorem echo_reduces_to_cubic_phase_sum {n : Nat} (c : CircuitCode n) (q : Fin n) :
     1 - (intCast 2 : DyadicQ) * bornAcceptProb c q =
       npow halfQ (hDiagHCount (rewriteCircuitToHDiag c) + n) *
@@ -1833,7 +1833,7 @@ theorem diagBasisQ_false (m : Nat) :
 
 /-- **Monoid Composition Law for `k`-Fold Forrelation (`kForrMat_append_const0`)**:
     inserting one constant-`false` separator between `fs1` and `fs2` implements exact matrix
-    multiplication `kForrMat (fs1 ++ [false] ++ fs2) = matMul (kForrMat fs2) (kForrMat fs1)`! -/
+    multiplication `kForrMat (fs1 ++ [false] ++ fs2) = matMul (kForrMat fs2) (kForrMat fs1)`. -/
 theorem kForrMat_append_const0 {m : Nat} (fs1 fs2 : List ((Fin m → Bool) → Bool)) :
     kForrMat (fs1 ++ [fun _ => false] ++ fs2) = matMul (kForrMat fs2) (kForrMat fs1) := by
   induction fs1 with
@@ -2062,7 +2062,7 @@ theorem hadamardCubeQ_cz_hadamardCubeQ {m : Nat} {a b : Fin m} (hab : a ≠ b) (
   · rw [ite_eq_right hagree]
     have hex : ∃ q : Fin m, q ≠ a ∧ q ≠ b ∧ d q = true := by
       have hdec : ¬ (∀ q : Fin m, (q ≠ a → q ≠ b → basisBits i q = basisBits j q)) := hagree
-      -- Constructive search over `Fin m` via `List.finRange` (zero `Classical.choice`!)
+      -- Constructive search over `Fin m` via `List.finRange` (zero `Classical.choice`)
       let p : Fin m → Bool := fun q => decide (q ≠ a) && decide (q ≠ b) && decide (basisBits i q ≠ basisBits j q)
       have hnotall : ¬ (∀ q : Fin m, p q = false) := by
         intro hall; apply hdec; intro q hqa hqb
@@ -2131,8 +2131,8 @@ private theorem finSum_quad_distinct {N : Nat} {R : Type} [CommRingOps R]
   poly_ring_r
 
 /-- **Aaronson–Ambainis 2-Qubit Hadamard-Isolation Gadget (`kForrMat_cz_triple`)**:
-    for ANY `m : Nat` and distinct wires `a ≠ b : Fin m`,
-    `H^{⊗m} · CZ_{a,b} · H^{⊗m} · CZ_{a,b} · H^{⊗m} · CZ_{a,b} · H^{⊗m} = SWAP(a, b) · H_a · H_b`! -/
+    for any `m : Nat` and distinct wires `a ≠ b : Fin m`,
+    `H^{⊗m} · CZ_{a,b} · H^{⊗m} · CZ_{a,b} · H^{⊗m} · CZ_{a,b} · H^{⊗m} = SWAP(a, b) · H_a · H_b`. -/
 theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
     kForrMat [fun x : Fin m → Bool => x a && x b,
               fun x : Fin m → Bool => x a && x b,
@@ -2335,7 +2335,7 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
     by_cases hagree : ∀ q : Fin m, q ≠ a → q ≠ b → basisBits i q = basisBits j q
     · rw [ite_eq_left hagree, ite_eq_left (hiff.mpr hagree), hs_a, hs_b]
     · rw [ite_eq_right hagree, ite_eq_right (fun h => hagree (hiff.mp h))]
-  -- Now compare LHS `(G · CZ · G)_{i, j}` with RHS entrywise!
+  -- Now compare LHS `(G · CZ · G)_{i, j}` with RHS entrywise.
   funext i j
   rw [hrhs_entry i j]
   change finSum (fun l : Fin (2 ^ m) => G i l * matMul (diagBasisQ cz) G l j) = _
@@ -2842,7 +2842,7 @@ def compileCircuitToKForr {n : Nat} (c : CircuitCode n) : List (Junta3Gate (n + 
   compileHDiagToKForr (rewriteCircuitToHDiag c)
 
 /-- Compile the echo circuit `echoCircuit c q` into an explicit `k`-fold White-Box Forrelation
-    instance on `n + 1` bits (exact scale `1`, zero gap decay!). -/
+    instance on `n + 1` bits (exact scale `1`, zero gap decay). -/
 def compileEchoToKForr {n : Nat} (c : CircuitCode n) (q : Fin n) : List (Junta3Gate (n + 1)) :=
   compileCircuitToKForr (echoCircuit c q)
 
@@ -2988,9 +2988,9 @@ private theorem compileHDiagToKForrAux_sound {n : Nat} (gs : List (HDiagGate n))
       rw [hpar]
 
 /-- **Universal Aaronson–Ambainis `CircuitCode → Explicit k-Fold White-Box Forrelation` Theorem**:
-    for EVERY `c : CircuitCode n`, `kForrJuntaAmplitude (compileCircuitToKForr c)` equals
+    for every `c : CircuitCode n`, `kForrJuntaAmplitude (compileCircuitToKForr c)` equals
     `(1/√2)^{odd(h')} * evalCircuitMat c 0 0` using `≤ 1 + 12 * c.length` explicit `Junta3Gate`
-    functions on `n + 1` bits! -/
+    functions on `n + 1` bits. -/
 theorem circuit_reduces_to_whitebox_kforrelation {n : Nat} (c : CircuitCode n) :
     kForrJuntaAmplitude (compileCircuitToKForr c) =
       (if hDiagHCount (rewriteCircuitToHDiag c) % 2 == 1 then invSqrt2Q else 1) *
@@ -3033,9 +3033,9 @@ theorem circuit_reduces_to_whitebox_kforrelation {n : Nat} (c : CircuitCode n) :
   | true => simp only [↓reduceIte, hH00, mul_comm]
 
 /-- **Flagship Scale-`1` Aaronson–Ambainis Echo → `k`-Fold White-Box Forrelation Reduction**:
-    for EVERY `c : CircuitCode n` and readout wire `q : Fin n`,
+    for every `c : CircuitCode n` and readout wire `q : Fin n`,
     `kForrJuntaAmplitude (compileEchoToKForr c q) = 1 - 2 * bornAcceptProb c q`
-    with **ZERO** gap decay (scale factor `= 1`) and `≤ 13 + 24 * c.length` degree-`≤ 3` functions! -/
+    with **zero** gap decay (scale factor `= 1`) and `≤ 13 + 24 * c.length` degree-`≤ 3` functions. -/
 theorem echo_reduces_to_whitebox_kforrelation {n : Nat} (c : CircuitCode n) (q : Fin n) :
     kForrJuntaAmplitude (compileEchoToKForr c q) =
       1 - (intCast 2 : DyadicQ) * bornAcceptProb c q := by
@@ -3316,7 +3316,7 @@ theorem selfDualBent_walsh_sum :
       rw [h2nat]; poly_ring_r
 
 /-- **Self-Dual Bent `+1`-Eigenstate of `H^{⊗2r}` (`selfDualBent_hadamard_eigenstate`)**:
-    `(H^{⊗2r} · D_{b_r} · H^{⊗2r}) |0^{2r}⟩ = (D_{b_r} · H^{⊗2r}) |0^{2r}⟩` in `DyadicQ`! -/
+    `(H^{⊗2r} · D_{b_r} · H^{⊗2r}) |0^{2r}⟩ = (D_{b_r} · H^{⊗2r}) |0^{2r}⟩` in `DyadicQ`. -/
 theorem selfDualBent_hadamard_eigenstate (r : Nat) (i : Fin (2 ^ (2 * r))) :
     matMul (hadamardCubeQ (2 * r))
       (matMul (diagBasisQ (selfDualBent r)) (hadamardCubeQ (2 * r))) i (zeroBasis (2 * r)) =
@@ -3385,7 +3385,7 @@ theorem selfDualBent_hadamard_eigenstate (r : Nat) (i : Fin (2 ^ (2 * r))) :
 
 /-- **Exact `k ↦ k + 1` Bent Parity-Flip Theorem (`kForr_bent_parity_flip`)**:
     prepending `selfDualBent r` and XORing `selfDualBent r` into `f0` increases the fold count
-    by `1` (turning odd-`k` into even-`k`) while preserving `kForrAmplitude` **identically**! -/
+    by `1` (turning odd-`k` into even-`k`) while preserving `kForrAmplitude` **identically**. -/
 theorem kForr_bent_parity_flip (r : Nat)
     (f0 : (Fin (2 * r) → Bool) → Bool) (fs : List ((Fin (2 * r) → Bool) → Bool)) :
     kForrAmplitude (selfDualBent r :: (fun x => xor (f0 x) (selfDualBent r x)) :: fs) =
@@ -3509,7 +3509,7 @@ private theorem kForrMat_padFn1 {m : Nat} (fs : List ((Fin m → Bool) → Bool)
       rw [finSum_congr hinner, finSum_mul_right]
       rfl
 
-/-- Padding an odd-length `k`-fold Forrelation list with 1 unused wire leaves `kForrAmplitude` invariant! -/
+/-- Padding an odd-length `k`-fold Forrelation list with 1 unused wire leaves `kForrAmplitude` invariant. -/
 theorem kForrAmplitude_padFn1_of_odd {m : Nat} (fs : List ((Fin m → Bool) → Bool))
     (hodd : fs.length % 2 = 1) :
     kForrAmplitude (fs.map padFn1) = kForrAmplitude fs := by
@@ -3660,7 +3660,7 @@ def foldOddRaw {m : Nat} : (K : Nat) → List ((Fin m → Bool) → Bool) → (F
       xor (foldOddRaw K prev (splitLeft (m := m * K) (n := m) w))
           (fOdd (splitRight (m := m * K) (n := m) w))
 
-/-- Final folded right-side function `G_odd(w̃) = foldOddRaw K fs (suffixXor w̃)` for `2`-Forrelation! -/
+/-- Final folded right-side function `G_odd(w̃) = foldOddRaw K fs (suffixXor w̃)` for `2`-Forrelation. -/
 def foldOddG {m : Nat} (K : Nat) (fs : List ((Fin m → Bool) → Bool))
     (w : Fin (m * K) → Bool) : Bool :=
   foldOddRaw K fs (suffixXor w)
@@ -3925,9 +3925,9 @@ private theorem kForrWalshMat_even_with_y {m : Nat} :
       exact hsplit_u (fun w => bsign (xor (xor (foldEvenF (K + 1) fs u) (bitVecDot u (adjXorWithY w y))) (foldOddRaw (K + 1) fs w)))
 
 /-- **Exact Suffix-XOR `2K`-Fold → `2`-Forrelation Integer Phase-Sum Theorem**:
-    for ANY `2K` Boolean functions `fs : List ((Fin m → Bool) → Bool)`, the unnormalized `2K`-fold
+    for any `2K` Boolean functions `fs : List ((Fin m → Bool) → Bool)`, the unnormalized `2K`-fold
     Forrelation integer sum equals `phaseSum (forrelationPhase (foldEvenF K fs) (foldOddG K fs))`
-    on `M = m * K` bits with **ZERO** extra ancilla splitting! -/
+    on `M = m * K` bits with **zero** extra ancilla splitting. -/
 theorem kForrWalshMat_even_eq_twoForr_phaseSum {m K : Nat}
     (fs : List ((Fin m → Bool) → Bool)) (hlen : fs.length = 2 * K) :
     kForrWalshMat fs (zeroBasis m) (zeroBasis m) =
@@ -3961,8 +3961,8 @@ theorem kForrWalshMat_even_eq_twoForr_phaseSum {m K : Nat}
   rfl
 
 /-- **Exact Normalized `2K`-Fold → `2`-Forrelation Depth-Folding Law (`kForr_even_folds_to_2forrelation`)**:
-    for ANY `2K` functions `fs` on `m` bits (`1 ≤ K`),
-    `twoForrAmplitude (foldEvenF K fs) (foldOddG K fs) = (1/√2)^{(K - 1) * m} * kForrAmplitude fs`! -/
+    for any `2K` functions `fs` on `m` bits (`1 ≤ K`),
+    `twoForrAmplitude (foldEvenF K fs) (foldOddG K fs) = (1/√2)^{(K - 1) * m} * kForrAmplitude fs`. -/
 theorem kForr_even_folds_to_2forrelation {m K : Nat} (hK : 1 ≤ K)
     (fs : List ((Fin m → Bool) → Bool)) (hlen : fs.length = 2 * K) :
     twoForrAmplitude (foldEvenF K fs) (foldOddG K fs) =
@@ -4108,7 +4108,7 @@ theorem kForrAmplitude_compileCircuitToEvenKForr {n : Nat} (c : CircuitCode n) :
         rw [hcomp, kForrAmplitude_cast_eq h2, kForrAmplitude_padFn1_of_odd _ hodd]
 
 /-- **Universal `CircuitCode → White-Box Cubic 2-Forrelation` Theorem (`circuit_reduces_to_whitebox_2forrelation`)**:
-    for EVERY `c : CircuitCode n`, the explicit degree-`≤ 3` pair `(wbForrF c, wbForrG c)` on
+    for every `c : CircuitCode n`, the explicit degree-`≤ 3` pair `(wbForrF c, wbForrG c)` on
     `M = wbForrWidth c` bits satisfies
     `twoForrAmplitude (wbForrF c) (wbForrG c) = (1/√2)^{(K-1) * m_even} * (1/√2)^{odd(h')} * evalCircuitMat c 0 0`. -/
 theorem circuit_reduces_to_whitebox_2forrelation {n : Nat} (c : CircuitCode n) :
@@ -4123,10 +4123,10 @@ theorem circuit_reduces_to_whitebox_2forrelation {n : Nat} (c : CircuitCode n) :
       circuit_reduces_to_whitebox_kforrelation]
 
 /-- **Universal Echo → White-Box Cubic 2-Forrelation Theorem (`echo_reduces_to_whitebox_2forrelation`)**:
-    for EVERY `c : CircuitCode n` and wire `q : Fin n`, writing `ec := echoCircuit c q`:
-    `twoForrAmplitude (wbForrF ec) (wbForrG ec) = (1/√2)^{(wbFoldBlocks ec - 1) * wbEvenWidth n} * (1 - 2 * bornAcceptProb c q)`!
+    for every `c : CircuitCode n` and wire `q : Fin n`, writing `ec := echoCircuit c q`:
+    `twoForrAmplitude (wbForrF ec) (wbForrG ec) = (1/√2)^{(wbFoldBlocks ec - 1) * wbEvenWidth n} * (1 - 2 * bornAcceptProb c q)`.
     Equivalently, the exact integer `2`-Forrelation phase sum scales with pure dyadic factor
-    `halfQ^{((wbFoldBlocks ec - 1) * wbEvenWidth n) / 2}` (no `√2` at all since `wbEvenWidth n` is even!). -/
+    `halfQ^{((wbFoldBlocks ec - 1) * wbEvenWidth n) / 2}` (no `√2` at all since `wbEvenWidth n` is even). -/
 theorem echo_reduces_to_whitebox_2forrelation {n : Nat} (c : CircuitCode n) (q : Fin n) :
     let ec := echoCircuit c q
     twoForrAmplitude (wbForrF ec) (wbForrG ec) =
@@ -4202,12 +4202,12 @@ theorem bitVecDot_matVecF2_transpose {m n : Nat} (A : Fin m → Fin n → Bool)
   rw [and_finXor_right]
 
 /-- **Exact Contragredient `GL(M, F_2)` Affine-Mask Invariance Theorem (`forrelation_contragredient_invariance`)**:
-    for ANY invertible `M × M` `F_2` matrix pair `(A, A_inv)` (`A · A_inv = I`, `A_inv · A = I`),
+    for any invertible `M × M` `F_2` matrix pair `(A, A_inv)` (`A · A_inv = I`, `A_inv · A = I`),
     affine shifts `c, a : Fin M → Bool`, global phase bit `α : Bool`, and Boolean functions `f, g`:
     `f'(z) = f(A z ⊕ c) ⊕ (a · z) ⊕ α`,
     `g'(w) = g(A_inv^T (w ⊕ a)) ⊕ ((w ⊕ a) · A_inv c) ⊕ α`
     preserve `phaseSum (forrelationPhase f' g') = phaseSum (forrelationPhase f g)` and
-    `twoForrAmplitude f' g' = twoForrAmplitude f g` **identically**! -/
+    `twoForrAmplitude f' g' = twoForrAmplitude f g` **identically**. -/
 theorem forrelation_contragredient_invariance {M : Nat}
     (A A_inv : Fin M → Fin M → Bool)
     (hL : matMulF2 A_inv A = matIdF2 M) (hR : matMulF2 A A_inv = matIdF2 M)

@@ -23,13 +23,13 @@ This document summarizes the Lean 4 mechanization (`lean/PvPCore/Width3ExtremalF
 
 - **File:** `lean/PvPCore/Width3ExtremalForrelation.lean` (4,257 lines, namespace `PvPCore`, `w3ef_` prefix, `0` FQN collisions across all 33 `PvPCore` modules).
 - **Build Gate:** `lake build` green (70/70 jobs, `0` warnings).
-- **Axiom Hygiene (`seL4` bar):**
-  - **41 / 41** Pillar 29 audited theorems in `lean/PvPCore/AxiomAudit.lean`: **100% `Classical.choice`-free** (`[propext, Quot.sound]` or `[Quot.sound]` only), **`0` `sorryAx`**, **`0` `Lean.ofReduceBool`**.
-  - **152 / 152** public theorems across `Width3ExtremalForrelation.lean`: **100% `Classical.choice`-free**, **`0` `sorryAx`**, **`0` `Lean.ofReduceBool`**.
+- **Axiom footprint:**
+  - **41 / 41** Pillar 29 audited theorems in `lean/PvPCore/AxiomAudit.lean`: `Classical.choice`-free (`[propext, Quot.sound]` or `[Quot.sound]` only), **`0` `sorryAx`**, **`0` `Lean.ofReduceBool`**.
+  - **152 / 152** public theorems across `Width3ExtremalForrelation.lean`: `Classical.choice`-free, **`0` `sorryAx`**, **`0` `Lean.ofReduceBool`**.
 
 ### Key Mechanized Theorems (41 Audited Pillar 29 Entries)
 
-| Theme | Flagship Lean Theorems |
+| Theme | Lean Theorems |
 | :--- | :--- |
 | **Part 1: Width-2 CP-Rank $\le N+1$** | `w3ef_width2_affine_recurrence`, `w3ef_width2_cp_rank_le_succ`, `w3ef_width2_fourier_l1_le_succ`, `w3ef_width2_forrelation_bound`, `w3ef_finProd_bijection`, `w3ef_rank1_permuted_forr_eq` |
 | **Part 2: Width-(3, 3) `#SAT` / `GapP`** | `w3ef_cnfROBP_eval`, `w3ef_evenParityGroupsROBP_eval`, `w3ef_grouped_evenParityROBP_eq_inDualCopy`, `w3ef_inDualCopy_walsh_expansion`, `w3ef_width3_cnf_dualCopy_ring_identity` (polymorphic `CommRingOps`), `w3ef_width3_cnf_dualCopy_exact_identity` (`Int`), `w3ef_gapP_cnf_selector_identity`, `w3ef_pure_perm_vertexCover_identity` |

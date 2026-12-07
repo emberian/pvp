@@ -1,8 +1,8 @@
 # Metric Hyperedge Cut Pricing, 1D-vs-2D Grid Isoperimetry, Permanent-vs-Determinant Dichotomy, and Boolean Idempotence Collapse
 
-**Lean Module:** `lean/PvPCore/TensorIdempotence.lean` (2,152 lines, 143 declarations, 34 audited flagship theorems)  
+**Lean Module:** `lean/PvPCore/TensorIdempotence.lean` (2,152 lines, 143 declarations, 34 audited theorems)  
 **Rust Engine:** `rust/src/tensor_pricing.rs` & `rust/tests/test_tensor_pricing.rs` (0 external dependencies, 0 warnings, `0.02s` release suite)  
-**Axiom Footprint:** `[propext, Quot.sound]` / `[propext]` / `[]` (100% `Classical.choice`-free, zero `sorryAx`, zero `Lean.ofReduceBool`)  
+**Axiom Footprint:** `[propext, Quot.sound]` / `[propext]` / `[]` (`Classical.choice`-free, zero `sorryAx`, zero `Lean.ofReduceBool`)  
 **Verify:** `cd lean && lake env lean PvPCore/TensorIdempotence.lean` and `cd rust && cargo test --release --test test_tensor_pricing`
 
 ---
@@ -63,7 +63,7 @@ By commutative ring normalization (`poly_ring_r`), the sum of these two products
 
 ---
 
-## 4. Audited Flagship Theorems (`PvPCore/TensorIdempotence.lean`)
+## 4. Audited Theorems (`PvPCore/TensorIdempotence.lean`)
 
 | Part | Theorem | Statement Summary | Axioms |
 | :--- | :--- | :--- | :--- |

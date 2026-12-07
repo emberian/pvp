@@ -341,7 +341,7 @@ theorem phasePullback_isNatural_PPoly_of_diag_recognizer
     diagonal matrix descriptions (`D_mat`), while every polynomial-size Boolean function's phase
     unitary `D_f` eventually lies in `P_no n`. Then under any exponentially secure polynomial-size
     PRF family `F` (`IsExponentiallySecure F`), `not_isUseful_PPoly_of_isNatural` yields a
-    contradiction (`False`)! -/
+    contradiction (`False`). -/
 theorem unitary_phase_pullback_natural_barrier
     {Key : ℕ → Type*} [∀ n, Fintype (Key n)] [∀ n, Nonempty (Key n)]
     {F : ∀ n, Key n → BooleanFunction n} {s cost : ℕ → ℕ}

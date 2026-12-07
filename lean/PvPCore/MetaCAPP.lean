@@ -903,7 +903,7 @@ section OrderedBounds
 open LinearOrderedCommRing
 variable {R : Type} [LinearOrderedCommRing R]
 
-/-- **`midpoint_1cut_second_moment_lt_two` (`1` Cut = `O(1)` Variance across ALL `D ≥ 1`!)**:
+/-- **`midpoint_1cut_second_moment_lt_two` (`1` Cut = `O(1)` Variance across ALL `D ≥ 1`)**:
     For unit vectors `ψ₁, ψ₂` and `M > 0`, `∑_{s : Fin M} |X(s)|² < 2 · M`. -/
 theorem midpoint_1cut_second_moment_lt_two {M D : Nat} (design : ComplexProj2Design M D R)
     (hM : 0 < M) {ψ2 ψ1 : Fin D → ComplexPair R} (hψ1 : cNormSq ψ1 = 1) (hψ2 : cNormSq ψ2 = 1) :
@@ -1034,7 +1034,7 @@ end MultiCutRing
 section MultiCutOrdered
 variable {R : Type} [LinearOrderedCommRing R]
 
-/-- **`multi_cut_variance_exponential_blowup` (`r = 2` Cuts = `Θ(D) = Θ(2^n)` Explosion!)**:
+/-- **`multi_cut_variance_exponential_blowup` (`r = 2` Cuts = `Θ(D) = Θ(2^n)` Explosion)**:
     For unit `ψ₁, ψ₃`, unitary `U_mid`, `M > 0`, and `D ≥ 1` (including `U_mid = I_D, μ = 0`):
     `(D + 1)² ∑_{s₁,s₂} |X₂|² ≥ M² D³` AND `4 ∑_{s₁,s₂} |X₂|² > D M²` (`E[|X₂|²] > D / 4`). -/
 theorem multi_cut_variance_exponential_blowup {M D : Nat} (design : ComplexProj2Design M D R)

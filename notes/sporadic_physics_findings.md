@@ -52,19 +52,19 @@ For Haar-random $U \in U(d)$ ($d \ge k$): $F_1 = 1$, $F_2 = 2$, $F_3 = 6$, $F_4 
 | 6 | 3 | 0 | 1 | 1.000 | 1.000 | 1.000 | 1.00 | Trivial 1D |
 | 6 | 4 | 0 | 4 | 0.997 | 1.967 | 5.647 | 24.18 | Accidental $\mathrm{Spin}(6) \cong SU(4)$ |
 | 6 | 5 | 2 | 8 | 0.998 | 1.997 | 6.020 | 24.18 | Haar-dense (`BQP`) |
-| 6 | 6 | 2 | 9 | 0.992 | 1.917 | **6.408** | **35.34** | $\mathrm{Cl}_2(3)$: 2-design, breaks 3-/4-design! |
+| 6 | 6 | 2 | 9 | 0.992 | 1.917 | **6.408** | **35.34** | $\mathrm{Cl}_2(3)$: 2-design, breaks 3-/4-design |
 | 6 | 7 | 2 | 9 | 1.000 | 1.992 | 5.944 | 23.80 | Haar-dense (`BQP`) |
 | 8 | 3 | 0 | 1 | 1.000 | 1.000 | 1.000 | 1.00 | Trivial 1D |
-| 8 | 4 | 0 | 8 | 0.996 | **2.944** | **14.153** | **113.61** | $\mathrm{Spin}(8) \subsetneq SU(8)$: breaks even **2-design** ($F_2 \to 3$)! |
+| 8 | 4 | 0 | 8 | 0.996 | **2.944** | **14.153** | **113.61** | $\mathrm{Spin}(8) \subsetneq SU(8)$: breaks even **2-design** ($F_2 \to 3$) |
 | 8 | 5 | 2 | 21 | 1.005 | 2.043 | 6.314 | 26.48 | Haar-dense (`BQP`) |
-| 8 | 6 | 2 | 27 | 1.010 | **2.017** | **7.597** | **57.96** | **2-design camouflage ($F_2 \approx 2$), shatters at $F_3 \to 8, F_4 \to 80$!** |
+| 8 | 6 | 2 | 27 | 1.010 | **2.017** | **7.597** | **57.96** | **2-design camouflage ($F_2 \approx 2$), shatters at $F_3 \to 8, F_4 \to 80$** |
 | 8 | 7 | 2 | 28 | 0.996 | 1.981 | 5.920 | 23.72 | Haar-dense (`BQP`) |
 
 *(Exact enumeration over all 216 elements of $P\mathrm{Cl}_1(3)$ at $r=6, n=4, v=2$ gives exact integer moments $F_1 = 1, F_2 = 2, F_3 = 7, F_4 = 40$, while for $m \ge 2$ the Gross-Nezami-Walter stochastic Lagrangian commutant yields exact asymptotics $F_2 = 2$, $F_3 = (3^0+1)(3^1+1) = 8$, $F_4 = (3^0+1)(3^1+1)(3^2+1) = 80$.)*
 
 ### 1.3 Explicit Qutrit Heisenberg-Weyl & Gross Discrete Wigner Check at `r = 6` (`V_{2m+2, 2} <-> (C^3)^{otimes m}`, $m \le 3$)
 
-**Algebraic Dimension Miracle:** On the $A_5$ graph $0 - 1 - 2 - 3 - 4$, the 2-step adjacency matrix on even vertices $\{0, 2, 4\}$ is $M = \left(\begin{smallmatrix}1 & 1 & 0 \\ 1 & 2 & 1 \\ 0 & 1 & 1\end{smallmatrix}\right)$ with eigenvalues $\{3, 1, 0\}$. Starting from $e_0 = (1, 0, 0)^T = \frac{1}{6}(1,2,1)^T + \frac{1}{2}(1,0,-1)^T + \frac{1}{3}(1,-1,1)^T$ gives for every $m \ge 0$:
+**Algebraic dimension coincidence:** On the $A_5$ graph $0 - 1 - 2 - 3 - 4$, the 2-step adjacency matrix on even vertices $\{0, 2, 4\}$ is $M = \left(\begin{smallmatrix}1 & 1 & 0 \\ 1 & 2 & 1 \\ 0 & 1 & 1\end{smallmatrix}\right)$ with eigenvalues $\{3, 1, 0\}$. Starting from $e_0 = (1, 0, 0)^T = \frac{1}{6}(1,2,1)^T + \frac{1}{2}(1,0,-1)^T + \frac{1}{3}(1,-1,1)^T$ gives for every $m \ge 0$:
 $$\dim V_{2m+2, 2} = \mathbf{3^m}, \qquad \dim V_{2m+2, 0} = \frac{3^m + 1}{2}, \qquad \dim V_{2m+2, 4} = \frac{3^m - 1}{2}.$$
 Here $\frac{3^m+1}{2}$ and $\frac{3^m-1}{2}$ are the exact dimensions of the **even and odd metaplectic Weil subrepresentations** of $\mathrm{Sp}(2m, \mathbb{F}_3)$ (which split on odd $n = 2m+1$ strands because $\sigma_0, \dots, \sigma_{2m-1}$ commute with parity inversion $A_{\mathbf{0}, \mathbf{0}}$, and merge into the full $3^m$-dimensional $m$-qutrit Clifford space $V_{2m+2, 2}$ when the $(2m+2)$-th strand adds $\sigma_{2m}$ with nonzero affine shift $\mathbf{a}_{2m} = (0, \dots, 0, 2)$).
 
@@ -157,10 +157,10 @@ Notice analytically: $H^{\otimes 3}\,\mathrm{Toffoli}\,H^{\otimes 3} = I - 2|--1
 | Unitary Circuit | Raw $\|U\|_{\infty\to\infty}$ | Frame-Min $\|F U F^\dagger\|_{\infty\to\infty}$ | Optimal Frame $F^*$ | Magic $M_2$ | Majorana Leakage | Naive $\Psi_{\mathsf{BQP}}$ | Covariant $\Psi_{\mathsf{BQP}}^{\mathrm{cov}}$ |
 |---|---:|---:|---|---:|---:|---:|---:|
 | Classical `Toffoli` ($Z$-basis, $n=3$) | 1.0000 | **1.0000** | `(I, I, I)` | 1.5406 | 0.6250 | 0.0000 | **0.0000** |
-| Disguised `X`-basis `Toffoli` ($H^{\otimes 3}\mathrm{Toff}H^{\otimes 3}$) | **2.0000** | **1.0000** | `(I, H, I)`* | 1.5406 | 0.6250 | **0.9629** (FP!) | **0.0000** |
-| Disguised `Y`-basis `Toffoli` ($(SH)^{\otimes 3}\mathrm{Toff}(HS^\dagger)^{\otimes 3}$) | **2.0000** | **1.0000** | `(I, HS^dag, I)`* | 1.5406 | 0.6250 | **0.9629** (FP!) | **0.0000** |
-| Disguised `X`-basis 3-Toffoli ($n=3$) | **2.0000** | **1.0000** | `(H, H, H)` | 3.3561 | 0.8750 | **2.9366** (FP!) | **0.0000** |
-| Disguised Mixed-basis 3-Toffoli ($n=3$) | **2.5000** | **1.0000** | `(H, I, HS^dag)` | 3.3561 | 0.8646 | **4.3525** (FP!) | **0.0000** |
+| Disguised `X`-basis `Toffoli` ($H^{\otimes 3}\mathrm{Toff}H^{\otimes 3}$) | **2.0000** | **1.0000** | `(I, H, I)`* | 1.5406 | 0.6250 | **0.9629** (FP) | **0.0000** |
+| Disguised `Y`-basis `Toffoli` ($(SH)^{\otimes 3}\mathrm{Toff}(HS^\dagger)^{\otimes 3}$) | **2.0000** | **1.0000** | `(I, HS^dag, I)`* | 1.5406 | 0.6250 | **0.9629** (FP) | **0.0000** |
+| Disguised `X`-basis 3-Toffoli ($n=3$) | **2.0000** | **1.0000** | `(H, H, H)` | 3.3561 | 0.8750 | **2.9366** (FP) | **0.0000** |
+| Disguised Mixed-basis 3-Toffoli ($n=3$) | **2.5000** | **1.0000** | `(H, I, HS^dag)` | 3.3561 | 0.8646 | **4.3525** (FP) | **0.0000** |
 | **Universal `{Toffoli, H}` ($n=3$)** | 2.0000 | **2.0000** | `(I, I, I)` | 3.0811 | 0.9375 | 2.8886 | **2.8886** |
 | Disguised `X`-basis 4-Toffoli ($n=4$, 81 frames) | **3.0000** | **1.0000** | `(H, H, H, H)` | — | — | — | **0.0000** (branch = 0) |
 | **Universal `{Toffoli, H}` ($n=4$, 81 frames)** | 3.0000 | **2.0000** | `(I, H, H, H)` | — | — | — | **strictly > 0** (branch = 1.0) |

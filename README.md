@@ -1,6 +1,6 @@
-# pvp — Exact Algebraic, Non-Archimedean, Syntactic, & Physical Foundations at the `P` vs. `PromiseBQP` Boundary
+# Pvp — Exact Algebraic, Non-Archimedean, Syntactic, & Physical Foundations at the `P` vs. `PromiseBQP` Boundary
 
-**`pvp`** is a high-assurance mathematical laboratory, standalone complexity-theory manuscript, zero-dependency **Rust 2024** bit-sliced algebraic engine (`rust/`), and dual-layer **Lean 4.36.0** formalization suite (`lean/PvPCore/` + `lean-bridge/PvPBridge/`) investigating the structural, non-Archimedean, proof-theoretic, and 3+1D physical fault lines separating classical and catalytic computation (`P`, `L`, `CL`, `CLP`, `CAPP`) from quantum interference (`PromiseBQP`, `PromiseBQL`, `BQCSPACE`, `DQC1`, `TFNP ∩ FBQP`).
+**`pvp`** is a collection of complexity-theory manuscripts, a zero-dependency **Rust 2024** bit-sliced algebraic engine (`rust/`), and a dual-layer **Lean 4.36.0** formalization suite (`lean/PvPCore/` + `lean-bridge/PvPBridge/`) investigating the structural, non-Archimedean, proof-theoretic, and 3+1D physical fault lines separating classical and catalytic computation (`P`, `L`, `CL`, `CLP`, `CAPP`) from quantum interference (`PromiseBQP`, `PromiseBQL`, `BQCSPACE`, `DQC1`, `TFNP ∩ FBQP`).
 
 Every discrete identity, counterexample, and structural reduction in this repository is grounded over **exact finite rings** ($\mathbb{Z}[1/\sqrt{2}]$, $\mathbb{Z}[\phi]$, $\mathbb{Z}[\zeta_{10}]$, $\mathbb{Z}[i]$, $\mathbb{F}_{2^m}$, and the $2$-adic discrete valuation ring $\mathbb{Z}[\sqrt{2}]_{(\sqrt{2})}$) across four tightly coupled layers:
 
@@ -8,8 +8,8 @@ Every discrete identity, counterexample, and structural reduction in this reposi
    - **[Paper 1 — `quantum_catalytic_space_monogamy.pdf`](paper/quantum_catalytic_space_monogamy.pdf)** ([`.typ`](paper/quantum_catalytic_space_monogamy.typ)): Proves a **Two-Rung Uniform Oracle Separation** refuting Uniform Relativized Approximate Space Collapse (`URASC`, Folkertsma–Mertz–Strelchuk–Subramanian `arXiv:2609.40144`), an unconditional **`PromiseBQL ⊆ PromiseCLP`** inclusion via exact integer bi-diagonal Cramer minors, phase-exact **2-wire commutator trees** for De Morgan `AND`/`OR` formulas against the classical $S_4$ affine barrier, and a $\dim_{\mathbb{R}} \mathbb{C}P^{2^s-1} = 2(2^s - 1)$ output-Hessian rank bound.
    - **[Paper 2 — `quantum_catalytic_logspace_dichotomies.pdf`](paper/quantum_catalytic_logspace_dichotomies.pdf)** ([`.typ`](paper/quantum_catalytic_logspace_dichotomies.typ)): Resolves structural open problems of Buhrman–Folkertsma–Mertz–Speelman–Strelchuk–Subramanian–Tupker (`BFM+25`, `arXiv:2506.16324`), proving **`RCLP ⊆ EQ_U CL`**, **`CL/poly = CNL/poly = CPrL/poly ⊆ EQ_U CL/poly`**, a.e. derandomized **`CL ⊆ EQ_U CL`**, simultaneous in-place oracle separations **`CL^O ⊈ QCL^O`** & **`EQ_U CL_{2^{-\Omega(n)}}^O ⊈ QCL^O`**, the adaptive collapse **`QCL ⊆ BQCL ⊆ BQCL_{EPR,ε} ⊆ DQC_1` ($\forall \varepsilon < 1/12$, `BFM+25` Open Problem 4)** via $4^c$-canceling Binomial–Chebyshev Szegedy walks, 2-qudit $\mathbb{F}_4$ Quantum Catalytic Ben-Or–Cleve (`16 < 64` states), 1-wire Clifford+$T$ `NC^1` commutator trees, the permuted ROBP `2-Forrelation` width transitions ($w^*_{\mathrm{count}} = 3 < w^*_{\mathrm{bent}} = 4$, including the $\frac{11}{4} < 2\sqrt{2}$ 3-step $L_1$-contraction and $N \ge 3$ bent impossibility), and polynomial-time white-box ANF cryptanalyses (`LinearChain-DicksonArf` & `Corank2-KernelRankHarvest`) of Girish–Servedio (`ITCS 2026`) and Canonne–Chen–Mestre (`arXiv:2602.07503`) extremal Forrelation instances.
    - **[Paper 3 — `thermodynamic_catalytic_inversion_3d.pdf`](paper/thermodynamic_catalytic_inversion_3d.pdf)** ([`.typ`](paper/thermodynamic_catalytic_inversion_3d.typ)): Establishes the **$(3+1)\mathrm{D}$ Thermodynamic Catalytic Inversion & Reflective Instantiation Fixed Point**: local-depolarizing $D_C$-cancellation ($T < B(s+4) = O((s+1)/\eta)$), the 3-rung local Gauss-law all-moments catalytic lock ($Q_R = \Phi_{\partial R}$), cubical homological Poincaré–Peierls duality pinning $d \in \{2, 3\}$ + finite-scale de Sitter audit of Balasubramanian–Davydova–Lin (`arXiv:2605.10943`: $(\lambda^3)^2 > 10^{148} \gg 10^{122}$), **`BQSkinCL` dephasing liberation** (`CL^O, QCL^O ⊊ BQSkinCL^O`) and 4-pass streaming `IP_2` separation (1-clean-bit `CL` vs. first-principles Nayak–Salzman/CvDNT & irreversible CPTP bound $(1-2\varepsilon)^2 2^N \le 2^{6 S_q}+1$), algebraic Weinberg–Witten spin-2 no-go + linearized graviton TT-quotient ($0$ in $d \in \{1,2\}$, $2$ in $d = 3$) + $k$-cube parity cancellation of all static gravitational multipoles $< k$, Sakharov/Nanopoulos–Weinberg baryogenesis locks + unique `SM15 → SM16` ($\nu_R$, $-27 + 3^3 = 0$) anomaly completion, and the Tsirelson $2\sqrt{2}$ sum-of-squares firewall against van Dam's `1`-bit `PR-box` holographic collapse.
-   - **[Widescreen Research Poster — `pvp_catalytic_forrelation_poster.pdf`](paper/pvp_catalytic_forrelation_poster.pdf)** ([`.typ`](paper/pvp_catalytic_forrelation_poster.typ)): Single-page `26in × 16.5in` figure-forward visual map of the catalytic Hasse diagram, ROBP phase transitions, 3-rung gauge/thermodynamic bounds, and closed verification ledger.
-2. **Layer 1 — Zero-Dependency Constructive Lean 4.36.0 Kernel ([`lean/PvPCore/`](lean/PvPCore/), `39` modules, `91,733` LOC):** Zero external package dependencies, zero `sorryAx`, zero `Lean.ofReduceBool`, with **`1,191` flagship theorems** audited via `#print axioms` in [`PvPCore/AxiomAudit.lean`](lean/PvPCore/AxiomAudit.lean)—**`1,156` (`97.1%`) completely free of `Classical.choice`** (`100%` `Classical.choice`-free across all new catalytic, ROBP, and `(3+1)D` physical-complexity modules).
+   - **[Widescreen Research Poster — `pvp_catalytic_forrelation_poster.pdf`](paper/pvp_catalytic_forrelation_poster.pdf)** ([`.typ`](paper/pvp_catalytic_forrelation_poster.typ)): Single-page `26in × 16.5in` figure-forward visual map of the catalytic Hasse diagram, ROBP phase transitions, 3-rung gauge/thermodynamic bounds, and a table of open thresholds.
+2. **Layer 1 — Zero-Dependency Constructive Lean 4.36.0 Kernel ([`lean/PvPCore/`](lean/PvPCore/), `39` modules, `91,733` LOC):** Zero external package dependencies, zero `sorryAx`, zero `Lean.ofReduceBool`, with **`1,191` theorems** audited via `#print axioms` in [`PvPCore/AxiomAudit.lean`](lean/PvPCore/AxiomAudit.lean)—**`1,156` (`97.1%`) free of `Classical.choice`** (all declarations in the catalytic, ROBP, and `(3+1)D` modules are `Classical.choice`-free).
 3. **Layer 2 — Upstream `PaperLib` + `CslibFrontier` + `Mathlib` Dual-Layer Bridge ([`lean-bridge/PvPBridge/`](lean-bridge/PvPBridge/), `12` modules, `8,436` LOC):** Connects `PvPCore`'s constructive ring carriers, heavy-tail catalytic unitaries, complex SVD Szegedy walks, and metacomplexity structures directly to Google DeepMind's [`PaperLib`](https://github.com/google-deepmind/formal-papers) (`v4.36.0`), [`cslib-frontier`](https://github.com/cslib-community/cslib-frontier), [`TauCeti`](https://github.com/TauCetiProject/TauCeti), and `Mathlib4` (`175` audited cross-library theorems, `0` `sorryAx`, `0` `.megatheoremAx`, `9,949` upstream build jobs green).
 4. **Native Zero-Dependency Rust 2024 Bit-Sliced Engine ([`rust/`](rust/), `pvp-core-rs`, `12` engines, `18,852` LOC):** Pure `rustc 1.98` (`[dependencies]` empty) delivering `11.16 × 10^9` cubic $\mathbb{F}_2$ points/sec on a single core, `3.30 ms` exhaustive certification of all $729^3 = 3.87 \times 10^8$ width-3 ROBP 3-step contractions, `14 µs` cubic Gold-APN white-box extremal breaks, `10,000/10,000` constructive `2D-HLF` `NC^0` refuters, bit-sliced $\mathbb{F}_2$ 4D Toric homology ($\beta_2(\mathbb{T}_4^4) = 6$), and 4-pass Pauli-Liouville `IP_2` streaming verification.
 
@@ -26,13 +26,13 @@ Every discrete identity, counterexample, and structural reduction in this reposi
 
 ---
 
-## Original Contributions vs. Formalized Literature (Provenance Scorecard)
+## Summary of Results and Formalized Literature
 
-To keep research attribution candid and zero-inflation, this ledger separates **original theorems, quantitative tightenings, and structural counterexamples originating in `pvp`** from **first-in-Lean constructive mechanizations of established results**:
+The tables below separate **original theorems, quantitative tightenings, and structural counterexamples originating in `pvp`** from **first-in-Lean constructive mechanizations of established results**:
 
 ### A. Original Results & Quantitative Syntheses in `pvp`
 
-| Result | What Is Genuinely New Here | Prior Art Context |
+| Result | Contribution | Prior Art Context |
 | :--- | :--- | :--- |
 | **Two-Rung Uniform Oracle Refutation of `URASC` & 4-Query $\mathrm{DQC}_1$ Self-Dual Bent Leak** ([`paper/`](paper/quantum_catalytic_space_monogamy.pdf), [`ExactSpaceCollapse.lean`](lean/PvPCore/ExactSpaceCollapse.lean), [`SensitivityBounds.lean`](lean/PvPCore/SensitivityBounds.lean)) | Combines wide-address exact `DICTATOR` ($T_0 = 1$ vs. $T \ge 2^{m-s}/12$) with sublinear-query `2-FORRELATION` ($m \ll \sqrt{t\log t}$ inside Williams's uniform-circuit window) to refute Uniform Relativized Approximate Space Collapse; identifies the 4-query trace leak $2^{-m}\mathrm{Tr}(V_{f,g_s}^2) = (\mathbb{E}_x[f(x)g_s(x)])^2$ on self-dual bent functions and cures it via contragredient $\mathrm{GL}(m,\mathbb{F}_2)$ masking $(Ax, A^{-T}y)$ at $\Delta_4 = (2^{m-1}-1)^{-1}$. | Answers the uniform relativized collapse question raised for Folkertsma–Mertz–Strelchuk–Subramanian (`arXiv:2609.40144`) using Shao's dilute-address sensitivity framework (`arXiv:2611.26231`). |
 | **Phase-Exact 2-Wire Quantum Commutator Trees vs. Classical $S_4$ Affine Barrier** ([`CatalyticMonogamy.lean`](lean/PvPCore/CatalyticMonogamy.lean)) | Proves $s=1$ clean + $c=1$ catalytic qubit evaluates arbitrary depth-$h$ De Morgan `AND`/`OR` formulas as phase-exact $X^{f(x)} \otimes I_2$ in $4^h$ queries over $\mathbb{Z}[1/\sqrt{2}]$, whereas 2-wire classical reversible $S_4 = \mathrm{AGL}(2,\mathbb{F}_2)$ programs and 1-wire phase-exact quantum circuits compute only $\mathbb{F}_2$-affine functions; pairs with the output-state Hessian tangent bound $\mathrm{rank}(\mathrm{Hess}) \le 2(2^s - 1)$. | Adapts Ben-Or–Cleve / Barrington group-commutator recursion into $(s,c)=(1,1)$ quantum catalysis over $\mathbb{Z}[1/\sqrt{2}]$. |
@@ -76,16 +76,16 @@ All remaining pillars provide `Classical.choice`-audited Lean 4.36.0 formalizati
 
 ## 2. Dual-Layer Lean 4.36.0 Architecture (`lean/` + `lean-bridge/`)
 
-`pvp` splits its Lean 4.36.0 formalization into two complementary packages so day-to-day kernel iteration stays instantaneous and `Classical.choice`-auditable while enjoying full access to Mathlib, `PaperLib`, and `cslib-frontier`:
+`pvp` splits its Lean 4.36.0 formalization into two complementary packages so the core builds quickly and remains `Classical.choice`-auditable, while the bridge has access to Mathlib, `PaperLib`, and `cslib-frontier`:
 
 - **Layer 1 (`lean/PvPCore/`, `39` modules, `91,733` LOC, zero external dependencies):**
-  Compiles cleanly (`82` jobs) with zero Mathlib overhead. [`PvPCore/AxiomAudit.lean`](lean/PvPCore/AxiomAudit.lean) runs `#print axioms` on **`1,191` flagship declarations**, verifying `0` `sorryAx`, `0` `Lean.ofReduceBool`, and **`1,156` (`97.1%`) completely `Classical.choice`-free proofs** (`[propext, Quot.sound]` or `0` axioms).
+  Compiles cleanly (`82` jobs) with zero Mathlib overhead. [`PvPCore/AxiomAudit.lean`](lean/PvPCore/AxiomAudit.lean) runs `#print axioms` on **`1,191` declarations**, verifying `0` `sorryAx`, `0` `Lean.ofReduceBool`, and **`1,156` (`97.1%`) `Classical.choice`-free proofs** (`[propext, Quot.sound]` or `0` axioms).
 - **Layer 2 (`lean-bridge/PvPBridge/`, `12` modules + root, `8,436` LOC):**
   Requires `PvPCore` (`path = "../lean"`) alongside [`google-deepmind/formal-papers`](https://github.com/google-deepmind/formal-papers) (`PaperLib` `v4.36.0`, pulling in `Mathlib4`, `TauCeti`, `cslib`, and `cslib-frontier`). Hydrated via `PaperLib`'s lazy artifact cache (`fetch_lake_cache.sh`), `PvPBridge` compiles across `9,949` upstream jobs with `0` `PvPBridge` warnings, `0` `sorryAx`, and `0` `.megatheoremAx` ([`BridgeAudit.lean`](lean-bridge/PvPBridge/BridgeAudit.lean), `175` audited theorems).
 
 ---
 
-## 3. High-Velocity Zero-Dependency Rust Engine (`rust/` — `pvp-core-rs`)
+## 3. Zero-Dependency Rust Engine (`rust/` — `pvp-core-rs`)
 
 Pure Rust 2024 (`rustc 1.98`, empty `[dependencies]`, 12 integration test suites):
 
@@ -162,28 +162,28 @@ Pure Rust 2024 (`rustc 1.98`, empty `[dependencies]`, 12 integration test suites
 
 ```bash
 # 1. Layer 1: Zero-dep Lean 4.36.0 kernel + 1,191-theorem #print axioms audit (1,156 Choice-free)
-cd lean && lake build && cd ..
+cd lean && lake build && cd .
 
 # 2. Layer 2: Dual-layer PaperLib + CslibFrontier + Mathlib bridge (175 audited theorems)
 cd lean-bridge
 lake update --keep-toolchain
 bash .lake/packages/PaperLib/scripts/fetch_lake_cache.sh --root .
 lake build
-cd ..
+cd .
 
 # 3. Zero-dep Rust 1.98 narrow --release integration & benchmark suites
 cd rust
 for t in test_dvr_snf test_cubic_f2 test_mq_yz test_bent_impostor test_tensor_pricing test_mcsp_quantum test_bgk_hlf test_wbforr_hinge_lab test_robp_forr test_extremal_forr_crypt test_homological_peierls test_catalytic_ip2_stream; do
     cargo test --release --test "$t"
 done
-cd ..
+cd .
 
 # 4. Compile Typst manuscripts & research poster
 cd paper
 for f in quantum_catalytic_space_monogamy quantum_catalytic_logspace_dichotomies thermodynamic_catalytic_inversion_3d pvp_catalytic_forrelation_poster; do
     typst compile "$f.typ"
 done
-cd ..
+cd .
 
 # 5. Python/Z3 verification suites
 for t in tests/test_*.py; do PYTHONPATH=src python3 "$t"; done

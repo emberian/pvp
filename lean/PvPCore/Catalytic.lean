@@ -181,7 +181,7 @@ theorem permMatProd_orthogonal {S C : Nat} (hC : 0 < C) (P : PermProd S C) :
 
 /-! ### Part 3: Exact DQC1 Trace & Combinatorial Event Collapse -/
 
-/-- Exact unnormalized DQC1 acceptance trace for ANY `(2 * C) × (2 * C)` `Dyadic` matrix `U`
+/-- Exact unnormalized DQC1 acceptance trace for any `(2 * C) × (2 * C)` `Dyadic` matrix `U`
     acting on `|0><0| ⊗ I_C` (1 clean qubit, `C` catalytic states):
     `sum_{tau : Fin C} sum_{y : Fin C} U[enc(1, y), enc(0, tau)]^2`. -/
 def dqc1AcceptRaw (C : Nat) (U : Mat (2 * C) (2 * C) Dyadic) : Dyadic :=
@@ -250,7 +250,7 @@ theorem dqc1AcceptCount_le {C : Nat} (P : PermProd 2 C) : dqc1AcceptCount P ≤ 
     _ = C := finSum_nat_ones C
 
 /-- Helper: for any `b : Fin 2`, the inner Born-probability fiber sum over `y : Fin C` of a
-    permutation matrix `permMatProd hC P` collapses to `1` iff `(P (0, tau)).1 == b`, else `0`! -/
+    permutation matrix `permMatProd hC P` collapses to `1` iff `(P (0, tau)).1 == b`, else `0`. -/
 private theorem permMatProd_fiber_sum {C : Nat} (hC : 0 < C) (P : PermProd 2 C)
     (b : Fin 2) (tau : Fin C) :
     finSum (fun y : Fin C =>
@@ -295,9 +295,9 @@ private theorem permMatProd_fiber_sum {C : Nat} (hC : 0 < C) (P : PermProd 2 C)
     simp [hbeq]
 
 /-- Main Theorem 1 (DQC1 Tracial Collapse of Classical Permutations):
-    for ANY classical reversible permutation `P` on `Fin 2 × Fin C` (`C > 0`), the exact
+    for any classical reversible permutation `P` on `Fin 2 × Fin C` (`C > 0`), the exact
     matrix-level quadratic Born trace `dqc1AcceptRaw C (permMatProd hC P)` collapses identically
-    to the integer event cardinality `dqc1EventCard P` in `0 .. C` (zero cross-fiber interference!). -/
+    to the integer event cardinality `dqc1EventCard P` in `0 .. C` (zero cross-fiber interference). -/
 theorem dqc1AcceptRaw_permMatProd_eq_card {C : Nat} (hC : 0 < C) (P : PermProd 2 C) :
     dqc1AcceptRaw C (permMatProd hC P) = Dyadic.ofNat (dqc1EventCard P) := by
   unfold dqc1AcceptRaw
@@ -407,10 +407,10 @@ private theorem dyadic_neg_pow2_mul_invPow2 (c : Nat) :
   constructor <;> simp [Dyadic.mul, Dyadic.ofInt, Dyadic.pow2Int]
 
 /-- Main Theorem 2 (Exact Binary DQC1 Normalized Trace for Strictly Catalytic Classical Permutations):
-    for ANY strictly catalytic classical permutation `P` on `1` clean + `c` catalytic qubits (`C = 2^c`)
+    for any strictly catalytic classical permutation `P` on `1` clean + `c` catalytic qubits (`C = 2^c`)
     with clean output `f : Fin 2`:
-    - `dqc1NormAccept c (permMatProd _ P) ≈ Dyadic.ofNat f.val` (exact `0` or `1`!), and
-    - `dqc1NormZTrace c (permMatProd _ P) ≈ if f = 0 then 1 else -1`! -/
+    - `dqc1NormAccept c (permMatProd _ P) ≈ Dyadic.ofNat f.val` (exact `0` or `1`), and
+    - `dqc1NormZTrace c (permMatProd _ P) ≈ if f = 0 then 1 else -1`. -/
 theorem strictlyCatalytic_dqc1_exact (c : Nat) (P : PermProd 2 (2 ^ c)) (f : Fin 2)
     (hcat : IsStrictlyCatalytic P f) :
     (dqc1NormAccept c (permMatProd (Nat.two_pow_pos c) P) ≈ Dyadic.ofNat f.val) ∧

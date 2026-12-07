@@ -2,10 +2,10 @@
 
 ## Overview
 
-Module `lean/PvPCore/AdaptiveBQCLCollapse.lean` (wired as Pillar 28 in `lean/PvPCore.lean` and audited in `lean/PvPCore/AxiomAudit.lean`) provides a complete, **100% `Classical.choice`-free** and **`0`-`sorryAx`** Lean 4 mechanization of the algebraic and operator-theoretic cores developed in `notes/discovery_qnc1_and_adaptive_bqcl.md` (Theorems A1–A4, Theorem B4, and Theorem B5).
+Module `lean/PvPCore/AdaptiveBQCLCollapse.lean` (wired as Pillar 28 in `lean/PvPCore.lean` and audited in `lean/PvPCore/AxiomAudit.lean`) provides a complete, `Classical.choice`-free and **`0`-`sorryAx`** Lean 4 mechanization of the algebraic and operator-theoretic cores developed in `notes/discovery_qnc1_and_adaptive_bqcl.md` (Theorems A1–A4, Theorem B4, and Theorem B5).
 
 - **Total public declarations**: 181 (`0` FQN collisions across `lean/PvPCore/*.lean`)
-- **Total public theorems**: 123 (all 123 verified `Classical.choice`-free and `sorryAx`-free; 48 flagship theorems pinned in `lean/PvPCore/AxiomAudit.lean`)
+- **Total public theorems**: 123 (all 123 verified `Classical.choice`-free and `sorryAx`-free; 48 theorems pinned in `lean/PvPCore/AxiomAudit.lean`)
 - **Build status**: `cd lean && lake build` green (`68/68` jobs, `0` warnings, `0` errors)
 
 ---
@@ -85,10 +85,10 @@ Representing $\mathbb{F}_4 \cong \mathbb{F}_2[t]/(t^2 + t + 1)$ on `Fin 4` with 
 
 ## Axiom Audit
 
-Verified via `cd lean && lake build` on `lean/PvPCore/AxiomAudit.lean` (Pillar 28, 48 flagship theorems) plus a complete check across all 123 public theorems in `lean/PvPCore/AdaptiveBQCLCollapse.lean`:
+Verified via `cd lean && lake build` on `lean/PvPCore/AxiomAudit.lean` (Pillar 28, 48 theorems) plus a complete check across all 123 public theorems in `lean/PvPCore/AdaptiveBQCLCollapse.lean`:
 
 - **`sorryAx`**: `0`
-- **`Classical.choice`**: `0` (100% constructive across all 123 theorems)
+- **`Classical.choice`**: `0` (constructive across all 123 theorems)
 - **`Lean.ofReduceBool` / `Lean.trustCompiler`**: `0`
 - **Axiom breakdown across all 123 public theorems**:
   - `[propext, Quot.sound]`: 102
@@ -97,4 +97,4 @@ Verified via `cd lean && lake build` on `lean/PvPCore/AxiomAudit.lean` (Pillar 2
   - Zero axioms (`NONE`): 2
 - **Axiom breakdown across the 48 Pillar 28 audited theorems in `AxiomAudit.lean`**:
   - `f4Mul_inv`, `f4Trace_add`: `[propext]`
-  - Remaining 46 flagship theorems: `[propext, Quot.sound]`
+  - Remaining 46 theorems: `[propext, Quot.sound]`

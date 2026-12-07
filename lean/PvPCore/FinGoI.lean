@@ -6,7 +6,7 @@
   2. Exact SubPerm Closure of Deterministic GoI (row/col sums <= 1, zero ray branching, sde = 0)
      plus constructive equivalence with partial injections `Fin n -> Option (Fin m)`.
   3. Certified 1-query Deutsch separation: orthogonal Hadamard conduct U_Q separates I_2 vs Z
-     into orthogonal basis states |0> vs |1>, whereas ZERO classical {0,1} sub-permutation
+     into orthogonal basis states |0> vs |1>, whereas zero classical {0,1} sub-permutation
      conducts can separate any diagonal sign oracles in computational-basis probabilities.
 -/
 
@@ -59,8 +59,8 @@ theorem strictlyLower_nilpotent {n : Nat} (hn : 1 ≤ n) (M : Mat n n Dyadic)
   intro i j
   exact strictlyLower_pow_zero M hM n hn i j (by omega)
 
-/-- Nilpotent Trace Trap: for EVERY strictly lower-triangular (DAG) feedback matrix `M`
-    and EVERY `k ≥ 1`, the closed loop trace `Tr(M^k)` vanishes identically! -/
+/-- Nilpotent Trace Trap: for every strictly lower-triangular (DAG) feedback matrix `M`
+    and every `k ≥ 1`, the closed loop trace `Tr(M^k)` vanishes identically. -/
 theorem strictlyLower_trace_pow_zero {n : Nat} (M : Mat n n Dyadic)
     (hM : IsStrictlyLower M) (k : Nat) (hk : 1 ≤ k) :
     matTrace (matPow M k) ≈ Dyadic.zero := by
@@ -147,7 +147,7 @@ theorem interf_feedback_trace_trap (k : Nat) (hk : 1 ≤ k) :
     matTrace (matPow (matMul interfU11 (matId 4)) k) ≈ Dyadic.zero :=
   strictlyLower_trace_pow_zero _ interf_feedback_strictlyLower k hk
 
-/-- Yet open boundary-to-boundary execution `execGoI` escapes the trace trap and computes `H * H = I_2`! -/
+/-- Yet open boundary-to-boundary execution `execGoI` escapes the trace trap and computes `H * H = I_2`. -/
 theorem interf_execGoI_eq_id2 :
     MatEquiv (execGoI interfU11 interfU12 interfU21 interfU22 (matId 4) 2) (matId 2) := by
   decide
@@ -500,9 +500,9 @@ theorem transpose_execGoINat {d e : Nat} (U : Mat (d + e) (d + e) Nat)
               ← matMul_assoc_nat (block21 (transpose U)) (transpose A)]
 
 /-- Main Theorem (`SubPerm` Closure of Deterministic GoI):
-    For ANY deterministic reversible block conduct `U` (`IsSubPerm`) and ANY deterministic oracle `A`
-    (`IsSubPerm`), the external GoI execution `execGoINat U A K` is STRICTLY a `{0, 1}` sub-permutation
-    (every row sum `≤ 1`, every col sum `≤ 1`, every entry in `{0, 1}`, zero ray branching)! -/
+    For any deterministic reversible block conduct `U` (`IsSubPerm`) and any deterministic oracle `A`
+    (`IsSubPerm`), the external GoI execution `execGoINat U A K` is strictly a `{0, 1}` sub-permutation
+    (every row sum `≤ 1`, every col sum `≤ 1`, every entry in `{0, 1}`, zero ray branching). -/
 theorem execGoINat_isSubPerm {d e : Nat} (U : Mat (d + e) (d + e) Nat)
     (A : Mat d d Nat) (hU : IsSubPerm U) (hA : IsSubPerm A) (K : Nat) :
     IsSubPerm (execGoINat U A K) := by
@@ -581,8 +581,8 @@ theorem matOfNat_neumannSum {d : Nat} (M : Mat d d Nat) (K : Nat) :
 
 /-- Zero-Branching & `sde = 0` Corollary over `Dyadic`:
     executing a classical `IsSubPerm` conduct `U` with a classical `IsSubPerm` oracle `A`
-    inside `Dyadic` agrees EXACTLY with `matOfNat (execGoINat U A K)`, so every entry is in
-    `{0, 1}` with `sde = 0`! -/
+    inside `Dyadic` agrees exactly with `matOfNat (execGoINat U A K)`, so every entry is in
+    `{0, 1}` with `sde = 0`. -/
 theorem execGoI_subPerm_dyadic_sde_zero {d e : Nat}
     (U : Mat (d + e) (d + e) Nat) (A : Mat d d Nat)
     (hU : IsSubPerm U) (hA : IsSubPerm A) (K : Nat) :
@@ -623,7 +623,7 @@ theorem uDeutschQ_on_Z :
   decide
 
 /-- Certified Born probability separation on input `|0>`:
-    `U_Q` outputs `|0>` with probability `1` on `I_2` and `|1>` with probability `1` on `Z` in 1 query! -/
+    `U_Q` outputs `|0>` with probability `1` on `I_2` and `|1>` with probability `1` on `Z` in 1 query. -/
 theorem uDeutschQ_separates_I2_vs_Z_1q :
     let exPlus := execGoI (block11 uDeutschQ) (block12 uDeutschQ)
                           (block21 uDeutschQ) (block22 uDeutschQ) (matId 2) 1
@@ -674,8 +674,8 @@ private theorem execGoI1qInt_diag_eval {d e : Nat} (U : Mat (d + e) (d + e) Nat)
   rw [hinner]
 
 /-- Universal Phase-Oracle Blindness of Classical Sub-Permutation GoI (ALL dimensions `d, e`):
-    for ANY classical `{0, 1}` sub-permutation conduct `U` and ANY diagonal `±1` sign oracle `s`,
-    every output Born probability `(Ex(U, diag(s))_{r,j})^2` is 100% invariant of `s`! -/
+    for any classical `{0, 1}` sub-permutation conduct `U` and any diagonal `±1` sign oracle `s`,
+    every output Born probability `(Ex(U, diag(s))_{r,j})^2` is 100% invariant of `s`. -/
 theorem classical_subperm_1q_blind_to_sign_oracles {d e : Nat}
     (U : Mat (d + e) (d + e) Nat) (hU : IsSubPerm U)
     (s : Fin d → Int) (hs : ∀ l : Fin d, s l * s l = 1) (r j : Fin e) :
@@ -751,8 +751,8 @@ def oracleI2Int : Mat 2 2 Int := diagInt (fun _ => 1)
 def oracleZInt : Mat 2 2 Int := diagInt (fun i => if i.val = 0 then 1 else -1)
 
 /-- Concrete Exhaustive Finite Certification (`decide` over all `5^4 = 625` 4-column partial maps):
-    ZERO classical `{0, 1}` sub-permutation 1-query conducts of port signature `(2, 2)`
-    can separate `I_2` from `Z` on `|0>`! -/
+    zero classical `{0, 1}` sub-permutation 1-query conducts of port signature `(2, 2)`
+    can separate `I_2` from `Z` on `|0>`. -/
 theorem exhaustive_subperm_1q_2x2_cannot_separate_decide :
     ∀ c0 c1 c2 c3 : Fin 5,
       IsSubPerm (matOfCols4 c0 c1 c2 c3) →

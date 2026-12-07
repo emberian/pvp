@@ -1018,10 +1018,10 @@ theorem householderReflection_eq_conj_diag {m : Nat} (H : Mat (m + 1) (m + 1) R)
   rw [hid]
   poly_ring_r
 
-/-- General Householder Reflection Lift Theorem (for ALL `m : Nat` and ANY `CommRingOps R`):
+/-- General Householder Reflection Lift Theorem (for ALL `m : Nat` and any `CommRingOps R`):
     for orthogonal `H : Mat (m + 1) (m + 1) R` (`H^T H = I` and `H H^T = I`) with column `0` equal
     to `u` and `V = H * diag(-1, 1, ..., 1) * H^T = I - 2 u u^T`, conjugating `householderLift V u`
-    by `1 ⊕ H^T` yields the single `2 × 2` signed swap `[[0, 1], [-1, 0]] ⊕ I_m`! -/
+    by `1 ⊕ H^T` yields the single `2 × 2` signed swap `[[0, 1], [-1, 0]] ⊕ I_m`. -/
 theorem householder_reflection_lift_factorization {m : Nat}
     (H : Mat (m + 1) (m + 1) R)
     (hHtH : matMul (transpose H) H = matId (m + 1))
@@ -1160,10 +1160,10 @@ theorem householder_reflection_lift_factorization {m : Nat}
           by_cases hab' : a' = b' <;> simp [hab'] <;> poly_ring_r
 
 /-- Exact `17 × 17` (`k = 16 = 15 + 1`) Householder reflection lift factorization:
-    for ANY orthogonal `16 × 16` transform `H` (such as `H_2^{⊗ 4}`, two layers of 32 two-level
+    for any orthogonal `16 × 16` transform `H` (such as `H_2^{⊗ 4}`, two layers of 32 two-level
     Hadamard butterflies total), both `V_16 = H * diag(-1, 1, ..., 1) * H^T` and its `17 × 17`
     wire-lift `householderLift V_16 u` use the exact same two `H` / `H^T` layers surrounding a
-    single `2 × 2` signed swap `[[0, 1], [-1, 0]] ⊕ I_{15}`! -/
+    single `2 × 2` signed swap `[[0, 1], [-1, 0]] ⊕ I_{15}`. -/
 theorem householder_17_32gates_factorization
     (H : Mat 16 16 R)
     (hHtH : matMul (transpose H) H = matId 16)
@@ -1403,18 +1403,18 @@ private theorem matVec_tangentVec {k : Nat} (V : Mat k k R) (p q : Fin k) (c s :
     · simp only [hlp, hlq, ↓reduceIte]; poly_ring_r
   rw [hexp, finSum_add, finSum_single, finSum_single]
 
-/-- Formal Lie-Tangent Bulk First-Variation Identity (over ANY `CommRingOps R`):
+/-- Formal Lie-Tangent Bulk First-Variation Identity (over any `CommRingOps R`):
     Along the algebraic circle `r = c • e_p + s • e_q` (`p ≠ q`, `c^2 + s^2 = 1`), after swapping
     column `0` and column `p.succ` of `householderLift V r`:
     1. Corner `(0, 0)` equals `c`, with `(U' 0 0)^4 = 1 + (s * s) * (s * s - 2)`;
     2. Every top-border entry `(0, j.succ)` equals `s * (if j = q then 1 else 0)`, and every
-       left-border entry `(i.succ, 0)` equals `s * (s * V i p - c * V i q)`, so EVERY border
-       entry's square and fourth power is a multiple of `s * s` (ZERO linear term in `s`!);
+       left-border entry `(i.succ, 0)` equals `s * (s * V i p - c * V i q)`, so every border
+       entry's square and fourth power is a multiple of `s * s` (zero linear term in `s`);
     3. Every bulk entry `(i.succ, j.succ)` equals
        `V i j + s * c * (if j = p then V i q else if j = q then -V i p else 0)`
        `+ (c - 1) * (if j = p then V i p - s * V i q else 0)`
        `+ (s * s) * (if j = q then -V i q else 0)`,
-       exhibiting the exact `so(k)` tangent generator `V * (E_{q,p} - E_{p,q})` at first order in `s`! -/
+       exhibiting the exact `so(k)` tangent generator `V * (E_{q,p} - E_{p,q})` at first order in `s`. -/
 theorem lie_tangent_bulk_first_variation {k : Nat} (V : Mat k k R)
     (p q : Fin k) (hpq : p ≠ q) (c s : R) (hcs : c * c + s * s = 1) :
     let U' := swapCol0 p (householderLift V (tangentVec p q c s))
@@ -1525,7 +1525,7 @@ def scaledDeficitM4 {m : Nat} (S : Int) (M : Mat m m Int) : Int :=
     1. `V_scaled^T V_scaled = S^2 * I_2` and `U_scaled^T U_scaled = S^2 * I_3` (exact orthogonality);
     2. `S * U_{i+1, j+1} + U_{i+1, 0} * U_{0, j+1} = S * V_{i, j}` (exact wire-0 contraction);
     3. `scaledDeficitM4 S U_scaled < scaledDeficitM4 S V_scaled` strictly
-       `65979766046016 < 87890625000000`), refuting monotonicity of `deficitM4`! -/
+       `65979766046016 < 87890625000000`), refuting monotonicity of `deficitM4`. -/
 theorem motifM4_rational_kill_m3_to_2 :
     let S : Int := 3125
     matMul (transpose vRatKill2Scaled) vRatKill2Scaled = matScale (S * S) (matId 2) ∧
@@ -1540,9 +1540,9 @@ theorem motifM4_rational_kill_m3_to_2 :
   · decide
   · decide
 
-/-- Polymorphic corollary over ANY `LinearOrderedCommRing R` in which `5` is invertible (such as
+/-- Polymorphic corollary over any `LinearOrderedCommRing R` in which `5` is invertible (such as
     `Q` or `R`): `V = (1/5)[[4, -3], [3, 4]]` and `r = (1/25)[24, -7]` satisfy
-    `deficitM4 (householderLift V r) < deficitM4 V` directly via `householderLift`! -/
+    `deficitM4 (householderLift V r) < deficitM4 V` directly via `householderLift`. -/
 theorem motifM4_rational_kill_m3_to_2_ordered {R : Type} [LinearOrderedCommRing R]
     (inv5 : R) (hinv5 : intCast 5 * inv5 = 1) :
     let V : Mat 2 2 R :=
@@ -1590,7 +1590,7 @@ theorem motifM4_rational_kill_m3_to_2_ordered {R : Type} [LinearOrderedCommRing 
           (inv5 * inv5 * intCast (-7)) * (inv5 * inv5 * intCast (-7))
         = (intCast 25 * (inv5 * inv5)) * (intCast 25 * (inv5 * inv5)) := by poly_ring_r
       _ = 1 := by rw [h25]; poly_ring_r
-  · -- Clear S^4 = 3125^4 > 0 to match the exact integer difference!
+  · -- Clear S^4 = 3125^4 > 0 to match the exact integer difference.
     let S : R := intCast 3125
     have h2_pos : (0 : R) < intCast 2 := by
       rw [show (intCast 2 : R) = 1 + 1 by poly_ring_r]
@@ -1789,7 +1789,7 @@ def uHouseholder17 : Mat 17 17 DyadicQ :=
 /-- Certified Dyadic `17 -> 16` Householder Doubling Trap Kill:
     Over `DyadicQ = Z[1/sqrt(2)]`, `U_17 = householderLift V_16 u_16` is orthogonal (`U_17^T U_17 = I_17`),
     contracts wire `0` to orthogonal `V_16` (`V_16^T V_16 = I_16`), and has
-    `deficitM4(U_17) = 1155 / 256 < 105 / 16 = 1680 / 256 = deficitM4(V_16)` strictly! -/
+    `deficitM4(U_17) = 1155 / 256 < 105 / 16 = 1680 / 256 = deficitM4(V_16)` strictly. -/
 theorem motifM4_dyadic_householder_kill_k16 :
     finSum (fun l : Fin 16 => uUniform16 l * uUniform16 l) = 1 ∧
     matMul (transpose vHouseholder16) vHouseholder16 = matId 16 ∧
@@ -1932,7 +1932,7 @@ def octagonUnitVecs : List (DyadicQ × DyadicQ) :=
   octagonDyadics.map (fun p => (DyadicQ.mk p.1, DyadicQ.mk p.2))
 
 /-- Key 2-adic parity obstruction mod 8:
-    if `u^2 + v^2 + 2(x^2 + y^2) ≡ 0 (mod 8)`, then `u` and `v` MUST both be even! -/
+    if `u^2 + v^2 + 2(x^2 + y^2) ≡ 0 (mod 8)`, then `u` and `v` must both be even. -/
 theorem even_of_sq_sum_mod8 {u v x y : Int}
     (h : (u * u + v * v + 2 * (x * x + y * y)) % 8 = 0) :
     u % 2 = 0 ∧ v % 2 = 0 := by
@@ -2100,8 +2100,8 @@ theorem diophantine_octagon_descent : ∀ (k : Nat) (a b c d : Int),
       exact ⟨p, hp_mem, Dyadic.equiv_trans heq1 hp1, Dyadic.equiv_trans heq2 hp2⟩
 
 /-- Exact Diophantine Octagon Theorem (`#S^1(Z[1/sqrt(2)]) = 8`):
-    `x^2 + y^2 = 1` in `DyadicQ = Z[1/sqrt(2)]` has ONLY the 8 octagonal solutions
-    `(±1, 0), (0, ±1), (±1/sqrt(2), ±1/sqrt(2))`! -/
+    `x^2 + y^2 = 1` in `DyadicQ = Z[1/sqrt(2)]` has only the 8 octagonal solutions
+    `(±1, 0), (0, ±1), (±1/sqrt(2), ±1/sqrt(2))`. -/
 theorem dyadic_unit_circle_finite_octagon (x y : DyadicQ) :
     x * x + y * y = 1 ↔ (x, y) ∈ octagonUnitVecs := by
   constructor
@@ -2163,7 +2163,7 @@ theorem dyadic_unit_circle_finite_octagon (x y : DyadicQ) :
     decide
 
 /-- Contrast on `S^2(Z[1/sqrt(2)])` (`O(3, Z[1/sqrt(2)])` is infinite):
-    `(1/2)^2 + (1/2)^2 + (1/sqrt(2))^2 = 1` already escapes the `S^1` octagonal obstruction! -/
+    `(1/2)^2 + (1/2)^2 + (1/sqrt(2))^2 = 1` already escapes the `S^1` octagonal obstruction. -/
 theorem dyadic_unit_sphere_S2_nontrivial :
     let x := DyadicQ.mk Dyadic.half
     let z := DyadicQ.mk Dyadic.invSqrt2
@@ -2239,9 +2239,9 @@ private theorem o2_octagon_slice_decide :
   decide
 
 /-- Positive Finite-Slice Theorem on `O(2, Z[1/sqrt(2)])` (ALL orthogonal `V` & unit `r`):
-    By `dyadic_unit_circle_finite_octagon`, `O(2, DyadicQ)` has ONLY 16 matrices (`B_2` and
-    `B_2 · H_2`) and `S^1(DyadicQ)` has ONLY 8 unit vectors; across all `16 × 8 = 128` pairs,
-    `deficitM4 V ≤ deficitM4 (householderLift V r)` holds universally! -/
+    By `dyadic_unit_circle_finite_octagon`, `O(2, DyadicQ)` has only 16 matrices (`B_2` and
+    `B_2 · H_2`) and `S^1(DyadicQ)` has only 8 unit vectors; across all `16 × 8 = 128` pairs,
+    `deficitM4 V ≤ deficitM4 (householderLift V r)` holds universally. -/
 theorem deficitM4_monotone_on_dyadic_O2
     (V : Mat 2 2 DyadicQ) (r : Fin 2 → DyadicQ)
     (hVtV : matMul (transpose V) V = matId 2)
@@ -2414,7 +2414,7 @@ private theorem householderLift_hadamard2_eq_mkMat3 {R : Type} [CommRingOps R]
 
 set_option maxRecDepth 16384 in
 /-- Even on `V = H_2`, single-entry `deficitM4` FAILS along continuous `S^1` (`0 < z^2 < 1`
-    with `z = 2 c s`): `4 * (deficitM4 (householderLift H_2 (c, s)) - deficitM4 H_2) = -z^2 (1 - z^2)`! -/
+    with `z = 2 c s`): `4 * (deficitM4 (householderLift H_2 (c, s)) - deficitM4 H_2) = -z^2 (1 - z^2)`. -/
 theorem deficitM4_hadamard2_continuous_circle_fails {R : Type} [CommRingOps R]
     (c s h : R) (hcs : c * c + s * s = 1) (hh : intCast 2 * (h * h) = 1) :
     let H2 := symHadamard2 h
@@ -2459,7 +2459,7 @@ set_option maxRecDepth 16384 in
 /-- Exact Positivstellensatz Sum-of-Squares for `Δ_{8,(3,1)}` on `I_2` along ALL continuous
     `(c, s)` with `c^2 + s^2 = 1` (`z = 2 c s`):
     `64 * (Δ_{8,(3,1)}(U(I_2, r)) - Δ_{8,(3,1)}(I_2))`
-    `= z^2 * (64 + (16 - 7 z^2)^2 + 11 z^4 + 4 z^4 (1 - z^2))`! -/
+    `= z^2 * (64 + (16 - 7 z^2)^2 + 11 z^4 + 4 z^4 (1 - z^2))`. -/
 theorem deficitCrown8_id2_sos {R : Type} [CommRingOps R]
     (c s : R) (hcs : c * c + s * s = 1) :
     let I2 : Mat 2 2 R := matId 2
@@ -2510,7 +2510,7 @@ set_option maxRecDepth 16384 in
 /-- Exact Positivstellensatz Sum-of-Squares for `Δ_{8,(3,1)}` on `H_2` along ALL continuous
     `(c, s)` with `c^2 + s^2 = 1` and `2 * h^2 = 1` (`z = 2 c s`):
     `64 * (Δ_{8,(3,1)}(U(H_2, r)) - Δ_{8,(3,1)}(H_2))`
-    `= z^2 * (1 - z^2) * ((2 z^2 - 1)^2 + 63)`! -/
+    `= z^2 * (1 - z^2) * ((2 z^2 - 1)^2 + 63)`. -/
 theorem deficitCrown8_hadamard2_sos {R : Type} [CommRingOps R]
     (c s h : R) (hcs : c * c + s * s = 1) (hh : intCast 2 * (h * h) = 1) :
     let H2 := symHadamard2 h
@@ -3006,7 +3006,7 @@ private theorem finSum_double_dualInv {m : Nat} (G : Fin (m + 1) → Fin m → R
         finSum_congr (fun k => finSum_congr (fun p => (expand k p).symm))
 
 /-- Antisymmetric vanishing over any `CommRingOps R`: if `M (skipIdx j q) (dualIdx j q) = M j q`,
-    then `sum_{j, q} (-1)^j (-1)^{q+1} r_j r_{skipIdx j q} M_{j,q} = 0`! -/
+    then `sum_{j, q} (-1)^j (-1)^{q+1} r_j r_{skipIdx j q} M_{j,q} = 0`. -/
 private theorem finSum_double_alt_vanish {m : Nat} (r : Fin (m + 1) → R)
     (M : Fin (m + 1) → Fin m → R)
     (hM : ∀ (j : Fin (m + 1)) (q : Fin m), M (skipIdx j q) (dualIdx j q) = M j q) :
@@ -3056,9 +3056,9 @@ private theorem finSum_double_alt_vanish {m : Nat} (r : Fin (m + 1) → R)
     rw [finSum_congr (fun j => finSum_neg _), finSum_neg]
   rw [hsum_neg, add_neg]
 
-/-- Exact Rank-1 Bordered Determinant Identity (over ANY `CommRingOps R`, for ALL `d : Nat`):
+/-- Exact Rank-1 Bordered Determinant Identity (over any `CommRingOps R`, for ALL `d : Nat`):
     For any `W : Mat d d R` and `c, r : Fin d → R`,
-    `matDet (W + c r^T) = matDet W - matDet [[0, r^T], [c, W]]`! -/
+    `matDet (W + c r^T) = matDet W - matDet [[0, r^T], [c, W]]`. -/
 theorem det_rank1_border_identity :
     ∀ {d : Nat} (W : Mat d d R) (c r : Fin d → R),
       matDet (fun i j => W i j + c i * r j) = matDet W - matDet (borderRank1 r c W)
@@ -3144,7 +3144,7 @@ theorem det_rank1_border_identity :
               simp only [skipIdx_succ_succ, borderRank1, Fin.cases_succ, W', eraseRowCol,
                 skipIdx_zero]
               rw [skipIdx_skipIdx_comm j q b']
-      -- Fact 1: the `r_j * r_{skipIdx j q}` double sum vanishes identically!
+      -- Fact 1: the `r_j * r_{skipIdx j q}` double sum vanishes identically.
       have hvanish : finSum (fun j : Fin (m + 1) =>
           altSign j.val * r j * matDet (borderRank1 (r' j) c' (W' j))) = 0 := by
         rw [finSum_congr (fun j => by rw [hborder_j j, ← finSum_mul_left])]
@@ -3282,10 +3282,10 @@ theorem DyadicQ.mk_matDet : ∀ {n : Nat} (M : Mat n n Dyadic),
       rfl
 
 /-- Main Non-Archimedean Monotonicity Theorem (`minor_sde_monotone_contractWire0`):
-    For ANY `U : Mat (k + 1) (k + 1) Dyadic` with `U 0 0 ≈ 0`, ANY minor size `d : Nat`,
-    ANY `rowMap, colMap : Fin d → Fin k`, and ANY valuation cap `B : Nat`:
+    For any `U : Mat (k + 1) (k + 1) Dyadic` with `U 0 0 ≈ 0`, any minor size `d : Nat`,
+    any `rowMap, colMap : Fin d → Fin k`, and any valuation cap `B : Nat`:
     if every `d × d` minor and `(d + 1) × (d + 1)` minor of `U` has `sde ≤ B`, then the
-    contracted `d × d` minor `subMat (contractWire0 U) rowMap colMap` ALSO has `sde ≤ B`! -/
+    contracted `d × d` minor `subMat (contractWire0 U) rowMap colMap` ALSO has `sde ≤ B`. -/
 theorem minor_sde_monotone_contractWire0 {k d : Nat}
     (U : Mat (k + 1) (k + 1) Dyadic) (hU00 : U 0 0 ≈ Dyadic.zero)
     (rowMap colMap : Fin d → Fin k) (B : Nat)
@@ -3357,8 +3357,8 @@ private theorem finSum_int_elem_le {m : Nat} (f : Fin m → Int) (hf : ∀ j, 0 
 /-- Faithfulness Theorem (`integral_dyadic_ortho_row_is_signed_basis`):
     If `u : Fin m → Int × Int` represents integral `Z[sqrt(2)]` entries `a_j + b_j sqrt(2)`
     (`sde = 0`) whose squared row-norm sum in `Z[sqrt(2)]` equals `1`
-    (`sum_j (a_j^2 + 2 b_j^2) = 1` and `sum_j 2 a_j b_j = 0`), then EVERY `b_j = 0` and
-    `sum_j a_j^2 = 1` (forcing a single `±1` signed basis entry and `0` elsewhere)! -/
+    (`sum_j (a_j^2 + 2 b_j^2) = 1` and `sum_j 2 a_j b_j = 0`), then every `b_j = 0` and
+    `sum_j a_j^2 = 1` (forcing a single `±1` signed basis entry and `0` elsewhere). -/
 theorem integral_dyadic_ortho_row_is_signed_basis {m : Nat} (u : Fin m → Int × Int)
     (hnorm :
       finSum (fun j : Fin m => (u j).1 * (u j).1 + 2 * ((u j).2 * (u j).2)) = 1 ∧
@@ -3404,7 +3404,7 @@ theorem integral_dyadic_ortho_row_is_signed_basis {m : Nat} (u : Fin m → Int �
 
 /-- Matrix-level faithfulness corollary: if `U : Mat m m Dyadic` is orthogonal (`U U^T ≈ I_m`)
     and every `1 × 1` entry has `sde = 0`, then every entry of `U` is a signed integer in
-    `{-1, 0, 1}` with row-square sum `1`! -/
+    `{-1, 0, 1}` with row-square sum `1`. -/
 theorem integral_dyadic_ortho_entries_pm1 {m : Nat} (U : Mat m m Dyadic)
     (hUUt : MatEquiv (matMul U (transpose U)) (matId m))
     (hsde0 : ∀ i j : Fin m, Dyadic.sde (U i j) = 0) :
@@ -3612,7 +3612,7 @@ theorem matDet_borderedMat {d : Nat} (u00 : R) (r c : Fin d → R) (W : Mat d d 
 
 /-- **Universal Nonzero Self-Loop Redheffer Minor Identity (`det_redheffer_nonzero_loop_identity`)**:
     Over **any** `CommRingOps R` and for **all** `d : Nat`, if `(1 - u00) * u_inv = 1` and
-    `V_{i,j} = W_{i,j} + u_inv * c_i * r_j`, then `(1 - u00)^1` (first power for **all** `d`!)
+    `V_{i,j} = W_{i,j} + u_inv * c_i * r_j`, then `(1 - u00)^1` (first power for **all** `d`)
     clears the determinant denominator:
     `(1 - u00) * det V = (1 - u00) * det W - det [[0, r^T], [c, W]] = det W - det [[u00, r^T], [c, W]]`. -/
 theorem det_redheffer_nonzero_loop_identity {d : Nat}

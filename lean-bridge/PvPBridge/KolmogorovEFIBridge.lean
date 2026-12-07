@@ -116,9 +116,9 @@ private theorem computableInPolyTime_evalPaddedOracleSim
 
 /-- **Full Classical-Oracle Levin `Kt` Conservation Theorem
     (`exists_levinKtNat_comp_le_of_computableInPolyTime`)**:
-    For ANY polynomial-time computable classical decoder/simulator `sim : List Bool → List Bool`
+    For any polynomial-time computable classical decoder/simulator `sim : List Bool → List Bool`
     (`ComputableInPolyTime sim encBits encBits`), there exist machine-simulation constants
-    `A, B : ℕ` (`1 ≤ A`) depending **only** on `sim` (completely independent of `|O|`!) such that
+    `A, B : ℕ` (`1 ≤ A`) depending **only** on `sim` (completely independent of `|O|`) such that
     for **every** Boolean oracle string `O : List Bool`:
     `levinKtNat (sim O) ≤ A * levinKtNat O + B`. -/
 theorem exists_levinKtNat_comp_le_of_computableInPolyTime
@@ -193,7 +193,7 @@ section GapMKtPPullback
     there exist `pSim : Polynomial ℕ`, `c, A, B : ℕ` (`1 ≤ A`) such that whenever `sim O` belongs
     to `GapMKtP.noSet s₂` (`s₂(|sim O|) < Kt(sim O)`), the Boolean oracle `O` satisfies BOTH:
     1. `s₂ (sim O).length < O.length + c + Nat.clog 2 (pSim.eval O.length)` (size lower bound), AND
-    2. `s₂ (sim O).length < A * levinKtNat O + B` (`levinKtNat O` hardness lower bound)! -/
+    2. `s₂ (sim O).length < A * levinKtNat O + B` (`levinKtNat O` hardness lower bound). -/
 theorem gapMKtP_noSet_oracle_lower_bounds
     {sim : List Bool → List Bool} (hsim : ComputableInPolyTime sim encBits encBits) :
     ∃ (pSim : Polynomial ℕ) (c A B : ℕ),
@@ -214,7 +214,7 @@ theorem gapMKtP_noSet_oracle_lower_bounds
     Given `ComputableInPolyTime sim encBits encBits`, there exist `A, B : ℕ` (`1 ≤ A`) such that
     for any thresholds `s₁, s₂ : ℕ → ℕ` and any Boolean oracle `O : List Bool`, if
     `sim O ∈ GapMKtP.noSet s₂` and `A * s₁ O.length + B ≤ s₂ (sim O).length`, then
-    `O ∈ GapMKtP.noSet s₁` (and `O ∉ MKtPAt s₁`)! -/
+    `O ∈ GapMKtP.noSet s₁` (and `O ∉ MKtPAt s₁`). -/
 theorem gapMKtP_noSet_pullback
     {sim : List Bool → List Bool} (hsim : ComputableInPolyTime sim encBits encBits) :
     ∃ A B : ℕ, 1 ≤ A ∧
@@ -257,7 +257,7 @@ theorem oracleTableBits_injective (Q : ℕ) : Function.Injective (@oracleTableBi
 /-- Counting bound on `Cslib.Kolmogorov`: along any injective `O_for : Fin N → (Fin Q → Bool)`,
     fewer than `2 ^ (k + 1)` indices have `plain (oracleTableBits (O_for i)) ≤ k` (and a fortiori
     fewer than `2 ^ (k + 1)` belong to `MKtPAt (fun _ => k)`), forcing at least
-    `N + 1 - 2 ^ (k + 1)` oracle tables into `GapMKtP.noSet (fun _ => k)`! -/
+    `N + 1 - 2 ^ (k + 1)` oracle tables into `GapMKtP.noSet (fun _ => k)`. -/
 theorem card_gapMKtP_noSet_of_injective_oracles {N Q : ℕ}
     (O_for : Fin N → (Fin Q → Bool)) (hinj : ∀ i j : Fin N, O_for i = O_for j → i = j)
     (k : ℕ) :
@@ -321,14 +321,14 @@ theorem card_gapMKtP_noSet_of_injective_oracles {N Q : ℕ}
 
 /-- **`aaronson_kuperberg_states_force_gapMKtP_hard_oracles`**:
     Bridges `PvPCore.separated_states_require_distinct_oracles` directly into `Cslib.Kolmogorov`:
-    for ANY `N` pairwise `(2 * ε)`-separated quantum states `ψ : Fin N → PvPCore.CState D R`
+    for any `N` pairwise `(2 * ε)`-separated quantum states `ψ : Fin N → PvPCore.CState D R`
     synthesized within `ε` by `synthFromOracle : (Fin Q → Bool) → PvPCore.CState D R`:
     1. `N ≤ 2 ^ Q`,
     2. For every `k : ℕ`, at least `N + 1 - 2 ^ (k + 1)` of the synthesizing oracle tables
        `oracleTableBits (O_for i)` belong to `Cslib.Kolmogorov.GapMKtP.noSet (fun _ => k)`
        (and satisfy `k < plainNat (oracleTableBits (O_for i))`),
     3. Whenever `2 ^ (k + 1) ≤ N`, there exists `i : Fin N` with
-       `oracleTableBits (O_for i) ∈ GapMKtP.noSet (fun _ => k)`! -/
+       `oracleTableBits (O_for i) ∈ GapMKtP.noSet (fun _ => k)`. -/
 theorem aaronson_kuperberg_states_force_gapMKtP_hard_oracles {D Q N : ℕ}
     {R : Type} [PvPCore.CommRingOps R]
     (synthFromOracle : (Fin Q → Bool) → PvPCore.CState D R)
@@ -389,9 +389,9 @@ theorem aaronson_kuperberg_fidelity_states_force_gapMKtP_hard_oracles {D Q N : �
     (`ComputableInPolyTime sim encBits encBits`) generates the Boolean oracle truth tables
     `oracleTableBits (O_for i) = sim (seed i)` used by `synthFromOracle` to `ε`-approximate a
     pairwise `(2 * ε)`-separated quantum state family `ψ : Fin N → PvPCore.CState D R`.
-    Then there exist constants `A, B : ℕ` (`1 ≤ A`, depending ONLY on `sim`) such that whenever
+    Then there exist constants `A, B : ℕ` (`1 ≤ A`, depending only on `sim`) such that whenever
     `2 ^ (k + 1) ≤ N` and `A * s_seed + B ≤ k`, there exists `i : Fin N` whose classical seed
-    `seed i` belongs to `GapMKtP.noSet (fun _ => s_seed)` (`s_seed < levinKtNat (seed i)`)! -/
+    `seed i` belongs to `GapMKtP.noSet (fun _ => s_seed)` (`s_seed < levinKtNat (seed i)`). -/
 theorem aaronson_kuperberg_polytime_seed_gapMKtP_hard {D Q N : ℕ}
     {R : Type} [PvPCore.CommRingOps R]
     {sim : List Bool → List Bool} (hsim : ComputableInPolyTime sim encBits encBits) :

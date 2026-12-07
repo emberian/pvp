@@ -553,7 +553,7 @@ For any signed integer minor `m : ℤ` (such as a cofactor minor of `flatBqlHist
 of squared minors) satisfying `|m| < B` with `8 * B ≤ 2 ^ K`, shifting to the non-negative integer
 `S = (m + B).toNat` places `4 * S < ∏_k q_k` over primes `q_k ≤ max 25000 (4 * K + 4)`.
 Consequently, `PaperLib.Ring.crtQuotient_nat_exact` recovers the exact Chiu-Davida-Litow quotient
-`K_quot` and `PaperLib.Ring.crtReconstruct_mod_two_pow` recovers `m` exactly without overflow! -/
+`K_quot` and `PaperLib.Ring.crtReconstruct_mod_two_pow` recovers `m` exactly without overflow. -/
 theorem signed_minor_primorial_crt_exact
     {m : ℤ} {B K t W : ℕ}
     (habs : |m| < (B : ℤ))

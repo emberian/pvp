@@ -168,7 +168,7 @@ theorem evalBraid_preserves_H (w : List Int) :
         _ = mul (mul (dagger (evalBraidStep g)) cellH) (evalBraidStep g) := by rw [← mul_assoc]
         _ = cellH := evalBraidStep_preserves_H g
 
-/-- Applying `galoisTau` maps EVERY 3-strand braid image into the indefinite unitary group
+/-- Applying `galoisTau` maps every 3-strand braid image into the indefinite unitary group
     preserving `cellHTau` (signature `(1,1)`, i.e. `U(1,1) / SU(1,1)`). -/
 theorem evalBraid_tau_preserves_HTau (w : List Int) :
     mul (mul (dagger (galoisTau (evalBraid w))) cellHTau) (galoisTau (evalBraid w)) = cellHTau := by
@@ -370,7 +370,7 @@ theorem qiPow_kauffmanInv_10 :
   exact (qiPow_add b 5 5).trans (by rw [h5]; rfl)
 
 /-- Universal Order-10 Kauffman Braid Theorem:
-    in ANY associative unital `Zeta10Algebra` with `e^2 = phi • e`,
+    in any associative unital `Zeta10Algebra` with `e^2 = phi • e`,
     `(A • 1 + A^{-1} • e)^{10} = 1`. -/
 theorem kauffman_sigma_pow10_eq_one (e : α) (he : mul e e = smul Zeta10.phi e) :
     pow (kauffmanSigma e) 10 = one := by
@@ -1109,7 +1109,7 @@ theorem jw4_basis_right (d : Fin 14) :
     · exact hcap _ h h1
     · exact hcap _ h h2
 
-/-- Universal left-absorption: for EVERY `x in TL_4(phi)`, `x * JW_4 = (x id) • JW_4`. -/
+/-- Universal left-absorption: for every `x in TL_4(phi)`, `x * JW_4 = (x id) • JW_4`. -/
 theorem jw4_absorbs_left (x : TL4) :
     tl4Mul x jw4 = tl4Smul (x tl4IdIdx) jw4 := by
   funext k
@@ -1122,7 +1122,7 @@ theorem jw4_absorbs_left (x : TL4) :
   rw [finSum_eq_single tl4IdIdx (fun i hi => by rw [ite_eq_right hi]; exact CommRingOps.mul_zero _),
     ite_eq_left rfl]
 
-/-- Universal right-absorption: for EVERY `x in TL_4(phi)`, `JW_4 * x = (x id) • JW_4`. -/
+/-- Universal right-absorption: for every `x in TL_4(phi)`, `JW_4 * x = (x id) • JW_4`. -/
 theorem jw4_absorbs_right (x : TL4) :
     tl4Mul jw4 x = tl4Smul (x tl4IdIdx) jw4 := by
   funext k
@@ -1160,7 +1160,7 @@ theorem jw4_markov_trace_zero : tl4MarkovTrace jw4 = Zeta10.zero := by
   decide +kernel
 
 /-- Full two-sided Markov radical certificate:
-    for EVERY `x in TL_4(phi)`, `tr_Markov(x * JW_4) = 0` and `tr_Markov(JW_4 * x) = 0`. -/
+    for every `x in TL_4(phi)`, `tr_Markov(x * JW_4) = 0` and `tr_Markov(JW_4 * x) = 0`. -/
 theorem jw4_in_markov_radical (x : TL4) :
     tl4MarkovTrace (tl4Mul x jw4) = Zeta10.zero ∧
     tl4MarkovTrace (tl4Mul jw4 x) = Zeta10.zero := by

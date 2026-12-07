@@ -1,8 +1,8 @@
 # Quantum Natural Proofs (`arXiv:2610.06826`), Archimedean Lipschitz Stabilizer-Magic Trap, Bruhat–Tits 2-Adic (`sde`) Evasion on $\mathrm{O}(3, \mathbb{Z}[1/\sqrt{2}])$, and Diagonal Phase-Oracle Razborov–Rudich Pullback
 
 Companion Lean 4.36.0 formalizations:
-- **Constructive Zero-Dependency Core**: `lean/PvPCore/QuantumNaturalProofs.lean` (`2,188` lines, `51` kernel-audited flagship theorems in `lean/PvPCore/AxiomAudit.lean`, `100%` `Classical.choice`-free: `[propext, Quot.sound]` / `[propext]` / `[]`, `0` `sorryAx`).
-- **Dual-Layer `CslibFrontier` & `Mathlib` Bridge**: `lean-bridge/PvPBridge/NaturalProofsBridge.lean` (`372` lines, `14` kernel-audited flagship theorems in `lean-bridge/PvPBridge/BridgeAudit.lean`, `0` `sorryAx`, `0` `Lean.ofReduceBool`, `0` custom axioms).
+- **Constructive Zero-Dependency Core**: `lean/PvPCore/QuantumNaturalProofs.lean` (`2,188` lines, `51` kernel-audited theorems in `lean/PvPCore/AxiomAudit.lean`, `Classical.choice`-free: `[propext, Quot.sound]` / `[propext]` / `[]`, `0` `sorryAx`).
+- **Dual-Layer `CslibFrontier` & `Mathlib` Bridge**: `lean-bridge/PvPBridge/NaturalProofsBridge.lean` (`372` lines, `14` kernel-audited theorems in `lean-bridge/PvPBridge/BridgeAudit.lean`, `0` `sorryAx`, `0` `Lean.ofReduceBool`, `0` custom axioms).
 
 ---
 
@@ -35,7 +35,7 @@ Given a space $X$ (unitaries, pure states, or density operators), a finite-preci
    - Consequently, $C$ **cannot** have $\delta$-pseudorandom truncated descriptions (`IsTruncPRSecure`) against any distinguisher class containing $D$ whenever $M \cdot \delta < M_{\mathrm{yes}}$ (or $\mathrm{denom} \cdot \delta < \mathrm{num}$ under `IsLargeOnEnsemble` with $K, M > 0$).
 
 2. **Theorem 2.1 (`state_pral_natural_proofs_barrier`) and Fixed-Magic-Rung Barrier (`magic_rung_natural_barrier`)**:
-   Specializing $X = \mathrm{CState}\;D\;R$ with amplitude-list rounding $\mathrm{al}_T$ yields the Pseudorandom Amplitude List (`PRAL`) state barrier (Li–Parham Theorem 2.1). Specializing further to a keyed family $C : \mathrm{Fin}\;K \to \mathrm{Circuit}\;n$ whose circuits each use at most $t$ non-Clifford magic gates (`∀ k, magicCount (C k) ≤ t`, e.g., constant level $8d + 20$ of the Magic Hierarchy in Li–Parham Theorem 1.1 / Cor. 1.1.1) proves `magic_rung_natural_barrier`: if a constant-$t$ magic rung contains a $\delta$-secure `PRU` or `PRAL` family ($\mathrm{denom} \cdot \delta < \mathrm{num}$), **no** natural unitary/state property can be $\varepsilon$-useful even against $t$ $T$-gates!
+   Specializing $X = \mathrm{CState}\;D\;R$ with amplitude-list rounding $\mathrm{al}_T$ yields the Pseudorandom Amplitude List (`PRAL`) state barrier (Li–Parham Theorem 2.1). Specializing further to a keyed family $C : \mathrm{Fin}\;K \to \mathrm{Circuit}\;n$ whose circuits each use at most $t$ non-Clifford magic gates (`∀ k, magicCount (C k) ≤ t`, e.g., constant level $8d + 20$ of the Magic Hierarchy in Li–Parham Theorem 1.1 / Cor. 1.1.1) proves `magic_rung_natural_barrier`: if a constant-$t$ magic rung contains a $\delta$-secure `PRU` or `PRAL` family ($\mathrm{denom} \cdot \delta < \mathrm{num}$), **no** natural unitary/state property can be $\varepsilon$-useful even against $t$ $T$-gates.
 
 3. **Proposition 7.2 Relaxed-Net Two-Step Decomposition (`relaxed_net_two_step_decomp`, `relaxed_net_two_step_lInf_bound`)**:
    To build pseudorandom matrix descriptions from classical functions via relaxed $\varepsilon$-nets, Li–Parham Proposition 7.2 synthesizes a target unitary $W$ as a product $V_1 V_2$ where $V_1$ approximates $N(W)$ within $\varepsilon_1$ and $V_2$ approximates $N(W)^\dagger W$ within $\varepsilon_2$. Using the exact telescoping identity
@@ -68,7 +68,7 @@ $$\mathrm{ipr4Sum}(U) \;:=\; \sum_{i < D} \sum_{j < D} U_{i,j}^4, \qquad \mathrm
 - **Threshold Constructivity & Barrier Capture (`ipr4_threshold_is_constructive_on_trunc`, `ipr4_threshold_trapped_by_natural_barrier`)**:
   Let $\mathrm{roundMat} : M_D(R) \to M_D(R)$ be any finite-precision entrywise rounder satisfying $\|\mathrm{roundMat}(U) - U\|_\infty \le \varepsilon_{\mathrm{trunc}}$ with bounded outputs $|\mathrm{roundMat}(U)_{i,j}| \le 1$. Consider the magic promise property separating low-`ipr4Sum` (high-magic / Haar-typical) unitaries $\mathrm{ipr4Sum}(U) \le \tau_{\mathrm{yes}}$ from high-`ipr4Sum` (low-magic) unitaries $\mathrm{ipr4Sum}(V) \ge \tau_{\mathrm{no}}$. Whenever the promise gap satisfies
   $$8\,D^2\,(\varepsilon_{\mathrm{trunc}} + \varepsilon_{\mathrm{net}}) \;<\; \tau_{\mathrm{no}} - \tau_{\mathrm{yes}},$$
-  the midpoint decider $2\,\mathrm{ipr4Sum}(\mathrm{roundMat}(U)) \le \tau_{\mathrm{yes}} + \tau_{\mathrm{no}}$ is **provably `IsConstructiveOnTrunc`** across $\ell_\infty$ radius $\varepsilon_{\mathrm{net}}$, and `ipr4_threshold_trapped_by_natural_barrier` immediately forces $0$ acceptance on any $\varepsilon_{\mathrm{net}}$-useful circuit family $C$ and refutes $(\delta < \mathrm{num}/\mathrm{denom})$-`PRU` security!
+  the midpoint decider $2\,\mathrm{ipr4Sum}(\mathrm{roundMat}(U)) \le \tau_{\mathrm{yes}} + \tau_{\mathrm{no}}$ is **provably `IsConstructiveOnTrunc`** across $\ell_\infty$ radius $\varepsilon_{\mathrm{net}}$, and `ipr4_threshold_trapped_by_natural_barrier` immediately forces $0$ acceptance on any $\varepsilon_{\mathrm{net}}$-useful circuit family $C$ and refutes $(\delta < \mathrm{num}/\mathrm{denom})$-`PRU` security.
 
 ---
 
@@ -108,7 +108,7 @@ In sharp contrast to Archimedean polynomial moments like `ipr4Sum` (and Pauli sp
 1. **Computable Floor Rounder (`natSqrt`, `intFloorSqrt2`, `roundDyadic`)**:
    To avoid `Classical.choice` while rounding arbitrary elements $q = (a + b\sqrt{2})/(\sqrt{2})^k \in \mathtt{DyadicQ}$ to precision $2^{-\tau}$, we implement computable integer square-root `natSqrt` ($s^2 \le n < (s+1)^2$, `natSqrt_spec`) and exact signed floor `intFloorSqrt2 b = ⌊b\sqrt{2}⌋` (`intFloorSqrt2_spec`: $t \le b\sqrt{2} < t + 1$, verified via quadratic sign discrimination without real numbers). Scaling $2^\tau q$ and flooring produces `roundDyadic τ : DyadicQ → DyadicQ` satisfying:
    - **Precision Bracket (`roundDyadic_floor_bracket`, `absLe_sub_roundDyadic`)**: $\mathrm{roundDyadic}(\tau, q) \le q \le \mathrm{roundDyadic}(\tau, q) + 2^{-\tau}$, hence $|q - \mathrm{roundDyadic}(\tau, q)| \le 2^{-\tau}$;
-   - **2-Adic Truncation Ceiling (`sdeQ_roundDyadic_le`, `sde_not_tau_invariant_on_O3`)**: $\mathrm{sdeQ}(\mathrm{roundDyadic}(\tau, q)) \le 2\tau$, so at $U = M^{\tau + 1} \in \mathrm{SO}(3, \mathtt{DyadicQ})$, $\mathrm{maxEntrySde}(U) = 2\tau + 2 > 2\tau \ge \mathrm{maxEntrySde}(\mathrm{roundMat}(\tau, U))$ — **no $\tau$-bit truncation can preserve `maxEntrySde` on $\mathrm{O}(3)$**!
+   - **2-Adic Truncation Ceiling (`sdeQ_roundDyadic_le`, `sde_not_tau_invariant_on_O3`)**: $\mathrm{sdeQ}(\mathrm{roundDyadic}(\tau, q)) \le 2\tau$, so at $U = M^{\tau + 1} \in \mathrm{SO}(3, \mathtt{DyadicQ})$, $\mathrm{maxEntrySde}(U) = 2\tau + 2 > 2\tau \ge \mathrm{maxEntrySde}(\mathrm{roundMat}(\tau, U))$ — **no $\tau$-bit truncation can preserve `maxEntrySde` on $\mathrm{O}(3)$**.
    - **Finite Box Range on $[-1, 1]$ (`roundDyadicInt_bounds_of_absLe_one`)**: For $|q| \le 1$, the integer numerator $m = 2^\tau \mathrm{roundDyadic}(\tau, q)$ lies strictly in $\{-2^\tau, \dots, 2^\tau\}$, packing all $9$ entries of any $U \in \mathrm{O}(3, \mathtt{DyadicQ})$ into the finite type `Box3Code B := Fin 3 → Fin 3 → Fin B` of cardinality $B^9 = (2 \cdot 2^\tau + 2)^9$.
 
 2. **Constructive Pigeonhole Accumulation at $I_3$ (`finPigeonholePair_spec`, `evasionWitnessO3_spec`, `sde_evades_unitary_natural_proofs_on_O3`)**:
@@ -131,7 +131,7 @@ To weld `PvPCore.QuantumNaturalProofs` directly to `CslibFrontier`'s classical R
    Defining $D_f := \mathrm{diag}\bigl((-1)^{f(x)}\bigr) \in M_{2^n}(\mathbb{Z})$ via `Cslib.MCSP.truthTable n`:
    - `diagTruthTable (phaseEmbed f) = truthTable n f`, making `phaseEmbed` injective;
    - $D_f^2 = I_{2^n}$, $D_f^\top D_f = I_{2^n}$, and $D_f D_g = D_{f \oplus g}$ (isomorphism $(\mathbb{F}_2^{2^n}, \oplus) \hookrightarrow \mathrm{O}(2^n, \mathbb{Z})$);
-   - Every diagonal phase oracle $D_f$ — **even when $f$ has exponential Boolean circuit complexity** — satisfies $\mathrm{ipr4Sum}(D_f) = 2^n$ and $\mathrm{deficitM4}(D_f) = 0$ (`phaseEmbed_ipr4Sum_and_deficitM4`), proving that purely entrywise degree-4 stabilizer-magic witnesses are completely blind to classical phase-oracle complexity, whereas natural unitary properties sensitive to $\{D_f\}$ encounter the classical Razborov–Rudich barrier!
+   - Every diagonal phase oracle $D_f$ — **even when $f$ has exponential Boolean circuit complexity** — satisfies $\mathrm{ipr4Sum}(D_f) = 2^n$ and $\mathrm{deficitM4}(D_f) = 0$ (`phaseEmbed_ipr4Sum_and_deficitM4`), proving that purely entrywise degree-4 stabilizer-magic witnesses are completely blind to classical phase-oracle complexity, whereas natural unitary properties sensitive to $\{D_f\}$ encounter the classical Razborov–Rudich barrier.
 
 2. **Concrete Finite-$n$ Bridge (`acceptCount_allPhaseOracles_eq_ncard`, `pvpcore_barrier_on_phase_oracles`)**:
    Enumerating all $2^{2^n}$ diagonal phase unitaries in `allPhaseOracles n` proves $\mathrm{PvPCore.acceptCount}(\mathrm{truthTableTest}\;C \circ \mathrm{diagTruthTable}, \mathrm{allPhaseOracles}\;n) = C.\mathrm{ncard}$ and instantiates `PvPCore.unitary_natural_proofs_barrier` to yield exact $K \cdot C.\mathrm{ncard}$ distinguishing advantage against any keyed Boolean family $F : \mathrm{Fin}\;K \to \mathrm{BooleanFunction}\;n$ disjoint from $C$.
@@ -147,7 +147,7 @@ To weld `PvPCore.QuantumNaturalProofs` directly to `CslibFrontier`'s classical R
 
 ## 5. Audited Theorem Inventory
 
-### 5.1 `PvPCore/QuantumNaturalProofs.lean` (`51` Theorems — `100%` `Classical.choice`-Free)
+### 5.1 `PvPCore/QuantumNaturalProofs.lean` (`51` Theorems — `Classical.choice`-Free)
 
 | Section | Theorem | Statement Summary | Axioms |
 |:---|:---|:---|:---|

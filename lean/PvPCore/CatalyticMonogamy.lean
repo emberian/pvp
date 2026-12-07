@@ -567,7 +567,7 @@ theorem bckls_trajectory_injective
   omega
 
 /-- Pairwise Trajectory Disjointness: distinct initial catalysts `tau1 ≠ tau2`
-    never share ANY configuration prior to or at halting. -/
+    never share any configuration prior to or at halting. -/
 theorem bckls_trajectories_disjoint
     {S C : Nat} (step : Fin S × Fin C → Fin S × Fin C)
     (isHalting : Fin S × Fin C → Prop)
@@ -889,7 +889,7 @@ def permZ0Sign {C : Nat} (P : PermProd 2 C) (b : Fin 2) (tau : Fin C) : Int :=
   if (P.toFun (b, tau)).1 = 0 then 1 else -1
 
 /-- Theorem B1 (`perm_heisenberg_z0_diagonal`):
-    for EVERY classical permutation `P : PermProd 2 C` (`C > 0`), the Heisenberg-evolved
+    for every classical permutation `P : PermProd 2 C` (`C > 0`), the Heisenberg-evolved
     observable `M^T (Z_0 ⊗ I_C) M` is strictly diagonal in the computational basis with
     diagonal entries `(-1)^{(P (b, tau)).1}`. -/
 theorem perm_heisenberg_z0_diagonal {C : Nat} (hC : 0 < C) (P : PermProd 2 C) :

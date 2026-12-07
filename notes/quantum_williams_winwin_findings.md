@@ -2,7 +2,7 @@
 
 This note summarizes the mechanized non-relativizing bridges connecting quadratic quantum amplitude amplification, Williams's algorithms-to-lower-bounds method (`NEXP ⊈ P/poly` vs. sub-quadratic deterministic simulation of `PromiseBQP`), the Tseitin variable-blowup ceiling for `#k-SAT` solvers, and the Arunachalam–Grilo–Gur–Oliveira–Sundaram (`FOCS 2021`, `arXiv:2012.01920`) quantum PAC learning-to-lower-bounds theorem (`BQE ⊈ C[n^k]`).
 
-All core theorems are mechanized in `lean/PvPCore/QuantumWilliamsWinWin.lean` (`3,432` lines, `242` audited non-internal declarations, `0` `sorryAx`, `0` `Lean.ofReduceBool`, and **`100%` `Classical.choice`-free** — strictly `[propext, Quot.sound]` or axiom-free) and bridged to `CslibFrontier` and `Mathlib` in `lean-bridge/PvPBridge/QuantumWilliamsBridge.lean` (`629` lines, `14` flagship bridge theorems, `0` `sorryAx`, `0` `Lean.ofReduceBool`, `0` custom axioms).
+All core theorems are mechanized in `lean/PvPCore/QuantumWilliamsWinWin.lean` (`3,432` lines, `242` audited non-internal declarations, `0` `sorryAx`, `0` `Lean.ofReduceBool`, and **`Classical.choice`-free** — strictly `[propext, Quot.sound]` or axiom-free) and bridged to `CslibFrontier` and `Mathlib` in `lean-bridge/PvPBridge/QuantumWilliamsBridge.lean` (`629` lines, `14` bridge theorems, `0` `sorryAx`, `0` `Lean.ofReduceBool`, `0` custom axioms).
 
 ---
 
@@ -74,4 +74,4 @@ Following Arunachalam–Grilo–Gur–Oliveira–Sundaram (`FOCS 2021`, `arXiv:2
 | Layer | Module | Audited Declarations | Kernel Axioms | `sorryAx` / `ofReduceBool` / Custom |
 | --- | --- | --- | --- | --- |
 | Core (`PvPCore`) | `lean/PvPCore/QuantumWilliamsWinWin.lean` | `242` (all non-internal; `40` in `AxiomAudit.lean`) | Strictly $\subseteq \{\text{propext}, \text{Quot.sound}\}$ (**`0` `Classical.choice`**) | `0` / `0` / `0` |
-| Bridge (`PvPBridge`) | `lean-bridge/PvPBridge/QuantumWilliamsBridge.lean` | `14` flagship bridge theorems in `BridgeAudit.lean` | Strictly $\subseteq \{\text{propext}, \text{Classical.choice}, \text{Quot.sound}\}$ | `0` / `0` / `0` |
+| Bridge (`PvPBridge`) | `lean-bridge/PvPBridge/QuantumWilliamsBridge.lean` | `14` bridge theorems in `BridgeAudit.lean` | Strictly $\subseteq \{\text{propext}, \text{Classical.choice}, \text{Quot.sound}\}$ | `0` / `0` / `0` |

@@ -18,15 +18,15 @@
          closes to a non-trivial homology class γ_ℓ ∈ ker ∂_1 \ im ∂_2 witnessed by the dual
          sheet cocycle S_0^* ∈ ker δ_1 (⟨γ_ℓ, S_0^*⟩ = true, ⟨∂ b, S_0^*⟩ = false).
        - By cubical Poincaré duality, every (d, d - 1) Toric Code admits the mirror weight-2
-         dual-string path to a non-trivial cohomology class, so EVERY cubical (d, k) Toric Code
+         dual-string path to a non-trivial cohomology class, so every cubical (d, k) Toric Code
          in d ∈ {2, 3} has an energy-2 single-cell logical trajectory.
-       - For every d ≥ 4 at k = 2, EVERY single-cell trajectory to a non-trivial logical class
+       - For every d ≥ 4 at k = 2, every single-cell trajectory to a non-trivial logical class
          hits syndrome weight ≥ 4 > 2; in 4D (d = 4, k = 2, ℓ ≥ 4), the m × m open membrane M_m
          (and dual Z-membrane M_m^*) have exact perimeter loop syndrome weight 4m, obey exact
          loop meta-checks ∂_1(∂_2 e_X) = 0 and δ_3(δ_2 e_Z) = 0, and satisfy the girth-4
          minimum nonzero syndrome bound weight(s) ≥ 4 for every nonzero 1-cycle s.
        - Unique Poincaré–Peierls catalytic window: unbounded Ising surface tension AND
-         universal barrier-2 cubical Toric Codes hold simultaneously IF AND ONLY IF d ∈ {2, 3}.
+         universal barrier-2 cubical Toric Codes hold simultaneously IF AND only IF d ∈ {2, 3}.
     4. Post-May-2026 finite-scale cosmological audit of translation-breaking 3D self-correcting
        codes (Balasubramanian–Davydova–Lin, arXiv:2605.10943 §3.4, λ = 5.4 × 10^24):
        a single (R_Z ∘ R_X) barrier-doubling round scales 3D embedding volume by (λ^3)^2 > 10^148
@@ -2319,7 +2319,7 @@ theorem hpw_cubical_coboundary_sq_zero {d ℓ : Nat} (c : HpwChain d ℓ) :
   rfl
 
 /-- **Theorem 1.4 — Universal CSS Stabilizer Orthogonality (`hpw_css_orthogonality_all_d_k`)**:
-    For EVERY dimension `d ≥ 2`, EVERY intermediate cell degree `1 ≤ k ≤ d - 1`, and EVERY
+    For every dimension `d ≥ 2`, every intermediate cell degree `1 ≤ k ≤ d - 1`, and every
     torus length `ℓ ≥ 1`, defining `H_X = ∂_k` (rows = coboundaries `δ(1_α)` of `(k-1)`-cells `α`)
     and `H_Z = δ_k` (rows = boundaries `∂(1_β)` of `(k+1)`-cells `β`) yields a genuine commuting
     CSS stabilizer code:
@@ -2444,7 +2444,7 @@ theorem hpw_single_kcell_boundary_weight {d ℓ : Nat} (hℓ : 2 ≤ ℓ) (σ : 
           (if hpw_cellBeq cell ⟨hpw_update σ.mask i false, hpw_shiftPlus σ.base i⟩ then 1 else 0)
         else 0) := by
     intro ⟨m, x⟩
-    -- Notice: for each `i`, `update m i true = σ.mask` with `m i = false` uniquely determines `i`!
+    -- Notice: for each `i`, `update m i true = σ.mask` with `m i = false` uniquely determines `i`.
     have hterm : ∀ i : Fin d,
         (if m i = false then
           xor (hpw_deltaChain σ ⟨hpw_update m i true, x⟩)
@@ -2566,7 +2566,7 @@ theorem hpw_single_kcell_boundary_weight {d ℓ : Nat} (hℓ : 2 ≤ ℓ) (σ : 
       have e2 := congrArg HpwCell.base ((hpw_cellBeq_eq_true_iff _ _).mp h2)
       exact hface_ne i (e2.symm.trans e1)
     -- Therefore, the boolean term `f i` and the nat term `g i` satisfy `g i = if f i then 1 else 0`,
-    -- AND at most one `i` has `f i = true`!
+    -- AND at most one `i` has `f i = true`.
     let f : Fin d → Bool := fun i =>
       if σ.mask i = true then
         xor (hpw_cellBeq ⟨m, x⟩ ⟨hpw_update σ.mask i false, σ.base⟩)
@@ -2609,7 +2609,7 @@ theorem hpw_single_kcell_boundary_weight {d ℓ : Nat} (hℓ : 2 ≤ ℓ) (σ : 
           exact huniq i j hσi hσj (hm1.symm.trans hm2)
         · simp [hσj] at hj
       · simp [hσi] at hi
-    -- For ANY `f : Fin d → Bool` with at most one `true`, `(if finXor f then 1 else 0) = finNatSum (if f then 1 else 0)`
+    -- For any `f : Fin d → Bool` with at most one `true`, `(if finXor f then 1 else 0) = finNatSum (if f then 1 else 0)`
     have hxor_eq_sum : ∀ {n : Nat} (p : Fin n → Bool),
         (∀ i j, p i = true → p j = true → i = j) →
         (if hpw_finXor p then 1 else 0) = hpw_finNatSum (fun i => if p i then 1 else 0) := by
@@ -2824,7 +2824,7 @@ theorem hpw_ising_droplet_boundary_weight {d ℓ m : Nat} (_hd : 1 ≤ d) (hm1 :
           cases hv : hpw_coboundary (hpw_isingDroplet d ℓ m) ⟨mask, x⟩
           · simp [hv]
           · exact absurd (h1chain ⟨mask, x⟩ hv) hdim), hpw_torusNatSum_zero])]
-  -- For each unit direction `j : Fin d`, evaluate `(δ D)(unitMask j, x)` as a separable product!
+  -- For each unit direction `j : Fin d`, evaluate `(δ D)(unitMask j, x)` as a separable product.
   have hper_j : ∀ j : Fin d,
       hpw_torusNatSum ℓ (fun x =>
         if hpw_coboundary (hpw_isingDroplet d ℓ m) ⟨hpw_unitMask j, x⟩ then 1 else 0) =
@@ -2859,7 +2859,7 @@ theorem hpw_ising_droplet_boundary_weight {d ℓ m : Nat} (_hd : 1 ≤ d) (hm1 :
           simp [hpw_isingDroplet, hallF, hbeq]
         · simp [hij]
       rw [hpw_finXor_congr hterm, hpw_finXor_single]
-      -- Factor out the coordinates `r ≠ j` (which are unchanged by `shiftPlus x j`)!
+      -- Factor out the coordinates `r ≠ j` (which are unchanged by `shiftPlus x j`).
       have hfactor : ∀ (p : Fin d → Bool),
           hpw_allFin p = (hpw_allFin (fun r => if r = j then true else p r) && p j) := by
         intro p
@@ -2889,7 +2889,7 @@ theorem hpw_ising_droplet_boundary_weight {d ℓ m : Nat} (_hd : 1 ≤ d) (hm1 :
       cases hpw_allFin (fun r : Fin d => if r = j then true else decide ((x r).val < m)) <;>
       cases decide ((x j).val < m) <;>
       cases decide ((hpw_incFin (x j)).val < m) <;> rfl
-    -- Rewrite the indicator as a `hpw_finNatProd` over coordinates `i : Fin d`!
+    -- Rewrite the indicator as a `hpw_finNatProd` over coordinates `i : Fin d`.
     let g : Fin d → Fin ℓ → Nat := fun i a =>
       if i = j then
         if xor (decide (a.val < m)) (decide ((hpw_incFin a).val < m)) then 1 else 0
@@ -3165,7 +3165,7 @@ theorem hpw_boundary_openString_eval {d ℓ m : Nat} (hd : 0 < d) (cell : HpwCel
     cases decide ((hpw_decFin (x ⟨0, hd⟩)).val < m) <;> rfl
 
 /-- **Theorem 3.1 — Constant Energy-2 `k = 1` String Syndrome (`hpw_toric_k1_string_constant_energy_two`)**:
-    In ANY spatial dimension `d ≥ 1`, ANY torus length `ℓ`, and ANY open length `1 ≤ m < ℓ`,
+    In any spatial dimension `d ≥ 1`, any torus length `ℓ`, and any open length `1 ≤ m < ℓ`,
     interior vertices of `γ_m` cancel via `true ^^ true = false`, leaving exact syndrome weight `2`. -/
 theorem hpw_toric_k1_string_constant_energy_two {d ℓ m : Nat} (hd : 0 < d) (hm1 : 1 ≤ m) (hml : m < ℓ) :
     hpw_weight (hpw_boundary (hpw_openString d ℓ hd m)) = 2 := by
@@ -3334,7 +3334,7 @@ theorem hpw_openString_inner_dualSheet {d ℓ : Nat} (hd : 0 < d) (hℓ : 0 < �
     `hpw_toric_k1_logical_nontrivial`)**:
     For every `d ≥ 1` and `ℓ ≥ 1`, `γ_ℓ ∈ ker ∂_1 \ im ∂_2`:
     1. `∂(γ_ℓ) = 0`.
-    2. For EVERY chain `b` (in particular every 2-chain stabilizer `b ∈ C_2`), `⟨∂ b, S_0^*⟩ = false`.
+    2. For every chain `b` (in particular every 2-chain stabilizer `b ∈ C_2`), `⟨∂ b, S_0^*⟩ = false`.
     3. `⟨γ_ℓ, S_0^*⟩ = true`, so `∀ b, ∂ b ≠ γ_ℓ`. -/
 theorem hpw_toric_k1_logical_not_boundary {d ℓ : Nat} (hd : 0 < d) (hℓ : 0 < ℓ) :
     (∀ b : HpwChain d ℓ, hpw_inner (hpw_boundary b) (hpw_dualSheet d ℓ hd) = false) ∧
@@ -3360,7 +3360,7 @@ theorem hpw_toric_k1_logical_nontrivial {d ℓ : Nat} (hd : 0 < d) (hℓ : 0 < �
     Applying cubical Poincaré duality `★` to `γ_m` yields a `(d-1)`-chain trajectory
     `γ_m^* = ★(γ_m) ∈ C_{d-1}(T_ℓ^d)` with single-cell steps, constant coboundary syndrome
     weight `weight(δ(γ_m^*)) = 2` for all `1 ≤ m < ℓ`, terminating in a genuine non-trivial
-    cohomology logical operator `γ_ℓ^* ∈ ker δ_{d-1} \ im δ_{d-2}`! -/
+    cohomology logical operator `γ_ℓ^* ∈ ker δ_{d-1} \ im δ_{d-2}`. -/
 theorem hpw_toric_dk_dual_string_barrier_two {d ℓ : Nat} (hd : 1 ≤ d) (hℓ : 2 ≤ ℓ) :
     let γStar : Nat → HpwChain d ℓ := fun m => hpw_dualChain (hpw_openString d ℓ (by omega) m)
     γStar 0 = hpw_zeroChain ∧
@@ -3406,7 +3406,7 @@ def hpw_HasSingleCellLogicalPathLe (d ℓ k B : Nat) : Prop :=
     (`hpw_every_d_le_3_toric_code_has_energy_2_logical_path`)**:
     For every `d ∈ {2, 3}`, every `1 ≤ k ≤ d - 1`, and every `ℓ ≥ 2`, either `k = 1` or `k = d - 1`,
     so the `(d, k)` Toric Code on `T_ℓ^d` admits an explicit single-cell logical path whose
-    intermediate syndrome weight NEVER exceeds `2`! -/
+    intermediate syndrome weight never exceeds `2`. -/
 theorem hpw_every_d_le_3_toric_code_has_energy_2_logical_path {d k ℓ : Nat}
     (hd : d = 2 ∨ d = 3) (hk1 : 1 ≤ k) (hk2 : k ≤ d - 1) (hℓ : 2 ≤ ℓ) :
     hpw_HasSingleCellLogicalPathLe d ℓ k 2 := by
@@ -3458,11 +3458,11 @@ theorem hpw_every_d_le_3_toric_code_has_energy_2_logical_path {d k ℓ : Nat}
 
 /-- **Theorem 3.5 — First-Exit Barrier Lower Bound for General `(d, k)` Toric Codes
     (`hpw_single_cell_logical_path_barrier_ge`)**:
-    For ANY `d ≥ 1`, ANY `1 ≤ k ≤ d - 1`, and ANY `ℓ ≥ 2`, EVERY single-cell logical path in
+    For any `d ≥ 1`, any `1 ≤ k ≤ d - 1`, and any `ℓ ≥ 2`, every single-cell logical path in
     `C_k(T_ℓ^d)` from `0` to a non-trivial logical class must reach syndrome weight at least
     `min(2k, 2(d - k))` (specifically `≥ 2k` for homology paths and `≥ 2(d - k)` for cohomology
-    paths). In particular, for EVERY `d ≥ 4` at `k = 2`, NO single-cell logical path can stay
-    within syndrome weight `≤ 2` (`hpw_d_ge_4_k2_no_energy_2_logical_path`)! -/
+    paths). In particular, for every `d ≥ 4` at `k = 2`, NO single-cell logical path can stay
+    within syndrome weight `≤ 2` (`hpw_d_ge_4_k2_no_energy_2_logical_path`). -/
 theorem hpw_d_ge_4_k2_no_energy_2_logical_path {d ℓ : Nat} (hd : 4 ≤ d) (hℓ : 2 ≤ ℓ) :
     ¬ hpw_HasSingleCellLogicalPathLe d ℓ 2 2 := by
   rintro ⟨T, γ, hγ0, hγK, hstep, hbranch⟩
@@ -3865,8 +3865,8 @@ theorem hpw_toric4d_closed_membrane_logical_nontrivial {ℓ : Nat} (hℓ : 0 < �
   cases horth
 
 /-- **Theorem 3.7 — 4D Local Meta-Check Loop Conservation (`hpw_toric4d_metacheck_loop_conservation`)**:
-    In the 4D `(2, 2)` Toric Code, EVERY `X`-error syndrome `∂_2 e_X` is a closed 1-cycle
-    (`∂_1(∂_2 e_X) = 0`, zero pointlike endpoints everywhere) and EVERY `Z`-error syndrome `δ_2 e_Z`
+    In the 4D `(2, 2)` Toric Code, every `X`-error syndrome `∂_2 e_X` is a closed 1-cycle
+    (`∂_1(∂_2 e_X) = 0`, zero pointlike endpoints everywhere) and every `Z`-error syndrome `δ_2 e_Z`
     is a closed 3-cocycle (`δ_3(δ_2 e_Z) = 0`). -/
 theorem hpw_toric4d_metacheck_loop_conservation {ℓ : Nat} (eX eZ : HpwChain 4 ℓ) :
     hpw_boundary (hpw_boundary eX) = hpw_zeroChain ∧
@@ -3978,8 +3978,8 @@ theorem hpw_1cycle_exists_other_incident_edge {d ℓ : Nat} (_hℓ : 3 ≤ ℓ)
       simpa [hlt1] using hr₁_true
 
 /-- **Theorem 3.8 — Girth-4 Minimum Nonzero 1-Cycle Weight (`hpw_toric_1cycle_min_weight_ge_4`)**:
-    On ANY cubical torus `T_ℓ^d` with `ℓ ≥ 4` (simple and triangle-free, girth 4), EVERY nonzero
-    1-cycle `s ∈ C_1(T_ℓ^d)` (`∂ s = 0`, `∃ σ₀, s σ₀ = true`) has exact Hamming weight `≥ 4`!
+    On any cubical torus `T_ℓ^d` with `ℓ ≥ 4` (simple and triangle-free, girth 4), every nonzero
+    1-cycle `s ∈ C_1(T_ℓ^d)` (`∂ s = 0`, `∃ σ₀, s σ₀ = true`) has exact Hamming weight `≥ 4`.
     Constructively exhibits 4 pairwise distinct active edges in `supp(s)`. -/
 theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
     (s : HpwChain d ℓ) (hs1 : hpw_isKChain 1 s) (hcyc : hpw_boundary s = hpw_zeroChain)
@@ -4080,14 +4080,14 @@ theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
         simp [hpw_shiftPlus, hpw_update_other u (fun h => hi h.symm)] at hv
         exact hpw_incFin_ne_self hℓ2 (u i₀) hv.symm
   -- Helper: an edge `(unitMask a, p)` has endpoints `{p, shiftPlus p a}`; so `p` can only equal a vertex
-  -- if that vertex is one of its endpoints!
+  -- if that vertex is one of its endpoints.
   -- Show `σ₁ ≠ σ₂`: if equal, both endpoints of `σ₁` are `{u, w₁}` and both endpoints of `σ₂` are `{v, w₂}`
   have h12 : σ₁ ≠ σ₂ := by
     intro h
     -- The two endpoints of `σ₁` are `{u, w₁}`; the base of `σ₁` is `u` (if `dir₁=true`) or `w₁` (if `dir₁=false`),
     -- and `shiftPlus base maskAxis` is the other one (`w₁` or `u`).
-    -- Meanwhile `v` is one of the two endpoints of `σ₂` (`base` if `dir₂=true`, `shiftPlus base maskAxis` if `dir₂=false`)!
-    -- Therefore `v ∈ {u, w₁}`, contradicting `v ≠ u` and `w₁ ≠ v`!
+    -- Meanwhile `v` is one of the two endpoints of `σ₂` (`base` if `dir₂=true`, `shiftPlus base maskAxis` if `dir₂=false`).
+    -- Therefore `v ∈ {u, w₁}`, contradicting `v ≠ u` and `w₁ ≠ v`.
     have hv_in : v = σ₂.base ∨ v = hpw_shiftPlus σ₂.base i₂ := by
       cases dir₂
       · right; simp [σ₂, hpw_shiftPlus_shiftMinus]
@@ -4136,7 +4136,7 @@ theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
       · -- `dir₃ = true`: `σ₃.base = w₁ = shiftPlus u i₁ ≠ u = σ₁.base`
         dsimp only [σ₁, σ₃, w₁] at hbase13
         exact (hshift_ne_self u i₁).1 hbase13.symm
-  -- Show `σ₃ ≠ σ₀`: `w₁` is an endpoint of `σ₃`, whereas endpoints of `σ₀` are `{u, v}` and `w₁ ∉ {u, v}`!
+  -- Show `σ₃ ≠ σ₀`: `w₁` is an endpoint of `σ₃`, whereas endpoints of `σ₀` are `{u, v}` and `w₁ ∉ {u, v}`.
   have h03 : ⟨hpw_unitMask i₀, u⟩ ≠ σ₃ := by
     intro h
     have hmask03 : i₀ = i₃ := by
@@ -4152,7 +4152,7 @@ theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
     · exact hw1_ne_u h1
     · exact hw1_ne_v h2
   -- Show `σ₂ ≠ σ₃` using GIRTH-4 (triangle-freeness when `ℓ ≥ 4`):
-  -- If `σ₂ = σ₃`, then `v` and `w₁` are endpoints of the SAME edge, hence adjacent in `T_ℓ^d`!
+  -- If `σ₂ = σ₃`, then `v` and `w₁` are endpoints of the SAME edge, hence adjacent in `T_ℓ^d`.
   have h23 : σ₂ ≠ σ₃ := by
     intro h
     have hmask23 : i₂ = i₃ := by
@@ -4175,10 +4175,10 @@ theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
       · left; rw [hw2, ← hv1]
       · right; rw [hw1, hv2, hpw_shiftMinus_shiftPlus]
       · exact absurd (hw2.trans hv2.symm) hw1_ne_v
-    -- Now check: `v = shiftPlus u i₀`, `w₁ = shift± u i₁`, and `w₁ = shift± v i₂`!
-    -- Case 1: `i₁ ≠ i₀` (so `v` and `w₁` differ in BOTH coordinate `i₀` AND coordinate `i₁`!)
+    -- Now check: `v = shiftPlus u i₀`, `w₁ = shift± u i₁`, and `w₁ = shift± v i₂`.
+    -- Case 1: `i₁ ≠ i₀` (so `v` and `w₁` differ in BOTH coordinate `i₀` AND coordinate `i₁`)
     by_cases hi10 : i₁ = i₀
-    · -- `i₁ = i₀`: since `(i₁, dir₁) ≠ (i₀, true)`, we MUST have `dir₁ = false`, so `w₁ = shiftMinus u i₀`!
+    · -- `i₁ = i₀`: since `(i₁, dir₁) ≠ (i₀, true)`, we must have `dir₁ = false`, so `w₁ = shiftMinus u i₀`.
       subst hi10
       have hdir1F : dir₁ = false := by
         cases dir₁
@@ -4191,15 +4191,15 @@ theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
       by_cases hi21 : i₂ = i₁
       · subst hi21
         rcases hadj with ha | ha
-        · -- `shiftMinus u i₂ = shiftPlus (shiftPlus u i₂) i₂`: impossible for `ℓ ≥ 4`!
+        · -- `shiftMinus u i₂ = shiftPlus (shiftPlus u i₂) i₂`: impossible for `ℓ ≥ 4`.
           rw [hw1_eq] at ha
           have hc := congrFun ha i₂
           simp [v, hpw_shiftMinus, hpw_shiftPlus] at hc
           exact hpw_incFin_incFin_ne_decFin hℓ (u i₂) hc.symm
-        · -- `shiftMinus u i₂ = shiftMinus (shiftPlus u i₂) i₂ = u`: impossible!
+        · -- `shiftMinus u i₂ = shiftMinus (shiftPlus u i₂) i₂ = u`: impossible.
           rw [hw1_eq, hpw_shiftMinus_shiftPlus] at ha
           exact (hshift_ne_self u i₂).2 ha
-      · -- `i₂ ≠ i₁`: compare coordinate `i₁`!
+      · -- `i₂ ≠ i₁`: compare coordinate `i₁`.
         rw [hw1_eq] at hadj
         rcases hadj with ha | ha
         · have hc := congrFun ha i₁
@@ -4208,10 +4208,10 @@ theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
         · have hc := congrFun ha i₁
           simp [v, hpw_shiftMinus, hpw_shiftPlus, hpw_update_other _ (fun h => hi21 h.symm)] at hc
           exact hpw_incFin_ne_decFin hℓ3 (u i₁) hc.symm
-    · -- `i₁ ≠ i₀`: `v` differs from `u` ONLY at `i₀`, and `w₁` differs from `u` ONLY at `i₁`.
-      -- Shifting `v` along `i₂` changes ONLY coordinate `i₂`, so at least one of `{i₀, i₁}` is untouched!
+    · -- `i₁ ≠ i₀`: `v` differs from `u` only at `i₀`, and `w₁` differs from `u` only at `i₁`.
+      -- Shifting `v` along `i₂` changes only coordinate `i₂`, so at least one of `{i₀, i₁}` is untouched.
       by_cases hi20 : i₂ = i₀
-      · -- `i₂ = i₀ ≠ i₁`: compare coordinate `i₁`! `v` and `shift± v i₀` equal `u i₁`, while `w₁ i₁ ≠ u i₁`!
+      · -- `i₂ = i₀ ≠ i₁`: compare coordinate `i₁`. `v` and `shift± v i₀` equal `u i₁`, while `w₁ i₁ ≠ u i₁`.
         subst hi20
         rcases hadj with ha | ha
         · have hc := congrFun ha i₁
@@ -4230,7 +4230,7 @@ theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
           cases dir₁
           · simp [w₁, hpw_shiftMinus] at hc; exact hpw_decFin_ne_self hℓ2 (u i₁) hc
           · simp [w₁, hpw_shiftPlus] at hc; exact hpw_incFin_ne_self hℓ2 (u i₁) hc
-      · -- `i₂ ≠ i₀`: compare coordinate `i₀`! `w₁ i₀ = u i₀`, while `(shift± v i₂) i₀ = v i₀ = incFin (u i₀) ≠ u i₀`!
+      · -- `i₂ ≠ i₀`: compare coordinate `i₀`. `w₁ i₀ = u i₀`, while `(shift± v i₂) i₀ = v i₀ = incFin (u i₀) ≠ u i₀`.
         have hw1_i0 : w₁ i₀ = u i₀ := by
           cases dir₁
           · simp [w₁, hpw_shiftMinus, hpw_update_other u (fun h => hi10 h.symm)]
@@ -4279,7 +4279,7 @@ theorem hpw_toric4d_min_nonzero_dual_syndrome_ge_4 {ℓ : Nat} (hℓ : 4 ≤ ℓ
 
 /-! #### Unique Homological Poincaré–Peierls Window `d ∈ {2, 3}` -/
 
-/-- Genuine homological property: EVERY cubical `(d, k)` Toric Code (`1 ≤ k ≤ d - 1`) on `T_ℓ^d`
+/-- Genuine homological property: every cubical `(d, k)` Toric Code (`1 ≤ k ≤ d - 1`) on `T_ℓ^d`
     (`ℓ ≥ 4`) admits a single-cell logical trajectory whose syndrome weight never exceeds `2`. -/
 def hpw_EveryCubicalToricCodeHasBarrierTwo (d : Nat) : Prop :=
   ∀ k ℓ : Nat, 1 ≤ k → k ≤ d - 1 → 4 ≤ ℓ → hpw_HasSingleCellLogicalPathLe d ℓ k 2
@@ -4288,7 +4288,7 @@ def hpw_EveryCubicalToricCodeHasBarrierTwo (d : Nat) : Prop :=
     Across ALL spatial dimensions `d ≥ 1`, the dimensions in which:
       (a) classical 0-form Ising droplets on `T_ℓ^d` have unbounded Peierls surface tension
           (`weight(δ_0 D) = 2 d m^{d-1} → ∞`), AND
-      (b) EVERY smooth cubical `(d, k)` Toric Code (`1 ≤ k ≤ d - 1`) has a single-cell logical
+      (b) every smooth cubical `(d, k)` Toric Code (`1 ≤ k ≤ d - 1`) has a single-cell logical
           trajectory of constant syndrome barrier `≤ 2`
     are **UNIQUELY `d ∈ {2, 3}`**:
     - `d = 1` fails (a): Ising barrier is constant `2`.
@@ -4380,7 +4380,7 @@ theorem hpw_bdl26_round_area_exceeds_baryons :
 
 /-- **Theorem 4.3 — Composition with `BaryonicPhysicsBounds.no_unbounded_baryonic_qubits_in_desitter`
     (`hpw_bdl26_desitter_baryonic_refutation`)**:
-    Over ANY `LinearOrderedCommRing R`, whenever the cosmological de Sitter horizon caps baryonic
+    Over any `LinearOrderedCommRing R`, whenever the cosmological de Sitter horizon caps baryonic
     qubit count at `10^{122}` (`c^2 R_dS ≤ 2 G m_B · 10^{122}`), NO baryonic realization achieving
     volume/qubit count `n ≥ (λ^3)^2` (even a single `BDL26` barrier-doubling round) can reside
     inside the de Sitter horizon without gravitational collapse inside its Schwarzschild radius. -/

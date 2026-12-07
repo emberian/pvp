@@ -1274,7 +1274,7 @@ theorem bosonic_swap_breaks_matchgate {R : Type} [LinearOrderedCommRing R] :
 /-- Microscopic mechanism of the 2D crossing obstruction:
     `fSWAP` permutes linear 1-Majorana operators (`fSWAP γ_0 fSWAP = γ_2`, `fSWAP γ_1 fSWAP = γ_3`),
     whereas bosonic `SWAP` shatters a linear 1-Majorana `γ_0` into a **cubic 3-Majorana**
-    non-Gaussian operator `SWAP γ_0 SWAP = -i γ_0 γ_1 γ_2`! -/
+    non-Gaussian operator `SWAP γ_0 SWAP = -i γ_0 γ_1 γ_2`. -/
 theorem fswap_linear_vs_bosonic_swap_cubic_majorana :
     matMul (matMul (fSWAP (R := Gauss Int)) (majorana4 0)) fSWAP = majorana4 2 ∧
       matMul (matMul (fSWAP (R := Gauss Int)) (majorana4 1)) fSWAP = majorana4 3 ∧

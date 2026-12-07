@@ -879,7 +879,7 @@ def decodeBasis {N0 M D_work : Nat} (idx : Fin (D_work * ((N0 + M) * 4))) :
       show ((splitIdx idx).1, (splitIdx idx).2) = splitIdx idx from rfl,
       encodePair_splitIdx]
 
-/-- 2-qubit XOR answer code: `false ↦ (1, 0) = 2`, `true ↦ (1, 1) = 3`, while `⊥ ↦ (0, 0) = 0` (identity!). -/
+/-- 2-qubit XOR answer code: `false ↦ (1, 0) = 2`, `true ↦ (1, 1) = 3`, while `⊥ ↦ (0, 0) = 0` (identity). -/
 def ansCode (b : Bool) : Fin 4 := if b then 3 else 2
 
 theorem xor4_involutive (z c : Fin 4) : (z ^^^ c) ^^^ c = z := by
@@ -1423,7 +1423,7 @@ def symApplyAns (b : Bool)
         (symMulF u (symSub (P (encodeBasis (decodeBasis idx).1 (Sum.inl u) ((decodeBasis idx).2.2 ^^^ ansCode b))) (P idx)))
 
 /-- Symbolic difference action of `U_{O_ans}(a_bit = true) - U_{O_ans}(a_bit = false)`:
-    every newly generated term carries an explicit `F_u` factor (`b ≥ 1`)! -/
+    every newly generated term carries an explicit `F_u` factor (`b ≥ 1`). -/
 def symApplyAnsDiff
     (P1 P0 D : Fin (D_work * ((N0 + M) * 4)) → SymMatchingPoly N0 M (ComplexPair R))
     (idx : Fin (D_work * ((N0 + M) * 4))) : SymMatchingPoly N0 M (ComplexPair R) :=
@@ -1436,7 +1436,7 @@ def symApplyAnsDiff
             (symSub (P1 (encodeBasis (decodeBasis idx).1 (Sum.inl u) ((decodeBasis idx).2.2 ^^^ ansCode true))) (P1 idx))
             (symSub (P0 (encodeBasis (decodeBasis idx).1 (Sum.inl u) ((decodeBasis idx).2.2 ^^^ ansCode false))) (P0 idx))))
 
-/-- Symbolic action of `U_Π` on a polynomial state vector `P` (independent of `a_bit`!). -/
+/-- Symbolic action of `U_Π` on a polynomial state vector `P` (independent of `a_bit`). -/
 def symApplyPi
     (P : Fin (D_work * ((N0 + M) * 4)) → SymMatchingPoly N0 M (ComplexPair R))
     (idx : Fin (D_work * ((N0 + M) * 4))) : SymMatchingPoly N0 M (ComplexPair R) :=
@@ -2035,7 +2035,7 @@ private theorem qco_exists_distinct_fst_of_snd_dup {N0 M : Nat} :
           exact ⟨u1', u2', s', hne, List.mem_cons_of_mem _ h1, List.mem_cons_of_mem _ h2⟩
 
 /-- **Exact Contradiction-Pruning & Deduplication Correctness (`pruneSymMonomial_spec`)**:
-    - Pruned (`none`) monomials evaluate to `0` on EVERY injective partial matching `m`.
+    - Pruned (`none`) monomials evaluate to `0` on every injective partial matching `m`.
     - Surviving (`some cm`) monomials agree identically with `mon` on every `m`, satisfy
       `cm.deg ≤ mon.deg`, and preserve `0 < mon.fs.length → 0 < cm.fs.length`. -/
 theorem pruneSymMonomial_spec {N0 M : Nat} {R : Type} [Zero R] (mon : SymMonomial N0 M R) :
@@ -2825,9 +2825,9 @@ private theorem qco_peel_X (N0 M k : Nat) (xs : List (Fin N0 × Fin M)) (fs : Li
   qco_peel_X_aux xs.length N0 M k xs fs gs rfl hx1 hx2 hfs hgs hfd hgd
 
 /-- **Exact Clean-Monomial Matching Count Theorem (`cleanMonomial_matching_count_eq`)**:
-    for EVERY deduplicated, contradiction-free monomial `cm` and EVERY matching size `k`,
+    for every deduplicated, contradiction-free monomial `cm` and every matching size `k`,
     the number of size-`k` partial matchings satisfying `cm` equals
-    `monomialMatchingCount N0 M cm.xs.length cm.fs.length cm.gs.length k` identically! -/
+    `monomialMatchingCount N0 M cm.xs.length cm.fs.length cm.gs.length k` identically. -/
 theorem cleanMonomial_matching_count_eq {N0 M : Nat} {R : Type}
     (cm : CleanMonomial N0 M R) (k : Nat) :
     ((allMatchings N0 M k).filter (evalMonomialBool cm.xs cm.fs cm.gs)).length =
@@ -2936,7 +2936,7 @@ private theorem compileMonToDiffTerm_some {N0 M : Nat} (d : Nat) {R : Type} [Com
           rw [← natCast_mul, ← natCast_mul, ← hN_fac, ← hM_fac, ← natCast_mul]
 
 /-- Denominator-cleared compilation of a `SymMatchingPoly N0 M R` (with `deg ≤ d` and `b ≥ 1`)
-    into `List (DiffMonomialTerm R)` over ANY `[CommRingOps R]` (zero divisions!). -/
+    into `List (DiffMonomialTerm R)` over any `[CommRingOps R]` (zero divisions). -/
 def compileToDiffTerms {N0 M : Nat} (d : Nat) {R : Type} [CommRingOps R] :
     (P : SymMatchingPoly N0 M R) → SymPolyHasF P → List (DiffMonomialTerm R)
   | [], _ => []
@@ -3008,11 +3008,11 @@ theorem compileToDiffTerms_eval_eq {N0 M : Nat} (d : Nat) {R : Type} [CommRingOp
             (hF mon List.mem_cons_self) term hcm).2 k hkN hkM]
 
 /-- **Part 1 Core Bridge (`mixed_quantum_alg_diff_expectation_is_poly_vanishing_at_N0`)**:
-    For ANY `T`-query mixed-oracle quantum circuit `A : MixedOracleQAlg N0 M D_work T R`,
+    For any `T`-query mixed-oracle quantum circuit `A : MixedOracleQAlg N0 M D_work T R`,
     there exists an explicit univariate polynomial `D = diffPolyFromTerms N0 M terms` of
     degree `≤ 2T` (`D.length ≤ 2T + 1`) that vanishes identically at `x = N0` (`D(N0) = 0`)
     and equals the denominator-cleared size-`k` matching expectation of
-    `A.acceptProb(a_bit = true) - A.acceptProb(a_bit = false)` for every `k ≤ M ≤ N0`! -/
+    `A.acceptProb(a_bit = true) - A.acceptProb(a_bit = false)` for every `k ≤ M ≤ N0`. -/
 theorem mixed_quantum_alg_diff_expectation_is_poly_vanishing_at_N0
     {R : Type} [CommRingOps R] {N0 M D_work T : Nat} (hMN : M ≤ N0)
     (A : MixedOracleQAlg N0 M D_work T R) :
@@ -3048,12 +3048,12 @@ theorem mixed_quantum_alg_diff_expectation_is_poly_vanishing_at_N0
   exact hspec.2.2 m hinj
 
 /-- **Flagship Part 1 Theorem (`no_T_query_mixed_eqp_alg_solves_oracleSlice`)**:
-    Over ANY `[LinearOrderedCommRing R]`, for ANY `M < N0` and ANY `T`-query mixed-oracle
+    Over any `[LinearOrderedCommRing R]`, for any `M < N0` and any `T`-query mixed-oracle
     quantum algorithm `A : MixedOracleQAlg N0 M D_work T R` querying `(U_{O_ans}, U_Π)` with
     nonzero unit normalization `C_unit ≠ 0`, if `A` decides `O.a_bit` exactly (`acceptProb = C_unit`
     when `O.a_bit = true`, `acceptProb = 0` when `O.a_bit = false`) across all valid
     `O : OracleSlice N0 M`, then unconditionally:
-      `M + 1 ≤ 2 * T`! -/
+      `M + 1 ≤ 2 * T`. -/
 theorem no_T_query_mixed_eqp_alg_solves_oracleSlice
     {R : Type} [LinearOrderedCommRing R] {N0 M D_work T : Nat}
     (hMN : M < N0) (A : MixedOracleQAlg N0 M D_work T R) (C_unit : R) (hC : C_unit ≠ 0)
@@ -3278,10 +3278,10 @@ section KrausRigidityTheorems
 variable {R : Type} [LinearOrderedCommRing R]
 
 /-- **Exact Kraus Scalar-Rigidity from Pure-State Catalyst Restoration (`qcl_kraus_scalar_of_pure_restoration`)**:
-    Over ANY `[LinearOrderedCommRing R]` (zero divisions, zero `Classical.choice`), if a finite
+    Over any `[LinearOrderedCommRing R]` (zero divisions, zero `Classical.choice`), if a finite
     Kraus family `K : Fin r → Mat D_c D_c (ComplexPair R)` (`0 < D_c`) restores every pure catalyst
-    state (`∑_α |K_α τ⟩⟨K_α τ| = C_s · |τ⟩⟨τ|`), then EVERY Kraus operator `K_α` is an exact scalar
-    multiple of the identity `I_{D_c}`: `K_α = λ_α • I_{D_c}`! -/
+    state (`∑_α |K_α τ⟩⟨K_α τ| = C_s · |τ⟩⟨τ|`), then every Kraus operator `K_α` is an exact scalar
+    multiple of the identity `I_{D_c}`: `K_α = λ_α • I_{D_c}`. -/
 theorem qcl_kraus_scalar_of_pure_restoration {r D_c : Nat} (hDc : 0 < D_c)
     (K : Fin r → Mat D_c D_c (ComplexPair R)) (C_s : R)
     (hPure : ∀ τ : Fin D_c → ComplexPair R,
@@ -3338,7 +3338,7 @@ theorem qcl_kraus_scalar_of_pure_restoration {r D_c : Nat} (hDc : 0 < D_c)
 /-- **Exact Kraus Scalar-Rigidity from Single-EPR Catalyst Restoration (`qcl_kraus_scalar_of_epr_restoration`)**:
     Restoring the single maximally entangled catalyst-reference state `|Ω⟩ = ∑_j |j⟩_C |j⟩_R`
     (`∑_α |vec(K_α)⟩⟨vec(K_α)| = C_s · |vec(I_{D_c})⟩⟨vec(I_{D_c})|`) ALSO forces every Kraus
-    operator `K_α = λ_α • I_{D_c}` (and hence restores ALL pure and mixed catalyst states!). -/
+    operator `K_α = λ_α • I_{D_c}` (and hence restores ALL pure and mixed catalyst states). -/
 theorem qcl_kraus_scalar_of_epr_restoration {r D_c : Nat} (hDc : 0 < D_c)
     (K : Fin r → Mat D_c D_c (ComplexPair R)) (C_s : R)
     (hEPR : matFinSum (fun α => cProjKetCP (cVecMat (K α))) =
@@ -3754,7 +3754,7 @@ private theorem qco_cMatVec_matScale_id {D : Nat} {R : Type} [CommRingOps R]
       finSum_mul_left]
   exact congrArg (α * ·) (congrFun (qco_cMatVec_id τ) j)
 
-/-- Single-EPR restoration implies exact scalar Kraus factorization AND pure-state restoration! -/
+/-- Single-EPR restoration implies exact scalar Kraus factorization AND pure-state restoration. -/
 theorem StepwiseQCLMachine.restoresPure_of_restoresEPR
     (M : StepwiseQCLMachine D_s D_c R) (hDc : 0 < D_c) (T_bound : Nat)
     (hEPR : M.RestoresCatalystEPR T_bound) :
@@ -3804,12 +3804,12 @@ theorem StepwiseQCLMachine.restoresPure_of_restoresEPR
   rw [finSum_congr hterm, finSum_mul_right, ← ofReal_finSum, hsum_eq]
 
 /-- **BFM+25 Theorem 8 (`qcl_step_halt_prob_catalyst_independent`)**:
-    For ANY exact quantum catalytic machine `M : StepwiseQCLMachine D_s D_c R` (`0 < D_c`)
+    For any exact quantum catalytic machine `M : StepwiseQCLMachine D_s D_c R` (`0 < D_c`)
     restoring the catalyst by step `T_bound`:
     1. Every halting Kraus operator is scalar: `K_{t, i} = λ_{t, i} • I_{D_c}` for all `t ≤ T_bound`.
-    2. Every halting state factors cleanly as `haltState t τ = cleanHaltVec t ⊗ τ` (independent of `τ`!).
+    2. Every halting state factors cleanly as `haltState t τ = cleanHaltVec t ⊗ τ` (independent of `τ`).
     3. The mixed-state halting-time distribution `stepHaltProbMixed t ρ = |cleanHaltVec t|² · Tr(ρ)` is
-       **strictly independent of `ρ`** for all unit-trace catalyst states `ρ`!
+       **strictly independent of `ρ`** for all unit-trace catalyst states `ρ`.
     4. The pure-state halting probability `stepHaltProb t τ` and acceptance probability `stepAccProb t τ`
        are strictly independent of normalized `τ` (`cNormSq τ = 1`).
     5. The machine halts completely by step `T_bound`: `runState T_bound τ = 0` for all `τ`. -/
@@ -3986,12 +3986,12 @@ private theorem qco_exists_min_nonzero_time {T D_c : Nat}
         rw [hEq]; exact ht0_min ⟨t'.val, htlt⟩ ht' j'
 
 /-- **BFM+25 Theorem 9 (`qcl_worst_case_runtime_le_clean_dim`)**:
-    For ANY exact quantum catalytic machine `M : StepwiseQCLMachine D_s D_c R` (`0 < D_c`)
-    restoring the catalyst in ANY finite time `T_bound` (even `T_bound = 2^{D_c}`!), the
+    For any exact quantum catalytic machine `M : StepwiseQCLMachine D_s D_c R` (`0 < D_c`)
+    restoring the catalyst in any finite time `T_bound` (even `T_bound = 2^{D_c}`), the
     exact halting time `t*` satisfies **`t* ≤ D_s`**, hence:
-    1. `∀ t ≥ D_s, ∀ τ, M.runState t τ = 0` (universal worst-case halting by step `D_s`!),
+    1. `∀ t ≥ D_s, ∀ τ, M.runState t τ = 0` (universal worst-case halting by step `D_s`),
     2. `∀ t > D_s, ∀ τ, M.haltState t τ = 0`,
-    3. `∀ τ, M.totalAccProb T_bound τ = M.totalAccProb D_s τ` (independent of `T_bound`!). -/
+    3. `∀ τ, M.totalAccProb T_bound τ = M.totalAccProb D_s τ` (independent of `T_bound`). -/
 theorem qcl_worst_case_runtime_le_clean_dim
     (M : StepwiseQCLMachine D_s D_c R) (hDc : 0 < D_c) (T_bound : Nat)
     (hRest : M.RestoresCatalystPure T_bound) :
@@ -4019,7 +4019,7 @@ theorem qcl_worst_case_runtime_le_clean_dim
       exact finSum_eq_zero (fun j => by rw [hz0 j]; exact zero_mul _)
     obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le ht
     rw [M.runState_add_eq_matPow t0 τ d, hrun_t0, qco_cMatVec_zero]
-  -- Prove `∀ τ, M.runState D_s τ = 0` via Nilpotent-Krylov Orthogonal-Slice Linear Independence!
+  -- Prove `∀ τ, M.runState D_s τ = 0` via Nilpotent-Krylov Orthogonal-Slice Linear Independence.
   have hrun_Ds : ∀ t : Nat, D_s ≤ t → ∀ τ : Fin D_c → ComplexPair R, M.runState t τ = fun _ => 0 := by
     rcases qco_first_zero_nat (M.survProb hDc) T_bound hsurvT with h0 | ⟨tPrev, htPrev, hne, hzero⟩
     · -- Already halted at step 0 (`t* = 0 ≤ D_s`)
@@ -4031,7 +4031,7 @@ theorem qcl_worst_case_runtime_le_clean_dim
         exact funext ((qco_cNormSq_eq_zero_iff _).mp (ofReal_injective ho))
       intro t _ τ
       exact hzero_after 0 hz0 t (Nat.zero_le t) τ
-    · -- Exact halting time `tStar = tPrev + 1 ≤ T_bound`: show `tStar * D_c ≤ D_s * D_c`, hence `tStar ≤ D_s`!
+    · -- Exact halting time `tStar = tPrev + 1 ≤ T_bound`: show `tStar * D_c ≤ D_s * D_c`, hence `tStar ≤ D_s`.
       let tStar := tPrev + 1
       have htStar_le : tStar ≤ T_bound := htPrev
       have hzStar : ∀ j : Fin D_c, M.runState tStar (stdKet j) = fun _ => 0 := by
@@ -4059,7 +4059,7 @@ theorem qcl_worst_case_runtime_le_clean_dim
           obtain ⟨t0, ⟨jBad, hjBad⟩, ht0_min⟩ := qco_exists_min_nonzero_time c2 hex2
           let kShift := tPrev - t0.val
           have ht0_add : t0.val + kShift = tPrev := by have := t0.isLt; omega
-          -- Apply `matPow M.runOp kShift` to the zero linear combination `∑_{t, j} c_{t,j} runState t |j⟩ = 0`!
+          -- Apply `matPow M.runOp kShift` to the zero linear combination `∑_{t, j} c_{t,j} runState t |j⟩ = 0`.
           have hshifted : ∀ r : Fin (D_s * D_c),
               finSum (fun t : Fin tStar => finSum (fun j : Fin D_c =>
                 c2 t j * M.runState (t.val + kShift) (stdKet j) r)) = 0 := by
@@ -4083,7 +4083,7 @@ theorem qcl_worst_case_runtime_le_clean_dim
             apply finSum_congr; intro t
             apply finSum_congr; intro j
             simp only [c2, vecs, splitIdx_encodePair, M.runState_add_eq_matPow]
-          -- Only `t = t0` survives!
+          -- Only `t = t0` survives.
           have hslice0 : ∀ r : Fin (D_s * D_c),
               finSum (fun j : Fin D_c => c2 t0 j * M.runState tPrev (stdKet j) r) = 0 := by
             intro r
@@ -4297,7 +4297,7 @@ theorem qcoBlockSlice_blockDiag_cMatVec {B D : Nat}
   simp
 
 /-- Exact associativity commutation of `oracleMat`: extending workspace `D_work ↦ B * D_work`
-    acts block-diagonally as `I_B ⊗ oracleMat isPi O`! -/
+    acts block-diagonally as `I_B ⊗ oracleMat isPi O`. -/
 theorem qco_matCast_oracleMat_eq_blockDiag {N0 M D_work B : Nat}
     (isPi : Bool) (O : OracleSlice N0 M) :
     matCast (Nat.mul_assoc B D_work ((N0 + M) * 4))
@@ -4603,10 +4603,10 @@ private def dmInitBlk (Q : OracleQCLMachine N0 M D_s D_c D_work q_step R) (hDc :
           (qcoEmbedBlock (dmActiveBlk (T' + 1)) (qcoVecCast Q.hdim (vecKron Q.s0 (stdKet ⟨0, hDc⟩)))))
 
 /-- **Exact Unitary Deferred-Measurement Compiler (`compileOracleQCLToMixedAlg`)**:
-    Compiles ANY `OracleQCLMachine N0 M D_s D_c D_work q_step R` (`0 < D_c`, `0 < q_step`)
+    Compiles any `OracleQCLMachine N0 M D_s D_c D_work q_step R` (`0 < D_c`, `0 < q_step`)
     with uniform step horizon `T` into an explicit `(T * q_step)`-query **unitary**
     `MixedOracleQAlg N0 M (((T + 1) * 2) * D_work) (T * q_step) R` whose Born-rule acceptance
-    probability equals `(Q.instantiate O).totalAccProb T (stdKet 0)` on EVERY `O : OracleSlice N0 M`! -/
+    probability equals `(Q.instantiate O).totalAccProb T (stdKet 0)` on every `O : OracleSlice N0 M`. -/
 def compileOracleQCLToMixedAlg
     (Q : OracleQCLMachine N0 M D_s D_c D_work q_step R)
     (hDc : 0 < D_c) (hq : 0 < q_step) (T : Nat) :
@@ -4658,9 +4658,9 @@ theorem compileOracleQCLToMixedAlg_unitary
       exact dmLiftActive_unitary T (Q.stepBlock.V_post_unitary _)
 
 /-- Exact deferred-measurement soundness (`compileOracleQCLToMixedAlg_acceptProb_eq`):
-    for EVERY `O : OracleSlice N0 M` and EVERY step horizon `T`, the compiled `(T * q_step)`-query
+    for every `O : OracleSlice N0 M` and every step horizon `T`, the compiled `(T * q_step)`-query
     unitary `MixedOracleQAlg` achieves the EXACT same acceptance probability as
-    `(Q.instantiate O).totalAccProb T (stdKet 0)`! -/
+    `(Q.instantiate O).totalAccProb T (stdKet 0)`. -/
 theorem compileOracleQCLToMixedAlg_acceptProb_eq
     (Q : OracleQCLMachine N0 M D_s D_c D_work q_step R)
     (hDc : 0 < D_c) (hq : 0 < q_step) (T : Nat) (O : OracleSlice N0 M) :
@@ -4753,7 +4753,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
   rw [hacc_blocks]
   cases T with
   | zero =>
-      -- `T = 0`: zero queries, `finalState = initState`, single `c = 0` term!
+      -- `T = 0`: zero queries, `finalState = initState`, single `c = 0` term.
       simp only [StepwiseQCLMachine.totalAccProb, StepwiseQCLMachine.stepAccProb,
         StepwiseQCLMachine.haltState, finSum, zero_add]
       have hfin : qcoVecCast h_assoc (A.stateAt O (0 * q_step) (Nat.le_refl _)) =
@@ -4767,7 +4767,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
       simp only [↓reduceIte, qcoVecCast_symm]
       rfl
   | succ T' =>
-      -- `T = T' + 1 ≥ 1`: track the exact block invariant across all `r ≤ T' + 1` rounds!
+      -- `T = T' + 1 ≥ 1`: track the exact block invariant across all `r ≤ T' + 1` rounds.
       have hne_active_of_pos : ∀ (c : Fin (T' + 2)) (f : Fin 2), 1 ≤ c.val →
           encodePair (c, f) ≠ dmActiveBlk (T' + 1) := by
         intro c f hc h
@@ -5027,14 +5027,14 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
                   have hv := congrArg Fin.val h; dsimp only [cTgt] at hv; omega
                 simp only [hne_act, ↓reduceIte, qco_cMatVec_id, hfr.2.2 c f hne_ct hne_act]
                 exact hvMid_zero c f (by omega)
-            · -- Final round `r + 1 = T' + 1`: `vMid` is the final state!
+            · -- Final round `r + 1 = T' + 1`: `vMid` is the final state.
               simp only [hr_next, ↓reduceDIte]
               have hr_eq : r = T' := by omega
               refine ⟨fun hlt => hlt.elim, fun _ => ?_, fun c h1 hle hT => ?_, fun c f hgt => ?_⟩
               · rw [hvMid_act, hr_eq]
               · exact hvMid_frozen c h1 (by omega) hT
               · exact hvMid_zero c f (by omega)
-      -- Conclude at `r = T' + 1`!
+      -- Conclude at `r = T' + 1`.
       have hfinal := hround_inv (T' + 1) (Nat.le_refl (T' + 1))
       have hact_fin : qcoBlockSlice (qcoVecCast h_assoc (A.stateAt O ((T' + 1) * q_step) (Nat.le_refl _)))
           (dmActiveBlk (T' + 1)) =
@@ -5047,7 +5047,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
         have hm := hfinal.2.2.1 m.succ (Nat.succ_le_succ (Nat.zero_le m.val))
           (Nat.le_succ_of_le (Nat.succ_le_of_lt m.isLt)) (Nat.succ_le_of_lt m.isLt)
         simpa using hm
-      -- Split `finSum` over `c : Fin (T' + 2)` into `c = 0` plus `c = m.succ` (`m : Fin (T' + 1)`)!
+      -- Split `finSum` over `c : Fin (T' + 2)` into `c = 0` plus `c = m.succ` (`m : Fin (T' + 1)`).
       have hsum_succ : ∀ {n : Nat} (g : Fin (n + 1) → R),
           finSum g = g ⟨0, Nat.zero_lt_succ n⟩ + finSum (fun m : Fin n => g m.succ) := by
         intro n
@@ -5092,13 +5092,13 @@ end OracleQCLCompiler
 section EndToEndCLvsQCLSeparation
 
 /-- **Unconditional Relativized `QCL^O` Clean-Space Lower Bound (`oracle_qcl_clean_dim_lower_bound`)**:
-    Over ANY `[LinearOrderedCommRing R]` (`100%` `Classical.choice`-free, zero `sorryAx`),
-    for ANY `M < N0`, ANY catalyst dimension `D_c > 0`, and ANY relativized `OracleQCLMachine`
+    Over any `[LinearOrderedCommRing R]` (`100%` `Classical.choice`-free, zero `sorryAx`),
+    for any `M < N0`, any catalyst dimension `D_c > 0`, and any relativized `OracleQCLMachine`
     `Q` (making `q_step` mixed queries to `(U_{O_ans}, U_Π)` per step, with `cNormSq Q.s0 ≠ 0`),
-    if on EVERY `O : OracleSlice N0 M` there exists SOME arbitrary finite halting time `T_bound`
+    if on every `O : OracleSlice N0 M` there exists SOME arbitrary finite halting time `T_bound`
     at which `Q.instantiate O` restores the catalyst (pure-state OR single-EPR) and decides
     `O.a_bit` with exact `0` error, then unconditionally:
-      **`M + 1 ≤ 2 * (D_s * q_step)`**! -/
+      **`M + 1 ≤ 2 * (D_s * q_step)`**. -/
 theorem oracle_qcl_clean_dim_lower_bound
     {R : Type} [LinearOrderedCommRing R] {N0 M D_s D_c D_work q_step : Nat}
     (hMN : M < N0) (hDc : 0 < D_c)
@@ -5110,7 +5110,7 @@ theorem oracle_qcl_clean_dim_lower_bound
         (O.a_bit = true → (Q.instantiate O).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = cNormSq Q.s0) ∧
         (O.a_bit = false → (Q.instantiate O).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = 0)) :
     M + 1 ≤ 2 * (D_s * q_step) := by
-  -- First reduce every oracle's arbitrary `T_bound` to the UNIFORM horizon `D_s` via `BFM+25` Theorem 9!
+  -- First reduce every oracle's arbitrary `T_bound` to the UNIFORM horizon `D_s` via `BFM+25` Theorem 9.
   have hUnifTrue : ∀ O : OracleSlice N0 M, O.a_bit = true →
       (Q.instantiate O).totalAccProb D_s (stdKet ⟨0, hDc⟩) = cNormSq Q.s0 := by
     intro O hb
@@ -5127,7 +5127,7 @@ theorem oracle_qcl_clean_dim_lower_bound
     exact hF hb
   cases q_step with
   | zero =>
-      -- Zero queries per step: `Q.stepBlock.evalMat O = Q.stepBlock.V_pre` is independent of `O`!
+      -- Zero queries per step: `Q.stepBlock.evalMat O = Q.stepBlock.V_pre` is independent of `O`.
       exfalso
       let m0 : Fin N0 → Option (Fin M) := fun _ => none
       have hinj0 : IsMatchingInj m0 := fun _ _ _ h _ => by cases h
@@ -5151,7 +5151,7 @@ theorem oracle_qcl_clean_dim_lower_bound
       exact no_T_query_mixed_eqp_alg_solves_oracleSlice hMN A (cNormSq Q.s0) hC hATrue hAFalse
 
 /-- Single-EPR version of `oracle_qcl_clean_dim_lower_bound`: restoring just the single maximally
-    entangled state `|Ω⟩_{CR}` yields the exact same unconditional `M + 1 ≤ 2 * (D_s * q_step)` bound! -/
+    entangled state `|Ω⟩_{CR}` yields the exact same unconditional `M + 1 ≤ 2 * (D_s * q_step)` bound. -/
 theorem oracle_qcl_clean_dim_lower_bound_epr
     {R : Type} [LinearOrderedCommRing R] {N0 M D_s D_c D_work q_step : Nat}
     (hMN : M < N0) (hDc : 0 < D_c)
@@ -5181,15 +5181,15 @@ theorem oracleSlice_size_lt (n : Nat) (hn : 1 ≤ n) :
   omega
 
 /-- **Flagship End-to-End Unconditional Separation (`cl_separates_from_qcl_on_oracleSlice`)**:
-    For EVERY `n ≥ 1`, on the explicit `4n`-bit catalytic involution oracle family
+    For every `n ≥ 1`, on the explicit `4n`-bit catalytic involution oracle family
     `OracleSlice (2^(4n) - 2^n) (2^n)`:
     1. **`CL^O` Upper Bound**: `clOracleAlg` decides `O.a_bit` with exact `0` error AND restores
-       every catalytic tape `τ ∈ Fin N0 ⊕ Fin M` identically!
+       every catalytic tape `τ ∈ Fin N0 ⊕ Fin M` identically.
     2. **`QCL^O` Lower Bound**: NO exact `OracleQCLMachine` with clean dimension `D_s`, arbitrary
        catalyst dimension `D_c > 0`, `q_step` mixed queries to `(U_{O_ans}, U_Π)` per step,
        arbitrary finite halting times `T_bound(O)`, and `2 * (D_s * q_step) ≤ 2^n` can decide
        `OracleSlice (2^(4n) - 2^n) (2^n)` with exact catalyst restoration (pure-state or single-EPR)
-       over ANY `[LinearOrderedCommRing R]`! -/
+       over any `[LinearOrderedCommRing R]`. -/
 theorem cl_separates_from_qcl_on_oracleSlice (n : Nat) (hn : 1 ≤ n) :
     let N0 := 2 ^ (4 * n) - 2 ^ n
     let M := 2 ^ n

@@ -1,7 +1,7 @@
 # Unconditional Oracle-Free Shallow Quantum Supremacy (`QNC^0` vs. `NC^0` / `RNC^0`): Bravyi–Gosset–König 2D Hidden Linear Function Separation
 
 Companion artifacts:
-- **Constructive Zero-Dependency Lean 4.36.0 Proof**: `lean/PvPCore/ShallowSupremacyBGK.lean` (`3,930` lines, `46` kernel-audited flagship theorems in Pillar 23 of `lean/PvPCore/AxiomAudit.lean`, `100%` `Classical.choice`-free: `[propext, Quot.sound]` or `[propext]`, `0` `sorryAx`, `0` `Lean.ofReduceBool`, `0` warnings).
+- **Constructive Zero-Dependency Lean 4.36.0 Proof**: `lean/PvPCore/ShallowSupremacyBGK.lean` (`3,930` lines, `46` kernel-audited theorems in Pillar 23 of `lean/PvPCore/AxiomAudit.lean`, `Classical.choice`-free: `[propext, Quot.sound]` or `[propext]`, `0` `sorryAx`, `0` `Lean.ofReduceBool`, `0` warnings).
 - **Executable Rust Stabilizer & Constructive `NC^0` Refuter Engine**: `rust/src/bgk_hlf.rs` (`1,295` lines, zero external crates) + `rust/tests/test_bgk_hlf.rs` (`203` lines, `5/5` tests passing in `0.82s` release mode, `0` warnings).
 
 ---
@@ -14,7 +14,7 @@ Prior separations in `PvPCore` separate quantum and classical computation relati
 2. **Classical Lower Bounds (`nc0_cannot_solve_2d_hlf`, `rnc0_fixed_cone_max_three_quarters`, `nc0_average_case_2d_hlf_bound`, `rnc0_mixture_average_case_2d_hlf_bound`)**: For **every** depth $d \in \mathbb{N}$ and **every** arbitrary (non-geometric, unrestricted-wire) fan-in-2 classical Boolean circuit of depth $d$ on $L = 4m + 1$:
    - **Worst-case deterministic (`m ≥ 25 · 2^d + 1`)**: There constructively exists a valid `2D-HLF` instance on which the classical circuit fails while the depth-6 `QNC^0` circuit succeeds with probability $1$.
    - **Shared-randomness fixed-cone `RNC^0` (`m ≥ 25 · K + 1`)**: There exists a fixed 3-quadrant star instance family on which every randomized depth-$d$ circuit with fixed light cones of size $\le K$ wins at most `3/4` of trials.
-   - **Average-case arbitrary-mixture `RNC^0` (`m ≥ 50 · 2^d + 1`)**: Even for **arbitrary probability mixtures** over completely different depth-$d$ classical circuit architectures (different wire topologies per random seed!), the weighted success probability over the uniform distribution of $4 m^6$ valid `2D-HLF` instances is at most
+   - **Average-case arbitrary-mixture `RNC^0` (`m ≥ 50 · 2^d + 1`)**: Even for **arbitrary probability mixtures** over completely different depth-$d$ classical circuit architectures (different wire topologies per random seed), the weighted success probability over the uniform distribution of $4 m^6$ valid `2D-HLF` instances is at most
      $$\frac{3}{4} + \frac{6 \cdot 2^d}{m} + \frac{3 \cdot 2^d}{4 m^2} \;\le\; \frac{7}{8} \;<\; 1,$$
      converging to $3/4$ as $m \to \infty$, while the single depth-6 `QNC^0` circuit achieves **exact $100\%$** on every instance in the support.
 
@@ -82,7 +82,7 @@ To defeat **arbitrary non-geometric** depth-$d$ fan-in-2 classical circuits (`NC
 
 2. **Exact Kernel & Hidden Linear Value (`star3Kernel_in_kernel`, `bipartite_kernel_upperEdge_even`, `star3Kernel_hiddenLinear`)**:
    - Because the 2D grid is bipartite with even center $c = (2m, 2m)$, distance parity from $c$ along every arm is $(r + c) \bmod 2$. Setting $y_p = 1$ on even star vertices and $y_p = x_k$ on odd vertices of $\mathrm{Arm}_k$ satisfies $A y = 0 \pmod 2$ at every grid site whenever $x_0 \oplus x_1 \oplus x_2 = \mathrm{false}$ (`star3Kernel_in_kernel`).
-   - By our general **Bipartite Kernel Handshaking Lemma** (`bipartite_kernel_upperEdge_even`), orienting every active edge from its odd endpoint proves $\sum_{i < j} A_{ij} y_i y_j \equiv 0 \pmod 2$, so the cross-edge term $2 \sum_{i < j} A_{ij} y_i y_j \equiv 0 \pmod 4$ vanishes identically! Thus
+   - By our general **Bipartite Kernel Handshaking Lemma** (`bipartite_kernel_upperEdge_even`), orienting every active edge from its odd endpoint proves $\sum_{i < j} A_{ij} y_i y_j \equiv 0 \pmod 2$, so the cross-edge term $2 \sum_{i < j} A_{ij} y_i y_j \equiv 0 \pmod 4$ vanishes identically. Thus
      $$q(y) \equiv x_0 + x_1 + x_2 \pmod 4 \quad\Longrightarrow\quad \ell(y) = x_0 \lor x_1 \lor x_2.$$
 
 3. **Clean Triple Local GHZ Reduction (`clean_triple_local_ghz_decomp`, `clean_triple_wins_at_most_three`)**:
@@ -91,7 +91,7 @@ To defeat **arbitrary non-geometric** depth-$d$ fan-in-2 classical circuits (`NC
      2. For each arm $k \in \{0, 1, 2\}$ and every site $w \in \mathrm{Arm}_k(q_k)$, $C.\mathrm{cone}(w)$ avoids both foreign leaves $\{L_j \mid j \neq k\}$.
    - On any clean triple, every output bit $z_w$ along $\mathrm{Arm}_k$ depends **only** on $x_k$ (and $z_c$ is constant in $(x_0, x_1, x_2)$). Because the kernel inner product $\langle z, y \rangle$ is supported exclusively on $\{c\} \cup \mathrm{Arm}_0 \cup \mathrm{Arm}_1 \cup \mathrm{Arm}_2$, grouping terms by arm yields three **purely local functions** $f_0(x_0), f_1(x_1), f_2(x_2)$ with
      $$\langle z(x_0, x_1, x_2), y(x_0, x_1, x_2) \rangle \;=\; f_0(x_0) \oplus f_1(x_1) \oplus f_2(x_2).$$
-   - Immediately, Part 1 (`local_deterministic_strategy_wins_at_most_three`) forces the classical circuit to win at most $3$ of the $4$ valid GHZ inputs on every clean star!
+   - Immediately, Part 1 (`local_deterministic_strategy_wins_at_most_three`) forces the classical circuit to win at most $3$ of the $4$ valid GHZ inputs on every clean star.
 
 4. **Constructive Bad-Triple Counting (`badTripleCount_le`, `exists_clean_triple_of_large_grid`)**:
    - Across all $m^6$ leaf triples $(q_0, q_1, q_2) \in (\mathrm{QBox}\;m)^3$:
@@ -118,7 +118,7 @@ Empirical verification from `cargo test --release --test test_bgk_hlf` (`5 passe
 
 ---
 
-## 7. Audited Theorem Inventory — `PvPCore/ShallowSupremacyBGK.lean` (`46` Theorems, `100%` `Classical.choice`-Free)
+## 7. Audited Theorem Inventory — `PvPCore/ShallowSupremacyBGK.lean` (`46` Theorems, `Classical.choice`-Free)
 
 Every theorem in Pillar 23 of `lean/PvPCore/AxiomAudit.lean` passes full `lake build` (`60` jobs) with **`0` `Classical.choice`**, **`0` `sorryAx`**, and **`0` `Lean.ofReduceBool`**:
 

@@ -35,7 +35,7 @@
        `no_affine_bijection_flips_P_no_affine` (`no_affine_involution_flips_P_no_affine`) —
        uses an exact `22 × 22` invertible `F_2` Reed–Muller witness matrix on `P_no_affine⁻¹(false)`
        to prove degree-2 Algebraic Immunity asymmetry (`dim Ann_2(P) = 1` vs `dim Ann_2(!P) = 0`),
-       ruling out EVERY invertible `F_2`-affine map `x ↦ A x ⊕ a ∈ AGL(6, F_2)`.
+       ruling out every invertible `F_2`-affine map `x ↦ A x ⊕ a ∈ AGL(6, F_2)`.
   4. **1-Sandwich & 2-Sandwich `{H, D}` Path-Sum Compilation, Wiener–Khinchin & Gold Cubic Bent**:
      - `one_sandwich_walsh_path_sum` / `one_sandwich_path_sum` (`(H^{⊗n} D_f H^{⊗n})_{0,0}`) and
        `two_sandwich_walsh_cubic_forrelation` / `two_sandwich_cubic_forrelation`
@@ -242,7 +242,7 @@ theorem deriv2_comm {v : Nat} (f : (Fin v → Bool) → Bool) (a u x : Fin v →
   exact xor_four_comm _ _ _ _
 
 /-- **Alternating Second-Derivative Theorem**: over `F_2`, repeating a direction `a` annihilates
-    the second discrete derivative `Δ_a Δ_a f(x) = 0` for EVERY Boolean function `f`. -/
+    the second discrete derivative `Δ_a Δ_a f(x) = 0` for every Boolean function `f`. -/
 theorem deriv2_self_zero {v : Nat} (f : (Fin v → Bool) → Bool) (a x : Fin v → Bool) :
     deriv2 f a a x = false := by
   unfold deriv2 deriv1
@@ -500,7 +500,7 @@ theorem evalQuad_deriv3_zero {v : Nat} (quad : Fin v → Fin v → Bool) (a u w 
     simp only [deriv3_mono2, finXor_const_false]
   rw [h, finXor_const_false]
 
-/-- **Cubic Trilinear Polarization Theorem**: the 3rd discrete derivative of ANY cubic hypergraph
+/-- **Cubic Trilinear Polarization Theorem**: the 3rd discrete derivative of any cubic hypergraph
     polynomial `evalCubic c0 lin quad cub` is completely independent of `x`, `c0`, `lin`, and `quad`,
     equalling `cubicPolarize cub a u w`. -/
 theorem cubic_deriv3_const {v : Nat} (c0 : Bool) (lin : Fin v → Bool)
@@ -528,7 +528,7 @@ theorem cubic_deriv3_const {v : Nat} (c0 : Bool) (lin : Fin v → Bool)
   apply finXor_congr; intro k
   exact deriv3_mono3 (cub i j k) i j k a u w x
 
-/-- **Hadamard-Coupling Blindness of `U^3` Polarization**: adding ANY quadratic coupling `quad'`
+/-- **Hadamard-Coupling Blindness of `U^3` Polarization**: adding any quadratic coupling `quad'`
     (such as the middle Hadamard layer `x · y` in 2-sandwich Cubic Forrelation) leaves the third
     discrete derivative identically unchanged. -/
 theorem cubic_forrelation_polarization_blind_to_hadamard {v : Nat}
@@ -539,8 +539,8 @@ theorem cubic_forrelation_polarization_blind_to_hadamard {v : Nat}
       deriv3 (evalCubic c0 lin quad cub) a u w x := by
   rw [cubic_deriv3_const, cubic_deriv3_const]
 
-/-- **Gowers `U^3` Quadratic Degree-Drop Theorem**: for ANY cubic hypergraph polynomial
-    `P = evalCubic c0 lin quad cub` and ANY direction `a`, its directional derivative `deriv1 P a`
+/-- **Gowers `U^3` Quadratic Degree-Drop Theorem**: for any cubic hypergraph polynomial
+    `P = evalCubic c0 lin quad cub` and any direction `a`, its directional derivative `deriv1 P a`
     has identically vanishing third-order discrete derivative (`deg(Δ_a P) ≤ 2`), placing every
     directional slice in the polynomial-time Clifford/Dickson quadratic class. -/
 theorem cubic_deriv1_is_quadratic {v : Nat} (c0 : Bool) (lin : Fin v → Bool)
@@ -950,7 +950,7 @@ theorem A_no_shift_fixes_a : matVecF2 A_no_shift a_no_shift = a_no_shift := by
   funext i; revert i; decide
 
 /-- Even though no translation flips `P_no_shift`, the affine involution
-    `σ(x) = (x_0 ⊕ x_1 ⊕ 1, x_1, x_2 ⊕ x_1, x_3)` DOES flip `P_no_shift` everywhere! -/
+    `σ(x) = (x_0 ⊕ x_1 ⊕ 1, x_1, x_2 ⊕ x_1, x_3)` does flip `P_no_shift` everywhere. -/
 theorem affine_involution_flips_P_no_shift :
     ∀ x : Fin 4 → Bool, P_no_shift (affineMap A_no_shift a_no_shift x) = !(P_no_shift x) := by
   decide
@@ -1018,7 +1018,7 @@ theorem evalRM26_zero (y : Fin 6 → Bool) : evalRM26 vecZero y = false := by
   unfold evalRM26 vecZero zeroVec
   simp only [Bool.false_and, finXor_const_false]
 
-/-- Expand the product `(c1 ⊕ ⨁_i l1_i y_i) && (c2 ⊕ ⨁_j l2_j y_j)` of ANY two affine forms on
+/-- Expand the product `(c1 ⊕ ⨁_i l1_i y_i) && (c2 ⊕ ⨁_j l2_j y_j)` of any two affine forms on
     `F_2^6` into its exact `RM(2, 6)` coefficient vector. -/
 def mulAff6ToRM26 (c1 : Bool) (l1 : Fin 6 → Bool) (c2 : Bool) (l2 : Fin 6 → Bool) :
     Fin 22 → Bool := fun k =>
@@ -1224,7 +1224,7 @@ theorem no_affine_bijection_flips_P_no_affine
             rw [hright y, hy, hp0] at hfy
             exact Bool.noConfusion hfy
   have hzero : coeffs = vecZero := rm26_no_annihilator_of_not_P_no_affine coeffs hann
-  -- Evaluate `coeffs` at `y_0 = affineMap A a vecZero`, where `σ y_0 = vecZero` forces `true = false`!
+  -- Evaluate `coeffs` at `y_0 = affineMap A a vecZero`, where `σ y_0 = vecZero` forces `true = false`.
   have htrue : evalRM26 coeffs (affineMap A a vecZero) = true := by
     rw [hq, hleft0]
     rfl
@@ -1604,7 +1604,7 @@ def goldDual6 : (Fin 6 → Bool) → Bool := fun y =>
   xor (xor (xor ((y 1 ^^ y 2) && y 3) ((y 0 ^^ y 2) && y 4)) ((y 0 ^^ y 1) && y 5))
       (xor (xor (y 0 && y 1 && y 3) (y 1 && y 2 && y 4)) (y 0 && y 2 && y 5))
 
-/-- **Exact Bentness of Gold's Cubic Function**: EVERY nonzero shift `a ≠ 0` in `F_2^6` has
+/-- **Exact Bentness of Gold's Cubic Function**: every nonzero shift `a ≠ 0` in `F_2^6` has
     identically balanced directional derivative `phaseSum (deriv1 goldBent6 a) = 0`. -/
 theorem goldBent6_all_nonzero_shifts_balanced :
     ∀ a : Fin 6 → Bool, a ≠ vecZero → phaseSum (deriv1 goldBent6 a) = 0 := by
@@ -1791,8 +1791,8 @@ theorem goldBent6_walsh_sq_eq_64 (y : Fin 6 → Bool) :
 def mmPhase {k : Nat} (π : (Fin k → Bool) → (Fin k → Bool)) (z : Fin (k + k) → Bool) : Bool :=
   bitVecDot (splitLeft z) (π (splitRight z))
 
-/-- **Symbolic Maiorana–McFarland Bentness Theorem**: for ANY bijection `π` on `F_2^k` (with
-    two-sided inverse `π_inv`), EVERY nonzero shift `a ≠ 0` in `F_2^{2k}` has `phaseSum (deriv1 (mmPhase π) a) = 0`. -/
+/-- **Symbolic Maiorana–McFarland Bentness Theorem**: for any bijection `π` on `F_2^k` (with
+    two-sided inverse `π_inv`), every nonzero shift `a ≠ 0` in `F_2^{2k}` has `phaseSum (deriv1 (mmPhase π) a) = 0`. -/
 theorem mmPhase_all_nonzero_shifts_balanced {k : Nat}
     (π π_inv : (Fin k → Bool) → (Fin k → Bool))
     (hleft : ∀ x, π_inv (π x) = x) (hright : ∀ y, π (π_inv y) = y)
@@ -1924,13 +1924,13 @@ theorem goldCube5_right_inv : ∀ y : Fin 5 → Bool, goldCube5 (goldInv5 y) = y
     bits (`k = 5`, pure algebraic degree `1 + 2 = 3`). -/
 def goldBent10 : (Fin 10 → Bool) → Bool := mmPhase goldCube5
 
-/-- **10-Qubit Gold Cubic Bentness Theorem**: EVERY nonzero shift `a ∈ F_2^{10} \ {0}` (`1,023`
+/-- **10-Qubit Gold Cubic Bentness Theorem**: every nonzero shift `a ∈ F_2^{10} \ {0}` (`1,023`
     directions) has identically balanced directional derivative `phaseSum (deriv1 goldBent10 a) = 0`. -/
 theorem goldBent10_all_nonzero_shifts_balanced :
     ∀ a : Fin 10 → Bool, a ≠ vecZero → phaseSum (deriv1 goldBent10 a) = 0 :=
   mmPhase_all_nonzero_shifts_balanced goldCube5 goldInv5 goldCube5_left_inv goldCube5_right_inv
 
-/-- **10-Qubit Gold Cubic Exact Gauss-Sum Floor**: EVERY frequency `y ∈ F_2^{10}` (`1,024`
+/-- **10-Qubit Gold Cubic Exact Gauss-Sum Floor**: every frequency `y ∈ F_2^{10}` (`1,024`
     Walsh coefficients) satisfies `|∑_x (-1)^{goldBent10(x) ⊕ x·y}|^2 = 1024 = 2^{10}`. -/
 theorem goldBent10_walsh_sq_eq_1024 (y : Fin 10 → Bool) :
     phaseSum (fun x => xor (goldBent10 x) (bitVecDot x y)) *
@@ -2139,7 +2139,7 @@ theorem stepDiagHypergraph_eval {n : Nat} (g : DiagCubicGate n) (H : CubicHyperg
           H.cub i j k && x i && x j && x k))) <;> rfl
 
 /-- **Exact `O(t)` Diagonal `{Z, CZ, CCZ}` Hypergraph Compiler Soundness**:
-    the `2^n × 2^n` matrix product of ANY `{Z, CZ, CCZ}` circuit equals the diagonal phase oracle
+    the `2^n × 2^n` matrix product of any `{Z, CZ, CCZ}` circuit equals the diagonal phase oracle
     of its compiled `CubicHypergraph`. -/
 theorem evalDiagCircuitMat_eq_compileDiagCircuit {n : Nat} {R : Type} [CommRingOps R]
     (gs : List (DiagCubicGate n)) :

@@ -223,7 +223,7 @@ theorem triHalfPerim3_dominates_each_edge [InvTwo R] (M : SiteMetric V R) (u v w
   · apply locr_le_of_two_mul_le; rwa [h2]
 
 /-- **Steiner Star Universal Lower Bound (`triPrice3_steiner_star_lower_bound`)**:
-    Routing a shared 3-terminal gate at ANY physical hub site `s : V` via wires `(s,u), (s,v), (s,w)`
+    Routing a shared 3-terminal gate at any physical hub site `s : V` via wires `(s,u), (s,v), (s,w)`
     incurs wire length `d(s,u) + d(s,v) + d(s,w)` at least the triangle half-perimeter. -/
 theorem triPrice3_steiner_star_lower_bound (M : SiteMetric V R) (s u v w : V) :
     le (triPrice3 M u v w) (intCast 2 * (M.dist s u + M.dist s v + M.dist s w)) := by
@@ -272,7 +272,7 @@ theorem cutWirePrice_compl (M : SiteMetric V R) (S : V → Bool) (u v : V) :
   rw [hxor]
 
 /-- **3-Site Hyperedge Boundary Sandwich (`triCut_boundary_sandwich`)**:
-    For EVERY bipartition `S : V → Bool` and triple `(u, v, w)`:
+    For every bipartition `S : V → Bool` and triple `(u, v, w)`:
     `cutTriPrice ≤ 2 * (cutWire(u,v) + cutWire(v,w) + cutWire(w,u)) ≤ 2 * cutTriPrice`. -/
 theorem triCut_boundary_sandwich (M : SiteMetric V R) (S : V → Bool) (u v w : V) :
     le (cutTriPrice M S u v w)
@@ -910,7 +910,7 @@ theorem gridVCut_ge_L_of_full_and_empty_row {L : Nat} (S : GridSite L → Bool)
         natFinSum_le (fun c => lineCutCount_pos_of_mixed rFull rEmpty (hallTrue c) (hallFalse c))
 
 /-- **Discrete 2D Grid Edge-Isoperimetric Inequality (`grid2D_isoperimetric_lower_bound`)**:
-    Constructively (zero `Classical.choice`) for EVERY `L : Nat` and EVERY subset
+    Constructively (zero `Classical.choice`) for every `L : Nat` and every subset
     `S : GridSite L → Bool` on the `L × L` square lattice,
     `min(|S|, L^2 - |S|) ≤ L * gridCutCount S`. -/
 theorem grid2D_isoperimetric_lower_bound {L : Nat} (S : GridSite L → Bool) :
@@ -1115,12 +1115,12 @@ theorem topHalfGrid_card_and_cut {K : Nat} (hK : 1 ≤ K) :
   exact ⟨hcard, by unfold gridCutCount; rw [hhcut, hvcut, Nat.zero_add]⟩
 
 /-- **`grid2D_balanced_cut_lower_bound`**:
-    1. For EVERY subset `S : GridSite (2 * K) → Bool` (`K ≥ 1`) of exact balanced size
+    1. For every subset `S : GridSite (2 * K) → Bool` (`K ≥ 1`) of exact balanced size
        `gridCard S = 2 * K * K` (`= L^2 / 2`), `K ≤ gridCutCount S` (`= L / 2`);
-    2. For EVERY row-monochromatic proper cut (`0 < gridCard S < L * L`), `L ≤ gridCutCount S`;
+    2. For every row-monochromatic proper cut (`0 < gridCard S < L * L`), `L ≤ gridCutCount S`;
     3. `topHalfGrid K` achieves balanced cardinality `2 * K * K` with cut size `2 * K = L`;
     4. By contrast, on the `4 * K^2`-site 1D chain, the balanced prefix bisection of size
-       `2 * K * K` cuts **exact `1`** wire! -/
+       `2 * K * K` cuts **exact `1`** wire. -/
 theorem grid2D_balanced_cut_lower_bound {K : Nat} (hK : 1 ≤ K) :
     (∀ S : GridSite (2 * K) → Bool, gridCard S = 2 * K * K → K ≤ gridCutCount S) ∧
     (∀ (L : Nat) (S : GridSite L → Bool),
@@ -1296,7 +1296,7 @@ theorem matPerm_id (N : Nat) : matPerm (matId N : Mat N N R) = 1 :=
     (fun i j hij => by simp [matId, show i ≠ j from fun h => Nat.ne_of_lt hij (congrArg Fin.val h)])
 
 /-- **Characteristic-2 Permanent-Determinant Collapse (`matPerm_eq_matDet_of_char_two`)**:
-    Over EVERY `CommRingOps R` with `(1 + 1 : R) = 0`, `matPerm A = matDet A` for all `N` and `A`. -/
+    Over every `CommRingOps R` with `(1 + 1 : R) = 0`, `matPerm A = matDet A` for all `N` and `A`. -/
 theorem matPerm_eq_matDet_of_char_two (htwo : (1 + 1 : R) = 0) :
     {N : Nat} → (A : Mat N N R) → matPerm A = matDet A
   | 0, _ => rfl
@@ -1361,7 +1361,7 @@ def hadamardMul {m n : Nat} (S A : Mat m n R) : Mat m n R :=
   fun i j => S i j * A i j
 
 /-- Pólya's `2 × 2` signing `[[1, -1], [1, 1]]`: for `2 × 2` (planar `K_{2,2} = C_4`),
-    `matPerm A` DOES equal `matDet (poylaSign2 ⊙ A)`. -/
+    `matPerm A` does equal `matDet (poylaSign2 ⊙ A)`. -/
 def polyaSign2 : Mat 2 2 R :=
   fun i j => if i.val = 0 ∧ j.val = 1 then -1 else 1
 
@@ -1377,7 +1377,7 @@ end PermVsDet
 
 section OrderedPermSeparation
 
-/-- Universal separation `matPerm J_{m+2} ≠ matDet J_{m+2}` over ANY `LinearOrderedCommRing`. -/
+/-- Universal separation `matPerm J_{m+2} ≠ matDet J_{m+2}` over any `LinearOrderedCommRing`. -/
 theorem matPerm_ne_matDet_allOnes_ordered {R : Type} [LinearOrderedCommRing R] (m : Nat) :
     matPerm (allOnesMat (m + 2) : Mat (m + 2) (m + 2) R) ≠
       matDet (allOnesMat (m + 2) : Mat (m + 2) (m + 2) R) := by
@@ -1416,8 +1416,8 @@ def boolMat {m n : Nat} {R : Type} [Zero R] [One R] (B : Mat m n Bool) : Mat m n
 
 /-- **Pólya's `3 × 3` (`K_{3,3}`) Permanent-vs-Determinant Obstruction
     (`polya_3x3_no_hadamard_det_eq_perm`)**:
-    Over ANY `LinearOrderedCommRing R`, NO entrywise multiplier mask `S : Mat 3 3 R` can make
-    `matDet (S ⊙ B) = matPerm B` hold even across the six `{0, 1}` Boolean permutation matrices! -/
+    Over any `LinearOrderedCommRing R`, NO entrywise multiplier mask `S : Mat 3 3 R` can make
+    `matDet (S ⊙ B) = matPerm B` hold even across the six `{0, 1}` Boolean permutation matrices. -/
 theorem polya_3x3_no_hadamard_det_eq_perm {R : Type} [LinearOrderedCommRing R]
     (S : Mat 3 3 R) :
     ¬ (∀ B : Mat 3 3 Bool, matDet (hadamardMul S (boolMat B)) = matPerm (boolMat (R := R) B)) := by
@@ -1771,7 +1771,7 @@ theorem evalMonomial_collapseMultiExp_boolVal : {n d : Nat} →
       rw [h0, hrest]
 
 /-- **`evalFormal_boolean_eq_multilinearize`**:
-    Over EVERY `CommRingOps R`, evaluating ANY formal polynomial `P : FormalPoly n d R` on ANY
+    Over every `CommRingOps R`, evaluating any formal polynomial `P : FormalPoly n d R` on any
     Boolean point `b : Fin n → Bool` agrees identically with its multilinear quotient
     `multilinearize P`. -/
 theorem evalFormal_boolean_eq_multilinearize {n d : Nat}
@@ -2006,7 +2006,7 @@ section IdempVanishProperties
 variable {R : Type} [CommRingOps R]
 
 /-- **Factored Formal Evaluation (`evalFormal_idempVanishPoly_eq_prod`)**:
-    `evalFormal idempVanishPoly x = ∏_{i < n} (x_i^2 - x_i)` for EVERY `x : Fin n → R`. -/
+    `evalFormal idempVanishPoly x = ∏_{i < n} (x_i^2 - x_i)` for every `x : Fin n → R`. -/
 theorem evalFormal_idempVanishPoly_eq_prod : {n : Nat} → (x : Fin n → R) →
     evalFormal (idempVanishPoly (n := n)) x = ringFinProd (fun i : Fin n => x i * x i - x i)
   | 0, _ => by

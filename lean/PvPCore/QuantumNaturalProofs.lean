@@ -129,7 +129,7 @@ def HasYesWitnessesOnEnsemble {X : Type} {M : Nat}
   M_yes ≤ finSum (fun i : Fin M => if isYes i then 1 else 0)
 
 /-- **`IsConstructiveOnTrunc` (`arXiv:2610.06826` Def. 2.2(1) & Def. 7.1(1) + `ε`-robustness)**:
-    A classical decider `D : Desc → Bool` inspects ONLY the finite-precision rounded description
+    A classical decider `D : Desc → Bool` inspects only the finite-precision rounded description
     `trunc U`, accepts every `U` in `P_yes`, and rejects every `U` that is `ε`-close (`Close ε U V`)
     to a NO-instance `V` (`P_no V`). -/
 structure IsConstructiveOnTrunc {X Desc R : Type}
@@ -365,7 +365,7 @@ theorem magicCount_le_length {CliffordOp MagicOp : Type}
     `(C_prog k).length ≤ s` and `magicCount (C_prog k) ≤ t` whose evaluated states/unitaries
     `fun k => evalProg (C_prog k)` form a `δ`-secure pseudorandom family (`M * δ < M_yes`).
     Then NO admissible `trunc`-constructive promise property `(P_yes, P_no)` with `M_yes` YES
-    witnesses in `E` can prove `ε`-approximate lower bounds even against `(s, t)`-bounded circuits! -/
+    witnesses in `E` can prove `ε`-approximate lower bounds even against `(s, t)`-bounded circuits. -/
 theorem magic_rung_natural_barrier {CliffordOp MagicOp X Desc R : Type}
     [LinearOrderedCommRing R] {K M M_yes : Nat}
     {Close : R → X → X → Prop} {ε δ : R}
@@ -686,7 +686,7 @@ def ipr4MidpointDecider {D : Nat} [DecidableRel (α := R) (· < ·)]
     Whenever a finite-precision rounder `trunc : Mat D D R → Mat D D R` keeps bounded entries in
     `[-1, 1]` with error `ε_trunc`, implementation error is `ε_impl` with `ε_trunc + ε_impl ≤ ε`
     (`0 ≤ ε_trunc`, `0 ≤ ε_impl`), and the `ipr4Sum` promise gap satisfies
-    `8 * D² * ε < α_no - α_yes`, `ipr4MidpointDecider α_yes α_no` is `IsConstructiveOnTrunc`! -/
+    `8 * D² * ε < α_no - α_yes`, `ipr4MidpointDecider α_yes α_no` is `IsConstructiveOnTrunc`. -/
 theorem ipr4_threshold_is_constructive_on_trunc {D : Nat}
     [DecidableRel (α := R) (· < ·)]
     {trunc : Mat D D R → Mat D D R}
@@ -1236,7 +1236,7 @@ theorem sdeQ_matTrace_rot3Pow (k : Nat) :
       rfl
 
 /-- **`rot3Pow_sde_strict_growth`**:
-    For EVERY `k : Nat`, `maxEntrySde (rot3Pow k) = 2 * k` (hence `≥ 2 * k` and strictly
+    For every `k : Nat`, `maxEntrySde (rot3Pow k) = 2 * k` (hence `≥ 2 * k` and strictly
     growing `maxEntrySde (rot3Pow k) < maxEntrySde (rot3Pow (k + 1))`). -/
 theorem rot3Pow_sde_strict_growth (k : Nat) :
     maxEntrySde (rot3Pow k) = 2 * k ∧
@@ -1436,9 +1436,9 @@ private theorem dyadic_nonneg_of_nonneg_ab {a b : Int} (ha : 0 ≤ a) (hb : 0 �
     omega
 
 /-- **`dyadic_identity_perturbation_unbounded_sde`**:
-    For EVERY precision `k : Nat`, perturbing the `(0, 0)` entry of `I_2` by `2^{-(k+1)}` produces
+    For every precision `k : Nat`, perturbing the `(0, 0)` entry of `I_2` by `2^{-(k+1)}` produces
     a matrix `U_k : Mat 2 2 DyadicQ` satisfying `lInfClose (2^{-k}) (matId 2) U_k` while jumping
-    from `maxEntrySde (matId 2) = 0` to `maxEntrySde U_k = 2 * (k + 1)`! -/
+    from `maxEntrySde (matId 2) = 0` to `maxEntrySde U_k = 2 * (k + 1)`. -/
 theorem dyadic_identity_perturbation_unbounded_sde (k : Nat) :
     let U_k : Mat 2 2 DyadicQ := fun i j =>
       matId 2 i j + (if i = 0 ∧ j = 0 then DyadicQ.mk ⟨1, 0, k + 1⟩ else 0)
@@ -1691,10 +1691,10 @@ theorem maxEntrySde_roundMat_le {m n : Nat} (τ : Nat) (U : Mat m n DyadicQ) :
   (maxEntrySde_le_iff _ _).mpr (fun i j => sdeQ_roundDyadic_le τ (U i j))
 
 /-- **`sde_not_tau_invariant_on_O3`**:
-    For ANY `τ`-bit matrix rounder `trunc : Mat 3 3 DyadicQ → Mat 3 3 DyadicQ` whose outputs
+    For any `τ`-bit matrix rounder `trunc : Mat 3 3 DyadicQ → Mat 3 3 DyadicQ` whose outputs
     have `maxEntrySde ≤ 2 * τ` (in particular `roundMat τ`), the exact `O(3, DyadicQ)` unitary
     `U = rot3Pow (τ + 1)` has `maxEntrySde U = 2 * (τ + 1) > 2 * τ ≥ maxEntrySde (trunc U)`,
-    so `maxEntrySde (trunc U) ≠ maxEntrySde U`! -/
+    so `maxEntrySde (trunc U) ≠ maxEntrySde U`. -/
 theorem sde_not_tau_invariant_on_O3 (τ : Nat)
     (trunc : Mat 3 3 DyadicQ → Mat 3 3 DyadicQ)
     (htrunc : ∀ M : Mat 3 3 DyadicQ, maxEntrySde (trunc M) ≤ 2 * τ) :
@@ -1709,7 +1709,7 @@ theorem sde_not_tau_invariant_on_O3 (τ : Nat)
     rw [(rot3Pow_sde_strict_growth (τ + 1)).1]
     omega
 
-/-- Exact floor bracket `0 ≤ q - roundDyadic τ q ≤ 2^{-τ}` for EVERY `q : DyadicQ`. -/
+/-- Exact floor bracket `0 ≤ q - roundDyadic τ q ≤ 2^{-τ}` for every `q : DyadicQ`. -/
 theorem roundDyadic_floor_bracket (τ : Nat) (q : DyadicQ) :
     le 0 (q - roundDyadic τ q) ∧
     le (q - roundDyadic τ q) (DyadicQ.mk ⟨1, 0, τ⟩) ∧
@@ -1926,7 +1926,7 @@ private theorem compressSkipFin_inj {B : Nat} {c y1 y2 : Fin (B + 1)}
     simp only [hlt1, hlt2, ↓reduceDIte] at hv <;>
     exact Fin.ext (by omega)
 
-/-- Computable constructive Dirichlet pigeonhole: given ANY `f : Fin (B + 1) → Fin B`,
+/-- Computable constructive Dirichlet pigeonhole: given any `f : Fin (B + 1) → Fin B`,
     computes an explicit pair `(i, j)` with `i.val < j.val` and `f i = f j` (`0` `Classical.choice`). -/
 def finPigeonholePair : {B : Nat} → (f : Fin (B + 1) → Fin B) → Fin (B + 1) × Fin (B + 1)
   | 0, f => Fin.elim0 (f 0)
@@ -2082,7 +2082,7 @@ private theorem transpose_rot3Pow_mul_of_le {a b : Nat} (hab : a ≤ b) :
   rw [← matMul_assoc, (rot3Pow_orthogonal a).1, matMul_id_left]
 
 /-- **Computable `O(3, DyadicQ)` Natural-Proofs Evasion Witness (`evasionWitnessO3`)**:
-    Given ANY `ℓ_∞` precision exponent `τ : Nat` (`2^{-τ}`) and ANY `sde` target `2 * S`,
+    Given any `ℓ_∞` precision exponent `τ : Nat` (`2^{-τ}`) and any `sde` target `2 * S`,
     computes an explicit orthogonal power `rot3Pow ((j - i) * S) ∈ O(3, DyadicQ)` via
     constructive Dirichlet pigeonhole at internal rounding precision `τ + 3` (`6 / 2^{τ+3} ≤ 2^{-τ}`). -/
 def evasionWitnessO3 (τ S : Nat) : Mat 3 3 DyadicQ :=
@@ -2095,9 +2095,9 @@ def evasionWitnessO3 (τ S : Nat) : Mat 3 3 DyadicQ :=
   rot3Pow ((p.2.val - p.1.val) * S)
 
 /-- **`evasionWitnessO3_spec`**:
-    For EVERY `τ, S : Nat`, `U := evasionWitnessO3 τ S` is an exact `3 × 3` orthogonal matrix in
+    For every `τ, S : Nat`, `U := evasionWitnessO3 τ S` is an exact `3 × 3` orthogonal matrix in
     `O(3, DyadicQ)` that is `2^{-τ}`-close in `ℓ_∞` to `I_3` (`maxEntrySde (matId 3) = 0`) while
-    achieving `maxEntrySde U ≥ 2 * S`! -/
+    achieving `maxEntrySde U ≥ 2 * S`. -/
 theorem evasionWitnessO3_spec (τ S : Nat) :
     let U := evasionWitnessO3 τ S
     IsOrthogonalMat U ∧
@@ -2159,12 +2159,12 @@ theorem evasionWitnessO3_spec (τ S : Nat) :
   exact Nat.mul_le_mul_left 2 hS_le
 
 /-- **`sde_evades_unitary_natural_proofs_on_O3`**:
-    For EVERY precision `τ : Nat` (`ε = 2^{-τ}`) and EVERY `sde` lower-bound threshold `2 * S`,
+    For every precision `τ : Nat` (`ε = 2^{-τ}`) and every `sde` lower-bound threshold `2 * S`,
     consider the promise property on `O(3, DyadicQ)` separating high-`sde` unitaries
     (`P_yes U := IsOrthogonalMat U ∧ 2 * S ≤ maxEntrySde U`) from integral signed-permutation
     unitaries (`P_no V := IsOrthogonalMat V ∧ maxEntrySde V = 0`, which contains `I_3`).
     NO description map `trunc : Mat 3 3 DyadicQ → Desc` and NO decider `D : Desc → Bool`
-    (regardless of circuit size or runtime!) can satisfy `IsConstructiveOnTrunc`! -/
+    (regardless of circuit size or runtime) can satisfy `IsConstructiveOnTrunc`. -/
 theorem sde_evades_unitary_natural_proofs_on_O3 {Desc : Type} (τ S : Nat)
     (trunc : Mat 3 3 DyadicQ → Desc) (D : Desc → Bool) :
     let P_yes : Mat 3 3 DyadicQ → Prop :=

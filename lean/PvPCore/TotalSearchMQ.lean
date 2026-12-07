@@ -419,7 +419,7 @@ theorem IsQuadratic.shift {N : Nat} {Q : (Fin N → Bool) → Bool} (hQ : IsQuad
   exact hQ u1 u2 w
 
 /-- **General Gauss–Taylor Expansion of Quadratic `F_2` Polynomials**:
-    For ANY `v : Fin s → F_2^N` (not necessarily isotropic!) and any `c : Fin s → Bool`,
+    For any `v : Fin s → F_2^N` (not necessarily isotropic) and any `c : Fin s → Bool`,
     a quadratic function `Q` expands into constant + linear terms + strictly upper-triangular
     bilinear cross-terms `(c_j ∧ c_k) ∧ B Q (v_j) (v_k)`. -/
 theorem IsQuadratic.eval_linComb {s N : Nat} {Q : (Fin N → Bool) → Bool} (hQ : IsQuadratic Q)
@@ -652,7 +652,7 @@ theorem quadratic_linearizes_on_isotropic_span {s N : Nat}
       cases Q zeroVec <;> cases P <;> cases Q w <;> rfl
 
 /-- Affine coset generalization: because `B Q` is shift-invariant (`IsQuadratic.B_shift_invariant`),
-    a single common isotropic tuple `v` simultaneously linearizes `Q` on EVERY affine coset
+    a single common isotropic tuple `v` simultaneously linearizes `Q` on every affine coset
     `x_0 ⊕ span(v)`, with rotated linear coefficients `Q(x_0 ⊕ v_j) ⊕ Q(x_0)`. -/
 theorem quadratic_linearizes_on_isotropic_coset {s N : Nat}
     {Q : (Fin N → Bool) → Bool} (hQ : IsQuadratic Q)
@@ -1155,9 +1155,9 @@ def buildEchelonIsotropic (n N : Nat)
       extendEchelonIsotropic Qs hQs prev (hbound s (Nat.lt_succ_self s))
 
 /-- **Constructive Common-Isotropic-Subspace Existence & Linearization Theorem**:
-    Whenever `1 ≤ s` and `(s - 1) * (n + 1) < N`, ANY family of `n` quadratic `F_2` polynomials
+    Whenever `1 ≤ s` and `(s - 1) * (n + 1) < N`, any family of `n` quadratic `F_2` polynomials
     `Qs : Fin n → (F_2^N → F_2)` admits an explicitly computable `s`-dimensional subspace
-    (`linComb · v` injective) on which all `n` polynomials are simultaneously affine! -/
+    (`linComb · v` injective) on which all `n` polynomials are simultaneously affine. -/
 theorem exists_common_isotropic_subspace_f2 {n s N : Nat}
     (hs : 1 ≤ s) (hN : (s - 1) * (n + 1) < N)
     (Qs : Fin n → ((Fin N → Bool) → Bool))
@@ -1216,8 +1216,8 @@ theorem exists_n_dim_isotropic_subspace_of_sq_le {n N : Nat}
     `k / n ≥ 1/2` (`n ≤ 2 * k`, `k < n`), pinning `r = 2 * k - n` evaluation coordinates leaves
     `n' = 2 * (n - k)` quadratic hash constraints on an affine polynomial subspace of dimension
     `N' = (n - k) * m` bits. Whenever `4 * (n - k) ≤ m`, we have `(n')^2 ≤ N'` unconditionally
-    (even when raw `k * m ≪ n^2`!), guaranteeing an explicit `n'`-dimensional common isotropic
-    subspace on which all remaining `n'` quadratic hash constraints become simultaneously affine! -/
+    (even when raw `k * m ≪ n^2`), guaranteeing an explicit `n'`-dimensional common isotropic
+    subspace on which all remaining `n'` quadratic hash constraints become simultaneously affine. -/
 theorem reed_solomon_pinned_isotropic_subspace {n k m : Nat}
     (hrate : n ≤ 2 * k) (hkn : k < n) (hm : 4 * (n - k) ≤ m)
     (evalRem : Fin (2 * (n - k)) → (Fin ((n - k) * m) → Bool) → (Fin m → Bool))
@@ -1272,7 +1272,7 @@ theorem cubicAnd3_T3_basis_true :
     For `cubicAnd3(x) = x_0 ∧ x_1 ∧ x_2`:
     1. All three standard basis vectors `e_0, e_1, e_2` are **pairwise `B`-isotropic**
        (`B cubicAnd3 e_j e_k = false` for all `j < k`), so a 2-body polar linearizer accepts
-       the entire 3-dimensional space `F_2^3`!
+       the entire 3-dimensional space `F_2^3`.
     2. Yet at `c = (1, 1, 1)` (`e_0 ⊕ e_1 ⊕ e_2`), `cubicAnd3(e_0 ⊕ e_1 ⊕ e_2) = true`
        while the affine linearization formula predicts `false`, proving that degree-`≥ 3`
        coordinate hashes resist 2-body isotropic subspace linearization. -/
@@ -1328,11 +1328,11 @@ private theorem exists_third_coord {d : Nat} (hd : 3 ≤ d) (j k : Fin d) :
     · exact ⟨c0, h0j, h0k⟩
 
 /-- **Arbitrary High-Degree (`d ≥ 3`) Failure of 2-Body Isotropic Subspace Linearization**:
-    For EVERY degree `d ≥ 3`, ALL `d` standard basis vectors `e_0, ..., e_{d-1}` satisfy
+    For every degree `d ≥ 3`, ALL `d` standard basis vectors `e_0, ..., e_{d-1}` satisfy
     `B andAll e_j e_k = false` (every pair is 2-body isotropic because every vector in
     `{0, e_j, e_k, e_j ⊕ e_k}` has weight `≤ 2 < d`), yet at the all-ones vector
     `linComb (fun _ => true) stdBasisBool`, `andAll` evaluates to `true` while the affine
-    linearization formula evaluates to `false`! -/
+    linearization formula evaluates to `false`. -/
 theorem high_degree_andAll_isotropic_yet_non_affine {d : Nat} (hd : 3 ≤ d) :
     (∀ j k : Fin d, B andAll (stdBasisBool j) (stdBasisBool k) = false) ∧
     andAll (linComb (fun _ : Fin d => true) stdBasisBool) = true ∧
@@ -1492,7 +1492,7 @@ def dualCard {k : Nat} (inDual : (Fin k → Bool) → Bool) : Int :=
     Suppose `inDual` is closed under translation by dual vectors (`inDual u0 = true →
     inDual (u ⊕ u_0) = inDual u`, which holds for every linear code `C^⊥`). Whenever `x` violates
     even a single dual parity check `u_0 ∈ C^⊥` (`dotBool u0 x = true`, i.e. `x ∉ (C^⊥)^⊥ = C`),
-    the shift involution `u ↦ u ⊕ u_0` negates every term and forces `dualCharSum inDual x = 0`! -/
+    the shift involution `u ↦ u ⊕ u_0` negates every term and forces `dualCharSum inDual x = 0`. -/
 theorem dual_subspace_walsh_vanishes_of_violator {k : Nat}
     (inDual : (Fin k → Bool) → Bool)
     (hclosed : ∀ u u0 : Fin k → Bool, inDual u0 = true → inDual (vecXor u u0) = inDual u)
@@ -1599,10 +1599,10 @@ theorem yzPostQftAmp_factorizes {k : Nat} (inDual inGoodErr : (Fin k → Bool) �
   rw [cubeSumBool_congr dinner, cubeSumBool_mul_const_right]
 
 /-- **100% Primal-Code Purity of Coherent Yamakawa–Zhandry (`yzPostQftAmp_vanishes_outside_code`)**:
-    For ANY decodable error set `inGoodErr` (bounded-distance Berlekamp–Welch, unambiguous Sudan
-    list decoding, or coset-leader lookup) and ANY Fourier profile `psiHat`, destructive quantum
-    interference over `u ∈ C^⊥` forces the output amplitude on EVERY dual-violating non-codeword
-    `x ∉ C` to be **identically zero**! -/
+    For any decodable error set `inGoodErr` (bounded-distance Berlekamp–Welch, unambiguous Sudan
+    list decoding, or coset-leader lookup) and any Fourier profile `psiHat`, destructive quantum
+    interference over `u ∈ C^⊥` forces the output amplitude on every dual-violating non-codeword
+    `x ∉ C` to be **identically zero**. -/
 theorem yzPostQftAmp_vanishes_outside_code {k : Nat}
     (inDual inGoodErr : (Fin k → Bool) → Bool)
     (hclosed : ∀ u u0 : Fin k → Bool, inDual u0 = true → inDual (vecXor u u0) = inDual u)
@@ -1786,10 +1786,10 @@ private theorem cubeSumBool_split_zeroVec :
       exact congrArg cubeSumBool h1
 
 /-- **Degree-Invariant Quantum Error-Mass Identity**:
-    For ANY Boolean hash `h : F_{2^m} → {0, 1}` — whether degree 1 (affine), degree 2 (quadratic),
+    For any Boolean hash `h : F_{2^m} → {0, 1}` — whether degree 1 (affine), degree 2 (quadratic),
     or degree `m - 1` (finite-field inversion `Tr(λ z^{2^m - 2})`) — the total squared Fourier
     weight on nonzero error frequencies `isZeroVec e = false` equals `|S| · (2^m - |S|)`, depending
-    **exclusively** on `|S| = hashCard h` and **not at all** on `deg_{F_2}(h)`! -/
+    **exclusively** on `|S| = hashCard h` and **not at all** on `deg_{F_2}(h)`. -/
 theorem hashWalsh_nonzero_error_mass {m : Nat} (h : (Fin m → Bool) → Bool) :
     cubeSumBool (fun e => if isZeroVec e then 0 else hashWalsh h e * hashWalsh h e) =
       hashCard h * ((2 ^ m : Int) - hashCard h) := by

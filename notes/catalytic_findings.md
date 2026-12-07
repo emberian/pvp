@@ -67,7 +67,7 @@ forcing $e^{i\theta(\tau_1)} = e^{i\theta(\tau_2)}$ for all unit $|\tau_1\rangle
 **Why `ch_commutator_s1_c1` works on $\{I, X\}$ and $\mathcal{P}_1$:**
 In the $\{|+\rangle, |-\rangle\}$ eigenbasis of clean wire $0$, $W = |+\rangle\langle +| \otimes I + |-\rangle\langle -| \otimes H$, so
 $$C(U_1, U_2) = |+\rangle\langle +| \otimes [U_1, U_2] \;+\; |-\rangle\langle -| \otimes [U_1, H U_2 H].$$
-For $U_1 = X^{x_1}, U_2 = X^{x_2}$: $[X^{x_1}, X^{x_2}] = +I_2$, while $[X^{x_1}, Z^{x_2}] = (-1)^{x_1 x_2} I_2$, giving $(|+\rangle\langle +| + (-1)^{x_1 x_2}|-\rangle\langle -|) \otimes I_2 = X^{x_1 x_2} \otimes I_2$ identically!
+For $U_1 = X^{x_1}, U_2 = X^{x_2}$: $[X^{x_1}, X^{x_2}] = +I_2$, while $[X^{x_1}, Z^{x_2}] = (-1)^{x_1 x_2} I_2$, giving $(|+\rangle\langle +| + (-1)^{x_1 x_2}|-\rangle\langle -|) \otimes I_2 = X^{x_1 x_2} \otimes I_2$ identically.
 
 ---
 
@@ -207,5 +207,5 @@ Notice also a structural parity invariant: every `Toffoli + H` unitary with $h$ 
 1. **Lemma A0 (`catalytic_restoration_iff_scalar_blocks`):** Pure finite-dimensional linear algebra (`Matrix.mulVec` over `ℂ`, `Fin (2^s) × Fin (2^c)`). Zero external analysis needed.
 2. **Theorem A1 (`q_distinct_catalytic_decoupling`):** Follows from the 5-line Unitary-Scalar Lemma (`A_iᴴ * A_j = g i j • 1 → ∃ U ∈ unitaryGroup, ∀ i, A i = α i • U`) + linear independence of coordinate functionals on `SU(2)`.
 3. **Theorem A3 (`hessian_rank_sum_of_squares_le`):** Over any finite-dimensional real inner-product space `E`, if `F x = ∑ m : Fin r, ‖φ m x‖^2` with `φ m : E → ℂ` twice differentiable and `F x₀ = 0`, then `fderiv ℝ (fderiv ℝ F) x₀ = 2 * Jᵀ J` has `LinearMap.rank ≤ 2 * r` (and `≤ r` for `φ m : E → ℝ`). Direct 25-line proof via Mathlib `HasFDerivAt` / `Matrix.rank_transpose_mul_self`.
-4. **Theorems B1 & B2 (`perm_heisenberg_diag`, `perm_specht_decoupling_iff`):** Pure `Equiv.Perm (Fin (2^s) × Fin (2^c))` + `Finset.sum` algebra (`≈ 30` lines in Lean 4!).
+4. **Theorems B1 & B2 (`perm_heisenberg_diag`, `perm_specht_decoupling_iff`):** Pure `Equiv.Perm (Fin (2^s) × Fin (2^c))` + `Finset.sum` algebra (`≈ 30` lines in Lean 4).
 5. **Theorem B3 (`bckls_expected_halting_time_le`):** Cardinality double-counting of pairwise disjoint finite subsets of `Fin (2^s) × Fin (2^c)` via `Finset.sum_card_biUnion`.

@@ -21,7 +21,7 @@
        `Cslib.Complexity.expLazyDiagonal_notMem_NTIME`, yielding a zero-extra-axiom witness-circuit
        lower bound whenever a `CircuitSAT` solver simulates Grover in sub-quadratic time
        `TS c ^ q ≤ C * (cQ * 2^(c.1/2) * c.2.size)^p` (`p < 2 * q`) even at clause-index widths
-       `q x = 2 * m x` strictly exceeding the `k * |x|` exhaustive-search threshold!
+       `q x = 2 * m x` strictly exceeding the `k * |x|` exhaustive-search threshold.
      - `williamsEasyWitnessLaw_cslib_nexp_winwin`: instantiates
        `PvPCore.subquadratic_bqp_disallow_or_circuit_lower_bound` on `Cslib.Complexity.NEXP encBits`
        and `Cslib.Circuits.Boolean.PPoly`.
@@ -120,7 +120,7 @@ private theorem real_pvp_le_iff (a b : ℝ) :
     `PvPCore.grover_quadratic_amplification_exists` directly over Mathlib's `ℝ`:
     1. Exact unit-norm conservation `p * a_t^2 + (1 - p) * b_t^2 = 1` for every step `t : ℕ`,
     2. Exact 1-query certainty at `p = 1/4 : ℝ` (`a_1 = 2`, `b_1 = 0`, `p * a_1^2 = 1`),
-    3. Exact `O(1 / √p)` quadratic amplification over `ℝ`: for ANY `0 < p ≤ 1 : ℝ`, there exists
+    3. Exact `O(1 / √p)` quadratic amplification over `ℝ`: for any `0 < p ≤ 1 : ℝ`, there exists
        `t : ℕ` with `2 * (t - 1) * t * p ≤ 1` and `(1 : ℝ) / 2 ≤ p * a_t^2`. -/
 theorem grover_real_chebyshev_and_quarter_exact (p : ℝ) :
     (∀ t : ℕ, p * (PvPCore.groverCoeffA p t) ^ 2 +
@@ -230,14 +230,14 @@ section WilliamsCslibBridge
     `CircuitSAT` (`T_Q = cQ * 2^(n/2) * s`) in **sub-quadratic** time
     `(TS c) ^ q_e ≤ C_sim * (cQ * 2 ^ (c.1 / 2) * c.2.size) ^ p_e` (`0 < q_e`, `p_e < 2 * q_e`,
     `gap := 2 * q_e - p_e ≥ 1`).
-    Then for ANY polynomial-time uniform succinct 3-CNF decoder family `D` reducing
+    Then for any polynomial-time uniform succinct 3-CNF decoder family `D` reducing
     `expLazyDiagonal k` (`1 ≤ k`) with even clause-index width `q x = 2 * m x` satisfying the
     **strictly super-exhaustive width budget**
     `2 * m x ≤ k * x.length + (gap * m x) / (2 * q_e)` (exceeding exhaustive search `2 * m x ≤ k * |x|`
-    by the constant factor `1 / (1 - gap / (4 * q_e)) > 1`!) and polynomial query size
+    by the constant factor `1 / (1 - gap / (4 * q_e)) > 1`) and polynomial query size
     `(D x).size + 3 * s x + 17 ≤ A * (2 * m x + 1) ^ deg`, there **unconditionally** exists a
     satisfiable instance `x` whose **every** satisfying assignment has De Morgan circuit complexity
-    strictly greater than `s x`! -/
+    strictly greater than `s x`. -/
 theorem subquadratic_grover_sat_implies_hard_witness_expLazyDiagonal
     {q r s m : List Bool → ℕ}
     {D : ∀ x, Circuit signature (q x) (3 * (r x + 1))}
@@ -264,7 +264,7 @@ theorem subquadratic_grover_sat_implies_hard_witness_expLazyDiagonal
   obtain ⟨m0, hm0⟩ :=
     PvPCore.subquadratic_sim_beats_exhaustive_capp p_e q_e C_sim cQ A deg hq_pos hsub
   let C_small : ℕ := C_sim * (cQ * 2 ^ m0 * (A * (2 * m0 + 1) ^ deg)) ^ p_e
-  -- Step 1: Bound `TS c ≤ 2 ^ (k * x.length) + C_small` for every query circuit `c`!
+  -- Step 1: Bound `TS c ≤ 2 ^ (k * x.length) + C_small` for every query circuit `c`.
   have hTS_bound : ∀ x (c : Σ n, Circuit signature n 1), c.1 = q x →
       c.2.size ≤ (D x).size + 3 * s x + 17 →
       TS c ≤ 2 ^ (k * x.length) + C_small := by
@@ -295,11 +295,11 @@ theorem subquadratic_grover_sat_implies_hard_witness_expLazyDiagonal
       have hts_le_C : TS c ≤ C_small :=
         hts_le_pow.trans (hsim_c.trans (Nat.mul_le_mul_left C_sim (Nat.pow_le_pow_left hbase_le p_e)))
       exact hts_le_C.trans (Nat.le_add_left _ _)
-  -- Step 2: Invoke `smallWitnessLanguage_mem_NTIME_of_polyTime`!
+  -- Step 2: Invoke `smallWitnessLanguage_mem_NTIME_of_polyTime`.
   obtain ⟨p, hp_poly, hmem_pt⟩ :=
     smallWitnessLanguage_mem_NTIME_of_polyTime (t := fun n => 2 ^ (k * n) + C_small)
       hq_poly hr_poly hs_poly hD_poly hsat hspec hTS_bound
-  -- Step 3: Absorb `p n + C_small` into `O(2 ^ (k * n))` via `PolynomiallyBounded.eventually_lt_two_pow`!
+  -- Step 3: Absorb `p n + C_small` into `O(2 ^ (k * n))` via `PolynomiallyBounded.eventually_lt_two_pow`.
   obtain ⟨N0, hN0⟩ := Filter.eventually_atTop.mp hp_poly.eventually_lt_two_pow
   let C_p : ℕ := (Finset.range N0).sup p
   have hp_all : ∀ n : ℕ, p n ≤ 2 ^ (k * n) + C_p := by
@@ -320,7 +320,7 @@ theorem subquadratic_grover_sat_implies_hard_witness_expLazyDiagonal
       Nat.mul_le_mul_right _ (by dsimp [C_tot]; omega)
     dsimp [C_tot] at h2 ⊢
     omega
-  -- Step 4: Contradict `expLazyDiagonal_notMem_NTIME k`!
+  -- Step 4: Contradict `expLazyDiagonal_notMem_NTIME k`.
   classical
   by_contra! hall
   refine expLazyDiagonal_notMem_NTIME k ?_
@@ -354,8 +354,8 @@ theorem williamsEasyWitnessLaw_cslib_nexp_winwin {DetTime : ℕ → ℕ → ℕ}
 /-- **`subquadratic_bqp_and_mcsp_npHard_implies_exp_not_subset_PPoly`**:
     Combining `PvPCore.subquadratic_bqp_disallow_or_circuit_lower_bound` with Murray–Williams
     Theorem 4.1 (`Cslib.Complexity.EXP_eq_NEXP_of_MCSP_npHard_of_EXP_subset_PPoly`):
-    If `MCSP` is `NP`-hard and `WilliamsEasyWitnessLaw` holds, then ANY sub-quadratic deterministic
-    simulation of `PromiseBQP` (`HasSubquadraticBQPSim`) forces **`EXP ⊈ P/poly`**! -/
+    If `MCSP` is `NP`-hard and `WilliamsEasyWitnessLaw` holds, then any sub-quadratic deterministic
+    simulation of `PromiseBQP` (`HasSubquadraticBQPSim`) forces **`EXP ⊈ P/poly`**. -/
 theorem subquadratic_bqp_and_mcsp_npHard_implies_exp_not_subset_PPoly
     {DetTime : ℕ → ℕ → ℕ} {cQ : ℕ}
     (hHard : NPHard MCSP.encInstance MCSP)
@@ -414,7 +414,7 @@ theorem tseitinSatCNF_linear_savings_iff {n : ℕ} (c : Circuit signature n 1) (
     superlinear bounds for every `n ≥ 5`:
     1. For exact quadratic circuits (`c.size = n ^ 2`), `n < V / Nat.log2 V`,
        `n < V / Nat.sqrt (Nat.log2 V)`, and `n < V / B` for every `1 ≤ B ≤ Nat.log2 V`.
-    2. More generally, for EVERY circuit `c : Circuit signature n 1` in the superquadratic
+    2. More generally, for every circuit `c : Circuit signature n 1` in the superquadratic
        sub-exponential regime `n ^ 2 ≤ c.size` with `n + c.size < 2 ^ n`, `n < V / B` for ALL
        `1 ≤ B ≤ Nat.log2 V` (including `B = Nat.log2 V` and `B = Nat.sqrt (Nat.log2 V)`),
        contrasting directly with Grover's multiplicative `2^{n/2} * s` scaling. -/
@@ -505,7 +505,7 @@ theorem allBoolVecs_filter_length_eq_ncard {n : ℕ} (P : BitString (2 ^ n) → 
 /-- **`agg_theorem_3_1_implies_naturalProof_isLarge`**:
     Lifts `PvPCore.agg_theorem_3_1_union_bound_density` directly into
     `Cslib.Circuits.Boolean.NaturalProof.IsLarge`:
-    For ANY sequence of Boolean hypothesis families `H n : List (BitString (2 ^ n))` and error
+    For any sequence of Boolean hypothesis families `H n : List (BitString (2 ^ n))` and error
     margins `t n ≥ 1` eventually obeying the `AGG+21` Theorem 3.1 union-bound budget
     `2 * (H n).length ≤ 2 ^ (t n / (2 * (2 ^ n / (2 * t n) + 1)))`, the property of functions
     inapproximable by every hypothesis in `H n` holds for at least `1/2` of all `2^(2^n)` functions
@@ -612,7 +612,7 @@ theorem padded_hardTable_notMem_cslib_SIZE
     `Cslib.Circuits.Boolean.SIZE`:
     for any `AGG21Framework (Language Bool)` whose degree-`k` circuit class is
     `SIZE (fun n => k * (n + 1) ^ k)` (with monotone `SliceEasy`), `UniformQuantumPRGLaw`, and
-    `QuantumLearnerFamily`, **for EVERY `k : ℕ`, `BQE ⊈ SIZE[k * (n + 1)^k]`**. -/
+    `QuantumLearnerFamily`, **for every `k : ℕ`, `BQE ⊈ SIZE[k * (n + 1)^k]`**. -/
 theorem agg21_cslib_learning_implies_bqe_not_subset_SIZE
     {F : PvPCore.AGG21Framework (Language Bool)} {R : Type} [PvPCore.LinearOrderedCommRing R]
     (hcirc : ∀ k L, F.InCircuitClass k L ↔ L ∈ SIZE (fun n => k * (n + 1) ^ k))

@@ -1,8 +1,8 @@
 # Quantum State Description Complexity (`StateKt` / `GapH`), `EFI` / `1-PRS` Equivalence Core, Kretschmer's `CAPP` Schism, and Aaronson–Kuperberg Oracle `Kt` Conservation
 
 Companion Lean 4.36.0 formalizations:
-- **Constructive Zero-Dependency Core**: `lean/PvPCore/QuantumKolmogorovEFI.lean` (`1,768` lines, `38` kernel-audited flagship theorems in `lean/PvPCore/AxiomAudit.lean`, `100%` `Classical.choice`-free: `[propext, Quot.sound]` only, `0` `sorryAx`).
-- **Dual-Layer `Cslib.Kolmogorov` & `Mathlib` Bridge**: `lean-bridge/PvPBridge/KolmogorovEFIBridge.lean` (`513` lines, `12` kernel-audited flagship theorems in `lean-bridge/PvPBridge/BridgeAudit.lean`, `0` `sorryAx`, `0` `Lean.ofReduceBool`, `0` custom axioms).
+- **Constructive Zero-Dependency Core**: `lean/PvPCore/QuantumKolmogorovEFI.lean` (`1,768` lines, `38` kernel-audited theorems in `lean/PvPCore/AxiomAudit.lean`, `Classical.choice`-free: `[propext, Quot.sound]` only, `0` `sorryAx`).
+- **Dual-Layer `Cslib.Kolmogorov` & `Mathlib` Bridge**: `lean-bridge/PvPBridge/KolmogorovEFIBridge.lean` (`513` lines, `12` kernel-audited theorems in `lean-bridge/PvPBridge/BridgeAudit.lean`, `0` `sorryAx`, `0` `Lean.ofReduceBool`, `0` custom axioms).
 
 ---
 

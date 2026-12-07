@@ -1,7 +1,7 @@
 # The Homological Poincaré–Peierls Catalytic Window ($d \in \{2, 3\}$): Cubical $(d, k)$ Toric Codes vs. Ising Surface Tension, 4D Meta-Check Rigidity, & the Finite-Scale `BDL26` Threshold
 
 Companion formalization and computational engine:
-- **Lean 4**: `lean/PvPCore/HomologicalCatalyticWindow.lean` (`36` flagship theorems audited in `lean/PvPCore/AxiomAudit.lean`, `100%` of all `hpw_` declarations `Classical.choice`-free, zero `sorryAx`, zero `Lean.ofReduceBool`, zero warnings).
+- **Lean 4**: `lean/PvPCore/HomologicalCatalyticWindow.lean` (`36` theorems audited in `lean/PvPCore/AxiomAudit.lean`, `100%` of all `hpw_` declarations `Classical.choice`-free, zero `sorryAx`, zero `Lean.ofReduceBool`, zero warnings).
 - **Rust ($\mathbb{F}_2$ Homology Engine)**: `rust/src/homological_peierls.rs` and `rust/tests/test_homological_peierls.rs` (zero external dependencies, zero warnings).
 
 ---

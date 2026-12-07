@@ -1,7 +1,7 @@
 # $\mathbb{Z}_2$-Graded Fermionic Super-Algebra, Superselection `FinGoI`, 4-Majorana Braiding, and the Matchgate Pfaffian Crossing Obstruction
 
 **Module:** `lean/PvPCore/KoszulGoI.lean` (1,285 lines)  
-**Axiom Footprint:** `[propext, Quot.sound]` (100% `Classical.choice`-free, zero `sorryAx`, zero `Lean.ofReduceBool`)  
+**Axiom Footprint:** `[propext, Quot.sound]` (`Classical.choice`-free, zero `sorryAx`, zero `Lean.ofReduceBool`)  
 **Verify:** `cd lean && lake env lean PvPCore/KoszulGoI.lean`
 
 ---

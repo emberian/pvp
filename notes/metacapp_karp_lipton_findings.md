@@ -1,6 +1,6 @@
 # `CAPP` vs. `PromiseGap` Oracles, the Midpoint 2-Design Variance Cliff, and Quantum Karp–Lipton Off-Promise Blindness
 
-Companion Lean 4.36.0 formalization: `lean/PvPCore/MetaCAPP.lean` (`1,297` lines, `31` flagship declarations/theorems, zero external dependencies, all constructive / free of `Classical.choice`).
+Companion Lean 4.36.0 formalization: `lean/PvPCore/MetaCAPP.lean` (`1,297` lines, `31` declarations/theorems, zero external dependencies, all constructive / free of `Classical.choice`).
 
 ---
 
@@ -110,7 +110,7 @@ $$C_{\mathrm{yes}} := (H \otimes H)(H \otimes H) = I_4 \quad (p_{\mathrm{final}}
 2. **Every Midpoint Probe Lands in the Off-Promise Dead Zone (`half_in_offPromiseZone`)**:
    - Midpoint qubit-0 marginal acceptance on $|\psi_{\mathrm{mid}}\rangle$: $(\tfrac{1}{2})^2 + (\tfrac{1}{2})^2 = \tfrac{1}{2} \in (1/3, 2/3)$.
    - Continuation of Layer 2 from **every** computational basis state $|x\rangle$ ($x \in \{0,1\}^2$) in *both* $C_{\mathrm{yes}}$ and $C_{\mathrm{no}}$: $\tfrac{1}{2} \in (1/3, 2/3)$.
-   - Suppose a cheating prover claims on $C_{\mathrm{no}}$ that the midpoint state is $|w_{\mathrm{cheat}}\rangle = (Z_0 \otimes I_2)|++\rangle = |-+\rangle = (\tfrac{1}{2}, \tfrac{1}{2}, -\tfrac{1}{2}, -\tfrac{1}{2})^\top$. Layer 2 of $C_{\mathrm{no}}$ maps $|-+\rangle \mapsto |00\rangle$ (accepting with probability **$1$**!), while the Swap test between $|w_{\mathrm{cheat}}\rangle = |-+\rangle$ and $|\psi_{\mathrm{mid}}\rangle = |++\rangle$ accepts with probability
+   - Suppose a cheating prover claims on $C_{\mathrm{no}}$ that the midpoint state is $|w_{\mathrm{cheat}}\rangle = (Z_0 \otimes I_2)|++\rangle = |-+\rangle = (\tfrac{1}{2}, \tfrac{1}{2}, -\tfrac{1}{2}, -\tfrac{1}{2})^\top$. Layer 2 of $C_{\mathrm{no}}$ maps $|-+\rangle \mapsto |00\rangle$ (accepting with probability **$1$**), while the Swap test between $|w_{\mathrm{cheat}}\rangle = |-+\rangle$ and $|\psi_{\mathrm{mid}}\rangle = |++\rangle$ accepts with probability
      $$p_{\mathrm{swap}}(|-+\rangle, |++\rangle) = \frac{1 + \langle -+ \mid ++ \rangle^2}{2} = \frac{1 + 0}{2} = \frac{1}{2} \in \Bigl(\frac{1}{3}, \frac{2}{3}\Bigr).$$
 3. **Formal Indistinguishability Under `PromiseGapOracle` vs. 1-Call Separation Under `CAPPOracle` (`promise_gap_blind_at_midpoint`)**:
    - An explicit **zero-error ($\varepsilon = 0$)** `PromiseGapOracle` returning $1/2$ on all basis midpoint subcircuits and $1$ on `midSwapCheat` satisfies `accurate_on_promise` vacuously on $(1/3, 2/3)$ while giving identical outputs on $C_{\mathrm{yes}}$ vs. $C_{\mathrm{no}}$ and `midSwapValid` vs. `midSwapCheat`.

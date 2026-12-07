@@ -123,7 +123,7 @@ private theorem add_self_fin_zmod2 {m : ℕ} (u : Fin m → ZMod 2) : u + u = 0 
   ext i
   exact CharTwo.add_self_eq_zero (u i)
 
-/-- **ZMod 2 Odd-Parity Hyperplane Vanishing**: for EVERY `F : (Fin m → ZMod 2) → ZMod 2`,
+/-- **ZMod 2 Odd-Parity Hyperplane Vanishing**: for every `F : (Fin m → ZMod 2) → ZMod 2`,
 direction `z`, and frequency `ω` with `dotProduct z ω = 1`, `walshHadamardInt (firstDeriv z F) ω = 0`. -/
 theorem walshHadamardInt_firstDeriv_eq_zero_of_dotProduct_eq_one {m : ℕ}
     (F : (Fin m → ZMod 2) → ZMod 2) {z ω : Fin m → ZMod 2}
@@ -146,7 +146,7 @@ theorem walshHadamardInt_firstDeriv_eq_zero_of_dotProduct_eq_one {m : ℕ}
       mul_neg_one]
   omega
 
-/-- **Wiener--Khinchin / Parseval Derivative Characterization of `IsBentZMod2`** (for ALL `m : ℕ`!):
+/-- **Wiener--Khinchin / Parseval Derivative Characterization of `IsBentZMod2`** (for ALL `m : ℕ`):
 `F : (Fin m → ZMod 2) → ZMod 2` is bent iff for every nonzero shift `z ≠ 0`, its directional
 derivative `firstDeriv z F` is balanced (`walshHadamardInt (firstDeriv z F) 0 = 0`). -/
 theorem isBentZMod2_iff_forall_ne_zero_walshHadamardInt_firstDeriv_zero {m : ℕ}
@@ -237,7 +237,7 @@ theorem isBentZMod2_iff_forall_ne_zero_walshHadamardInt_firstDeriv_zero {m : ℕ
     rw [← hexpand, hlhs]
 
 /-- **Universal Odd-Parity Hyperplane Vanishing on `PaperLib.BooleanFunction`**:
-For ANY dimension `m : ℕ`, ANY `f : (Fin m → Bool) → Bool` (bent or not!), and ANY `z, ω` with
+For any dimension `m : ℕ`, any `f : (Fin m → Bool) → Bool` (bent or not), and any `z, ω` with
 `PvPCore.dotBool z ω = true` (`z · ω = 1 mod 2`),
 `BooleanFunction.walshHadamardTransform (boolDirDeriv z f) ω = 0`. -/
 theorem walshHadamardTransform_boolDirDeriv_eq_zero_of_dotBool {m : ℕ}
@@ -251,7 +251,7 @@ theorem walshHadamardTransform_boolDirDeriv_eq_zero_of_dotBool {m : ℕ}
     Int.cast_zero, mul_zero]
 
 /-- **Wiener--Khinchin / Parseval Derivative Law on `BooleanFunction.IsBentFunction`**:
-For ANY dimension `m : ℕ`, `BooleanFunction.IsBentFunction f` holds iff for every nonzero shift
+For any dimension `m : ℕ`, `BooleanFunction.IsBentFunction f` holds iff for every nonzero shift
 `z ≠ (fun _ => false)`, `walshHadamardTransform (boolDirDeriv z f) (fun _ => false) = 0`. -/
 theorem isBentFunction_iff_forall_ne_zero_walshHadamardTransform_boolDirDeriv_zero {m : ℕ}
     (f : (Fin m → Bool) → Bool) :
@@ -297,7 +297,7 @@ theorem isBentFunction_iff_forall_ne_zero_walshHadamardTransform_boolDirDeriv_ze
 /-- **Combined Universal Bent Directional-Derivative Hyperplane Vanishing Theorem**:
 For any `m : ℕ`, any bent function `f : (Fin m → Bool) → Bool` (`IsBentFunction f`), and any
 nonzero shift `z ≠ 0`, `walshHadamardTransform (boolDirDeriv z f) ω = 0` whenever EITHER
-`PvPCore.dotBool z ω = true` (`z · ω = 1`) OR `ω = 0`! -/
+`PvPCore.dotBool z ω = true` (`z · ω = 1`) OR `ω = 0`. -/
 theorem bent_boolDirDeriv_walsh_vanishes_hyperplane_and_zero {m : ℕ}
     {f : (Fin m → Bool) → Bool} (hf : IsBentFunction f)
     {z ω : Fin m → Bool} (hz : z ≠ (fun _ => false))
@@ -438,7 +438,7 @@ theorem twoI_real_catalan_moments_and_design_bridge
 For any nonempty finite unitary ensemble `S ⊆ U(2)` whose `k`-th frame potential equals
 `zphiToReal (PvPCore.twoIFrameSumZPhi k) / 60` against Catalan `SU(2)`/`U(2)` Haar moments
 `Matrix.haarFramePotential k (Fin 2) = PvPCore.catalanSU2Haar k` (`k = 1..6`), `S` is an exact
-unitary `k`-design for `k = 1, 2, 3, 4, 5` and strictly fails to be a unitary `6`-design! -/
+unitary `k`-design for `k = 1, 2, 3, 4, 5` and strictly fails to be a unitary `6`-design. -/
 theorem twoI_ensemble_is_5design_not_6design
     {S : Finset (Matrix (Fin 2) (Fin 2) ℂ)} (hS : S.Nonempty)
     (hU : ∀ V ∈ S, V ∈ Matrix.unitaryGroup (Fin 2) ℂ)

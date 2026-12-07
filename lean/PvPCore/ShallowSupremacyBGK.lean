@@ -558,7 +558,7 @@ theorem ghzOutState_unit (x0 x1 x2 : Bool) : cNormSq (ghzOutState x0 x1 x2) = 1 
     For every valid GHZ input `(x0, x1, x2)` (`x0 ⊕ x1 ⊕ x2 = false`), the constant-depth
     Clifford circuit `[H_0, CNOT_{0→1}, CNOT_{0→2}, U(x0) ⊗ U(x1) ⊗ U(x2)]` assigns
     amplitude **identically `0`** to every losing outcome `(z0, z1, z2)`, and total Born
-    probability **identically `1`** to winning outcomes! -/
+    probability **identically `1`** to winning outcomes. -/
 theorem ghz_quantum_circuit_wins_every_valid_input_with_certainty
     (x0 x1 x2 : Bool) (hvalid : ValidGHZInput x0 x1 x2) :
     (∀ z0 z1 z2 : Bool, ¬ WinsGHZ x0 x1 x2 z0 z1 z2 →
@@ -635,7 +635,7 @@ theorem local_deterministic_strategy_wins_at_most_three (f0 f1 f2 : Bool → Boo
   simp [finNatSum, ghzValidTriple, winsGHZBool, bNat, h00, h01, h10, h11, h20, h21]
 
 /-- **Shared-Randomness Classical Local Bound (`local_probabilistic_strategy_max_three_quarters`)**:
-    Over ANY `LinearOrderedCommRing R`, any finite probability distribution (nonnegative weights
+    Over any `LinearOrderedCommRing R`, any finite probability distribution (nonnegative weights
     `w : Fin S → R`) over local deterministic strategies achieves total weighted wins across the
     4 uniform valid GHZ inputs at most `3 * ∑ w_s` (i.e. success probability `≤ 3/4 < 1`). -/
 theorem local_probabilistic_strategy_max_three_quarters {R : Type} [LinearOrderedCommRing R]
@@ -775,7 +775,7 @@ theorem hlfQuadMod4_xor {n : Nat} (inst : HLFInstance n) (x y : Fin n → Bool) 
   rw [hlfBilinSum_eq_diag_add_upper, Nat.mul_add]
   omega
 
-/-- When `y ∈ ker_{F_2}(A)`, `hlfBilinSum inst x y` is EVEN for EVERY `x : Fin n → Bool`! -/
+/-- When `y ∈ ker_{F_2}(A)`, `hlfBilinSum inst x y` is EVEN for every `x : Fin n → Bool`. -/
 theorem hlfBilinSum_even_of_kernel {n : Nat} (inst : HLFInstance n)
     (x y : Fin n → Bool) (hy : InHLFKernel inst y) :
     hlfBilinSum inst x y % 2 = 0 := by
@@ -798,7 +798,7 @@ theorem hlfBilinSum_even_of_kernel {n : Nat} (inst : HLFInstance n)
         rw [hcongr, hmod0]
   rw [finNatSum_mod_congr (g := fun _ => 0) hrow, finNatSum_zero]
 
-/-- On `ker_{F_2}(A)`, `q(x ⊕ y) ≡ q(x) + q(y) (mod 4)` for EVERY `x : Fin n → Bool`! -/
+/-- On `ker_{F_2}(A)`, `q(x ⊕ y) ≡ q(x) + q(y) (mod 4)` for every `x : Fin n → Bool`. -/
 theorem hlfQuadMod4_xor_kernel {n : Nat} (inst : HLFInstance n)
     (x y : Fin n → Bool) (hy : InHLFKernel inst y) :
     hlfQuadMod4 inst (bitVecXor x y) = (hlfQuadMod4 inst x + hlfQuadMod4 inst y) % 4 := by
@@ -806,7 +806,7 @@ theorem hlfQuadMod4_xor_kernel {n : Nat} (inst : HLFInstance n)
   have hev := hlfBilinSum_even_of_kernel inst x y hy
   omega
 
-/-- On `ker_{F_2}(A)`, `q(y)` is ALWAYS EVEN (`0` or `2` mod `4`)! -/
+/-- On `ker_{F_2}(A)`, `q(y)` is always EVEN (`0` or `2` mod `4`). -/
 theorem hlfQuadMod4_even_on_kernel {n : Nat} (inst : HLFInstance n)
     (y : Fin n → Bool) (hy : InHLFKernel inst y) :
     hlfQuadMod4 inst y % 2 = 0 := by
@@ -1045,7 +1045,7 @@ def hadLayerN (n : Nat) : Mat (2 ^ n) (2 ^ n) (ComplexPair DyadicQ) :=
 theorem cAdjoint_hadLayerN (n : Nat) : cAdjoint (hadLayerN n) = hadLayerN n := by
   funext i j; simp only [cAdjoint, hadLayerN, conj_mul, conj_ofReal, cSign_conj, f2Dot_comm]
 
-/-- `H^{⊗n}` is unitary for EVERY `n : Nat`! -/
+/-- `H^{⊗n}` is unitary for every `n : Nat`. -/
 theorem hadLayerN_unitary (n : Nat) : IsUnitaryMat (hadLayerN n) := by
   have hsq : matMul (hadLayerN n) (hadLayerN n) = matId (2 ^ n) := by
     funext i j; simp only [matMul, hadLayerN, matId]
@@ -1159,8 +1159,8 @@ def xorBasisPerm {n : Nat} (y : Fin n → Bool) : Perm (2 ^ n) where
   right_inv := fun idx => by rw [basisBits_basisIndex, bitVecXor_involutive, basisIndex_basisBits]
 
 /-- **Fundamental HLF Quantum Phase-Symmetry Theorem (`hlf_quantum_symmetry_identity`)**:
-    For ANY `n`, ANY symmetric `A`, ANY `b`, ANY `y ∈ ker_{F_2}(A)`, and ANY output `z`,
-    reindexing `x ↦ x ⊕ y` gives `ψ(z) = (-1)^{z · y ⊕ ℓ(y)} · ψ(z)`! -/
+    For any `n`, any symmetric `A`, any `b`, any `y ∈ ker_{F_2}(A)`, and any output `z`,
+    reindexing `x ↦ x ⊕ y` gives `ψ(z) = (-1)^{z · y ⊕ ℓ(y)} · ψ(z)`. -/
 theorem hlf_quantum_symmetry_identity {n : Nat} (inst : HLFInstance n)
     (y : Fin n → Bool) (hy : InHLFKernel inst y) (z : Fin n → Bool) :
     hlfQuantumState inst (basisIndex z) =
@@ -1189,7 +1189,7 @@ theorem hlf_quantum_symmetry_identity {n : Nat} (inst : HLFInstance n)
   rw [finSum_congr hterm, finSum_mul_left]
   poly_ring_r
 
-/-- Every invalid output `z` (`¬ SolvesHLF inst z`) has **exact zero** quantum amplitude! -/
+/-- Every invalid output `z` (`¬ SolvesHLF inst z`) has **exact zero** quantum amplitude. -/
 theorem hlf_quantum_zero_on_invalid_output {n : Nat} (inst : HLFInstance n)
     (z : Fin n → Bool) (hbad : ¬ SolvesHLF inst z) :
     hlfQuantumState inst (basisIndex z) = 0 := by
@@ -1197,7 +1197,7 @@ theorem hlf_quantum_zero_on_invalid_output {n : Nat} (inst : HLFInstance n)
     cases h : solvesHLFBool inst z
     · rfl
     · exact absurd ((solvesHLFBool_eq_true_iff inst z).mp h) hbad
-  -- Extract a constructive kernel witness `y` violating `z · y = ℓ(y)` without `Classical.choice`!
+  -- Extract a constructive kernel witness `y` violating `z · y = ℓ(y)` without `Classical.choice`.
   have hex : ∃ y : Fin n → Bool, InHLFKernel inst y ∧ f2Dot z y ≠ hlfHiddenLinear inst y := by
     have hnz : finNatSum (fun idx : Fin (2 ^ n) =>
         if inHLFKernelBool inst (basisBits idx) &&
@@ -1234,8 +1234,8 @@ theorem hlf_quantum_zero_on_invalid_output {n : Nat} (inst : HLFInstance n)
   exact complexPair_eq_zero_of_eq_neg _ hneg
 
 /-- **Part 2 Flagship Theorem (`hlf_quantum_wins_with_certainty`)**:
-    For EVERY `n : Nat` and EVERY `HLFInstance n`, the `n`-qubit Clifford circuit
-    `H^{⊗n} U_q H^{⊗n} |0^n⟩` outputs a valid HLF solution with **exact probability `1`** (`100%`)! -/
+    For every `n : Nat` and every `HLFInstance n`, the `n`-qubit Clifford circuit
+    `H^{⊗n} U_q H^{⊗n} |0^n⟩` outputs a valid HLF solution with **exact probability `1`** (`100%`). -/
 theorem hlf_quantum_wins_with_certainty {n : Nat} (inst : HLFInstance n) :
     finSum (fun idx : Fin (2 ^ n) =>
       if solvesHLFBool inst (basisBits idx) then normSq (hlfQuantumState inst idx) else (0 : DyadicQ)) = 1 := by
@@ -1320,7 +1320,7 @@ def gridColorPartner {L : Nat} (color : Fin 4) (p : Grid2DSite L) : Option (Grid
         if h : 0 < p.1.val then some (⟨p.1.val - 1, by omega⟩, p.2) else none
 
 /-- Each color class `gridColorPartner color` is a strict 2D nearest-neighbor **matching**
-    (symmetric partial involution with zero shared qubits across edges in the same layer!). -/
+    (symmetric partial involution with zero shared qubits across edges in the same layer). -/
 theorem gridColorPartner_matching {L : Nat} (color : Fin 4) (p q : Grid2DSite L)
     (h : gridColorPartner color p = some q) :
     gridColorPartner color q = some p ∧ IsGridNeighbor p q := by
@@ -1440,7 +1440,7 @@ theorem encodePair_lt_of_gridColorEdge {L : Nat} (color : Fin 4) {i j : Fin (L *
     rw [h.1, ← h.2.1] at hval; rw [Nat.add_mul, Nat.one_mul] at hval; omega
 
 /-- Every oriented grid edge `i < j` with `IsGridNeighbor (splitIdx i) (splitIdx j)` belongs
-    to **exactly one** of the 4 parallel matching colors! -/
+    to **exactly one** of the 4 parallel matching colors. -/
 theorem gridColorEdge_partition {L : Nat} {i j : Fin (L * L)}
     (hlt : i.val < j.val) (hn : IsGridNeighbor (splitIdx i) (splitIdx j)) :
     bNat (isGridColorEdge ⟨0, by decide⟩ i j) +
@@ -1602,9 +1602,9 @@ private theorem matMul_diag_iPow4 {D : Nat} (e1 e2 : Fin D → Nat) :
   · simp only [hij, ↓reduceIte, mul_zero]
 
 /-- **Depth-6 2D Nearest-Neighbor Factorization Theorem (`grid_hlf_factors_depth6_qnc0`)**:
-    For EVERY `L : Nat` and EVERY 2D-grid-supported `HLFInstance (L * L)`, the depth-6
+    For every `L : Nat` and every 2D-grid-supported `HLFInstance (L * L)`, the depth-6
     2D nearest-neighbor Clifford circuit `depth6QNC0Mat L inst` applied to `|0^{L²}⟩`
-    produces the exact state `hlfQuantumState inst`! -/
+    produces the exact state `hlfQuantumState inst`. -/
 theorem grid_hlf_factors_depth6_qnc0 (L : Nat) (inst : HLFInstance (L * L))
     (hgrid : IsGridSupported L inst) :
     cMatVec (depth6QNC0Mat L inst) (cStdKet (zeroBasis (L * L))) = hlfQuantumState inst := by
@@ -1712,8 +1712,8 @@ theorem grid_hlf_factors_depth6_qnc0 (L : Nat) (inst : HLFInstance (L * L))
   rfl
 
 /-- **Depth-6 2D Nearest-Neighbor `QNC^0` Exact Solver (`depth6_qnc0_solves_2d_hlf_with_certainty`)**:
-    For EVERY `L : Nat` and EVERY 2D-grid-supported `HLFInstance (L * L)`, the explicit
-    depth-6 2D nearest-neighbor Clifford circuit succeeds with **exact probability `1`**! -/
+    For every `L : Nat` and every 2D-grid-supported `HLFInstance (L * L)`, the explicit
+    depth-6 2D nearest-neighbor Clifford circuit succeeds with **exact probability `1`**. -/
 theorem depth6_qnc0_solves_2d_hlf_with_certainty (L : Nat) (inst : HLFInstance (L * L))
     (hgrid : IsGridSupported L inst) :
     finSum (fun idx : Fin (2 ^ (L * L)) =>
@@ -1872,7 +1872,7 @@ def star3Diag (m : Nat) (q0 q1 q2 : QBox m) (x0 x1 x2 : Bool) (p : Grid2DSite (s
   else if p = leaf2 m q2 then x2
   else false
 
-/-- Explicit 2D-grid-supported `HLFInstance ((4m + 1) * (4m + 1))` embedding the 3-partite GHZ game! -/
+/-- Explicit 2D-grid-supported `HLFInstance ((4m + 1) * (4m + 1))` embedding the 3-partite GHZ game. -/
 def star3HLF (m : Nat) (q0 q1 q2 : QBox m) (x0 x1 x2 : Bool) :
     HLFInstance (starL m * starL m) where
   A := fun i j =>
@@ -1907,7 +1907,7 @@ def star3Kernel (m : Nat) (q0 q1 q2 : QBox m) (x0 x1 x2 : Bool) :
   fun i => star3KernelSite m q0 q1 q2 x0 x1 x2 (splitIdx i)
 
 /-- Helper: collapsing a grid-wide `bgkFinXor` supported within the 5-point von Neumann stencil
-    `{p, left, right, up, down}` to the XOR of those at most 5 sites! -/
+    `{p, left, right, up, down}` to the XOR of those at most 5 sites. -/
 private theorem bgkFinXor_stencil5 {L : Nat} (p : Grid2DSite L) (f : Grid2DSite L → Bool)
     (hsupp : ∀ q : Grid2DSite L, q ≠ p → ¬ IsGridNeighbor p q → f q = false) :
     bgkFinXor (fun j : Fin (L * L) => f (splitIdx j)) =
@@ -2073,8 +2073,8 @@ private theorem bgkFinXor_stencil5 {L : Nat} (p : Grid2DSite L) (f : Grid2DSite 
   rw [hf0, hfL, hfR, hfU, hfD]
 
 /-- **Kernel Membership Theorem (`star3Kernel_in_kernel`)**:
-    For EVERY `m : Nat`, EVERY `(q0, q1, q2) ∈ (QBox m)³`, and EVERY valid GHZ input
-    `(x0, x1, x2)` (`x0 ⊕ x1 ⊕ x2 = false`), `star3Kernel m q0 q1 q2 x0 x1 x2 ∈ ker_{F_2}(A)`! -/
+    For every `m : Nat`, every `(q0, q1, q2) ∈ (QBox m)³`, and every valid GHZ input
+    `(x0, x1, x2)` (`x0 ⊕ x1 ⊕ x2 = false`), `star3Kernel m q0 q1 q2 x0 x1 x2 ∈ ker_{F_2}(A)`. -/
 theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
     (x0 x1 x2 : Bool) (hvalid : ValidGHZInput x0 x1 x2) :
     InHLFKernel (star3HLF m q0 q1 q2 x0 x1 x2) (star3Kernel m q0 q1 q2 x0 x1 x2) := by
@@ -2100,7 +2100,7 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
     cases he : star3Edge m q0 q1 q2 p q with
     | false => rfl
     | true => exact absurd (star3Edge_isGridNeighbor m q0 q1 q2 he) hnb)]
-  -- Evaluate the 5 stencil terms directly using closed-form edge & arm predicates!
+  -- Evaluate the 5 stencil terms directly using closed-form edge & arm predicates.
   have ha0 := q0.1.isLt; have hb0 := q0.2.isLt
   have ha1 := q1.1.isLt; have hb1 := q1.2.isLt
   have ha2 := q2.1.isLt; have hb2 := q2.2.isLt
@@ -2187,7 +2187,7 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
   have hf_self : f p = (star3Diag m q0 q1 q2 x0 x1 x2 p && star3KernelSite m q0 q1 q2 x0 x1 x2 p) := by
     dsimp only [f]; simp only [↓reduceIte]
   rw [hf_self]
-  -- Helper: evaluate `star3KernelSite` cleanly on any neighbor of an active edge!
+  -- Helper: evaluate `star3KernelSite` cleanly on any neighbor of an active edge.
   have hK_arm0 : ∀ q : Grid2DSite (starL m), inArm0 m q0 q = true →
       star3KernelSite m q0 q1 q2 x0 x1 x2 q = if (q.1.val + q.2.val) % 2 = 1 then x0 else true := by
     intro q h0
@@ -2221,8 +2221,8 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
   -- Helper: evaluate `star3KernelSite` when `(r, c)` equals `starCenter m`
   have hK_center : star3KernelSite m q0 q1 q2 x0 x1 x2 (starCenter m) = true := by
     unfold star3KernelSite; simp
-  -- Every neighbor of `p` has parity opposite to `p`! Let `par := (p.1.val + p.2.val) % 2`.
-  -- Split into the 10 disjoint geometric regions of `(p.1.val, p.2.val)`!
+  -- Every neighbor of `p` has parity opposite to `p`. Let `par := (p.1.val + p.2.val) % 2`.
+  -- Split into the 10 disjoint geometric regions of `(p.1.val, p.2.val)`.
   by_cases hC : p = starCenter m
   · -- Case 1: Center `(2m, 2m)`
     have hrc : p.1.val = 2 * m ∧ p.2.val = 2 * m := ⟨congrArg (fun s => s.1.val) hC, congrArg (fun s => s.2.val) hC⟩
@@ -2257,7 +2257,7 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
     unfold ValidGHZInput at hvalid
     cases x0 <;> cases x1 <;> cases x2 <;>
       first | exact absurd hvalid (by decide) | rfl
-  · -- Not center: check if `p` is one of the 3 leaves, or in one of the 3 arms, or outside the star!
+  · -- Not center: check if `p` is one of the 3 leaves, or in one of the 3 arms, or outside the star.
     by_cases hA0 : inArm0 m q0 p = true
     · -- Case 2: Arm 0 (`p ≠ starCenter m`)
       have hA0' := hA0; unfold inArm0 at hA0'; simp only [decide_eq_true_eq] at hA0'
@@ -2269,7 +2269,7 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
       have hdiag : star3Diag m q0 q1 q2 x0 x1 x2 p = if p = leaf0 m q0 then x0 else false := by
         unfold star3Diag; simp [hne1, hne2]
       rw [hdiag, hK_arm0 p hA0]
-      -- Subcase by position on Arm 0: leaf0, vertical interior, corner `(2m, 2*q0.2)`, or horizontal interior!
+      -- Subcase by position on Arm 0: leaf0, vertical interior, corner `(2m, 2*q0.2)`, or horizontal interior.
       by_cases hL0 : p = leaf0 m q0
       · clear hA0'
         have hrc : p.1.val = 2 * q0.1.val ∧ p.2.val = 2 * q0.2.val :=
@@ -2304,8 +2304,8 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
         dsimp only; rw [ite_neg hev, ite_pos hod]
         cases x0 <;> rfl
       · rw [ite_neg hL0, Bool.false_and, Bool.false_xor]
-        -- Remaining points on Arm 0: every such point has EXACTLY TWO active neighbors in Arm 0 ∪ {center},
-        -- both with the SAME parity `(1 - (p.1 + p.2) % 2)` and therefore the SAME `star3KernelSite` value!
+        -- Remaining points on Arm 0: every such point has exactly TWO active neighbors in Arm 0 ∪ {center},
+        -- both with the SAME parity `(1 - (p.1 + p.2) % 2)` and therefore the SAME `star3KernelSite` value.
         have hK_a0c : ∀ q : Grid2DSite (starL m), (q = starCenter m ∨ inArm0 m q0 q = true) →
             star3KernelSite m q0 q1 q2 x0 x1 x2 q = if (q.1.val + q.2.val) % 2 = 1 then x0 else true := by
           intro q hq
@@ -2695,7 +2695,7 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
                 rw [heL, heR, hkL, hkR]; dsimp only
                 have hpar : (p.1.val + (p.2.val - 1)) % 2 = (p.1.val + (p.2.val + 1)) % 2 := by omega
                 rw [hpar]; simp
-        · -- Case 5: Strictly outside the 3-quadrant star: all 5 terms vanish!
+        · -- Case 5: Strictly outside the 3-quadrant star: all 5 terms vanish.
           have hnC : ¬ (p.1.val = 2 * m ∧ p.2.val = 2 * m) := fun ⟨h1, h2⟩ =>
             hC (Prod.ext (Fin.ext h1) (Fin.ext h2))
           have hn0 : ¬ ((p.1.val = 2 * m ∧ 2 * q0.2.val ≤ p.2.val ∧ p.2.val < 2 * m) ∨
@@ -2771,9 +2771,9 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
           rw [hK0, Bool.and_false, heL, heR, heU, heD]; rfl
 
 /-- **Bipartite Kernel Handshaking Lemma (`bipartite_kernel_upperEdge_even`)**:
-    For ANY bipartite `HLFInstance n` (with 2-coloring `col : Fin n → Bool`) whose diagonal
-    vanishes on the `col = true` side, EVERY kernel vector `y ∈ ker_{F_2}(A)` has an EVEN
-    upper-triangular edge sum `∑_{i < j} A_{ij} y_i y_j ≡ 0 (mod 2)`! -/
+    For any bipartite `HLFInstance n` (with 2-coloring `col : Fin n → Bool`) whose diagonal
+    vanishes on the `col = true` side, every kernel vector `y ∈ ker_{F_2}(A)` has an EVEN
+    upper-triangular edge sum `∑_{i < j} A_{ij} y_i y_j ≡ 0 (mod 2)`. -/
 theorem bipartite_kernel_upperEdge_even {n : Nat} (inst : HLFInstance n)
     (col : Fin n → Bool)
     (hbip : ∀ i j : Fin n, i ≠ j → inst.A i j = true → col i ≠ col j)
@@ -2781,7 +2781,7 @@ theorem bipartite_kernel_upperEdge_even {n : Nat} (inst : HLFInstance n)
     (y : Fin n → Bool) (hy : InHLFKernel inst y) :
     finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
       if i.val < j.val then bNat (inst.A i j && y i && y j) else 0)) % 2 = 0 := by
-  -- Express `∑_{i < j} A_{ij} y_i y_j` by orienting each edge from its `col = true` endpoint!
+  -- Express `∑_{i < j} A_{ij} y_i y_j` by orienting each edge from its `col = true` endpoint.
   have horient :
       finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
         if i.val < j.val then bNat (inst.A i j && y i && y j) else 0)) =
@@ -2856,9 +2856,9 @@ theorem bipartite_kernel_upperEdge_even {n : Nat} (inst : HLFInstance n)
   rw [finNatSum_mod_congr (g := fun _ => 0) hrow, finNatSum_zero]
 
 /-- **Hidden Linear Value Theorem (`star3Kernel_hiddenLinear`)**:
-    For EVERY `m : Nat`, EVERY `(q0, q1, q2) ∈ (QBox m)³`, and EVERY valid GHZ input
+    For every `m : Nat`, every `(q0, q1, q2) ∈ (QBox m)³`, and every valid GHZ input
     `(x0, x1, x2)`, the hidden linear functional evaluated on `star3Kernel` equals
-    the exact GHZ target bit `x0 || x1 || x2`! -/
+    the exact GHZ target bit `x0 || x1 || x2`. -/
 theorem star3Kernel_hiddenLinear (m : Nat) (q0 q1 q2 : QBox m)
     (x0 x1 x2 : Bool) (hvalid : ValidGHZInput x0 x1 x2) :
     hlfHiddenLinear (star3HLF m q0 q1 q2 x0 x1 x2) (star3Kernel m q0 q1 q2 x0 x1 x2) =
@@ -2904,7 +2904,7 @@ theorem star3Kernel_hiddenLinear (m : Nat) (q0 q1 q2 : QBox m)
     have h2 : splitIdx w ≠ leaf2 m q2 := fun e => by rw [e] at hcw; dsimp [leaf2] at hcw; omega
     simp [h0, h1, h2]
   have hedge_even := bipartite_kernel_upperEdge_even inst col hbip hdiag0 y hker
-  -- Compute diagonal sum `∑_i A_{ii} y_i = bNat x0 + bNat x1 + bNat x2`!
+  -- Compute diagonal sum `∑_i A_{ii} y_i = bNat x0 + bNat x1 + bNat x2`.
   have hdiag_sum : finNatSum (fun i => bNat (inst.A i i && y i)) = bNat x0 + bNat x1 + bNat x2 := by
     let e0 := encodePair (leaf0 m q0)
     let e1 := encodePair (leaf1 m q1)
@@ -3072,7 +3072,7 @@ end Star3Embedding
 section NC0LowerBound
 
 /-- Concrete fan-in-2 Boolean circuit gate expression of depth `≤ d` over arbitrary input
-    variables `In` (allowing arbitrary non-geometric wiring and arbitrary 1- or 2-bit gates!). -/
+    variables `In` (allowing arbitrary non-geometric wiring and arbitrary 1- or 2-bit gates). -/
 inductive BoolGateExpr (In : Type) : Nat → Type where
   | const {d : Nat} : Bool → BoolGateExpr In d
   | input {d : Nat} : In → BoolGateExpr In d
@@ -3091,7 +3091,7 @@ def BoolGateExpr.support {In : Type} {d : Nat} : BoolGateExpr In d → List In
   | .unary _ e => e.support
   | .binary _ e1 e2 => e1.support ++ e2.support
 
-/-- Every fan-in-2 Boolean circuit gate of depth `≤ d` depends on at most `2^d` input variables! -/
+/-- Every fan-in-2 Boolean circuit gate of depth `≤ d` depends on at most `2^d` input variables. -/
 theorem BoolGateExpr.support_length_le {In : Type} :
     ∀ {d : Nat} (e : BoolGateExpr In d), e.support.length ≤ 2 ^ d
   | d, .const _ => Nat.zero_le _
@@ -3179,7 +3179,7 @@ theorem mem_extractDiagSites_of_mem {L : Nat} (vs : List (Grid2DVar L)) (p : Gri
           · exact ih htl
 
 /-- Every concrete depth-`d` fan-in-2 classical circuit `NC0Grid2DCircuit L d` is a
-    `BoundedLightCone2D L (2 ^ d)` circuit! -/
+    `BoundedLightCone2D L (2 ^ d)` circuit. -/
 def NC0Grid2DCircuit.toBoundedLightCone {L d : Nat} (F : NC0Grid2DCircuit L d) :
     BoundedLightCone2D L (2 ^ d) where
   eval := F.eval
@@ -3204,7 +3204,7 @@ def NC0Grid2DCircuit.toBoundedLightCone {L d : Nat} (F : NC0Grid2DCircuit L d) :
 /-- **Clean (Non-Interacting) Triple Predicate (`isCleanTriple`)**:
     A leaf triple `(q0, q1, q2) ∈ (QBox m)³` is clean for `C` iff:
     - `C.cone (starCenter m)` avoids all three leaves `leaf0 q0, leaf1 q1, leaf2 q2`, AND
-    - For every vertex `w` on Arm `k` (`k ∈ {0, 1, 2}`), `C.cone w` avoids both foreign leaves `leaf_j q_j` (`j ≠ k`)! -/
+    - For every vertex `w` on Arm `k` (`k ∈ {0, 1, 2}`), `C.cone w` avoids both foreign leaves `leaf_j q_j` (`j ≠ k`). -/
 def isBadTriple {m K : Nat} (C : BoundedLightCone2D (starL m) K) (q0 q1 q2 : QBox m) : Bool :=
   listHas (C.cone (starCenter m)) (leaf0 m q0) ||
   listHas (C.cone (starCenter m)) (leaf1 m q1) ||
@@ -3220,8 +3220,8 @@ def isCleanTriple {m K : Nat} (C : BoundedLightCone2D (starL m) K) (q0 q1 q2 : Q
   !(isBadTriple C q0 q1 q2)
 
 /-- **Clean-Triple Locality Reduction (`clean_triple_local_ghz_decomp`)**:
-    On ANY clean triple `(q0, q1, q2)`, the `F_2` parity `C.eval(star3HLF ...) · star3Kernel`
-    splits into a purely local 3-party classical GHZ strategy `f0(x0) ⊕ f1(x1) ⊕ f2(x2)`! -/
+    On any clean triple `(q0, q1, q2)`, the `F_2` parity `C.eval(star3HLF ...) · star3Kernel`
+    splits into a purely local 3-party classical GHZ strategy `f0(x0) ⊕ f1(x1) ⊕ f2(x2)`. -/
 theorem clean_triple_local_ghz_decomp {m K : Nat} (C : BoundedLightCone2D (starL m) K)
     (q0 q1 q2 : QBox m) (hclean : isCleanTriple C q0 q1 q2 = true) :
     ∃ (f0 f1 f2 : Bool → Bool),
@@ -3231,13 +3231,13 @@ theorem clean_triple_local_ghz_decomp {m K : Nat} (C : BoundedLightCone2D (starL
   unfold isCleanTriple isBadTriple at hclean
   simp only [Bool.not_eq_true', Bool.or_eq_false_iff] at hclean
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hc0, hc1⟩, hc2⟩, ha01⟩, ha02⟩, ha10⟩, ha12⟩, ha20⟩, ha21⟩ := hclean
-  -- Helper: `star3HLF` off-diagonal edges and `b` are independent of `(x0, x1, x2)`!
+  -- Helper: `star3HLF` off-diagonal edges and `b` are independent of `(x0, x1, x2)`.
   have hoff : ∀ x0 x1 x2 y0 y1 y2 i j, i ≠ j →
       (star3HLF m q0 q1 q2 x0 x1 x2).A i j = (star3HLF m q0 q1 q2 y0 y1 y2).A i j := by
     intro x0 x1 x2 y0 y1 y2 i j hne; simp [star3HLF, hne]
   have hlin : ∀ x0 x1 x2 y0 y1 y2 i,
       (star3HLF m q0 q1 q2 x0 x1 x2).b i = (star3HLF m q0 q1 q2 y0 y1 y2).b i := fun _ _ _ _ _ _ _ => rfl
-  -- Center bit is independent of ALL of `(x0, x1, x2)`!
+  -- Center bit is independent of ALL of `(x0, x1, x2)`.
   have hCenter_const : ∀ x0 x1 x2,
       C.eval (star3HLF m q0 q1 q2 x0 x1 x2) (encodePair (starCenter m)) =
       C.eval (star3HLF m q0 q1 q2 false false false) (encodePair (starCenter m)) := by
@@ -3247,7 +3247,7 @@ theorem clean_triple_local_ghz_decomp {m K : Nat} (C : BoundedLightCone2D (starL
     have hn1 : u ≠ leaf1 m q1 := fun e => not_mem_of_listHas_false hc1 (e ▸ hu)
     have hn2 : u ≠ leaf2 m q2 := fun e => not_mem_of_listHas_false hc2 (e ▸ hu)
     simp [star3HLF, star3Diag, hn0, hn1, hn2]
-  -- Each Arm `k` bit depends ONLY on `x_k`!
+  -- Each Arm `k` bit depends only on `x_k`.
   have hArm0_local : ∀ w x0 x1 x2, inArm0 m q0 w = true →
       C.eval (star3HLF m q0 q1 q2 x0 x1 x2) (encodePair w) =
       C.eval (star3HLF m q0 q1 q2 x0 false false) (encodePair w) := by
@@ -3311,7 +3311,7 @@ theorem clean_triple_local_ghz_decomp {m K : Nat} (C : BoundedLightCone2D (starL
     have hn0 : u ≠ leaf0 m q0 := fun e => not_mem_of_listHas_false hw0 (e ▸ hu)
     have hn1 : u ≠ leaf1 m q1 := fun e => not_mem_of_listHas_false hw1 (e ▸ hu)
     simp [star3HLF, star3Diag, hn0, hn1]
-  -- Define the three purely local Boolean strategies `(f0, f1, f2)`!
+  -- Define the three purely local Boolean strategies `(f0, f1, f2)`.
   let f0 : Bool → Bool := fun x0 =>
     bgkFinXor (fun i : Fin (starL m * starL m) =>
       let w := splitIdx i
@@ -3375,7 +3375,7 @@ def star3WinCount {m K : Nat} (C : BoundedLightCone2D (starL m) K) (q0 q1 q2 : Q
     bNat (solvesHLFBool (star3HLF m q0 q1 q2 t.1 t.2.1 t.2.2)
       (C.eval (star3HLF m q0 q1 q2 t.1 t.2.1 t.2.2))))
 
-/-- On EVERY clean triple `(q0, q1, q2)`, `C` solves AT MOST `3` of the `4` valid GHZ instances! -/
+/-- On every clean triple `(q0, q1, q2)`, `C` solves AT MOST `3` of the `4` valid GHZ instances. -/
 theorem clean_triple_wins_at_most_three {m K : Nat} (C : BoundedLightCone2D (starL m) K)
     (q0 q1 q2 : QBox m) (hclean : isCleanTriple C q0 q1 q2 = true) :
     star3WinCount C q0 q1 q2 ≤ 3 := by
@@ -3400,7 +3400,7 @@ theorem clean_triple_wins_at_most_three {m K : Nat} (C : BoundedLightCone2D (sta
         rw [hw]; exact Nat.le_refl 1
   exact Nat.le_trans hle (local_deterministic_strategy_wins_at_most_three f0 f1 f2)
 
-/-- On EVERY clean triple, there exists a valid GHZ input on which `C` fails `2D-HLF`! -/
+/-- On every clean triple, there exists a valid GHZ input on which `C` fails `2D-HLF`. -/
 theorem clean_triple_refutes_deterministic {m K : Nat} (C : BoundedLightCone2D (starL m) K)
     (q0 q1 q2 : QBox m) (hclean : isCleanTriple C q0 q1 q2 = true) :
     ∃ (x0 x1 x2 : Bool), ValidGHZInput x0 x1 x2 ∧
@@ -3414,7 +3414,7 @@ theorem clean_triple_refutes_deterministic {m K : Nat} (C : BoundedLightCone2D (
       unfold star3WinCount
       rw [finNatSum_congr (g := fun _ => 1) (fun k => by dsimp only; rw [hall k]; rfl), finNatSum_const]
     omega
-  -- Constructively inspect all 4 valid triples `0, 1, 2, 3` (zero `Classical.choice`!)
+  -- Constructively inspect all 4 valid triples `0, 1, 2, 3` (zero `Classical.choice`)
   let check := fun k : Fin 4 =>
     solvesHLFBool (star3HLF m q0 q1 q2 (ghzValidTriple k).1 (ghzValidTriple k).2.1 (ghzValidTriple k).2.2)
       (C.eval (star3HLF m q0 q1 q2 (ghzValidTriple k).1 (ghzValidTriple k).2.1 (ghzValidTriple k).2.2))
@@ -3438,7 +3438,7 @@ theorem clean_triple_refutes_deterministic {m K : Nat} (C : BoundedLightCone2D (
 /-! #### Constructive Pigeonhole & Bad-Triple Counting (`≤ 24 K m^5 + 3 K m^4` out of `m^6`) -/
 
 /-- Constructive injective-hit bound: an injective map `f : Fin M → α` hits a fixed value `a`
-    at most once! -/
+    at most once. -/
 private theorem countFinEq_le_one {M : Nat} {α : Type} [DecidableEq α]
     (f : Fin M → α) (hf : ∀ i j, f i = f j → i = j) (a : α) :
     finNatSum (fun i : Fin M => bNat (decide (f i = a))) ≤ 1 := by
@@ -3458,7 +3458,7 @@ private theorem countFinEq_le_one {M : Nat} {α : Type} [DecidableEq α]
         exact h1
 
 /-- Constructive list-hit bound: an injective map `f : Fin M → α` lands inside `L : List α`
-    for at most `L.length` indices! -/
+    for at most `L.length` indices. -/
 theorem countFinHitList_le {M : Nat} {α : Type} [DecidableEq α]
     (f : Fin M → α) (hf : ∀ i j, f i = f j → i = j) (L : List α) :
     finNatSum (fun i : Fin M => bNat (listHas L (f i))) ≤ L.length := by
@@ -3486,7 +3486,7 @@ theorem countFinHitList_le {M : Nat} {α : Type} [DecidableEq α]
       omega
 
 /-- Constructive union-over-arm bound: scanning an arm list `arm` of length `≤ 4m` where each
-    site `w` has `|(C.cone w)| ≤ K` hits an injective leaf map at most `4 * m * K` times! -/
+    site `w` has `|(C.cone w)| ≤ K` hits an injective leaf map at most `4 * m * K` times. -/
 private theorem countFinHitArm_le {m K : Nat} (C : BoundedLightCone2D (starL m) K)
     (leaf : QBox m → Grid2DSite (starL m))
     (hleaf : ∀ p q, leaf p = leaf q → p = q)
@@ -3545,8 +3545,8 @@ theorem clean_add_bad_eq_m6 {m K : Nat} (C : BoundedLightCone2D (starL m) K) :
   exact hpow
 
 /-- **Constructive Bad-Triple Counting Theorem (`badTripleCount_le`)**:
-    For EVERY `m : Nat`, EVERY cone bound `K : Nat`, and EVERY `C : BoundedLightCone2D (starL m) K`:
-    `badTripleCount C ≤ 24 * K * m ^ 5 + 3 * K * m ^ 4`! -/
+    For every `m : Nat`, every cone bound `K : Nat`, and every `C : BoundedLightCone2D (starL m) K`:
+    `badTripleCount C ≤ 24 * K * m ^ 5 + 3 * K * m ^ 4`. -/
 theorem badTripleCount_le {m K : Nat} (C : BoundedLightCone2D (starL m) K) :
     badTripleCount C ≤ 24 * K * m ^ 5 + 3 * K * m ^ 4 := by
   have bOr_le : ∀ a b : Bool, bNat (a || b) ≤ bNat a + bNat b := by
@@ -3610,7 +3610,7 @@ theorem badTripleCount_le {m K : Nat} (C : BoundedLightCone2D (starL m) K) :
     omega
   have hsum := finNatSum_le (fun i0 => finNatSum_le (fun i1 => finNatSum_le (fun i2 => hpt i0 i1 i2)))
   simp only [finNatSum_add] at hsum
-  -- Bound each of the 9 triple sums cleanly!
+  -- Bound each of the 9 triple sums cleanly.
   have hinj0 : ∀ i j : Fin (m * m), leaf0 m (splitIdx i) = leaf0 m (splitIdx j) → i = j := fun i j h => by
     have := leaf0_inj m h; rw [← encodePair_splitIdx i, ← encodePair_splitIdx j, this]
   have hinj1 : ∀ i j : Fin (m * m), leaf1 m (splitIdx i) = leaf1 m (splitIdx j) → i = j := fun i j h => by
@@ -3759,7 +3759,7 @@ theorem star3_threshold_lt (m K : Nat) (hm : 25 * K + 1 ≤ m) :
 
 /-- **Constructive Clean-Triple Existence Theorem (`exists_clean_triple_of_large_grid`)**:
     Whenever `24 * K * m^5 + 3 * K * m^4 < m^6` (in particular for ALL `m ≥ 25 * K + 1`),
-    there constructively EXISTS a clean leaf triple `(q0, q1, q2) ∈ (QBox m)³`! -/
+    there constructively EXISTS a clean leaf triple `(q0, q1, q2) ∈ (QBox m)³`. -/
 theorem exists_clean_triple_of_large_grid {m K : Nat}
     (C : BoundedLightCone2D (starL m) K) (hbound : 24 * K * m ^ 5 + 3 * K * m ^ 4 < m ^ 6) :
     ∃ (q0 q1 q2 : QBox m), isCleanTriple C q0 q1 q2 = true := by
@@ -3776,14 +3776,14 @@ theorem exists_clean_triple_of_large_grid {m K : Nat}
   · rfl
 
 /-- **Flagship Theorem 1 — Unconditional `QNC^0` vs. `NC^0` Separation (`nc0_cannot_solve_2d_hlf`)**:
-    For EVERY classical depth `d : Nat`, EVERY grid parameter `m ≥ 25 * 2^d + 1`
-    (`L = 4m + 1`), and EVERY arbitrary (non-geometric) fan-in-2 depth-`d` classical Boolean
+    For every classical depth `d : Nat`, every grid parameter `m ≥ 25 * 2^d + 1`
+    (`L = 4m + 1`), and every arbitrary (non-geometric) fan-in-2 depth-`d` classical Boolean
     circuit `F : NC0Grid2DCircuit (4 * m + 1) d`:
     1. There EXISTS a 2D-grid-supported `2D-HLF` instance `inst` on `(4m + 1) × (4m + 1)` on which
        `F` outputs an INVALID solution (`¬ SolvesHLF inst (F.eval inst)`), AND
-    2. On EVERY 2D-grid-supported `2D-HLF` instance (including `inst`), the explicit depth-6
+    2. On every 2D-grid-supported `2D-HLF` instance (including `inst`), the explicit depth-6
        2D nearest-neighbor Clifford `QNC^0` circuit `depth6QNC0Mat` succeeds with exact
-       probability **`1`** (`100%`)! -/
+       probability **`1`** (`100%`). -/
 theorem nc0_cannot_solve_2d_hlf (d m : Nat) (hm : 25 * 2 ^ d + 1 ≤ m)
     (F : NC0Grid2DCircuit (starL m) d) :
     (∃ inst : HLFInstance (starL m * starL m),
@@ -3801,12 +3801,12 @@ theorem nc0_cannot_solve_2d_hlf (d m : Nat) (hm : 25 * 2 ^ d + 1 ≤ m)
 
 /-- **Flagship Theorem 2 — Randomized Shared-Randomness Fixed-Cone `RNC^0` `≤ 3/4` Bound
     (`rnc0_fixed_cone_max_three_quarters`)**:
-    Consider ANY randomized depth-`d` `NC^0` circuit family `F_r` (`r : Fin M`, arbitrary
+    Consider any randomized depth-`d` `NC^0` circuit family `F_r` (`r : Fin M`, arbitrary
     randomness space `M`) whose output light cones on the diagonal inputs are fixed (`cone w`
     of size `≤ K` independent of `r` — e.g. any single depth-`d` circuit taking `(inst, r)`
-    as inputs!). Whenever `m ≥ 25 * K + 1`, there EXISTS a fixed 3-quadrant star `(q0, q1, q2)`
+    as inputs). Whenever `m ≥ 25 * K + 1`, there EXISTS a fixed 3-quadrant star `(q0, q1, q2)`
     such that across all `4 * M` pairs `(valid GHZ input, random tape r)`, `F` wins AT MOST
-    `3 * M` trials (`≤ 3/4` success probability)! -/
+    `3 * M` trials (`≤ 3/4` success probability). -/
 theorem rnc0_fixed_cone_max_three_quarters {m K M : Nat} (hm : 25 * K + 1 ≤ m)
     (cone : Grid2DSite (starL m) → List (Grid2DSite (starL m)))
     (hcone_le : ∀ w, (cone w).length ≤ K)
@@ -3822,7 +3822,7 @@ theorem rnc0_fixed_cone_max_three_quarters {m K M : Nat} (hm : 25 * K + 1 ≤ m)
           let t := ghzValidTriple k
           bNat (solvesHLFBool (star3HLF m q0 q1 q2 t.1 t.2.1 t.2.2)
             (evalR r (star3HLF m q0 q1 q2 t.1 t.2.1 t.2.2))))) ≤ 3 * M := by
-  -- Use a dummy `BoundedLightCone2D` with the shared `cone` to locate ONE clean triple `(q0, q1, q2)`!
+  -- Use a dummy `BoundedLightCone2D` with the shared `cone` to locate ONE clean triple `(q0, q1, q2)`.
   let C0 : BoundedLightCone2D (starL m) K :=
     ⟨fun _ _ => false, cone, hcone_le, fun _ _ _ _ _ _ => rfl⟩
   obtain ⟨q0, q1, q2, hclean⟩ := exists_clean_triple_of_large_grid C0 (star3_threshold_lt m K hm)
@@ -3850,9 +3850,9 @@ def star3TotalWins {m K : Nat} (C : BoundedLightCone2D (starL m) K) : Nat :=
 /-- **Flagship Theorem 3 — Average-Case `NC^0` Ceiling on Uniform Star `2D-HLF`
     (`nc0_average_case_2d_hlf_bound`)**:
     Over the explicit uniform distribution of `4 * m^6` 2D-grid-supported `2D-HLF` instances,
-    EVERY bounded-light-cone circuit `C : BoundedLightCone2D (starL m) K` wins AT MOST
+    every bounded-light-cone circuit `C : BoundedLightCone2D (starL m) K` wins AT MOST
     `3 * m^6 + 24 * K * m^5 + 3 * K * m^4` out of `4 * m^6` instances (success rate
-    `≤ 3/4 + 6 K / m + 3 K / (4 m^2)`)! -/
+    `≤ 3/4 + 6 K / m + 3 K / (4 m^2)`). -/
 theorem nc0_average_case_2d_hlf_bound {m K : Nat} (C : BoundedLightCone2D (starL m) K) :
     star3TotalWins C ≤ 3 * m ^ 6 + 24 * K * m ^ 5 + 3 * K * m ^ 4 := by
   have hpt : ∀ i0 i1 i2 : Fin (m * m),
@@ -3882,16 +3882,16 @@ theorem nc0_average_case_2d_hlf_bound {m K : Nat} (C : BoundedLightCone2D (starL
 
 /-- **Flagship Theorem 4 — Arbitrary-Mixture `RNC^0` Average-Case Supremacy
     (`rnc0_mixture_average_case_2d_hlf_bound`)**:
-    Over ANY `LinearOrderedCommRing R`, for ANY finite probability distribution (nonnegative
+    Over any `LinearOrderedCommRing R`, for any finite probability distribution (nonnegative
     weights `w : Fin S → R`) over **completely arbitrary** depth-`d` `NC^0` circuit architectures
     `F : Fin S → NC0Grid2DCircuit (4 * m + 1) d` (even with DIFFERENT light cones per random
-    seed!), the weighted average win count over the `4 * m^6` uniform 2D-grid-supported star
+    seed), the weighted average win count over the `4 * m^6` uniform 2D-grid-supported star
     instances satisfies:
     1. `∑_s w_s · wins(F_s) ≤ (3 m^6 + 24 · 2^d m^5 + 3 · 2^d m^4) · ∑_s w_s`, AND
     2. Whenever `m ≥ 50 * 2^d + 1`, `8 * ∑_s w_s · wins(F_s) ≤ 7 * (4 m^6) * ∑_s w_s`
-       (success probability strictly **`≤ 7/8 < 1`**, approaching `3/4` as `m → ∞`!),
+       (success probability strictly **`≤ 7/8 < 1`**, approaching `3/4` as `m → ∞`),
     while the SINGLE depth-6 2D nearest-neighbor `QNC^0` circuit achieves **exact `100%`**
-    on EVERY instance in the distribution! -/
+    on every instance in the distribution. -/
 theorem rnc0_mixture_average_case_2d_hlf_bound {R : Type} [LinearOrderedCommRing R]
     {d m S : Nat} (w : Fin S → R) (hw : ∀ s : Fin S, le 0 (w s))
     (F : Fin S → NC0Grid2DCircuit (starL m) d) :

@@ -1,6 +1,6 @@
 # Baryogenesis No-Go, `SM15 → SM16` ($\nu_R$) Anomaly Cancellation, & the Tsirelson–van Dam Nonlocality Firewall
 
-Companion Lean 4 formalization: `lean/PvPCore/BaryogenesisTsirelsonFirewall.lean` (`92` public theorems, flagship theorems audited in `PvPCore/AxiomAudit.lean`, `100%` `Classical.choice`-free, zero `sorryAx`, zero `Lean.ofReduceBool`).
+Companion Lean 4 formalization: `lean/PvPCore/BaryogenesisTsirelsonFirewall.lean` (`92` public theorems, theorems audited in `PvPCore/AxiomAudit.lean`, `Classical.choice`-free, zero `sorryAx`, zero `Lean.ofReduceBool`).
 
 ---
 
@@ -42,7 +42,7 @@ Modeling a transition amplitude $\mathcal{A}_{i \to f} = \sum_a g_a A_a$ and its
 
 ---
 
-## 2. Standard Model Chiral Anomaly Table: `SM15` vs. `SM16` ($\nu_R^c$) & the Cubic Miracle
+## 2. Standard Model Chiral Anomaly Table: `SM15` vs. `SM16` ($\nu_R^c$) & Cubic Anomaly Cancellation
 
 Encoding one generation of left-handed Weyl multiplets (`BtfWeylMultiplet`) with cleared integer charges $Y_6 := 6 Y$, $B_3 := 3 B$, $L_3 := 3 L$, $(B - L)_3 := B_3 - L_3$, $(B + L)_3 := B_3 + L_3$:
 

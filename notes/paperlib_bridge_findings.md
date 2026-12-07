@@ -24,7 +24,7 @@ Companion Lean 4 package: `lean-bridge/` (`PvPBridge`, `1,589` lines across `6` 
 | `lean-bridge/PvPBridge/DyadicCrtBQL.lean` | 647 | `ZSqrt2`/`DyadicQ` `CommRing`, $2\times 2$ matrix hom, bi-diagonal Cramer minors, Primorial CRT & `PromiseBQL` threshold |
 | `lean-bridge/PvPBridge/CatalyticQuantumBridge.lean` | 381 | `BCKLS14` programs over `ZSqrt2`, total `ZSqrt2 → ℤ` register-splitting compiler, Hadamard $\pm 1$ eigenstates & `RealEncoding` |
 | `lean-bridge/PvPBridge/BentDesignBridge.lean` | 480 | Universal bent directional-derivative Walsh laws (`∀ m : ℕ`), `ZPhi →+* ℝ`, and $2I$ 5-design Catalan bridge |
-| `lean-bridge/PvPBridge/BridgeAudit.lean` | 53 | Kernel `#print axioms` audit across `36` flagship instances and theorems |
+| `lean-bridge/PvPBridge/BridgeAudit.lean` | 53 | Kernel `#print axioms` audit across `36` instances and theorems |
 | **Total** | **1,589** | `0` errors, `0` warnings, `0` `sorry` |
 
 ---

@@ -6,7 +6,7 @@ This note documents the formal verification and exact computational synthesis ac
 
 1. **Zero-Dependency Constructive Core (`lean/PvPCore/QuantumMCSP.lean`)**:
    29 kernel-audited theorems depending strictly on `[propext, Quot.sound]` (`0` `sorryAx`,
-   `100%` `Classical.choice`-free), establishing:
+   `Classical.choice`-free), establishing:
    - Exact definitions and algebraic closure laws for unitary MCSP (`InUMCSP`), classical reversible
      MCSP (`InRevUMCSP`), clean-ancilla Boolean MCSP (`ComputesBoolClean`, `InCleanMCSP`),
      arbitrary-catalyst Boolean MCSP (`ComputesBoolCatalytic`, `InCMCSP`), and bounded-error
@@ -148,5 +148,5 @@ Against the exact family `\text{Easy}_k` of `n = 3` functions with 4-wire size `
 
 At `k = 1`, `|\text{Easy}_1| = 8` matches the cardinality of the point-indicator family `F = \{\delta_y\}_{y \in \{0,1\}^3}`:
 whereas circuit-computable `\text{Easy}_1` admits anticheckers of size **`2..4`** (`236 / 248` functions
-certified by just **`2` inputs**!), `F` violates `3`-majority non-closure against `f = 0x00` and forces
+certified by just **`2` inputs**), `F` violates `3`-majority non-closure against `f = 0x00` and forces
 `|Y_{\text{opt}}| = 8 = 2^3`, empirically confirming `point_indicators_require_full_antichecker`.

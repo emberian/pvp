@@ -119,7 +119,7 @@ and the corresponding Boolean function $h_n(z) = \mathrm{Tr}_{\mathbb{F}_{2^n}/\
 | **12** | **6** | **72** | **6** | **5 (7)** ← *leak* | `0.8490` | **6** (0) | **`0.7981`** | `+0.0093` | `0.324` | `+0.066` | — |
 
 Key observations:
-- Bare Kloosterman $\mathrm{Tr}(z^{-1})$ obeys Feng–Liao–Yang's $O(\sqrt{n})$ algebraic immunity ceiling, dropping strictly below optimal $\lceil n/2 \rceil$ at **$n = 9$** (3 degree-4 annihilators), **$n = 11$** (33 degree-5 annihilators), and **$n = 12$** (7 degree-5 annihilators, breaking even dimensions as well!).
+- Bare Kloosterman $\mathrm{Tr}(z^{-1})$ obeys Feng–Liao–Yang's $O(\sqrt{n})$ algebraic immunity ceiling, dropping strictly below optimal $\lceil n/2 \rceil$ at **$n = 9$** (3 degree-4 annihilators), **$n = 11$** (33 degree-5 annihilators), and **$n = 12$** (7 degree-5 annihilators, breaking even dimensions as well).
 - Growing-genus Laurent Artin–Schreier curves achieve **exact linear optimal $\mathrm{AI}(h_n) = \lceil n/2 \rceil$** across **every** tested $n = 5 \dots 12$ (0 sub-optimal annihilators), zero flat 2-planes for $n = 6, 7, 8$, and converge smoothly to both the Gaussian Forrelation $\sqrt{2/\pi} = 0.7979$ (`0.7981` at $n=12$) and Gaussian excess kurtosis `0.00` (`+0.066` at $n=12$, vs Sato–Tate `-1.0`).
 
 ---
