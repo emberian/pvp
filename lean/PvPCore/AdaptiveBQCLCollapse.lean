@@ -927,7 +927,7 @@ theorem evalArithF4_restores_catalyst {n : Nat} (F : ArithFormulaF4 n) (x : Fin 
   rw [evalArithF4_correct, matVec_matKron]
   congr 1
   funext i
-  unfold matVec matId
+  unfold matVec rectMatVec matId
   rw [finSum_eq_single i (fun j hne => by simp [Ne.symm hne, zero_mul])]
   simp [one_mul]
 
@@ -1104,7 +1104,7 @@ theorem exact_trajectory_channel_factorization {r dS dC : Nat}
         if t = b then φ α i else 0 := by
     intro i t b
     have h := congrFun (hAct α b) (encodePair (i, t))
-    simp only [matVec, vecKron_encodePair, stdKet] at h
+    simp only [matVec, rectMatVec, vecKron_encodePair, stdKet] at h
     rw [finSum_prod_encodePair] at h
     simp only [vecKron_encodePair, stdKet] at h
     have hsum : finSum (fun a : Fin dS => finSum (fun c : Fin dC =>
@@ -1189,7 +1189,7 @@ theorem exact_prefix_scalar_gram {rA rL dS dC : Nat}
   have hinner : finSum (fun i : Fin dS => finSum (fun t : Fin dC =>
       matMul (L β) (A α1) (encodePair (i, t)) t1 * matMul (L β) (A α2) (encodePair (i, t)) t2)) =
       ketDot (φ β α1) (φ β α2) * (if t1 = t2 then (1 : R) else 0) := by
-    unfold ketDot
+    unfold ketDot ringVecDot
     rw [← finSum_mul_right]
     refine finSum_congr (fun i => ?_)
     rw [finSum_congr (fun t => by rw [hComp β α1 i t t1, hComp β α2 i t t2])]
@@ -1244,7 +1244,7 @@ variable {R : Type} [CommRingOps R]
 
 theorem ketDot_vecMat {D : Nat} (A B : Mat D D R) :
     ketDot (vecMat A) (vecMat B) = matTrace (matMul (transpose A) B) := by
-  unfold ketDot vecMat
+  unfold ketDot ringVecDot vecMat
   rw [finSum_prod_encodePair, matTrace_transpose_mul_eq_entrySum]
   exact finSum_congr (fun i => finSum_congr (fun j => by simp))
 
@@ -1255,7 +1255,7 @@ theorem matTrace_psd_sum {r M : Nat} (v : Fin r → Fin M → R) :
 
 theorem matTrace_mul_projKet_projKet {M : Nat} (u v : Fin M → R) :
     matTrace (matMul (projKet u) (projKet v)) = ketDot u v * ketDot u v := by
-  unfold matTrace matMul projKet outerKet ketDot
+  unfold matTrace matMul projKet outerKet ketDot ringVecDot
   calc finSum (fun i => finSum (fun k => (u i * u k) * (v k * v i)))
       = finSum (fun i => (u i * v i) * finSum (fun k => u k * v k)) :=
         finSum_congr (fun i => by
@@ -2896,15 +2896,8 @@ def abqcl_graphMulT {m : Nat} (M : Fin m → Fin m → Bool) (v : Fin m → Bool
   fun j => dotBool (fun i => M i j) v
 
 theorem abqcl_dot_graphMul {m : Nat} (M : Fin m → Fin m → Bool) (v x : Fin m → Bool) :
-    dotBool v (abqcl_graphMul M x) = dotBool (abqcl_graphMulT M v) x := by
-  unfold abqcl_graphMul abqcl_graphMulT dotBool
-  rw [boolParity_congr (fun i => (boolParity_and_left (v i) (fun j => M i j && x j)).symm),
-    boolParity_comm]
-  refine boolParity_congr (fun j => ?_)
-  rw [← boolParity_and_right]
-  refine boolParity_congr (fun i => ?_)
-  dsimp only
-  cases v i <;> cases M i j <;> cases x j <;> rfl
+    dotBool v (abqcl_graphMul M x) = dotBool (abqcl_graphMulT M v) x :=
+  f2DotVec_matVec_transpose M v x
 
 /-- Unnormalized Fourier amplitude `∑_x (-1)^{u · x ⊕ v · M x}` of the uniform state on `S_M`
     at frequency `(u, v)`. -/
@@ -3744,7 +3737,7 @@ theorem abqcl_qnc0State_amp (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool)
       matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
         (stdKet (encodePair (encodePair (i0, i0), i0))) (abqcl_cosetPerm M p) := by
     intro p
-    simp only [matVec, abqcl_cosetOracle]
+    simp only [matVec, rectMatVec, abqcl_cosetOracle]
     rw [finSum_eq_single (abqcl_cosetPerm M p) (fun q hq => by
       have hne : ¬ p = abqcl_cosetPerm M q := fun e => hq (by rw [e, abqcl_cosetPerm_invol])
       simp only [hne, ↓reduceIte, zero_mul])]
@@ -3763,7 +3756,7 @@ theorem abqcl_qnc0State_amp (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool)
     rw [hφ2]; unfold abqcl_cosetPerm; simp only [splitIdx_encodePair]; rw [hφ1]
   generalize matVec (abqcl_cosetOracle M) (matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
     (stdKet (encodePair (encodePair (i0, i0), i0)))) = φ2 at hlay ⊢
-  simp only [matVec]
+  simp only [matVec, rectMatVec]
   rw [finSum_prod_encodePair]
   simp only [matKron_encodePair, matId]
   rw [finSum_congr (fun b => finSum_eq_single z (fun z' hz' => by
@@ -3795,7 +3788,7 @@ theorem abqcl_qnc0State_amp (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool)
         rw [← basisIndex_basisBits b2]
         congr 1; funext k
         have hk := congrFun he k
-        simp only [xorVec, w] at hk ⊢
+        simp only [xorVec, vecXor, w] at hk ⊢
         revert hk
         generalize basisBits z k = p
         generalize basisBits b2 k = q
@@ -3807,7 +3800,7 @@ theorem abqcl_qnc0State_amp (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool)
         (xorVec (basisBits (basisIndex w)) (abqcl_graphMul M (basisBits b1)))) = i0 := by
       rw [basisBits_basisIndex]
       congr 1; funext k
-      simp only [xorVec, w]
+      simp only [xorVec, vecXor, w]
       cases basisBits z k <;> cases abqcl_graphMul M (basisBits b1) k <;> rfl
     rw [hpos, basisBits_basisIndex]
     simp only [↓reduceIte, mul_one]

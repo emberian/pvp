@@ -734,8 +734,13 @@ theorem classical_subperm_1q_blind_to_sign_oracles {d e : Nat}
         rw [h]
         exact finSum_single l0 _
       rw [h22_zero, collapse s, collapse (fun _ => 1)]
-      have hsl : s l0 * s l0 = 1 := hs l0
-      grind
+      have h0 : Int.ofNat 0 = (0 : Int) := rfl
+      simp only [h0, Int.zero_add, Int.mul_one]
+      calc Int.ofNat (block21 U r l0) * s l0 * (Int.ofNat (block21 U r l0) * s l0)
+          = Int.ofNat (block21 U r l0) * (Int.ofNat (block21 U r l0) * (s l0 * s l0)) := by
+              rw [Int.mul_assoc, Int.mul_left_comm (s l0)]
+        _ = Int.ofNat (block21 U r l0) * Int.ofNat (block21 U r l0) := by
+              rw [hs l0, Int.mul_one]
 
 /-- Encode a 4-column `{0, 1}` matrix with at most one `1` per column via `c0..c3 : Fin 5`
     (`0..3` selects row `0..3`, while `4` denotes an all-zero column). -/
@@ -782,6 +787,7 @@ theorem no_classical_subperm_separates_I2_vs_Z_1q :
     (fun i => match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl) 0 0
   change execGoI1qInt U oracleZInt 0 0 * execGoI1qInt U oracleZInt 0 0 =
          execGoI1qInt U oracleI2Int 0 0 * execGoI1qInt U oracleI2Int 0 0 at hblind
-  omega
+  rw [h0, h1] at hblind
+  exact absurd hblind (by decide)
 
 end PvPCore

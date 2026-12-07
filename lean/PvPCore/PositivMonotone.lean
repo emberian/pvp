@@ -9,6 +9,7 @@
 -/
 
 import PvPCore.Catalytic
+import PvPCore.FinProd
 
 namespace PvPCore
 
@@ -724,9 +725,7 @@ end DyadicQ
 /-! ### Section 1: Exact Householder Master Equation for Causal `FinGoI` Wire Contraction -/
 
 /-- Matrix-vector product `(V r)_i = sum_l V_{i,l} * r_l`. -/
-def matVec {m n : Nat} {R : Type} [Zero R] [Add R] [Mul R]
-    (V : Mat m n R) (r : Fin n → R) : Fin m → R :=
-  fun i => finSum (fun l : Fin n => V i l * r l)
+abbrev matVec := @rectMatVec
 
 /-- Exact `(k + 1) × (k + 1)` Householder wire-lift of a `k × k` matrix `V` along `r : Fin k → R`:
     `(0, 0) ↦ 0`, `(0, j+1) ↦ r j`, `(i+1, 0) ↦ (V r)_i`, `(i+1, j+1) ↦ V i j - (V r)_i * r j`. -/
@@ -796,7 +795,7 @@ variable {k : Nat} {R : Type} [CommRingOps R]
 private theorem vt_matVec_eq {V : Mat k k R} (hVtV : matMul (transpose V) V = matId k)
     (r : Fin k → R) (j : Fin k) :
     finSum (fun i : Fin k => V i j * matVec V r i) = r j := by
-  unfold matVec
+  unfold matVec rectMatVec
   have h1 : (fun i : Fin k => V i j * finSum (fun l : Fin k => V i l * r l)) =
       (fun i : Fin k => finSum (fun l : Fin k => (V i j * V i l) * r l)) := by
     funext i
@@ -1038,7 +1037,7 @@ theorem householder_reflection_lift_factorization {m : Nat}
   have hVu : ∀ i : Fin (m + 1), matVec V u i = -u i := by
     intro i
     rw [hV]
-    unfold matVec householderReflection
+    unfold matVec rectMatVec householderReflection
     have hexp : (fun l : Fin (m + 1) =>
         ((if i = l then (1 : R) else 0) - intCast 2 * u i * u l) * u l) =
         (fun l : Fin (m + 1) =>
@@ -1392,7 +1391,7 @@ theorem motifM4_swapCol0 {k : Nat} (p : Fin k) (M : Mat (k + 1) (k + 1) R) :
 
 private theorem matVec_tangentVec {k : Nat} (V : Mat k k R) (p q : Fin k) (c s : R) (i : Fin k) :
     matVec V (tangentVec p q c s) i = c * V i p + s * V i q := by
-  unfold matVec tangentVec
+  unfold matVec rectMatVec tangentVec
   have hexp : (fun l : Fin k => V i l * ((if l = p then c else 0) + (if l = q then s else 0))) =
       (fun l : Fin k => (if l = p then c * V i p else 0) + (if l = q then s * V i q else 0)) := by
     funext l
@@ -1664,10 +1663,10 @@ theorem motifM4_rational_kill_m3_to_2_ordered {R : Type} [LinearOrderedCommRing 
         (dsimp only [S, V, Fin.cases_zero, Fin.cases_succ];
          rw [hscale1]; exact congrArg intCast (by decide))
     have hSw0 : matVec V r 0 = (inv5 * inv5 * inv5) * intCast 117 := by
-      simp only [matVec, finSum, Fin.last_zero, hlast1, hcs0, V, r, Fin.cases_zero, Fin.cases_succ]
+      simp only [matVec, rectMatVec, finSum, Fin.last_zero, hlast1, hcs0, V, r, Fin.cases_zero, Fin.cases_succ]
       poly_ring_r
     have hSw1 : matVec V r (0 : Fin 1).succ = (inv5 * inv5 * inv5) * intCast 44 := by
-      simp only [matVec, finSum, Fin.last_zero, hlast1, hcs0, V, r, Fin.cases_zero, Fin.cases_succ]
+      simp only [matVec, rectMatVec, finSum, Fin.last_zero, hlast1, hcs0, V, r, Fin.cases_zero, Fin.cases_succ]
       poly_ring_r
     have hSU : ∀ a b : Fin 3,
         S * householderLift V r a b = intCast (uRatKill3Scaled a b) := by
@@ -1853,7 +1852,7 @@ theorem motifM4_dyadic_householder_kill_k16 :
     decide
   have hVu : ∀ i : Fin 16, matVec vHouseholder16 uUniform16 i = -uUniform16 i := by
     intro i
-    unfold matVec vHouseholder16 householderReflection
+    unfold matVec rectMatVec vHouseholder16 householderReflection
     have hterm : ∀ l : Fin 16,
         ((if i = l then (1 : DyadicQ) else 0) - intCast 2 * uUniform16 i * uUniform16 l) *
           uUniform16 l =
@@ -2218,7 +2217,7 @@ private theorem matMk_householderLiftDyadic {k : Nat} (V : Mat k k Dyadic) (r : 
   · intro i
     have hw : DyadicQ.mk (finSum (fun l : Fin k => Dyadic.mul (V i l) (r l))) =
         matVec (DyadicQ.matMk V) (fun l => DyadicQ.mk (r l)) i := by
-      unfold matVec
+      unfold matVec rectMatVec
       rw [DyadicQ.finSum_mk]
       rfl
     refine Fin.cases ?_ ?_ b
@@ -2372,7 +2371,7 @@ private theorem householderLift_id2_eq_mkMat3 {R : Type} [CommRingOps R]
   refine Fin.cases ?_ (fun a1 => Fin.cases ?_ (fun a2 => Fin.cases ?_ (fun x => Fin.elim0 x) a2) a1) a <;>
     refine Fin.cases ?_ (fun b1 => Fin.cases ?_ (fun b2 => Fin.cases ?_ (fun x => Fin.elim0 x) b2) b1) b <;>
     simp only [householderLift_zero_zero, householderLift_zero_succ, householderLift_succ_zero,
-      householderLift_succ_succ, matVec, matId, circleVec2, mkMat3, finSum2,
+      householderLift_succ_succ, matVec, rectMatVec, matId, circleVec2, mkMat3, finSum2,
       Fin.cases_zero, Fin.cases_succ, h01, h10, ↓reduceIte] <;>
     (try poly_ring_r)
   · calc (1 : R) - (1 * c + 0 * s) * c = 1 - c * c := by poly_ring_r
@@ -2396,7 +2395,7 @@ private theorem householderLift_hadamard2_eq_mkMat3 {R : Type} [CommRingOps R]
   refine Fin.cases ?_ (fun a1 => Fin.cases ?_ (fun a2 => Fin.cases ?_ (fun x => Fin.elim0 x) a2) a1) a <;>
     refine Fin.cases ?_ (fun b1 => Fin.cases ?_ (fun b2 => Fin.cases ?_ (fun x => Fin.elim0 x) b2) b1) b <;>
     simp only [householderLift_zero_zero, householderLift_zero_succ, householderLift_succ_zero,
-      householderLift_succ_succ, matVec, symHadamard2, circleVec2, mkMat3, finSum2,
+      householderLift_succ_succ, matVec, rectMatVec, symHadamard2, circleVec2, mkMat3, finSum2,
       Fin.cases_zero, Fin.cases_succ] <;>
     (try poly_ring_r)
   · calc h - (h * c + h * s) * c = h * (1 - c * c) - h * c * s := by poly_ring_r

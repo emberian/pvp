@@ -55,6 +55,7 @@
 import PvPCore.BaryonicPhysicsBounds
 import PvPCore.MetaCAPP
 import PvPCore.Syntax
+import PvPCore.FinProd
 
 namespace PvPCore
 
@@ -206,16 +207,14 @@ theorem btf_transpose_scale {m n : Nat} (c : R) (A : Mat m n R) :
     transpose (matScale c A) = matScale c (transpose A) := rfl
 
 /-- Real inner product `⟨u, v⟩ = ∑_i u_i v_i` over any `CommRingOps R`. -/
-def btf_vecInner {n : Nat} (u v : Fin n → R) : R :=
-  finSum (fun i : Fin n => u i * v i)
+abbrev btf_vecInner := @ringVecDot
 
 /-- Squared Euclidean norm `‖u‖^2 = ⟨u, u⟩ = ∑_i u_i^2`. -/
 def btf_vecNormSq {n : Nat} (u : Fin n → R) : R :=
   btf_vecInner u u
 
 /-- Matrix-vector product `(A v)_i = ∑_j A_{i,j} v_j`. -/
-def btf_matVec {m n : Nat} (A : Mat m n R) (v : Fin n → R) : Fin m → R :=
-  fun i => finSum (fun j : Fin n => A i j * v j)
+abbrev btf_matVec := @rectMatVec
 
 /-- Matrix quadratic form `⟨v, A v⟩ = ∑_i v_i (A v)_i`. -/
 def btf_quadForm {n : Nat} (A : Mat n n R) (v : Fin n → R) : R :=
@@ -223,78 +222,53 @@ def btf_quadForm {n : Nat} (A : Mat n n R) (v : Fin n → R) : R :=
 
 theorem btf_vecInner_comm {n : Nat} (u v : Fin n → R) :
     btf_vecInner u v = btf_vecInner v u :=
-  finSum_congr (fun i => mul_comm (u i) (v i))
+  ringVecDot_comm u v
 
 theorem btf_vecInner_add_right {n : Nat} (u v w : Fin n → R) :
-    btf_vecInner u (fun i => v i + w i) = btf_vecInner u v + btf_vecInner u w := by
-  unfold btf_vecInner
-  rw [← finSum_add]
-  exact finSum_congr (fun i => left_distrib (u i) (v i) (w i))
+    btf_vecInner u (fun i => v i + w i) = btf_vecInner u v + btf_vecInner u w :=
+  ringVecDot_add_right u v w
 
 theorem btf_vecInner_sub_right {n : Nat} (u v w : Fin n → R) :
     btf_vecInner u (fun i => v i - w i) = btf_vecInner u v - btf_vecInner u w := by
-  unfold btf_vecInner
+  unfold btf_vecInner ringVecDot
   rw [← finSum_sub]
   exact finSum_congr (fun i => mul_sub (u i) (v i) (w i))
 
 theorem btf_vecInner_scale_right {n : Nat} (c : R) (u v : Fin n → R) :
     btf_vecInner u (fun i => c * v i) = c * btf_vecInner u v := by
-  unfold btf_vecInner
+  unfold btf_vecInner ringVecDot
   rw [← finSum_mul_left]
   exact finSum_congr (fun i => mul_left_comm (u i) c (v i))
 
 theorem btf_matVec_id {n : Nat} (v : Fin n → R) :
-    btf_matVec (matId n) v = v := by
-  funext i
-  unfold btf_matVec matId
-  rw [finSum_eq_single i (fun j hne => by simp [Ne.symm hne, zero_mul])]
-  simp [one_mul]
+    btf_matVec (matId n) v = v :=
+  rectMatVec_id v
 
 theorem btf_matVec_add {m n : Nat} (A B : Mat m n R) (v : Fin n → R) :
-    btf_matVec (matAdd A B) v = fun i => btf_matVec A v i + btf_matVec B v i := by
-  funext i
-  unfold btf_matVec matAdd
-  rw [← finSum_add]
-  exact finSum_congr (fun j => right_distrib (A i j) (B i j) (v j))
+    btf_matVec (matAdd A B) v = fun i => btf_matVec A v i + btf_matVec B v i :=
+  rectMatVec_add_left A B v
 
 theorem btf_matVec_sub {m n : Nat} (A B : Mat m n R) (v : Fin n → R) :
     btf_matVec (matSub A B) v = fun i => btf_matVec A v i - btf_matVec B v i := by
   funext i
-  unfold btf_matVec matSub
+  unfold btf_matVec rectMatVec matSub
   rw [← finSum_sub]
   exact finSum_congr (fun j => sub_mul (A i j) (B i j) (v j))
 
 theorem btf_matVec_scale {m n : Nat} (c : R) (A : Mat m n R) (v : Fin n → R) :
     btf_matVec (matScale c A) v = fun i => c * btf_matVec A v i := by
   funext i
-  unfold btf_matVec matScale
+  unfold btf_matVec rectMatVec matScale
   rw [← finSum_mul_left]
   exact finSum_congr (fun j => mul_assoc c (A i j) (v j))
 
 theorem btf_matVec_mul {m k n : Nat} (A : Mat m k R) (B : Mat k n R) (v : Fin n → R) :
-    btf_matVec (matMul A B) v = btf_matVec A (btf_matVec B v) := by
-  funext i
-  unfold btf_matVec matMul
-  calc finSum (fun j => finSum (fun l => A i l * B l j) * v j)
-      = finSum (fun j => finSum (fun l => A i l * (B l j * v j))) :=
-          finSum_congr (fun j => by
-            rw [← finSum_mul_right]
-            exact finSum_congr (fun l => mul_assoc _ _ _))
-    _ = finSum (fun l => finSum (fun j => A i l * (B l j * v j))) := finSum_comm _
-    _ = finSum (fun l => A i l * finSum (fun j => B l j * v j)) :=
-          finSum_congr (fun l => finSum_mul_left _ _)
+    btf_matVec (matMul A B) v = btf_matVec A (btf_matVec B v) :=
+  rectMatVec_matMul A B v
 
 theorem btf_vecInner_matVec_transpose {m n : Nat} (A : Mat m n R) (u : Fin m → R) (v : Fin n → R) :
-    btf_vecInner u (btf_matVec A v) = btf_vecInner (btf_matVec (transpose A) u) v := by
-  unfold btf_vecInner btf_matVec transpose
-  calc finSum (fun i => u i * finSum (fun j => A i j * v j))
-      = finSum (fun i => finSum (fun j => u i * (A i j * v j))) :=
-          finSum_congr (fun i => (finSum_mul_left _ _).symm)
-    _ = finSum (fun j => finSum (fun i => u i * (A i j * v j))) := finSum_comm _
-    _ = finSum (fun j => finSum (fun i => A i j * u i) * v j) :=
-          finSum_congr (fun j => by
-            rw [← finSum_mul_right]
-            exact finSum_congr (fun i => by poly_ring_r))
+    btf_vecInner u (btf_matVec A v) = btf_vecInner (btf_matVec (transpose A) u) v :=
+  ringVecDot_rectMatVec_transpose A u v
 
 theorem btf_quadForm_id {n : Nat} (v : Fin n → R) :
     btf_quadForm (matId n) v = btf_vecNormSq v := by
@@ -2132,7 +2106,7 @@ theorem btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq
     have hSplit : btf_vecInner u w = finSum (fun m : Fin dM =>
         btf_vecInner (fun b : Fin dB => u (encodePair (m, b)))
           (fun b : Fin dB => w (encodePair (m, b)))) := by
-      unfold btf_vecInner
+      unfold btf_vecInner ringVecDot
       exact finSum_prod_encodePair (fun idx : Fin (dM * dB) => u idx * w idx)
     rw [hSplit]
     have hCS := finSum_cauchy_schwarz
@@ -2210,7 +2184,7 @@ theorem btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq
           finSum (fun b1 : Fin dB => finSum (fun b2 : Fin dB =>
             u b1 * (ψ x e (encodePair (m', b1)) * ψ x e (encodePair (m', b2))) * u b2)) := by
         intro e m'
-        unfold btf_vecInner
+        unfold btf_vecInner ringVecDot
         rw [← finSum_mul_right]
         refine finSum_congr (fun b1 => ?_)
         rw [← finSum_mul_left]
@@ -2251,7 +2225,7 @@ theorem btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq
         _ = finSum (fun b1 => finSum (fun b2 => u b1 * (ρB b1 b2 * u b2))) :=
               finSum_congr (fun b1 => finSum_congr (fun b2 => by rw [hNoSig x b1 b2]))
         _ = btf_quadForm ρB u := by
-              unfold btf_quadForm btf_vecInner btf_matVec
+              unfold btf_quadForm btf_vecInner ringVecDot btf_matVec rectMatVec
               exact finSum_congr (fun b1 => finSum_mul_left (u b1) (fun b2 => ρB b1 b2 * u b2))
     have hSumLe : LinearOrderedCommRing.le
         (finSum (fun m : Fin dM => finSum (fun e : Fin dE =>
@@ -2283,7 +2257,7 @@ theorem btf_quantum_entanglement_assisted_channel_capacity_le_dM_sq
           finSum (fun b1 : Fin dB => finSum (fun b2 : Fin dB =>
             (v x r (encodePair (m, b1)) * v x r (encodePair (m, b2))) * ρB b1 b2)) := by
         intro x r m
-        unfold btf_quadForm btf_vecInner btf_matVec
+        unfold btf_quadForm btf_vecInner ringVecDot btf_matVec rectMatVec
         refine finSum_congr (fun b1 => ?_)
         rw [← finSum_mul_left]
         exact finSum_congr (fun b2 => by poly_ring_r)
@@ -2534,12 +2508,12 @@ theorem btf_oneway_quantum_ip2_nosignaling (P : BtfOneWayQuantumIP2Protocol N q 
   have hL : finSum (fun a : Fin dA => finSum (fun m : Fin (2 ^ q) =>
       btf_matVec U χ1 (encodePair (a, m)) * btf_matVec U χ2 (encodePair (a, m)))) =
       btf_vecInner (btf_matVec U χ1) (btf_matVec U χ2) := by
-    unfold btf_vecInner
+    unfold btf_vecInner ringVecDot
     exact (finSum_prod_encodePair (R := S) (fun i : Fin (dA * 2 ^ q) => btf_matVec U χ1 i * btf_matVec U χ2 i)).symm
   have hU : btf_vecInner (btf_matVec U χ1) (btf_matVec U χ2) = btf_vecInner χ1 χ2 := by
     rw [btf_vecInner_matVec_transpose, ← btf_matVec_mul, (P.UA_orth x).1, btf_matVec_id]
   have hR : btf_vecInner χ1 χ2 = P.bobMarginal b1 b2 := by
-    unfold btf_vecInner bobMarginal
+    unfold btf_vecInner ringVecDot bobMarginal
     rw [finSum_prod_encodePair (R := S) (fun j : Fin (dA * 2 ^ q) => χ1 j * χ2 j)]
     simp only [χ1, χ2, sharedSlice, splitIdx_encodePair]
   exact hL.trans (hU.trans hR)
@@ -2548,7 +2522,7 @@ theorem btf_oneway_quantum_ip2_nosignaling (P : BtfOneWayQuantumIP2Protocol N q 
 theorem btf_oneway_quantum_ip2_bobMarginal_trace (P : BtfOneWayQuantumIP2Protocol N q dA dB S) :
     matTrace P.bobMarginal = 1 := by
   rw [← P.ψ0_norm]
-  unfold matTrace bobMarginal btf_vecInner
+  unfold matTrace bobMarginal btf_vecInner ringVecDot
   rw [finSum_prod_encodePair (fun idx : Fin (dA * ((2 ^ q) * dB)) => P.ψ0 idx * P.ψ0 idx)]
   rw [finSum_congr (fun a => finSum_prod_encodePair
     (fun mb : Fin ((2 ^ q) * dB) => P.ψ0 (encodePair (a, mb)) * P.ψ0 (encodePair (a, mb))))]
@@ -2559,7 +2533,7 @@ theorem btf_oneway_quantum_ip2_branch_norm (P : BtfOneWayQuantumIP2Protocol N q 
     (x : Fin N → Bool) :
     finSum (fun a : Fin dA => btf_vecNormSq (P.bobBranch x a)) = 1 := by
   rw [← btf_oneway_quantum_ip2_bobMarginal_trace P]
-  unfold matTrace btf_vecNormSq btf_vecInner
+  unfold matTrace btf_vecNormSq btf_vecInner ringVecDot
   rw [finSum_congr (fun b => (btf_oneway_quantum_ip2_nosignaling P x b b).symm)]
   rw [finSum_congr (fun a => finSum_prod_encodePair
     (fun mb : Fin ((2 ^ q) * dB) => P.bobBranch x a mb * P.bobBranch x a mb))]
@@ -2571,7 +2545,7 @@ theorem btf_oneway_accSign_matVec (P : BtfOneWayQuantumIP2Protocol N q dA dB S)
     (u : Fin ((2 ^ q) * dB) → S) :
     btf_matVec P.accSign u = fun k => (if P.isAcc k then (-1 : S) else 1) * u k := by
   funext k
-  unfold btf_matVec accSign
+  unfold btf_matVec rectMatVec accSign
   rw [finSum_eq_single k (fun j hne => by simp [Ne.symm hne, zero_mul])]
   simp
 
@@ -2628,7 +2602,7 @@ theorem btf_oneway_kickback_expectation (P : BtfOneWayQuantumIP2Protocol N q dA 
     unfold kickback
     rw [btf_matVec_mul, btf_matVec_mul, btf_vecInner_matVec_transpose, transpose_transpose,
       btf_oneway_accSign_matVec, ← btf_orth_normSq (P.VB y) (P.VB_orth y) (P.bobBranch x a)]
-    unfold btf_vecNormSq btf_vecInner
+    unfold btf_vecNormSq btf_vecInner ringVecDot
     rw [← finSum_mul_left, ← finSum_sub]
     refine finSum_congr (fun k => ?_)
     cases hk : P.isAcc k
@@ -2644,7 +2618,7 @@ theorem btf_oneway_walshDecoder_matVec (P : BtfOneWayQuantumIP2Protocol N q dA d
       (if btf_ip2 z (basisBits idx) then (-1 : S) else 1) *
         btf_matVec (P.kickback (basisBits idx)) φ r) := by
   funext r
-  unfold btf_matVec walshDecoder
+  unfold btf_matVec rectMatVec walshDecoder
   rw [finSum_congr (fun i => (finSum_mul_right _ _).symm), finSum_comm]
   refine finSum_congr (fun idx => ?_)
   rw [← finSum_mul_left]
@@ -2665,7 +2639,7 @@ theorem btf_oneway_walshDecoder_expectation (P : BtfOneWayQuantumIP2Protocol N q
           (btf_matVec (P.kickback (basisBits idx)) (P.bobBranch x a))) := by
     intro a
     rw [btf_oneway_walshDecoder_matVec]
-    unfold btf_vecInner
+    unfold btf_vecInner ringVecDot
     rw [finSum_congr (fun r => (finSum_mul_left _ _).symm), finSum_comm]
     refine finSum_congr (fun idx => ?_)
     rw [← finSum_mul_left]
@@ -2828,7 +2802,7 @@ theorem btf_oneway_quantum_ip2_bounded_error_qubit_bound
     have hCS := btf_finSum2_cauchy_schwarz (fun a i => P.bobBranch z a i)
       (fun a i => btf_matVec (P.walshDecoder z) (P.bobBranch z a) i)
     have hNorm := btf_oneway_quantum_ip2_branch_norm P z
-    unfold btf_vecNormSq btf_vecInner at hNorm
+    unfold btf_vecNormSq btf_vecInner ringVecDot at hNorm
     rw [hNorm, one_mul] at hCS
     have hEq : (natCast (2 ^ N) * natCast (2 ^ N)) * ((1 - natCast 2 * ε) * (1 - natCast 2 * ε)) =
         (natCast (2 ^ N) * (1 - natCast 2 * ε)) * (natCast (2 ^ N) * (1 - natCast 2 * ε)) := by

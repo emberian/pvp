@@ -11,6 +11,7 @@
 
 import PvPCore.PositivMonotone
 import PvPCore.ExactSpaceCollapse
+import PvPCore.FinProd
 
 namespace PvPCore
 
@@ -54,16 +55,11 @@ open CommRingOps
 
 variable {R : Type} [CommRingOps R]
 
-private theorem finSum_cast {m n : Nat} (h : m = n) (f : Fin n → R) :
-    finSum (fun i : Fin m => f (Fin.cast h i)) = finSum f := by subst h; rfl
-
 /-- Product Fubini decomposition: summing over `Fin (dS * dC)` equals nested `finSum` over
     `Fin dS` and `Fin dC` along `encodePair`, for ALL `dS, dC : Nat` (including `0`). -/
 theorem finSum_prod_encodePair {dS dC : Nat} (f : Fin (dS * dC) → R) :
-    finSum f = finSum (fun i : Fin dS => finSum (fun τ : Fin dC => f (encodePair (i, τ)))) := by
-  induction dS with
-  | zero => rw [← finSum_cast (Nat.zero_mul dC).symm f]; rfl
-  | succ dS ih => rw [← finSum_cast (Nat.succ_mul dS dC).symm f, finSum_split, ih]; simp only [finSum]; congr 1
+    finSum f = finSum (fun i : Fin dS => finSum (fun τ : Fin dC => f (encodePair (i, τ)))) :=
+  finSum_prod_finPairEncode f
 
 /-- Rectangular Kronecker (tensor) product `A ⊗ B` of matrices over any `CommRingOps R`. -/
 def matKron {mS nS mC nC : Nat} (A : Mat mS nS R) (B : Mat mC nC R) : Mat (mS * mC) (nS * nC) R :=
@@ -83,7 +79,7 @@ def vecKron {dS dC : Nat} (ψ : Fin dS → R) (τ : Fin dC → R) : Fin (dS * dC
 def stdKet {n : Nat} (k : Fin n) : Fin n → R := fun i => if i = k then 1 else 0
 def ketAdd {n : Nat} (u v : Fin n → R) : Fin n → R := fun i => u i + v i
 def ketScale {n : Nat} (c : R) (u : Fin n → R) : Fin n → R := fun i => c * u i
-def ketDot {n : Nat} (u v : Fin n → R) : R := finSum (fun i : Fin n => u i * v i)
+abbrev ketDot := @ringVecDot
 def outerKet {m n : Nat} (u : Fin m → R) (v : Fin n → R) : Mat m n R := fun i j => u i * v j
 def projKet {n : Nat} (ψ : Fin n → R) : Mat n n R := outerKet ψ ψ
 def matFinSum {m n k : Nat} (F : Fin k → Mat m n R) : Mat m n R := fun i j => finSum (fun l => F l i j)
@@ -92,26 +88,16 @@ def frobNormSq {m n : Nat} (A : Mat m n R) : R := finSum (fun i => finSum (fun j
 /-- Mixed-product law `(A ⊗ B)(C ⊗ D) = (A C) ⊗ (B D)`. -/
 theorem matKron_mul {aS bS cS aC bC cC : Nat}
     (A : Mat aS bS R) (B : Mat aC bC R) (C : Mat bS cS R) (D : Mat bC cC R) :
-    matMul (matKron A B) (matKron C D) = matKron (matMul A C) (matMul B D) := by
-  apply mat_prod_ext; intro i τ1 j τ2
-  simp only [matMul, matKron_encodePair]; rw [finSum_prod_encodePair]; simp only [matKron_encodePair]
-  calc finSum (fun l => finSum (fun t => (A i l * B τ1 t) * (C l j * D t τ2)))
-      = finSum (fun l => (A i l * C l j) * finSum (fun t => B τ1 t * D t τ2)) :=
-        finSum_congr (fun l => by rw [← finSum_mul_left]; exact finSum_congr (fun t => by poly_ring_r))
-    _ = finSum (fun l => A i l * C l j) * finSum (fun t => B τ1 t * D t τ2) := finSum_mul_right _ _
+    matMul (matKron A B) (matKron C D) = matKron (matMul A C) (matMul B D) :=
+  rectMatKron_mul A B C D
 
 theorem transpose_matKron {mS nS mC nC : Nat} (A : Mat mS nS R) (B : Mat mC nC R) :
-    transpose (matKron A B) = matKron (transpose A) (transpose B) := by
-  apply mat_prod_ext; intro i τ1 j τ2; simp [transpose, matKron_encodePair]
+    transpose (matKron A B) = matKron (transpose A) (transpose B) :=
+  rectMatKron_transpose A B
 
 theorem matKron_id (dS dC : Nat) :
-    matKron (matId dS (R := R)) (matId dC (R := R)) = matId (dS * dC) := by
-  apply mat_prod_ext; intro i τ1 j τ2; simp only [matKron_encodePair, matId]
-  by_cases hi : i = j
-  · subst hi; by_cases hτ : τ1 = τ2
-    · subst hτ; simp [one_mul]
-    · simp [hτ, show encodePair (i, τ1) ≠ encodePair (i, τ2) from fun h => hτ (congrArg Prod.snd (encodePair_inj h)), mul_zero]
-  · simp [hi, show encodePair (i, τ1) ≠ encodePair (j, τ2) from fun h => hi (congrArg Prod.fst (encodePair_inj h)), zero_mul]
+    matKron (matId dS (R := R)) (matId dC (R := R)) = matId (dS * dC) :=
+  rectMatKron_id dS dC
 
 theorem matTrace_matKron {dS dC : Nat} (A : Mat dS dS R) (B : Mat dC dC R) :
     matTrace (matKron A B) = matTrace A * matTrace B := by
@@ -128,17 +114,12 @@ theorem matKron_projKet {dS dC : Nat} (ψ : Fin dS → R) (τ : Fin dC → R) :
 
 theorem matVec_matKron {mS nS mC nC : Nat}
     (A : Mat mS nS R) (B : Mat mC nC R) (ψ : Fin nS → R) (τ : Fin nC → R) :
-    matVec (matKron A B) (vecKron ψ τ) = vecKron (matVec A ψ) (matVec B τ) := by
-  apply vec_prod_ext; intro i t1
-  simp only [matVec, vecKron_encodePair]; rw [finSum_prod_encodePair]; simp only [matKron_encodePair, vecKron_encodePair]
-  calc finSum (fun j => finSum (fun t2 => (A i j * B t1 t2) * (ψ j * τ t2)))
-      = finSum (fun j => (A i j * ψ j) * finSum (fun t2 => B t1 t2 * τ t2)) :=
-        finSum_congr (fun j => by rw [← finSum_mul_left]; exact finSum_congr (fun t2 => by poly_ring_r))
-    _ = finSum (fun j => A i j * ψ j) * finSum (fun t2 => B t1 t2 * τ t2) := finSum_mul_right _ _
+    matVec (matKron A B) (vecKron ψ τ) = vecKron (matVec A ψ) (matVec B τ) :=
+  rectMatVec_kron A B ψ τ
 
 theorem ketDot_vecKron {dS dC : Nat} (u1 u2 : Fin dS → R) (v1 v2 : Fin dC → R) :
     ketDot (vecKron u1 v1) (vecKron u2 v2) = ketDot u1 u2 * ketDot v1 v2 := by
-  unfold ketDot; rw [finSum_prod_encodePair]; simp only [vecKron_encodePair]
+  unfold ketDot ringVecDot; rw [finSum_prod_encodePair]; simp only [vecKron_encodePair]
   calc finSum (fun i => finSum (fun τ => (u1 i * v1 τ) * (u2 i * v2 τ)))
       = finSum (fun i => (u1 i * u2 i) * finSum (fun τ => v1 τ * v2 τ)) :=
         finSum_congr (fun i => by rw [← finSum_mul_left]; exact finSum_congr (fun τ => by poly_ring_r))
@@ -234,13 +215,13 @@ theorem matTrace_projKet {n : Nat} (ψ : Fin n → R) : matTrace (projKet ψ) = 
 
 theorem matTrace_mul_projKet {n : Nat} (Q : Mat n n R) (ψ : Fin n → R) :
     matTrace (matMul Q (projKet ψ)) = ketDot ψ (matVec Q ψ) := by
-  unfold matTrace matMul projKet outerKet ketDot matVec
+  unfold matTrace matMul projKet outerKet ketDot ringVecDot matVec rectMatVec
   refine finSum_congr (fun i => ?_)
   rw [← finSum_mul_left]; exact finSum_congr (fun j => by poly_ring_r)
 
 theorem conj_projKet {m n : Nat} (W : Mat m n R) (v : Fin n → R) :
     matMul (matMul W (projKet v)) (transpose W) = projKet (matVec W v) := by
-  funext i j; unfold matMul projKet outerKet transpose matVec
+  funext i j; unfold matMul projKet outerKet transpose matVec rectMatVec
   calc finSum (fun b => finSum (fun a => W i a * (v a * v b)) * W j b)
       = finSum (fun b => finSum (fun a => W i a * v a) * (W j b * v b)) :=
         finSum_congr (fun b => by rw [← finSum_mul_right, ← finSum_mul_right]; exact finSum_congr (fun a => by poly_ring_r))
@@ -284,12 +265,12 @@ theorem way_product_state_expectation_eq {dS dC : Nat}
   rwa [matTrace_mul_projKet, matTrace_mul_projKet] at hcancel
 
 theorem matVec_stdKet {m n : Nat} (A : Mat m n R) (k : Fin n) : matVec A (stdKet k) = fun i => A i k := by
-  funext i; unfold matVec stdKet
+  funext i; unfold matVec rectMatVec stdKet
   rw [finSum_eq_single k (fun j hne => by simp [hne, mul_zero])]; simp [mul_one]
 
 theorem matVec_ketAdd {m n : Nat} (A : Mat m n R) (u v : Fin n → R) :
-    matVec A (ketAdd u v) = ketAdd (matVec A u) (matVec A v) := by
-  funext i; unfold matVec ketAdd; rw [← finSum_add]; exact finSum_congr (fun j => left_distrib _ _ _)
+    matVec A (ketAdd u v) = ketAdd (matVec A u) (matVec A v) :=
+  rectMatVec_add_right A u v
 
 theorem vecKron_ketAdd_left {dS dC : Nat} (u v : Fin dS → R) (τ : Fin dC → R) :
     vecKron (ketAdd u v) τ = ketAdd (vecKron u τ) (vecKron v τ) := by
@@ -298,7 +279,7 @@ theorem vecKron_ketAdd_left {dS dC : Nat} (u v : Fin dS → R) (τ : Fin dC → 
 theorem ketDot_ketAdd_bilinear {n : Nat} (M : Mat n n R) (u v : Fin n → R) :
     ketDot (ketAdd u v) (matVec M (ketAdd u v)) =
       ketDot u (matVec M u) + ketDot u (matVec M v) + ketDot v (matVec M u) + ketDot v (matVec M v) := by
-  rw [matVec_ketAdd]; unfold ketDot ketAdd
+  rw [matVec_ketAdd]; unfold ketDot ringVecDot ketAdd
   calc finSum (fun i => (u i + v i) * (matVec M u i + matVec M v i))
       = finSum (fun i => (u i * matVec M u i + u i * matVec M v i) +
           (v i * matVec M u i + v i * matVec M v i)) := finSum_congr (fun _ => by poly_ring_r)
@@ -322,10 +303,10 @@ theorem symm_eq_zero_of_basis_and_pair_quad {n : Nat} (M : Mat n n R)
   have hp := hPair i j
   rw [ketDot_ketAdd_bilinear, hBasis i, hBasis j] at hp
   have hij1 : ketDot (stdKet i) (matVec M (stdKet j)) = M i j := by
-    rw [matVec_stdKet]; unfold ketDot stdKet
+    rw [matVec_stdKet]; unfold ketDot ringVecDot stdKet
     rw [finSum_eq_single i (fun k hne => by simp [hne, zero_mul])]; simp [one_mul]
   have hij2 : ketDot (stdKet j) (matVec M (stdKet i)) = M i j := by
-    rw [matVec_stdKet]; unfold ketDot stdKet
+    rw [matVec_stdKet]; unfold ketDot ringVecDot stdKet
     rw [finSum_eq_single j (fun k hne => by simp [hne, zero_mul])]
     simp only [↓reduceIte, one_mul]; exact congrFun (congrFun hSymm i) j
   rw [hij1, hij2] at hp
@@ -356,7 +337,7 @@ theorem way_product_catalysis_pullback_eq {dS dC : Nat}
     intro ψ hAct
     have heq := way_product_state_expectation_eq QS QC W ψ (matVec U ψ) τ hW hComm hτ hAct
     rw [ketDot_matVec_pullback U QS ψ] at heq
-    unfold ketDot matVec; dsimp only [D, matSub]
+    unfold ketDot ringVecDot matVec rectMatVec; dsimp only [D, matSub]
     have hsub : (fun i : Fin dS => ψ i * finSum (fun j : Fin dS =>
           (matMul (transpose U) (matMul QS U) i j - QS i j) * ψ j)) =
         (fun i : Fin dS => ψ i * finSum (fun j : Fin dS => matMul (transpose U) (matMul QS U) i j * ψ j) -
@@ -872,15 +853,10 @@ theorem cyclicShift_conserves_charge_away_from_boundary {L : Nat}
     by_cases hp : (i, s) = (b, t)
     · rcases Prod.mk.inj hp with ⟨rfl, rfl⟩; simp [mul_one]
     · simp [hp, show encodePair (i, s) ≠ encodePair (b, t) from fun h => hp (encodePair_inj h), mul_zero]
-  have hMulVec : ∀ (A B : Mat (2 * L) (2 * L) R) (v : Fin (2 * L) → R), matVec (matMul A B) v = matVec A (matVec B v) := by
-    intro A B v; funext r; unfold matVec matMul
-    calc finSum (fun c => finSum (fun k => A r k * B k c) * v c)
-        = finSum (fun c => finSum (fun k => A r k * (B k c * v c))) :=
-          finSum_congr (fun c => by rw [← finSum_mul_right]; exact finSum_congr (fun k => mul_assoc _ _ _))
-      _ = finSum (fun k => A r k * finSum (fun c => B k c * v c)) := by
-          rw [finSum_comm]; exact finSum_congr (fun k => finSum_mul_left _ _)
-  have hVecScale : ∀ (M : Mat (2 * L) (2 * L) R) (c : R) (v : Fin (2 * L) → R), matVec M (ketScale c v) = ketScale c (matVec M v) := by
-    intro M c v; funext r; unfold matVec ketScale; rw [← finSum_mul_left]; exact finSum_congr (fun _ => mul_left_comm _ _ _)
+  have hMulVec : ∀ (A B : Mat (2 * L) (2 * L) R) (v : Fin (2 * L) → R), matVec (matMul A B) v = matVec A (matVec B v) :=
+    fun A B v => rectMatVec_matMul A B v
+  have hVecScale : ∀ (M : Mat (2 * L) (2 * L) R) (c : R) (v : Fin (2 * L) → R), matVec M (ketScale c v) = ketScale c (matVec M v) :=
+    fun M c v => rectMatVec_scale_right M c v
   rw [hMulVec, hMulVec]; dsimp only [W_cyc]
   rw [matVec_matKron, hXKet0, hShiftKet, hQKet 1 τ', hQKet 0 τ, hVecScale, matVec_matKron, hXKet0, hShiftKet]; rfl
 

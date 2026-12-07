@@ -7,6 +7,16 @@ name = "pvp-core"
 version = "0.1.0"
 description = "Exact algebraic core for P vs PromiseBQP / Catalytic / GoI / TL_n(phi) probes"
 requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "z3-solver>=4.12",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

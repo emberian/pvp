@@ -98,9 +98,14 @@ theorem phi_sq : mul phi phi = add phi one := rfl
 theorem phi_mul_phiInv : mul phi phiInv = one := rfl
 
 theorem sub_eq_zero_iff (x y : ZPhi) : sub x y = zero ↔ x = y := by
-  cases x; cases y
+  cases x with | mk a1 b1 =>
+  cases y with | mk a2 b2 =>
   simp only [sub, zero, ZPhi.mk.injEq]
-  omega
+  constructor
+  · rintro ⟨ha, hb⟩
+    exact ⟨Int.sub_eq_zero.mp ha, Int.sub_eq_zero.mp hb⟩
+  · rintro ⟨rfl, rfl⟩
+    exact ⟨Int.sub_self _, Int.sub_self _⟩
 
 /-! ### Embedding `toZeta10 : ZPhi -> Zeta10` -/
 
@@ -130,10 +135,17 @@ theorem toZeta10_pow (x : ZPhi) (n : Nat) :
   | succ k ih => simp only [pow, Zeta10.pow, toZeta10_mul, ih]
 
 theorem toZeta10_injective (x y : ZPhi) (h : toZeta10 x = toZeta10 y) : x = y := by
-  cases x; cases y
+  cases x with | mk a1 b1 =>
+  cases y with | mk a2 b2 =>
   simp only [toZeta10, Zeta10.mk.injEq] at h
-  simp only [ZPhi.mk.injEq]
-  omega
+  rcases h with ⟨hab, _, hb, _⟩
+  subst hb
+  have ha : a1 = a2 :=
+    calc a1 = a1 + b1 - b1 := (Int.add_sub_cancel a1 b1).symm
+      _ = a2 + b1 - b1 := by rw [hab]
+      _ = a2 := Int.add_sub_cancel a2 b1
+  subst ha
+  rfl
 
 /-- `ZPhi.conj` is the restriction of `Zeta10.galoisTau` to the real subring `Z[phi]`. -/
 theorem toZeta10_conj (x : ZPhi) : toZeta10 (conj x) = Zeta10.galoisTau (toZeta10 x) := by
@@ -239,7 +251,10 @@ theorem galois_hyperbolic_floor (tr : ZPhi) (hne : tr ≠ ⟨2, 0⟩) :
     1 ≤ (norm (sub tr ⟨2, 0⟩)).natAbs := by
   have hsub : sub tr ⟨2, 0⟩ ≠ zero := fun h => hne ((sub_eq_zero_iff tr ⟨2, 0⟩).mp h)
   have hnorm : norm (sub tr ⟨2, 0⟩) ≠ 0 := fun h => hsub ((norm_eq_zero_iff _).mp h)
-  omega
+  match h : norm (sub tr ⟨2, 0⟩) with
+  | Int.ofNat 0 => exact absurd h hnorm
+  | Int.ofNat (n + 1) => exact Nat.succ_le_succ (Nat.zero_le n)
+  | Int.negSucc n => exact Nat.succ_le_succ (Nat.zero_le n)
 
 /-- Cyclotomic form of the Galois-hyperbolic norm floor inside `Z[zeta_10]`:
     `(tr - 2) * (tau(tr) - 2)` is a nonzero rational integer of absolute value `>= 1`. -/
@@ -694,7 +709,7 @@ theorem isPos_trichotomy (x : ZPhi) : isPos x ∨ x = zero ∨ isPos (neg x) := 
   have hneg : sgnSq (2 * -x.a + -x.b) + 5 * sgnSq (-x.b) =
       -(sgnSq (2 * x.a + x.b) + 5 * sgnSq x.b) := by
     rw [show 2 * -x.a + -x.b = -(2 * x.a + x.b) by poly_ring_r, sgnSq_neg, sgnSq_neg]
-    omega
+    poly_ring_r
   rw [hneg]
   rcases Int.lt_trichotomy 0 (sgnSq (2 * x.a + x.b) + 5 * sgnSq x.b) with hp | h0 | hn
   · exact Or.inl hp
@@ -706,16 +721,45 @@ theorem isPos_trichotomy (x : ZPhi) : isPos x ∨ x = zero ∨ isPos (neg x) := 
       have h1 := int_mul_self_nonneg u
       have h2 := int_mul_self_nonneg v
       by_cases hu : 0 ≤ u <;> by_cases hv : 0 ≤ v <;> simp only [hu, hv, ↓reduceIte] at h0
-      · have hu2 : u * u = 0 := by omega
-        have hv2 : v * v = 0 := by omega
+      · have h5 : 0 ≤ 5 * (v * v) := Int.mul_nonneg (by decide) h2
+        have hu_le : u * u ≤ 0 := by
+          have hle := Int.add_le_add_left h5 (u * u)
+          rwa [Int.add_zero, ← h0] at hle
+        have hu2 : u * u = 0 := Int.le_antisymm hu_le h1
+        rw [hu2, Int.zero_add] at h0
+        have hv2 : v * v = 0 :=
+          (Int.mul_eq_zero.mp h0.symm).elim (fun h5z => absurd h5z (by decide)) id
         exact ⟨(Int.mul_eq_zero.mp hu2).elim id id, (Int.mul_eq_zero.mp hv2).elim id id⟩
-      · exact int_sq_eq_five_mul_sq u v (by omega)
-      · exact int_sq_eq_five_mul_sq u v (by omega)
-      · have h1 : 0 < u * u := Int.mul_pos_of_neg_of_neg (by omega) (by omega)
-        have h2 : 0 < v * v := Int.mul_pos_of_neg_of_neg (by omega) (by omega)
-        omega
-    cases x; simp only [zero, ZPhi.mk.injEq] at huv ⊢; omega
-  · exact Or.inr (Or.inr (by omega))
+      · have heq : u * u = 5 * (v * v) := by
+          have hsub : u * u - 5 * (v * v) = 0 := by
+            have hid : u * u - 5 * (v * v) = u * u + 5 * -(v * v) := by poly_ring_r
+            rw [hid, ← h0]
+          exact Int.sub_eq_zero.mp hsub
+        exact int_sq_eq_five_mul_sq u v heq
+      · have heq : u * u = 5 * (v * v) := by
+          have hsub : 5 * (v * v) - u * u = 0 := by
+            have hid : 5 * (v * v) - u * u = -(u * u) + 5 * (v * v) := by poly_ring_r
+            rw [hid, ← h0]
+          exact (Int.sub_eq_zero.mp hsub).symm
+        exact int_sq_eq_five_mul_sq u v heq
+      · have hpos1 : 0 < u * u := Int.mul_pos_of_neg_of_neg (Int.not_le.mp hu) (Int.not_le.mp hu)
+        have hpos2 : 0 < v * v := Int.mul_pos_of_neg_of_neg (Int.not_le.mp hv) (Int.not_le.mp hv)
+        have hsum_pos : 0 < u * u + 5 * (v * v) :=
+          Int.add_pos hpos1 (Int.mul_pos (by decide) hpos2)
+        have hsum_zero : u * u + 5 * (v * v) = 0 := by
+          have hid : u * u + 5 * (v * v) = -(-(u * u) + 5 * -(v * v)) := by poly_ring_r
+          rw [hid, ← h0]; rfl
+        rw [hsum_zero] at hsum_pos
+        exact absurd hsum_pos (Int.lt_irrefl 0)
+    cases x with | mk a b =>
+    rcases huv with ⟨h2a, rfl⟩
+    rw [Int.add_zero] at h2a
+    have ha : a = 0 := (Int.mul_eq_zero.mp h2a).elim (fun h2 => absurd h2 (by decide)) id
+    subst ha
+    rfl
+  · refine Or.inr (Or.inr ?_)
+    have hpos := Int.add_lt_add_left hn (-(sgnSq (2 * x.a + x.b) + 5 * sgnSq x.b))
+    rwa [Int.add_left_neg, Int.add_zero] at hpos
 
 /-- `Z[phi]` with its real-embedding order is a `LinearOrderedCommRing`. -/
 instance : LinearOrderedCommRing ZPhi where
@@ -731,7 +775,7 @@ instance : LinearOrderedCommRing ZPhi where
     rcases isPos_trichotomy (sub b a) with hp | h0 | hn
     · exact Or.inl hp
     · right; left
-      cases a; cases b; simp only [sub, zero, ZPhi.mk.injEq] at h0 ⊢; omega
+      exact ((sub_eq_zero_iff b a).mp h0).symm
     · right; right
       show isPos (sub a b)
       rwa [show neg (sub b a) = sub a b by zphi_ring] at hn

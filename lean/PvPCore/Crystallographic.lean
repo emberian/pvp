@@ -183,8 +183,8 @@ theorem evalMonicHom_eq_pow_add_mul_q (coeffs : List Int) (p : Int) (q : Nat) :
         rw [Int.pow_succ, Int.mul_comm]
       have hq : (q : Int) ^ (cs.length + 1) = (q : Int) * (q : Int) ^ cs.length := by
         rw [Int.pow_succ, Int.mul_comm]
-      rw [hq]
-      grind
+      rw [hq, ← hp]
+      poly_ring_r
 
 /-- Homogeneity of `evalMonicHom`: scaling `(p, q)` by `g` multiplies the value by `g^d`. -/
 theorem evalMonicHom_mul_scale (coeffs : List Int) (p : Int) (q g : Nat) :
@@ -200,8 +200,8 @@ theorem evalMonicHom_mul_scale (coeffs : List Int) (p : Int) (q g : Nat) :
         rw [Int.natCast_mul, Int.mul_pow]
       have hgp : (g : Int) * (g : Int) ^ cs.length = (g : Int) ^ (cs.length + 1) := by
         rw [Int.pow_succ, Int.mul_comm]
-      rw [hqg]
-      grind
+      rw [hqg, ← hgp]
+      poly_ring_r
 
 /-- **Gauss's Monic Rational-Root Lemma (General `List Int`)**:
     If a reduced rational `p / q` (`Coprime |p| q`) is a root of any monic integer
@@ -212,7 +212,10 @@ theorem monic_rat_root_den_eq_one (coeffs : List Int) (p : Int) (q : Nat)
   rcases evalMonicHom_eq_pow_add_mul_q coeffs p q with ⟨r, hr⟩
   have hpdvd : (q : Int) ∣ p ^ coeffs.length := by
     refine ⟨-r, ?_⟩
-    grind
+    have hsum : p ^ coeffs.length + (q : Int) * r = 0 := hr.symm.trans hroot
+    have hsub : p ^ coeffs.length - (q : Int) * (-r) = p ^ coeffs.length + (q : Int) * r := by
+      poly_ring_r
+    exact Int.sub_eq_zero.mp (hsub.trans hsum)
   have hnatdvd : q ∣ p.natAbs ^ coeffs.length := by
     rw [← Int.natAbs_pow]
     exact Int.ofNat_dvd_left.mp hpdvd
@@ -220,7 +223,8 @@ theorem monic_rat_root_den_eq_one (coeffs : List Int) (p : Int) (q : Nat)
     (hcop.pow_left coeffs.length).symm
   have hq1 : q ∣ 1 := by
     have hmul : q ∣ p.natAbs ^ coeffs.length * 1 := by
-      simpa [Nat.mul_one] using hnatdvd
+      rw [Nat.mul_one]
+      exact hnatdvd
     exact hcopPow.dvd_of_dvd_mul_left hmul
   have hqeq : q = 1 := Nat.dvd_one.mp hq1
   subst hqeq
@@ -234,12 +238,12 @@ theorem monic_deg2_rat_root_den_eq_one (a b p : Int) (q : Nat)
     (hroot : p ^ 2 + a * p * (q : Int) + b * (q : Int) ^ 2 = 0) :
     q = 1 ∧ p ^ 2 + a * p + b = 0 := by
   have hhom : evalMonicHom [b, a] p q = 0 := by
-    simp only [evalMonicHom, List.length_cons, List.length_nil]
-    grind
+    change b * (q : Int) ^ 2 + p * (a * (q : Int) ^ 1 + p * 1) = 0
+    rw [← hroot]; poly_ring_r
   have ⟨hq1, hint⟩ := monic_rat_root_den_eq_one [b, a] p q hcop hhom
   refine ⟨hq1, ?_⟩
-  simp only [evalMonic] at hint
-  grind
+  change b + p * (a + p * 1) = 0 at hint
+  rw [← hint]; poly_ring_r
 
 /-- Explicit degree-3 Gauss Monic Rational-Root Lemma:
     if `p^3 + a*p^2*q + b*p*q^2 + c*q^3 = 0` with `Coprime |p| q`, then `q = 1`. -/
@@ -248,12 +252,12 @@ theorem monic_deg3_rat_root_den_eq_one (a b c p : Int) (q : Nat)
     (hroot : p ^ 3 + a * p ^ 2 * (q : Int) + b * p * (q : Int) ^ 2 + c * (q : Int) ^ 3 = 0) :
     q = 1 ∧ p ^ 3 + a * p ^ 2 + b * p + c = 0 := by
   have hhom : evalMonicHom [c, b, a] p q = 0 := by
-    simp only [evalMonicHom, List.length_cons, List.length_nil]
-    grind
+    change c * (q : Int) ^ 3 + p * (b * (q : Int) ^ 2 + p * (a * (q : Int) ^ 1 + p * 1)) = 0
+    rw [← hroot]; poly_ring_r
   have ⟨hq1, hint⟩ := monic_rat_root_den_eq_one [c, b, a] p q hcop hhom
   refine ⟨hq1, ?_⟩
-  simp only [evalMonic] at hint
-  grind
+  change c + p * (b + p * (a + p * 1)) = 0 at hint
+  rw [← hint]; poly_ring_r
 
 /-- Unreduced Gauss Monic Rational-Root Lemma:
     for any `(p : Int)` and `(q : Nat)` with `q > 0` (no coprimality hypothesis required),
@@ -272,16 +276,17 @@ theorem monic_rat_root_is_int (coeffs : List Int) (p : Int) (q : Nat)
   have hq_eq : q' * g = q := Nat.div_mul_cancel hgdvd_q
   have hcop : p'.natAbs.Coprime q' := by
     have hnatAbs : p'.natAbs = p.natAbs / g := by
-      dsimp only [p']
-      rw [Int.natAbs_ediv]
-      simp [Int.natAbs_natCast, hgdvd_p]
+      have hm : p'.natAbs * g = p.natAbs := by
+        calc p'.natAbs * g = p'.natAbs * (g : Int).natAbs := by rw [Int.natAbs_natCast]
+          _ = (p' * (g : Int)).natAbs := (Int.natAbs_mul p' (g : Int)).symm
+          _ = p.natAbs := by rw [hp_eq]
+      rw [← hm, Nat.mul_div_cancel p'.natAbs hgpos]
     rw [hnatAbs]
     exact Nat.coprime_div_gcd_div_gcd hgpos
   have hscale : (g : Int) ^ coeffs.length * evalMonicHom coeffs p' q' = 0 := by
     rw [← evalMonicHom_mul_scale, hp_eq, hq_eq, hroot]
-  have hgpow_ne : (g : Int) ^ coeffs.length ≠ 0 := by
-    have hgnz : (g : Int) ≠ 0 := by omega
-    exact Int.pow_ne_zero hgnz
+  have hgpow_ne : (g : Int) ^ coeffs.length ≠ 0 :=
+    Int.pow_ne_zero (Int.ofNat_ne_zero.mpr (Nat.ne_of_gt hgpos))
   have hroot' : evalMonicHom coeffs p' q' = 0 := by
     rcases Int.mul_eq_zero.mp hscale with h0 | h0
     · exact absurd h0 hgpow_ne
@@ -296,7 +301,18 @@ theorem monic_rat_root_is_int (coeffs : List Int) (p : Int) (q : Nat)
     the only integers strictly inside `(0, 4)` are `1`, `2`, and `3`. -/
 theorem open_unitary_int_trichotomy (D : Int) :
     (0 < D ∧ D < 4) ↔ D = 1 ∨ D = 2 ∨ D = 3 := by
-  omega
+  constructor
+  · rintro ⟨hlow, hhigh⟩
+    match D, hlow, hhigh with
+    | Int.ofNat 0, h, _ => exact absurd h (by decide)
+    | Int.ofNat 1, _, _ => exact Or.inl rfl
+    | Int.ofNat 2, _, _ => exact Or.inr (Or.inl rfl)
+    | Int.ofNat 3, _, _ => exact Or.inr (Or.inr rfl)
+    | Int.ofNat (n + 4), _, h =>
+        have hlt : n + 4 < 4 := Int.ofNat_lt.mp h
+        exact absurd hlt (Nat.not_lt.mpr (Nat.le_add_left 4 n))
+    | Int.negSucc _, h, _ => exact absurd h (fun h' => nomatch h')
+  · rintro (rfl | rfl | rfl) <;> decide
 
 /-- **Master Crystallographic Dichotomy Theorem (Reduced Form)**:
     If a monic integer polynomial has a reduced rational root `p / q` strictly inside `(0, 4)`,
@@ -307,7 +323,8 @@ theorem monic_rat_root_in_unitary_interval (coeffs : List Int) (p : Int) (q : Na
     q = 1 ∧ (p = 1 ∨ p = 2 ∨ p = 3) ∧ evalMonic coeffs p = 0 := by
   have ⟨hq1, hint⟩ := monic_rat_root_den_eq_one coeffs p q hcop hroot
   have hbound : 0 < p ∧ p < 4 := by
-    subst hq1; omega
+    subst hq1
+    exact ⟨hlow, by rwa [Int.natCast_one, Int.mul_one] at hhigh⟩
   exact ⟨hq1, (open_unitary_int_trichotomy p).mp hbound, hint⟩
 
 /-- **Master Crystallographic Obstruction Theorem**:
@@ -324,15 +341,19 @@ theorem monic_poly_no_rat_root_in_unitary_interval (coeffs : List Int)
   let d : Int := p / (q : Int)
   have hmul : d * (q : Int) = p := Int.ediv_mul_cancel hdvd
   have hd_low : 0 < d := by
-    by_cases h : 0 < d
+    rcases Int.lt_or_le 0 d with h | h
     · exact h
-    · have : d * (q : Int) ≤ 0 := Int.mul_nonpos_of_nonpos_of_nonneg (by omega) (by omega)
-      omega
+    · have hle : d * (q : Int) ≤ 0 :=
+        Int.mul_nonpos_of_nonpos_of_nonneg h (Int.natCast_nonneg q)
+      rw [hmul] at hle
+      exact absurd (Int.lt_of_lt_of_le hlow hle) (Int.lt_irrefl 0)
   have hd_high : d < 4 := by
-    by_cases h : d < 4
+    rcases Int.lt_or_le d 4 with h | h
     · exact h
-    · have : 4 * (q : Int) ≤ d * (q : Int) := Int.mul_le_mul_of_nonneg_right (by omega) (by omega)
-      omega
+    · have hle : 4 * (q : Int) ≤ d * (q : Int) :=
+        Int.mul_le_mul_of_nonneg_right h (Int.natCast_nonneg q)
+      rw [hmul] at hle
+      exact absurd (Int.lt_of_lt_of_le hhigh hle) (Int.lt_irrefl _)
   change evalMonic coeffs d = 0 at hint
   rcases (open_unitary_int_trichotomy d).mp ⟨hd_low, hd_high⟩ with h | h | h
   · rw [h] at hint; exact h1 hint
@@ -354,13 +375,13 @@ private theorem subCoeffs_length (as bs : List Int) (hlen : as.length = bs.lengt
   | nil =>
       cases bs with
       | nil => rfl
-      | cons _ _ => simp at hlen
+      | cons _ _ => cases hlen
   | cons a as ih =>
       cases bs with
-      | nil => simp at hlen
+      | nil => cases hlen
       | cons b bs =>
           simp only [subCoeffs, List.length_cons] at hlen ⊢
-          exact congrArg Nat.succ (ih bs (by omega))
+          exact congrArg Nat.succ (ih bs (Nat.succ.inj hlen))
 
 private theorem evalMonic_subCoeffs_append_one (as bs : List Int)
     (hlen : as.length = bs.length + 1) (D : Int) :
@@ -368,20 +389,21 @@ private theorem evalMonic_subCoeffs_append_one (as bs : List Int)
   induction bs generalizing as with
   | nil =>
       cases as with
-      | nil => simp at hlen
+      | nil => cases hlen
       | cons a as' =>
           cases as' with
           | nil =>
               simp only [List.nil_append, subCoeffs, evalMonic]
               poly_ring_r
-          | cons _ _ => simp at hlen
+          | cons _ _ =>
+              simp only [List.length_cons, List.length_nil] at hlen
+              cases Nat.succ.inj hlen
   | cons b bs ih =>
       cases as with
-      | nil => simp at hlen
+      | nil => cases hlen
       | cons a as' =>
           simp only [List.cons_append, subCoeffs, evalMonic]
-          have hlen' : as'.length = bs.length + 1 := by
-            simp only [List.length_cons] at hlen; omega
+          have hlen' : as'.length = bs.length + 1 := Nat.succ.inj hlen
           rw [ih as' hlen']
           poly_ring_r
 
@@ -482,36 +504,42 @@ theorem crystallographic_all_levels_dichotomy (r : Nat) (hr : 3 ≤ r)
       rw [evalMonicHom_one]
       exact h0
     rcases hp123 with rfl | rfl | rfl
-    · have hle : r - 1 ≤ 2 := by
-        by_cases h : r - 1 ≤ 2
-        · exact h
-        · exact absurd rfl (hprim1 2 (by omega) (by omega))
-      left; exact ⟨by omega, rfl, rfl⟩
-    · have hle : r - 1 ≤ 3 := by
-        by_cases h : r - 1 ≤ 3
-        · exact h
-        · exact absurd rfl (hprim1 3 (by omega) (by omega))
-      have hne3 : r ≠ 3 := by
-        intro hr3; subst hr3; exact absurd hint (by decide)
-      right; left; exact ⟨by omega, rfl, rfl⟩
-    · have hle : r - 1 ≤ 5 := by
-        by_cases h : r - 1 ≤ 5
-        · exact h
-        · exact absurd rfl (hprim1 5 (by omega) (by omega))
-      have hne3 : r ≠ 3 := by intro h; subst h; exact absurd hint (by decide)
-      have hne4 : r ≠ 4 := by intro h; subst h; exact absurd hint (by decide)
-      have hne5 : r ≠ 5 := by intro h; subst h; exact absurd hint (by decide)
-      right; right; exact ⟨by omega, rfl, rfl⟩
+    · match r, hr with
+      | 0, h | 1, h | 2, h => exact absurd h (by decide)
+      | 3, _ => exact Or.inl ⟨rfl, rfl, rfl⟩
+      | n + 4, _ =>
+          exact absurd rfl
+            (hprim1 2 (by decide) (Nat.lt_of_lt_of_le (by decide : 2 < 3) (Nat.le_add_left 3 n)))
+    · match r, hr, hint with
+      | 0, h, _ | 1, h, _ | 2, h, _ => exact absurd h (by decide)
+      | 3, _, h => exact absurd h (by decide)
+      | 4, _, _ => exact Or.inr (Or.inl ⟨rfl, rfl, rfl⟩)
+      | n + 5, _, _ =>
+          exact absurd rfl
+            (hprim1 3 (by decide) (Nat.lt_of_lt_of_le (by decide : 3 < 4) (Nat.le_add_left 4 n)))
+    · match r, hr, hint with
+      | 0, h, _ | 1, h, _ | 2, h, _ => exact absurd h (by decide)
+      | 3, _, h | 4, _, h | 5, _, h => exact absurd h (by decide)
+      | 6, _, _ => exact Or.inr (Or.inr ⟨rfl, rfl, rfl⟩)
+      | n + 7, _, _ =>
+          exact absurd rfl
+            (hprim1 5 (by decide) (Nat.lt_of_lt_of_le (by decide : 5 < 6) (Nat.le_add_left 6 n)))
   · rintro (⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩)
     · refine ⟨rfl, fun k hk1 hkr => ?_⟩
-      have hk : k = 1 := by omega
-      subst hk; decide
+      match k, hk1, hkr with
+      | 0, h, _ => exact absurd h (by decide)
+      | 1, _, _ => decide
+      | n + 2, _, h => exact absurd h (Nat.not_lt.mpr (Nat.le_add_left 2 n))
     · refine ⟨rfl, fun k hk1 hkr => ?_⟩
-      have hk : k = 1 ∨ k = 2 := by omega
-      rcases hk with rfl | rfl <;> decide
+      match k, hk1, hkr with
+      | 0, h, _ => exact absurd h (by decide)
+      | 1, _, _ | 2, _, _ => decide
+      | n + 3, _, h => exact absurd h (Nat.not_lt.mpr (Nat.le_add_left 3 n))
     · refine ⟨rfl, fun k hk1 hkr => ?_⟩
-      have hk : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 := by omega
-      rcases hk with rfl | rfl | rfl | rfl <;> decide
+      match k, hk1, hkr with
+      | 0, h, _ => exact absurd h (by decide)
+      | 1, _, _ | 2, _, _ | 3, _, _ | 4, _, _ => decide
+      | n + 5, _, h => exact absurd h (Nat.not_lt.mpr (Nat.le_add_left 5 n))
 
 /-- **All-Levels Crystallographic Dichotomy (Unreduced Rational Form, `∀ r ≥ 3`)**:
     For any positive denominator `q > 0` and integer `p` with `0 < p / q < 4` (no coprimality
@@ -531,29 +559,35 @@ theorem crystallographic_all_levels_dichotomy_unreduced (r : Nat) (hr : 3 ≤ r)
   have hq_eq : q' * g = q := Nat.div_mul_cancel hgdvd_q
   have hcop : p'.natAbs.Coprime q' := by
     have hnatAbs : p'.natAbs = p.natAbs / g := by
-      dsimp only [p']
-      rw [Int.natAbs_ediv]
-      simp [Int.natAbs_natCast, hgdvd_p]
+      have hm : p'.natAbs * g = p.natAbs := by
+        calc p'.natAbs * g = p'.natAbs * (g : Int).natAbs := by rw [Int.natAbs_natCast]
+          _ = (p' * (g : Int)).natAbs := (Int.natAbs_mul p' (g : Int)).symm
+          _ = p.natAbs := by rw [hp_eq]
+      rw [← hm, Nat.mul_div_cancel p'.natAbs hgpos]
     rw [hnatAbs]
     exact Nat.coprime_div_gcd_div_gcd hgpos
   have hlow' : 0 < p' := by
-    by_cases h : 0 < p'
+    rcases Int.lt_or_le 0 p' with h | h
     · exact h
-    · have : p' * (g : Int) ≤ 0 := Int.mul_nonpos_of_nonpos_of_nonneg (by omega) (by omega)
-      omega
+    · have hle : p' * (g : Int) ≤ 0 :=
+        Int.mul_nonpos_of_nonpos_of_nonneg h (Int.natCast_nonneg g)
+      rw [hp_eq] at hle
+      exact absurd (Int.lt_of_lt_of_le hlow hle) (Int.lt_irrefl 0)
   have hhigh' : p' < 4 * (q' : Int) := by
-    by_cases h : p' < 4 * (q' : Int)
+    rcases Int.lt_or_le p' (4 * (q' : Int)) with h | h
     · exact h
     · have hmul : 4 * (q' : Int) * (g : Int) ≤ p' * (g : Int) :=
-        Int.mul_le_mul_of_nonneg_right (by omega) (by omega)
-      have hqg : (q' : Int) * (g : Int) = (q : Int) := by
-        rw [← Int.natCast_mul, hq_eq]
-      grind
+        Int.mul_le_mul_of_nonneg_right h (Int.natCast_nonneg g)
+      have hqg : 4 * (q' : Int) * (g : Int) = 4 * (q : Int) := by
+        rw [Int.mul_assoc, ← Int.natCast_mul, hq_eq]
+      rw [hqg, hp_eq] at hmul
+      exact absurd (Int.lt_of_lt_of_le hhigh hmul) (Int.lt_irrefl _)
   have hscale_iff : ∀ k, qDimRedHom k p q = 0 ↔ qDimRedHom k p' q' = 0 := by
     intro k
     unfold qDimRedHom
     rw [← hp_eq, ← hq_eq, evalMonicHom_mul_scale]
-    have hgpow_ne : (g : Int) ^ (qDimRedCoeffs k).length ≠ 0 := Int.pow_ne_zero (by omega)
+    have hgpow_ne : (g : Int) ^ (qDimRedCoeffs k).length ≠ 0 :=
+      Int.pow_ne_zero (Int.ofNat_ne_zero.mpr (Nat.ne_of_gt hgpos))
     constructor
     · intro h0
       rcases Int.mul_eq_zero.mp h0 with h1 | h2
@@ -578,6 +612,7 @@ theorem crystallographic_all_levels_dichotomy_unreduced (r : Nat) (hr : 3 ≤ r)
       have hqg : q = g := by rw [← hq_eq, hq1, Nat.one_mul]
       rw [← hp_eq, hp3, hqg]
   · intro hcases
+    have hqnz : (q : Int) ≠ 0 := Int.ofNat_ne_zero.mpr (Nat.ne_of_gt hq)
     have hred_rhs : (r = 3 ∧ p' = 1 ∧ q' = 1) ∨ (r = 4 ∧ p' = 2 ∧ q' = 1) ∨ (r = 6 ∧ p' = 3 ∧ q' = 1) := by
       rcases hcases with ⟨rfl, hpq⟩ | ⟨rfl, hpq⟩ | ⟨rfl, hpq⟩
       · have hqg : g = q := by
@@ -585,29 +620,29 @@ theorem crystallographic_all_levels_dichotomy_unreduced (r : Nat) (hr : 3 ≤ r)
         have hq'1 : q' = 1 := by dsimp only [q']; rw [hqg, Nat.div_self hq]
         have hp'1 : p' = 1 := by
           have : p' * (q : Int) = 1 * (q : Int) := by rw [← hqg, hp_eq, hpq, Int.one_mul, hqg]
-          exact Int.eq_of_mul_eq_mul_right (by omega) this
+          exact Int.eq_of_mul_eq_mul_right hqnz this
         exact Or.inl ⟨rfl, hp'1, hq'1⟩
       · have hqg : g = q := by
           dsimp only [g]
-          have habs : p.natAbs = 2 * q := by rw [hpq]; omega
-          rw [habs, show 2 * q = 2 * q from rfl]
-          have hd : q ∣ 2 * q := ⟨2, by omega⟩
-          have h1 : (2 * q).gcd q = q := Nat.gcd_eq_right hd
-          exact h1
+          have habs : p.natAbs = 2 * q := by
+            rw [hpq, Int.natAbs_mul, Int.natAbs_natCast]; rfl
+          rw [habs]
+          exact Nat.gcd_eq_right ⟨2, Nat.mul_comm 2 q⟩
         have hq'1 : q' = 1 := by dsimp only [q']; rw [hqg, Nat.div_self hq]
         have hp'2 : p' = 2 := by
           have : p' * (q : Int) = 2 * (q : Int) := by rw [← hqg, hp_eq, hpq, hqg]
-          exact Int.eq_of_mul_eq_mul_right (by omega) this
+          exact Int.eq_of_mul_eq_mul_right hqnz this
         exact Or.inr (Or.inl ⟨rfl, hp'2, hq'1⟩)
       · have hqg : g = q := by
           dsimp only [g]
-          have habs : p.natAbs = 3 * q := by rw [hpq]; omega
+          have habs : p.natAbs = 3 * q := by
+            rw [hpq, Int.natAbs_mul, Int.natAbs_natCast]; rfl
           rw [habs]
-          exact Nat.gcd_eq_right ⟨3, by omega⟩
+          exact Nat.gcd_eq_right ⟨3, Nat.mul_comm 3 q⟩
         have hq'1 : q' = 1 := by dsimp only [q']; rw [hqg, Nat.div_self hq]
         have hp'3 : p' = 3 := by
           have : p' * (q : Int) = 3 * (q : Int) := by rw [← hqg, hp_eq, hpq, hqg]
-          exact Int.eq_of_mul_eq_mul_right (by omega) this
+          exact Int.eq_of_mul_eq_mul_right hqnz this
         exact Or.inr (Or.inr ⟨rfl, hp'3, hq'1⟩)
     have ⟨h0', hprim'⟩ := hred.mpr hred_rhs
     refine ⟨(hscale_iff (r - 1)).mpr h0', fun k hk1 hkr hk0 => hprim' k hk1 hkr ((hscale_iff k).mp hk0)⟩
@@ -654,14 +689,13 @@ theorem P5_no_int_root (D : Int) : P5 D ≠ 0 := by
 theorem P5_no_rat_root (p : Int) (q : Nat) (hq : 0 < q) : homP5 p q ≠ 0 := by
   intro h
   have hhom : evalMonicHom [1, -3] p q = 0 := by
-    simp only [evalMonicHom, List.length_cons, List.length_nil]
-    unfold homP5 at h
-    grind
+    change 1 * (q : Int) ^ 2 + p * (-3 * (q : Int) ^ 1 + p * 1) = 0
+    rw [← h]; unfold homP5; poly_ring_r
   have ⟨_, hint⟩ := monic_rat_root_is_int [1, -3] p q hq hhom
   apply P5_no_int_root (p / (q : Int))
   unfold P5
-  simp only [evalMonic] at hint
-  grind
+  change 1 + (p / (q : Int)) * (-3 + (p / (q : Int)) * 1) = 0 at hint
+  rw [← hint]; poly_ring_r
 
 theorem P7_no_int_root (D : Int) : P7 D ≠ 0 := by
   unfold P7
@@ -678,14 +712,13 @@ theorem P7_no_int_root (D : Int) : P7 D ≠ 0 := by
 theorem P7_no_rat_root (p : Int) (q : Nat) (hq : 0 < q) : homP7 p q ≠ 0 := by
   intro h
   have hhom : evalMonicHom [-1, 6, -5] p q = 0 := by
-    simp only [evalMonicHom, List.length_cons, List.length_nil]
-    unfold homP7 at h
-    grind
+    change (-1) * (q : Int) ^ 3 + p * (6 * (q : Int) ^ 2 + p * ((-5) * (q : Int) ^ 1 + p * 1)) = 0
+    rw [← h]; unfold homP7; poly_ring_r
   have ⟨_, hint⟩ := monic_rat_root_is_int [-1, 6, -5] p q hq hhom
   apply P7_no_int_root (p / (q : Int))
   unfold P7
-  simp only [evalMonic] at hint
-  grind
+  change (-1) + (p / (q : Int)) * (6 + (p / (q : Int)) * ((-5) + (p / (q : Int)) * 1)) = 0 at hint
+  rw [← hint]; poly_ring_r
 
 theorem P8_no_int_root (D : Int) : P8 D ≠ 0 := by
   unfold P8
@@ -709,14 +742,13 @@ theorem P8_no_int_root (D : Int) : P8 D ≠ 0 := by
 theorem P8_no_rat_root (p : Int) (q : Nat) (hq : 0 < q) : homP8 p q ≠ 0 := by
   intro h
   have hhom : evalMonicHom [2, -4] p q = 0 := by
-    simp only [evalMonicHom, List.length_cons, List.length_nil]
-    unfold homP8 at h
-    grind
+    change 2 * (q : Int) ^ 2 + p * ((-4) * (q : Int) ^ 1 + p * 1) = 0
+    rw [← h]; unfold homP8; poly_ring_r
   have ⟨_, hint⟩ := monic_rat_root_is_int [2, -4] p q hq hhom
   apply P8_no_int_root (p / (q : Int))
   unfold P8
-  simp only [evalMonic] at hint
-  grind
+  change 2 + (p / (q : Int)) * ((-4) + (p / (q : Int)) * 1) = 0 at hint
+  rw [← hint]; poly_ring_r
 
 /-- **Exact Crystallographic Classification across `r ∈ {3, 4, 5, 6, 7, 8}`**:
     `r ∈ {3, 4, 6}` have exact integer roots `D ∈ {1, 2, 3}` (degree-1 extensions `Q(delta_r^2) = Q`),

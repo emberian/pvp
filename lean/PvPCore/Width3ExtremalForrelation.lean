@@ -2423,53 +2423,82 @@ def w3ef_step2L1 (L1 L2 : W3efLayer3) (u : W3efVec) : Int :=
 def w3ef_step3L1 (L1 L2 L3 : W3efLayer3) (u : W3efVec) : Int :=
   w3ef_step2L1 L2 L3 (w3ef_step0 L1 u) + w3ef_step2L1 L2 L3 (w3ef_step1 L1 u)
 
+private theorem w3ef_ite_add (P : Prop) [d : Decidable P] (a b : Int) :
+    @ite Int P d (a + b) 0 = @ite Int P d a 0 + @ite Int P d b 0 := by
+  cases d
+  · rfl
+  · rfl
+
+private theorem w3ef_ite_neg (P : Prop) [d : Decidable P] (a : Int) :
+    @ite Int P d (-a) 0 = -(@ite Int P d a 0) := by
+  cases d
+  · rfl
+  · rfl
+
+private theorem w3ef_ite_smul (P : Prop) [d : Decidable P] (c a : Int) :
+    @ite Int P d (c * a) 0 = c * (@ite Int P d a 0) := by
+  cases d
+  · exact (Int.mul_zero c).symm
+  · rfl
+
+private theorem w3ef_ite_nonneg (P : Prop) [d : Decidable P] {a : Int} (ha : 0 ≤ a) :
+    0 ≤ @ite Int P d a 0 := by
+  cases d
+  · exact Int.le_refl 0
+  · exact ha
+
+private theorem w3ef_ite_sum3 (t : Fin 3) (a : Int) :
+    (if t.val = 0 then a else 0) + (if t.val = 1 then a else 0) + (if t.val = 2 then a else 0) = a := by
+  rcases t with ⟨v, hv⟩
+  have hv3 : v = 0 ∨ v = 1 ∨ v = 2 := by omega
+  rcases hv3 with rfl | rfl | rfl <;> omega
+
 theorem w3ef_applyMap_add (m : W3efMap3) (u v : W3efVec) :
     w3ef_applyMap m (u.add v) = (w3ef_applyMap m u).add (w3ef_applyMap m v) := by
-  rcases m with ⟨⟨t0, ht0⟩, ⟨t1, ht1⟩, ⟨t2, ht2⟩⟩
-  have h0 : t0 = 0 ∨ t0 = 1 ∨ t0 = 2 := by omega
-  have h1 : t1 = 0 ∨ t1 = 1 ∨ t1 = 2 := by omega
-  have h2 : t2 = 0 ∨ t2 = 1 ∨ t2 = 2 := by omega
-  rcases h0 with rfl | rfl | rfl <;> rcases h1 with rfl | rfl | rfl <;> rcases h2 with rfl | rfl | rfl <;>
-    (unfold w3ef_applyMap W3efVec.add; simp; try omega)
+  unfold w3ef_applyMap W3efVec.add
+  dsimp only
+  simp only [w3ef_ite_add]
+  congr 1 <;> omega
 
 theorem w3ef_applyMap_neg (m : W3efMap3) (u : W3efVec) :
     w3ef_applyMap m u.neg = (w3ef_applyMap m u).neg := by
-  rcases m with ⟨⟨t0, ht0⟩, ⟨t1, ht1⟩, ⟨t2, ht2⟩⟩
-  have h0 : t0 = 0 ∨ t0 = 1 ∨ t0 = 2 := by omega
-  have h1 : t1 = 0 ∨ t1 = 1 ∨ t1 = 2 := by omega
-  have h2 : t2 = 0 ∨ t2 = 1 ∨ t2 = 2 := by omega
-  rcases h0 with rfl | rfl | rfl <;> rcases h1 with rfl | rfl | rfl <;> rcases h2 with rfl | rfl | rfl <;>
-    (unfold w3ef_applyMap W3efVec.neg; simp; try omega)
+  unfold w3ef_applyMap W3efVec.neg
+  dsimp only
+  simp only [w3ef_ite_neg]
+  congr 1 <;> omega
 
 theorem w3ef_applyMap_smul (m : W3efMap3) (c : Int) (u : W3efVec) :
     w3ef_applyMap m (u.smul c) = (w3ef_applyMap m u).smul c := by
   have hd2 : ∀ x y : Int, c * x + c * y = c * (x + y) := fun x y => by poly_ring_r
-  rcases m with ⟨⟨t0, ht0⟩, ⟨t1, ht1⟩, ⟨t2, ht2⟩⟩
-  have h0 : t0 = 0 ∨ t0 = 1 ∨ t0 = 2 := by omega
-  have h1 : t1 = 0 ∨ t1 = 1 ∨ t1 = 2 := by omega
-  have h2 : t2 = 0 ∨ t2 = 1 ∨ t2 = 2 := by omega
-  rcases h0 with rfl | rfl | rfl <;> rcases h1 with rfl | rfl | rfl <;> rcases h2 with rfl | rfl | rfl <;>
-    (unfold w3ef_applyMap W3efVec.smul; simp [hd2])
+  unfold w3ef_applyMap W3efVec.smul
+  dsimp only
+  simp only [w3ef_ite_smul, hd2]
 
 theorem w3ef_applyMap_sum (m : W3efMap3) (u : W3efVec) :
     (w3ef_applyMap m u).v0 + (w3ef_applyMap m u).v1 + (w3ef_applyMap m u).v2 =
       u.v0 + u.v1 + u.v2 := by
-  rcases m with ⟨⟨t0, ht0⟩, ⟨t1, ht1⟩, ⟨t2, ht2⟩⟩
-  have h0 : t0 = 0 ∨ t0 = 1 ∨ t0 = 2 := by omega
-  have h1 : t1 = 0 ∨ t1 = 1 ∨ t1 = 2 := by omega
-  have h2 : t2 = 0 ∨ t2 = 1 ∨ t2 = 2 := by omega
-  rcases h0 with rfl | rfl | rfl <;> rcases h1 with rfl | rfl | rfl <;> rcases h2 with rfl | rfl | rfl <;>
-    (unfold w3ef_applyMap; simp; try omega)
+  have h0 := w3ef_ite_sum3 m.t0 u.v0
+  have h1 := w3ef_ite_sum3 m.t1 u.v1
+  have h2 := w3ef_ite_sum3 m.t2 u.v2
+  unfold w3ef_applyMap
+  dsimp only
+  omega
 
 theorem w3ef_applyMap_nonneg (m : W3efMap3) {u : W3efVec} (h : u.nonneg) :
     (w3ef_applyMap m u).nonneg := by
   rcases h with ⟨hu0, hu1, hu2⟩
-  rcases m with ⟨⟨t0, ht0⟩, ⟨t1, ht1⟩, ⟨t2, ht2⟩⟩
-  have h0 : t0 = 0 ∨ t0 = 1 ∨ t0 = 2 := by omega
-  have h1 : t1 = 0 ∨ t1 = 1 ∨ t1 = 2 := by omega
-  have h2 : t2 = 0 ∨ t2 = 1 ∨ t2 = 2 := by omega
-  rcases h0 with rfl | rfl | rfl <;> rcases h1 with rfl | rfl | rfl <;> rcases h2 with rfl | rfl | rfl <;>
-    (unfold w3ef_applyMap W3efVec.nonneg; dsimp only; refine ⟨by omega, by omega, by omega⟩)
+  unfold w3ef_applyMap W3efVec.nonneg
+  dsimp only
+  have a00 := w3ef_ite_nonneg (m.t0.val = 0) hu0
+  have a10 := w3ef_ite_nonneg (m.t1.val = 0) hu1
+  have a20 := w3ef_ite_nonneg (m.t2.val = 0) hu2
+  have a01 := w3ef_ite_nonneg (m.t0.val = 1) hu0
+  have a11 := w3ef_ite_nonneg (m.t1.val = 1) hu1
+  have a21 := w3ef_ite_nonneg (m.t2.val = 1) hu2
+  have a02 := w3ef_ite_nonneg (m.t0.val = 2) hu0
+  have a12 := w3ef_ite_nonneg (m.t1.val = 2) hu1
+  have a22 := w3ef_ite_nonneg (m.t2.val = 2) hu2
+  exact ⟨by omega, by omega, by omega⟩
 
 theorem w3ef_step0_inW (L : W3efLayer3) {u : W3efVec} (h : u.inW) : (w3ef_step0 L u).inW := by
   unfold W3efVec.inW w3ef_step0 W3efVec.add
@@ -2644,14 +2673,32 @@ theorem w3ef_applyMap_permVec (p : W3efPerm3) (m : W3efMap3) (u : W3efVec) :
     w3ef_applyMap m (p.permVec u) = w3ef_applyMap (p.inv.precompMap m) u := by
   cases p <;> (unfold W3efPerm3.permVec W3efPerm3.inv W3efPerm3.precompMap w3ef_applyMap; dsimp only; try (congr 1 <;> omega))
 
+private theorem w3ef_ite_postcomp0 (p : W3efPerm3) (t : Fin 3) (x : Int) :
+    (if (p.eval t).val = 0 then x else 0) = if t.val = (p.inv.eval ⟨0, by decide⟩).val then x else 0 := by
+  rcases t with ⟨tv, htv⟩
+  have ht : tv = 0 ∨ tv = 1 ∨ tv = 2 := by omega
+  cases p <;> rcases ht with rfl | rfl | rfl <;> rfl
+
+private theorem w3ef_ite_postcomp1 (p : W3efPerm3) (t : Fin 3) (x : Int) :
+    (if (p.eval t).val = 1 then x else 0) = if t.val = (p.inv.eval ⟨1, by decide⟩).val then x else 0 := by
+  rcases t with ⟨tv, htv⟩
+  have ht : tv = 0 ∨ tv = 1 ∨ tv = 2 := by omega
+  cases p <;> rcases ht with rfl | rfl | rfl <;> rfl
+
+private theorem w3ef_ite_postcomp2 (p : W3efPerm3) (t : Fin 3) (x : Int) :
+    (if (p.eval t).val = 2 then x else 0) = if t.val = (p.inv.eval ⟨2, by decide⟩).val then x else 0 := by
+  rcases t with ⟨tv, htv⟩
+  have ht : tv = 0 ∨ tv = 1 ∨ tv = 2 := by omega
+  cases p <;> rcases ht with rfl | rfl | rfl <;> rfl
+
 theorem w3ef_applyMap_postcomp (p : W3efPerm3) (m : W3efMap3) (u : W3efVec) :
     w3ef_applyMap (p.postcompMap m) u = p.inv.permVec (w3ef_applyMap m u) := by
-  rcases m with ⟨⟨t0, ht0⟩, ⟨t1, ht1⟩, ⟨t2, ht2⟩⟩
-  have h0 : t0 = 0 ∨ t0 = 1 ∨ t0 = 2 := by omega
-  have h1 : t1 = 0 ∨ t1 = 1 ∨ t1 = 2 := by omega
-  have h2 : t2 = 0 ∨ t2 = 1 ∨ t2 = 2 := by omega
-  cases p <;> rcases h0 with rfl | rfl | rfl <;> rcases h1 with rfl | rfl | rfl <;> rcases h2 with rfl | rfl | rfl <;>
-    (unfold W3efPerm3.postcompMap W3efPerm3.eval W3efPerm3.inv W3efPerm3.permVec w3ef_applyMap; simp)
+  unfold W3efPerm3.postcompMap w3ef_applyMap
+  dsimp only
+  rw [w3ef_ite_postcomp0 p m.t0 u.v0, w3ef_ite_postcomp0 p m.t1 u.v1, w3ef_ite_postcomp0 p m.t2 u.v2,
+      w3ef_ite_postcomp1 p m.t0 u.v0, w3ef_ite_postcomp1 p m.t1 u.v1, w3ef_ite_postcomp1 p m.t2 u.v2,
+      w3ef_ite_postcomp2 p m.t0 u.v0, w3ef_ite_postcomp2 p m.t1 u.v1, w3ef_ite_postcomp2 p m.t2 u.v2]
+  cases p <;> rfl
 
 theorem w3ef_step0_permVec (p : W3efPerm3) (L : W3efLayer3) (u : W3efVec) :
     w3ef_step0 L (p.permVec u) = w3ef_step0 (p.inv.precompLayer L) u := by
@@ -2710,6 +2757,49 @@ def W3efCanonMap3.toMap : W3efCanonMap3 → W3efMap3
 
 private def w3ef_allPerm3 : List W3efPerm3 := [.p012, .p021, .p102, .p120, .p201, .p210]
 private def w3ef_allCanon3 : List W3efCanonMap3 := [.c012, .c001, .c010, .c100, .c000]
+private def w3ef_allFin3 : List (Fin 3) := [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨2, by decide⟩]
+
+private theorem w3ef_fin3_cases (x : Fin 3) :
+    x = ⟨0, by decide⟩ ∨ x = ⟨1, by decide⟩ ∨ x = ⟨2, by decide⟩ := by
+  rcases x with ⟨v, hv⟩
+  have h : v = 0 ∨ v = 1 ∨ v = 2 := by omega
+  rcases h with rfl | rfl | rfl
+  · exact Or.inl rfl
+  · exact Or.inr (Or.inl rfl)
+  · exact Or.inr (Or.inr rfl)
+
+private theorem w3ef_mem_allFin3 (x : Fin 3) : x ∈ w3ef_allFin3 := by
+  rcases w3ef_fin3_cases x with rfl | rfl | rfl
+  · exact List.Mem.head _
+  · exact List.Mem.tail _ (List.Mem.head _)
+  · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))
+
+private theorem w3ef_mem_allCanon3 (c : W3efCanonMap3) : c ∈ w3ef_allCanon3 := by
+  cases c
+  · exact List.Mem.head _
+  · exact List.Mem.tail _ (List.Mem.head _)
+  · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))
+  · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))
+  · exact List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))
+
+private def w3ef_forAll27 (f : Fin 3 → Fin 3 → Fin 3 → Bool) : Bool :=
+  w3ef_allFin3.all (fun b0 =>
+    w3ef_allFin3.all (fun b1 =>
+      w3ef_allFin3.all (fun b2 => f b0 b1 b2)))
+
+private theorem w3ef_of_forAll27 {f : Fin 3 → Fin 3 → Fin 3 → Bool}
+    (h : w3ef_forAll27 f = true) (b0 b1 b2 : Fin 3) : f b0 b1 b2 = true := by
+  have h1 := List.all_eq_true.mp h b0 (w3ef_mem_allFin3 b0)
+  have h2 := List.all_eq_true.mp h1 b1 (w3ef_mem_allFin3 b1)
+  exact List.all_eq_true.mp h2 b2 (w3ef_mem_allFin3 b2)
+
+private def w3ef_forAllCanon135 (f : W3efCanonMap3 → Fin 3 → Fin 3 → Fin 3 → Bool) : Bool :=
+  w3ef_allCanon3.all (fun c => w3ef_forAll27 (f c))
+
+private theorem w3ef_of_forAllCanon135 {f : W3efCanonMap3 → Fin 3 → Fin 3 → Fin 3 → Bool}
+    (h : w3ef_forAllCanon135 f = true) (c : W3efCanonMap3) (b0 b1 b2 : Fin 3) :
+    f c b0 b1 b2 = true :=
+  w3ef_of_forAll27 (List.all_eq_true.mp h c (w3ef_mem_allCanon3 c)) b0 b1 b2
 
 /-- Constructive `S_3`-canonicalizer for any `m ∈ T_3` (checked on all 27 maps by kernel `decide`). -/
 private def w3ef_canonCheck (t0 t1 t2 : Fin 3) : Bool :=
@@ -2854,8 +2944,8 @@ private def w3ef_s2Check (c : W3efCanonMap3) (b0 b1 b2 : Fin 3) : Bool :=
   decide (s ≤ 16) && (decide (s ≤ 14) || w3ef_matchesS2_4 w0 w1 w2 w3 || w3ef_matchesS2_6 w0 w1 w2 w3)
 
 private theorem w3ef_s2Check_all :
-    ∀ (c : W3efCanonMap3) (b0 b1 b2 : Fin 3), w3ef_s2Check c b0 b1 b2 = true := by
-  intro c; cases c <;> decide
+    ∀ (c : W3efCanonMap3) (b0 b1 b2 : Fin 3), w3ef_s2Check c b0 b1 b2 = true :=
+  w3ef_of_forAllCanon135 (by decide)
 
 /-- Step 3 check on `S2[4]` across all `5 × 27 = 135` output-canonicalized layers `L_3` (`≤ 44`). -/
 private def w3ef_s3Check4 (c : W3efCanonMap3) (b0 b1 b2 : Fin 3) : Bool :=
@@ -2864,8 +2954,8 @@ private def w3ef_s3Check4 (c : W3efCanonMap3) (b0 b1 b2 : Fin 3) : Bool :=
           w3ef_step1L1 L w3ef_S2_4_a2 + w3ef_step1L1 L w3ef_S2_4_a2 ≤ 44)
 
 private theorem w3ef_s3Check4_all :
-    ∀ (c : W3efCanonMap3) (b0 b1 b2 : Fin 3), w3ef_s3Check4 c b0 b1 b2 = true := by
-  intro c; cases c <;> decide
+    ∀ (c : W3efCanonMap3) (b0 b1 b2 : Fin 3), w3ef_s3Check4 c b0 b1 b2 = true :=
+  w3ef_of_forAllCanon135 (by decide)
 
 /-- Step 3 check on `S2[6]` across all `5 × 27 = 135` output-canonicalized layers `L_3` (`≤ 44`). -/
 private def w3ef_s3Check6 (c : W3efCanonMap3) (b0 b1 b2 : Fin 3) : Bool :=
@@ -2874,8 +2964,8 @@ private def w3ef_s3Check6 (c : W3efCanonMap3) (b0 b1 b2 : Fin 3) : Bool :=
           w3ef_step1L1 L w3ef_S2_6_b2 + w3ef_step1L1 L w3ef_S2_6_b2 ≤ 44)
 
 private theorem w3ef_s3Check6_all :
-    ∀ (c : W3efCanonMap3) (b0 b1 b2 : Fin 3), w3ef_s3Check6 c b0 b1 b2 = true := by
-  intro c; cases c <;> decide
+    ∀ (c : W3efCanonMap3) (b0 b1 b2 : Fin 3), w3ef_s3Check6 c b0 b1 b2 = true :=
+  w3ef_of_forAllCanon135 (by decide)
 
 private theorem w3ef_s3_S2_4_bound (L : W3efLayer3) :
     w3ef_step1L1 L w3ef_S2_4_a0 + w3ef_step1L1 L w3ef_S2_4_a1 +
@@ -3089,6 +3179,370 @@ theorem w3ef_width3_three_step_l1_le_11_div_4 (L1 L2 L3 : W3efLayer3) (u : W3efV
         omega
     _ = 22 * (2 * c1 + 2 * c2) := by omega
 
+/-! #### Exact 4-Step Coupled `L_1`-Contraction Bound (`≤ 15/4 = 120/32`, Tight on `u_A`) -/
+
+def w3ef_step4L1 (L1 L2 L3 L4 : W3efLayer3) (u : W3efVec) : Int :=
+  w3ef_step3L1 L2 L3 L4 (w3ef_step0 L1 u) + w3ef_step3L1 L2 L3 L4 (w3ef_step1 L1 u)
+
+theorem w3ef_step3L1_neg (L1 L2 L3 : W3efLayer3) (u : W3efVec) :
+    w3ef_step3L1 L1 L2 L3 u.neg = w3ef_step3L1 L1 L2 L3 u := by
+  unfold w3ef_step3L1
+  rw [w3ef_step0_neg, w3ef_step1_neg, w3ef_step2L1_neg, w3ef_step2L1_neg]
+
+private theorem w3ef_step3L1_of_eqSigned {L1 L2 L3 : W3efLayer3} {v u : W3efVec}
+    (h : w3ef_eqSigned v u = true) : w3ef_step3L1 L1 L2 L3 v = w3ef_step3L1 L1 L2 L3 u := by
+  unfold w3ef_eqSigned at h
+  rw [Bool.or_eq_true] at h
+  rcases h with h1 | h2
+  · rw [eq_of_beq h1]
+  · rw [eq_of_beq h2, w3ef_step3L1_neg]
+
+theorem w3ef_step4L1_add_le (L1 L2 L3 L4 : W3efLayer3) (u v : W3efVec) :
+    w3ef_step4L1 L1 L2 L3 L4 (u.add v) ≤ w3ef_step4L1 L1 L2 L3 L4 u + w3ef_step4L1 L1 L2 L3 L4 v := by
+  unfold w3ef_step4L1
+  rw [w3ef_step0_add, w3ef_step1_add]
+  have h0 := w3ef_step3L1_add_le L2 L3 L4 (w3ef_step0 L1 u) (w3ef_step0 L1 v)
+  have h1 := w3ef_step3L1_add_le L2 L3 L4 (w3ef_step1 L1 u) (w3ef_step1 L1 v)
+  omega
+
+theorem w3ef_step4L1_smul (L1 L2 L3 L4 : W3efLayer3) {c : Int} (hc : 0 ≤ c) (u : W3efVec) :
+    w3ef_step4L1 L1 L2 L3 L4 (u.smul c) = c * w3ef_step4L1 L1 L2 L3 L4 u := by
+  unfold w3ef_step4L1
+  rw [w3ef_step0_smul, w3ef_step1_smul, w3ef_step3L1_smul L2 L3 L4 hc, w3ef_step3L1_smul L2 L3 L4 hc]
+  poly_ring_r
+
+theorem w3ef_step4L1_permVec (p : W3efPerm3) (L1 L2 L3 L4 : W3efLayer3) (u : W3efVec) :
+    w3ef_step4L1 L1 L2 L3 L4 (p.permVec u) = w3ef_step4L1 (p.inv.precompLayer L1) L2 L3 L4 u := by
+  unfold w3ef_step4L1
+  rw [w3ef_step0_permVec, w3ef_step1_permVec]
+
+private def w3ef_s34Check4 (c3 : W3efCanonMap3) (b0 b1 b2 : Fin 3) : Bool :=
+  let L3 : W3efLayer3 := ⟨c3.toMap, ⟨b0, b1, b2⟩⟩
+  let x0 := w3ef_step0 L3 w3ef_S2_4_a0
+  let x1 := w3ef_step1 L3 w3ef_S2_4_a0
+  let x2 := w3ef_step0 L3 w3ef_S2_4_a1
+  let x3 := w3ef_step1 L3 w3ef_S2_4_a1
+  let x4 := w3ef_step0 L3 w3ef_S2_4_a2
+  let x5 := w3ef_step1 L3 w3ef_S2_4_a2
+  let s3 := x0.l1 + x1.l1 + x2.l1 + x3.l1 + x4.l1 + x5.l1 + x4.l1 + x5.l1
+  decide (s3 ≤ 40) ||
+    w3ef_allCanon3.all (fun c4 =>
+      w3ef_allFin3.all (fun d0 =>
+        w3ef_allFin3.all (fun d1 =>
+          w3ef_allFin3.all (fun d2 =>
+            let L4 : W3efLayer3 := ⟨c4.toMap, ⟨d0, d1, d2⟩⟩
+            decide (w3ef_step1L1 L4 x0 + w3ef_step1L1 L4 x1 +
+                    w3ef_step1L1 L4 x2 + w3ef_step1L1 L4 x3 +
+                    w3ef_step1L1 L4 x4 + w3ef_step1L1 L4 x5 +
+                    w3ef_step1L1 L4 x4 + w3ef_step1L1 L4 x5 ≤ 120)))))
+
+private theorem w3ef_s34Check4_all :
+    ∀ (c3 : W3efCanonMap3) (b0 b1 b2 : Fin 3), w3ef_s34Check4 c3 b0 b1 b2 = true :=
+  w3ef_of_forAllCanon135 (by decide)
+
+private def w3ef_s34Check6 (c3 : W3efCanonMap3) (b0 b1 b2 : Fin 3) : Bool :=
+  let L3 : W3efLayer3 := ⟨c3.toMap, ⟨b0, b1, b2⟩⟩
+  let x0 := w3ef_step0 L3 w3ef_S2_6_b0
+  let x1 := w3ef_step1 L3 w3ef_S2_6_b0
+  let x2 := w3ef_step0 L3 w3ef_S2_6_b1
+  let x3 := w3ef_step1 L3 w3ef_S2_6_b1
+  let x4 := w3ef_step0 L3 w3ef_S2_6_b2
+  let x5 := w3ef_step1 L3 w3ef_S2_6_b2
+  let s3 := x0.l1 + x1.l1 + x2.l1 + x3.l1 + x4.l1 + x5.l1 + x4.l1 + x5.l1
+  decide (s3 ≤ 40) ||
+    w3ef_allCanon3.all (fun c4 =>
+      w3ef_allFin3.all (fun d0 =>
+        w3ef_allFin3.all (fun d1 =>
+          w3ef_allFin3.all (fun d2 =>
+            let L4 : W3efLayer3 := ⟨c4.toMap, ⟨d0, d1, d2⟩⟩
+            decide (w3ef_step1L1 L4 x0 + w3ef_step1L1 L4 x1 +
+                    w3ef_step1L1 L4 x2 + w3ef_step1L1 L4 x3 +
+                    w3ef_step1L1 L4 x4 + w3ef_step1L1 L4 x5 +
+                    w3ef_step1L1 L4 x4 + w3ef_step1L1 L4 x5 ≤ 120)))))
+
+private theorem w3ef_s34Check6_c012 : ∀ b0 b1 b2 : Fin 3, w3ef_s34Check6 .c012 b0 b1 b2 = true :=
+  w3ef_of_forAll27 (by decide)
+private theorem w3ef_s34Check6_c001 : ∀ b0 b1 b2 : Fin 3, w3ef_s34Check6 .c001 b0 b1 b2 = true :=
+  w3ef_of_forAll27 (by decide)
+private theorem w3ef_s34Check6_c010 : ∀ b0 b1 b2 : Fin 3, w3ef_s34Check6 .c010 b0 b1 b2 = true :=
+  w3ef_of_forAll27 (by decide)
+private theorem w3ef_s34Check6_c100 : ∀ b0 b1 b2 : Fin 3, w3ef_s34Check6 .c100 b0 b1 b2 = true :=
+  w3ef_of_forAll27 (by decide)
+private theorem w3ef_s34Check6_c000 : ∀ b0 b1 b2 : Fin 3, w3ef_s34Check6 .c000 b0 b1 b2 = true :=
+  w3ef_of_forAll27 (by decide)
+
+private theorem w3ef_s34Check6_all :
+    ∀ (c3 : W3efCanonMap3) (b0 b1 b2 : Fin 3), w3ef_s34Check6 c3 b0 b1 b2 = true
+  | .c012 => w3ef_s34Check6_c012
+  | .c001 => w3ef_s34Check6_c001
+  | .c010 => w3ef_s34Check6_c010
+  | .c100 => w3ef_s34Check6_c100
+  | .c000 => w3ef_s34Check6_c000
+
+private theorem w3ef_s34_S2_4_bound (L3 L4 : W3efLayer3) :
+    w3ef_step2L1 L3 L4 w3ef_S2_4_a0 + w3ef_step2L1 L3 L4 w3ef_S2_4_a1 +
+    w3ef_step2L1 L3 L4 w3ef_S2_4_a2 + w3ef_step2L1 L3 L4 w3ef_S2_4_a2 ≤ 120 := by
+  obtain ⟨q, c3, hqc⟩ := w3ef_canonMap3_exists L3.m0
+  rcases hm1 : q.postcompMap L3.m1 with ⟨b0, b1, b2⟩
+  let L3c : W3efLayer3 := ⟨c3.toMap, ⟨b0, b1, b2⟩⟩
+  have hL3' : q.postcompLayer L3 = L3c := by
+    dsimp [L3c, W3efPerm3.postcompLayer]; rw [hqc, hm1]
+  let L4' : W3efLayer3 := q.inv.precompLayer L4
+  have hcancel : q.inv.inv.precompLayer L4' = L4 := by
+    dsimp [L4', W3efPerm3.precompLayer, W3efPerm3.precompMap, W3efPerm3.inv]
+    cases q <;> rfl
+  have hshift : ∀ u, w3ef_step2L1 L3 L4 u = w3ef_step2L1 L3c L4' u := by
+    intro u; unfold w3ef_step2L1
+    have hp0 : w3ef_step0 L3c u = q.inv.permVec (w3ef_step0 L3 u) := by
+      rw [← hL3']; exact w3ef_step0_postcomp q L3 u
+    have hp1 : w3ef_step1 L3c u = q.inv.permVec (w3ef_step1 L3 u) := by
+      rw [← hL3']; exact w3ef_step1_postcomp q L3 u
+    rw [hp0, hp1, w3ef_step1L1_permVec, w3ef_step1L1_permVec, hcancel]
+  rw [hshift w3ef_S2_4_a0, hshift w3ef_S2_4_a1, hshift w3ef_S2_4_a2]
+  have hc := w3ef_s34Check4_all c3 b0 b1 b2
+  unfold w3ef_s34Check4 at hc
+  dsimp only [L3c] at *
+  let x0 := w3ef_step0 ⟨c3.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S2_4_a0
+  let x1 := w3ef_step1 ⟨c3.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S2_4_a0
+  let x2 := w3ef_step0 ⟨c3.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S2_4_a1
+  let x3 := w3ef_step1 ⟨c3.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S2_4_a1
+  let x4 := w3ef_step0 ⟨c3.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S2_4_a2
+  let x5 := w3ef_step1 ⟨c3.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S2_4_a2
+  rw [Bool.or_eq_true] at hc
+  rcases hc with hs3Dec | hc
+  · have hs3 : x0.l1 + x1.l1 + x2.l1 + x3.l1 + x4.l1 + x5.l1 + x4.l1 + x5.l1 ≤ 40 :=
+      of_decide_eq_true hs3Dec
+    have hA0 : w3ef_S2_4_a0.inW := rfl
+    have hA1 : w3ef_S2_4_a1.inW := rfl
+    have hA2 : w3ef_S2_4_a2.inW := rfl
+    have h0 := w3ef_one_step_l1_le L4' x0 (w3ef_step0_inW _ hA0)
+    have h1 := w3ef_one_step_l1_le L4' x1 (w3ef_step1_inW _ _)
+    have h2 := w3ef_one_step_l1_le L4' x2 (w3ef_step0_inW _ hA1)
+    have h3 := w3ef_one_step_l1_le L4' x3 (w3ef_step1_inW _ _)
+    have h4 := w3ef_one_step_l1_le L4' x4 (w3ef_step0_inW _ hA2)
+    have h5 := w3ef_one_step_l1_le L4' x5 (w3ef_step1_inW _ _)
+    unfold w3ef_step2L1
+    change (w3ef_step1L1 L4' x0 + w3ef_step1L1 L4' x1) +
+           (w3ef_step1L1 L4' x2 + w3ef_step1L1 L4' x3) +
+           (w3ef_step1L1 L4' x4 + w3ef_step1L1 L4' x5) +
+           (w3ef_step1L1 L4' x4 + w3ef_step1L1 L4' x5) ≤ 120
+    omega
+  · obtain ⟨p4, c4, hp4⟩ := w3ef_canonMap3_exists L4'.m0
+    rcases hd : p4.postcompMap L4'.m1 with ⟨d0, d1, d2⟩
+    let L4c : W3efLayer3 := ⟨c4.toMap, ⟨d0, d1, d2⟩⟩
+    have hL4c : p4.postcompLayer L4' = L4c := by
+      dsimp [L4c, W3efPerm3.postcompLayer]; rw [hp4, hd]
+    have hinv : ∀ u, w3ef_step1L1 L4' u = w3ef_step1L1 L4c u :=
+      fun u => by rw [← hL4c]; exact (w3ef_step1L1_postcomp p4 L4' u).symm
+    have h1 := List.all_eq_true.mp hc c4 (w3ef_mem_allCanon3 c4)
+    have h2 := List.all_eq_true.mp h1 d0 (w3ef_mem_allFin3 d0)
+    have h3 := List.all_eq_true.mp h2 d1 (w3ef_mem_allFin3 d1)
+    have h4 := of_decide_eq_true (List.all_eq_true.mp h3 d2 (w3ef_mem_allFin3 d2))
+    unfold w3ef_step2L1
+    change (w3ef_step1L1 L4' x0 + w3ef_step1L1 L4' x1) +
+           (w3ef_step1L1 L4' x2 + w3ef_step1L1 L4' x3) +
+           (w3ef_step1L1 L4' x4 + w3ef_step1L1 L4' x5) +
+           (w3ef_step1L1 L4' x4 + w3ef_step1L1 L4' x5) ≤ 120
+    rw [hinv x0, hinv x1, hinv x2, hinv x3, hinv x4, hinv x5]
+    dsimp only [L4c, x0, x1, x2, x3, x4, x5] at h4 ⊢
+    omega
+
+private theorem w3ef_s34_S2_6_bound (L3 L4 : W3efLayer3) :
+    w3ef_step2L1 L3 L4 w3ef_S2_6_b0 + w3ef_step2L1 L3 L4 w3ef_S2_6_b1 +
+    w3ef_step2L1 L3 L4 w3ef_S2_6_b2 + w3ef_step2L1 L3 L4 w3ef_S2_6_b2 ≤ 120 := by
+  obtain ⟨q, c3, hqc⟩ := w3ef_canonMap3_exists L3.m0
+  rcases hm1 : q.postcompMap L3.m1 with ⟨b0, b1, b2⟩
+  let L3c : W3efLayer3 := ⟨c3.toMap, ⟨b0, b1, b2⟩⟩
+  have hL3' : q.postcompLayer L3 = L3c := by
+    dsimp [L3c, W3efPerm3.postcompLayer]; rw [hqc, hm1]
+  let L4' : W3efLayer3 := q.inv.precompLayer L4
+  have hcancel : q.inv.inv.precompLayer L4' = L4 := by
+    dsimp [L4', W3efPerm3.precompLayer, W3efPerm3.precompMap, W3efPerm3.inv]
+    cases q <;> rfl
+  have hshift : ∀ u, w3ef_step2L1 L3 L4 u = w3ef_step2L1 L3c L4' u := by
+    intro u; unfold w3ef_step2L1
+    have hp0 : w3ef_step0 L3c u = q.inv.permVec (w3ef_step0 L3 u) := by
+      rw [← hL3']; exact w3ef_step0_postcomp q L3 u
+    have hp1 : w3ef_step1 L3c u = q.inv.permVec (w3ef_step1 L3 u) := by
+      rw [← hL3']; exact w3ef_step1_postcomp q L3 u
+    rw [hp0, hp1, w3ef_step1L1_permVec, w3ef_step1L1_permVec, hcancel]
+  rw [hshift w3ef_S2_6_b0, hshift w3ef_S2_6_b1, hshift w3ef_S2_6_b2]
+  have hc := w3ef_s34Check6_all c3 b0 b1 b2
+  unfold w3ef_s34Check6 at hc
+  dsimp only [L3c] at *
+  let x0 := w3ef_step0 ⟨c3.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S2_6_b0
+  let x1 := w3ef_step1 ⟨c3.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S2_6_b0
+  let x2 := w3ef_step0 ⟨c3.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S2_6_b1
+  let x3 := w3ef_step1 ⟨c3.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S2_6_b1
+  let x4 := w3ef_step0 ⟨c3.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S2_6_b2
+  let x5 := w3ef_step1 ⟨c3.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S2_6_b2
+  rw [Bool.or_eq_true] at hc
+  rcases hc with hs3Dec | hc
+  · have hs3 : x0.l1 + x1.l1 + x2.l1 + x3.l1 + x4.l1 + x5.l1 + x4.l1 + x5.l1 ≤ 40 :=
+      of_decide_eq_true hs3Dec
+    have hB0 : w3ef_S2_6_b0.inW := rfl
+    have hB1 : w3ef_S2_6_b1.inW := rfl
+    have hB2 : w3ef_S2_6_b2.inW := rfl
+    have h0 := w3ef_one_step_l1_le L4' x0 (w3ef_step0_inW _ hB0)
+    have h1 := w3ef_one_step_l1_le L4' x1 (w3ef_step1_inW _ _)
+    have h2 := w3ef_one_step_l1_le L4' x2 (w3ef_step0_inW _ hB1)
+    have h3 := w3ef_one_step_l1_le L4' x3 (w3ef_step1_inW _ _)
+    have h4 := w3ef_one_step_l1_le L4' x4 (w3ef_step0_inW _ hB2)
+    have h5 := w3ef_one_step_l1_le L4' x5 (w3ef_step1_inW _ _)
+    unfold w3ef_step2L1
+    change (w3ef_step1L1 L4' x0 + w3ef_step1L1 L4' x1) +
+           (w3ef_step1L1 L4' x2 + w3ef_step1L1 L4' x3) +
+           (w3ef_step1L1 L4' x4 + w3ef_step1L1 L4' x5) +
+           (w3ef_step1L1 L4' x4 + w3ef_step1L1 L4' x5) ≤ 120
+    omega
+  · obtain ⟨p4, c4, hp4⟩ := w3ef_canonMap3_exists L4'.m0
+    rcases hd : p4.postcompMap L4'.m1 with ⟨d0, d1, d2⟩
+    let L4c : W3efLayer3 := ⟨c4.toMap, ⟨d0, d1, d2⟩⟩
+    have hL4c : p4.postcompLayer L4' = L4c := by
+      dsimp [L4c, W3efPerm3.postcompLayer]; rw [hp4, hd]
+    have hinv : ∀ u, w3ef_step1L1 L4' u = w3ef_step1L1 L4c u :=
+      fun u => by rw [← hL4c]; exact (w3ef_step1L1_postcomp p4 L4' u).symm
+    have h1 := List.all_eq_true.mp hc c4 (w3ef_mem_allCanon3 c4)
+    have h2 := List.all_eq_true.mp h1 d0 (w3ef_mem_allFin3 d0)
+    have h3 := List.all_eq_true.mp h2 d1 (w3ef_mem_allFin3 d1)
+    have h4 := of_decide_eq_true (List.all_eq_true.mp h3 d2 (w3ef_mem_allFin3 d2))
+    unfold w3ef_step2L1
+    change (w3ef_step1L1 L4' x0 + w3ef_step1L1 L4' x1) +
+           (w3ef_step1L1 L4' x2 + w3ef_step1L1 L4' x3) +
+           (w3ef_step1L1 L4' x4 + w3ef_step1L1 L4' x5) +
+           (w3ef_step1L1 L4' x4 + w3ef_step1L1 L4' x5) ≤ 120
+    rw [hinv x0, hinv x1, hinv x2, hinv x3, hinv x4, hinv x5]
+    dsimp only [L4c, x0, x1, x2, x3, x4, x5] at h4 ⊢
+    omega
+
+private theorem w3ef_step3L1_S1crit_le_120 (L2 L3 L4 : W3efLayer3) :
+    w3ef_step3L1 L2 L3 L4 w3ef_S1v0 + w3ef_step3L1 L2 L3 L4 w3ef_S1v1 ≤ 120 := by
+  obtain ⟨q, c, hqc⟩ := w3ef_canonMap3_exists L2.m0
+  rcases hm1 : q.postcompMap L2.m1 with ⟨b0, b1, b2⟩
+  let L2c : W3efLayer3 := ⟨c.toMap, ⟨b0, b1, b2⟩⟩
+  have hL2' : q.postcompLayer L2 = L2c := by
+    dsimp [L2c, W3efPerm3.postcompLayer]; rw [hqc, hm1]
+  let L3' : W3efLayer3 := q.inv.precompLayer L3
+  have hcancel : q.inv.inv.precompLayer L3' = L3 := by
+    dsimp [L3', W3efPerm3.precompLayer, W3efPerm3.precompMap, W3efPerm3.inv]
+    cases q <;> rfl
+  have hstep_shift : ∀ u, w3ef_step3L1 L2 L3 L4 u = w3ef_step3L1 L2c L3' L4 u := by
+    intro u; unfold w3ef_step3L1
+    have hp0 : w3ef_step0 L2c u = q.inv.permVec (w3ef_step0 L2 u) := by
+      rw [← hL2']; exact w3ef_step0_postcomp q L2 u
+    have hp1 : w3ef_step1 L2c u = q.inv.permVec (w3ef_step1 L2 u) := by
+      rw [← hL2']; exact w3ef_step1_postcomp q L2 u
+    rw [hp0, hp1, w3ef_step2L1_permVec, w3ef_step2L1_permVec, hcancel]
+  rw [hstep_shift w3ef_S1v0, hstep_shift w3ef_S1v1]
+  have hc := w3ef_s2Check_all c b0 b1 b2
+  unfold w3ef_s2Check at hc
+  rw [Bool.and_eq_true, Bool.or_eq_true, Bool.or_eq_true] at hc
+  unfold w3ef_step3L1
+  rcases hc.2 with (hle14 | hm4) | hm6
+  · have hs14 := of_decide_eq_true hle14
+    have hW0 : w3ef_S1v0.inW := rfl
+    have hW1 : w3ef_S1v1.inW := rfl
+    have hw0 := w3ef_two_step_l1_le L3' L4 (w3ef_step0 L2c w3ef_S1v0) (w3ef_step0_inW L2c hW0)
+    have hw1 := w3ef_two_step_l1_le L3' L4 (w3ef_step1 L2c w3ef_S1v0) (w3ef_step1_inW L2c w3ef_S1v0)
+    have hw2 := w3ef_two_step_l1_le L3' L4 (w3ef_step0 L2c w3ef_S1v1) (w3ef_step0_inW L2c hW1)
+    have hw3 := w3ef_two_step_l1_le L3' L4 (w3ef_step1 L2c w3ef_S1v1) (w3ef_step1_inW L2c w3ef_S1v1)
+    change w3ef_step2L1 L3' L4 (w3ef_step0 L2c w3ef_S1v0) + w3ef_step2L1 L3' L4 (w3ef_step1 L2c w3ef_S1v0) +
+      (w3ef_step2L1 L3' L4 (w3ef_step0 L2c w3ef_S1v1) + w3ef_step2L1 L3' L4 (w3ef_step1 L2c w3ef_S1v1)) ≤ 120
+    dsimp only [L2c] at hw0 hw1 hw2 hw3 ⊢
+    omega
+  · unfold w3ef_matchesS2_4 at hm4
+    rw [List.any_eq_true] at hm4
+    obtain ⟨p, _, hp⟩ := hm4
+    rw [Bool.and_eq_true, Bool.or_eq_true, Bool.or_eq_true] at hp
+    have hL3p := w3ef_s34_S2_4_bound (p.inv.precompLayer L3') L4
+    rcases hp.1 with h01 | h01 <;> rcases hp.2 with h23 | h23 <;>
+    · rw [Bool.and_eq_true] at h01 h23
+      change w3ef_step2L1 L3' L4 (w3ef_step0 ⟨c.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S1v0) +
+        w3ef_step2L1 L3' L4 (w3ef_step1 ⟨c.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S1v0) +
+        (w3ef_step2L1 L3' L4 (w3ef_step0 ⟨c.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S1v1) +
+         w3ef_step2L1 L3' L4 (w3ef_step1 ⟨c.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S1v1)) ≤ 120
+      rw [w3ef_step2L1_of_eqSigned h01.1, w3ef_step2L1_of_eqSigned h01.2,
+          w3ef_step2L1_of_eqSigned h23.1, w3ef_step2L1_of_eqSigned h23.2]
+      simp only [w3ef_step2L1_permVec]
+      omega
+  · unfold w3ef_matchesS2_6 at hm6
+    rw [List.any_eq_true] at hm6
+    obtain ⟨p, _, hp⟩ := hm6
+    rw [Bool.and_eq_true, Bool.and_eq_true, Bool.or_eq_true] at hp
+    have hL3p := w3ef_s34_S2_6_bound (p.inv.precompLayer L3') L4
+    rcases hp.1.1 with h01 | h01 <;>
+    · rw [Bool.and_eq_true] at h01
+      change w3ef_step2L1 L3' L4 (w3ef_step0 ⟨c.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S1v0) +
+        w3ef_step2L1 L3' L4 (w3ef_step1 ⟨c.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S1v0) +
+        (w3ef_step2L1 L3' L4 (w3ef_step0 ⟨c.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S1v1) +
+         w3ef_step2L1 L3' L4 (w3ef_step1 ⟨c.toMap, ⟨b0, b1, b2⟩⟩ w3ef_S1v1)) ≤ 120
+      rw [w3ef_step2L1_of_eqSigned h01.1, w3ef_step2L1_of_eqSigned h01.2,
+          w3ef_step2L1_of_eqSigned hp.1.2, w3ef_step2L1_of_eqSigned hp.2]
+      simp only [w3ef_step2L1_permVec]
+      omega
+
+/-- Exact 4-step bound `≤ 120 = 60 · ‖u_A‖_1` on `u_A = (1, -1, 0)`. -/
+theorem w3ef_four_step_uA_le_120 (L1 L2 L3 L4 : W3efLayer3) :
+    w3ef_step4L1 L1 L2 L3 L4 w3ef_uA ≤ 120 := by
+  have hind := w3ef_step_uA_indep_t2 L1
+  have hc := w3ef_s1Check_all L1.m0.t0 L1.m0.t1 L1.m1.t0 L1.m1.t1
+  unfold w3ef_s1Check at hc
+  rw [Bool.and_eq_true, Bool.or_eq_true] at hc
+  unfold w3ef_step4L1
+  rcases hc.2 with hle4 | hcrit
+  · have hs4 := of_decide_eq_true hle4
+    have huAW : w3ef_uA.inW := rfl
+    have h0 := w3ef_width3_three_step_l1_le_11_div_4 L2 L3 L4 (w3ef_step0 L1 w3ef_uA) (w3ef_step0_inW L1 huAW)
+    have h1 := w3ef_width3_three_step_l1_le_11_div_4 L2 L3 L4 (w3ef_step1 L1 w3ef_uA) (w3ef_step1_inW L1 w3ef_uA)
+    rw [hind.1] at h0
+    rw [hind.2] at h1
+    rw [hind.1, hind.2]
+    omega
+  · unfold w3ef_s1MatchesCrit at hcrit
+    rw [List.any_eq_true] at hcrit
+    obtain ⟨p, _, hp⟩ := hcrit
+    rw [Bool.or_eq_true] at hp
+    rw [hind.1, hind.2]
+    rcases hp with hdir | hsw
+    · rw [Bool.and_eq_true] at hdir
+      rw [w3ef_step3L1_of_eqSigned hdir.1, w3ef_step3L1_of_eqSigned hdir.2,
+          w3ef_step3L1_permVec, w3ef_step3L1_permVec]
+      exact w3ef_step3L1_S1crit_le_120 (p.inv.precompLayer L2) L3 L4
+    · rw [Bool.and_eq_true] at hsw
+      rw [w3ef_step3L1_of_eqSigned hsw.1, w3ef_step3L1_of_eqSigned hsw.2,
+          w3ef_step3L1_permVec, w3ef_step3L1_permVec, add_comm]
+      exact w3ef_step3L1_S1crit_le_120 (p.inv.precompLayer L2) L3 L4
+
+/-- **Exact 4-Step `15/4` Coupled `L_1`-Contraction Bound (`w3ef_width3_four_step_l1_le_15_div_4`)**:
+    For every 4-tuple of width-3 transition layers `L1, L2, L3, L4 ∈ T_3 × T_3` and every
+    zero-sum integer vector `u ∈ W = {u_0 + u_1 + u_2 = 0}`, the exact scaled 4-step coupled
+    `L_1`-contraction satisfies `w3ef_step4L1 L1 L2 L3 L4 u ≤ 60 · ‖u‖_1`
+    (equivalently unscaled `60 / 16 = 15 / 4`, matching the unpruned `729^4` Rust search). -/
+theorem w3ef_width3_four_step_l1_le_15_div_4 (L1 L2 L3 L4 : W3efLayer3) (u : W3efVec) (hW : u.inW) :
+    w3ef_step4L1 L1 L2 L3 L4 u ≤ 60 * u.l1 := by
+  obtain ⟨c1, c2, p1, p2, hc1, hc2, hu, hl1⟩ := w3ef_hexagon_decomp u hW
+  rw [hl1, hu]
+  calc w3ef_step4L1 L1 L2 L3 L4 (((p1.permVec w3ef_uA).smul c1).add ((p2.permVec w3ef_uA).smul c2))
+      ≤ w3ef_step4L1 L1 L2 L3 L4 ((p1.permVec w3ef_uA).smul c1) +
+        w3ef_step4L1 L1 L2 L3 L4 ((p2.permVec w3ef_uA).smul c2) := w3ef_step4L1_add_le L1 L2 L3 L4 _ _
+    _ = c1 * w3ef_step4L1 (p1.inv.precompLayer L1) L2 L3 L4 w3ef_uA +
+        c2 * w3ef_step4L1 (p2.inv.precompLayer L1) L2 L3 L4 w3ef_uA := by
+        rw [w3ef_step4L1_smul L1 L2 L3 L4 hc1, w3ef_step4L1_smul L1 L2 L3 L4 hc2,
+            w3ef_step4L1_permVec, w3ef_step4L1_permVec]
+    _ ≤ c1 * 120 + c2 * 120 := by
+        have h1 := Int.mul_le_mul_of_nonneg_left (w3ef_four_step_uA_le_120 (p1.inv.precompLayer L1) L2 L3 L4) hc1
+        have h2 := Int.mul_le_mul_of_nonneg_left (w3ef_four_step_uA_le_120 (p2.inv.precompLayer L1) L2 L3 L4) hc2
+        omega
+    _ = 60 * (2 * c1 + 2 * c2) := by omega
+
+/-- Explicit 4-step tightness witness achieving `w3ef_step4L1 = 120 = 60 · ‖u_A‖_1` (`120 / 32 = 15 / 4`). -/
+theorem w3ef_four_step_120_tight :
+    let L1 : W3efLayer3 := ⟨⟨⟨0, by decide⟩, ⟨1, by decide⟩, ⟨0, by decide⟩⟩, ⟨⟨0, by decide⟩, ⟨2, by decide⟩, ⟨0, by decide⟩⟩⟩
+    let L2 : W3efLayer3 := ⟨⟨⟨0, by decide⟩, ⟨1, by decide⟩, ⟨1, by decide⟩⟩, ⟨⟨2, by decide⟩, ⟨0, by decide⟩, ⟨1, by decide⟩⟩⟩
+    let L3 : W3efLayer3 := ⟨⟨⟨0, by decide⟩, ⟨1, by decide⟩, ⟨2, by decide⟩⟩, ⟨⟨1, by decide⟩, ⟨2, by decide⟩, ⟨0, by decide⟩⟩⟩
+    w3ef_step4L1 L1 L2 L3 L3 w3ef_uA = 120 := by
+  decide
+
 /-! #### Global Induction on `N = 3Q + R` & Unconditional Exponential Decay `(121/128)^Q` -/
 
 /-- Exact unnormalized state-vector Walsh propagation `u^T M_{2,α_0}^{(0)} ⋯ M_{2,α_{N-1}}^{(N-1)}`. -/
@@ -3128,22 +3582,44 @@ def w3ef_outVec (out : Fin 3 → Bool) : W3efVec :=
 def w3ef_robpLayers {N : Nat} (P : W3efROBP N 3) : Fin N → W3efLayer3 :=
   fun i => W3efLayer3.ofStep (P.step i)
 
+private theorem w3ef_ite_dot3 (t : Fin 3) (a : Int) (out : Fin 3 → Bool) :
+    (if t.val = 0 then a else 0) * bsign (out ⟨0, by decide⟩) +
+    (if t.val = 1 then a else 0) * bsign (out ⟨1, by decide⟩) +
+    (if t.val = 2 then a else 0) * bsign (out ⟨2, by decide⟩) =
+      a * bsign (out t) := by
+  rcases t with ⟨v, hv⟩
+  have hv3 : v = 0 ∨ v = 1 ∨ v = 2 := by omega
+  rcases hv3 with rfl | rfl | rfl <;> simp
+
 private theorem w3ef_applyMap_dot_out (f : Fin 3 → Fin 3) (u : W3efVec) (out : Fin 3 → Bool) :
     (w3ef_applyMap (W3efMap3.ofFn f) u).dot (w3ef_outVec out) =
       u.dot (w3ef_outVec (fun s => out (f s))) := by
+  have h0 := w3ef_ite_dot3 (f ⟨0, by decide⟩) u.v0 out
+  have h1 := w3ef_ite_dot3 (f ⟨1, by decide⟩) u.v1 out
+  have h2 := w3ef_ite_dot3 (f ⟨2, by decide⟩) u.v2 out
   unfold W3efMap3.ofFn w3ef_applyMap W3efVec.dot w3ef_outVec
   dsimp only
-  have hcase : ∀ s : Fin 3, s = ⟨0, by decide⟩ ∨ s = ⟨1, by decide⟩ ∨ s = ⟨2, by decide⟩ := by
-    intro ⟨v, hv⟩
-    have : v = 0 ∨ v = 1 ∨ v = 2 := by omega
-    rcases this with rfl | rfl | rfl
-    · exact Or.inl rfl
-    · exact Or.inr (Or.inl rfl)
-    · exact Or.inr (Or.inr rfl)
-  rcases hcase (f ⟨0, by decide⟩) with h0 | h0 | h0 <;>
-  rcases hcase (f ⟨1, by decide⟩) with h1 | h1 | h1 <;>
-  rcases hcase (f ⟨2, by decide⟩) with h2 | h2 | h2 <;>
-    (rw [h0, h1, h2]; simp; try poly_ring_r)
+  calc ((if (f ⟨0, by decide⟩).val = 0 then u.v0 else 0) +
+        (if (f ⟨1, by decide⟩).val = 0 then u.v1 else 0) +
+        (if (f ⟨2, by decide⟩).val = 0 then u.v2 else 0)) * bsign (out ⟨0, by decide⟩) +
+       ((if (f ⟨0, by decide⟩).val = 1 then u.v0 else 0) +
+        (if (f ⟨1, by decide⟩).val = 1 then u.v1 else 0) +
+        (if (f ⟨2, by decide⟩).val = 1 then u.v2 else 0)) * bsign (out ⟨1, by decide⟩) +
+       ((if (f ⟨0, by decide⟩).val = 2 then u.v0 else 0) +
+        (if (f ⟨1, by decide⟩).val = 2 then u.v1 else 0) +
+        (if (f ⟨2, by decide⟩).val = 2 then u.v2 else 0)) * bsign (out ⟨2, by decide⟩)
+      = ((if (f ⟨0, by decide⟩).val = 0 then u.v0 else 0) * bsign (out ⟨0, by decide⟩) +
+         (if (f ⟨0, by decide⟩).val = 1 then u.v0 else 0) * bsign (out ⟨1, by decide⟩) +
+         (if (f ⟨0, by decide⟩).val = 2 then u.v0 else 0) * bsign (out ⟨2, by decide⟩)) +
+        ((if (f ⟨1, by decide⟩).val = 0 then u.v1 else 0) * bsign (out ⟨0, by decide⟩) +
+         (if (f ⟨1, by decide⟩).val = 1 then u.v1 else 0) * bsign (out ⟨1, by decide⟩) +
+         (if (f ⟨1, by decide⟩).val = 2 then u.v1 else 0) * bsign (out ⟨2, by decide⟩)) +
+        ((if (f ⟨2, by decide⟩).val = 0 then u.v2 else 0) * bsign (out ⟨0, by decide⟩) +
+         (if (f ⟨2, by decide⟩).val = 1 then u.v2 else 0) * bsign (out ⟨1, by decide⟩) +
+         (if (f ⟨2, by decide⟩).val = 2 then u.v2 else 0) * bsign (out ⟨2, by decide⟩)) := by poly_ring_r
+    _ = u.v0 * bsign (out (f ⟨0, by decide⟩)) +
+        u.v1 * bsign (out (f ⟨1, by decide⟩)) +
+        u.v2 * bsign (out (f ⟨2, by decide⟩)) := by rw [h0, h1, h2]
 
 /-- Exact integer matrix-product formula for the unnormalized Walsh transform of any width-3 ROBP:
     `W_P(α) = ⟨e_{init}^T M_{2,α_0}^{(0)} ⋯ M_{2,α_{N-1}}^{(N-1)}, (-1)^{P.out}⟩`. -/

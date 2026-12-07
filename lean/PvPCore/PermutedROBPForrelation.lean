@@ -604,8 +604,7 @@ theorem walsh_parseval_int {n : Nat} (f : (Fin n → Bool) → Bool) :
       rw [hcomm, phaseSum_bitVecDot]
       by_cases hyx : y = x
       · subst hyx
-        have hz : vecXor y y = vecZero := by funext i; unfold vecXor vecZero zeroVec; cases y i <;> rfl
-        simp [hz, bsign]
+        simp [vecZero, bsign]
       · have hne : vecXor x y ≠ vecZero := fun h => hyx (by
           funext i
           have hi := congrFun h i

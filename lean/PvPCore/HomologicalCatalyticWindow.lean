@@ -37,6 +37,7 @@
   100% Classical.choice-free, zero `sorryAx`, zero `Lean.ofReduceBool`.
 -/
 
+import PvPCore.F2
 import PvPCore.BaryonicPhysicsBounds
 
 namespace PvPCore
@@ -330,10 +331,8 @@ def hpw_finNatProd : {n : Nat} → (Fin n → Nat) → Nat
   | 0, _ => 1
   | n + 1, f => hpw_finNatProd (fun i : Fin n => f i.castSucc) * f (Fin.last n)
 
-/-- Structural `F_2` (`Bool` XOR) sum over `Fin n`. -/
-def hpw_finXor : {n : Nat} → (Fin n → Bool) → Bool
-  | 0, _ => false
-  | n + 1, f => xor (hpw_finXor (fun i : Fin n => f i.castSucc)) (f (Fin.last n))
+/-- Structural `F_2` (`Bool` XOR) sum over `Fin n` (alias for `finXor`). -/
+abbrev hpw_finXor : {n : Nat} → (Fin n → Bool) → Bool := @finXor
 
 /-! #### Basic Lemmas for `hpw_finNatSum`, `hpw_finNatProd`, and `hpw_finXor` -/
 
@@ -493,72 +492,33 @@ theorem hpw_finNatProd_single_replace {n : Nat} (j : Fin n) (a b : Nat) :
         have hn : (n - 1).succ = n := by omega
         rw [Nat.mul_assoc, ← Nat.pow_succ, hn]
 
-theorem hpw_finXor_false {n : Nat} : hpw_finXor (fun _ : Fin n => false) = false := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp [hpw_finXor, ih]
+theorem hpw_finXor_false {n : Nat} : hpw_finXor (fun _ : Fin n => false) = false :=
+  f2Parity_false
 
 theorem hpw_finXor_congr {n : Nat} {f g : Fin n → Bool} (h : ∀ i, f i = g i) :
-    hpw_finXor f = hpw_finXor g := by
-  have : f = g := funext h; rw [this]
+    hpw_finXor f = hpw_finXor g :=
+  f2Parity_congr h
 
 theorem hpw_finXor_xor {n : Nat} (f g : Fin n → Bool) :
-    hpw_finXor (fun i => xor (f i) (g i)) = xor (hpw_finXor f) (hpw_finXor g) := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [hpw_finXor]
-      rw [ih (fun i => f i.castSucc) (fun i => g i.castSucc)]
-      cases hpw_finXor (fun i : Fin n => f i.castSucc) <;>
-      cases hpw_finXor (fun i : Fin n => g i.castSucc) <;>
-      cases f (Fin.last n) <;> cases g (Fin.last n) <;> rfl
+    hpw_finXor (fun i => xor (f i) (g i)) = xor (hpw_finXor f) (hpw_finXor g) :=
+  f2Parity_xor f g
 
 theorem hpw_finXor_and_left {n : Nat} (a : Bool) (f : Fin n → Bool) :
-    hpw_finXor (fun i => a && f i) = (a && hpw_finXor f) := by
-  cases a
-  · simp [hpw_finXor_false]
-  · simp
+    hpw_finXor (fun i => a && f i) = (a && hpw_finXor f) :=
+  f2Parity_and_left a f
 
 theorem hpw_finXor_and_right {n : Nat} (f : Fin n → Bool) (a : Bool) :
-    hpw_finXor (fun i => f i && a) = (hpw_finXor f && a) := by
-  cases a
-  · simp [hpw_finXor_false]
-  · simp
+    hpw_finXor (fun i => f i && a) = (hpw_finXor f && a) :=
+  f2Parity_and_right f a
 
 theorem hpw_finXor_single {n : Nat} (j : Fin n) (b : Bool) :
-    hpw_finXor (fun i : Fin n => if i = j then b else false) = b := by
-  induction n with
-  | zero => exact Fin.elim0 j
-  | succ n ih =>
-      rw [hpw_finXor]
-      by_cases hlast : j = Fin.last n
-      · subst hlast
-        have h0 : hpw_finXor (fun i : Fin n => if i.castSucc = Fin.last n then b else false) = false := by
-          rw [hpw_finXor_congr (g := fun _ => false) (fun i => by simp [Fin.castSucc_ne_last i]), hpw_finXor_false]
-        rw [h0]; simp
-      · have hj : j.val < n := by
-          have := j.isLt
-          have hne : j.val ≠ n := fun hv => hlast (Fin.ext hv)
-          omega
-        let j' : Fin n := ⟨j.val, hj⟩
-        have hlast_ne : Fin.last n ≠ j := fun h => hlast h.symm
-        have hcast : ∀ i : Fin n, (i.castSucc = j) ↔ (i = j') := by
-          intro i; constructor
-          · intro h; exact Fin.ext (by simpa [j'] using congrArg Fin.val h)
-          · intro h; exact Fin.ext (by simpa [j'] using congrArg Fin.val h)
-        rw [hpw_finXor_congr (g := fun i => if i = j' then b else false) (fun i => by simp [hcast i]), ih j']
-        simp [hlast_ne]
+    hpw_finXor (fun i : Fin n => if i = j then b else false) = b :=
+  f2Parity_single j b
 
 theorem hpw_finXor_swap {m n : Nat} (f : Fin m → Fin n → Bool) :
     hpw_finXor (fun i => hpw_finXor (fun j => f i j)) =
-    hpw_finXor (fun j => hpw_finXor (fun i => f i j)) := by
-  induction m with
-  | zero =>
-      simp only [hpw_finXor]
-      exact hpw_finXor_false.symm
-  | succ m ih =>
-      simp only [hpw_finXor]
-      rw [ih (fun i j => f i.castSucc j), ← hpw_finXor_xor]
+    hpw_finXor (fun j => hpw_finXor (fun i => f i j)) :=
+  f2Parity_comm f
 
 /-- Key algebraic core for `∂^2 = 0`: any symmetric zero-diagonal `F_2` double sum vanishes identically. -/
 theorem hpw_finXor_symm_zero_diag {n : Nat} (f : Fin n → Fin n → Bool)
@@ -567,22 +527,22 @@ theorem hpw_finXor_symm_zero_diag {n : Nat} (f : Fin n → Fin n → Bool)
   induction n with
   | zero => rfl
   | succ n ih =>
-      simp only [hpw_finXor]
-      rw [hpw_finXor_xor]
-      have hsub : hpw_finXor (fun i : Fin n => hpw_finXor (fun j : Fin n => f i.castSucc j.castSucc)) =
+      simp only [finXor]
+      rw [f2Parity_xor]
+      have hsub : finXor (fun i : Fin n => finXor (fun j : Fin n => f i.castSucc j.castSucc)) =
           false :=
         ih (fun i j => f i.castSucc j.castSucc)
            (fun i => hdiag i.castSucc)
            (fun i j => hsymm i.castSucc j.castSucc)
       have hlastDiag : f (Fin.last n) (Fin.last n) = false := hdiag (Fin.last n)
-      have hpair : hpw_finXor (fun i : Fin n => f i.castSucc (Fin.last n)) =
-          hpw_finXor (fun j : Fin n => f (Fin.last n) j.castSucc) :=
-        hpw_finXor_congr (fun i => hsymm i.castSucc (Fin.last n))
+      have hpair : finXor (fun i : Fin n => f i.castSucc (Fin.last n)) =
+          finXor (fun j : Fin n => f (Fin.last n) j.castSucc) :=
+        f2Parity_congr (fun i => hsymm i.castSucc (Fin.last n))
       rw [hsub, hlastDiag, hpair, Bool.false_xor, Bool.xor_false, Bool.xor_self]
 
 theorem hpw_finXor_eq_false_of_all_false {n : Nat} {f : Fin n → Bool} (h : ∀ i, f i = false) :
-    hpw_finXor f = false := by
-  rw [hpw_finXor_congr h, hpw_finXor_false]
+    hpw_finXor f = false :=
+  f2Parity_eq_false h
 
 /-- Constructive even-degree parity lemma: if an `F_2` sum vanishes and one term is `true`,
     there exists a distinct index whose term is also `true`. -/
@@ -591,20 +551,20 @@ theorem hpw_exists_other_true_of_xor_false :
       hpw_finXor f = false → f a = true → ∃ b : Fin n, b ≠ a ∧ f b = true
   | 0, _, a, _, _ => Fin.elim0 a
   | n + 1, f, a, hxor, ha => by
-      simp only [hpw_finXor] at hxor
+      simp only [finXor] at hxor
       by_cases hlast : a = Fin.last n
       · subst hlast
         rw [ha] at hxor
         have hprev : hpw_finXor (fun i : Fin n => f i.castSucc) = true := by
-          cases h : hpw_finXor (fun i : Fin n => f i.castSucc) <;> simp [h] at hxor ⊢
+          cases h : finXor (fun i : Fin n => f i.castSucc) <;> simp [h] at hxor ⊢
         -- Find a `true` entry in `Fin n` constructively
         have hfind : ∀ {m : Nat} (g : Fin m → Bool), hpw_finXor g = true → ∃ i : Fin m, g i = true := by
           intro m
           induction m with
-          | zero => intro g hg; simp [hpw_finXor] at hg
+          | zero => intro g hg; simp at hg
           | succ m ih =>
               intro g hg
-              simp only [hpw_finXor] at hg
+              simp only [finXor] at hg
               cases hgl : g (Fin.last m)
               · rw [hgl, Bool.xor_false] at hg
                 obtain ⟨i, hi⟩ := ih (fun i => g i.castSucc) hg
@@ -714,14 +674,15 @@ theorem hpw_finXor_skip :
       hpw_finXor f = xor (f k) (hpw_finXor (fun i : Fin n => f (hpw_skip k i)))
   | 0, f, k => by
       have hk : k = Fin.last 0 := Fin.ext (by omega)
-      subst hk; simp [hpw_finXor]
+      subst hk; simp [finXor]
   | n + 1, f, k => by
       by_cases hlast : k = Fin.last (n + 1)
       · subst hlast
         have hskip : ∀ i : Fin (n + 1), hpw_skip (Fin.last (n + 1)) i = i.castSucc := by
           intro i; apply Fin.ext; unfold hpw_skip
           simp [i.isLt]
-        rw [hpw_finXor, hpw_finXor_congr (fun i => congrArg f (hskip i)), Bool.xor_comm]
+        unfold hpw_finXor
+        rw [f2Parity_succ, ← f2Parity_congr (fun i => congrArg f (hskip i)), Bool.xor_comm]
       · have hk : k.val < n + 1 := by
           have := k.isLt
           have hne : k.val ≠ n + 1 := fun hv => hlast (Fin.ext hv)
@@ -828,10 +789,12 @@ theorem hpw_finXor_bijection :
       have hcomp : ∀ i : Fin n, f (e i.castSucc) = f (hpw_skip k (e' i)) := by
         intro i; rw [hpw_skip_unskip]
       rw [hpw_finXor_skip f k]
-      simp only [hpw_finXor]
-      rw [hpw_finXor_congr hcomp,
-          hpw_finXor_bijection e' eInv' hL' hR' (fun j => f (hpw_skip k j)),
-          Bool.xor_comm]
+      unfold hpw_finXor
+      simp only [finXor]
+      rw [f2Parity_congr hcomp]
+      have hbij : finXor (fun i => f (hpw_skip k (e' i))) = finXor (fun j => f (hpw_skip k j)) :=
+        hpw_finXor_bijection e' eInv' hL' hR' (fun j => f (hpw_skip k j))
+      rw [hbij, Bool.xor_comm]
 
 /-! #### Structural Sums over the `d`-Torus `(Fin ℓ)^d` and Direction Masks `(Fin d → Bool)` -/
 
@@ -1103,7 +1066,7 @@ theorem hpw_torusXor_false {d ℓ : Nat} :
     hpw_torusXor ℓ (fun _ : Fin d → Fin ℓ => false) = false := by
   induction d with
   | zero => rfl
-  | succ d ih => simp [hpw_torusXor, ih, hpw_finXor_false]
+  | succ d ih => simp [hpw_torusXor, ih]
 
 theorem hpw_torusXor_xor {d ℓ : Nat} (f g : (Fin d → Fin ℓ) → Bool) :
     hpw_torusXor ℓ (fun x => xor (f x) (g x)) = xor (hpw_torusXor ℓ f) (hpw_torusXor ℓ g) := by
@@ -2618,7 +2581,7 @@ theorem hpw_single_kcell_boundary_weight {d ℓ : Nat} (hℓ : 2 ≤ ℓ) (σ : 
       | zero => intro _ _; rfl
       | succ n ih =>
           intro p hp
-          simp only [hpw_finXor, hpw_finNatSum]
+          simp only [finXor, hpw_finNatSum]
           by_cases hpl : p (Fin.last n) = true
           · have hallF : ∀ i : Fin n, p i.castSucc = false := by
               intro i
@@ -2627,7 +2590,7 @@ theorem hpw_single_kcell_boundary_weight {d ℓ : Nat} (hℓ : 2 ≤ ℓ) (σ : 
               · exact absurd (hp i.castSucc (Fin.last n) hpi hpl) (Fin.castSucc_ne_last i)
             have hsum0 : hpw_finNatSum (fun i : Fin n => if p i.castSucc = true then 1 else 0) = 0 := by
               rw [hpw_finNatSum_congr (g := fun _ => 0) (fun i => by rw [hallF i]; rfl), hpw_finNatSum_zero]
-            simp only [hpl, hpw_finXor_eq_false_of_all_false hallF, Bool.false_xor, hsum0, ↓reduceIte, Nat.zero_add]
+            simp only [hpl, f2Parity_eq_false hallF, Bool.false_xor, hsum0, ↓reduceIte, Nat.zero_add]
           · have hpf : p (Fin.last n) = false := by cases hv : p (Fin.last n) <;> simp_all
             simp only [hpf, Bool.xor_false, Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
             exact ih (fun i => p i.castSucc) (fun i j hi hj => by
@@ -3902,7 +3865,7 @@ theorem hpw_1cycle_exists_other_incident_edge {d ℓ : Nat} (_hℓ : 3 ≤ ℓ)
       intro a b
       induction b with
       | zero =>
-          intro p; simp only [hpw_finXor, Bool.xor_false]
+          intro p; simp only [f2Parity_zero, Bool.xor_false]
           exact hpw_finXor_congr (fun i => rfl)
       | succ b ih =>
           intro p

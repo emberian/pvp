@@ -165,13 +165,13 @@ theorem smg_castMat_projKet {n : Nat} (v : Fin n → Int) :
 theorem smg_castVec_matVec {m n : Nat} (A : Mat m n Int) (v : Fin n → Int) :
     (smg_castVec (btf_matVec A v) : Fin m → R) = btf_matVec (smg_castMat A) (smg_castVec v) := by
   funext i
-  simp only [smg_castVec, btf_matVec, smg_castMat]
+  simp only [smg_castVec, rectMatVec, smg_castMat]
   rw [smg_intCast_finSum]
   exact finSum_congr (fun j => intCast_mul (A i j) (v j))
 
 theorem smg_castVec_inner {n : Nat} (u v : Fin n → Int) :
     (intCast (btf_vecInner u v) : R) = btf_vecInner (smg_castVec u) (smg_castVec v) := by
-  simp only [btf_vecInner, smg_castVec]
+  simp only [ringVecDot, smg_castVec]
   rw [smg_intCast_finSum]
   exact finSum_congr (fun i => intCast_mul (u i) (v i))
 
@@ -210,13 +210,13 @@ theorem smg_conjMat_ofRealMat {m n : Nat} (A : Mat m n R) :
 theorem smg_cMatVec_ofReal {n : Nat} (A : Mat n n R) (v : Fin n → R) :
     cMatVec (smg_ofRealMat A) (smg_ofRealVec v) = smg_ofRealVec (btf_matVec A v) := by
   funext i
-  simp only [cMatVec, smg_ofRealMat, smg_ofRealVec, btf_matVec]
+  simp only [cMatVec, smg_ofRealMat, smg_ofRealVec, rectMatVec]
   rw [ofReal_finSum]
   exact finSum_congr (fun j => (ofReal_mul (A i j) (v j)).symm)
 
 theorem smg_cInner_ofReal {n : Nat} (u v : Fin n → R) :
     cInner (smg_ofRealVec u) (smg_ofRealVec v) = ofReal (btf_vecInner u v) := by
-  simp only [cInner, smg_ofRealVec, btf_vecInner]
+  simp only [cInner, smg_ofRealVec, ringVecDot]
   rw [ofReal_finSum]
   exact finSum_congr (fun i => by rw [conj_ofReal, ← ofReal_mul])
 
@@ -281,7 +281,7 @@ theorem smg_quadForm_skew_two_mul_zero {n : Nat} (B : Mat n n R) (hSkew : transp
         = btf_vecInner (btf_matVec (transpose B) v) v := btf_vecInner_matVec_transpose B v v
       _ = btf_vecInner v (btf_matVec (matNeg B) v) := by rw [hSkew, btf_vecInner_comm]
       _ = -(btf_vecInner v (btf_matVec B v)) := by
-          unfold btf_vecInner btf_matVec matNeg
+          unfold btf_vecInner ringVecDot btf_matVec rectMatVec matNeg
           rw [← finSum_neg]
           refine finSum_congr (fun i => ?_)
           rw [← mul_neg, ← finSum_neg]
@@ -294,7 +294,7 @@ theorem smg_quadForm_skew_two_mul_zero {n : Nat} (B : Mat n n R) (hSkew : transp
 theorem smg_matVec_projKet {n : Nat} (u v : Fin n → R) :
     btf_matVec (projKet u) v = fun i => btf_vecInner u v * u i := by
   funext i
-  unfold btf_matVec projKet outerKet btf_vecInner
+  unfold btf_matVec rectMatVec projKet outerKet btf_vecInner ringVecDot
   calc finSum (fun j => u i * u j * v j)
       = finSum (fun j => u i * (u j * v j)) := finSum_congr (fun j => mul_assoc _ _ _)
     _ = u i * finSum (fun j => u j * v j) := finSum_mul_left _ _
@@ -308,7 +308,7 @@ theorem smg_quadForm_projKet {n : Nat} (u v : Fin n → R) :
 theorem smg_matMul_projKet_projKet {n : Nat} (u : Fin n → R) :
     matMul (projKet u) (projKet u) = matScale (btf_vecNormSq u) (projKet u) := by
   funext i j
-  unfold matMul matScale projKet outerKet btf_vecNormSq btf_vecInner
+  unfold matMul matScale projKet outerKet btf_vecNormSq btf_vecInner ringVecDot
   calc finSum (fun l => u i * u l * (u l * u j))
       = finSum (fun l => (u l * u l) * (u i * u j)) := finSum_congr (fun l => by poly_ring_r)
     _ = finSum (fun l => u l * u l) * (u i * u j) := finSum_mul_right _ _
@@ -316,7 +316,7 @@ theorem smg_matMul_projKet_projKet {n : Nat} (u : Fin n → R) :
 theorem smg_matMul_projKet_left {n : Nat} (A : Mat n n R) (u : Fin n → R) :
     matMul A (projKet u) = outerKet (btf_matVec A u) u := by
   funext i j
-  unfold matMul projKet outerKet btf_matVec
+  unfold matMul projKet outerKet btf_matVec rectMatVec
   calc finSum (fun l => A i l * (u l * u j))
       = finSum (fun l => (A i l * u l) * u j) := finSum_congr (fun l => (mul_assoc _ _ _).symm)
     _ = finSum (fun l => A i l * u l) * u j := finSum_mul_right _ _
@@ -324,7 +324,7 @@ theorem smg_matMul_projKet_left {n : Nat} (A : Mat n n R) (u : Fin n → R) :
 theorem smg_matMul_projKet_right {n : Nat} (A : Mat n n R) (u : Fin n → R) :
     matMul (projKet u) A = outerKet u (btf_matVec (transpose A) u) := by
   funext i j
-  unfold matMul projKet outerKet btf_matVec transpose
+  unfold matMul projKet outerKet btf_matVec rectMatVec transpose
   calc finSum (fun l => u i * u l * A l j)
       = finSum (fun l => u i * (A l j * u l)) := finSum_congr (fun l => by poly_ring_r)
     _ = u i * finSum (fun l => A l j * u l) := finSum_mul_left _ _
@@ -397,16 +397,8 @@ theorem smg_matKron_zero_right {mS nS mC nC : Nat} (A : Mat mS nS R) :
 
 theorem smg_btf_matVec_matKron {mS nS mC nC : Nat}
     (A : Mat mS nS R) (B : Mat mC nC R) (u : Fin nS → R) (v : Fin nC → R) :
-    btf_matVec (matKron A B) (vecKron u v) = vecKron (btf_matVec A u) (btf_matVec B v) := by
-  apply vec_prod_ext
-  intro i t1
-  simp only [btf_matVec, vecKron_encodePair]
-  rw [finSum_prod_encodePair]
-  simp only [matKron_encodePair, vecKron_encodePair]
-  calc finSum (fun j => finSum (fun t2 => (A i j * B t1 t2) * (u j * v t2)))
-      = finSum (fun j => (A i j * u j) * finSum (fun t2 => B t1 t2 * v t2)) :=
-          finSum_congr (fun j => by rw [← finSum_mul_left]; exact finSum_congr (fun t2 => by poly_ring_r))
-    _ = finSum (fun j => A i j * u j) * finSum (fun t2 => B t1 t2 * v t2) := finSum_mul_right _ _
+    btf_matVec (matKron A B) (vecKron u v) = vecKron (btf_matVec A u) (btf_matVec B v) :=
+  rectMatVec_kron A B u v
 
 theorem smg_btf_vecInner_vecKron {dS dC : Nat}
     (u1 u2 : Fin dS → R) (v1 v2 : Fin dC → R) :
@@ -523,7 +515,7 @@ theorem SmgSignedPerm.transpose_eq_neg_of_invol {n : Nat} {A : SmgSignedPerm n}
 theorem SmgSignedPerm.matVec_eq {n : Nat} (A : SmgSignedPerm n) (v : Fin n → R) :
     btf_matVec (A.toMat (R := R)) v = fun i => smg_sign (A.neg i) * v (A.perm i) := by
   funext i
-  simp only [btf_matVec, SmgSignedPerm.toMat]
+  simp only [rectMatVec, SmgSignedPerm.toMat]
   rw [finSum_eq_single (A.perm i) (fun j hne => by simp [hne, zero_mul])]
   simp
 
@@ -1656,7 +1648,7 @@ theorem smg_nf4_every_teven_even_hamiltonian_degenerate {R : Type} [CommRingOps 
         fun i => (if k.val = 1 ∨ k.val = 2 then (1 : R) else -1) * stdKet k i := by
     intro k
     funext i
-    unfold btf_matVec stdKet
+    unfold btf_matVec rectMatVec stdKet
     rw [finSum_eq_single k (fun j hne => by simp [hne, mul_zero])]
     simp only [↓reduceIte, mul_one]
     have hint : ∀ i k : Fin 4, smg_nf4_Gamma4 i k =
@@ -1670,7 +1662,7 @@ theorem smg_nf4_every_teven_even_hamiltonian_degenerate {R : Type} [CommRingOps 
     · simp [h, intCast_zero, mul_zero]
   have hdot : ∀ a b : Fin 4, btf_vecInner (stdKet a : Fin 4 → R) (stdKet b) = if a = b then 1 else 0 := by
     intro a b
-    unfold btf_vecInner stdKet
+    unfold btf_vecInner ringVecDot stdKet
     rw [finSum_eq_single a (fun i hne => by simp [hne, zero_mul])]
     by_cases h : a = b <;> simp [h, one_mul, mul_zero]
   have hGu : btf_matVec G4 up = up := by
@@ -2042,7 +2034,7 @@ theorem smg_nf6_kramers_double_degeneracy_ring {R : Type} [CommRingOps R]
       _ = btf_matVec J6R (btf_matVec H v) := btf_matVec_mul J6R H v
       _ = btf_matVec J6R (fun i => E * v i) := by rw [hEig]
       _ = fun i => E * w i := by
-          funext i; simp only [w, btf_matVec]
+          funext i; simp only [w, rectMatVec]
           rw [← finSum_mul_left]
           exact finSum_congr (fun j => by poly_ring_r)
 
@@ -2104,7 +2096,7 @@ theorem smg_nf6_complex_kramers_parity_doublet {R : Type} [LinearOrderedCommRing
       _ = fun i => -(v i) := by
             funext i
             have hneg : btf_matVec (matNeg (matId 8 (R := R))) v i = -(btf_matVec (matId 8) v i) := by
-              unfold btf_matVec matNeg
+              unfold btf_matVec rectMatVec matNeg
               rw [← finSum_neg]
               exact finSum_congr (fun j => neg_mul _ _)
             rw [hneg, btf_matVec_id]
@@ -2117,9 +2109,9 @@ theorem smg_nf6_complex_kramers_parity_doublet {R : Type} [LinearOrderedCommRing
     have hfinIm : ∀ {n : Nat} (f : Fin n → ComplexPair R), (finSum f).im = finSum (fun k => (f k).im) := by
       intro n f; induction n with | zero => rfl | succ n ih => simp only [finSum, add_im, ih]
     ext
-    · simp only [cMatVec, hfinRe, smg_ofRealMat, ofReal, mul_re, btf_matVec]
+    · simp only [cMatVec, hfinRe, smg_ofRealMat, ofReal, mul_re, rectMatVec]
       exact finSum_congr (fun j => by poly_ring_r)
-    · simp only [cMatVec, hfinIm, smg_ofRealMat, ofReal, mul_im, btf_matVec]
+    · simp only [cMatVec, hfinIm, smg_ofRealMat, ofReal, mul_im, rectMatVec]
       exact finSum_congr (fun j => by poly_ring_r)
   have hfinRe : ∀ {n : Nat} (f : Fin n → ComplexPair R), (finSum f).re = finSum (fun k => (f k).re) := by
     intro n f; induction n with | zero => rfl | succ n ih => simp only [finSum, add_re, ih]
@@ -2157,7 +2149,7 @@ theorem smg_nf6_complex_kramers_parity_doublet {R : Type} [LinearOrderedCommRing
     have hNegW : btf_matVec (smg_castMat smg_nf6_J6 : Mat 8 8 R) (fun j => -(w j)) i = v i := by
       have h1 : btf_matVec (smg_castMat smg_nf6_J6 : Mat 8 8 R) (fun j => -(w j)) i =
           -(btf_matVec (smg_castMat smg_nf6_J6 : Mat 8 8 R) w i) := by
-        unfold btf_matVec; rw [← finSum_neg]; exact finSum_congr (fun j => mul_neg _ _)
+        unfold btf_matVec rectMatVec; rw [← finSum_neg]; exact finSum_congr (fun j => mul_neg _ _)
       rw [h1, hJw]; exact neg_neg _
     rw [hNegW]
     ext <;> simp [smg_iUnit, w] <;> poly_ring_r
@@ -2172,7 +2164,7 @@ theorem smg_nf6_complex_kramers_parity_doublet {R : Type} [LinearOrderedCommRing
     rw [hReIm]
     have hNegHw : btf_matVec H (fun j => -(w j)) i = -(E * w i) := by
       have h1 : btf_matVec H (fun j => -(w j)) i = -(btf_matVec H w i) := by
-        unfold btf_matVec; rw [← finSum_neg]; exact finSum_congr (fun j => mul_neg _ _)
+        unfold btf_matVec rectMatVec; rw [← finSum_neg]; exact finSum_congr (fun j => mul_neg _ _)
       rw [h1, hK.2.2]
     rw [hEig, hNegHw]
     ext <;> simp [ofReal] <;> poly_ring_r

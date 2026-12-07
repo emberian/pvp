@@ -210,13 +210,13 @@ def dqc1NormAccept (c : Nat) (U : Mat (2 * 2 ^ c) (2 * 2 ^ c) Dyadic) : Dyadic :
 def dqc1NormZTrace (c : Nat) (U : Mat (2 * 2 ^ c) (2 * 2 ^ c) Dyadic) : Dyadic :=
   Dyadic.mul (dqc1ZTraceRaw (2 ^ c) U) ⟨1, 0, c⟩
 
-/-- Exact classical acceptance count `sum_{tau : Fin C} (if (P (0, tau)).1 == 1 then 1 else 0)`. -/
+/-- Exact classical acceptance count `sum_{tau : Fin C} (if (P (0, tau)).1.val == 1 then 1 else 0)`. -/
 def dqc1AcceptCount {C : Nat} (P : PermProd 2 C) : Nat :=
-  finSum (fun tau : Fin C => if (P.toFun (0, tau)).1 == 1 then 1 else 0)
+  finSum (fun tau : Fin C => if (P.toFun (0, tau)).1.val == 1 then 1 else 0)
 
 /-- Cardinality of the classical event `{tau : Fin C | (P (0, tau)).1 = 1}` via `List.finRange`. -/
 def dqc1EventCard {C : Nat} (P : PermProd 2 C) : Nat :=
-  (List.finRange C).countP (fun tau => (P.toFun (0, tau)).1 == 1)
+  (List.finRange C).countP (fun tau => (P.toFun (0, tau)).1.val == 1)
 
 private theorem finSum_nat_ones (n : Nat) : finSum (fun _ : Fin n => (1 : Nat)) = n := by
   induction n with
@@ -238,7 +238,7 @@ theorem finSum_indicator_eq_countP {n : Nat} (p : Fin n → Bool) :
     `{tau : Fin C | (P (0, tau)).1 = 1}`. -/
 theorem dqc1AcceptCount_eq_eventCard {C : Nat} (P : PermProd 2 C) :
     dqc1AcceptCount P = dqc1EventCard P :=
-  finSum_indicator_eq_countP (fun tau : Fin C => (P.toFun (0, tau)).1 == 1)
+  finSum_indicator_eq_countP (fun tau : Fin C => (P.toFun (0, tau)).1.val == 1)
 
 /-- The classical acceptance count is always bounded in `0 .. C`. -/
 theorem dqc1AcceptCount_le {C : Nat} (P : PermProd 2 C) : dqc1AcceptCount P ≤ C := by
@@ -256,7 +256,7 @@ private theorem permMatProd_fiber_sum {C : Nat} (hC : 0 < C) (P : PermProd 2 C)
     finSum (fun y : Fin C =>
       let e := permMatProd hC P (encodePair (b, y)) (encodePair (0, tau))
       e * e) =
-    Dyadic.ofNat (if (P.toFun (0, tau)).1 == b then 1 else 0) := by
+    Dyadic.ofNat (if (P.toFun (0, tau)).1.val == b.val then 1 else 0) := by
   have hentry : ∀ y : Fin C,
       let e := permMatProd hC P (encodePair (b, y)) (encodePair (0, tau))
       e * e = Dyadic.ofNat (if P.toFun (0, tau) = (b, y) then 1 else 0) := by
@@ -286,13 +286,18 @@ private theorem permMatProd_fiber_sum {C : Nat} (hC : 0 < C) (P : PermProd 2 C)
       · have hy' : y' ≠ y := fun heq => hy heq.symm
         simp [hy, hy']
     rw [hcond, finSum_nat_single y' 1]
-    simp
+    match b' with
+    | ⟨0, _⟩ => rfl
+    | ⟨1, _⟩ => rfl
   · have hzero : (fun y : Fin C => if (b', y') = (b, y) then 1 else 0) = (fun _ => 0) := by
       funext y
       simp [hb]
     rw [hzero, finSum_nat_zero]
-    have hbeq : (b' == b) = false := beq_false_of_ne hb
-    simp [hbeq]
+    match b', b, hb with
+    | ⟨0, _⟩, ⟨0, _⟩, h => exact absurd rfl h
+    | ⟨1, _⟩, ⟨1, _⟩, h => exact absurd rfl h
+    | ⟨0, _⟩, ⟨1, _⟩, _ => rfl
+    | ⟨1, _⟩, ⟨0, _⟩, _ => rfl
 
 /-- Main Theorem 1 (DQC1 Tracial Collapse of Classical Permutations):
     for any classical reversible permutation `P` on `Fin 2 × Fin C` (`C > 0`), the exact
@@ -305,7 +310,7 @@ theorem dqc1AcceptRaw_permMatProd_eq_card {C : Nat} (hC : 0 < C) (P : PermProd 2
       finSum (fun y : Fin C =>
         let e := permMatProd hC P (encodePair (1, y)) (encodePair (0, tau))
         e * e)) =
-      (fun tau : Fin C => Dyadic.ofNat (if (P.toFun (0, tau)).1 == 1 then 1 else 0)) := by
+      (fun tau : Fin C => Dyadic.ofNat (if (P.toFun (0, tau)).1.val == 1 then 1 else 0)) := by
     funext tau
     exact permMatProd_fiber_sum hC P 1 tau
   rw [hfun, finSum_dyadic_ofNat]
@@ -319,18 +324,18 @@ theorem dqc1ZeroRaw_permMatProd_eq {C : Nat} (hC : 0 < C) (P : PermProd 2 C) :
       finSum (fun y : Fin C =>
         let e := permMatProd hC P (encodePair (0, y)) (encodePair (0, tau))
         e * e)) =
-      (fun tau : Fin C => Dyadic.ofNat (if (P.toFun (0, tau)).1 == 0 then 1 else 0)) := by
+      (fun tau : Fin C => Dyadic.ofNat (if (P.toFun (0, tau)).1.val == 0 then 1 else 0)) := by
     funext tau
     exact permMatProd_fiber_sum hC P 0 tau
   rw [hfun, finSum_dyadic_ofNat]
   congr 1
-  have hsum : finSum (fun tau : Fin C => if (P.toFun (0, tau)).1 == 0 then 1 else 0) +
+  have hsum : finSum (fun tau : Fin C => if (P.toFun (0, tau)).1.val == 0 then 1 else 0) +
       dqc1AcceptCount P = C := by
     unfold dqc1AcceptCount
     rw [← finSum_nat_add]
     have hall1 : (fun tau : Fin C =>
-        (if (P.toFun (0, tau)).1 == 0 then 1 else 0) +
-        (if (P.toFun (0, tau)).1 == 1 then 1 else 0)) = (fun _ => 1) := by
+        (if (P.toFun (0, tau)).1.val == 0 then 1 else 0) +
+        (if (P.toFun (0, tau)).1.val == 1 then 1 else 0)) = (fun _ => 1) := by
       funext tau
       match (P.toFun (0, tau)).1 with
       | ⟨0, _⟩ => rfl
@@ -352,7 +357,8 @@ theorem dqc1ZTraceRaw_permMatProd_eq {C : Nat} (hC : 0 < C) (P : PermProd 2 C) :
   rw [Dyadic.ofInt_sub]
   have hle := dqc1AcceptCount_le P
   congr 1
-  omega
+  rw [Int.ofNat_sub hle]
+  poly_ring_r
 
 /-! ### Part 4: Strict Catalysis Collapse (`0` or `1` Exact Normalized Trace) -/
 
@@ -419,7 +425,7 @@ theorem strictlyCatalytic_dqc1_exact (c : Nat) (P : PermProd 2 (2 ^ c)) (f : Fin
   have hC : 0 < 2 ^ c := Nat.two_pow_pos c
   have hcount : dqc1AcceptCount P = if f = 0 then 0 else 2 ^ c := by
     unfold dqc1AcceptCount
-    have hcongr : (fun tau : Fin (2 ^ c) => if (P.toFun (0, tau)).1 == 1 then 1 else 0) =
+    have hcongr : (fun tau : Fin (2 ^ c) => if (P.toFun (0, tau)).1.val == 1 then 1 else 0) =
         (fun _ => if f = 0 then 0 else 1) := by
       funext tau
       rw [hcat.2 tau]
@@ -439,7 +445,8 @@ theorem strictlyCatalytic_dqc1_exact (c : Nat) (P : PermProd 2 (2 ^ c)) (f : Fin
     simp only [↓reduceIte]
     constructor
     · exact Dyadic.zero_mul _
-    · have hsub : ((2 ^ c : Nat) : Int) - 2 * ((0 : Nat) : Int) = ((2 ^ c : Nat) : Int) := by omega
+    · have hsub : ((2 ^ c : Nat) : Int) - 2 * ((0 : Nat) : Int) = ((2 ^ c : Nat) : Int) :=
+        Int.sub_zero _
       rw [hsub]
       exact dyadic_pow2_mul_invPow2 c
   · have hf1 : f = 1 := by ext; omega
@@ -448,7 +455,8 @@ theorem strictlyCatalytic_dqc1_exact (c : Nat) (P : PermProd 2 (2 ^ c)) (f : Fin
     simp only [h10, ↓reduceIte]
     constructor
     · exact dyadic_pow2_mul_invPow2 c
-    · have hsub : ((2 ^ c : Nat) : Int) - 2 * ((2 ^ c : Nat) : Int) = -((2 ^ c : Nat) : Int) := by omega
+    · have hsub : ((2 ^ c : Nat) : Int) - 2 * ((2 ^ c : Nat) : Int) = -((2 ^ c : Nat) : Int) := by
+        poly_ring_r
       rw [hsub]
       exact dyadic_neg_pow2_mul_invPow2 c
 

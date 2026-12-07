@@ -50,23 +50,40 @@
 
   4. Holographic Dimension-Preserving Loop `(-1) + (+1) = 0`, Sub-Horizon Reflective
      Well-Foundedness, & Fivefold `d = 3` Uniqueness:
+     - Dimensional-bookkeeping loop `emergentBulkDim (skinDim d) = d` paired with Part 2's
+       graviton threshold `ttDim d > 0` (`wwr_holographic_dimension_fixed_point`).
      - Under 2D surface cooling cap `r_next^3 <= C * R^2` (`R > C >= 1`), `r_next < R` strictly
        (thermodynamic Breuer/Lawvere non-self-containment), any discrete reflective tower strictly
-       descends and terminates in finitely many levels (halving above `8 C`), while arbitrarily
-       large 3D sub-volumes embed cleanly inside sufficiently larger radii.
+       descends and terminates in finitely many levels (halving above `8 C`), instantiated
+       concretely on a 3D cubic lattice ball (`N_bulk(r) = r^3`, `Area(∂B_R) = 6 R^2`, explicit
+       cooling constant `C = 6 * C_cool`, plus unconditional maximal-tower witness
+       `wwr_maximalCubicTower_terminates`), while arbitrarily large 3D sub-volumes embed cleanly
+       inside sufficiently larger radii.
+     - Exact radial wave-equation / Liouville-Darboux algebra over any `CommRingOps R`:
+       fraction-free outgoing spherical-wave transport-plus-tail decomposition
+       (`wwr_outgoing_wave_transport_tail_decomp`), Liouville-Darboux centrifugal conjugation
+       (`wwr_liouville_darboux_conjugation`), derivation-backed doubled-Euler eigenfunction laws
+       (`WwrRadialDeriv`, `wwr_doubledEuler_second_deriv`, `wwr_halfInt_outgoing_wave_tail_exact`),
+       even-dimension integer-Laurent transport obstruction (`wwr_laurent_transport_forces_odd_dim`,
+       `wwr_even_dim_no_laurent_transport_free`), and the universal wake coefficient
+       `(d - 1)(d - 3)` (`wwr_radialWaveResidual_eq`, `wwr_radialWaveResidual_zero_iff`),
+       selecting `d = 3` uniquely on a non-degenerate angular sphere `S^{d - 1}` (`d >= 2`) in
+       `wwr_sharpHuygensLightcone_iff_d3`.
      - Fivefold `d = 3` singleton theorem: propagating bulk gravitons (`ttDim d > 0`),
        UV-renormalizable Yang-Mills (`2 [g_YM] = 3 - d >= 0`, derived from the canonical mass
        dimensions of the `(d + 1)`-dimensional action `int d^{d+1}x Tr(F F)`), Ehrenfest stable
        inverse-flux orbits (`4 - d > 0`), the homological Poincare-Peierls window imported from
        `HomologicalCatalyticWindow` (unbounded Ising surface tension on `T_l^d` together with a
-       syndrome-barrier-2 logical path for every cubical `(d, k)` toric code), and odd-dimension sharp
-       Huygens lightcone (`Odd d /\ d >= 3`) hold simultaneously iff `d = 3`, with separation
-       witnesses at `d = 1, 2, 4, 5`.
+       syndrome-barrier-2 logical path for every cubical `(d, k)` toric code), and distortionless
+       Liouville-Darboux sharp Huygens spherical-wave propagation on a non-degenerate sphere
+       (`wwr_sharpHuygensLightcone`) hold simultaneously iff `d = 3`, with separation witnesses at
+       `d = 1, 2, 4, 5`.
 -/
 
 import PvPCore.MetaCAPP
 import PvPCore.BaryonicPhysicsBounds
 import PvPCore.HomologicalCatalyticWindow
+import PvPCore.FinProd
 
 namespace PvPCore
 
@@ -222,9 +239,7 @@ theorem wwr_ZSqrt2_inv2_spec {inv2 : R} (h2 : inv2 + inv2 = 1) :
 end ZSqrt2Ring
 
 /-- Matrix-vector product `(A v)_i = sum_j A_{i j} v_j` over any `CommRingOps R`. -/
-def wwr_matVec {m n : Nat} {R : Type} [Zero R] [Add R] [Mul R]
-    (A : Mat m n R) (v : Fin n → R) : Fin m → R :=
-  fun i => finSum (fun j : Fin n => A i j * v j)
+abbrev wwr_matVec := @rectMatVec
 
 /-- Vector addition. -/
 def wwr_vecAdd {n : Nat} {R : Type} [Add R] (u v : Fin n → R) : Fin n → R :=
@@ -251,56 +266,38 @@ section MatrixVecAlgebra
 variable {R : Type} [CommRingOps R]
 
 theorem wwr_matVec_assoc {a b c : Nat} (A : Mat a b R) (B : Mat b c R) (v : Fin c → R) :
-    wwr_matVec (matMul A B) v = wwr_matVec A (wwr_matVec B v) := by
-  funext i
-  simp only [wwr_matVec, matMul]
-  calc finSum (fun j => finSum (fun k => A i k * B k j) * v j)
-      = finSum (fun j => finSum (fun k => A i k * (B k j * v j))) :=
-        finSum_congr (fun j => by rw [← finSum_mul_right]; exact finSum_congr (fun k => mul_assoc _ _ _))
-    _ = finSum (fun k => finSum (fun j => A i k * (B k j * v j))) := finSum_comm _
-    _ = finSum (fun k => A i k * finSum (fun j => B k j * v j)) :=
-        finSum_congr (fun k => finSum_mul_left _ _)
+    wwr_matVec (matMul A B) v = wwr_matVec A (wwr_matVec B v) :=
+  rectMatVec_matMul A B v
 
 theorem wwr_matVec_id {n : Nat} (v : Fin n → R) :
-    wwr_matVec (matId n) v = v := by
-  funext i
-  simp only [wwr_matVec, matId]
-  rw [finSum_congr (g := fun j => if i = j then v i else 0)
-    (fun j => by by_cases h : i = j <;> simp [h, one_mul, zero_mul])]
-  exact finSum_single_right i (v i)
+    wwr_matVec (matId n) v = v :=
+  rectMatVec_id v
 
 theorem wwr_matVec_zero_mat {m n : Nat} (v : Fin n → R) :
-    wwr_matVec (matZero m n) v = wwr_vecZero m := by
-  funext i
-  exact finSum_eq_zero (fun j => zero_mul _)
+    wwr_matVec (matZero m n) v = wwr_vecZero m :=
+  rectMatVec_zero_left v
 
 theorem wwr_matVec_add_left {m n : Nat} (A B : Mat m n R) (v : Fin n → R) :
-    wwr_matVec (matAdd A B) v = wwr_vecAdd (wwr_matVec A v) (wwr_matVec B v) := by
-  funext i
-  simp only [wwr_matVec, matAdd, wwr_vecAdd]
-  rw [← finSum_add]
-  exact finSum_congr (fun j => right_distrib _ _ _)
+    wwr_matVec (matAdd A B) v = wwr_vecAdd (wwr_matVec A v) (wwr_matVec B v) :=
+  rectMatVec_add_left A B v
 
 theorem wwr_matVec_sub_left {m n : Nat} (A B : Mat m n R) (v : Fin n → R) :
     wwr_matVec (matSub A B) v = wwr_vecSub (wwr_matVec A v) (wwr_matVec B v) := by
   funext i
-  simp only [wwr_matVec, matSub, wwr_vecSub]
+  simp only [rectMatVec, matSub, wwr_vecSub]
   rw [← finSum_sub]
   exact finSum_congr (fun j => sub_mul _ _ _)
 
 theorem wwr_matVec_scale_left {m n : Nat} (c : R) (A : Mat m n R) (v : Fin n → R) :
     wwr_matVec (matScale c A) v = wwr_vecScale c (wwr_matVec A v) := by
   funext i
-  simp only [wwr_matVec, matScale, wwr_vecScale]
+  simp only [rectMatVec, matScale, wwr_vecScale]
   rw [← finSum_mul_left]
   exact finSum_congr (fun j => mul_assoc _ _ _)
 
 theorem wwr_matVec_scale_right {m n : Nat} (c : R) (A : Mat m n R) (v : Fin n → R) :
-    wwr_matVec A (wwr_vecScale c v) = wwr_vecScale c (wwr_matVec A v) := by
-  funext i
-  simp only [wwr_matVec, wwr_vecScale]
-  rw [← finSum_mul_left]
-  exact finSum_congr (fun j => mul_left_comm _ _ _)
+    wwr_matVec A (wwr_vecScale c v) = wwr_vecScale c (wwr_matVec A v) :=
+  rectMatVec_scale_right A c v
 
 theorem wwr_matMul_neg_left {m k n : Nat} (A : Mat m k R) (B : Mat k n R) :
     matMul (matNeg A) B = matNeg (matMul A B) := by
@@ -560,10 +557,10 @@ theorem wwr_R45_fixes_brickwall_null_pair (inv2 s2 E : R) :
     poly_ring_r
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [wwr_matVec, wwr_finSum_4, wwr_R45, wwr_brickWallP]; poly_ring_r)
+      (simp [rectMatVec, wwr_finSum_4, wwr_R45, wwr_brickWallP]; poly_ring_r)
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [wwr_matVec, wwr_finSum_4, wwr_R45, wwr_brickWallP']; poly_ring_r)
+      (simp [rectMatVec, wwr_finSum_4, wwr_R45, wwr_brickWallP']; poly_ring_r)
 
 /-! #### Weinberg-Witten Part A: Vector Annihilator, Spin-1 & Spin-2 Current Vanishing, & Spin-1/2 Survival -/
 
@@ -608,22 +605,22 @@ theorem wwr_weinberg_witten_spin1_current_zero {inv2 s2 : R}
   rw [wwr_R45_sq_eq_R90 h2 hs2] at hRot
   have h0 : J 0 = -(J 0) := by
     have := congrFun hRot 0
-    simp only [wwr_matVec, wwr_finSum_4, wwr_R90, wwr_vecNeg] at this
+    simp only [rectMatVec, wwr_finSum_4, wwr_R90, wwr_vecNeg] at this
     calc J 0 = 1 * J 0 + 0 * J 1 + 0 * J 2 + 0 * J 3 := by poly_ring_r
          _ = -(J 0) := this
   have h1 : -(J 2) = -(J 1) := by
     have := congrFun hRot 1
-    simp only [wwr_matVec, wwr_finSum_4, wwr_R90, wwr_vecNeg] at this
+    simp only [rectMatVec, wwr_finSum_4, wwr_R90, wwr_vecNeg] at this
     calc -(J 2) = 0 * J 0 + 0 * J 1 + -1 * J 2 + 0 * J 3 := by poly_ring_r
          _ = -(J 1) := this
   have h2e : J 1 = -(J 2) := by
     have := congrFun hRot 2
-    simp only [wwr_matVec, wwr_finSum_4, wwr_R90, wwr_vecNeg] at this
+    simp only [rectMatVec, wwr_finSum_4, wwr_R90, wwr_vecNeg] at this
     calc J 1 = 0 * J 0 + 1 * J 1 + 0 * J 2 + 0 * J 3 := by poly_ring_r
          _ = -(J 2) := this
   have h3 : J 3 = -(J 3) := by
     have := congrFun hRot 3
-    simp only [wwr_matVec, wwr_finSum_4, wwr_R90, wwr_vecNeg] at this
+    simp only [rectMatVec, wwr_finSum_4, wwr_R90, wwr_vecNeg] at this
     calc J 3 = 0 * J 0 + 0 * J 1 + 0 * J 2 + 1 * J 3 := by poly_ring_r
          _ = -(J 3) := this
   have hcancel : ∀ x : R, x = -x → x = 0 := fun x hx => by
@@ -715,7 +712,7 @@ theorem wwr_spin_half_current_permitted {inv2 s2 : R}
     exact h1ne0 h1
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [wwr_matVec, wwr_finSum_4, wwr_R45, wwr_spinHalfCurrent, wwr_vecScale, wwr_omega8]
+      (simp [rectMatVec, wwr_finSum_4, wwr_R45, wwr_spinHalfCurrent, wwr_vecScale, wwr_omega8]
        ext <;> simp <;> poly_ring_r)
   · simp [wwr_minkowskiDot, wwr_finSum_4, wwr_brickWallP, wwr_spinHalfCurrent]
     ext <;> simp <;> poly_ring_r
@@ -977,19 +974,19 @@ theorem wwr_emergent_spin1_stress_tensor_permitted {inv2 s2 : R}
   · simp [wwr_minkowskiTrace, wwr_finSum_4, wwr_polCross]; poly_ring_r
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [wwr_matVec, matMul, wwr_polPlus, wwr_minkowskiEta, wwr_brickWallP, wwr_finSum_4,
+      (simp [rectMatVec, matMul, wwr_polPlus, wwr_minkowskiEta, wwr_brickWallP, wwr_finSum_4,
              wwr_vecZero]; poly_ring_r)
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [wwr_matVec, matMul, wwr_polPlus, wwr_minkowskiEta, wwr_brickWallP', wwr_finSum_4,
+      (simp [rectMatVec, matMul, wwr_polPlus, wwr_minkowskiEta, wwr_brickWallP', wwr_finSum_4,
              wwr_vecZero]; poly_ring_r)
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [wwr_matVec, matMul, wwr_polCross, wwr_minkowskiEta, wwr_brickWallP, wwr_finSum_4,
+      (simp [rectMatVec, matMul, wwr_polCross, wwr_minkowskiEta, wwr_brickWallP, wwr_finSum_4,
              wwr_vecZero]; poly_ring_r)
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [wwr_matVec, matMul, wwr_polCross, wwr_minkowskiEta, wwr_brickWallP', wwr_finSum_4,
+      (simp [rectMatVec, matMul, wwr_polCross, wwr_minkowskiEta, wwr_brickWallP', wwr_finSum_4,
              wwr_vecZero]; poly_ring_r)
   · rw [hLp, hLc]
   · rw [hLc, wwr_L_neg, hLp]
@@ -3289,6 +3286,10 @@ def wwr_skinDim (d : Nat) : Nat := d - 1
 def wwr_emergentBulkDim (dSkin : Nat) : Nat := dSkin + 1
 
 /-- **Holographic Dimension-Preserving Fixed Point (`wwr_holographic_dimension_fixed_point`)**:
+    Scope note: mechanizes the algebraic/dimensional-bookkeeping deduction `(-1) + (+1) = 0`
+    (`emergentBulkDim (skinDim d) = d`) composed with Part 2's linearized graviton polarization
+    threshold (`wwr_ttDim_pos_iff`); dynamical AdS/CFT holographic reconstruction is externally
+    supplied rather than derived inside Lean.
     1. Exact `(-1) + (+1) = 0` loop: for every `d >= 1`, `emergentBulkDim (skinDim d) = d`.
     2. Minimal gravitational fixed point: `d = 3` (`3+1D` bulk -> `2+1D` skin -> `3+1D` bulk) is the
        unique minimal spatial dimension where the holographic loop preserves dimension AND supports
@@ -3457,6 +3458,10 @@ theorem wwr_nat_subhorizon_halves_above_8C {r R_out C : Nat}
     omega
 
 /-- **Constructive Sub-Horizon Reflective Tower Termination (`wwr_subhorizon_reflective_tower_terminates`)**:
+    Scope note: mechanizes the discrete volume-vs-surface termination deduction from the externally
+    supplied 2D surface-cooling recurrence `hStep` (instantiated concretely on the 3D cubic
+    lattice-ball thermodynamic model in `wwr_cubic_lattice_ball_tower_terminates` and
+    `wwr_maximalCubicTower_terminates` below).
     For ANY cooling constant `C >= 1` and ANY nested reflective instantiation chain `R : Nat -> Nat`
     satisfying the 2D surface cooling cap `(R (k + 1))^3 <= C * (R k)^2` whenever `R k > C`,
     the chain strictly descends and terminates in finitely many levels `K <= R 0 - C` with `R K <= C` -/
@@ -3492,6 +3497,107 @@ theorem wwr_no_infinite_subhorizon_tower (C : Nat) (R : Nat → Nat)
   obtain ⟨K, _, hle⟩ := wwr_subhorizon_reflective_tower_terminates C R (fun k _ => (hInf k).2)
   have hgt := (hInf K).1
   omega
+
+/-! ##### Concrete 3D Cubic Lattice-Ball Thermodynamic Model -/
+
+/-- Interior qubit demand `N_bulk(r) = r^3` of a discrete 3D cubic lattice ball `[0, r)^3`
+    of integer side length `r`. -/
+def wwr_cubicBallBulkQubits (r : Nat) : Nat :=
+  r ^ 3
+
+/-- Exact site-count agreement: `wwr_cubicBallBulkQubits r = r * r * r`. -/
+theorem wwr_cubicBallBulkQubits_eq_volume (r : Nat) :
+    wwr_cubicBallBulkQubits r = r * r * r := by
+  unfold wwr_cubicBallBulkQubits
+  simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul]
+
+/-- Discrete 2D boundary plaquette area `Area(∂B_R) = 6 * R^2` across the six `R x R` faces
+    of a 3D cubic lattice ball of side length `R`. -/
+def wwr_cubicBallBoundaryArea (R : Nat) : Nat :=
+  6 * R ^ 2
+
+/-- Total 2D boundary cooling capacity `C_cool * Area(∂B_R) = C_cool * (6 * R^2)` over a
+    coherence window `1 / η`, where each boundary plaquette stabilizes at most `C_cool` bulk qubits. -/
+def wwr_cubicBallCoolingCap (C_cool R : Nat) : Nat :=
+  C_cool * wwr_cubicBallBoundaryArea R
+
+/-- Translates the concrete 3D cubic lattice-ball surface-cooling inequality
+    `N_bulk(r) <= C_cool * Area(∂B_R)` into `hStep` with explicit constant `C = 6 * C_cool`. -/
+theorem wwr_cubic_lattice_ball_step_bound (C_cool r R : Nat)
+    (hCool : wwr_cubicBallBulkQubits r ≤ wwr_cubicBallCoolingCap C_cool R) :
+    r ^ 3 ≤ (6 * C_cool) * R ^ 2 := by
+  unfold wwr_cubicBallBulkQubits wwr_cubicBallCoolingCap wwr_cubicBallBoundaryArea at hCool
+  have hEq : C_cool * (6 * R ^ 2) = (6 * C_cool) * R ^ 2 := by
+    rw [← Nat.mul_assoc, Nat.mul_comm C_cool 6]
+  rwa [hEq] at hCool
+
+/-- **Concrete 3D Cubic Lattice-Ball Tower Termination (`wwr_cubic_lattice_ball_tower_terminates`)**:
+    Instantiates `wwr_subhorizon_reflective_tower_terminates` on a discrete 3D cubic lattice ball
+    of integer side length `R k` with interior qubit demand `N_bulk(r) = r^3` and 2D boundary
+    cooling capacity `C_cool * Area(∂B_R) = C_cool * (6 * R^2)` over a coherence window `1 / η`.
+    Whenever every nested level above threshold obeys `N_bulk(R (k + 1)) <= C_cool * Area(∂B_{R k})`,
+    `hStep` holds with explicit constant `C = 6 * C_cool`, guaranteeing termination in
+    `K <= R 0 - 6 * C_cool` levels with `R K <= 6 * C_cool`. -/
+theorem wwr_cubic_lattice_ball_tower_terminates (C_cool : Nat) (R : Nat → Nat)
+    (hCool : ∀ k : Nat, 6 * C_cool < R k →
+      wwr_cubicBallBulkQubits (R (k + 1)) ≤ wwr_cubicBallCoolingCap C_cool (R k)) :
+    ∃ K : Nat, K ≤ R 0 - 6 * C_cool ∧ R K ≤ 6 * C_cool :=
+  wwr_subhorizon_reflective_tower_terminates (6 * C_cool) R
+    (fun k hk => wwr_cubic_lattice_ball_step_bound C_cool (R (k + 1)) (R k) (hCool k hk))
+
+/-- Constructive downward scan computing the largest integer `r <= bound` with `r^3 <= cap`. -/
+def wwr_maxCubeSideAux (cap : Nat) : Nat → Nat
+  | 0 => 0
+  | r + 1 => if (r + 1) ^ 3 ≤ cap then r + 1 else wwr_maxCubeSideAux cap r
+
+theorem wwr_maxCubeSideAux_cube_le (cap : Nat) : ∀ bound : Nat,
+    (wwr_maxCubeSideAux cap bound) ^ 3 ≤ cap
+  | 0 => Nat.zero_le cap
+  | r + 1 => by
+      unfold wwr_maxCubeSideAux
+      by_cases h : (r + 1) ^ 3 ≤ cap
+      · simp only [h, ↓reduceIte]
+      · simp only [h, ↓reduceIte]; exact wwr_maxCubeSideAux_cube_le cap r
+
+/-- Maximal cooling-admissible inner 3D cubic lattice-ball side length hosted inside an outer
+    cubic ball of side `R` with per-plaquette cooling capacity `C_cool`. -/
+def wwr_maxHostedCubeSide (C_cool R : Nat) : Nat :=
+  wwr_maxCubeSideAux (wwr_cubicBallCoolingCap C_cool R) R
+
+/-- Concrete nested 3D cubic lattice-ball tower starting at side length `R0`, hosting the
+    maximal cooling-admissible inner cubic lattice ball at each level. -/
+def wwr_maximalCubicTower (C_cool R0 : Nat) : Nat → Nat
+  | 0 => R0
+  | k + 1 => wwr_maxHostedCubeSide C_cool (wwr_maximalCubicTower C_cool R0 k)
+
+/-- **Unconditional Concrete 3D Cubic Lattice-Ball Witness (`wwr_maximalCubicTower_terminates`)**:
+    For every per-plaquette cooling capacity `C_cool : Nat` and initial side length `R0 : Nat`,
+    `wwr_maximalCubicTower C_cool R0` unconditionally satisfies the 3D cubic lattice-ball
+    boundary-cooling inequality at every level `k` (discharging `hStep` with `C = 6 * C_cool`)
+    and terminates in `K <= R0 - 6 * C_cool` levels with `R K <= 6 * C_cool`. -/
+theorem wwr_maximalCubicTower_terminates (C_cool R0 : Nat) :
+    (∀ k : Nat, wwr_cubicBallBulkQubits (wwr_maximalCubicTower C_cool R0 (k + 1)) ≤
+      wwr_cubicBallCoolingCap C_cool (wwr_maximalCubicTower C_cool R0 k)) ∧
+    (∃ K : Nat, K ≤ R0 - 6 * C_cool ∧ wwr_maximalCubicTower C_cool R0 K ≤ 6 * C_cool) := by
+  have hStep : ∀ k : Nat,
+      wwr_cubicBallBulkQubits (wwr_maximalCubicTower C_cool R0 (k + 1)) ≤
+        wwr_cubicBallCoolingCap C_cool (wwr_maximalCubicTower C_cool R0 k) :=
+    fun k => wwr_maxCubeSideAux_cube_le _ _
+  exact ⟨hStep, wwr_cubic_lattice_ball_tower_terminates C_cool
+    (wwr_maximalCubicTower C_cool R0) (fun k _ => hStep k)⟩
+
+/-- Explicit numerical descent check at `C_cool = 1` (`C = 6`), `R0 = 100`:
+    `100 -> 39 -> 20 -> 13 -> 10 -> 8 -> 7 -> 6`, reaching `R 7 = 6 <= 6` in 7 levels. -/
+theorem wwr_maximalCubicTower_example_100 :
+    wwr_maximalCubicTower 1 100 0 = 100 ∧
+    wwr_maximalCubicTower 1 100 1 = 39 ∧
+    wwr_maximalCubicTower 1 100 2 = 20 ∧
+    wwr_maximalCubicTower 1 100 3 = 13 ∧
+    wwr_maximalCubicTower 1 100 4 = 10 ∧
+    wwr_maximalCubicTower 1 100 5 = 8 ∧
+    wwr_maximalCubicTower 1 100 6 = 7 ∧
+    wwr_maximalCubicTower 1 100 7 = 6 := by
+  decide
 
 /-! #### Part 4C: Fivefold `d = 3` Uniqueness Theorem (`wwr_fivefold_d3_singleton`) -/
 
@@ -3601,9 +3707,436 @@ theorem wwr_poincarePeierlsWindow_iff {d : Nat} (hd : 1 ≤ d) :
     wwr_poincarePeierlsWindow d ↔ (d = 2 ∨ d = 3) :=
   hpw_poincare_peierls_unique_window_2_3 hd
 
-/-- Criterion (5): Odd-dimension sharp Huygens lightcone (`Odd d /\ d >= 3`). -/
+/-! ##### Radial D'Alembertian & Liouville-Darboux Sharp Huygens Theorem -/
+
+section RadialWaveHuygens
+
+variable {R : Type} [CommRingOps R]
+
+/-- Exact `r`-cleared radial d'Alembertian `r * Box_d^{rad} u = r * (u_tt - u_rr) - (d - 1) * u_r`
+    evaluated on a spherically symmetric 2-jet `(u_r, u_rr, u_tt)` at radius `r` in `d` spatial
+    dimensions. -/
+def wwr_radialWaveCleared (d : Nat) (r u_r u_rr u_tt : R) : R :=
+  r * (u_tt - u_rr) - intCast ((d : Int) - 1) * u_r
+
+/-- **Fraction-Free Outgoing Spherical-Wave Transport + Tail Decomposition
+    (`wwr_outgoing_wave_transport_tail_decomp`)**:
+    For any spatial dimension `d : Nat`, radius `r : R`, radial envelope 2-jet `(A, A_r, A_rr)`,
+    and wave-profile 2-jet `(F_0, F_1, F_2)` representing `(F(t - r), F'(t - r), F''(t - r))`, the
+    outgoing spherical wave `u(t, r) = A(r) F(t - r)` has derivatives
+      `u_tt = A F_2`, `u_r = A_r F_0 - A F_1`, `u_rr = A_rr F_0 - 2 A_r F_1 + A F_2`.
+    The leading `F_2` term cancels identically, yielding both the `r`-cleared and `4 r^2`-cleared
+    transport-plus-tail identities over any `CommRingOps R`:
+    1. `r * Box_d^{rad} u = (2 r A_r + (d - 1) A) F_1 - (r A_rr + (d - 1) A_r) F_0`,
+    2. `4 r^2 * Box_d^{rad} u = 4 r (2 r A_r + (d - 1) A) F_1 - (4 r^2 A_rr + 2 (d - 1) (2 r A_r)) F_0`. -/
+theorem wwr_outgoing_wave_transport_tail_decomp
+    (d : Nat) (r A A_r A_rr F_0 F_1 F_2 : R) :
+    let u_tt := A * F_2
+    let u_r := A_r * F_0 - A * F_1
+    let u_rr := A_rr * F_0 - natCast 2 * A_r * F_1 + A * F_2
+    wwr_radialWaveCleared d r u_r u_rr u_tt =
+      (natCast 2 * r * A_r + intCast ((d : Int) - 1) * A) * F_1 -
+      (r * A_rr + intCast ((d : Int) - 1) * A_r) * F_0 ∧
+    natCast 4 * r * wwr_radialWaveCleared d r u_r u_rr u_tt =
+      natCast 4 * r * (natCast 2 * r * A_r + intCast ((d : Int) - 1) * A) * F_1 -
+      (natCast 4 * (r * r) * A_rr + natCast 2 * intCast ((d : Int) - 1) * (natCast 2 * r * A_r)) * F_0 := by
+  have h2 : (natCast 2 : R) = 1 + 1 := natCast_two_eq_one_add_one
+  have h4 : (natCast 4 : R) = (1 + 1) * (1 + 1) := by
+    rw [show (4 : Nat) = 2 * 2 from rfl, natCast_mul, h2]
+  dsimp only [wwr_radialWaveCleared]
+  rw [h2, h4]
+  exact ⟨by poly_ring_r, by poly_ring_r⟩
+
+/-- **Fraction-Free Liouville-Darboux Radial Conjugation (`wwr_liouville_darboux_conjugation`)**:
+    Under the radial rescaling `psi = S * u` with half-integer weight `S = r^{(d - 1)/2}`
+    encoded fraction-free by `2 r S_r = (d - 1) S` and `4 r^2 S_rr = (d - 1)(d - 3) S`, the
+    `4 r^2`-cleared 1D wave operator plus centrifugal tail potential `(d - 1)(d - 3) psi`
+    equals `4 r S * (r * Box_d^{rad} u)` identically over any `CommRingOps R`. -/
+theorem wwr_liouville_darboux_conjugation
+    (d : Nat) (r S S_r S_rr u u_r u_rr u_tt : R)
+    (hSr : natCast 2 * r * S_r = intCast ((d : Int) - 1) * S)
+    (hSrr : natCast 4 * (r * r) * S_rr = intCast (((d : Int) - 1) * ((d : Int) - 3)) * S) :
+    let psi := S * u
+    let psi_tt := S * u_tt
+    let psi_rr := S_rr * u + natCast 2 * S_r * u_r + S * u_rr
+    natCast 4 * (r * r) * (psi_tt - psi_rr) +
+      intCast (((d : Int) - 1) * ((d : Int) - 3)) * psi =
+      natCast 4 * r * S * wwr_radialWaveCleared d r u_r u_rr u_tt := by
+  intro psi psi_tt psi_rr
+  have h2 : (natCast 2 : R) = 1 + 1 := natCast_two_eq_one_add_one
+  have h4 : (natCast 4 : R) = (1 + 1) * (1 + 1) := by
+    rw [show (4 : Nat) = 2 * 2 from rfl, natCast_mul, h2]
+  have hExpand :
+      natCast 4 * (r * r) * (psi_tt - psi_rr) =
+        natCast 4 * (r * r) * S * u_tt -
+        (natCast 4 * (r * r) * S_rr) * u -
+        natCast 4 * r * (natCast 2 * r * S_r) * u_r -
+        natCast 4 * (r * r) * S * u_rr := by
+    dsimp only [psi_tt, psi_rr]; rw [h2, h4]; poly_ring_r
+  rw [hExpand, hSrr, hSr]
+  dsimp only [psi, wwr_radialWaveCleared]
+  rw [h4]; poly_ring_r
+
+/-- Abstract radial derivation `D = d/dr` on a commutative ring `R` at radial coordinate `r`. -/
+structure WwrRadialDeriv (R : Type) [CommRingOps R] (r : R) where
+  D : R → R
+  D_add : ∀ x y : R, D (x + y) = D x + D y
+  D_mul : ∀ x y : R, D (x * y) = D x * y + x * D y
+  D_r : D r = 1
+
+theorem wwr_radialDeriv_zero {r : R} (dr : WwrRadialDeriv R r) : dr.D 0 = 0 := by
+  have h := dr.D_add 0 0
+  rw [add_zero] at h
+  calc dr.D 0 = (dr.D 0 + dr.D 0) - dr.D 0 := by poly_ring_r
+    _ = dr.D 0 - dr.D 0 := by rw [← h]
+    _ = 0 := sub_self _
+
+theorem wwr_radialDeriv_neg {r : R} (dr : WwrRadialDeriv R r) (x : R) :
+    dr.D (-x) = -dr.D x := by
+  have h := dr.D_add (-x) x
+  rw [show -x + x = 0 by poly_ring_r, wwr_radialDeriv_zero] at h
+  calc dr.D (-x) = (dr.D (-x) + dr.D x) - dr.D x := by poly_ring_r
+    _ = 0 - dr.D x := by rw [← h]
+    _ = -dr.D x := by poly_ring_r
+
+theorem wwr_radialDeriv_one {r : R} (dr : WwrRadialDeriv R r) : dr.D 1 = 0 := by
+  have h := dr.D_mul 1 1
+  rw [mul_one, mul_one, one_mul] at h
+  calc dr.D 1 = (dr.D 1 + dr.D 1) - dr.D 1 := by poly_ring_r
+    _ = dr.D 1 - dr.D 1 := by rw [← h]
+    _ = 0 := sub_self _
+
+theorem wwr_radialDeriv_natCast {r : R} (dr : WwrRadialDeriv R r) :
+    ∀ n : Nat, dr.D (natCast n) = 0
+  | 0 => wwr_radialDeriv_zero dr
+  | n + 1 => by
+      rw [natCast_succ, dr.D_add, wwr_radialDeriv_natCast dr n, wwr_radialDeriv_one dr, add_zero]
+
+theorem wwr_radialDeriv_intCast {r : R} (dr : WwrRadialDeriv R r) (z : Int) :
+    dr.D (intCast z) = 0 := by
+  cases z with
+  | ofNat n => exact wwr_radialDeriv_natCast dr n
+  | negSucc n =>
+      have hNeg : (Int.negSucc n : Int) = -((n + 1 : Nat) : Int) := rfl
+      rw [hNeg, intCast_neg, intCast_ofNat, wwr_radialDeriv_neg, wwr_radialDeriv_natCast]
+      poly_ring_r
+
+/-- Doubled radial Euler operator `E_2(f) = 2 r D(f)` (keeping half-integer exponents integral). -/
+def wwr_doubledEuler {r : R} (dr : WwrRadialDeriv R r) (f : R) : R :=
+  natCast 2 * r * dr.D f
+
+theorem wwr_doubledEuler_mul {r : R} (dr : WwrRadialDeriv R r) (x y : R) :
+    wwr_doubledEuler dr (x * y) = wwr_doubledEuler dr x * y + x * wwr_doubledEuler dr y := by
+  unfold wwr_doubledEuler
+  rw [dr.D_mul]
+  poly_ring_r
+
+/-- Exact operator identity `4 r^2 D^2(f) = E_2(E_2(f)) - 2 E_2(f)` derived from the Leibniz rule. -/
+theorem wwr_doubledEuler_second_deriv {r : R} (dr : WwrRadialDeriv R r) (f : R) :
+    natCast 4 * (r * r) * dr.D (dr.D f) =
+      wwr_doubledEuler dr (wwr_doubledEuler dr f) - natCast 2 * wwr_doubledEuler dr f := by
+  unfold wwr_doubledEuler
+  have h2 : (natCast 2 : R) = 1 + 1 := natCast_two_eq_one_add_one
+  have h4 : (natCast 4 : R) = (1 + 1) * (1 + 1) := by
+    rw [show (4 : Nat) = 2 * 2 from rfl, natCast_mul, h2]
+  have hD : dr.D (natCast 2 * r * dr.D f) =
+      natCast 2 * dr.D f + natCast 2 * r * dr.D (dr.D f) := by
+    rw [dr.D_mul, dr.D_mul, wwr_radialDeriv_natCast dr 2, dr.D_r, zero_mul, zero_add, mul_one]
+  rw [hD, h2, h4]
+  poly_ring_r
+
+/-- Universal doubled-Euler eigenfunction law: `E_2(f) = lam * f` forces
+    `4 r^2 D^2(f) = lam * (lam - 2) * f`. -/
+theorem wwr_doubledEuler_eigen_second_deriv {r : R} (dr : WwrRadialDeriv R r)
+    (lam : Int) (f : R) (heig : wwr_doubledEuler dr f = intCast lam * f) :
+    natCast 4 * (r * r) * dr.D (dr.D f) = intCast (lam * (lam - 2)) * f := by
+  rw [wwr_doubledEuler_second_deriv, heig]
+  have hIter : wwr_doubledEuler dr (intCast lam * f) = intCast lam * (intCast lam * f) := by
+    unfold wwr_doubledEuler at heig ⊢
+    rw [dr.D_mul, wwr_radialDeriv_intCast, zero_mul, zero_add]
+    calc natCast 2 * r * (intCast lam * dr.D f)
+        = intCast lam * (natCast 2 * r * dr.D f) := by poly_ring_r
+      _ = intCast lam * (intCast lam * f) := by rw [heig]
+  rw [hIter, intCast_mul, intCast_sub lam 2, show (2 : Int) = ((2 : Nat) : Int) from rfl, intCast_ofNat]
+  poly_ring_r
+
+theorem wwr_doubledEuler_ringPow {r : R} (dr : WwrRadialDeriv R r)
+    (x : R) (lam : Int) (hx : wwr_doubledEuler dr x = intCast lam * x) :
+    ∀ n : Nat, wwr_doubledEuler dr (ringPow x n) = intCast ((n : Int) * lam) * ringPow x n
+  | 0 => by
+      simp only [ringPow_zero, Int.natCast_zero, intCast_zero, zero_mul]
+      unfold wwr_doubledEuler
+      rw [wwr_radialDeriv_one, mul_zero]
+  | n + 1 => by
+      rw [ringPow_succ, wwr_doubledEuler_mul, wwr_doubledEuler_ringPow dr x lam hx n, hx]
+      have hCoef : ((n + 1 : Nat) : Int) * lam = (n : Int) * lam + lam := by
+        rw [Int.natCast_add, Int.add_mul]
+        show (n : Int) * lam + 1 * lam = (n : Int) * lam + lam
+        rw [Int.one_mul]
+      rw [hCoef, intCast_add]
+      poly_ring_r
+
+theorem wwr_doubledEuler_r_inv {r r_inv : R} (dr : WwrRadialDeriv R r) (hinv : r * r_inv = 1) :
+    wwr_doubledEuler dr r_inv = intCast (-2) * r_inv := by
+  have h1 : wwr_doubledEuler dr (r * r_inv) = 0 := by
+    rw [hinv]; unfold wwr_doubledEuler; rw [wwr_radialDeriv_one, mul_zero]
+  rw [wwr_doubledEuler_mul] at h1
+  have hEr : wwr_doubledEuler dr r = natCast 2 * r := by
+    unfold wwr_doubledEuler; rw [dr.D_r, mul_one]
+  rw [hEr] at h1
+  have hMul := congrArg (fun z => r_inv * z) h1
+  rw [mul_zero] at hMul
+  have h2 : (natCast 2 : R) = 1 + 1 := natCast_two_eq_one_add_one
+  have hNeg2 : (intCast (-2) : R) = -(1 + 1) := by
+    rw [show (-2 : Int) = -((2 : Nat) : Int) from rfl, intCast_neg, intCast_ofNat, h2]
+  have hSimp : r_inv * (natCast 2 * r * r_inv + r * wwr_doubledEuler dr r_inv) =
+      natCast 2 * r_inv + wwr_doubledEuler dr r_inv := by
+    calc r_inv * (natCast 2 * r * r_inv + r * wwr_doubledEuler dr r_inv)
+        = natCast 2 * (r * r_inv) * r_inv + (r * r_inv) * wwr_doubledEuler dr r_inv := by poly_ring_r
+      _ = natCast 2 * 1 * r_inv + 1 * wwr_doubledEuler dr r_inv := by rw [hinv]
+      _ = natCast 2 * r_inv + wwr_doubledEuler dr r_inv := by poly_ring_r
+  rw [hSimp] at hMul
+  rw [hNeg2]
+  calc wwr_doubledEuler dr r_inv
+      = (natCast 2 * r_inv + wwr_doubledEuler dr r_inv) - natCast 2 * r_inv := by poly_ring_r
+    _ = 0 - natCast 2 * r_inv := by rw [hMul]
+    _ = -(1 + 1) * r_inv := by rw [h2]; poly_ring_r
+
+theorem wwr_doubledEuler_sqrt_r {r s : R} (dr : WwrRadialDeriv R r) (hs : s * s = r) :
+    wwr_doubledEuler dr s = intCast 1 * s := by
+  have hD : dr.D (s * s) = natCast 2 * s * dr.D s := by
+    rw [dr.D_mul, natCast_two_eq_one_add_one]; poly_ring_r
+  rw [hs, dr.D_r] at hD
+  unfold wwr_doubledEuler
+  have h1 : natCast 2 * r * dr.D s = natCast 2 * (s * s) * dr.D s := by rw [hs]
+  rw [intCast_one, one_mul, h1]
+  calc natCast 2 * (s * s) * dr.D s = s * (natCast 2 * s * dr.D s) := by poly_ring_r
+    _ = s * 1 := by rw [← hD]
+    _ = s := mul_one s
+
+theorem wwr_doubledEuler_sqrt_r_inv {r s s_inv : R} (dr : WwrRadialDeriv R r)
+    (hs : s * s = r) (hsinv : s * s_inv = 1) :
+    wwr_doubledEuler dr s_inv = intCast (-1) * s_inv := by
+  have h1 : wwr_doubledEuler dr (s * s_inv) = 0 := by
+    rw [hsinv]; unfold wwr_doubledEuler; rw [wwr_radialDeriv_one, mul_zero]
+  rw [wwr_doubledEuler_mul, wwr_doubledEuler_sqrt_r dr hs, intCast_one, one_mul, hsinv] at h1
+  have hMul := congrArg (fun z => s_inv * z) h1
+  rw [mul_zero] at hMul
+  have hSimp : s_inv * (1 + s * wwr_doubledEuler dr s_inv) =
+      s_inv + wwr_doubledEuler dr s_inv := by
+    calc s_inv * (1 + s * wwr_doubledEuler dr s_inv)
+        = s_inv + (s * s_inv) * wwr_doubledEuler dr s_inv := by poly_ring_r
+      _ = s_inv + 1 * wwr_doubledEuler dr s_inv := by rw [hsinv]
+      _ = s_inv + wwr_doubledEuler dr s_inv := by poly_ring_r
+  rw [hSimp] at hMul
+  have hNeg1 : (intCast (-1) : R) = -1 := by
+    rw [show (-1 : Int) = -((1 : Nat) : Int) from rfl, intCast_neg, intCast_ofNat, natCast_one]
+  rw [hNeg1]
+  calc wwr_doubledEuler dr s_inv
+      = (s_inv + wwr_doubledEuler dr s_inv) - s_inv := by poly_ring_r
+    _ = 0 - s_inv := by rw [hMul]
+    _ = (-1) * s_inv := by poly_ring_r
+
+/-- Exact `4 r^2`-cleared radial wave residual on any power-law envelope `A` with doubled
+    attenuation exponent `k : Int` (`2 r A_r = -k A`, `4 r^2 A_rr = k (k + 2) A`). -/
+theorem wwr_powerLaw_outgoing_wave_residual
+    (d : Nat) (k : Int) (r A A_r A_rr F_0 F_1 F_2 : R)
+    (hAr : natCast 2 * r * A_r = intCast (-k) * A)
+    (hArr : natCast 4 * (r * r) * A_rr = intCast (k * (k + 2)) * A) :
+    let u_tt := A * F_2
+    let u_r := A_r * F_0 - A * F_1
+    let u_rr := A_rr * F_0 - natCast 2 * A_r * F_1 + A * F_2
+    natCast 4 * r * wwr_radialWaveCleared d r u_r u_rr u_tt =
+      natCast 4 * r * intCast (((d : Int) - 1) - k) * A * F_1 -
+      intCast (k * (k + 4 - 2 * (d : Int))) * A * F_0 := by
+  intro u_tt u_r u_rr
+  have hDecomp := (wwr_outgoing_wave_transport_tail_decomp d r A A_r A_rr F_0 F_1 F_2).2
+  change natCast 4 * r * wwr_radialWaveCleared d r u_r u_rr u_tt = _ at hDecomp
+  rw [hDecomp, hAr, hArr]
+  have hT : intCast (-k) * A + intCast ((d : Int) - 1) * A =
+      intCast (((d : Int) - 1) - k) * A := by
+    rw [intCast_sub ((d : Int) - 1) k, intCast_neg k]; poly_ring_r
+  have hW : intCast (k * (k + 2)) * A + natCast 2 * intCast ((d : Int) - 1) * (intCast (-k) * A) =
+      intCast (k * (k + 4 - 2 * (d : Int))) * A := by
+    have hZ : k * (k + 4 - 2 * (d : Int)) = k * (k + 2) + 2 * ((d : Int) - 1) * (-k) := by
+      change k * (k + ((1 + 1) + (1 + 1)) - (1 + 1) * (d : Int)) =
+        k * (k + (1 + 1)) + (1 + 1) * ((d : Int) - 1) * (-k)
+      poly_ring_r
+    rw [hZ, intCast_add, intCast_mul (2 * ((d : Int) - 1)) (-k),
+        intCast_mul 2 ((d : Int) - 1), show (intCast 2 : R) = natCast 2 from intCast_ofNat 2]
+    poly_ring_r
+  rw [hT, hW]
+  poly_ring_r
+
+/-- **Half-Integer Outgoing Spherical-Wave Tail Theorem (`wwr_halfInt_outgoing_wave_tail_exact`)**:
+    In any ring with a radial derivation `dr : WwrRadialDeriv R r` and `s^2 = r`, `s * s_inv = 1`,
+    the unique transport-eliminating envelope `A = s_inv^{d - 1} = r^{-(d - 1)/2}` (`1 <= d`)
+    identically cancels both `F_2` and the transport term `F_1`, leaving the exact universal
+    Liouville-Darboux wake residual `4 r^2 Box_d^{rad} u = (d - 1)(d - 3) A F_0`. -/
+theorem wwr_halfInt_outgoing_wave_tail_exact
+    {r s s_inv : R} (dr : WwrRadialDeriv R r) (hs : s * s = r) (hsinv : s * s_inv = 1)
+    (d : Nat) (hd : 1 ≤ d) (F_0 F_1 F_2 : R) :
+    let A := ringPow s_inv (d - 1)
+    let A_r := dr.D A
+    let A_rr := dr.D A_r
+    let u_tt := A * F_2
+    let u_r := A_r * F_0 - A * F_1
+    let u_rr := A_rr * F_0 - natCast 2 * A_r * F_1 + A * F_2
+    natCast 2 * r * A_r + intCast ((d : Int) - 1) * A = 0 ∧
+    natCast 4 * r * wwr_radialWaveCleared d r u_r u_rr u_tt =
+      intCast (((d : Int) - 1) * ((d : Int) - 3)) * A * F_0 := by
+  intro A A_r A_rr u_tt u_r u_rr
+  have hdInt : ((d - 1 : Nat) : Int) = (d : Int) - 1 := by omega
+  have hAr : natCast 2 * r * A_r = intCast (-((d : Int) - 1)) * A := by
+    have hPow := wwr_doubledEuler_ringPow dr s_inv (-1)
+      (wwr_doubledEuler_sqrt_r_inv dr hs hsinv) (d - 1)
+    have hCoef : ((d - 1 : Nat) : Int) * (-1) = -((d : Int) - 1) := by rw [hdInt]; omega
+    rw [hCoef] at hPow
+    exact hPow
+  have hArr : natCast 4 * (r * r) * A_rr = intCast (((d : Int) - 1) * (((d : Int) - 1) + 2)) * A := by
+    have hEig := wwr_doubledEuler_eigen_second_deriv dr (-((d : Int) - 1)) A hAr
+    have hCoef : (-((d : Int) - 1)) * (-((d : Int) - 1) - 2) =
+        ((d : Int) - 1) * (((d : Int) - 1) + 2) := by
+      change (-((d : Int) - 1)) * (-((d : Int) - 1) - (1 + 1)) =
+        ((d : Int) - 1) * (((d : Int) - 1) + (1 + 1))
+      poly_ring_r
+    rw [hCoef] at hEig
+    exact hEig
+  refine ⟨by rw [hAr, intCast_neg]; poly_ring_r, ?_⟩
+  have hRes := wwr_powerLaw_outgoing_wave_residual d ((d : Int) - 1) r A A_r A_rr F_0 F_1 F_2 hAr hArr
+  change natCast 4 * r * wwr_radialWaveCleared d r u_r u_rr u_tt = _ at hRes
+  have hZero : ((d : Int) - 1) - ((d : Int) - 1) = 0 := Int.sub_self _
+  have hTail : ((d : Int) - 1) * (((d : Int) - 1) + 4 - 2 * (d : Int)) =
+      -(((d : Int) - 1) * ((d : Int) - 3)) := by
+    change ((d : Int) - 1) * (((d : Int) - 1) + ((1 + 1) + (1 + 1)) - (1 + 1) * (d : Int)) =
+      -(((d : Int) - 1) * ((d : Int) - (1 + 1 + 1)))
+    poly_ring_r
+  rw [hRes, hZero, hTail, intCast_zero, intCast_neg]
+  poly_ring_r
+
+/-- **Integer-Power Laurent Transport Equation (`wwr_laurent_transport_forces_odd_dim`)**:
+    For an integer-power Laurent envelope `A(r) = r^{-m}` (`m : Nat`, doubled exponent `k = 2 m`),
+    vanishing of the transport coefficient `(d - 1) - 2 m` forces `d = 2 m + 1` (odd). -/
+theorem wwr_laurent_transport_forces_odd_dim (d m : Nat) :
+    ((d : Int) - 1) - 2 * (m : Int) = 0 ↔ d = 2 * m + 1 := by
+  constructor
+  · intro h
+    have hEq : (d : Int) = ((2 * m + 1 : Nat) : Int) := by
+      calc (d : Int) = (((d : Int) - 1) - 2 * (m : Int)) + (2 * (m : Int) + 1) := by
+            change (d : Int) = (((d : Int) - 1) - (1 + 1) * (m : Int)) + ((1 + 1) * (m : Int) + 1)
+            poly_ring_r
+        _ = 0 + (2 * (m : Int) + 1) := by rw [h]
+        _ = 2 * (m : Int) + 1 := Int.zero_add _
+        _ = ((2 * m + 1 : Nat) : Int) := by rw [Int.natCast_add, Int.natCast_mul]; rfl
+    exact Int.ofNat.inj hEq
+  · rintro rfl
+    rw [Int.natCast_add, Int.natCast_mul]
+    change ((((1 + 1) * (m : Int) + 1) - 1) - (1 + 1) * (m : Int)) = 0
+    poly_ring_r
+
+/-- Every even spatial dimension `d % 2 = 0` admits no single-power integer Laurent envelope
+    `A(r) = r^{-m}` eliminating radial transport dispersion. -/
+theorem wwr_even_dim_no_laurent_transport_free (d : Nat) (heven : d % 2 = 0) (m : Nat) :
+    ((d : Int) - 1) - 2 * (m : Int) ≠ 0 := by
+  intro h
+  have hd : d = 2 * m + 1 := (wwr_laurent_transport_forces_odd_dim d m).mp h
+  rw [hd] at heven
+  have hodd : (2 * m + 1) % 2 = 1 := by omega
+  rw [hodd] at heven
+  exact Nat.noConfusion heven
+
+/-- Derivation-backed Laurent transport law on `A = r_inv^m = r^{-m}` (`r * r_inv = 1`):
+    the transport coefficient equals `(d - 1 - 2 m) * r^{-m}`. -/
+theorem wwr_laurent_monomial_transport_coeff
+    {r r_inv : R} (dr : WwrRadialDeriv R r) (hinv : r * r_inv = 1) (d m : Nat) :
+    let A := ringPow r_inv m
+    natCast 2 * r * dr.D A + intCast ((d : Int) - 1) * A =
+      intCast (((d : Int) - 1) - 2 * (m : Int)) * A := by
+  intro A
+  have hPow := wwr_doubledEuler_ringPow dr r_inv (-2) (wwr_doubledEuler_r_inv dr hinv) m
+  have hCoef : (m : Int) * (-2) = -(2 * (m : Int)) := by
+    change (m : Int) * (-(1 + 1)) = -((1 + 1) * (m : Int))
+    poly_ring_r
+  rw [hCoef] at hPow
+  change natCast 2 * r * dr.D A = intCast (-(2 * (m : Int))) * A at hPow
+  rw [hPow, intCast_sub ((d : Int) - 1) (2 * (m : Int)), intCast_neg (2 * (m : Int))]
+  poly_ring_r
+
+end RadialWaveHuygens
+
+/-- Cleared radial wave-operator residual `4 r^2 * r^{(d-1)/2} * Box_d^{rad}(r^{-(d-1)/2} F(t - r))`
+    evaluated at unit radius `r = 1` directly from the outgoing spherical-wave 2-jet
+    `(4 u_tt, 2 u_r, 4 u_rr)` on an arbitrary wave-profile 2-jet `(F_0, F_1, F_2) : Int^3`. -/
+def wwr_radialWaveResidual (d : Nat) (F_0 F_1 F_2 : Int) : Int :=
+  let dm1 : Int := (d : Int) - 1
+  let dp1 : Int := (d : Int) + 1
+  let four_utt : Int := 4 * F_2
+  let two_ur : Int := -dm1 * F_0 - 2 * F_1
+  let four_urr : Int := dm1 * dp1 * F_0 + 4 * dm1 * F_1 + 4 * F_2
+  four_utt - four_urr - 2 * dm1 * two_ur
+
+/-- Exact Liouville-Darboux tail evaluation: the `F_2` and `F_1` terms cancel identically for
+    every spatial dimension `d`, leaving the universal centrifugal wake `(d - 1)(d - 3) F_0`. -/
+theorem wwr_radialWaveResidual_eq (d : Nat) (F_0 F_1 F_2 : Int) :
+    wwr_radialWaveResidual d F_0 F_1 F_2 = ((d : Int) - 1) * ((d : Int) - 3) * F_0 := by
+  unfold wwr_radialWaveResidual
+  change ((1 + 1) + (1 + 1)) * F_2 -
+    (((d : Int) - 1) * ((d : Int) + 1) * F_0 +
+      ((1 + 1) + (1 + 1)) * ((d : Int) - 1) * F_1 +
+      ((1 + 1) + (1 + 1)) * F_2) -
+    (1 + 1) * ((d : Int) - 1) * (-((d : Int) - 1) * F_0 - (1 + 1) * F_1) =
+    ((d : Int) - 1) * ((d : Int) - (1 + 1 + 1)) * F_0
+  poly_ring_r
+
+/-- **Universal Wake-Free Outgoing Spherical-Wave Classification (`wwr_radialWaveResidual_zero_iff`)**:
+    An outgoing spherical wave `u(t, r) = r^{-(d - 1)/2} F(t - r)` annihilates the radial
+    d'Alembertian for every profile 2-jet `(F_0, F_1, F_2) : Int^3` if and only if
+    `d = 1` or `d = 3`. -/
+theorem wwr_radialWaveResidual_zero_iff (d : Nat) :
+    (∀ F_0 F_1 F_2 : Int, wwr_radialWaveResidual d F_0 F_1 F_2 = 0) ↔ (d = 1 ∨ d = 3) := by
+  constructor
+  · intro h
+    have h1 := h 1 0 0
+    rw [wwr_radialWaveResidual_eq, Int.mul_one] at h1
+    rcases Int.mul_eq_zero.mp h1 with hd1 | hd3
+    · left
+      have hEq : (d : Int) = (1 : Nat) := by
+        calc (d : Int) = ((d : Int) - 1) + 1 := (Int.sub_add_cancel _ _).symm
+          _ = 0 + 1 := by rw [hd1]
+          _ = 1 := Int.zero_add 1
+      exact Int.ofNat.inj hEq
+    · right
+      have hEq : (d : Int) = (3 : Nat) := by
+        calc (d : Int) = ((d : Int) - 3) + 3 := (Int.sub_add_cancel _ _).symm
+          _ = 0 + 3 := by rw [hd3]
+          _ = 3 := Int.zero_add 3
+      exact Int.ofNat.inj hEq
+  · rintro (rfl | rfl) F_0 F_1 F_2 <;> rw [wwr_radialWaveResidual_eq] <;> simp
+
+/-- Non-degenerate angular sphere `S^{d - 1}`: connected transverse angular directions require
+    `d >= 2` (at `d = 1`, `S^0 = {-1, +1}` is discrete with zero transverse modes). -/
+def wwr_hasNonDegenerateSphere (d : Nat) : Prop :=
+  2 ≤ d
+
+/-- Criterion (5): Sharp distortionless Huygens spherical-wave lightcone on a non-degenerate
+    angular sphere (`d >= 2`) — every outgoing spherical-wave profile 2-jet `(F_0, F_1, F_2)`
+    propagates wake-free (`wwr_radialWaveResidual d F_0 F_1 F_2 = 0`). -/
 def wwr_sharpHuygensLightcone (d : Nat) : Prop :=
-  d % 2 = 1 ∧ 3 ≤ d
+  wwr_hasNonDegenerateSphere d ∧ ∀ F_0 F_1 F_2 : Int, wwr_radialWaveResidual d F_0 F_1 F_2 = 0
+
+/-- **Liouville-Darboux `d = 3` Sharp Huygens Uniqueness (`wwr_sharpHuygensLightcone_iff_d3`)**:
+    On a non-degenerate angular sphere (`d >= 2`), universal wake-free outgoing spherical-wave
+    propagation holds if and only if `d = 3`. -/
+theorem wwr_sharpHuygensLightcone_iff_d3 (d : Nat) :
+    wwr_sharpHuygensLightcone d ↔ d = 3 := by
+  unfold wwr_sharpHuygensLightcone wwr_hasNonDegenerateSphere
+  rw [wwr_radialWaveResidual_zero_iff]
+  constructor
+  · rintro ⟨h2, rfl | rfl⟩
+    · exact absurd h2 (by decide)
+    · rfl
+  · rintro rfl
+    exact ⟨by decide, Or.inr rfl⟩
 
 /-- Pairwise pinning: propagating bulk gravitons + UV-renormalizable Yang-Mills already force `d = 3`. -/
 theorem wwr_graviton_plus_ym_forces_d3 (d : Nat) :
@@ -3630,9 +4163,11 @@ theorem wwr_graviton_plus_kepler_forces_d3 (d : Nat) :
     2. UV-renormalizable Yang-Mills coupling (`2 [g_YM] = 3 - d >= 0`),
     3. Ehrenfest stable inverse-flux bound orbits (`4 - d > 0`),
     4. the homological Poincare-Peierls window on `T_l^d`, and
-    5. odd-dimension sharp Huygens lightcone (`Odd d /\ d >= 3`)
-    holds if and only if `d = 3`. Criterion 4 enters through the cellular-homology theorem
-    `hpw_poincare_peierls_unique_window_2_3`. -/
+    5. distortionless Liouville-Darboux sharp Huygens spherical-wave lightcone on a non-degenerate
+       angular sphere (`wwr_sharpHuygensLightcone`: `2 <= d` and universal vanishing of the radial
+       d'Alembertian residual `wwr_radialWaveResidual d F_0 F_1 F_2 = 0`)
+    holds if and only if `d = 3`. Criterion 4 enters through `hpw_poincare_peierls_unique_window_2_3`,
+    and criterion 5 enters through `wwr_sharpHuygensLightcone_iff_d3`. -/
 theorem wwr_fivefold_d3_singleton (d : Nat) :
     (1 ≤ d ∧
      wwr_hasPropagatingGravitons d ∧
@@ -3640,38 +4175,53 @@ theorem wwr_fivefold_d3_singleton (d : Nat) :
      wwr_stableKeplerOrbits d ∧
      wwr_poincarePeierlsWindow d ∧
      wwr_sharpHuygensLightcone d) ↔ d = 3 := by
-  unfold wwr_hasPropagatingGravitons wwr_stableKeplerOrbits
-         wwr_ehrenfestStiffness wwr_sharpHuygensLightcone
-  rw [wwr_ymRenormalizable_iff, wwr_ttDim_pos_iff]
+  rw [wwr_sharpHuygensLightcone_iff_d3, wwr_ymRenormalizable_iff]
+  unfold wwr_hasPropagatingGravitons wwr_stableKeplerOrbits wwr_ehrenfestStiffness
+  rw [wwr_ttDim_pos_iff]
   constructor
-  · rintro ⟨hd, hG, hYM, _, hPP, _⟩
-    have h23 := (wwr_poincarePeierlsWindow_iff hd).mp hPP
-    omega
+  · rintro ⟨_, _, _, _, _, hHuyg⟩
+    exact hHuyg
   · rintro rfl
     exact ⟨by decide, by decide, by decide, by decide,
-      (wwr_poincarePeierlsWindow_iff (by decide)).mpr (Or.inr rfl), by decide⟩
+      (wwr_poincarePeierlsWindow_iff (by decide)).mpr (Or.inr rfl), rfl⟩
 
 /-- Explicit separation witnesses for neighboring spatial dimensions `d = 1, 2, 4, 5`:
-    - `d = 1`: YM & Kepler hold, but `ttDim 1 = 0` (no gravitons), Peierls fails, Huygens fails.
-    - `d = 2`: YM, Kepler, & Peierls hold, but `ttDim 2 = 0` (no gravitons) and Huygens fails.
-    - `d = 4`: `ttDim 4 = 5` (gravitons exist), but YM, Kepler, Peierls, & Huygens all fail.
-    - `d = 5`: `ttDim 5 = 9` (gravitons) & Huygens hold, but YM, Kepler, & Peierls fail.
-    The Peierls entries are evaluated through `hpw_poincare_peierls_unique_window_2_3`. -/
+    - `d = 1`: YM, Kepler, and 1D wake-free travelling wave hold, while `ttDim 1 = 0` (no gravitons),
+      Peierls fails, and `wwr_sharpHuygensLightcone 1` fails because `S^0` is degenerate (`d < 2`).
+    - `d = 2`: YM, Kepler, & Peierls hold, while `ttDim 2 = 0` (no gravitons) and
+      `wwr_sharpHuygensLightcone 2` fails with radial wake residual `-1`.
+    - `d = 4`: `ttDim 4 = 5` (gravitons exist), while YM, Kepler, Peierls, &
+      `wwr_sharpHuygensLightcone 4` all fail (radial wake residual `+3`).
+    - `d = 5`: `ttDim 5 = 9` (gravitons) and integer-Laurent transport cancellation (`m = 2`) hold,
+      while YM, Kepler, Peierls, and single-envelope `wwr_sharpHuygensLightcone 5` fail (radial
+      wake residual `+8`).
+    The Peierls entries are evaluated through `hpw_poincare_peierls_unique_window_2_3` and the
+    Huygens entries through `wwr_sharpHuygensLightcone_iff_d3` / `wwr_radialWaveResidual`. -/
 theorem wwr_d3_neighbor_separations :
     (wwr_ymRenormalizable 1 ∧ wwr_stableKeplerOrbits 1 ∧
-      ¬ wwr_hasPropagatingGravitons 1 ∧ ¬ wwr_poincarePeierlsWindow 1 ∧ ¬ wwr_sharpHuygensLightcone 1) ∧
+      (∀ F_0 F_1 F_2 : Int, wwr_radialWaveResidual 1 F_0 F_1 F_2 = 0) ∧
+      ¬ wwr_hasPropagatingGravitons 1 ∧ ¬ wwr_poincarePeierlsWindow 1 ∧
+      ¬ wwr_sharpHuygensLightcone 1) ∧
     (wwr_ymRenormalizable 2 ∧ wwr_stableKeplerOrbits 2 ∧ wwr_poincarePeierlsWindow 2 ∧
-      ¬ wwr_hasPropagatingGravitons 2 ∧ ¬ wwr_sharpHuygensLightcone 2) ∧
+      ¬ wwr_hasPropagatingGravitons 2 ∧ ¬ wwr_sharpHuygensLightcone 2 ∧
+      wwr_radialWaveResidual 2 1 0 0 = -1) ∧
     (wwr_hasPropagatingGravitons 4 ∧ wwr_ttDim 4 = 5 ∧
       ¬ wwr_ymRenormalizable 4 ∧ ¬ wwr_stableKeplerOrbits 4 ∧
-      ¬ wwr_poincarePeierlsWindow 4 ∧ ¬ wwr_sharpHuygensLightcone 4) ∧
-    (wwr_hasPropagatingGravitons 5 ∧ wwr_ttDim 5 = 9 ∧ wwr_sharpHuygensLightcone 5 ∧
-      ¬ wwr_ymRenormalizable 5 ∧ ¬ wwr_stableKeplerOrbits 5 ∧ ¬ wwr_poincarePeierlsWindow 5) := by
+      ¬ wwr_poincarePeierlsWindow 4 ∧ ¬ wwr_sharpHuygensLightcone 4 ∧
+      wwr_radialWaveResidual 4 1 0 0 = 3) ∧
+    (wwr_hasPropagatingGravitons 5 ∧ wwr_ttDim 5 = 9 ∧
+      ((5 : Int) - 1) - 2 * (2 : Int) = 0 ∧
+      ¬ wwr_ymRenormalizable 5 ∧ ¬ wwr_stableKeplerOrbits 5 ∧
+      ¬ wwr_poincarePeierlsWindow 5 ∧ ¬ wwr_sharpHuygensLightcone 5 ∧
+      wwr_radialWaveResidual 5 1 0 0 = 8) := by
   rw [wwr_poincarePeierlsWindow_iff (by decide : 1 ≤ 1), wwr_poincarePeierlsWindow_iff (by decide : 1 ≤ 2),
     wwr_poincarePeierlsWindow_iff (by decide : 1 ≤ 4), wwr_poincarePeierlsWindow_iff (by decide : 1 ≤ 5),
-    wwr_ymRenormalizable_iff, wwr_ymRenormalizable_iff, wwr_ymRenormalizable_iff, wwr_ymRenormalizable_iff]
+    wwr_ymRenormalizable_iff, wwr_ymRenormalizable_iff, wwr_ymRenormalizable_iff, wwr_ymRenormalizable_iff,
+    wwr_sharpHuygensLightcone_iff_d3, wwr_sharpHuygensLightcone_iff_d3,
+    wwr_sharpHuygensLightcone_iff_d3, wwr_sharpHuygensLightcone_iff_d3,
+    wwr_radialWaveResidual_zero_iff]
   unfold wwr_hasPropagatingGravitons wwr_stableKeplerOrbits
-         wwr_ehrenfestStiffness wwr_sharpHuygensLightcone wwr_ttDim
+         wwr_ehrenfestStiffness wwr_ttDim wwr_radialWaveResidual
   decide
 
 end ReflectiveFixedPoint

@@ -29,6 +29,7 @@
 -/
 
 import PvPCore.PermutedROBPForrelation
+import PvPCore.ExactRat
 
 namespace PvPCore
 
@@ -67,510 +68,54 @@ private theorem robpk_cubeSum_finSum_comm {R : Type} [CommRingOps R] {a : Nat} :
       rw [robpk_cubeSum_finSum_comm (fun y k => F (bsnoc y false) k),
           robpk_cubeSum_finSum_comm (fun y k => F (bsnoc y true) k), ← finSum_add]
 
-/-- Raw rational pair `num / den` with strictly positive denominator `den > 0`. -/
-structure robpk_RatRep where
-  num : Int
-  den : Int
-  denPos : 0 < den
+-- Exact rational field `robpk_Rat` re-exported from `PvPCore.ExactRat`
+abbrev robpk_RatRep := ExactRatRep
+abbrev robpk_RatRep.equiv := ExactRatRep.equiv
+abbrev robpk_ratRepSetoid := exactRatRepSetoid
+abbrev robpk_Rat := ExactRat
+abbrev robpk_ratMk := exactRatMk
+abbrev robpk_ratOfInt := exactRatOfInt
+abbrev robpk_ratDiv := exactRatDiv
+abbrev robpk_ratInv := exactRatInv
 
-/-- Cross-multiplication equivalence on `robpk_RatRep`. -/
-def robpk_RatRep.equiv (x y : robpk_RatRep) : Prop :=
-  x.num * y.den = y.num * x.den
+theorem robpk_ratMk_lt_iff (x y : robpk_RatRep) :
+    (robpk_ratMk x < robpk_ratMk y) ↔ (x.num * y.den < y.num * x.den) :=
+  exactRatMk_lt_iff x y
 
-instance : DecidableRel robpk_RatRep.equiv := fun x y =>
-  inferInstanceAs (Decidable (x.num * y.den = y.num * x.den))
+theorem robpk_ratOfInt_eq_intCast (a : Int) : robpk_ratOfInt a = (intCast a : robpk_Rat) :=
+  exactRatOfInt_eq_intCast a
 
-private theorem robpk_ratRep_equiv_refl (x : robpk_RatRep) : robpk_RatRep.equiv x x := rfl
-
-private theorem robpk_ratRep_equiv_symm {x y : robpk_RatRep}
-    (h : robpk_RatRep.equiv x y) : robpk_RatRep.equiv y x := h.symm
-
-private theorem robpk_ratRep_equiv_trans {x y z : robpk_RatRep}
-    (hxy : robpk_RatRep.equiv x y) (hyz : robpk_RatRep.equiv y z) :
-    robpk_RatRep.equiv x z := by
-  unfold robpk_RatRep.equiv at *
-  have hne : y.den ≠ 0 := Int.ne_of_gt y.denPos
-  apply Int.eq_of_mul_eq_mul_right hne
-  calc x.num * z.den * y.den = (x.num * y.den) * z.den := by poly_ring_r
-    _ = (y.num * z.den) * x.den := by rw [hxy]; poly_ring_r
-    _ = z.num * x.den * y.den := by rw [hyz]; poly_ring_r
-
-instance robpk_ratRepSetoid : Setoid robpk_RatRep where
-  r := robpk_RatRep.equiv
-  iseqv := ⟨robpk_ratRep_equiv_refl, robpk_ratRep_equiv_symm, robpk_ratRep_equiv_trans⟩
-
-/-- Constructive exact rational field `Q` defined as a quotient without `Classical.choice`. -/
-abbrev robpk_Rat : Type := Quotient robpk_ratRepSetoid
-
-/-- Canonical projection from `robpk_RatRep` to `robpk_Rat`. -/
-def robpk_ratMk (x : robpk_RatRep) : robpk_Rat := Quotient.mk robpk_ratRepSetoid x
-
-/-- Embed an integer `a : Int` into `robpk_Rat`. -/
-def robpk_ratOfInt (a : Int) : robpk_Rat := robpk_ratMk ⟨a, 1, by decide⟩
-
-/-- Exact rational quotient `a / b` for any integer `a` and nonzero integer `b`. -/
-def robpk_ratDiv (a b : Int) (hb : b ≠ 0) : robpk_Rat :=
-  if hpos : 0 < b then
-    robpk_ratMk ⟨a, b, hpos⟩
-  else
-    robpk_ratMk ⟨-a, -b, by omega⟩
-
-private def robpk_ratRepNeg (x : robpk_RatRep) : robpk_RatRep :=
-  ⟨-x.num, x.den, x.denPos⟩
-
-private def robpk_ratRepAdd (x y : robpk_RatRep) : robpk_RatRep :=
-  ⟨x.num * y.den + y.num * x.den, x.den * y.den, Int.mul_pos x.denPos y.denPos⟩
-
-private def robpk_ratRepMul (x y : robpk_RatRep) : robpk_RatRep :=
-  ⟨x.num * y.num, x.den * y.den, Int.mul_pos x.denPos y.denPos⟩
-
-private def robpk_ratRepInv (x : robpk_RatRep) : robpk_RatRep :=
-  if hpos : 0 < x.num then ⟨x.den, x.num, hpos⟩
-  else if hneg : x.num < 0 then ⟨-x.den, -x.num, by omega⟩
-  else ⟨0, 1, by decide⟩
-
-private theorem robpk_ratRepNeg_congr {x y : robpk_RatRep}
-    (h : x ≈ y) : robpk_ratRepNeg x ≈ robpk_ratRepNeg y := by
-  change (-x.num) * y.den = (-y.num) * x.den
-  have h' : x.num * y.den = y.num * x.den := h
-  calc (-x.num) * y.den = -(x.num * y.den) := by poly_ring_r
-    _ = -(y.num * x.den) := by rw [h']
-    _ = (-y.num) * x.den := by poly_ring_r
-
-private theorem robpk_ratRepAdd_congr {x1 y1 x2 y2 : robpk_RatRep}
-    (hx : x1 ≈ x2) (hy : y1 ≈ y2) : robpk_ratRepAdd x1 y1 ≈ robpk_ratRepAdd x2 y2 := by
-  change (x1.num * y1.den + y1.num * x1.den) * (x2.den * y2.den) =
-         (x2.num * y2.den + y2.num * x2.den) * (x1.den * y1.den)
-  have hx' : x1.num * x2.den = x2.num * x1.den := hx
-  have hy' : y1.num * y2.den = y2.num * y1.den := hy
-  calc (x1.num * y1.den + y1.num * x1.den) * (x2.den * y2.den)
-      = (x1.num * x2.den) * (y1.den * y2.den) + (y1.num * y2.den) * (x1.den * x2.den) := by poly_ring_r
-    _ = (x2.num * x1.den) * (y1.den * y2.den) + (y2.num * y1.den) * (x1.den * x2.den) := by rw [hx', hy']
-    _ = (x2.num * y2.den + y2.num * x2.den) * (x1.den * y1.den) := by poly_ring_r
-
-private theorem robpk_ratRepMul_congr {x1 y1 x2 y2 : robpk_RatRep}
-    (hx : x1 ≈ x2) (hy : y1 ≈ y2) : robpk_ratRepMul x1 y1 ≈ robpk_ratRepMul x2 y2 := by
-  change (x1.num * y1.num) * (x2.den * y2.den) = (x2.num * y2.num) * (x1.den * y1.den)
-  have hx' : x1.num * x2.den = x2.num * x1.den := hx
-  have hy' : y1.num * y2.den = y2.num * y1.den := hy
-  calc (x1.num * y1.num) * (x2.den * y2.den)
-      = (x1.num * x2.den) * (y1.num * y2.den) := by poly_ring_r
-    _ = (x2.num * x1.den) * (y2.num * y1.den) := by rw [hx', hy']
-    _ = (x2.num * y2.num) * (x1.den * y1.den) := by poly_ring_r
-
-private theorem robpk_ratRepInv_congr {x y : robpk_RatRep}
-    (h : x ≈ y) : robpk_ratRepInv x ≈ robpk_ratRepInv y := by
-  have h' : x.num * y.den = y.num * x.den := h
-  have hxd : 0 < x.den := x.denPos
-  have hyd : 0 < y.den := y.denPos
-  unfold robpk_ratRepInv
-  by_cases hxpos : 0 < x.num
-  · have hypos : 0 < y.num := by
-      have hm : 0 < y.num * x.den := by rw [← h']; exact Int.mul_pos hxpos hyd
-      by_cases hy : 0 < y.num
-      · exact hy
-      · have hle : y.num ≤ 0 := by omega
-        have hnp : y.num * x.den ≤ 0 := Int.mul_nonpos_of_nonpos_of_nonneg hle (by omega)
-        omega
-    simp only [hxpos, hypos, ↓reduceDIte]
-    change x.den * y.num = y.den * x.num
-    calc x.den * y.num = y.num * x.den := by poly_ring_r
-      _ = x.num * y.den := h'.symm
-      _ = y.den * x.num := by poly_ring_r
-  · by_cases hxneg : x.num < 0
-    · have hyneg : y.num < 0 := by
-        have hm : y.num * x.den < 0 := by
-          rw [← h']
-          have := Int.mul_pos (show 0 < -x.num by omega) hyd
-          have h1 : (-x.num) * y.den = -(x.num * y.den) := by poly_ring_r
-          omega
-        by_cases hy : y.num < 0
-        · exact hy
-        · have hge : 0 ≤ y.num := by omega
-          have hnn : 0 ≤ y.num * x.den := Int.mul_nonneg hge (by omega)
-          omega
-      have hynpos : ¬ (0 < y.num) := by omega
-      simp only [hxpos, hxneg, hynpos, hyneg, ↓reduceDIte]
-      change (-x.den) * (-y.num) = (-y.den) * (-x.num)
-      calc (-x.den) * (-y.num) = y.num * x.den := by poly_ring_r
-        _ = x.num * y.den := h'.symm
-        _ = (-y.den) * (-x.num) := by poly_ring_r
-    · have hx0 : x.num = 0 := by omega
-      have hy0 : y.num = 0 := by
-        rw [hx0, Int.zero_mul] at h'
-        have hne : x.den ≠ 0 := Int.ne_of_gt hxd
-        exact Int.eq_of_mul_eq_mul_right hne (by rw [← h', Int.zero_mul])
-      have hynpos : ¬ (0 < y.num) := by omega
-      have hynneg : ¬ (y.num < 0) := by omega
-      simp only [hxpos, hxneg, hynpos, hynneg, ↓reduceDIte]
-      rfl
-
-instance : Zero robpk_Rat := ⟨robpk_ratOfInt 0⟩
-instance : One robpk_Rat := ⟨robpk_ratOfInt 1⟩
-instance : Neg robpk_Rat :=
-  ⟨Quotient.lift (fun x => robpk_ratMk (robpk_ratRepNeg x))
-    (fun _ _ h => Quotient.sound (robpk_ratRepNeg_congr h))⟩
-instance : Add robpk_Rat :=
-  ⟨Quotient.lift₂ (fun x y => robpk_ratMk (robpk_ratRepAdd x y))
-    (fun _ _ _ _ hx hy => Quotient.sound (robpk_ratRepAdd_congr hx hy))⟩
-instance : Sub robpk_Rat := ⟨fun a b => a + -b⟩
-instance : Mul robpk_Rat :=
-  ⟨Quotient.lift₂ (fun x y => robpk_ratMk (robpk_ratRepMul x y))
-    (fun _ _ _ _ hx hy => Quotient.sound (robpk_ratRepMul_congr hx hy))⟩
-
-/-- Multiplicative inverse on `robpk_Rat` (mapping `0` to `0`). -/
-def robpk_ratInv : robpk_Rat → robpk_Rat :=
-  Quotient.lift (fun x => robpk_ratMk (robpk_ratRepInv x))
-    (fun _ _ h => Quotient.sound (robpk_ratRepInv_congr h))
-
-instance : DecidableEq robpk_Rat := fun p q =>
-  Quotient.recOnSubsingleton₂ p q (fun x y =>
-    if h : robpk_RatRep.equiv x y then isTrue (Quotient.sound h)
-    else isFalse (fun heq => h (Quotient.exact heq)))
-
-private theorem robpk_ratMk_zero : (0 : robpk_Rat) = robpk_ratMk ⟨0, 1, by decide⟩ := rfl
-private theorem robpk_ratMk_one : (1 : robpk_Rat) = robpk_ratMk ⟨1, 1, by decide⟩ := rfl
-private theorem robpk_ratMk_neg (x : robpk_RatRep) :
-    -(robpk_ratMk x) = robpk_ratMk (robpk_ratRepNeg x) := rfl
-private theorem robpk_ratMk_add (x y : robpk_RatRep) :
-    robpk_ratMk x + robpk_ratMk y = robpk_ratMk (robpk_ratRepAdd x y) := rfl
-private theorem robpk_ratMk_mul (x y : robpk_RatRep) :
-    robpk_ratMk x * robpk_ratMk y = robpk_ratMk (robpk_ratRepMul x y) := rfl
-
-instance : CommRingOps robpk_Rat where
-  add_comm a b := by
-    induction a using Quotient.ind with
-    | _ x =>
-      induction b using Quotient.ind with
-      | _ y =>
-        show robpk_ratMk x + robpk_ratMk y = robpk_ratMk y + robpk_ratMk x
-        rw [robpk_ratMk_add, robpk_ratMk_add]
-        exact Quotient.sound (by
-          change (x.num * y.den + y.num * x.den) * (y.den * x.den) =
-                 (y.num * x.den + x.num * y.den) * (x.den * y.den)
-          poly_ring_r)
-  add_assoc a b c := by
-    induction a using Quotient.ind with
-    | _ x =>
-      induction b using Quotient.ind with
-      | _ y =>
-        induction c using Quotient.ind with
-        | _ z =>
-          show robpk_ratMk x + robpk_ratMk y + robpk_ratMk z =
-               robpk_ratMk x + (robpk_ratMk y + robpk_ratMk z)
-          rw [robpk_ratMk_add, robpk_ratMk_add, robpk_ratMk_add, robpk_ratMk_add]
-          exact Quotient.sound (by
-            change ((x.num * y.den + y.num * x.den) * z.den + z.num * (x.den * y.den)) * (x.den * (y.den * z.den)) =
-                   (x.num * (y.den * z.den) + (y.num * z.den + z.num * y.den) * x.den) * (x.den * y.den * z.den)
-            poly_ring_r)
-  zero_add a := by
-    induction a using Quotient.ind with
-    | _ x =>
-      show (0 : robpk_Rat) + robpk_ratMk x = robpk_ratMk x
-      rw [robpk_ratMk_zero, robpk_ratMk_add]
-      exact Quotient.sound (by
-        change (0 * x.den + x.num * 1) * x.den = x.num * (1 * x.den)
-        poly_ring_r)
-  add_neg a := by
-    induction a using Quotient.ind with
-    | _ x =>
-      show robpk_ratMk x + -(robpk_ratMk x) = (0 : robpk_Rat)
-      rw [robpk_ratMk_neg, robpk_ratMk_add, robpk_ratMk_zero]
-      exact Quotient.sound (by
-        change (x.num * x.den + (-x.num) * x.den) * 1 = 0 * (x.den * x.den)
-        poly_ring_r)
-  sub_eq_add_neg _ _ := rfl
-  mul_comm a b := by
-    induction a using Quotient.ind with
-    | _ x =>
-      induction b using Quotient.ind with
-      | _ y =>
-        show robpk_ratMk x * robpk_ratMk y = robpk_ratMk y * robpk_ratMk x
-        rw [robpk_ratMk_mul, robpk_ratMk_mul]
-        exact Quotient.sound (by
-          change (x.num * y.num) * (y.den * x.den) = (y.num * x.num) * (x.den * y.den)
-          poly_ring_r)
-  mul_assoc a b c := by
-    induction a using Quotient.ind with
-    | _ x =>
-      induction b using Quotient.ind with
-      | _ y =>
-        induction c using Quotient.ind with
-        | _ z =>
-          show robpk_ratMk x * robpk_ratMk y * robpk_ratMk z =
-               robpk_ratMk x * (robpk_ratMk y * robpk_ratMk z)
-          rw [robpk_ratMk_mul, robpk_ratMk_mul, robpk_ratMk_mul, robpk_ratMk_mul]
-          exact Quotient.sound (by
-            change (x.num * y.num * z.num) * (x.den * (y.den * z.den)) =
-                   (x.num * (y.num * z.num)) * (x.den * y.den * z.den)
-            poly_ring_r)
-  one_mul a := by
-    induction a using Quotient.ind with
-    | _ x =>
-      show (1 : robpk_Rat) * robpk_ratMk x = robpk_ratMk x
-      rw [robpk_ratMk_one, robpk_ratMk_mul]
-      exact Quotient.sound (by
-        change (1 * x.num) * x.den = x.num * (1 * x.den)
-        poly_ring_r)
-  left_distrib a b c := by
-    induction a using Quotient.ind with
-    | _ x =>
-      induction b using Quotient.ind with
-      | _ y =>
-        induction c using Quotient.ind with
-        | _ z =>
-          show robpk_ratMk x * (robpk_ratMk y + robpk_ratMk z) =
-               robpk_ratMk x * robpk_ratMk y + robpk_ratMk x * robpk_ratMk z
-          rw [robpk_ratMk_add, robpk_ratMk_mul, robpk_ratMk_mul, robpk_ratMk_mul, robpk_ratMk_add]
-          exact Quotient.sound (by
-            change (x.num * (y.num * z.den + z.num * y.den)) * ((x.den * y.den) * (x.den * z.den)) =
-                   ((x.num * y.num) * (x.den * z.den) + (x.num * z.num) * (x.den * y.den)) * (x.den * (y.den * z.den))
-            poly_ring_r)
-
-private def robpk_ratRepLt (x y : robpk_RatRep) : Prop :=
-  x.num * y.den < y.num * x.den
-
-private theorem robpk_ratRepLt_congr {x1 y1 x2 y2 : robpk_RatRep}
-    (hx : x1 ≈ x2) (hy : y1 ≈ y2) : robpk_ratRepLt x1 y1 = robpk_ratRepLt x2 y2 := by
-  apply propext
-  unfold robpk_ratRepLt
-  have hx' : x1.num * x2.den = x2.num * x1.den := hx
-  have hy' : y1.num * y2.den = y2.num * y1.den := hy
-  have hp1 : 0 < x2.den * y2.den := Int.mul_pos x2.denPos y2.denPos
-  have hp2 : 0 < x1.den * y1.den := Int.mul_pos x1.denPos y1.denPos
-  have heqL : (x1.num * y1.den) * (x2.den * y2.den) = (x2.num * y2.den) * (x1.den * y1.den) := by
-    calc (x1.num * y1.den) * (x2.den * y2.den) = (x1.num * x2.den) * (y1.den * y2.den) := by poly_ring_r
-      _ = (x2.num * x1.den) * (y1.den * y2.den) := by rw [hx']
-      _ = (x2.num * y2.den) * (x1.den * y1.den) := by poly_ring_r
-  have heqR : (y1.num * x1.den) * (x2.den * y2.den) = (y2.num * x2.den) * (x1.den * y1.den) := by
-    calc (y1.num * x1.den) * (x2.den * y2.den) = (y1.num * y2.den) * (x1.den * x2.den) := by poly_ring_r
-      _ = (y2.num * y1.den) * (x1.den * x2.den) := by rw [hy']
-      _ = (y2.num * x2.den) * (x1.den * y1.den) := by poly_ring_r
-  constructor
-  · intro hlt
-    have h1 : (x1.num * y1.den) * (x2.den * y2.den) < (y1.num * x1.den) * (x2.den * y2.den) :=
-      Int.mul_lt_mul_of_pos_right hlt hp1
-    rw [heqL, heqR] at h1
-    by_cases h2 : x2.num * y2.den < y2.num * x2.den
-    · exact h2
-    · have hge : y2.num * x2.den ≤ x2.num * y2.den := by omega
-      have h3 := Int.mul_le_mul_of_nonneg_right hge (by omega : 0 ≤ x1.den * y1.den)
-      omega
-  · intro hlt
-    have h1 : (x2.num * y2.den) * (x1.den * y1.den) < (y2.num * x2.den) * (x1.den * y1.den) :=
-      Int.mul_lt_mul_of_pos_right hlt hp2
-    rw [← heqL, ← heqR] at h1
-    by_cases h2 : x1.num * y1.den < y1.num * x1.den
-    · exact h2
-    · have hge : y1.num * x1.den ≤ x1.num * y1.den := by omega
-      have h3 := Int.mul_le_mul_of_nonneg_right hge (by omega : 0 ≤ x2.den * y2.den)
-      omega
-
-instance : LT robpk_Rat :=
-  ⟨Quotient.lift₂ robpk_ratRepLt (fun _ _ _ _ hx hy => robpk_ratRepLt_congr hx hy)⟩
-
-private theorem robpk_ratMk_lt_iff (x y : robpk_RatRep) :
-    (robpk_ratMk x < robpk_ratMk y) ↔ (x.num * y.den < y.num * x.den) := Iff.rfl
-
-instance (p q : robpk_Rat) : Decidable (p < q) :=
-  Quotient.recOnSubsingleton₂ p q (fun x y =>
-    inferInstanceAs (Decidable (x.num * y.den < y.num * x.den)))
-
-instance : LinearOrderedCommRing robpk_Rat where
-  zero_lt_one := by
-    rw [robpk_ratMk_zero, robpk_ratMk_one, robpk_ratMk_lt_iff]; decide
-  lt_irrefl a := by
-    induction a using Quotient.ind with
-    | _ x =>
-      show ¬ (robpk_ratMk x < robpk_ratMk x)
-      rw [robpk_ratMk_lt_iff]; exact Int.lt_irrefl _
-  lt_trans {a b c} hxy hyz := by
-    induction a using Quotient.ind with
-    | _ x =>
-      induction b using Quotient.ind with
-      | _ y =>
-        induction c using Quotient.ind with
-        | _ z =>
-          change robpk_ratMk x < robpk_ratMk y at hxy
-          change robpk_ratMk y < robpk_ratMk z at hyz
-          show robpk_ratMk x < robpk_ratMk z
-          rw [robpk_ratMk_lt_iff] at hxy hyz ⊢
-          have h1 : (x.num * y.den) * z.den < (y.num * x.den) * z.den :=
-            Int.mul_lt_mul_of_pos_right hxy z.denPos
-          have h2 : (y.num * z.den) * x.den < (z.num * y.den) * x.den :=
-            Int.mul_lt_mul_of_pos_right hyz x.denPos
-          have hmid : (y.num * x.den) * z.den = (y.num * z.den) * x.den := by poly_ring_r
-          have h3 : (x.num * z.den) * y.den < (z.num * x.den) * y.den := by
-            calc (x.num * z.den) * y.den = (x.num * y.den) * z.den := by poly_ring_r
-              _ < (y.num * x.den) * z.den := h1
-              _ = (y.num * z.den) * x.den := hmid
-              _ < (z.num * y.den) * x.den := h2
-              _ = (z.num * x.den) * y.den := by poly_ring_r
-          by_cases hlt : x.num * z.den < z.num * x.den
-          · exact hlt
-          · have hge : z.num * x.den ≤ x.num * z.den := by omega
-            have h4 := Int.mul_le_mul_of_nonneg_right hge (Int.le_of_lt y.denPos)
-            omega
-  lt_trichotomy a b := by
-    induction a using Quotient.ind with
-    | _ x =>
-      induction b using Quotient.ind with
-      | _ y =>
-        show (robpk_ratMk x < robpk_ratMk y) ∨ robpk_ratMk x = robpk_ratMk y ∨ (robpk_ratMk y < robpk_ratMk x)
-        rw [robpk_ratMk_lt_iff, robpk_ratMk_lt_iff]
-        rcases Int.lt_trichotomy (x.num * y.den) (y.num * x.den) with hlt | heq | hgt
-        · exact Or.inl hlt
-        · exact Or.inr (Or.inl (Quotient.sound heq))
-        · exact Or.inr (Or.inr hgt)
-  add_lt_add_left {a b} hxy c := by
-    induction a using Quotient.ind with
-    | _ x =>
-      induction b using Quotient.ind with
-      | _ y =>
-        induction c using Quotient.ind with
-        | _ z =>
-          change robpk_ratMk x < robpk_ratMk y at hxy
-          show robpk_ratMk z + robpk_ratMk x < robpk_ratMk z + robpk_ratMk y
-          rw [robpk_ratMk_lt_iff] at hxy
-          rw [robpk_ratMk_add, robpk_ratMk_add, robpk_ratMk_lt_iff]
-          change (z.num * x.den + x.num * z.den) * (z.den * y.den) <
-                 (z.num * y.den + y.num * z.den) * (z.den * x.den)
-          have hp : 0 < z.den * z.den := Int.mul_pos z.denPos z.denPos
-          have hm := Int.mul_lt_mul_of_pos_right hxy hp
-          have hL : (z.num * x.den + x.num * z.den) * (z.den * y.den) =
-              z.num * x.den * z.den * y.den + (x.num * y.den) * (z.den * z.den) := by poly_ring_r
-          have hR : (z.num * y.den + y.num * z.den) * (z.den * x.den) =
-              z.num * x.den * z.den * y.den + (y.num * x.den) * (z.den * z.den) := by poly_ring_r
-          rw [hL, hR]; omega
-  mul_pos {a b} hx hy := by
-    induction a using Quotient.ind with
-    | _ x =>
-      induction b using Quotient.ind with
-      | _ y =>
-        change (0 : robpk_Rat) < robpk_ratMk x at hx
-        change (0 : robpk_Rat) < robpk_ratMk y at hy
-        show (0 : robpk_Rat) < robpk_ratMk x * robpk_ratMk y
-        rw [robpk_ratMk_zero, robpk_ratMk_lt_iff] at hx hy
-        rw [robpk_ratMk_zero, robpk_ratMk_mul, robpk_ratMk_lt_iff]
-        change 0 * (x.den * y.den) < (x.num * y.num) * 1
-        dsimp only at hx hy
-        have hx' : 0 < x.num := by omega
-        have hy' : 0 < y.num := by omega
-        have hm := Int.mul_pos hx' hy'
-        omega
-
-instance (p q : robpk_Rat) : Decidable (le p q) := by
-  unfold le
-  infer_instance
-
-theorem robpk_ratOfInt_eq_intCast (a : Int) : robpk_ratOfInt a = (intCast a : robpk_Rat) := by
-  have hnat : ∀ n : Nat, robpk_ratOfInt (n : Int) = (natCast n : robpk_Rat) := by
-    intro n; induction n with
-    | zero => rfl
-    | succ k ih =>
-        rw [natCast_succ, ← ih]
-        show robpk_ratMk ⟨((k + 1 : Nat) : Int), 1, by decide⟩ =
-             robpk_ratMk ⟨(k : Int), 1, by decide⟩ + robpk_ratMk ⟨1, 1, by decide⟩
-        rw [robpk_ratMk_add]
-        apply Quotient.sound
-        change ((k + 1 : Nat) : Int) * (1 * 1) = ((k : Int) * 1 + 1 * 1) * 1
-        omega
-  cases a with
-  | ofNat n => exact hnat n
-  | negSucc n =>
-      change robpk_ratOfInt (Int.negSucc n) = -(natCast (n + 1) : robpk_Rat)
-      rw [← hnat (n + 1)]
-      show robpk_ratMk ⟨Int.negSucc n, 1, by decide⟩ = -(robpk_ratMk ⟨((n + 1 : Nat) : Int), 1, by decide⟩)
-      rw [robpk_ratMk_neg]
-      apply Quotient.sound
-      change Int.negSucc n * 1 = (-((n + 1 : Nat) : Int)) * 1
-      omega
-
-theorem robpk_rat_mul_inv_cancel {q : robpk_Rat} (hq : q ≠ 0) : q * robpk_ratInv q = 1 := by
-  induction q using Quotient.ind with
-  | _ x =>
-    have hne : x.num ≠ 0 := by
-      intro h0; apply hq
-      rw [robpk_ratMk_zero]
-      apply Quotient.sound
-      change x.num * 1 = 0 * x.den; rw [h0]; simp
-    show robpk_ratMk x * robpk_ratMk (robpk_ratRepInv x) = (1 : robpk_Rat)
-    rw [robpk_ratMk_mul, robpk_ratMk_one]
-    apply Quotient.sound
-    unfold robpk_ratRepMul robpk_ratRepInv
-    by_cases hpos : 0 < x.num
-    · simp only [hpos, ↓reduceDIte]
-      change (x.num * x.den) * 1 = 1 * (x.den * x.num); poly_ring_r
-    · have hneg : x.num < 0 := by omega
-      simp only [hpos, hneg, ↓reduceDIte]
-      change (x.num * (-x.den)) * 1 = 1 * (x.den * (-x.num)); poly_ring_r
+theorem robpk_rat_mul_inv_cancel {q : robpk_Rat} (hq : q ≠ 0) : q * robpk_ratInv q = 1 :=
+  exactRat_mul_inv_cancel hq
 
 theorem robpk_ratDiv_mul_cancel (a b : Int) (hb : b ≠ 0) :
-    robpk_ratOfInt b * robpk_ratDiv a b hb = robpk_ratOfInt a := by
-  unfold robpk_ratDiv robpk_ratOfInt
-  by_cases hpos : 0 < b
-  · simp only [hpos, ↓reduceDIte]
-    rw [robpk_ratMk_mul]
-    apply Quotient.sound
-    change (b * a) * 1 = a * (1 * b); poly_ring_r
-  · simp only [hpos, ↓reduceDIte]
-    rw [robpk_ratMk_mul]
-    apply Quotient.sound
-    change (b * (-a)) * 1 = a * (1 * (-b)); poly_ring_r
+    robpk_ratOfInt b * robpk_ratDiv a b hb = robpk_ratOfInt a :=
+  exactRatDiv_mul_cancel a b hb
 
 theorem robpk_ratDiv_eq_mul_inv (a b : Int) (hb : b ≠ 0) :
-    robpk_ratDiv a b hb = robpk_ratOfInt a * robpk_ratInv (robpk_ratOfInt b) := by
-  have hbQ : robpk_ratOfInt b ≠ 0 := by
-    intro h0
-    have heq := Quotient.exact h0
-    change b * 1 = 0 * 1 at heq; omega
-  have hmul : robpk_ratOfInt b * robpk_ratDiv a b hb =
-      robpk_ratOfInt b * (robpk_ratOfInt a * robpk_ratInv (robpk_ratOfInt b)) := by
-    rw [robpk_ratDiv_mul_cancel a b hb]
-    calc robpk_ratOfInt a = robpk_ratOfInt a * 1 := (mul_one _).symm
-      _ = robpk_ratOfInt a * (robpk_ratOfInt b * robpk_ratInv (robpk_ratOfInt b)) := by
-            rw [robpk_rat_mul_inv_cancel hbQ]
-      _ = robpk_ratOfInt b * (robpk_ratOfInt a * robpk_ratInv (robpk_ratOfInt b)) := by poly_ring_r
-  have h1 := congrArg (robpk_ratInv (robpk_ratOfInt b) * ·) hmul
-  rw [← mul_assoc, ← mul_assoc, mul_comm (robpk_ratInv (robpk_ratOfInt b)),
-      robpk_rat_mul_inv_cancel hbQ, one_mul, one_mul] at h1
-  exact h1
+    robpk_ratDiv a b hb = robpk_ratOfInt a * robpk_ratInv (robpk_ratOfInt b) :=
+  exactRatDiv_eq_mul_inv a b hb
 
-theorem robpk_ratOfInt_pos {a : Int} (ha : 0 < a) : (0 : robpk_Rat) < robpk_ratOfInt a := by
-  rw [robpk_ratMk_zero]; unfold robpk_ratOfInt; rw [robpk_ratMk_lt_iff]; dsimp only; omega
+theorem robpk_ratOfInt_pos {a : Int} (ha : 0 < a) : (0 : robpk_Rat) < robpk_ratOfInt a :=
+  exactRatOfInt_pos ha
 
-theorem robpk_ratOfInt_nonneg {a : Int} (ha : 0 ≤ a) : le (0 : robpk_Rat) (robpk_ratOfInt a) := by
-  rcases Int.lt_or_eq_of_le ha with hlt | heq
-  · exact Or.inl (robpk_ratOfInt_pos hlt)
-  · right; rw [← heq]; rfl
+theorem robpk_ratOfInt_nonneg {a : Int} (ha : 0 ≤ a) : le (0 : robpk_Rat) (robpk_ratOfInt a) :=
+  exactRatOfInt_nonneg ha
 
 theorem robpk_ratDiv_nonneg {a b : Int} (ha : 0 ≤ a) (hb : 0 < b) :
-    le (0 : robpk_Rat) (robpk_ratDiv a b (Int.ne_of_gt hb)) := by
-  unfold robpk_ratDiv
-  simp only [hb, ↓reduceDIte]
-  rcases Int.lt_or_eq_of_le ha with hlt | heq
-  · left; rw [robpk_ratMk_zero, robpk_ratMk_lt_iff]; dsimp only; omega
-  · right; rw [robpk_ratMk_zero]; apply Quotient.sound; change (0 : Int) * b = a * 1; omega
+    le (0 : robpk_Rat) (robpk_ratDiv a b (Int.ne_of_gt hb)) :=
+  exactRatDiv_nonneg ha hb
 
 theorem robpk_ratOfInt_mul (a b : Int) :
-    robpk_ratOfInt (a * b) = robpk_ratOfInt a * robpk_ratOfInt b := by
-  rw [robpk_ratOfInt_eq_intCast, robpk_ratOfInt_eq_intCast, robpk_ratOfInt_eq_intCast, intCast_mul]
+    robpk_ratOfInt (a * b) = robpk_ratOfInt a * robpk_ratOfInt b :=
+  exactRatOfInt_mul a b
 
 theorem robpk_ratOfInt_add (a b : Int) :
-    robpk_ratOfInt (a + b) = robpk_ratOfInt a + robpk_ratOfInt b := by
-  rw [robpk_ratOfInt_eq_intCast, robpk_ratOfInt_eq_intCast, robpk_ratOfInt_eq_intCast, intCast_add]
+    robpk_ratOfInt (a + b) = robpk_ratOfInt a + robpk_ratOfInt b :=
+  exactRatOfInt_add a b
 
-theorem robpk_ratInv_pos {q : robpk_Rat} (hq : (0 : robpk_Rat) < q) : (0 : robpk_Rat) < robpk_ratInv q := by
-  rcases lt_trichotomy (0 : robpk_Rat) (robpk_ratInv q) with hpos | heq | hneg
-  · exact hpos
-  · exfalso
-    have h1 := robpk_rat_mul_inv_cancel (ne_of_lt hq).symm
-    rw [← heq, mul_zero] at h1
-    exact ne_of_lt LinearOrderedCommRing.zero_lt_one h1
-  · exfalso
-    have hmul := mul_pos hq ((neg_pos_iff _).mpr hneg)
-    rw [mul_neg, robpk_rat_mul_inv_cancel (ne_of_lt hq).symm] at hmul
-    exact lt_irrefl (0 : robpk_Rat) (lt_trans LinearOrderedCommRing.zero_lt_one ((neg_pos_iff 1).mp hmul))
+theorem robpk_ratInv_pos {q : robpk_Rat} (hq : (0 : robpk_Rat) < q) : (0 : robpk_Rat) < robpk_ratInv q :=
+  exactRatInv_pos hq
 
 -- Polymorphic ordered-ring helpers over `cubeSum`
 
@@ -2611,7 +2156,7 @@ theorem robpk_3forr_importance_second_moment_le_one {n : Nat} (f1 f2 f3 : (Fin n
     have hpow : (2 ^ (2 * n) : Int) = ((2 ^ (2 * n) : Nat) : Int) := by norm_cast
     rw [hpow] at hint_le
     rcases Int.lt_or_eq_of_le hint_le with hlt | heq
-    · left; unfold robpk_ratOfInt; rw [robpk_ratMk_lt_iff]; dsimp only; omega
+    · left; unfold robpk_ratOfInt exactRatOfInt; rw [robpk_ratMk_lt_iff]; dsimp only; omega
     · right; rw [heq]
   rw [mul_comm _ (robpk_ratInv _), mul_comm _ (robpk_ratInv _)]
   exact mul_le_mul_of_nonneg_left_ord (Or.inl hinv_pos) hnum_le

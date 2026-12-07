@@ -445,7 +445,7 @@ def perimPos4 (x : Fin 8) : Fin 8 :=
 def isPlanarMatching4 (m : Fin 8 → Fin 8) : Bool :=
   (List.finRange 8).all fun a =>
     let b := m a
-    (b != a) && (m b == a) &&
+    (b.val != a.val) && ((m b).val == a.val) &&
     (List.finRange 8).all fun c =>
       let d := m c
       let pa := (perimPos4 a).val

@@ -7,6 +7,9 @@
 
 import PvPCore.Algebra
 import PvPCore.Tactics
+import PvPCore.F2
+import PvPCore.FinProd
+import PvPCore.ExactRat
 import PvPCore.Dyadic
 import PvPCore.ZPhi
 import PvPCore.GoldenTL
@@ -729,7 +732,6 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.subquadratic_sim_beats_exhaustive_capp
 #print axioms PvPCore.exists_m0_subquadratic_capp_savings
 #print axioms PvPCore.bqp_subquadratic_or_fast_capp_winwin
-#print axioms PvPCore.williamsEasyWitnessLaw_nonvacuous
 #print axioms PvPCore.subquadratic_bqp_disallow_or_circuit_lower_bound
 #print axioms PvPCore.subquadratic_capp_oracle_derandomizes_and_separates
 #print axioms PvPCore.tseitin_savings_iff_linear_budget
@@ -1263,6 +1265,28 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.wwr_nat_subhorizon_halves_above_8C
 #print axioms PvPCore.wwr_subhorizon_reflective_tower_terminates
 #print axioms PvPCore.wwr_no_infinite_subhorizon_tower
+#print axioms PvPCore.wwr_cubicBallBulkQubits_eq_volume
+#print axioms PvPCore.wwr_cubic_lattice_ball_step_bound
+#print axioms PvPCore.wwr_cubic_lattice_ball_tower_terminates
+#print axioms PvPCore.wwr_maxCubeSideAux_cube_le
+#print axioms PvPCore.wwr_maximalCubicTower_terminates
+#print axioms PvPCore.wwr_maximalCubicTower_example_100
+#print axioms PvPCore.wwr_outgoing_wave_transport_tail_decomp
+#print axioms PvPCore.wwr_liouville_darboux_conjugation
+#print axioms PvPCore.wwr_doubledEuler_second_deriv
+#print axioms PvPCore.wwr_doubledEuler_eigen_second_deriv
+#print axioms PvPCore.wwr_doubledEuler_ringPow
+#print axioms PvPCore.wwr_doubledEuler_r_inv
+#print axioms PvPCore.wwr_doubledEuler_sqrt_r
+#print axioms PvPCore.wwr_doubledEuler_sqrt_r_inv
+#print axioms PvPCore.wwr_powerLaw_outgoing_wave_residual
+#print axioms PvPCore.wwr_halfInt_outgoing_wave_tail_exact
+#print axioms PvPCore.wwr_laurent_transport_forces_odd_dim
+#print axioms PvPCore.wwr_even_dim_no_laurent_transport_free
+#print axioms PvPCore.wwr_laurent_monomial_transport_coeff
+#print axioms PvPCore.wwr_radialWaveResidual_eq
+#print axioms PvPCore.wwr_radialWaveResidual_zero_iff
+#print axioms PvPCore.wwr_sharpHuygensLightcone_iff_d3
 #print axioms PvPCore.wwr_ehrenfest_circular_orbit_stiffness
 #print axioms PvPCore.wwr_graviton_plus_ym_forces_d3
 #print axioms PvPCore.wwr_graviton_plus_kepler_forces_d3
@@ -1636,3 +1660,22 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.gva_homological_vectors
 #print axioms PvPCore.gva_catalytic_ip2_vectors
 #print axioms PvPCore.gva_all_golden_vectors_assured
+
+-- Shared Foundational F2, FinProd, ExactRat, & Exact 4-Step 15/4 Width-3 Contraction Audits
+#print axioms PvPCore.f2Parity_comm
+#print axioms PvPCore.f2Parity_single
+#print axioms PvPCore.f2MatVec_comp
+#print axioms PvPCore.f2MatMul_assoc
+#print axioms PvPCore.f2DotVec_matVec_transpose
+#print axioms PvPCore.rectMatVec_id
+#print axioms PvPCore.rectMatVec_matMul
+#print axioms PvPCore.ringVecDot_rectMatVec_transpose
+#print axioms PvPCore.rectMatKron_mul
+#print axioms PvPCore.rectMatKron_id
+#print axioms PvPCore.rectMatVec_kron
+#print axioms PvPCore.exactRat_mul_inv_cancel
+#print axioms PvPCore.exactRatDiv_eq_mul_inv
+#print axioms PvPCore.exactRatInv_pos
+#print axioms PvPCore.w3ef_four_step_uA_le_120
+#print axioms PvPCore.w3ef_width3_four_step_l1_le_15_div_4
+#print axioms PvPCore.w3ef_four_step_120_tight

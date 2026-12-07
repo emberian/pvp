@@ -1,10 +1,10 @@
-# Gap 3 Closing Audit: End-to-End `BQCL_{EPR,ε} ⊆ DQC_1` Szegedy–Binomial Acceptance-Bias Theorem
+# End-to-End `BQCL_{EPR,ε} ⊆ DQC_1` Szegedy–Binomial Acceptance-Bias Reduction
 
 ## Executive Summary
 
-**Status: CLOSED (0 `sorryAx`, 0 custom axioms, 0 `Lean.ofReduceBool`, 0 warnings in `PvPBridge`).**
+**Verification status (`PvPBridge`):** `0` `sorryAx`, `0` custom axioms, `0` `Lean.ofReduceBool`, `0` warnings.
 
-In `lean/PvPCore/AdaptiveBQCLCollapse.lean` (Pillar 28), the algebraic ingredients of the $\mathrm{BQCL}_{\mathrm{EPR},\varepsilon} \subseteq \mathrm{DQC}_1$ resolution (`BFM+25` Open Problem 4) were mechanized separately over constructive rings. **Gap 3** is now closed by composing all four analytical and quantum-walk stages over Mathlib `ℂ` and `ℝ` into a single end-to-end acceptance-bias theorem in [`lean-bridge/PvPBridge/AdaptiveBQCLBridge.lean`](../lean-bridge/PvPBridge/AdaptiveBQCLBridge.lean) (3,646 lines, 44 public theorems), wired into [`lean-bridge/PvPBridge.lean`](../lean-bridge/PvPBridge.lean) and audited in [`lean-bridge/PvPBridge/BridgeAudit.lean`](../lean-bridge/PvPBridge/BridgeAudit.lean) (Module 10).
+In `lean/PvPCore/AdaptiveBQCLCollapse.lean`, the algebraic ingredients of the $\mathrm{BQCL}_{\mathrm{EPR},\varepsilon} \subseteq \mathrm{DQC}_1$ resolution (`BFM+25` Open Problem 4) are mechanized separately over constructive rings. [`lean-bridge/PvPBridge/AdaptiveBQCLBridge.lean`](../lean-bridge/PvPBridge/AdaptiveBQCLBridge.lean) (3,646 lines, 44 public theorems) composes all four analytical and quantum-walk stages over Mathlib `ℂ` and `ℝ` into a single end-to-end acceptance-bias theorem, wired into [`lean-bridge/PvPBridge.lean`](../lean-bridge/PvPBridge.lean) and audited in [`lean-bridge/PvPBridge/BridgeAudit.lean`](../lean-bridge/PvPBridge/BridgeAudit.lean) (Module 10).
 
 - **Full bridge build**: `lake build` in `lean-bridge` succeeded (**9,949/9,949 jobs**, **0 warnings** across all `PvPBridge/*` modules).
 - **Kernel axiom audit**: All **44/44** public theorems in `PvPBridge.AdaptiveBQCLBridge` (and all **175/175** audited declarations across Modules 1–10 in `BridgeAudit.lean`) depend strictly on standard Lean 4 axioms `[propext, Classical.choice, Quot.sound]` — strictly **0 `sorryAx`**, **0 `.megatheoremAx`**, **0 `Lean.ofReduceBool` / `Lean.trustCompiler`**.
@@ -39,7 +39,7 @@ Every hypothesis in the final theorem connects directly through explicit matrix 
         │              + exists_complex_svd_of_invertible & halmos_unitary_block_encoding_exists
         │              + truncated_neumann_svd_4c_error_bound:
         │                  |E_large| ≤ (√D_s / δ_0) (1 - (δ_0 / α_A)^2)^K
-        │                  |E_small| ≤ δ_0 (T + 1) √((T + 2) / 2) D_s^{5/2}   [D_c^2 = 4^c cancels!]
+        │                  |E_small| ≤ δ_0 (T + 1) √((T + 2) / 2) D_s^{5/2}   [D_c^2 = 4^c cancels]
         │
         └─[Stage 4]─► bqcl_epr_eps_in_dqc1_composed_bias_gap & bqcl_epr_eps_in_dqc1_exists_block_encoding
                        Explicit D_c-independent δ_0, K = 2^m = poly(T, D_s, α_A):

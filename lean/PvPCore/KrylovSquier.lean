@@ -25,6 +25,8 @@
 -/
 
 import PvPCore.GoldenTL
+import PvPCore.FinProd
+import PvPCore.F2
 
 namespace PvPCore
 
@@ -96,22 +98,8 @@ theorem finSum_cast {a b : Nat} (hab : a = b) (fa : Fin a → R) (fb : Fin b →
 
 /-- A sum over `Fin (m * n)` is the iterated sum over blocks and inner indices. -/
 theorem finSum_prod {m n : Nat} (f : Fin (m * n) → R) :
-    finSum f = finSum (fun i : Fin m => finSum (fun j : Fin n => f (finProdIdx i j))) := by
-  induction m with
-  | zero =>
-      exact finSum_cast (Nat.zero_mul n) f (fun k => Fin.elim0 k) (fun k => by
-        have hk : k.val < 0 * n := k.isLt
-        omega)
-  | succ m ih =>
-      have hsplit : (m + 1) * n = m * n + n := by rw [Nat.add_mul, Nat.one_mul]
-      let g : Fin (m * n + n) → R := fun k => f ⟨k.val, by omega⟩
-      have hfg : finSum f = finSum g :=
-        finSum_cast hsplit f g (fun _ => rfl)
-      rw [hfg, finSum_split]
-      simp only [finSum]
-      congr 1
-      rw [ih (fun k : Fin (m * n) => g (Fin.castAdd n k))]
-      rfl
+    finSum f = finSum (fun i : Fin m => finSum (fun j : Fin n => f (finProdIdx i j))) :=
+  finSum_prod_finPairEncode f
 
 theorem matScale_scale {m n : Nat} (a b : R) (A : Mat m n R) :
     matScale a (matScale b A) = matScale (a * b) A := by
@@ -159,11 +147,9 @@ def vecSub {n : Nat} (u v : Fin n → R) : Fin n → R :=
 def vecScale {n : Nat} (c : R) (v : Fin n → R) : Fin n → R :=
   fun i => c * v i
 
-def vecDot {n : Nat} (u v : Fin n → R) : R :=
-  finSum (fun i : Fin n => u i * v i)
+abbrev vecDot := @ringVecDot
 
-def matVecMul {m n : Nat} (A : Mat m n R) (v : Fin n → R) : Fin m → R :=
-  fun i => finSum (fun j : Fin n => A i j * v j)
+abbrev matVecMul := @rectMatVec
 
 def basisVec {n : Nat} (k : Fin n) : Fin n → R :=
   fun i => if i = k then 1 else 0
@@ -175,59 +161,39 @@ def rankOneE0 {N : Nat} (hN : 0 < N) : Mat N N R :=
   fun i j => if i = ⟨0, hN⟩ ∧ j = ⟨0, hN⟩ then 1 else 0
 
 theorem matVecMul_add {m n : Nat} (A : Mat m n R) (u v : Fin n → R) :
-    matVecMul A (vecAdd u v) = vecAdd (matVecMul A u) (matVecMul A v) := by
-  funext i
-  simp only [matVecMul, vecAdd, left_distrib]
-  exact finSum_add _ _
+    matVecMul A (vecAdd u v) = vecAdd (matVecMul A u) (matVecMul A v) :=
+  rectMatVec_add_right A u v
 
 theorem matVecMul_scale {m n : Nat} (A : Mat m n R) (c : R) (v : Fin n → R) :
-    matVecMul A (vecScale c v) = vecScale c (matVecMul A v) := by
-  funext i
-  simp only [matVecMul, vecScale]
-  rw [← finSum_mul_left]
-  exact finSum_congr (fun j => mul_left_comm _ _ _)
+    matVecMul A (vecScale c v) = vecScale c (matVecMul A v) :=
+  rectMatVec_scale_right A c v
 
 theorem matVecMul_zero {m n : Nat} (A : Mat m n R) :
-    matVecMul A (fun _ => 0) = fun _ => 0 := by
-  funext i
-  exact finSum_eq_zero (fun j => mul_zero _)
+    matVecMul A (fun _ => 0) = fun _ => 0 :=
+  rectMatVec_zero_right A
 
 theorem matVecMul_mul {a b c : Nat} (A : Mat a b R) (B : Mat b c R) (v : Fin c → R) :
-    matVecMul (matMul A B) v = matVecMul A (matVecMul B v) := by
-  funext i
-  simp only [matVecMul, matMul]
-  calc finSum (fun k : Fin c => finSum (fun j : Fin b => A i j * B j k) * v k)
-      = finSum (fun k : Fin c => finSum (fun j : Fin b => A i j * (B j k * v k))) :=
-        finSum_congr (fun k => by
-          rw [← finSum_mul_right]; exact finSum_congr (fun j => mul_assoc _ _ _))
-    _ = finSum (fun j : Fin b => finSum (fun k : Fin c => A i j * (B j k * v k))) :=
-        finSum_comm _
-    _ = finSum (fun j : Fin b => A i j * finSum (fun k : Fin c => B j k * v k)) :=
-        finSum_congr (fun j => finSum_mul_left _ _)
+    matVecMul (matMul A B) v = matVecMul A (matVecMul B v) :=
+  rectMatVec_matMul A B v
 
-theorem matVecMul_id {n : Nat} (v : Fin n → R) : matVecMul (matId n) v = v := by
-  funext i
-  simp only [matVecMul, matId]
-  rw [finSum_eq_single i (fun j hj => by simp [Ne.symm hj, zero_mul])]
-  simp [one_mul]
+theorem matVecMul_id {n : Nat} (v : Fin n → R) : matVecMul (matId n) v = v :=
+  rectMatVec_id v
 
 theorem matVecMul_matScale {m n : Nat} (s : R) (A : Mat m n R) (v : Fin n → R) :
     matVecMul (matScale s A) v = vecScale s (matVecMul A v) := by
   funext i
-  simp only [matVecMul, matScale, vecScale]
+  simp only [rectMatVec, matScale, vecScale]
   rw [← finSum_mul_left]
   exact finSum_congr (fun j => mul_assoc _ _ _)
 
 theorem matVecMul_matAdd {m n : Nat} (A B : Mat m n R) (v : Fin n → R) :
-    matVecMul (matAdd A B) v = vecAdd (matVecMul A v) (matVecMul B v) := by
-  funext i
-  simp only [matVecMul, matAdd, vecAdd, right_distrib]
-  exact finSum_add _ _
+    matVecMul (matAdd A B) v = vecAdd (matVecMul A v) (matVecMul B v) :=
+  rectMatVec_add_left A B v
 
 theorem matVecMul_matSub {m n : Nat} (A B : Mat m n R) (v : Fin n → R) :
     matVecMul (matSub A B) v = vecSub (matVecMul A v) (matVecMul B v) := by
   funext i
-  simp only [matVecMul, matSub, vecSub, sub_mul]
+  simp only [rectMatVec, matSub, vecSub, sub_mul]
   exact finSum_sub _ _
 
 /-! ### Part 1: The Clock Walk `clockMat T p`: Lightcone and Return Moments -/
@@ -247,20 +213,34 @@ private theorem clockMat_of_ne_T {T : Nat} {p : R} {i j : Fin (T + 1)}
   split
   · rfl
   · split
-    · omega
+    · exfalso; omega
     · rfl
+
+private theorem ks_ite_pos {α : Type _} {P : Prop} [d : Decidable P] (h : P) (a b : α) :
+    @ite α P d a b = a := by
+  cases d with
+  | isTrue _ => rfl
+  | isFalse hn => exact absurd h hn
+
+private theorem ks_ite_neg {α : Type _} {P : Prop} [d : Decidable P] (h : ¬ P) (a b : α) :
+    @ite α P d a b = b := by
+  cases d with
+  | isTrue hp => exact absurd hp h
+  | isFalse _ => rfl
 
 theorem clockMat_symm (T : Nat) (p : R) : transpose (clockMat T p) = clockMat T p := by
   funext i j
-  simp only [transpose, clockMat]
+  unfold transpose clockMat
   by_cases h1 : j.val + 1 = i.val ∨ i.val + 1 = j.val
   · have h1' : i.val + 1 = j.val ∨ j.val + 1 = i.val := h1.symm
-    simp only [h1, h1', ↓reduceIte]
-  · have h1' : ¬(i.val + 1 = j.val ∨ j.val + 1 = i.val) := fun h => h1 h.symm
+    rw [ks_ite_pos h1, ks_ite_pos h1']
+  · have h1' : ¬ (i.val + 1 = j.val ∨ j.val + 1 = i.val) := fun h => h1 h.symm
+    rw [ks_ite_neg h1, ks_ite_neg h1']
     by_cases h2 : j.val = T ∧ i.val = T
-    · simp only [h2.1, h2.2]
-    · have h2' : ¬(i.val = T ∧ j.val = T) := fun h => h2 ⟨h.2, h.1⟩
-      simp only [h1, h1', h2, h2', ↓reduceIte]
+    · have h2' : i.val = T ∧ j.val = T := ⟨h2.2, h2.1⟩
+      rw [ks_ite_pos h2, ks_ite_pos h2']
+    · have h2' : ¬ (i.val = T ∧ j.val = T) := fun h => h2 ⟨h.2, h.1⟩
+      rw [ks_ite_neg h2, ks_ite_neg h2']
 
 /-- Lightcone support: for `k ≤ T`, column `0` of `(clockMat T p)^k` vanishes strictly
     outside `{i | i.val ≤ k}`. -/
@@ -276,7 +256,7 @@ theorem clockMat_col0_support (T : Nat) (p : R) :
       · rename_i heq
         subst heq
         dsimp only at hi
-        omega
+        exfalso; omega
       · rfl
   | succ k ih =>
       intro hkT i hi
@@ -290,7 +270,7 @@ theorem clockMat_col0_support (T : Nat) (p : R) :
         have hM : clockMat T p i j = 0 := by
           rw [clockMat_of_ne_T (Or.inr (by omega))]
           split
-          · omega
+          · exfalso; omega
           · rfl
         rw [hM, zero_mul]
 
@@ -330,7 +310,7 @@ theorem clockMat_col0_parity (T : Nat) (p : R) :
       · rename_i heq
         subst heq
         dsimp only at hpar
-        omega
+        exfalso; omega
       · rfl
   | succ k ih =>
       intro hkT i hpar
@@ -373,13 +353,15 @@ theorem clockMat_col0_front (T : Nat) (p : R) :
           split
           · rename_i hadj
             dsimp only at hadj
-            omega
+            exfalso; omega
           · exact zero_mul _
       rw [finSum_eq_single jk hsingle]
       have hM : clockMat T p ⟨k + 1, Nat.lt_succ_of_le hkT⟩ jk = 1 := by
         rw [clockMat_of_ne_T (Or.inr (by dsimp [jk]; omega))]
-        have hadj : (k + 1) + 1 = jk.val ∨ jk.val + 1 = k + 1 := Or.inr rfl
-        simp only [hadj, ↓reduceIte]
+        split
+        · rfl
+        · rename_i hnot
+          exact absurd (Or.inr rfl) hnot
       rw [hM, ih (by omega), one_mul]
 
 /-- Lightcone summary: for `k ≤ T` column `0` of `(clockMat T p)^k` is `p`-independent and
@@ -478,7 +460,11 @@ theorem clockMat_return_first_split (T : Nat) (p : R) :
   have hMT : M zT zT = p := by
     change clockMat T p zT zT = p
     unfold clockMat
-    simp [zT]
+    split
+    · rename_i hadj; dsimp [zT] at hadj; exfalso; omega
+    · split
+      · rfl
+      · rename_i hnot; exact absurd ⟨rfl, rfl⟩ hnot
   have hfront : matPow M T zT z0 = 1 := clockMat_col0_front T p T (Nat.le_refl T)
   rw [hMT, hfront, one_mul, mul_one]
 
@@ -539,12 +525,12 @@ theorem scaled_projector_e0_norm_sq {N : Nat} (hN : 0 < N) (Pi : Mat N N R) (s :
     vecDot (matVecMul Pi (e0 hN)) (matVecMul Pi (e0 hN)) = s * Pi ⟨0, hN⟩ ⟨0, hN⟩ := by
   have hcol : ∀ i : Fin N, matVecMul Pi (e0 hN) i = Pi i ⟨0, hN⟩ := by
     intro i
-    simp only [matVecMul, e0, basisVec]
+    simp only [rectMatVec, e0, basisVec]
     rw [finSum_eq_single ⟨0, hN⟩ (fun j hj => by simp [hj, mul_zero])]
     simp [mul_one]
   have hrow : ∀ i : Fin N, Pi i ⟨0, hN⟩ = Pi ⟨0, hN⟩ i := fun i =>
     congrFun (congrFun hSymm ⟨0, hN⟩) i
-  unfold vecDot
+  unfold vecDot ringVecDot
   have hdot : finSum (fun i : Fin N => matVecMul Pi (e0 hN) i * matVecMul Pi (e0 hN) i) =
       matMul Pi Pi ⟨0, hN⟩ ⟨0, hN⟩ := by
     simp only [matMul]
@@ -577,7 +563,7 @@ theorem two_projector_krylov_invariant {N : Nat} (hN : 0 < N) (Pi : Mat N N R) (
       matVecMul (rankOneE0 hN) w = vecScale (w ⟨0, hN⟩) (e0 hN) := by
     intro w
     funext i
-    simp only [matVecMul, rankOneE0, vecScale, e0, basisVec]
+    simp only [rectMatVec, rankOneE0, vecScale, e0, basisVec]
     by_cases hi : i = ⟨0, hN⟩
     · rw [finSum_eq_single ⟨0, hN⟩ (fun j hj => by simp [hj, zero_mul])]
       simp [hi, one_mul, mul_one]
@@ -707,7 +693,7 @@ theorem matVecMul_kronMat_slice {m n : Nat} (hn : 0 < n)
     (A : Mat m m R) (B : Mat n n R) (v : Fin (m * n) → R) (t : Fin m) (x : Fin n) :
     matVecMul (kronMat hn A B) v (finProdIdx t x) =
       finSum (fun t' : Fin m => A t t' * matVecMul B (fun x' => v (finProdIdx t' x')) x) := by
-  simp only [matVecMul]
+  simp only [rectMatVec]
   rw [finSum_prod]
   apply finSum_congr
   intro t'
@@ -820,7 +806,7 @@ theorem matVecMul_blockDiag_slice {m n : Nat} (hn : 0 < n) (V : Fin m → Mat n 
     (v : Fin (m * n) → R) (t : Fin m) (x : Fin n) :
     matVecMul (blockDiag hn V) v (finProdIdx t x) =
       matVecMul (V t) (fun x' => v (finProdIdx t x')) x := by
-  simp only [matVecMul]
+  simp only [rectMatVec]
   rw [finSum_prod, finSum_eq_single t]
   · exact finSum_congr (fun x' => by rw [blockDiag_entry, ite_eq_left rfl])
   · intro t' ht'
@@ -1045,60 +1031,32 @@ theorem fk_fibonacci_braid_krylov_invariant (T : Nat)
 
 /-! ### Part 4: Cellular `F_2`-Chain Complexes -/
 
-/-- Structural `F_2` sum (`xor`) over `Fin n`. -/
-def xorSum : {n : Nat} → (Fin n → Bool) → Bool
-  | 0, _ => false
-  | n + 1, f => xor (xorSum (fun i : Fin n => f i.castSucc)) (f (Fin.last n))
+/-- Structural `F_2` sum (`xor`) over `Fin n` (alias for `f2Parity`). -/
+abbrev xorSum : {n : Nat} → (Fin n → Bool) → Bool := @f2Parity
 
-theorem xorSum_false {n : Nat} : xorSum (fun _ : Fin n => false) = false := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp [xorSum, ih]
+theorem xorSum_false {n : Nat} : xorSum (fun _ : Fin n => false) = false :=
+  f2Parity_false
 
 theorem xorSum_congr {n : Nat} {f g : Fin n → Bool} (h : ∀ i, f i = g i) :
-    xorSum f = xorSum g := by
-  rw [funext h]
+    xorSum f = xorSum g :=
+  f2Parity_congr h
 
 theorem xorSum_xor {n : Nat} (f g : Fin n → Bool) :
-    xorSum (fun i => xor (f i) (g i)) = xor (xorSum f) (xorSum g) := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [xorSum]
-      rw [ih (fun i => f i.castSucc) (fun i => g i.castSucc)]
-      cases xorSum (fun i : Fin n => f i.castSucc) <;>
-      cases xorSum (fun i : Fin n => g i.castSucc) <;>
-      cases f (Fin.last n) <;>
-      cases g (Fin.last n) <;> rfl
+    xorSum (fun i => xor (f i) (g i)) = xor (xorSum f) (xorSum g) :=
+  f2Parity_xor f g
 
 theorem xorSum_and_left {n : Nat} (c : Bool) (f : Fin n → Bool) :
-    xorSum (fun i => c && f i) = (c && xorSum f) := by
-  induction n with
-  | zero => cases c <;> rfl
-  | succ n ih =>
-      simp only [xorSum]
-      rw [ih (fun i => f i.castSucc)]
-      cases c <;> cases xorSum (fun i : Fin n => f i.castSucc) <;> cases f (Fin.last n) <;> rfl
+    xorSum (fun i => c && f i) = (c && xorSum f) :=
+  f2Parity_and_left c f
 
 theorem xorSum_and_right {n : Nat} (f : Fin n → Bool) (c : Bool) :
-    xorSum (fun i => f i && c) = (xorSum f && c) := by
-  induction n with
-  | zero => cases c <;> rfl
-  | succ n ih =>
-      simp only [xorSum]
-      rw [ih (fun i => f i.castSucc)]
-      cases c <;> cases xorSum (fun i : Fin n => f i.castSucc) <;> cases f (Fin.last n) <;> rfl
+    xorSum (fun i => f i && c) = (xorSum f && c) :=
+  f2Parity_and_right f c
 
 theorem xorSum_comm {m n : Nat} (f : Fin m → Fin n → Bool) :
     xorSum (fun i : Fin m => xorSum (fun j : Fin n => f i j)) =
-    xorSum (fun j : Fin n => xorSum (fun i : Fin m => f i j)) := by
-  induction m with
-  | zero =>
-      simp [xorSum, xorSum_false]
-  | succ m ih =>
-      simp only [xorSum]
-      rw [ih (fun i j => f i.castSucc j)]
-      rw [← xorSum_xor]
+    xorSum (fun j : Fin n => xorSum (fun i : Fin m => f i j)) :=
+  f2Parity_comm f
 
 /-- Exchange of summation: `Σ_i a_i (Σ_j M_ij b_j) = Σ_j (Σ_i a_i M_ij) b_j` over `F_2`. -/
 theorem xorSum_pair_swap {m n : Nat} (a : Fin m → Bool) (b : Fin n → Bool)

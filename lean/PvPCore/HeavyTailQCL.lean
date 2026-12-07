@@ -31,6 +31,7 @@
 -/
 
 import PvPCore.Algebra
+import PvPCore.F2
 import PvPCore.MetaCAPP
 import PvPCore.Syntax
 
@@ -3418,66 +3419,42 @@ end FallingFactorialOracleSeparation
 
 section SymplecticCliffordObstruction
 
-/-- Structural XOR sum over `Fin n`. -/
+/-- Structural XOR sum over `Fin n` (definitionally identical to `PvPCore.finXor`, delegating all proofs to `PvPCore.F2`). -/
 def htFinXorSum : {n : Nat} → (Fin n → Bool) → Bool
   | 0, _ => false
   | n + 1, f => xor (htFinXorSum (fun i : Fin n => f i.castSucc)) (f (Fin.last n))
 
+private theorem htFinXorSum_eq_finXor : ∀ {n : Nat} (f : Fin n → Bool), htFinXorSum f = finXor f
+  | 0, _ => rfl
+  | _ + 1, f => congrArg (xor · (f _)) (htFinXorSum_eq_finXor (fun i => f i.castSucc))
+
 theorem htFinXorSum_false {n : Nat} : htFinXorSum (fun _ : Fin n => false) = false := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp only [htFinXorSum, ih, Bool.xor_false]
+  rw [htFinXorSum_eq_finXor]; exact f2Parity_false
 
 theorem htFinXorSum_congr {n : Nat} {f g : Fin n → Bool} (h : ∀ i, f i = g i) :
-    htFinXorSum f = htFinXorSum g := by
-  have : f = g := funext h
-  rw [this]
+    htFinXorSum f = htFinXorSum g :=
+  congrArg htFinXorSum (funext h)
 
 theorem htFinXorSum_eq_false {n : Nat} {f : Fin n → Bool} (h : ∀ i, f i = false) :
     htFinXorSum f = false := by
-  rw [htFinXorSum_congr h, htFinXorSum_false]
+  rw [htFinXorSum_eq_finXor]; exact f2Parity_eq_false h
 
 theorem htFinXorSum_xor {n : Nat} (f g : Fin n → Bool) :
     htFinXorSum (fun i => xor (f i) (g i)) = xor (htFinXorSum f) (htFinXorSum g) := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [htFinXorSum]
-      rw [ih (fun i => f i.castSucc) (fun i => g i.castSucc)]
-      cases htFinXorSum (fun i : Fin n => f i.castSucc) <;>
-        cases htFinXorSum (fun i : Fin n => g i.castSucc) <;>
-        cases f (Fin.last n) <;> cases g (Fin.last n) <;> rfl
+  rw [htFinXorSum_eq_finXor, htFinXorSum_eq_finXor, htFinXorSum_eq_finXor]; exact f2Parity_xor f g
 
 theorem htFinXorSum_and_left {n : Nat} (a : Bool) (f : Fin n → Bool) :
     htFinXorSum (fun i => a && f i) = (a && htFinXorSum f) := by
-  cases a with
-  | false => exact htFinXorSum_eq_false (fun _ => rfl)
-  | true => simp only [Bool.true_and]
+  rw [htFinXorSum_eq_finXor, htFinXorSum_eq_finXor]; exact f2Parity_and_left a f
 
 theorem htFinXorSum_comm {m n : Nat} (f : Fin m → Fin n → Bool) :
     htFinXorSum (fun i => htFinXorSum (fun j => f i j)) =
       htFinXorSum (fun j => htFinXorSum (fun i => f i j)) := by
-  induction m with
-  | zero => exact htFinXorSum_false.symm
-  | succ m ih =>
-      simp only [htFinXorSum]
-      rw [ih (fun i j => f i.castSucc j)]
-      exact (htFinXorSum_xor _ _).symm
+  simp only [htFinXorSum_eq_finXor]; exact f2Parity_comm f
 
 theorem htFinXorSum_single {n : Nat} (k : Fin n) (v : Bool) :
     htFinXorSum (fun i : Fin n => if i = k then v else false) = v := by
-  induction n with
-  | zero => exact Fin.elim0 k
-  | succ n ih =>
-      simp only [htFinXorSum]
-      refine Fin.lastCases ?_ ?_ k
-      · rw [htFinXorSum_eq_false (fun i => by simp [Fin.castSucc_ne_last i])]
-        simp
-      · intro j
-        simp only [(Fin.castSucc_ne_last j).symm, ↓reduceIte, Bool.xor_false]
-        rw [htFinXorSum_congr (g := fun i : Fin n => if i = j then v else false)
-          (fun i => by simp [Fin.castSucc_inj])]
-        exact ih j
+  rw [htFinXorSum_eq_finXor]; exact f2Parity_single k v
 
 theorem htFinXorSum_single_decide {n : Nat} (k : Fin n) (v : Bool) :
     htFinXorSum (fun i : Fin n => decide (i = k) && v) = v := by
@@ -3594,35 +3571,32 @@ def htF2Basis {n : Nat} (i : Fin n) : BitVecF2 n := fun j => decide (j = i)
 
 def htF2Dot {n : Nat} (u v : BitVecF2 n) : Bool := htFinXorSum (fun i => u i && v i)
 
-theorem htF2Add_comm {n : Nat} (u v : BitVecF2 n) : htF2Add u v = htF2Add v u := by
-  funext i; exact Bool.xor_comm (u i) (v i)
+theorem htF2Add_comm {n : Nat} (u v : BitVecF2 n) : htF2Add u v = htF2Add v u :=
+  f2VecXor_comm u v
 
 theorem htF2Add_assoc {n : Nat} (u v w : BitVecF2 n) :
-    htF2Add (htF2Add u v) w = htF2Add u (htF2Add v w) := by
-  funext i; exact Bool.xor_assoc (u i) (v i) (w i)
+    htF2Add (htF2Add u v) w = htF2Add u (htF2Add v w) :=
+  f2VecXor_assoc u v w
 
-theorem htF2Add_self {n : Nat} (u : BitVecF2 n) : htF2Add u u = htF2Zero n := by
-  funext i; exact Bool.xor_self (u i)
+theorem htF2Add_self {n : Nat} (u : BitVecF2 n) : htF2Add u u = htF2Zero n :=
+  f2VecXor_self u
 
-theorem htF2Add_zero {n : Nat} (u : BitVecF2 n) : htF2Add u (htF2Zero n) = u := by
-  funext i; exact Bool.xor_false (u i)
+theorem htF2Add_zero {n : Nat} (u : BitVecF2 n) : htF2Add u (htF2Zero n) = u :=
+  f2VecXor_zero_right u
 
-theorem htF2Dot_comm {n : Nat} (u v : BitVecF2 n) : htF2Dot u v = htF2Dot v u :=
-  htFinXorSum_congr (fun i => Bool.and_comm (u i) (v i))
+theorem htF2Dot_comm {n : Nat} (u v : BitVecF2 n) : htF2Dot u v = htF2Dot v u := by
+  unfold htF2Dot; rw [htFinXorSum_eq_finXor, htFinXorSum_eq_finXor]; exact f2DotVec_comm u v
 
-theorem htF2Dot_zero_left {n : Nat} (v : BitVecF2 n) : htF2Dot (htF2Zero n) v = false :=
-  htFinXorSum_eq_false (fun _ => rfl)
+theorem htF2Dot_zero_left {n : Nat} (v : BitVecF2 n) : htF2Dot (htF2Zero n) v = false := by
+  unfold htF2Dot; rw [htFinXorSum_eq_finXor]; exact f2DotVec_zero_left v
 
 theorem htF2Dot_zero_right {n : Nat} (u : BitVecF2 n) : htF2Dot u (htF2Zero n) = false := by
-  rw [htF2Dot_comm]; exact htF2Dot_zero_left u
+  unfold htF2Dot; rw [htFinXorSum_eq_finXor]; exact f2DotVec_zero_right u
 
 theorem htF2Dot_add_right {n : Nat} (u v w : BitVecF2 n) :
     htF2Dot u (htF2Add v w) = xor (htF2Dot u v) (htF2Dot u w) := by
-  unfold htF2Dot htF2Add
-  rw [← htFinXorSum_xor]
-  apply htFinXorSum_congr
-  intro i
-  cases u i <;> cases v i <;> cases w i <;> rfl
+  unfold htF2Dot; rw [htFinXorSum_eq_finXor, htFinXorSum_eq_finXor, htFinXorSum_eq_finXor]
+  exact f2DotVec_xor_right u v w
 
 theorem htF2Dot_add_left {n : Nat} (u v w : BitVecF2 n) :
     htF2Dot (htF2Add u v) w = xor (htF2Dot u w) (htF2Dot v w) := by

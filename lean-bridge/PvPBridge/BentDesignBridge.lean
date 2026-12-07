@@ -77,16 +77,20 @@ theorem boolEquivZMod2_boolParity :
       boolEquivZMod2 (PvPCore.boolParity g) = ∑ i : Fin m, boolEquivZMod2 (g i)
   | 0, _ => rfl
   | m + 1, g => by
-    rw [PvPCore.boolParity, Fin.sum_univ_castSucc,
-      ← boolEquivZMod2_boolParity (fun j : Fin m => g j.castSucc)]
-    cases PvPCore.boolParity (fun j : Fin m => g j.castSucc) <;> cases g (Fin.last m) <;> decide
+    unfold PvPCore.boolParity PvPCore.finXor
+    rw [Fin.sum_univ_castSucc, ← boolEquivZMod2_boolParity (fun j : Fin m => g j.castSucc)]
+    unfold PvPCore.boolParity
+    generalize PvPCore.finXor (fun j : Fin m => g j.castSucc) = a
+    cases a <;> cases g (Fin.last m) <;> decide
 
 /-- Exact bridge between `PvPCore.dotBool z ω` and `dotProduct` over `ZMod 2` via
 `BooleanFunction.boolFunEquivZMod2`. -/
 theorem boolEquivZMod2_dotBool {m : ℕ} (z ω : Fin m → Bool) :
     boolEquivZMod2 (PvPCore.dotBool z ω) =
       dotProduct (boolFunEquivZMod2 (Fin m) z) (boolFunEquivZMod2 (Fin m) ω) := by
-  rw [PvPCore.dotBool, boolEquivZMod2_boolParity, dotProduct]
+  unfold PvPCore.dotBool PvPCore.bitVecDot
+  change boolEquivZMod2 (PvPCore.boolParity (fun i => z i && ω i)) = _
+  rw [boolEquivZMod2_boolParity, dotProduct]
   refine Finset.sum_congr rfl fun i _ => ?_
   rw [boolFunEquivZMod2_apply, boolFunEquivZMod2_apply, boolEquivZMod2_and]
 
@@ -101,7 +105,7 @@ theorem boolFunEquivZMod2_xorVec {m : ℕ} (x z : Fin m → Bool) :
     boolFunEquivZMod2 (Fin m) (PvPCore.xorVec x z) =
       boolFunEquivZMod2 (Fin m) x + boolFunEquivZMod2 (Fin m) z := by
   ext i
-  simp only [boolFunEquivZMod2_apply, PvPCore.xorVec, Pi.add_apply]
+  simp only [boolFunEquivZMod2_apply, PvPCore.xorVec, PvPCore.vecXor, Pi.add_apply]
   cases x i <;> cases z i <;> decide
 
 /-- `boolDirDeriv z f` corresponds under `boolFunEquivZMod2` to `BooleanFunction.firstDeriv`. -/

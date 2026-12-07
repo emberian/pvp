@@ -22,6 +22,7 @@
             Worst-Case, Shared-Randomness (`≤ 3/4`), and Average-Case (`< 7/8`) Separations.
 -/
 
+import PvPCore.F2
 import PvPCore.Syntax
 import PvPCore.MetaCAPP
 import PvPCore.WAYCatalytic
@@ -236,62 +237,41 @@ theorem finNatSum_eq_sum_lt_eq_gt {n : Nat} (f : Fin n → Fin n → Nat) :
     exact finNatSum_single i (f i i)
   rw [hdiag]
 
-/-- Structural XOR fold over `Fin n`. -/
-def bgkFinXor : {n : Nat} → (Fin n → Bool) → Bool
-  | 0, _ => false
-  | n + 1, f => Bool.xor (bgkFinXor (fun i : Fin n => f i.castSucc)) (f (Fin.last n))
+/-- Structural XOR fold over `Fin n` (alias for `finXor`). -/
+abbrev bgkFinXor : {n : Nat} → (Fin n → Bool) → Bool := @finXor
 
 theorem bgkFinXor_congr {n : Nat} {f g : Fin n → Bool} (h : ∀ i, f i = g i) :
-    bgkFinXor f = bgkFinXor g := by
-  have : f = g := funext h; rw [this]
+    bgkFinXor f = bgkFinXor g :=
+  f2Parity_congr h
 
-theorem bgkFinXor_false {n : Nat} : bgkFinXor (fun _ : Fin n => false) = false := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp only [bgkFinXor, ih, Bool.xor_false]
+theorem bgkFinXor_false {n : Nat} : bgkFinXor (fun _ : Fin n => false) = false :=
+  f2Parity_false
 
 theorem bgkFinXor_xor {n : Nat} (f g : Fin n → Bool) :
-    bgkFinXor (fun i => Bool.xor (f i) (g i)) = Bool.xor (bgkFinXor f) (bgkFinXor g) := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [bgkFinXor, ih]
-      cases bgkFinXor (fun i : Fin n => f i.castSucc) <;>
-      cases bgkFinXor (fun i : Fin n => g i.castSucc) <;>
-      cases f (Fin.last n) <;> cases g (Fin.last n) <;> rfl
+    bgkFinXor (fun i => Bool.xor (f i) (g i)) = Bool.xor (bgkFinXor f) (bgkFinXor g) :=
+  f2Parity_xor f g
 
 theorem bgkFinXor_and_left {n : Nat} (c : Bool) (f : Fin n → Bool) :
-    bgkFinXor (fun i => c && f i) = (c && bgkFinXor f) := by
-  cases c with
-  | false =>
-      simp only [Bool.false_and]
-      exact bgkFinXor_false
-  | true =>
-      simp only [Bool.true_and]
+    bgkFinXor (fun i => c && f i) = (c && bgkFinXor f) :=
+  f2Parity_and_left c f
 
 theorem bgkFinXor_eq_finNatSum_mod2 {n : Nat} (f : Fin n → Bool) :
     bNat (bgkFinXor f) = finNatSum (fun i => bNat (f i)) % 2 := by
   induction n with
   | zero => rfl
   | succ n ih =>
-      simp only [bgkFinXor, finNatSum]
+      unfold bgkFinXor at ih ⊢
+      simp only [finXor, finNatSum]
       have h1 := ih (fun i => f i.castSucc)
       generalize finNatSum (fun i : Fin n => bNat (f i.castSucc)) = S at h1 ⊢
-      cases hfx : bgkFinXor (fun i : Fin n => f i.castSucc) <;>
+      cases hfx : finXor (fun i : Fin n => f i.castSucc) <;>
       cases hfl : f (Fin.last n) <;> rw [hfx] at h1 <;>
       simp only [bNat, Bool.xor_false, Bool.xor_true, Bool.not_true, Bool.not_false,
         ↓reduceIte, Bool.false_eq_true] at h1 ⊢ <;> omega
 
 theorem bgkFinXor_single {n : Nat} (k : Fin n) (v : Bool) :
-    bgkFinXor (fun i : Fin n => if i = k then v else false) = v := by
-  have h := bgkFinXor_eq_finNatSum_mod2 (fun i : Fin n => if i = k then v else false)
-  have hs : finNatSum (fun i : Fin n => bNat (if i = k then v else false)) = bNat v := by
-    rw [finNatSum_congr (g := fun i => if i = k then bNat v else 0)
-      (fun i => by by_cases hi : i = k <;> simp [hi, bNat])]
-    exact finNatSum_single k (bNat v)
-  rw [hs] at h
-  cases hx : bgkFinXor (fun i : Fin n => if i = k then v else false) <;>
-  cases v <;> rw [hx] at h <;> simp [bNat] at h ⊢
+    bgkFinXor (fun i : Fin n => if i = k then v else false) = v :=
+  f2Parity_single k v
 
 theorem bgkFinXor_eq_single {n : Nat} (k : Fin n) {f : Fin n → Bool}
     (h : ∀ i, i ≠ k → f i = false) : bgkFinXor f = f k := by
@@ -299,30 +279,28 @@ theorem bgkFinXor_eq_single {n : Nat} (k : Fin n) {f : Fin n → Bool}
     (fun i => by by_cases hi : i = k <;> simp [hi, h i])]
   exact bgkFinXor_single k (f k)
 
-/-- Exact binary inner product `u · v ∈ F_2`. -/
-def f2Dot {n : Nat} (u v : Fin n → Bool) : Bool := bgkFinXor (fun i => u i && v i)
+/-- Exact binary inner product `u · v ∈ F_2` (alias for `bitVecDot`). -/
+abbrev f2Dot {n : Nat} (u v : Fin n → Bool) : Bool := bitVecDot u v
 
-/-- Bitwise XOR of two `n`-bit vectors. -/
-def bitVecXor {n : Nat} (u v : Fin n → Bool) : Fin n → Bool := fun i => Bool.xor (u i) (v i)
+/-- Bitwise XOR of two `n`-bit vectors (alias for `vecXor`). -/
+abbrev bitVecXor {n : Nat} (u v : Fin n → Bool) : Fin n → Bool := vecXor u v
 
-theorem bitVecXor_self {n : Nat} (u : Fin n → Bool) : bitVecXor u u = fun _ => false := by
-  funext i; simp [bitVecXor]
+theorem bitVecXor_self {n : Nat} (u : Fin n → Bool) : bitVecXor u u = fun _ => false :=
+  f2VecXor_self u
 
-theorem bitVecXor_involutive {n : Nat} (u v : Fin n → Bool) : bitVecXor (bitVecXor u v) v = u := by
-  funext i; unfold bitVecXor; cases u i <;> cases v i <;> rfl
+theorem bitVecXor_involutive {n : Nat} (u v : Fin n → Bool) : bitVecXor (bitVecXor u v) v = u :=
+  f2VecXor_cancel_right u v
 
 theorem f2Dot_comm {n : Nat} (u v : Fin n → Bool) : f2Dot u v = f2Dot v u :=
-  bgkFinXor_congr (fun i => Bool.and_comm (u i) (v i))
+  f2DotVec_comm u v
 
 theorem f2Dot_xor_right {n : Nat} (u v w : Fin n → Bool) :
-    f2Dot u (bitVecXor v w) = Bool.xor (f2Dot u v) (f2Dot u w) := by
-  unfold f2Dot bitVecXor
-  rw [← bgkFinXor_xor]
-  exact bgkFinXor_congr (fun i => by cases u i <;> cases v i <;> cases w i <;> rfl)
+    f2Dot u (bitVecXor v w) = Bool.xor (f2Dot u v) (f2Dot u w) :=
+  f2DotVec_xor_right u v w
 
 theorem f2Dot_xor_left {n : Nat} (u v w : Fin n → Bool) :
-    f2Dot (bitVecXor u v) w = Bool.xor (f2Dot u w) (f2Dot v w) := by
-  rw [f2Dot_comm, f2Dot_xor_right, f2Dot_comm w u, f2Dot_comm w v]
+    f2Dot (bitVecXor u v) w = Bool.xor (f2Dot u w) (f2Dot v w) :=
+  f2DotVec_xor_left u v w
 
 /-- Complex standard basis ket `|k⟩ ∈ CState D R`. -/
 def cStdKet {D : Nat} {R : Type} [CommRingOps R] (k : Fin D) : CState D R :=
@@ -771,7 +749,7 @@ theorem hlfQuadMod4_xor {n : Nat} (inst : HLFInstance n) (x y : Fin n → Bool) 
     · simp only [hlt, ↓reduceIte]
       cases inst.A i j <;> cases x i <;> cases y i <;> cases x j <;> cases y j <;> decide
     · simp only [hlt, ↓reduceIte, Nat.mul_zero, Nat.add_zero]
-  unfold hlfQuadMod4 hlfQuadRaw bitVecXor
+  unfold hlfQuadMod4 hlfQuadRaw bitVecXor vecXor
   rw [hlfBilinSum_eq_diag_add_upper, Nat.mul_add]
   omega
 
@@ -1001,7 +979,7 @@ theorem walsh_char_sum_complex :
           rw [hsub]
         have hdot : ∀ (b : Bool) (v : Fin n → Bool),
             f2Dot (Fin.cases b v) u = Bool.xor (b && u 0) (f2Dot v uTail) := by
-          intro b v; unfold f2Dot
+          intro b v; unfold f2Dot bitVecDot
           exact bgkFinXor_succ_left (fun i => (Fin.cases b v : Fin (n + 1) → Bool) i && u i)
         rw [hb0, hb1, hdot false, hdot true]
         simp only [Bool.false_and, Bool.false_xor, Bool.true_and, cSign_xor]
@@ -1064,7 +1042,7 @@ theorem hadLayerN_unitary (n : Nat) : IsUnitaryMat (hadLayerN n) := by
     by_cases hij : i = j
     · subst hij
       have hz : ∀ k : Fin n, bitVecXor (basisBits i) (basisBits i) k = false := by
-        intro k; simp [bitVecXor]
+        intro k; simp [bitVecXor, vecXor]
       split
       · rw [show (if i = i then (1 : ComplexPair DyadicQ) else 0) = 1 by simp, ← ofReal_mul]
         have hscale : (DyadicQ.invSqrt2 ^ n) * (DyadicQ.invSqrt2 ^ n) * (natCast (2 ^ n) : DyadicQ) = 1 := by
@@ -1082,7 +1060,7 @@ theorem hadLayerN_unitary (n : Nat) : IsUnitaryMat (hadLayerN n) := by
     · have hnz : ¬ (∀ k : Fin n, bitVecXor (basisBits i) (basisBits j) k = false) := by
         intro hall
         apply hij; apply basisBits_injective; funext k
-        have hk := hall k; unfold bitVecXor at hk
+        have hk := hall k; unfold bitVecXor vecXor at hk
         cases hi : basisBits i k <;> cases hj : basisBits j k <;> simp [hi, hj] at hk ⊢
       split
       · rename_i h; exact absurd h hnz
@@ -1140,9 +1118,8 @@ theorem hlfQuantumState_amp_eq {n : Nat} (inst : HLFInstance n) (z : Fin n → B
     intro k; unfold cMatVec diagPhaseOp
     rw [finSum_eq_single k (fun l hlk => by simp [Ne.symm hlk, zero_mul])]
     simp only [↓reduceIte, hadLayerN, basisBits_zeroBasis]
-    have hdot0 : f2Dot (basisBits k) (fun _ => false) = false := by
-      unfold f2Dot
-      rw [bgkFinXor_congr (g := fun _ => false) (fun i => Bool.and_false _), bgkFinXor_false]
+    have hdot0 : f2Dot (basisBits k) (fun _ => false) = false :=
+      f2DotVec_zero_right (basisBits k)
     rw [hdot0]; change _ * (_ * 1) = _; poly_ring_r
   change finSum (fun k => hadLayerN n (basisIndex z) k *
     cMatVec (diagPhaseOp inst) (fun l => hadLayerN n l (zeroBasis n)) k) = _
@@ -2086,8 +2063,8 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
     star3KernelSite m q0 q1 q2 x0 x1 x2 q
   have hf_eq : f2Dot ((star3HLF m q0 q1 q2 x0 x1 x2).A i) (star3Kernel m q0 q1 q2 x0 x1 x2) =
       bgkFinXor (fun j => f (splitIdx j)) := by
-    unfold f2Dot star3HLF star3Kernel; dsimp only
-    refine bgkFinXor_congr (fun j => ?_)
+    unfold f2Dot bitVecDot star3HLF star3Kernel; dsimp only
+    refine f2Parity_congr (fun j => ?_)
     have hiff : (i = j) ↔ p = splitIdx j := ⟨fun e => by subst e; rfl, fun e => by rw [hi, e, encodePair_splitIdx]⟩
     dsimp only [f]
     by_cases h : i = j
@@ -3335,9 +3312,9 @@ theorem clean_triple_local_ghz_decomp {m K : Nat} (C : BoundedLightCone2D (starL
         z && (if decide ((w.1.val + w.2.val) % 2 = 1) then x2 else true)
       else false)
   refine ⟨f0, f1, f2, fun x0 x1 x2 => ?_⟩
-  dsimp only [f0, f1, f2, f2Dot]
-  rw [← bgkFinXor_xor, ← bgkFinXor_xor]
-  refine bgkFinXor_congr (fun i => ?_)
+  dsimp only [f0, f1, f2, f2Dot, bitVecDot, bgkFinXor]
+  rw [← f2Parity_xor, ← f2Parity_xor]
+  refine f2Parity_congr (fun i => ?_)
   have hi : i = encodePair (splitIdx i) := (encodePair_splitIdx i).symm
   generalize splitIdx i = w at hi ⊢
   have hdisj := star3_arms_disjoint m q0 q1 q2 w

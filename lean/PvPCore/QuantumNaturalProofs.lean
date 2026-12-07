@@ -38,15 +38,19 @@
      - `dyadic_identity_perturbation_unbounded_sde`, computable `τ`-bit floor rounder `roundDyadic`,
        `sde_not_tau_invariant_on_O3`, and constructive Dirichlet pigeonhole `evasionWitnessO3`:
        `O(3, Z[1/sqrt(2)])` accumulates at `I_3` in `ℓ_∞` with arbitrarily high `sde`.
-     - Candid separation of neighborhood-robust vs. exact-NO truncated constructivity:
-       `sde_evades_unitary_natural_proofs_on_O3` refutes `IsConstructiveOnTrunc` (where
-       `rejects_close_no` imposes `ε`-ball rejection around `P_no`, making it a 2-adic vs.
-       Archimedean Diophantine metric-density theorem on `O(3, DyadicQ)` rather than a
-       complexity-bounded Razborov–Rudich natural-proofs barrier).
+     - Candid separation between complexity-theoretic natural-proofs barriers and Diophantine
+       finite-precision indistinguishability: whereas `unitary_natural_proofs_barrier` (Part 1) is
+       a complexity-theoretic counting barrier against `P/poly`-style admissible PRU/PRAL
+       distinguishers, the `O(3, DyadicQ)` `sde` theorems prove an information-theoretic /
+       Diophantine finite-precision quantization indistinguishability (collision under `τ`-bit
+       truncation against arbitrary classifiers `D`, independent of circuit size).
+       Specifically, `sde_evades_unitary_natural_proofs_on_O3` refutes `IsConstructiveOnTrunc`
+       (where `rejects_close_no` imposes `2^{-τ}`-ball rejection around `P_no`), while
        `sde_evades_exact_no_quantized_classifiers_on_O3` and its unconditional instantiation
        `sde_evades_exact_no_on_quantizeO3AtPrecision` on the concrete `τ`-bit midpoint-rounded
-       fixed-point ADC `quantizeO3AtPrecision` drop `rejects_close_no` completely, refuting
-       `IsExactConstructiveOnTrunc` via bit-for-bit quantization collision `trunc U = trunc I_3`.
+       fixed-point ADC `quantizeO3AtPrecision` drop `rejects_close_no` completely and refute
+       `IsExactConstructiveOnTrunc` via bit-for-bit quantization collision `trunc U = trunc I_3`
+       for arbitrary `D`.
 
   All proofs in this module are 100% constructive (`Classical.choice`-free) with zero `sorryAx`.
 -/
@@ -2186,12 +2190,16 @@ theorem evasionWitnessO3_spec (τ S : Nat) :
     simpa [Nat.one_mul] using Nat.mul_le_mul_right S hd_pos
   exact Nat.mul_le_mul_left 2 hS_le
 
-/-- **`sde_evades_unitary_natural_proofs_on_O3`** (2-Adic vs. Archimedean Metric-Density Theorem):
-    Note on scope: `IsConstructiveOnTrunc.rejects_close_no` imposes `2^{-τ}`-neighborhood rejection
-    (`lInfClose (2^{-τ}) U V → P_no V → D (trunc U) = false`) around `P_no`, so this theorem is an
-    unconditional 2-adic vs. Archimedean Diophantine metric-density theorem on `O(3, DyadicQ)`
-    (high-`sde` orthogonal matrices accumulate arbitrarily close to `I_3` in `ℓ_∞`) rather than a
-    complexity-bounded Razborov–Rudich natural-proofs barrier. For exact-NO constructivity with
+/-- **`sde_evades_unitary_natural_proofs_on_O3`** (Information-Theoretic / Diophantine Metric-Density
+    Indistinguishability on `O(3, DyadicQ)`):
+    Scope contrast: while `unitary_natural_proofs_barrier` (Part 1) is a complexity-theoretic
+    counting barrier against `P/poly`-style admissible PRU/PRAL distinguishers, this theorem proves
+    an unconditional information-theoretic / Diophantine finite-precision indistinguishability on
+    `O(3, DyadicQ)` against arbitrary classifiers `D : Desc → Bool`, independent of circuit size.
+    Here `IsConstructiveOnTrunc.rejects_close_no` imposes `2^{-τ}`-neighborhood rejection
+    (`lInfClose (2^{-τ}) U V → P_no V → D (trunc U) = false`) around `P_no`, which is refuted by
+    the 2-adic vs. Archimedean accumulation witness `evasionWitnessO3 τ S` approaching `I_3` in
+    `ℓ_∞` with `maxEntrySde ≥ 2 * S`. For exact-NO finite-precision quantization collision with
     zero `Close ε` neighborhood assumption on `D`, see
     `sde_evades_exact_no_quantized_classifiers_on_O3` and
     `sde_evades_exact_no_on_quantizeO3AtPrecision` below. -/
@@ -2348,13 +2356,18 @@ theorem quantizeO3AtPrecision_id_cell (τ : Nat) (U : Mat 3 3 DyadicQ)
     rw [quantizeEntryNearestInt_grid_cell τ 0 (U i j) hij_cl,
         quantizeEntryNearestInt_on_grid]
 
-/-- **`sde_evades_exact_no_on_quantizeO3AtPrecision`**:
-    Unconditional instantiation of `sde_evades_exact_no_quantized_classifiers_on_O3` on the
-    concrete `τ`-bit midpoint-rounded fixed-point matrix reader `quantizeO3AtPrecision τ`:
-    for every precision `τ : Nat`, every `sde` threshold `2 * S`, and every Boolean classifier
-    `D : Mat 3 3 Int → Bool`, `D ∘ quantizeO3AtPrecision τ` cannot separate high-`sde` orthogonal
-    matrices (`P_yes`) from exact signed-permutation NO-instances (`P_no`), with zero `Close ε`
-    neighborhood assumption on `D`. -/
+/-- **`sde_evades_exact_no_on_quantizeO3AtPrecision`** (Information-Theoretic / Diophantine
+    Finite-Precision Quantization Indistinguishability on `O(3, DyadicQ)`):
+    Scope contrast: whereas `unitary_natural_proofs_barrier` (Part 1) is a complexity-theoretic
+    counting barrier against `P/poly`-style admissible PRU distinguishers, this theorem is an
+    unconditional information-theoretic / Diophantine quantization-collision theorem independent of
+    circuit size. Instantiating `sde_evades_exact_no_quantized_classifiers_on_O3` on the concrete
+    `τ`-bit midpoint-rounded fixed-point matrix reader `quantizeO3AtPrecision τ`: for every
+    precision `τ : Nat`, every `sde` threshold `2 * S`, and every arbitrary Boolean classifier
+    `D : Mat 3 3 Int → Bool` (regardless of computational power or circuit size), the high-`sde`
+    witness `evasionWitnessO3 (τ + 2) S ∈ P_yes` collides bit-for-bit with `I_3 ∈ P_no` under
+    `τ`-bit truncation (`quantizeO3AtPrecision τ U = quantizeO3AtPrecision τ I_3`), refuting
+    `IsExactConstructiveOnTrunc` with zero `Close ε` neighborhood assumption on `D`. -/
 theorem sde_evades_exact_no_on_quantizeO3AtPrecision (τ S : Nat)
     (D : Mat 3 3 Int → Bool) :
     let P_yes : Mat 3 3 DyadicQ → Prop :=

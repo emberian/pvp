@@ -156,7 +156,7 @@ theorem robpkRatToRat_mk (x : PvPCore.robpk_RatRep) :
 
 private theorem robpk_ratMk_eq_ratDiv (x : PvPCore.robpk_RatRep) :
     PvPCore.robpk_ratMk x = PvPCore.robpk_ratDiv x.num x.den (Int.ne_of_gt x.denPos) := by
-  unfold PvPCore.robpk_ratDiv
+  unfold PvPCore.robpk_ratDiv PvPCore.exactRatDiv PvPCore.robpk_ratMk
   simp [x.denPos]
 
 private theorem robpk_ratOfInt_mul_mk (x : PvPCore.robpk_RatRep) :

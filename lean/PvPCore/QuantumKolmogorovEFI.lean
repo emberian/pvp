@@ -475,7 +475,7 @@ theorem statePurity_projKet_unit {d : Nat} {u : Fin d → R} (hu : ketDot u u = 
   unfold statePurity matTrace matMul projKet outerKet
   have hrow : ∀ i : Fin d, finSum (fun j : Fin d => (u i * u j) * (u j * u i)) =
       (u i * u i) * ketDot u u := fun i => by
-    unfold ketDot; rw [← finSum_mul_left]
+    unfold ketDot ringVecDot; rw [← finSum_mul_left]
     exact finSum_congr (fun j => by poly_ring_r)
   rw [finSum_congr hrow, hu]
   rw [finSum_congr (fun i => mul_one (u i * u i))]; exact hu

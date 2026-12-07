@@ -13,9 +13,14 @@
          arbitrary gauge-invariant / Wilson-line unitaries, quantitative L_1 / TV data-processing
          bounds, concrete 2-link Wilson-line disturbance witness, and the neutral-dipole /
          closed-plaquette Wilson-loop escape hatch.
-    3. 3+1D baryonic rest mass (`m_B > 0`), 2D surface Landauer cooling, Schwarzschild hoop
+    3. Algebraic / dimensional-scaling deductions from externally supplied physical and GR horizon
+       bounds: 3+1D baryonic rest mass (`m_B > 0`), 2D surface Landauer cooling, Schwarzschild hoop
        horizon exponent staircase (`Omega(n^{1/3} T) < Omega(n^{1/2} T) < Omega(n T)`), and
        finite de Sitter cosmological qubit ceiling (`2 G m_B n < c^2 R_dS`).
+       Note on scope: Parts 1 and 2 mechanize operator-algebraic Pauli contraction and discrete
+       lattice Gauss-law theorems from first principles, whereas Part 3 (and Theorem 1.7) mechanize
+       ordered-ring algebraic deductions conditioned on externally supplied thermodynamic,
+       lightcone, Schwarzschild, and de Sitter horizon inequalities.
 
   100% Classical.choice-free, zero `sorryAx`, polymorphic over `CommRingOps R`,
   `LinearOrderedCommRing R`, and concrete `DyadicQ` / `Int` realizations.
@@ -1481,6 +1486,8 @@ theorem open_pump_episodic_ceiling {α s : R} (hα0 : le 0 α) (hα1 : α < 1) {
 
 /-- **Theorem 1.7 — 3+1D Boundary-Cooling Area Law vs. Bulk Volume Law
     (`boundary_cooling_area_law_sub_volume`)**:
+    Scope note: ordered-ring dimensional-scaling deduction from externally supplied surface-cooling
+    (`hAreaRate`) and steady-state (`hSteady`) hypotheses.
     If `r ≤ C_surf * R_ball^2`, `η (2 - η) N_steady ≤ r`, and `C_surf < c_bulk * η * R_ball`,
     then `N_steady < c_bulk * R_ball^3` (area-law cooling is strictly sub-volumetric for large `R`). -/
 theorem boundary_cooling_area_law_sub_volume
@@ -4159,7 +4166,7 @@ theorem plaquette_magnetic_loop_escapes_rung3_lock {R : Type} [LinearOrderedComm
       matVec (plaquetteLoopSwap8 (R := R)) (stdKet k) =
         stdKet (if k = 0 then 7 else if k = 7 then 0 else k) := by
     intro k; funext r
-    unfold matVec plaquetteLoopSwap8 stdKet
+    unfold matVec rectMatVec plaquetteLoopSwap8 stdKet
     rw [finSum_eq_single k (fun c hne => by simp [hne, mul_zero])]
     simp only [↓reduceIte, mul_one]
     let tgt : Fin 8 := if k = 0 then 7 else if k = 7 then 0 else k
@@ -4223,10 +4230,7 @@ theorem plaquette_magnetic_loop_escapes_rung3_lock {R : Type} [LinearOrderedComm
     have hρ1Eq : ρ1 = projKet (stdKet (encodePair ((7 : Fin 8), x))) := by
       dsimp only [ρ1, ρ0, W_plaq, plaquetteMagneticSwapMat]
       rw [conj_projKet, hStdKron 0 x, matVec_matKron, hSwapVec 0]
-      have hIdVec : matVec (matId 4 (R := R)) (stdKet x) = stdKet x := by
-        funext z; unfold matVec matId
-        rw [finSum_eq_single z (fun l hne => by simp [Ne.symm hne, zero_mul])]
-        simp [one_mul]
+      have hIdVec : matVec (matId 4 (R := R)) (stdKet x) = stdKet x := rectMatVec_id (stdKet x)
       rw [hIdVec]; simp only [↓reduceIte, ← hStdKron 7 x]
     have hDiagProj : ∀ (d : Fin (8 * 4) → R) (idx : Fin (8 * 4)),
         matTrace (matMul (diagMat d) (projKet (stdKet idx))) = d idx := by
@@ -4249,7 +4253,14 @@ theorem plaquette_magnetic_loop_escapes_rung3_lock {R : Type} [LinearOrderedComm
     rw [hTr0, hTr1]
     exact (ne_of_lt (natCast_pos_bp (R := R) (by decide : 0 < 3))).symm
 
-/-! ### Part 3: 3+1D Baryonic Rest Mass (`m_B > 0`), Surface Landauer Cooling, & Schwarzschild Horizon Staircase -/
+/-! ### Part 3: 3+1D Baryonic Rest Mass (`m_B > 0`), Surface Landauer Cooling, & Schwarzschild Horizon Staircase
+
+Scope note: Theorems 3.1 through 3.5 and `no_unbounded_baryonic_qubits_in_desitter` mechanize
+exact ordered-ring algebraic and dimensional-scaling deductions from externally supplied physical
+and general-relativistic horizon inequalities (volume packing, 2D Landauer cooling flux, lightcone
+causality `R_ball * T ≤ c * T_phys`, Schwarzschild hoop bound `2 G M < c^2 R_ball`, and de Sitter
+horizon bound `R_ball ≤ R_dS`, `Λ R_dS^2 = 3`). General relativity and spacetime geometry themselves
+are supplied as hypotheses rather than derived inside Lean. -/
 
 section RelativisticBaryonicBounds
 
@@ -4258,10 +4269,12 @@ open CommRingOps LinearOrderedCommRing
 variable {R : Type} [LinearOrderedCommRing R]
 
 /-- **Theorem 3.1 — 3D Spatial Packing Lightcone Cubic Tax (`lightcone_packing_cubic_tax`)**:
-    In 3+1D spacetime, if `n` qubits fit in a spatial ball of radius `R_ball ≥ 0` with volume
-    packing density `n ≤ κ_3 * R_ball^3` (`κ_3 ≥ 0`) and each of `T ≥ 0` sequential global rounds
-    respects relativistic lightcone causality (`R_ball * T ≤ c * T_phys` with `c ≥ 0, T_phys ≥ 0`),
-    then physical wall-clock time obeys the cleared cubic bound (`T_phys = Ω(n^{1/3} T)`):
+    Algebraic scaling deduction from externally supplied 3D packing (`hPack`) and relativistic
+    lightcone causality (`hCausal`) bounds.
+    If `n` qubits fit in a spatial ball of radius `R_ball ≥ 0` with volume packing density
+    `n ≤ κ_3 * R_ball^3` (`κ_3 ≥ 0`) and each of `T ≥ 0` sequential global rounds respects
+    `R_ball * T ≤ c * T_phys` (`c ≥ 0, T_phys ≥ 0`), then physical wall-clock time obeys the
+    cleared cubic bound (`T_phys = Ω(n^{1/3} T)`):
       `n * T^3 ≤ κ_3 * c^3 * T_phys^3`. -/
 theorem lightcone_packing_cubic_tax {n T R_ball c κ_3 T_phys : R}
     (hR : le 0 R_ball) (hT : le 0 T) (hκ : le 0 κ_3)
@@ -4281,11 +4294,12 @@ theorem lightcone_packing_cubic_tax {n T R_ball c κ_3 T_phys : R}
   exact le_trans h1 h2
 
 /-- **Theorem 3.2 — 2D Surface Landauer Cooling Quadratic Tax (`landauer_surface_cooling_quadratic_tax`)**:
-    In 3+1D spacetime, if sustaining `n` active noisy qubits with per-qubit Landauer entropy
-    generation `ε_L` requires exhausting entropy through the 2D boundary surface of a ball of
-    radius `R_ball ≥ 0` (`ε_L * n ≤ φ_max * R_ball^2`, `φ_max ≥ 0`) while obeying lightcone
-    causality `R_ball * T ≤ c * T_phys`, then physical time obeys the cleared quadratic bound
-    (`T_phys = Ω(√n · T)`):
+    Algebraic scaling deduction from externally supplied 2D Landauer surface-cooling (`hCool`) and
+    lightcone causality (`hCausal`) bounds.
+    If sustaining `n` active noisy qubits with per-qubit Landauer entropy generation `ε_L` requires
+    exhausting entropy through the 2D boundary surface of a ball of radius `R_ball ≥ 0`
+    (`ε_L * n ≤ φ_max * R_ball^2`, `φ_max ≥ 0`) while obeying `R_ball * T ≤ c * T_phys`, then
+    physical time obeys the cleared quadratic bound (`T_phys = Ω(√n · T)`):
       `ε_L * n * T^2 ≤ φ_max * c^2 * T_phys^2`. -/
 theorem landauer_surface_cooling_quadratic_tax {n T R_ball c φ_max ε_L T_phys : R}
     (hR : le 0 R_ball) (hT : le 0 T) (hφ : le 0 φ_max)
@@ -4304,10 +4318,11 @@ theorem landauer_surface_cooling_quadratic_tax {n T R_ball c φ_max ε_L T_phys 
   exact le_trans h1 h2
 
 /-- **Theorem 3.3 — Schwarzschild / Thorne Hoop Horizon Linear Tax (`schwarzschild_hoop_linear_tax`)**:
+    Algebraic scaling deduction from externally supplied baryonic mass (`hMass`), Schwarzschild
+    no-collapse (`hNoBH`), and lightcone causality (`hCausal`) bounds.
     When each physical qubit carrier has nonzero baryonic rest mass `m_B > 0` (`M ≥ m_B * n`),
-    avoiding gravitational black-hole collapse requires the enclosing ball radius `R_ball` to
-    strictly exceed the Schwarzschild radius (`2 G M < c^2 R_ball`, `G > 0, c > 0`). Combined with
-    relativistic lightcone causality `R_ball * T ≤ c * T_phys` (`T > 0`):
+    avoiding gravitational collapse requires `2 G M < c^2 R_ball` (`G > 0, c > 0`). Combined with
+    `R_ball * T ≤ c * T_phys` (`T > 0`):
       1. **`2 * G * m_B * n * T < c^3 * T_phys`** (`T_phys = Ω(n · T)` linear tax).
       2. **Strict dominance over 2D Landauer surface cooling above threshold**: whenever `0 < n`,
          `0 < φ_max`, `0 ≤ ε_L`, and `ε_L * c^4 < 4 * φ_max * G^2 * m_B^2 * n`, the Schwarzschild
@@ -4363,8 +4378,9 @@ theorem schwarzschild_hoop_linear_tax {n T R_ball c G m_B M T_phys : R}
   exact lt_of_mul_lt_mul_pos_left_bp (ringPow_pos hc 4) (lt_trans hStep1 hStep2)
 
 /-- **Theorem 3.4 — Complete 3-Tier Exponent Staircase Dominance (`baryonic_exponent_staircase_dominance`)**:
-    Over any `LinearOrderedCommRing R`, compares the three cleared physical lower-bound scales
-    (`Ω(n^{1/3} T)` 3D lightcone packing < `Ω(n^{1/2} T)` 2D Landauer cooling < `Ω(n T)` Schwarzschild hoop):
+    Ordered-ring dimensional-scaling comparison of the three externally supplied cleared physical
+    lower-bound scales (`Ω(n^{1/3} T)` 3D lightcone packing < `Ω(n^{1/2} T)` 2D Landauer cooling
+    < `Ω(n T)` Schwarzschild hoop) over any `LinearOrderedCommRing R`:
       1. Above `φ_max^3 < ε_L^3 * κ_3^2 * n`: Landauer `Ω(n^{1/2} T)` strictly dominates Packing `Ω(n^{1/3} T)`.
       2. Above `ε_L * c^4 < 4 * φ_max * G^2 * m_B^2 * n`: Schwarzschild `Ω(n T)` strictly dominates Landauer `Ω(n^{1/2} T)`.
       3. Above `c^6 < 8 * G^3 * m_B^3 * κ_3 * n^2`: Schwarzschild `Ω(n T)` strictly dominates Packing `Ω(n^{1/3} T)`. -/
@@ -4417,11 +4433,12 @@ theorem baryonic_exponent_staircase_dominance {n T c κ_3 φ_max ε_L G m_B : R}
     rwa [hR] at hMul
 
 /-- **Theorem 3.5 — Finite de Sitter Cosmological Horizon Qubit Ceiling (`desitter_finite_qubit_ceiling`)**:
-    In a universe with finite de Sitter horizon radius `R_dS`, any causally connected baryonic
-    computer (`m_B > 0`, `M ≥ m_B * n`) fitting within the cosmological horizon (`R_ball ≤ R_dS`)
-    without collapsing inside its own Schwarzschild radius (`2 G M < c^2 R_ball`) is strictly
-    capped in TOTAL qubit count `n`:
-      1. **`2 * G * m_B * n < c^2 * R_dS`** (hard finite qubit ceiling — no `n → ∞` limit).
+    Algebraic deduction from externally supplied baryonic mass (`hMass`), Schwarzschild no-collapse
+    (`hNoBH`), and de Sitter horizon (`hHorizon`, `Λ R_dS^2 = 3`) bounds.
+    Any causally connected baryonic computer (`m_B > 0`, `M ≥ m_B * n`) fitting within the
+    cosmological horizon (`R_ball ≤ R_dS`) without collapsing inside its own Schwarzschild radius
+    (`2 G M < c^2 R_ball`) is strictly capped in total qubit count `n`:
+      1. **`2 * G * m_B * n < c^2 * R_dS`** (finite qubit ceiling — no `n → ∞` limit).
       2. **Cosmological-constant `Λ > 0` form**: when `Λ * R_dS^2 = 3` and `0 ≤ 2 G m_B n`,
          **`4 * Λ * G^2 * m_B^2 * n^2 < 3 * c^4`**.
       3. **Asymptotic refutation**: if `c^2 * R_dS ≤ 2 * G * m_B * n`, no radius `R_ball` exists. -/
@@ -4460,8 +4477,9 @@ theorem desitter_finite_qubit_ceiling {n R_ball R_dS c G m_B M : R}
       _ = natCast 3 * ringPow c 4 := by rw [hLambdaEq]
   rwa [hL, hR] at hMulΛ
 
-/-- Contrapositive refutation: no radius `R_ball` can enclose a baryonic computer with
-    `c^2 R_dS ≤ 2 G m_B n` inside the de Sitter horizon without gravitational collapse. -/
+/-- Contrapositive algebraic refutation from the externally supplied Schwarzschild and de Sitter
+    horizon bounds of `desitter_finite_qubit_ceiling`: no radius `R_ball` can enclose a baryonic
+    computer with `c^2 R_dS ≤ 2 G m_B n` inside the de Sitter horizon without collapse. -/
 theorem no_unbounded_baryonic_qubits_in_desitter {n R_ball R_dS c G m_B M : R}
     (hc : 0 < c) (hG : 0 < G) (hMass : le (m_B * n) M)
     (hNoBH : natCast 2 * G * M < ringPow c 2 * R_ball)

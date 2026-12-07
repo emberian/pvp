@@ -41,6 +41,7 @@ import PvPCore.Syntax
 import PvPCore.CubicPhase
 import PvPCore.QuantumMCSP
 import PvPCore.MetaCAPP
+import PvPCore.FinProd
 
 namespace PvPCore
 
@@ -1194,19 +1195,12 @@ def pathVec {n v : Nat} (st : PathCubicState n v) : Fin (2 ^ n) → Int :=
     if evalWireVec st.wireVar y = basisBits idx then bsign (st.poly.eval y) else 0)
 
 /-- Integer matrix-vector multiplication on `Fin N → Int`. -/
-def matVecInt {N : Nat} (M : Mat N N Int) (u : Fin N → Int) : Fin N → Int :=
-  fun i => finSum (fun j : Fin N => M i j * u j)
+abbrev matVecInt {N : Nat} (M : Mat N N Int) (u : Fin N → Int) : Fin N → Int :=
+  rectMatVec (R := Int) M u
 
 theorem matVecInt_mul {N : Nat} (A B : Mat N N Int) (u : Fin N → Int) :
-    matVecInt (matMul A B) u = matVecInt A (matVecInt B u) := by
-  funext i
-  unfold matVecInt matMul
-  have h1 : (fun j : Fin N => finSum (fun l : Fin N => A i l * B l j) * u j) =
-      (fun j : Fin N => finSum (fun l : Fin N => A i l * (B l j * u j))) := by
-    funext j; rw [← finSum_mul_right]; exact finSum_congr (fun l => Int.mul_assoc _ _ _)
-  rw [h1, finSum_comm]
-  apply finSum_congr; intro l
-  rw [← finSum_mul_left]
+    matVecInt (matMul A B) u = matVecInt A (matVecInt B u) :=
+  rectMatVec_matMul A B u
 
 theorem pathVec_init (n : Nat) (idx : Fin (2 ^ n)) :
     pathVec (PathCubicState.init n) idx = if idx = zeroBasis n then 1 else 0 := by
@@ -1258,7 +1252,7 @@ private theorem pathVec_step_diag {n v : Nat} (p : (Fin n → Bool) → Bool)
     (hp : ∀ y : Fin v → Bool, st'.poly.eval y = xor (p (evalWireVec st.wireVar y)) (st.poly.eval y)) :
     matVecInt (diagBasisIntMat p) (pathVec st) = pathVec st' := by
   funext idx
-  unfold matVecInt diagBasisIntMat diagSignIntMat pathVec
+  unfold matVecInt rectMatVec diagBasisIntMat diagSignIntMat pathVec
   rw [finSum_eq_single idx (fun l hl => by
     have hil : idx ≠ l := Ne.symm hl; simp [hil])]
   simp only [↓reduceIte, hw]
@@ -1295,7 +1289,7 @@ private theorem stepPathCubic_sound {n v : Nat} (g : HDiagGate n) (st : PathCubi
       exact stepDiagHypergraph_eval (.ccz _ _ _) st.poly y
   | h q =>
       funext idx
-      unfold matVecInt hDiagGateIntMat hadamardIntMat
+      unfold matVecInt rectMatVec hDiagGateIntMat hadamardIntMat
       have hsupp : ∀ l : Fin (2 ^ n), l ≠ idx → l ≠ toggleBasisWire q idx →
           (if idx = l then (if basisBits l q = true then -1 else 1)
            else if idx = toggleBasisWire q l then 1 else 0) * pathVec st l = 0 := by
@@ -1457,13 +1451,7 @@ private theorem stepPathCubic_sound {n v : Nat} (g : HDiagGate n) (st : PathCubi
 theorem compileHDiagAcc_sound {n v : Nat} (st : PathCubicState n v) :
     (gs : List (HDiagGate n)) →
     matVecInt (hDiagPathGapMat gs) (pathVec st) = pathVec (compileHDiagAcc st gs)
-  | [] => by
-      funext idx
-      unfold matVecInt hDiagPathGapMat matId compileHDiagAcc
-      rw [finSum_eq_single idx (fun l hl => by
-        have hil : idx ≠ l := Ne.symm hl; simp [hil])]
-      simp only [↓reduceIte, Int.one_mul]
-      rfl
+  | [] => rectMatVec_id (pathVec st)
   | g :: gs => by
       simp only [hDiagPathGapMat, compileHDiagAcc, matVecInt_mul, stepPathCubic_sound]
       exact compileHDiagAcc_sound (stepPathCubic g st) gs
@@ -1538,7 +1526,7 @@ theorem circuit_reduces_to_cubic_phase_sum {n : Nat} (c : CircuitCode n) :
   rw [hsum_scale]
   have hcol : (fun r : Fin (2 ^ n) => hDiagPathGapMat gs r (zeroBasis n)) =
       matVecInt (hDiagPathGapMat gs) (pathVec (PathCubicState.init n)) := by
-    funext r; unfold matVecInt
+    funext r; unfold matVecInt rectMatVec
     rw [finSum_eq_single (zeroBasis n) (fun l hl => by
       rw [pathVec_init, ite_eq_right hl, Int.mul_zero])]
     rw [pathVec_init, ite_eq_left rfl, Int.mul_one]

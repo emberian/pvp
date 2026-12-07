@@ -286,73 +286,34 @@ theorem eq_const_of_deriv1_zero {v : Nat} {g : (Fin v → Bool) → Bool}
 
 /-! ### Section 3: Explicit Cubic Hypergraphs & Gowers `U^3` Quadratic Degree-Drop -/
 
-/-- Structural XOR fold `⨁_{i : Fin n} f(i)` over `Fin n`. -/
-def finXor : {n : Nat} → (Fin n → Bool) → Bool
-  | 0, _ => false
-  | n + 1, f => xor (finXor (fun i : Fin n => f i.castSucc)) (f (Fin.last n))
+-- `finXor` is imported directly from `PvPCore.F2`.
 
-theorem finXor_const_false {n : Nat} : finXor (fun _ : Fin n => false) = false := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp only [finXor, ih]; rfl
+theorem finXor_const_false {n : Nat} : finXor (fun _ : Fin n => false) = false :=
+  f2Parity_false
 
 theorem finXor_congr {n : Nat} {f g : Fin n → Bool} (h : ∀ i, f i = g i) :
-    finXor f = finXor g := by
-  rw [funext h]
+    finXor f = finXor g :=
+  f2Parity_congr h
 
 theorem finXor_xor {n : Nat} (f g : Fin n → Bool) :
-    finXor (fun i => xor (f i) (g i)) = xor (finXor f) (finXor g) := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [finXor]
-      rw [ih (fun i => f i.castSucc) (fun i => g i.castSucc)]
-      exact xor_four_comm _ _ _ _
+    finXor (fun i => xor (f i) (g i)) = xor (finXor f) (finXor g) :=
+  f2Parity_xor f g
 
 theorem finXor_single {n : Nat} (k : Fin n) (b : Bool) :
-    finXor (fun i : Fin n => if i = k then b else false) = b := by
-  induction n with
-  | zero => exact k.elim0
-  | succ n ih =>
-      simp only [finXor]
-      refine Fin.lastCases ?_ (fun j => ?_) k
-      · have hz : (fun i : Fin n => if i.castSucc = Fin.last n then b else false) =
-            (fun _ => false) := by
-          funext i; simp [Fin.castSucc_ne_last i]
-        rw [hz, finXor_const_false]
-        simp only [↓reduceIte]
-        exact xor_false_left_b b
-      · simp only [(Fin.castSucc_ne_last j).symm, ↓reduceIte, xor_false_right_b]
-        have hc : (fun i : Fin n => if i.castSucc = j.castSucc then b else false) =
-            (fun i : Fin n => if i = j then b else false) := by
-          funext i; simp [Fin.castSucc_inj]
-        rw [hc]; exact ih j
+    finXor (fun i : Fin n => if i = k then b else false) = b :=
+  f2Parity_single k b
 
 theorem and_finXor_right {n : Nat} (a : Bool) (f : Fin n → Bool) :
-    (a && finXor f) = finXor (fun i => a && f i) := by
-  induction n with
-  | zero => cases a <;> rfl
-  | succ n ih =>
-      simp only [finXor]
-      rw [← ih (fun i => f i.castSucc)]
-      cases a <;> cases finXor (fun i : Fin n => f i.castSucc) <;> cases f (Fin.last n) <;> rfl
+    (a && finXor f) = finXor (fun i => a && f i) :=
+  (f2Parity_and_left a f).symm
 
 theorem and_finXor_left {n : Nat} (f : Fin n → Bool) (a : Bool) :
-    (finXor f && a) = finXor (fun i => f i && a) := by
-  induction n with
-  | zero => cases a <;> rfl
-  | succ n ih =>
-      simp only [finXor]
-      rw [← ih (fun i => f i.castSucc)]
-      cases a <;> cases finXor (fun i : Fin n => f i.castSucc) <;> cases f (Fin.last n) <;> rfl
+    (finXor f && a) = finXor (fun i => f i && a) :=
+  (f2Parity_and_right f a).symm
 
 theorem finXor_comm {m n : Nat} (f : Fin m → Fin n → Bool) :
-    finXor (fun i => finXor (fun j => f i j)) = finXor (fun j => finXor (fun i => f i j)) := by
-  induction m with
-  | zero => exact finXor_const_false.symm
-  | succ m ih =>
-      simp only [finXor]
-      rw [ih (fun i j => f i.castSucc j), ← finXor_xor]
+    finXor (fun i => finXor (fun j => f i j)) = finXor (fun j => finXor (fun i => f i j)) :=
+  f2Parity_comm f
 
 theorem deriv1_finXor {v n : Nat} (F : Fin n → (Fin v → Bool) → Bool) (a x : Fin v → Bool) :
     deriv1 (fun z => finXor (fun i => F i z)) a x = finXor (fun i => deriv1 (F i) a x) := by
@@ -837,18 +798,7 @@ theorem phaseSum_eq_zero_of_radical_flip {v : Nat}
 
 /-! ### Section 5: `F_2` Matrix-Affine Maps & The Three-Rung Refutation Separation Hierarchy -/
 
-/-- `m × n` Boolean matrix-vector multiplication over `F_2`. -/
-def matVecF2 {m n : Nat} (A : Fin m → Fin n → Bool) (x : Fin n → Bool) : Fin m → Bool :=
-  fun i => finXor (fun j => A i j && x j)
-
-/-- `m × k × n` Boolean matrix multiplication over `F_2`. -/
-def matMulF2 {m k n : Nat} (A : Fin m → Fin k → Bool) (B : Fin k → Fin n → Bool) :
-    Fin m → Fin n → Bool :=
-  fun i j => finXor (fun l => A i l && B l j)
-
-/-- `n × n` Boolean identity matrix over `F_2`. -/
-def matIdF2 (n : Nat) : Fin n → Fin n → Bool :=
-  fun i j => decide (i = j)
+-- `matVecF2`, `matMulF2`, `matIdF2` are imported directly from `PvPCore.F2`.
 
 /-- `F_2`-affine transformation `τ(x) = A x ⊕ a`. -/
 def affineMap {v : Nat} (A : Fin v → Fin v → Bool) (a : Fin v → Bool)
@@ -856,47 +806,20 @@ def affineMap {v : Nat} (A : Fin v → Fin v → Bool) (a : Fin v → Bool)
   vecXor (matVecF2 A x) a
 
 theorem matVecF2_zero {m n : Nat} (A : Fin m → Fin n → Bool) :
-    matVecF2 A vecZero = vecZero := by
-  funext i
-  unfold matVecF2 vecZero zeroVec
-  have h : (fun j : Fin n => A i j && false) = (fun _ => false) := by
-    funext j; cases A i j <;> rfl
-  rw [h, finXor_const_false]
+    matVecF2 A vecZero = vecZero :=
+  f2MatVec_zero A
 
 theorem matVecF2_xor {m n : Nat} (A : Fin m → Fin n → Bool) (x y : Fin n → Bool) :
-    matVecF2 A (vecXor x y) = vecXor (matVecF2 A x) (matVecF2 A y) := by
-  funext i
-  unfold matVecF2 vecXor
-  rw [← finXor_xor]
-  apply finXor_congr; intro j
-  cases A i j <;> cases x j <;> cases y j <;> rfl
+    matVecF2 A (vecXor x y) = vecXor (matVecF2 A x) (matVecF2 A y) :=
+  f2MatVec_xor A x y
 
-theorem matVecF2_id {n : Nat} (x : Fin n → Bool) : matVecF2 (matIdF2 n) x = x := by
-  funext i
-  unfold matVecF2 matIdF2
-  have h : (fun j : Fin n => decide (i = j) && x j) =
-      (fun j : Fin n => if j = i then x i else false) := by
-    funext j
-    by_cases hij : j = i
-    · subst hij; simp
-    · have hji : i ≠ j := fun e => hij e.symm
-      simp [hij, hji]
-  rw [h, finXor_single]
+theorem matVecF2_id {n : Nat} (x : Fin n → Bool) : matVecF2 (matIdF2 n) x = x :=
+  f2MatVec_id x
 
 theorem matVecF2_comp {m k n : Nat} (A : Fin m → Fin k → Bool) (B : Fin k → Fin n → Bool)
     (x : Fin n → Bool) :
-    matVecF2 A (matVecF2 B x) = matVecF2 (matMulF2 A B) x := by
-  funext i
-  unfold matVecF2 matMulF2
-  have h1 : (fun l : Fin k => A i l && finXor (fun j : Fin n => B l j && x j)) =
-      (fun l : Fin k => finXor (fun j : Fin n => A i l && B l j && x j)) := by
-    funext l
-    rw [and_finXor_right]
-    apply finXor_congr; intro j
-    cases A i l <;> cases B l j <;> cases x j <;> rfl
-  rw [h1, finXor_comm]
-  apply finXor_congr; intro j
-  rw [and_finXor_left]
+    matVecF2 A (matVecF2 B x) = matVecF2 (matMulF2 A B) x :=
+  f2MatVec_comp A B x
 
 theorem affineMap_involutive {v : Nat} (A : Fin v → Fin v → Bool) (a : Fin v → Bool)
     (hA : matMulF2 A A = matIdF2 v) (ha : matVecF2 A a = a) (x : Fin v → Bool) :
@@ -1240,21 +1163,16 @@ theorem no_affine_involution_flips_P_no_affine
 
 /-! ### Section 6: 1-Sandwich & 2-Sandwich `{H, D}` Path-Sum Identities & Gold Cubic Bent Witness -/
 
-/-- `F_2` standard dot product `x · y = ⨁_{i : Fin n} x_i y_i`. -/
-def bitVecDot {n : Nat} (x y : Fin n → Bool) : Bool :=
-  finXor (fun i => x i && y i)
+-- `bitVecDot` is imported directly from `PvPCore.F2`.
 
-theorem bitVecDot_comm {n : Nat} (x y : Fin n → Bool) : bitVecDot x y = bitVecDot y x := by
-  unfold bitVecDot
-  apply finXor_congr; intro i
-  exact Bool.and_comm _ _
+theorem bitVecDot_comm {n : Nat} (x y : Fin n → Bool) : bitVecDot x y = bitVecDot y x :=
+  f2DotVec_comm x y
 
-theorem bitVecDot_zero_left {n : Nat} (y : Fin n → Bool) : bitVecDot vecZero y = false := by
-  unfold bitVecDot vecZero zeroVec
-  simp only [Bool.false_and, finXor_const_false]
+theorem bitVecDot_zero_left {n : Nat} (y : Fin n → Bool) : bitVecDot vecZero y = false :=
+  f2DotVec_zero_left y
 
-theorem bitVecDot_zero_right {n : Nat} (x : Fin n → Bool) : bitVecDot x vecZero = false := by
-  rw [bitVecDot_comm, bitVecDot_zero_left]
+theorem bitVecDot_zero_right {n : Nat} (x : Fin n → Bool) : bitVecDot x vecZero = false :=
+  f2DotVec_zero_right x
 
 /-- Ring-valued `±1` phase `(-1)^b` in any `CommRingOps R`. -/
 def phaseR {R : Type} [CommRingOps R] (b : Bool) : R :=
@@ -1693,15 +1611,12 @@ theorem phaseSum_const_false : (v : Nat) → phaseSum (fun _ : Fin v → Bool =>
       omega
 
 theorem bitVecDot_xor_left {n : Nat} (x y z : Fin n → Bool) :
-    bitVecDot (vecXor x y) z = xor (bitVecDot x z) (bitVecDot y z) := by
-  unfold bitVecDot vecXor
-  rw [← finXor_xor]
-  apply finXor_congr; intro i
-  cases x i <;> cases y i <;> cases z i <;> rfl
+    bitVecDot (vecXor x y) z = xor (bitVecDot x z) (bitVecDot y z) :=
+  f2DotVec_xor_left x y z
 
 theorem bitVecDot_xor_right {n : Nat} (x y z : Fin n → Bool) :
-    bitVecDot x (vecXor y z) = xor (bitVecDot x y) (bitVecDot x z) := by
-  rw [bitVecDot_comm, bitVecDot_xor_left, bitVecDot_comm y x, bitVecDot_comm z x]
+    bitVecDot x (vecXor y z) = xor (bitVecDot x y) (bitVecDot x z) :=
+  f2DotVec_xor_right x y z
 
 theorem bitVecDot_singleMask_left {n : Nat} (i : Fin n) (w : Fin n → Bool) :
     bitVecDot (singleMask i) w = w i := by
@@ -1712,7 +1627,7 @@ theorem bitVecDot_singleMask_left {n : Nat} (i : Fin n) (w : Fin n → Bool) :
     by_cases hk : k = i
     · subst hk; simp
     · simp [hk]
-  rw [hc, finXor_single]
+  rw [hc, f2Parity_single]
 
 /-- Constructive search for a set coordinate `w i = true` when `w ≠ vecZero`. -/
 def findSetBit : {n : Nat} → (w : Fin n → Bool) → (w ≠ vecZero) → { i : Fin n // w i = true }

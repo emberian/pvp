@@ -55,6 +55,7 @@
 import PvPCore.MetaCAPP
 import PvPCore.QuantumMCSP
 import PvPCore.ExactSpaceCollapse
+import PvPCore.FinProd
 
 namespace PvPCore
 
@@ -69,35 +70,22 @@ section GroverAlgebra
 variable {R : Type} [CommRingOps R]
 
 /-- Euclidean inner product `∑_i u_i v_i` on `Fin N → R`. -/
-def groverDot {N : Nat} (u v : Fin N → R) : R :=
-  finSum (fun i : Fin N => u i * v i)
+abbrev groverDot := @ringVecDot
 
 /-- Squared Euclidean norm `∑_i u_i^2` on `Fin N → R`. -/
 def groverNormSq {N : Nat} (u : Fin N → R) : R :=
   groverDot u u
 
 /-- Matrix-vector product `(M v)_i = ∑_j M_{i,j} v_j`. -/
-def groverMatVec {m n : Nat} (M : Mat m n R) (v : Fin n → R) : Fin m → R :=
-  fun i => finSum (fun j : Fin n => M i j * v j)
+abbrev groverMatVec := @rectMatVec
 
 theorem groverMatVec_matId {N : Nat} (v : Fin N → R) :
-    groverMatVec (matId N) v = v := by
-  funext i
-  simp only [groverMatVec, matId]
-  rw [finSum_congr (g := fun j => if i = j then v i else 0)
-    (fun j => by by_cases h : i = j <;> simp [h, one_mul, zero_mul])]
-  exact finSum_single_right i (v i)
+    groverMatVec (matId N) v = v :=
+  rectMatVec_id v
 
 theorem groverMatVec_matMul {a b c : Nat} (A : Mat a b R) (B : Mat b c R) (v : Fin c → R) :
-    groverMatVec (matMul A B) v = groverMatVec A (groverMatVec B v) := by
-  funext i
-  simp only [groverMatVec, matMul]
-  calc finSum (fun k => finSum (fun j => A i j * B j k) * v k)
-      = finSum (fun k => finSum (fun j => A i j * (B j k * v k))) :=
-        finSum_congr (fun k => by rw [← finSum_mul_right]; exact finSum_congr (fun j => mul_assoc _ _ _))
-    _ = finSum (fun j => finSum (fun k => A i j * (B j k * v k))) := finSum_comm _
-    _ = finSum (fun j => A i j * finSum (fun k => B j k * v k)) :=
-        finSum_congr (fun j => finSum_mul_left _ _)
+    groverMatVec (matMul A B) v = groverMatVec A (groverMatVec B v) :=
+  rectMatVec_matMul A B v
 
 theorem groverMatVec_matPow_succ {N : Nat} (A : Mat N N R) (t : Nat) (v : Fin N → R) :
     groverMatVec (matPow A (t + 1)) v = groverMatVec A (groverMatVec (matPow A t) v) := by
@@ -224,7 +212,7 @@ def groverBadWeight {N : Nat} (u : Fin N → R) (good : Fin N → Bool) : R :=
 
 theorem groverAcceptWeight_add_badWeight {N : Nat} (u : Fin N → R) (good : Fin N → Bool) :
     groverAcceptWeight u good + groverBadWeight u good = groverNormSq u := by
-  unfold groverAcceptWeight groverBadWeight groverNormSq groverDot
+  unfold groverAcceptWeight groverBadWeight groverNormSq groverDot ringVecDot
   rw [← finSum_add]
   apply finSum_congr
   intro i
@@ -285,7 +273,7 @@ theorem groverOracle_subVec {N : Nat} (u : Fin N → R) (good : Fin N → Bool) 
     groverMatVec (groverOracle good) (groverSubVec u good a b) =
       groverSubVec u good (-a) b := by
   funext i
-  simp only [groverMatVec, groverOracle, groverSubVec]
+  simp only [rectMatVec, groverOracle, groverSubVec]
   rw [finSum_eq_single i (fun j hj => by simp [Ne.symm hj, zero_mul])]
   cases good i
   · simp only [Bool.false_eq_true, ↓reduceIte]; exact one_mul _
@@ -297,7 +285,7 @@ theorem groverDot_subVec {N : Nat} (u : Fin N → R) (good : Fin N → Bool)
     groverDot u (groverSubVec u good a b) =
       a * groverAcceptWeight u good + b * (1 - groverAcceptWeight u good) := by
   rw [← groverBadWeight_eq_one_sub u good hunit]
-  unfold groverDot groverSubVec groverAcceptWeight groverBadWeight
+  unfold groverDot ringVecDot groverSubVec groverAcceptWeight groverBadWeight
   rw [← finSum_mul_left, ← finSum_mul_left, ← finSum_add]
   apply finSum_congr
   intro i
@@ -308,7 +296,7 @@ theorem groverDot_subVec {N : Nat} (u : Fin N → R) (good : Fin N → Bool)
 /-- Exact action of `D_u = 2|u⟩⟨u| - I` on any vector `v`: `(D_u v)_i = 2 ⟨u, v⟩ u_i - v_i`. -/
 theorem groverDiffusion_matVec {N : Nat} (u v : Fin N → R) (i : Fin N) :
     groverMatVec (groverDiffusion u) v i = natCast 2 * groverDot u v * u i - v i := by
-  simp only [groverMatVec, groverDiffusion, groverDot]
+  simp only [rectMatVec, groverDiffusion, ringVecDot]
   have h1 : finSum (fun j : Fin N => (natCast 2 * (u i * u j) - matId N i j) * v j) =
       finSum (fun j : Fin N => natCast 2 * u i * (u j * v j)) -
       finSum (fun j : Fin N => matId N i j * v j) := by
@@ -658,7 +646,7 @@ theorem grover_2qubit_concrete_circuit_exact :
         h2MatDyadic k ⟨0, by decide⟩) =
         -(groverMatVec (groverIterate grover2QubitUniform groverMark11) grover2QubitUniform i) := by
       rw [← hinit0]
-      unfold groverMatVec matNeg
+      unfold groverMatVec rectMatVec matNeg
       rw [← finSum_neg]
       exact finSum_congr (fun k => neg_mul _ _)
     rw [hneg, hexact]
@@ -1548,22 +1536,6 @@ structure WilliamsEasyWitnessLaw (Lang : Type) (NEXP PPoly : Lang → Prop)
     (DetTime : Nat → Nat → Nat) : Prop where
   capp_to_nexp_lower_bound :
     HasNontrivialDetCAPP DetTime → ∃ L : Lang, NEXP L ∧ ¬ PPoly L
-
-/-- Minimal two-element `Bool` logical-consistency check confirming that the conditional
-    `WilliamsEasyWitnessLaw` structure premise is non-contradictory (whereas
-    `bqp_subquadratic_or_fast_capp_winwin` and `padded_hardTable_escapes_poly_circuits` are
-    unconditionally mechanized; this two-point witness is not a complexity-theoretic model — see
-    `williamsEasyWitnessLaw_padded_hardTable_model` below for an actual Boolean function-family
-    model separating `O(log n)`-table juntas from polynomial-size quantum circuits). -/
-theorem williamsEasyWitnessLaw_nonvacuous :
-    ∃ (Lang : Type) (NEXP PPoly : Lang → Prop) (DetTime : Nat → Nat → Nat),
-      WilliamsEasyWitnessLaw Lang NEXP PPoly DetTime ∧
-      (∃ L : Lang, NEXP L ∧ PPoly L) ∧
-      (∃ L : Lang, NEXP L ∧ ¬ PPoly L) := by
-  refine ⟨Bool, fun _ => True, fun b => b = true, fun _ _ => 0,
-    ⟨fun _ => ⟨false, trivial, Bool.noConfusion⟩⟩,
-    ⟨true, trivial, rfl⟩,
-    ⟨false, trivial, Bool.noConfusion⟩⟩
 
 /-- **`subquadratic_bqp_disallow_or_circuit_lower_bound`** (Conditional on `WilliamsEasyWitnessLaw`):
     Assumes `WilliamsEasyWitnessLaw Lang NEXP PPoly DetTime` as a conditional structure premise and

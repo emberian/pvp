@@ -156,6 +156,55 @@ theorem pks_prime_5_7_11_13 :
 def pks_gf32_mul (a b : Fin 32) : Fin 32 :=
   ⟨sek_gf2c_mul 5 37 a.val b.val % 32, Nat.mod_lt _ (by omega)⟩
 
+private def pks_all32Aux (p : Fin 32 → Bool) : (k : Nat) → k ≤ 32 → Bool
+  | 0, _ => true
+  | k + 1, hk => p ⟨k, hk⟩ && pks_all32Aux p k (Nat.le_of_lt hk)
+
+private theorem pks_all32Aux_spec (p : Fin 32 → Bool) :
+    ∀ (k : Nat) (hk : k ≤ 32), pks_all32Aux p k hk = true →
+      ∀ (i : Fin 32), i.val < k → p i = true
+  | 0, _, _, i, hi => absurd hi (Nat.not_lt_zero _)
+  | k + 1, hk, hall, i, hi => by
+      unfold pks_all32Aux at hall
+      rw [Bool.and_eq_true] at hall
+      by_cases hik : i.val = k
+      · have heq : i = ⟨k, hk⟩ := Fin.ext hik
+        rw [heq]; exact hall.1
+      · exact pks_all32Aux_spec p k (Nat.le_of_lt hk) hall.2 i (by omega)
+
+private def pks_all32 (p : Fin 32 → Bool) : Bool :=
+  pks_all32Aux p 32 (Nat.le_refl 32)
+
+private theorem pks_of_all32 {p : Fin 32 → Bool} (h : pks_all32 p = true) (x : Fin 32) :
+    p x = true :=
+  pks_all32Aux_spec p 32 (Nat.le_refl 32) h x x.isLt
+
+private def pks_all32_2 (p : Fin 32 → Fin 32 → Bool) : Bool :=
+  pks_all32 (fun u => pks_all32 (fun v => p u v))
+
+private theorem pks_of_all32_2 {p : Fin 32 → Fin 32 → Bool}
+    (h : pks_all32_2 p = true) (u v : Fin 32) : p u v = true :=
+  pks_of_all32 (pks_of_all32 h u) v
+
+private def pks_sum32Aux (f : Fin 32 → Int) : (k : Nat) → k ≤ 32 → Int
+  | 0, _ => 0
+  | k + 1, hk => pks_sum32Aux f k (Nat.le_of_lt hk) + f ⟨k, hk⟩
+
+private theorem pks_finSum_eq_sum32Aux (f : Fin 32 → Int) :
+    ∀ (k : Nat) (hk : k ≤ 32),
+      finSum (fun i : Fin k => f ⟨i.val, Nat.lt_of_lt_of_le i.isLt hk⟩) = pks_sum32Aux f k hk
+  | 0, _ => rfl
+  | k + 1, hk => by
+      simp only [finSum, pks_sum32Aux]
+      rw [← pks_finSum_eq_sum32Aux f k (Nat.le_of_lt hk)]
+      rfl
+
+private def pks_sum32 (f : Fin 32 → Int) : Int :=
+  pks_sum32Aux f 32 (Nat.le_refl 32)
+
+private theorem pks_finSum32_eq_sum32 (f : Fin 32 → Int) : finSum f = pks_sum32 f :=
+  pks_finSum_eq_sum32Aux f 32 (Nat.le_refl 32)
+
 /-- Reversible finite-field inversion `x ↦ x^{30}` (with `0 ↦ 0`) on `F_32`. -/
 def pks_gf32_inv (x : Fin 32) : Fin 32 :=
   ⟨sek_gf2c_inv 5 37 x.val % 32, Nat.mod_lt _ (by omega)⟩
@@ -207,7 +256,21 @@ theorem pks_gf32_inv_involutive :
     (∀ x : Fin 32, x.val ≠ 0 → pks_gf32_mul x (pks_gf32_inv x) = ⟨1, by omega⟩) ∧
     (∀ x : Fin 32, pks_gf32_mul x ⟨1, by omega⟩ = x) ∧
     (∀ α x : Fin 32, pks_gf32_trace (pks_gf32_mul α x) = pks_bitDot5 (pks_traceVec32 α) x) := by
-  decide
+  have h1b : pks_all32 (fun x => decide (pks_gf32_inv (pks_gf32_inv x) = x)) = true := by decide
+  have h2b : pks_all32 (fun x => decide (x.val = 0) || decide (pks_gf32_mul x (pks_gf32_inv x) = ⟨1, by omega⟩)) = true := by decide
+  have h3b : pks_all32 (fun x => decide (pks_gf32_mul x ⟨1, by omega⟩ = x)) = true := by decide
+  have h4b : pks_all32 (fun α =>
+      let t := pks_traceVec32 α
+      pks_all32 (fun x => decide (pks_gf32_trace (pks_gf32_mul α x) = pks_bitDot5 t x))) = true := by decide
+  refine ⟨fun x => of_decide_eq_true (pks_of_all32 h1b x),
+          fun x hnz => ?_,
+          fun x => of_decide_eq_true (pks_of_all32 h3b x),
+          fun α x => of_decide_eq_true (pks_of_all32 (pks_of_all32 h4b α) x)⟩
+  have hx := pks_of_all32 h2b x
+  rw [Bool.or_eq_true] at hx
+  rcases hx with hz | hm
+  · exact absurd (of_decide_eq_true hz) hnz
+  · exact of_decide_eq_true hm
 
 end PrimeSubfieldAndGF32
 
@@ -263,78 +326,76 @@ def pks_kloosterman32_semibent (u v : Fin 32) : Int :=
 
 /-- Precomputed `O(1)` lookup table for `8 · (H^{⊗5} U_inv H^{⊗5})_{u, v}`
     (i.e. `pks_kloosterman32_base u v / 4`). -/
+private def pks_b8_r0 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 8 else 0) else (if v < 3 then 0 else 0)) else (if v < 6 then (if v < 5 then 0 else 0) else (if v < 7 then 0 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else 0) else (if v < 11 then 0 else 0)) else (if v < 14 then (if v < 13 then 0 else 0) else (if v < 15 then 0 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else 0) else (if v < 19 then 0 else 0)) else (if v < 22 then (if v < 21 then 0 else 0) else (if v < 23 then 0 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else 0) else (if v < 27 then 0 else 0)) else (if v < 30 then (if v < 29 then 0 else 0) else (if v < 31 then 0 else 0)))))
+private def pks_b8_r1 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then -1 else -2)) else (if v < 6 then (if v < 5 then 1 else -2) else (if v < 7 then 2 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then 2 else 1) else (if v < 11 then -1 else 0)) else (if v < 14 then (if v < 13 then -1 else 2) else (if v < 15 then -2 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else 0) else (if v < 19 then -2 else 3)) else (if v < 22 then (if v < 21 then 2 else 1) else (if v < 23 then 1 else 2))) else (if v < 28 then (if v < 26 then (if v < 25 then -1 else 0) else (if v < 27 then -2 else 1)) else (if v < 30 then (if v < 29 then 0 else 1) else (if v < 31 then 1 else 0)))))
+private def pks_b8_r2 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -1) else (if v < 3 then -2 else 1)) else (if v < 6 then (if v < 5 then 2 else -1) else (if v < 7 then 2 else -1))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else -2) else (if v < 11 then 1 else 2)) else (if v < 14 then (if v < 13 then -1 else -2) else (if v < 15 then 1 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else -2) else (if v < 19 then 1 else 2)) else (if v < 22 then (if v < 21 then 1 else 0) else (if v < 23 then -1 else -2))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else 3) else (if v < 27 then 2 else 1)) else (if v < 30 then (if v < 29 then 0 else 1) else (if v < 31 then 0 else 1)))))
+private def pks_b8_r3 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -2) else (if v < 3 then 1 else 1)) else (if v < 6 then (if v < 5 then -1 else -1) else (if v < 7 then 0 else 2))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 1) else (if v < 11 then 0 else 0)) else (if v < 14 then (if v < 13 then 2 else 2) else (if v < 15 then 3 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else -2) else (if v < 19 then 1 else 1)) else (if v < 22 then (if v < 21 then 1 else 1) else (if v < 23 then -2 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else -1) else (if v < 27 then -2 else 2)) else (if v < 30 then (if v < 29 then -2 else 2) else (if v < 31 then -1 else 1)))))
+private def pks_b8_r4 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then 2 else -1)) else (if v < 6 then (if v < 5 then 2 else 1) else (if v < 7 then 0 else -1))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else 2) else (if v < 11 then 1 else -2)) else (if v < 14 then (if v < 13 then 1 else 0) else (if v < 15 then 1 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -2 else 1) else (if v < 19 then -2 else 1)) else (if v < 22 then (if v < 21 then 2 else -1) else (if v < 23 then -2 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 0) else (if v < 27 then 3 else 2)) else (if v < 30 then (if v < 29 then -1 else 0) else (if v < 31 then 1 else -2)))))
+private def pks_b8_r5 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -2) else (if v < 3 then -1 else -1)) else (if v < 6 then (if v < 5 then 1 else 1) else (if v < 7 then -2 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else 1) else (if v < 11 then 0 else -2)) else (if v < 14 then (if v < 13 then 0 else 2) else (if v < 15 then 1 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -1 else 1) else (if v < 19 then 2 else 2)) else (if v < 22 then (if v < 21 then -2 else 2) else (if v < 23 then -1 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then -2 else 2) else (if v < 27 then 1 else -1)) else (if v < 30 then (if v < 29 then 3 else 1) else (if v < 31 then 0 else 0)))))
+private def pks_b8_r6 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 2) else (if v < 3 then 2 else 0)) else (if v < 6 then (if v < 5 then 0 else -2) else (if v < 7 then 0 else 2))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else 0) else (if v < 11 then 2 else -2)) else (if v < 14 then (if v < 13 then -2 else -2) else (if v < 15 then 2 else -2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 3 else 1) else (if v < 19 then 1 else -1)) else (if v < 22 then (if v < 21 then -1 else 1) else (if v < 23 then -1 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then -1 else -1) else (if v < 27 then 1 else 1)) else (if v < 30 then (if v < 29 then 1 else 1) else (if v < 31 then 1 else 1)))))
+private def pks_b8_r7 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then -1 else 2)) else (if v < 6 then (if v < 5 then -1 else 0) else (if v < 7 then 2 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else 1) else (if v < 11 then 1 else 0)) else (if v < 14 then (if v < 13 then 1 else -2) else (if v < 15 then 2 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -2 else 1) else (if v < 19 then -1 else 0)) else (if v < 22 then (if v < 21 then 1 else 0) else (if v < 23 then 2 else 3))) else (if v < 28 then (if v < 26 then (if v < 25 then -2 else 1) else (if v < 27 then 1 else -2)) else (if v < 30 then (if v < 29 then -1 else 2) else (if v < 31 then -2 else -1)))))
+private def pks_b8_r8 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 2) else (if v < 3 then 1 else -1)) else (if v < 6 then (if v < 5 then 1 else 1) else (if v < 7 then 0 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then -2 else -2) else (if v < 11 then -1 else -1)) else (if v < 14 then (if v < 13 then 1 else 3) else (if v < 15 then 0 else -2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else -1) else (if v < 19 then 2 else 0)) else (if v < 22 then (if v < 21 then 2 else -2) else (if v < 23 then 1 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 1) else (if v < 27 then 2 else -2)) else (if v < 30 then (if v < 29 then 0 else 2) else (if v < 31 then -1 else 1)))))
+private def pks_b8_r9 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then -2 else 1)) else (if v < 6 then (if v < 5 then 2 else 1) else (if v < 7 then 0 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then -2 else 3) else (if v < 11 then 2 else 1)) else (if v < 14 then (if v < 13 then 2 else 1) else (if v < 15 then -2 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 2 else 1) else (if v < 19 then 2 else -1)) else (if v < 22 then (if v < 21 then 0 else 1) else (if v < 23 then 0 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then -2 else 1) else (if v < 27 then 0 else 1)) else (if v < 30 then (if v < 29 then -2 else -1) else (if v < 31 then 0 else -1)))))
+private def pks_b8_r10 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -1) else (if v < 3 then 1 else 0)) else (if v < 6 then (if v < 5 then 1 else 0) else (if v < 7 then 2 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 2) else (if v < 11 then 2 else 1)) else (if v < 14 then (if v < 13 then -2 else 1) else (if v < 15 then 1 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -2 else -1) else (if v < 19 then 1 else -2)) else (if v < 22 then (if v < 21 then 1 else -2) else (if v < 23 then 0 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 2) else (if v < 27 then -2 else -1)) else (if v < 30 then (if v < 29 then 2 else -1) else (if v < 31 then 3 else 0)))))
+private def pks_b8_r11 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 0) else (if v < 3 then 2 else 0)) else (if v < 6 then (if v < 5 then -2 else -2) else (if v < 7 then -2 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 1) else (if v < 11 then 1 else 1)) else (if v < 14 then (if v < 13 then -1 else 1) else (if v < 15 then -1 else 3)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else 1) else (if v < 19 then -1 else 1)) else (if v < 22 then (if v < 21 then 1 else 1) else (if v < 23 then 1 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else 2) else (if v < 27 then 2 else -2)) else (if v < 30 then (if v < 29 then -2 else 0) else (if v < 31 then 2 else 2)))))
+private def pks_b8_r12 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -1) else (if v < 3 then -1 else 2)) else (if v < 6 then (if v < 5 then 1 else 0) else (if v < 7 then -2 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else 2) else (if v < 11 then -2 else -1)) else (if v < 14 then (if v < 13 then 2 else -1) else (if v < 15 then 1 else -2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else -2) else (if v < 19 then -2 else -1)) else (if v < 22 then (if v < 21 then 0 else 1) else (if v < 23 then 3 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then 2 else 1) else (if v < 27 then 1 else 0)) else (if v < 30 then (if v < 29 then 1 else 0) else (if v < 31 then 2 else 1)))))
+private def pks_b8_r13 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 2) else (if v < 3 then -2 else 2)) else (if v < 6 then (if v < 5 then 0 else 2) else (if v < 7 then -2 else -2))) else (if v < 12 then (if v < 10 then (if v < 9 then 3 else 1) else (if v < 11 then 1 else 1)) else (if v < 14 then (if v < 13 then -1 else 1) else (if v < 15 then 1 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 2 else 0) else (if v < 19 then 0 else 0)) else (if v < 22 then (if v < 21 then 0 else -2) else (if v < 23 then -2 else 2))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else -1) else (if v < 27 then -1 else -1)) else (if v < 30 then (if v < 29 then -1 else 1) else (if v < 31 then 1 else 1)))))
+private def pks_b8_r14 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -2) else (if v < 3 then 1 else 3)) else (if v < 6 then (if v < 5 then 1 else 1) else (if v < 7 then 2 else 2))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else -2) else (if v < 11 then 1 else -1)) else (if v < 14 then (if v < 13 then 1 else 1) else (if v < 15 then -2 else 2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 2 else 0) else (if v < 19 then -1 else 1)) else (if v < 22 then (if v < 21 then -1 else -1) else (if v < 23 then 0 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else -2) else (if v < 27 then 1 else -1)) else (if v < 30 then (if v < 29 then 1 else 1) else (if v < 31 then 2 else -2)))))
+private def pks_b8_r15 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -1) else (if v < 3 then 0 else 1)) else (if v < 6 then (if v < 5 then 0 else 1) else (if v < 7 then -2 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then -2 else -1) else (if v < 11 then 0 else 3)) else (if v < 14 then (if v < 13 then -2 else 1) else (if v < 15 then 2 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else 2) else (if v < 19 then -1 else 2)) else (if v < 22 then (if v < 21 then 1 else 0) else (if v < 23 then 1 else 2))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 0) else (if v < 27 then 1 else 2)) else (if v < 30 then (if v < 29 then 1 else -2) else (if v < 31 then -1 else -2)))))
+private def pks_b8_r16 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then 1 else 0)) else (if v < 6 then (if v < 5 then -2 else -1) else (if v < 7 then 3 else -2))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else 2) else (if v < 11 then -2 else 1)) else (if v < 14 then (if v < 13 then 1 else 2) else (if v < 15 then 2 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 2 else -1) else (if v < 19 then 1 else 0)) else (if v < 22 then (if v < 21 then -2 else -1) else (if v < 23 then 1 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then -1 else 0) else (if v < 27 then 2 else 1)) else (if v < 30 then (if v < 29 then 1 else -2) else (if v < 31 then 0 else -1)))))
+private def pks_b8_r17 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 0) else (if v < 3 then -2 else -2)) else (if v < 6 then (if v < 5 then 1 else 1) else (if v < 7 then 1 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 1) else (if v < 11 then -1 else 1)) else (if v < 14 then (if v < 13 then -2 else 0) else (if v < 15 then 0 else 2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -1 else 1) else (if v < 19 then 1 else -1)) else (if v < 22 then (if v < 21 then -2 else 0) else (if v < 23 then 2 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then 2 else -2) else (if v < 27 then 2 else 2)) else (if v < 30 then (if v < 29 then -1 else 3) else (if v < 31 then 1 else 1)))))
+private def pks_b8_r18 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -2) else (if v < 3 then 1 else 1)) else (if v < 6 then (if v < 5 then -2 else 2) else (if v < 7 then 1 else -1))) else (if v < 12 then (if v < 10 then (if v < 9 then 2 else 2) else (if v < 11 then 1 else -1)) else (if v < 14 then (if v < 13 then -2 else 0) else (if v < 15 then -1 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else 1) else (if v < 19 then 2 else 0)) else (if v < 22 then (if v < 21 then 3 else 1) else (if v < 23 then 2 else -2))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else -1) else (if v < 27 then 0 else 0)) else (if v < 30 then (if v < 29 then 1 else 1) else (if v < 31 then -2 else 0)))))
+private def pks_b8_r19 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 3) else (if v < 3 then 2 else 1)) else (if v < 6 then (if v < 5 then 1 else 2) else (if v < 7 then -1 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else -1) else (if v < 11 then -2 else 1)) else (if v < 14 then (if v < 13 then -1 else 0) else (if v < 15 then 1 else 2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else -1) else (if v < 19 then 0 else -1)) else (if v < 22 then (if v < 21 then 1 else 2) else (if v < 23 then 1 else -2))) else (if v < 28 then (if v < 26 then (if v < 25 then -2 else 1) else (if v < 27 then -2 else 1)) else (if v < 30 then (if v < 29 then 1 else 2) else (if v < 31 then 1 else -2)))))
+private def pks_b8_r20 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 2) else (if v < 3 then 1 else 1)) else (if v < 6 then (if v < 5 then 2 else -2) else (if v < 7 then -1 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then 2 else 0) else (if v < 11 then 1 else 1)) else (if v < 14 then (if v < 13 then 0 else 0) else (if v < 15 then -1 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -2 else -2) else (if v < 19 then 3 else 1)) else (if v < 22 then (if v < 21 then 0 else 2) else (if v < 23 then 1 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then 2 else -2) else (if v < 27 then 1 else -1)) else (if v < 30 then (if v < 29 then 0 else -2) else (if v < 31 then -1 else -1)))))
+private def pks_b8_r21 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then 0 else 1)) else (if v < 6 then (if v < 5 then -1 else 2) else (if v < 7 then 1 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then -2 else 1) else (if v < 11 then -2 else 1)) else (if v < 14 then (if v < 13 then 1 else -2) else (if v < 15 then -1 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -1 else 0) else (if v < 19 then 1 else 2)) else (if v < 22 then (if v < 21 then 2 else 1) else (if v < 23 then -2 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then -1 else -2) else (if v < 27 then 1 else 0)) else (if v < 30 then (if v < 29 then 2 else -1) else (if v < 31 then 2 else 3)))))
+private def pks_b8_r22 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then -1 else -2)) else (if v < 6 then (if v < 5 then -2 else -1) else (if v < 7 then -1 else 2))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else 0) else (if v < 11 then 0 else 1)) else (if v < 14 then (if v < 13 then 3 else -2) else (if v < 15 then 0 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else 2) else (if v < 19 then 2 else 1)) else (if v < 22 then (if v < 21 then 1 else -2) else (if v < 23 then 0 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then 2 else 1) else (if v < 27 then -1 else 0)) else (if v < 30 then (if v < 29 then 2 else 1) else (if v < 31 then 1 else -2)))))
+private def pks_b8_r23 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 2) else (if v < 3 then -2 else 0)) else (if v < 6 then (if v < 5 then -1 else 1) else (if v < 7 then 1 else 3))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else -1) else (if v < 11 then 1 else -1)) else (if v < 14 then (if v < 13 then 0 else 2) else (if v < 15 then 0 else 2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else 0) else (if v < 19 then -2 else -2)) else (if v < 22 then (if v < 21 then 1 else 1) else (if v < 23 then -1 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 1) else (if v < 27 then 1 else 1)) else (if v < 30 then (if v < 29 then 2 else -2) else (if v < 31 then -2 else 2)))))
+private def pks_b8_r24 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -1) else (if v < 3 then 0 else 1)) else (if v < 6 then (if v < 5 then 1 else -2) else (if v < 7 then -1 else -2))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else -2) else (if v < 11 then 1 else 0)) else (if v < 14 then (if v < 13 then 2 else 1) else (if v < 15 then 0 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -1 else 2) else (if v < 19 then 1 else -2)) else (if v < 22 then (if v < 21 then 2 else -1) else (if v < 23 then 2 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then -2 else -1) else (if v < 27 then 0 else 3)) else (if v < 30 then (if v < 29 then 1 else 0) else (if v < 31 then 1 else 2)))))
+private def pks_b8_r25 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 0) else (if v < 3 then 3 else -1)) else (if v < 6 then (if v < 5 then 0 else 2) else (if v < 7 then -1 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else 1) else (if v < 11 then 2 else 2)) else (if v < 14 then (if v < 13 then 1 else -1) else (if v < 15 then -2 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else -2) else (if v < 19 then -1 else 1)) else (if v < 22 then (if v < 21 then -2 else -2) else (if v < 23 then 1 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then -1 else 1) else (if v < 27 then 0 else 2)) else (if v < 30 then (if v < 29 then 1 else 1) else (if v < 31 then -2 else 2)))))
+private def pks_b8_r26 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -2) else (if v < 3 then 2 else -2)) else (if v < 6 then (if v < 5 then 3 else 1) else (if v < 7 then 1 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then 2 else 0) else (if v < 11 then -2 else 2)) else (if v < 14 then (if v < 13 then 1 else -1) else (if v < 15 then 1 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 2 else 2) else (if v < 19 then 0 else -2)) else (if v < 22 then (if v < 21 then 1 else 1) else (if v < 23 then -1 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else 0) else (if v < 27 then 0 else -2)) else (if v < 30 then (if v < 29 then -1 else -1) else (if v < 31 then -1 else 1)))))
+private def pks_b8_r27 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then 1 else 2)) else (if v < 6 then (if v < 5 then 2 else -1) else (if v < 7 then 1 else -2))) else (if v < 12 then (if v < 10 then (if v < 9 then -2 else 1) else (if v < 11 then -1 else -2)) else (if v < 14 then (if v < 13 then 0 else -1) else (if v < 15 then -1 else 2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else 2) else (if v < 19 then 0 else 1)) else (if v < 22 then (if v < 21 then -1 else 0) else (if v < 23 then 0 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then 3 else 2) else (if v < 27 then -2 else 1)) else (if v < 30 then (if v < 29 then 1 else 0) else (if v < 31 then -2 else 1)))))
+private def pks_b8_r28 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 0) else (if v < 3 then 0 else -2)) else (if v < 6 then (if v < 5 then -1 else 3) else (if v < 7 then 1 else -1))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else -2) else (if v < 11 then 2 else -2)) else (if v < 14 then (if v < 13 then 1 else -1) else (if v < 15 then 1 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else -1) else (if v < 19 then 1 else 1)) else (if v < 22 then (if v < 21 then 0 else 2) else (if v < 23 then 2 else 2))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 1) else (if v < 27 then -1 else 1)) else (if v < 30 then (if v < 29 then -2 else -2) else (if v < 31 then 2 else 0)))))
+private def pks_b8_r29 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then 1 else 2)) else (if v < 6 then (if v < 5 then 0 else 1) else (if v < 7 then 1 else 2))) else (if v < 12 then (if v < 10 then (if v < 9 then 2 else -1) else (if v < 11 then -1 else 0)) else (if v < 14 then (if v < 13 then 0 else 1) else (if v < 15 then 1 else -2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -2 else 3) else (if v < 19 then 1 else 2)) else (if v < 22 then (if v < 21 then -2 else -1) else (if v < 23 then 1 else -2))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else 1) else (if v < 27 then -1 else 0)) else (if v < 30 then (if v < 29 then -2 else -1) else (if v < 31 then 1 else 2)))))
+private def pks_b8_r30 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then 0 else -1)) else (if v < 6 then (if v < 5 then 1 else 0) else (if v < 7 then 1 else -2))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 0) else (if v < 11 then 3 else 2)) else (if v < 14 then (if v < 13 then 2 else 1) else (if v < 15 then 2 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else 1) else (if v < 19 then -2 else 1)) else (if v < 22 then (if v < 21 then -1 else 2) else (if v < 23 then 1 else -2))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else -2) else (if v < 27 then -1 else -2)) else (if v < 30 then (if v < 29 then 2 else 1) else (if v < 31 then 0 else 1)))))
+private def pks_b8_r31 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 0) else (if v < 3 then 1 else 1)) else (if v < 6 then (if v < 5 then -2 else 0) else (if v < 7 then 1 else -1))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else -1) else (if v < 11 then 0 else 2)) else (if v < 14 then (if v < 13 then 1 else 1) else (if v < 15 then -2 else -2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -1 else 1) else (if v < 19 then 0 else -2)) else (if v < 22 then (if v < 21 then -1 else 3) else (if v < 23 then -2 else 2))) else (if v < 28 then (if v < 26 then (if v < 25 then 2 else 2) else (if v < 27 then 1 else 1)) else (if v < 30 then (if v < 29 then 0 else 2) else (if v < 31 then 1 else -1)))))
 def pks_k32_base8_tab (u v : Fin 32) : Int :=
-  match u.val with
-  | 0 => match v.val with | 0 => 8 | 1 => 0 | 2 => 0 | 3 => 0 | 4 => 0 | 5 => 0 | 6 => 0 | 7 => 0 | 8 => 0 | 9 => 0 | 10 => 0 | 11 => 0 | 12 => 0 | 13 => 0 | 14 => 0 | 15 => 0 | 16 => 0 | 17 => 0 | 18 => 0 | 19 => 0 | 20 => 0 | 21 => 0 | 22 => 0 | 23 => 0 | 24 => 0 | 25 => 0 | 26 => 0 | 27 => 0 | 28 => 0 | 29 => 0 | 30 => 0 | _ => 0
-  | 1 => match v.val with | 0 => 0 | 1 => 1 | 2 => -1 | 3 => -2 | 4 => 1 | 5 => -2 | 6 => 2 | 7 => 1 | 8 => 2 | 9 => 1 | 10 => -1 | 11 => 0 | 12 => -1 | 13 => 2 | 14 => -2 | 15 => -1 | 16 => 1 | 17 => 0 | 18 => -2 | 19 => 3 | 20 => 2 | 21 => 1 | 22 => 1 | 23 => 2 | 24 => -1 | 25 => 0 | 26 => -2 | 27 => 1 | 28 => 0 | 29 => 1 | 30 => 1 | _ => 0
-  | 2 => match v.val with | 0 => 0 | 1 => -1 | 2 => -2 | 3 => 1 | 4 => 2 | 5 => -1 | 6 => 2 | 7 => -1 | 8 => 1 | 9 => -2 | 10 => 1 | 11 => 2 | 12 => -1 | 13 => -2 | 14 => 1 | 15 => 0 | 16 => 1 | 17 => -2 | 18 => 1 | 19 => 2 | 20 => 1 | 21 => 0 | 22 => -1 | 23 => -2 | 24 => 0 | 25 => 3 | 26 => 2 | 27 => 1 | 28 => 0 | 29 => 1 | 30 => 0 | _ => 1
-  | 3 => match v.val with | 0 => 0 | 1 => -2 | 2 => 1 | 3 => 1 | 4 => -1 | 5 => -1 | 6 => 0 | 7 => 2 | 8 => -1 | 9 => 1 | 10 => 0 | 11 => 0 | 12 => 2 | 13 => 2 | 14 => 3 | 15 => 1 | 16 => 0 | 17 => -2 | 18 => 1 | 19 => 1 | 20 => 1 | 21 => 1 | 22 => -2 | 23 => 0 | 24 => 1 | 25 => -1 | 26 => -2 | 27 => 2 | 28 => -2 | 29 => 2 | 30 => -1 | _ => 1
-  | 4 => match v.val with | 0 => 0 | 1 => 1 | 2 => 2 | 3 => -1 | 4 => 2 | 5 => 1 | 6 => 0 | 7 => -1 | 8 => 1 | 9 => 2 | 10 => 1 | 11 => -2 | 12 => 1 | 13 => 0 | 14 => 1 | 15 => 0 | 16 => -2 | 17 => 1 | 18 => -2 | 19 => 1 | 20 => 2 | 21 => -1 | 22 => -2 | 23 => -1 | 24 => 1 | 25 => 0 | 26 => 3 | 27 => 2 | 28 => -1 | 29 => 0 | 30 => 1 | _ => -2
-  | 5 => match v.val with | 0 => 0 | 1 => -2 | 2 => -1 | 3 => -1 | 4 => 1 | 5 => 1 | 6 => -2 | 7 => 0 | 8 => 1 | 9 => 1 | 10 => 0 | 11 => -2 | 12 => 0 | 13 => 2 | 14 => 1 | 15 => 1 | 16 => -1 | 17 => 1 | 18 => 2 | 19 => 2 | 20 => -2 | 21 => 2 | 22 => -1 | 23 => 1 | 24 => -2 | 25 => 2 | 26 => 1 | 27 => -1 | 28 => 3 | 29 => 1 | 30 => 0 | _ => 0
-  | 6 => match v.val with | 0 => 0 | 1 => 2 | 2 => 2 | 3 => 0 | 4 => 0 | 5 => -2 | 6 => 0 | 7 => 2 | 8 => 0 | 9 => 0 | 10 => 2 | 11 => -2 | 12 => -2 | 13 => -2 | 14 => 2 | 15 => -2 | 16 => 3 | 17 => 1 | 18 => 1 | 19 => -1 | 20 => -1 | 21 => 1 | 22 => -1 | 23 => 1 | 24 => -1 | 25 => -1 | 26 => 1 | 27 => 1 | 28 => 1 | 29 => 1 | 30 => 1 | _ => 1
-  | 7 => match v.val with | 0 => 0 | 1 => 1 | 2 => -1 | 3 => 2 | 4 => -1 | 5 => 0 | 6 => 2 | 7 => 1 | 8 => 0 | 9 => 1 | 10 => 1 | 11 => 0 | 12 => 1 | 13 => -2 | 14 => 2 | 15 => 1 | 16 => -2 | 17 => 1 | 18 => -1 | 19 => 0 | 20 => 1 | 21 => 0 | 22 => 2 | 23 => 3 | 24 => -2 | 25 => 1 | 26 => 1 | 27 => -2 | 28 => -1 | 29 => 2 | 30 => -2 | _ => -1
-  | 8 => match v.val with | 0 => 0 | 1 => 2 | 2 => 1 | 3 => -1 | 4 => 1 | 5 => 1 | 6 => 0 | 7 => 0 | 8 => -2 | 9 => -2 | 10 => -1 | 11 => -1 | 12 => 1 | 13 => 3 | 14 => 0 | 15 => -2 | 16 => 1 | 17 => -1 | 18 => 2 | 19 => 0 | 20 => 2 | 21 => -2 | 22 => 1 | 23 => 1 | 24 => 1 | 25 => 1 | 26 => 2 | 27 => -2 | 28 => 0 | 29 => 2 | 30 => -1 | _ => 1
-  | 9 => match v.val with | 0 => 0 | 1 => 1 | 2 => -2 | 3 => 1 | 4 => 2 | 5 => 1 | 6 => 0 | 7 => 1 | 8 => -2 | 9 => 3 | 10 => 2 | 11 => 1 | 12 => 2 | 13 => 1 | 14 => -2 | 15 => -1 | 16 => 2 | 17 => 1 | 18 => 2 | 19 => -1 | 20 => 0 | 21 => 1 | 22 => 0 | 23 => -1 | 24 => -2 | 25 => 1 | 26 => 0 | 27 => 1 | 28 => -2 | 29 => -1 | 30 => 0 | _ => -1
-  | 10 => match v.val with | 0 => 0 | 1 => -1 | 2 => 1 | 3 => 0 | 4 => 1 | 5 => 0 | 6 => 2 | 7 => 1 | 8 => -1 | 9 => 2 | 10 => 2 | 11 => 1 | 12 => -2 | 13 => 1 | 14 => 1 | 15 => 0 | 16 => -2 | 17 => -1 | 18 => 1 | 19 => -2 | 20 => 1 | 21 => -2 | 22 => 0 | 23 => 1 | 24 => 1 | 25 => 2 | 26 => -2 | 27 => -1 | 28 => 2 | 29 => -1 | 30 => 3 | _ => 0
-  | 11 => match v.val with | 0 => 0 | 1 => 0 | 2 => 2 | 3 => 0 | 4 => -2 | 5 => -2 | 6 => -2 | 7 => 0 | 8 => -1 | 9 => 1 | 10 => 1 | 11 => 1 | 12 => -1 | 13 => 1 | 14 => -1 | 15 => 3 | 16 => 1 | 17 => 1 | 18 => -1 | 19 => 1 | 20 => 1 | 21 => 1 | 22 => 1 | 23 => -1 | 24 => 0 | 25 => 2 | 26 => 2 | 27 => -2 | 28 => -2 | 29 => 0 | 30 => 2 | _ => 2
-  | 12 => match v.val with | 0 => 0 | 1 => -1 | 2 => -1 | 3 => 2 | 4 => 1 | 5 => 0 | 6 => -2 | 7 => 1 | 8 => 1 | 9 => 2 | 10 => -2 | 11 => -1 | 12 => 2 | 13 => -1 | 14 => 1 | 15 => -2 | 16 => 1 | 17 => -2 | 18 => -2 | 19 => -1 | 20 => 0 | 21 => 1 | 22 => 3 | 23 => 0 | 24 => 2 | 25 => 1 | 26 => 1 | 27 => 0 | 28 => 1 | 29 => 0 | 30 => 2 | _ => 1
-  | 13 => match v.val with | 0 => 0 | 1 => 2 | 2 => -2 | 3 => 2 | 4 => 0 | 5 => 2 | 6 => -2 | 7 => -2 | 8 => 3 | 9 => 1 | 10 => 1 | 11 => 1 | 12 => -1 | 13 => 1 | 14 => 1 | 15 => 1 | 16 => 2 | 17 => 0 | 18 => 0 | 19 => 0 | 20 => 0 | 21 => -2 | 22 => -2 | 23 => 2 | 24 => 1 | 25 => -1 | 26 => -1 | 27 => -1 | 28 => -1 | 29 => 1 | 30 => 1 | _ => 1
-  | 14 => match v.val with | 0 => 0 | 1 => -2 | 2 => 1 | 3 => 3 | 4 => 1 | 5 => 1 | 6 => 2 | 7 => 2 | 8 => 0 | 9 => -2 | 10 => 1 | 11 => -1 | 12 => 1 | 13 => 1 | 14 => -2 | 15 => 2 | 16 => 2 | 17 => 0 | 18 => -1 | 19 => 1 | 20 => -1 | 21 => -1 | 22 => 0 | 23 => 0 | 24 => 0 | 25 => -2 | 26 => 1 | 27 => -1 | 28 => 1 | 29 => 1 | 30 => 2 | _ => -2
-  | 15 => match v.val with | 0 => 0 | 1 => -1 | 2 => 0 | 3 => 1 | 4 => 0 | 5 => 1 | 6 => -2 | 7 => 1 | 8 => -2 | 9 => -1 | 10 => 0 | 11 => 3 | 12 => -2 | 13 => 1 | 14 => 2 | 15 => -1 | 16 => 1 | 17 => 2 | 18 => -1 | 19 => 2 | 20 => 1 | 21 => 0 | 22 => 1 | 23 => 2 | 24 => 1 | 25 => 0 | 26 => 1 | 27 => 2 | 28 => 1 | 29 => -2 | 30 => -1 | _ => -2
-  | 16 => match v.val with | 0 => 0 | 1 => 1 | 2 => 1 | 3 => 0 | 4 => -2 | 5 => -1 | 6 => 3 | 7 => -2 | 8 => 1 | 9 => 2 | 10 => -2 | 11 => 1 | 12 => 1 | 13 => 2 | 14 => 2 | 15 => 1 | 16 => 2 | 17 => -1 | 18 => 1 | 19 => 0 | 20 => -2 | 21 => -1 | 22 => 1 | 23 => 0 | 24 => -1 | 25 => 0 | 26 => 2 | 27 => 1 | 28 => 1 | 29 => -2 | 30 => 0 | _ => -1
-  | 17 => match v.val with | 0 => 0 | 1 => 0 | 2 => -2 | 3 => -2 | 4 => 1 | 5 => 1 | 6 => 1 | 7 => 1 | 8 => -1 | 9 => 1 | 10 => -1 | 11 => 1 | 12 => -2 | 13 => 0 | 14 => 0 | 15 => 2 | 16 => -1 | 17 => 1 | 18 => 1 | 19 => -1 | 20 => -2 | 21 => 0 | 22 => 2 | 23 => 0 | 24 => 2 | 25 => -2 | 26 => 2 | 27 => 2 | 28 => -1 | 29 => 3 | 30 => 1 | _ => 1
-  | 18 => match v.val with | 0 => 0 | 1 => -2 | 2 => 1 | 3 => 1 | 4 => -2 | 5 => 2 | 6 => 1 | 7 => -1 | 8 => 2 | 9 => 2 | 10 => 1 | 11 => -1 | 12 => -2 | 13 => 0 | 14 => -1 | 15 => -1 | 16 => 1 | 17 => 1 | 18 => 2 | 19 => 0 | 20 => 3 | 21 => 1 | 22 => 2 | 23 => -2 | 24 => 1 | 25 => -1 | 26 => 0 | 27 => 0 | 28 => 1 | 29 => 1 | 30 => -2 | _ => 0
-  | 19 => match v.val with | 0 => 0 | 1 => 3 | 2 => 2 | 3 => 1 | 4 => 1 | 5 => 2 | 6 => -1 | 7 => 0 | 8 => 0 | 9 => -1 | 10 => -2 | 11 => 1 | 12 => -1 | 13 => 0 | 14 => 1 | 15 => 2 | 16 => 0 | 17 => -1 | 18 => 0 | 19 => -1 | 20 => 1 | 21 => 2 | 22 => 1 | 23 => -2 | 24 => -2 | 25 => 1 | 26 => -2 | 27 => 1 | 28 => 1 | 29 => 2 | 30 => 1 | _ => -2
-  | 20 => match v.val with | 0 => 0 | 1 => 2 | 2 => 1 | 3 => 1 | 4 => 2 | 5 => -2 | 6 => -1 | 7 => 1 | 8 => 2 | 9 => 0 | 10 => 1 | 11 => 1 | 12 => 0 | 13 => 0 | 14 => -1 | 15 => 1 | 16 => -2 | 17 => -2 | 18 => 3 | 19 => 1 | 20 => 0 | 21 => 2 | 22 => 1 | 23 => 1 | 24 => 2 | 25 => -2 | 26 => 1 | 27 => -1 | 28 => 0 | 29 => -2 | 30 => -1 | _ => -1
-  | 21 => match v.val with | 0 => 0 | 1 => 1 | 2 => 0 | 3 => 1 | 4 => -1 | 5 => 2 | 6 => 1 | 7 => 0 | 8 => -2 | 9 => 1 | 10 => -2 | 11 => 1 | 12 => 1 | 13 => -2 | 14 => -1 | 15 => 0 | 16 => -1 | 17 => 0 | 18 => 1 | 19 => 2 | 20 => 2 | 21 => 1 | 22 => -2 | 23 => 1 | 24 => -1 | 25 => -2 | 26 => 1 | 27 => 0 | 28 => 2 | 29 => -1 | 30 => 2 | _ => 3
-  | 22 => match v.val with | 0 => 0 | 1 => 1 | 2 => -1 | 3 => -2 | 4 => -2 | 5 => -1 | 6 => -1 | 7 => 2 | 8 => 1 | 9 => 0 | 10 => 0 | 11 => 1 | 12 => 3 | 13 => -2 | 14 => 0 | 15 => 1 | 16 => 1 | 17 => 2 | 18 => 2 | 19 => 1 | 20 => 1 | 21 => -2 | 22 => 0 | 23 => -1 | 24 => 2 | 25 => 1 | 26 => -1 | 27 => 0 | 28 => 2 | 29 => 1 | 30 => 1 | _ => -2
-  | 23 => match v.val with | 0 => 0 | 1 => 2 | 2 => -2 | 3 => 0 | 4 => -1 | 5 => 1 | 6 => 1 | 7 => 3 | 8 => 1 | 9 => -1 | 10 => 1 | 11 => -1 | 12 => 0 | 13 => 2 | 14 => 0 | 15 => 2 | 16 => 0 | 17 => 0 | 18 => -2 | 19 => -2 | 20 => 1 | 21 => 1 | 22 => -1 | 23 => -1 | 24 => 1 | 25 => 1 | 26 => 1 | 27 => 1 | 28 => 2 | 29 => -2 | 30 => -2 | _ => 2
-  | 24 => match v.val with | 0 => 0 | 1 => -1 | 2 => 0 | 3 => 1 | 4 => 1 | 5 => -2 | 6 => -1 | 7 => -2 | 8 => 1 | 9 => -2 | 10 => 1 | 11 => 0 | 12 => 2 | 13 => 1 | 14 => 0 | 15 => 1 | 16 => -1 | 17 => 2 | 18 => 1 | 19 => -2 | 20 => 2 | 21 => -1 | 22 => 2 | 23 => 1 | 24 => -2 | 25 => -1 | 26 => 0 | 27 => 3 | 28 => 1 | 29 => 0 | 30 => 1 | _ => 2
-  | 25 => match v.val with | 0 => 0 | 1 => 0 | 2 => 3 | 3 => -1 | 4 => 0 | 5 => 2 | 6 => -1 | 7 => 1 | 8 => 1 | 9 => 1 | 10 => 2 | 11 => 2 | 12 => 1 | 13 => -1 | 14 => -2 | 15 => 0 | 16 => 0 | 17 => -2 | 18 => -1 | 19 => 1 | 20 => -2 | 21 => -2 | 22 => 1 | 23 => 1 | 24 => -1 | 25 => 1 | 26 => 0 | 27 => 2 | 28 => 1 | 29 => 1 | 30 => -2 | _ => 2
-  | 26 => match v.val with | 0 => 0 | 1 => -2 | 2 => 2 | 3 => -2 | 4 => 3 | 5 => 1 | 6 => 1 | 7 => 1 | 8 => 2 | 9 => 0 | 10 => -2 | 11 => 2 | 12 => 1 | 13 => -1 | 14 => 1 | 15 => 1 | 16 => 2 | 17 => 2 | 18 => 0 | 19 => -2 | 20 => 1 | 21 => 1 | 22 => -1 | 23 => 1 | 24 => 0 | 25 => 0 | 26 => 0 | 27 => -2 | 28 => -1 | 29 => -1 | 30 => -1 | _ => 1
-  | 27 => match v.val with | 0 => 0 | 1 => 1 | 2 => 1 | 3 => 2 | 4 => 2 | 5 => -1 | 6 => 1 | 7 => -2 | 8 => -2 | 9 => 1 | 10 => -1 | 11 => -2 | 12 => 0 | 13 => -1 | 14 => -1 | 15 => 2 | 16 => 1 | 17 => 2 | 18 => 0 | 19 => 1 | 20 => -1 | 21 => 0 | 22 => 0 | 23 => 1 | 24 => 3 | 25 => 2 | 26 => -2 | 27 => 1 | 28 => 1 | 29 => 0 | 30 => -2 | _ => 1
-  | 28 => match v.val with | 0 => 0 | 1 => 0 | 2 => 0 | 3 => -2 | 4 => -1 | 5 => 3 | 6 => 1 | 7 => -1 | 8 => 0 | 9 => -2 | 10 => 2 | 11 => -2 | 12 => 1 | 13 => -1 | 14 => 1 | 15 => 1 | 16 => 1 | 17 => -1 | 18 => 1 | 19 => 1 | 20 => 0 | 21 => 2 | 22 => 2 | 23 => 2 | 24 => 1 | 25 => 1 | 26 => -1 | 27 => 1 | 28 => -2 | 29 => -2 | 30 => 2 | _ => 0
-  | 29 => match v.val with | 0 => 0 | 1 => 1 | 2 => 1 | 3 => 2 | 4 => 0 | 5 => 1 | 6 => 1 | 7 => 2 | 8 => 2 | 9 => -1 | 10 => -1 | 11 => 0 | 12 => 0 | 13 => 1 | 14 => 1 | 15 => -2 | 16 => -2 | 17 => 3 | 18 => 1 | 19 => 2 | 20 => -2 | 21 => -1 | 22 => 1 | 23 => -2 | 24 => 0 | 25 => 1 | 26 => -1 | 27 => 0 | 28 => -2 | 29 => -1 | 30 => 1 | _ => 2
-  | 30 => match v.val with | 0 => 0 | 1 => 1 | 2 => 0 | 3 => -1 | 4 => 1 | 5 => 0 | 6 => 1 | 7 => -2 | 8 => -1 | 9 => 0 | 10 => 3 | 11 => 2 | 12 => 2 | 13 => 1 | 14 => 2 | 15 => -1 | 16 => 0 | 17 => 1 | 18 => -2 | 19 => 1 | 20 => -1 | 21 => 2 | 22 => 1 | 23 => -2 | 24 => 1 | 25 => -2 | 26 => -1 | 27 => -2 | 28 => 2 | 29 => 1 | 30 => 0 | _ => 1
-  | _ => match v.val with | 0 => 0 | 1 => 0 | 2 => 1 | 3 => 1 | 4 => -2 | 5 => 0 | 6 => 1 | 7 => -1 | 8 => 1 | 9 => -1 | 10 => 0 | 11 => 2 | 12 => 1 | 13 => 1 | 14 => -2 | 15 => -2 | 16 => -1 | 17 => 1 | 18 => 0 | 19 => -2 | 20 => -1 | 21 => 3 | 22 => -2 | 23 => 2 | 24 => 2 | 25 => 2 | 26 => 1 | 27 => 1 | 28 => 0 | 29 => 2 | 30 => 1 | _ => -1
-
+  (if u.val < 16 then (if u.val < 8 then (if u.val < 4 then (if u.val < 2 then (if u.val < 1 then pks_b8_r0 v.val else pks_b8_r1 v.val) else (if u.val < 3 then pks_b8_r2 v.val else pks_b8_r3 v.val)) else (if u.val < 6 then (if u.val < 5 then pks_b8_r4 v.val else pks_b8_r5 v.val) else (if u.val < 7 then pks_b8_r6 v.val else pks_b8_r7 v.val))) else (if u.val < 12 then (if u.val < 10 then (if u.val < 9 then pks_b8_r8 v.val else pks_b8_r9 v.val) else (if u.val < 11 then pks_b8_r10 v.val else pks_b8_r11 v.val)) else (if u.val < 14 then (if u.val < 13 then pks_b8_r12 v.val else pks_b8_r13 v.val) else (if u.val < 15 then pks_b8_r14 v.val else pks_b8_r15 v.val)))) else (if u.val < 24 then (if u.val < 20 then (if u.val < 18 then (if u.val < 17 then pks_b8_r16 v.val else pks_b8_r17 v.val) else (if u.val < 19 then pks_b8_r18 v.val else pks_b8_r19 v.val)) else (if u.val < 22 then (if u.val < 21 then pks_b8_r20 v.val else pks_b8_r21 v.val) else (if u.val < 23 then pks_b8_r22 v.val else pks_b8_r23 v.val))) else (if u.val < 28 then (if u.val < 26 then (if u.val < 25 then pks_b8_r24 v.val else pks_b8_r25 v.val) else (if u.val < 27 then pks_b8_r26 v.val else pks_b8_r27 v.val)) else (if u.val < 30 then (if u.val < 29 then pks_b8_r28 v.val else pks_b8_r29 v.val) else (if u.val < 31 then pks_b8_r30 v.val else pks_b8_r31 v.val)))))
 /-- Precomputed `O(1)` lookup table for `8 · (W_sb)_{u, v}` on `F_32`
     (i.e. `pks_kloosterman32_semibent u v / 4`). -/
+private def pks_sb8_r0 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 2 else 1) else (if v < 3 then 0 else -3)) else (if v < 6 then (if v < 5 then 3 else 0) else (if v < 7 then 1 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 0) else (if v < 11 then 1 else 0)) else (if v < 14 then (if v < 13 then -2 else 1) else (if v < 15 then 0 else -3)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else 1) else (if v < 19 then 2 else 1)) else (if v < 22 then (if v < 21 then 1 else 0) else (if v < 23 then -1 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then -1 else 2) else (if v < 27 then 1 else 2)) else (if v < 30 then (if v < 29 then 2 else -1) else (if v < 31 then 0 else -1)))))
+private def pks_sb8_r1 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 2 else 0) else (if v < 3 then 1 else -1)) else (if v < 6 then (if v < 5 then 0 else 0) else (if v < 7 then 1 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 1) else (if v < 11 then 0 else -2)) else (if v < 14 then (if v < 13 then 3 else 3) else (if v < 15 then -2 else 2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -1 else 1) else (if v < 19 then 0 else 2)) else (if v < 22 then (if v < 21 then 1 else 1) else (if v < 23 then 0 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then -2 else 0) else (if v < 27 then 1 else -1)) else (if v < 30 then (if v < 29 then -2 else 2) else (if v < 31 then -1 else -1)))))
+private def pks_sb8_r2 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 2 else 2) else (if v < 3 then 2 else 0)) else (if v < 6 then (if v < 5 then -1 else -1) else (if v < 7 then 1 else -1))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else 0) else (if v < 11 then 2 else 0)) else (if v < 14 then (if v < 13 then -1 else -1) else (if v < 15 then 3 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -1 else -1) else (if v < 19 then 1 else -1)) else (if v < 22 then (if v < 21 then 2 else -2) else (if v < 23 then -2 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 1) else (if v < 27 then 1 else -1)) else (if v < 30 then (if v < 29 then -2 else 2) else (if v < 31 then 0 else 2)))))
+private def pks_sb8_r3 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then -2 else -1) else (if v < 3 then -1 else 0)) else (if v < 6 then (if v < 5 then 0 else -3) else (if v < 7 then 1 else 2))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else 3) else (if v < 11 then 1 else 0)) else (if v < 14 then (if v < 13 then 0 else -1) else (if v < 15 then 1 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else -1) else (if v < 19 then 1 else 0)) else (if v < 22 then (if v < 21 then 0 else 3) else (if v < 23 then 1 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then -2 else 3) else (if v < 27 then -1 else 0)) else (if v < 30 then (if v < 29 then 0 else 1) else (if v < 31 then 1 else 2)))))
+private def pks_sb8_r4 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 2 else 0) else (if v < 3 then 0 else 0)) else (if v < 6 then (if v < 5 then 1 else -1) else (if v < 7 then -1 else -1))) else (if v < 12 then (if v < 10 then (if v < 9 then 4 else 0) else (if v < 11 then 0 else -2)) else (if v < 14 then (if v < 13 then -1 else -1) else (if v < 15 then -1 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 2 else 0) else (if v < 19 then -2 else 2)) else (if v < 22 then (if v < 21 then -1 else 1) else (if v < 23 then -1 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else 0) else (if v < 27 then 2 else 0)) else (if v < 30 then (if v < 29 then 1 else 1) else (if v < 31 then 3 else 1)))))
+private def pks_sb8_r5 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 2 else -1) else (if v < 3 then -1 else 0)) else (if v < 6 then (if v < 5 then 0 else 1) else (if v < 7 then -1 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then 2 else 3) else (if v < 11 then -1 else 0)) else (if v < 14 then (if v < 13 then 0 else 1) else (if v < 15 then 3 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -3 else 0) else (if v < 19 then -2 else 1)) else (if v < 22 then (if v < 21 then 1 else 0) else (if v < 23 then 0 else 3))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 0) else (if v < 27 then -2 else 1)) else (if v < 30 then (if v < 29 then 1 else 0) else (if v < 31 then 0 else -1)))))
+private def pks_sb8_r6 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 2 else -1) else (if v < 3 then 0 else 3)) else (if v < 6 then (if v < 5 then 1 else 0) else (if v < 7 then 1 else 2))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 0) else (if v < 11 then 1 else 0)) else (if v < 14 then (if v < 13 then 2 else -3) else (if v < 15 then 2 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else 0) else (if v < 19 then -1 else 0)) else (if v < 22 then (if v < 21 then 0 else 1) else (if v < 23 then 0 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else -1) else (if v < 27 then 2 else 3)) else (if v < 30 then (if v < 29 then -1 else 0) else (if v < 31 then -1 else -2)))))
+private def pks_sb8_r7 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then -2 else 0) else (if v < 3 then -1 else 1)) else (if v < 6 then (if v < 5 then 0 else 0) else (if v < 7 then 1 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else -3) else (if v < 11 then 0 else 0)) else (if v < 14 then (if v < 13 then -1 else 1) else (if v < 15 then 2 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 2 else 0) else (if v < 19 then 1 else 3)) else (if v < 22 then (if v < 21 then 0 else 0) else (if v < 23 then -1 else 3))) else (if v < 28 then (if v < 26 then (if v < 25 then -1 else -1) else (if v < 27 then 0 else 0)) else (if v < 30 then (if v < 29 then 1 else 3) else (if v < 31 then -2 else 0)))))
+private def pks_sb8_r8 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 2 else 1) else (if v < 3 then -3 else 2)) else (if v < 6 then (if v < 5 then 2 else 1) else (if v < 7 then 3 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else 0) else (if v < 11 then 0 else 1)) else (if v < 14 then (if v < 13 then 1 else 0) else (if v < 15 then -2 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else -2) else (if v < 19 then 0 else -1)) else (if v < 22 then (if v < 21 then 1 else -2) else (if v < 23 then 2 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else 1) else (if v < 27 then -1 else -2)) else (if v < 30 then (if v < 29 then 0 else 1) else (if v < 31 then 1 else 0)))))
+private def pks_sb8_r9 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 2 else 2) else (if v < 3 then 0 else 0)) else (if v < 6 then (if v < 5 then -1 else -1) else (if v < 7 then -3 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 1) else (if v < 11 then -1 else 1)) else (if v < 14 then (if v < 13 then 0 else 2) else (if v < 15 then 0 else -2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 4 else 0) else (if v < 19 then 0 else 0)) else (if v < 22 then (if v < 21 then 1 else 1) else (if v < 23 then 1 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else -1) else (if v < 27 then -1 else 1)) else (if v < 30 then (if v < 29 then -2 else 0) else (if v < 31 then 0 else 2)))))
+private def pks_sb8_r10 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 2 else -4) else (if v < 3 then 1 else 1)) else (if v < 6 then (if v < 5 then 0 else 0) else (if v < 7 then -1 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then -2 else -2) else (if v < 11 then -1 else 1)) else (if v < 14 then (if v < 13 then 0 else 2) else (if v < 15 then 1 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else -2) else (if v < 19 then 1 else 1)) else (if v < 22 then (if v < 21 then 0 else 0) else (if v < 23 then 1 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then 2 else 2) else (if v < 27 then 1 else -1)) else (if v < 30 then (if v < 29 then 2 else 0) else (if v < 31 then 1 else 1)))))
+private def pks_sb8_r11 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then -2 else -1) else (if v < 3 then 0 else 1)) else (if v < 6 then (if v < 5 then 1 else 0) else (if v < 7 then 1 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else 1) else (if v < 11 then 2 else 3)) else (if v < 14 then (if v < 13 then -1 else 2) else (if v < 15 then -1 else 2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else 0) else (if v < 19 then -1 else 2)) else (if v < 22 then (if v < 21 then 2 else -1) else (if v < 23 then -2 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 0) else (if v < 27 then -1 else 2)) else (if v < 30 then (if v < 29 then -2 else -1) else (if v < 31 then 2 else -1)))))
+private def pks_sb8_r12 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then -2 else 0) else (if v < 3 then 1 else 1)) else (if v < 6 then (if v < 5 then 2 else 2) else (if v < 7 then -1 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else 2) else (if v < 11 then 1 else -3)) else (if v < 14 then (if v < 13 then 2 else 2) else (if v < 15 then 1 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else -1) else (if v < 19 then 2 else -2)) else (if v < 22 then (if v < 21 then -1 else -1) else (if v < 23 then -2 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else -1) else (if v < 27 then 0 else 0)) else (if v < 30 then (if v < 29 then 1 else 1) else (if v < 31 then 2 else 0)))))
+private def pks_sb8_r13 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then -2 else 1) else (if v < 3 then -2 else 1)) else (if v < 6 then (if v < 5 then 1 else 2) else (if v < 7 then -3 else -2))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else 1) else (if v < 11 then 0 else 1)) else (if v < 14 then (if v < 13 then 1 else 0) else (if v < 15 then 1 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else 1) else (if v < 19 then 0 else 1)) else (if v < 22 then (if v < 21 then 1 else 0) else (if v < 23 then 1 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else 3) else (if v < 27 then 4 else -1)) else (if v < 30 then (if v < 29 then -1 else 0) else (if v < 31 then -1 else 0)))))
+private def pks_sb8_r14 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then -2 else 1) else (if v < 3 then 3 else 0)) else (if v < 6 then (if v < 5 then 0 else -1) else (if v < 7 then 1 else 2))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 0) else (if v < 11 then 0 else -1)) else (if v < 14 then (if v < 13 then -1 else 0) else (if v < 15 then 0 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else 1) else (if v < 19 then -3 else 0)) else (if v < 22 then (if v < 21 then 2 else -1) else (if v < 23 then 3 else 2))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 0) else (if v < 27 then 2 else -1)) else (if v < 30 then (if v < 29 then 1 else 0) else (if v < 31 then 2 else -1)))))
+private def pks_sb8_r15 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 2 else 0) else (if v < 3 then 0 else 2)) else (if v < 6 then (if v < 5 then -1 else 1) else (if v < 7 then -1 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 1) else (if v < 11 then 3 else 1)) else (if v < 14 then (if v < 13 then -2 else 0) else (if v < 15 then 0 else 2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else 3) else (if v < 19 then 1 else -1)) else (if v < 22 then (if v < 21 then -2 else 0) else (if v < 23 then 0 else 2))) else (if v < 28 then (if v < 26 then (if v < 25 then -2 else 0) else (if v < 27 then 0 else -2)) else (if v < 30 then (if v < 29 then 1 else -1) else (if v < 31 then 1 else -1)))))
+private def pks_sb8_r16 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -2) else (if v < 3 then 1 else -1)) else (if v < 6 then (if v < 5 then -1 else -1) else (if v < 7 then 0 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then 2 else 2) else (if v < 11 then -1 else 3)) else (if v < 14 then (if v < 13 then 1 else -1) else (if v < 15 then -2 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else 0) else (if v < 19 then 3 else -1)) else (if v < 22 then (if v < 21 then 1 else -1) else (if v < 23 then 0 else 2))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else -2) else (if v < 27 then 3 else 1)) else (if v < 30 then (if v < 29 then 1 else 1) else (if v < 31 then 0 else 0)))))
+private def pks_sb8_r17 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 3) else (if v < 3 then 0 else 1)) else (if v < 6 then (if v < 5 then 2 else -1) else (if v < 7 then 0 else -1))) else (if v < 12 then (if v < 10 then (if v < 9 then -2 else 1) else (if v < 11 then 0 else 1)) else (if v < 14 then (if v < 13 then 0 else 1) else (if v < 15 then 0 else 3)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -1 else -2) else (if v < 19 then -1 else 0)) else (if v < 22 then (if v < 21 then -1 else 0) else (if v < 23 then 1 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then -1 else -2) else (if v < 27 then 1 else 2)) else (if v < 30 then (if v < 29 then 3 else 0) else (if v < 31 then -1 else 2)))))
+private def pks_sb8_r18 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then 1 else 2)) else (if v < 6 then (if v < 5 then 1 else -2) else (if v < 7 then 0 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then 3 else 0) else (if v < 11 then -2 else -1)) else (if v < 14 then (if v < 13 then 0 else 1) else (if v < 15 then 1 else 2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else 2) else (if v < 19 then 2 else -1)) else (if v < 22 then (if v < 21 then 2 else -1) else (if v < 23 then 1 else -2))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else 1) else (if v < 27 then -1 else 0)) else (if v < 30 then (if v < 29 then 1 else -2) else (if v < 31 then -2 else -1)))))
+private def pks_sb8_r19 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 0) else (if v < 3 then 0 else -2)) else (if v < 6 then (if v < 5 then 0 else 4) else (if v < 7 then 0 else 2))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 1) else (if v < 11 then -1 else -1)) else (if v < 14 then (if v < 13 then -1 else -3) else (if v < 15 then -1 else 3)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 2 else 0) else (if v < 19 then 0 else 0)) else (if v < 22 then (if v < 21 then 2 else 0) else (if v < 23 then 0 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 1) else (if v < 27 then -1 else 1)) else (if v < 30 then (if v < 29 then 1 else 1) else (if v < 31 then -1 else 1)))))
+private def pks_sb8_r20 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then -1 else 0)) else (if v < 6 then (if v < 5 then -1 else 0) else (if v < 7 then 2 else -1))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 2) else (if v < 11 then 0 else -1)) else (if v < 14 then (if v < 13 then 0 else -1) else (if v < 15 then 1 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else 1) else (if v < 19 then 3 else 4)) else (if v < 22 then (if v < 21 then -1 else 0) else (if v < 23 then 2 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then 3 else -2) else (if v < 27 then 0 else -1)) else (if v < 30 then (if v < 29 then 0 else -1) else (if v < 31 then 1 else 0)))))
+private def pks_sb8_r21 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 2) else (if v < 3 then 0 else 0)) else (if v < 6 then (if v < 5 then 0 else 2) else (if v < 7 then 2 else 2))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else -1) else (if v < 11 then -3 else 1)) else (if v < 14 then (if v < 13 then -1 else 1) else (if v < 15 then 1 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -1 else -1) else (if v < 19 then 1 else -1)) else (if v < 22 then (if v < 21 then -1 else 3) else (if v < 23 then -1 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else 0) else (if v < 27 then 2 else 0)) else (if v < 30 then (if v < 29 then -2 else -2) else (if v < 31 then 2 else 0)))))
+private def pks_sb8_r22 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 2) else (if v < 3 then 1 else -1)) else (if v < 6 then (if v < 5 then -3 else 1) else (if v < 7 then 0 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then 2 else 0) else (if v < 11 then 3 else 1)) else (if v < 14 then (if v < 13 then 1 else 1) else (if v < 15 then 0 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else -3) else (if v < 19 then 0 else 0)) else (if v < 22 then (if v < 21 then 0 else 2) else (if v < 23 then 1 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 1) else (if v < 27 then 0 else 0)) else (if v < 30 then (if v < 29 then 2 else 0) else (if v < 31 then -1 else -3)))))
+private def pks_sb8_r23 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then -2 else 1)) else (if v < 6 then (if v < 5 then -2 else 1) else (if v < 7 then 0 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else -1) else (if v < 11 then 0 else 1)) else (if v < 14 then (if v < 13 then 0 else 1) else (if v < 15 then 0 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -2 else 3) else (if v < 19 then 0 else -1)) else (if v < 22 then (if v < 21 then 2 else 1) else (if v < 23 then 0 else -3))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else -1) else (if v < 27 then 0 else 1)) else (if v < 30 then (if v < 29 then 2 else 3) else (if v < 31 then 2 else 1)))))
+private def pks_sb8_r24 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -2) else (if v < 3 then 0 else -2)) else (if v < 6 then (if v < 5 then 0 else 2) else (if v < 7 then 2 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then 2 else 0) else (if v < 11 then 2 else 0)) else (if v < 14 then (if v < 13 then 0 else 2) else (if v < 15 then 2 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else 1) else (if v < 19 then -1 else -1)) else (if v < 22 then (if v < 21 then -1 else -1) else (if v < 23 then 3 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then -1 else -1) else (if v < 27 then 1 else 1)) else (if v < 30 then (if v < 29 then -1 else -1) else (if v < 31 then -1 else 3)))))
+private def pks_sb8_r25 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then 1 else 0)) else (if v < 6 then (if v < 5 then -1 else 0) else (if v < 7 then 0 else -1))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else -1) else (if v < 11 then -1 else 0)) else (if v < 14 then (if v < 13 then 1 else 0) else (if v < 15 then 0 else 1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else 1) else (if v < 19 then 1 else 0)) else (if v < 22 then (if v < 21 then -3 else -2) else (if v < 23 then 2 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then 0 else 3) else (if v < 27 then -1 else 4)) else (if v < 30 then (if v < 29 then -1 else 2) else (if v < 31 then 2 else -1)))))
+private def pks_sb8_r26 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else -1) else (if v < 3 then 2 else 1)) else (if v < 6 then (if v < 5 then 0 else 1) else (if v < 7 then 2 else -5))) else (if v < 12 then (if v < 10 then (if v < 9 then -1 else 0) else (if v < 11 then -1 else 0)) else (if v < 14 then (if v < 13 then 1 else 0) else (if v < 15 then 1 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 2 else 1) else (if v < 19 then 0 else -1)) else (if v < 22 then (if v < 21 then 2 else 3) else (if v < 23 then 0 else 1))) else (if v < 28 then (if v < 26 then (if v < 25 then -1 else 0) else (if v < 27 then -1 else 0)) else (if v < 30 then (if v < 29 then 1 else 0) else (if v < 31 then 1 else 0)))))
+private def pks_sb8_r27 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 0) else (if v < 3 then 3 else 1)) else (if v < 6 then (if v < 5 then 3 else 1) else (if v < 7 then 0 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else 1) else (if v < 11 then 0 else 2)) else (if v < 14 then (if v < 13 then -2 else 0) else (if v < 15 then -1 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -1 else 1) else (if v < 19 then 0 else 0)) else (if v < 22 then (if v < 21 then -2 else 2) else (if v < 23 then 1 else -1))) else (if v < 28 then (if v < 26 then (if v < 25 then 2 else 0) else (if v < 27 then -1 else -1)) else (if v < 30 then (if v < 29 then -1 else 3) else (if v < 31 then -2 else 0)))))
+private def pks_sb8_r28 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then 2 else -1)) else (if v < 6 then (if v < 5 then 2 else 1) else (if v < 7 then -2 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else -2) else (if v < 11 then 1 else 2)) else (if v < 14 then (if v < 13 then 3 else -2) else (if v < 15 then 1 else 0)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -1 else 0) else (if v < 19 then 1 else 2)) else (if v < 22 then (if v < 21 then 1 else 0) else (if v < 23 then 1 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then -2 else -1) else (if v < 27 then -2 else -1)) else (if v < 30 then (if v < 29 then 0 else -1) else (if v < 31 then 2 else 1)))))
+private def pks_sb8_r29 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 0) else (if v < 3 then 1 else 3)) else (if v < 6 then (if v < 5 then -1 else 1) else (if v < 7 then 0 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then 1 else -1) else (if v < 11 then 2 else -2)) else (if v < 14 then (if v < 13 then 0 else 0) else (if v < 15 then -3 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then -2 else 0) else (if v < 19 then 1 else 1)) else (if v < 22 then (if v < 21 then 1 else 1) else (if v < 23 then 0 else 2))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 1) else (if v < 27 then 0 else 2)) else (if v < 30 then (if v < 29 then 0 else -2) else (if v < 31 then -1 else 3)))))
+private def pks_sb8_r30 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 0) else (if v < 3 then -2 else -2)) else (if v < 6 then (if v < 5 then 2 else -2) else (if v < 7 then 0 else 0))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else -2) else (if v < 11 then 2 else 0)) else (if v < 14 then (if v < 13 then 2 else 0) else (if v < 15 then 0 else 2)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 0 else 2) else (if v < 19 then 0 else -2)) else (if v < 22 then (if v < 21 then 0 else 2) else (if v < 23 then 0 else 2))) else (if v < 28 then (if v < 26 then (if v < 25 then 4 else 0) else (if v < 27 then 0 else 0)) else (if v < 30 then (if v < 29 then 0 else 0) else (if v < 31 then 0 else 0)))))
+private def pks_sb8_r31 (v : Nat) : Int := (if v < 16 then (if v < 8 then (if v < 4 then (if v < 2 then (if v < 1 then 0 else 1) else (if v < 3 then 1 else 0)) else (if v < 6 then (if v < 5 then -1 else 0) else (if v < 7 then 2 else 1))) else (if v < 12 then (if v < 10 then (if v < 9 then 0 else 1) else (if v < 11 then -1 else 2)) else (if v < 14 then (if v < 13 then 3 else 0) else (if v < 15 then 0 else -1)))) else (if v < 24 then (if v < 20 then (if v < 18 then (if v < 17 then 1 else 2) else (if v < 19 then -2 else 1)) else (if v < 22 then (if v < 21 then -2 else -1) else (if v < 23 then -3 else 0))) else (if v < 28 then (if v < 26 then (if v < 25 then 1 else 2) else (if v < 27 then 0 else -1)) else (if v < 30 then (if v < 29 then 2 else -1) else (if v < 31 then -1 else 2)))))
 def pks_k32_sb8_tab (u v : Fin 32) : Int :=
-  match u.val with
-  | 0 => match v.val with | 0 => 2 | 1 => 1 | 2 => 0 | 3 => -3 | 4 => 3 | 5 => 0 | 6 => 1 | 7 => 0 | 8 => -1 | 9 => 0 | 10 => 1 | 11 => 0 | 12 => -2 | 13 => 1 | 14 => 0 | 15 => -3 | 16 => 0 | 17 => 1 | 18 => 2 | 19 => 1 | 20 => 1 | 21 => 0 | 22 => -1 | 23 => 0 | 24 => -1 | 25 => 2 | 26 => 1 | 27 => 2 | 28 => 2 | 29 => -1 | 30 => 0 | _ => -1
-  | 1 => match v.val with | 0 => 2 | 1 => 0 | 2 => 1 | 3 => -1 | 4 => 0 | 5 => 0 | 6 => 1 | 7 => 1 | 8 => -1 | 9 => 1 | 10 => 0 | 11 => -2 | 12 => 3 | 13 => 3 | 14 => -2 | 15 => 2 | 16 => -1 | 17 => 1 | 18 => 0 | 19 => 2 | 20 => 1 | 21 => 1 | 22 => 0 | 23 => 0 | 24 => -2 | 25 => 0 | 26 => 1 | 27 => -1 | 28 => -2 | 29 => 2 | 30 => -1 | _ => -1
-  | 2 => match v.val with | 0 => 2 | 1 => 2 | 2 => 2 | 3 => 0 | 4 => -1 | 5 => -1 | 6 => 1 | 7 => -1 | 8 => 0 | 9 => 0 | 10 => 2 | 11 => 0 | 12 => -1 | 13 => -1 | 14 => 3 | 15 => 1 | 16 => -1 | 17 => -1 | 18 => 1 | 19 => -1 | 20 => 2 | 21 => -2 | 22 => -2 | 23 => 0 | 24 => 1 | 25 => 1 | 26 => 1 | 27 => -1 | 28 => -2 | 29 => 2 | 30 => 0 | _ => 2
-  | 3 => match v.val with | 0 => -2 | 1 => -1 | 2 => -1 | 3 => 0 | 4 => 0 | 5 => -3 | 6 => 1 | 7 => 2 | 8 => 0 | 9 => 3 | 10 => 1 | 11 => 0 | 12 => 0 | 13 => -1 | 14 => 1 | 15 => 0 | 16 => 0 | 17 => -1 | 18 => 1 | 19 => 0 | 20 => 0 | 21 => 3 | 22 => 1 | 23 => 0 | 24 => -2 | 25 => 3 | 26 => -1 | 27 => 0 | 28 => 0 | 29 => 1 | 30 => 1 | _ => 2
-  | 4 => match v.val with | 0 => 2 | 1 => 0 | 2 => 0 | 3 => 0 | 4 => 1 | 5 => -1 | 6 => -1 | 7 => -1 | 8 => 4 | 9 => 0 | 10 => 0 | 11 => -2 | 12 => -1 | 13 => -1 | 14 => -1 | 15 => 1 | 16 => 2 | 17 => 0 | 18 => -2 | 19 => 2 | 20 => -1 | 21 => 1 | 22 => -1 | 23 => -1 | 24 => 0 | 25 => 0 | 26 => 2 | 27 => 0 | 28 => 1 | 29 => 1 | 30 => 3 | _ => 1
-  | 5 => match v.val with | 0 => 2 | 1 => -1 | 2 => -1 | 3 => 0 | 4 => 0 | 5 => 1 | 6 => -1 | 7 => 0 | 8 => 2 | 9 => 3 | 10 => -1 | 11 => 0 | 12 => 0 | 13 => 1 | 14 => 3 | 15 => 0 | 16 => -3 | 17 => 0 | 18 => -2 | 19 => 1 | 20 => 1 | 21 => 0 | 22 => 0 | 23 => 3 | 24 => 1 | 25 => 0 | 26 => -2 | 27 => 1 | 28 => 1 | 29 => 0 | 30 => 0 | _ => -1
-  | 6 => match v.val with | 0 => 2 | 1 => -1 | 2 => 0 | 3 => 3 | 4 => 1 | 5 => 0 | 6 => 1 | 7 => 2 | 8 => -1 | 9 => 0 | 10 => 1 | 11 => 0 | 12 => 2 | 13 => -3 | 14 => 2 | 15 => -1 | 16 => 1 | 17 => 0 | 18 => -1 | 19 => 0 | 20 => 0 | 21 => 1 | 22 => 0 | 23 => -1 | 24 => 0 | 25 => -1 | 26 => 2 | 27 => 3 | 28 => -1 | 29 => 0 | 30 => -1 | _ => -2
-  | 7 => match v.val with | 0 => -2 | 1 => 0 | 2 => -1 | 3 => 1 | 4 => 0 | 5 => 0 | 6 => 1 | 7 => 1 | 8 => 1 | 9 => -3 | 10 => 0 | 11 => 0 | 12 => -1 | 13 => 1 | 14 => 2 | 15 => 0 | 16 => 2 | 17 => 0 | 18 => 1 | 19 => 3 | 20 => 0 | 21 => 0 | 22 => -1 | 23 => 3 | 24 => -1 | 25 => -1 | 26 => 0 | 27 => 0 | 28 => 1 | 29 => 3 | 30 => -2 | _ => 0
-  | 8 => match v.val with | 0 => 2 | 1 => 1 | 2 => -3 | 3 => 2 | 4 => 2 | 5 => 1 | 6 => 3 | 7 => 0 | 8 => 1 | 9 => 0 | 10 => 0 | 11 => 1 | 12 => 1 | 13 => 0 | 14 => -2 | 15 => -1 | 16 => 1 | 17 => -2 | 18 => 0 | 19 => -1 | 20 => 1 | 21 => -2 | 22 => 2 | 23 => 1 | 24 => 0 | 25 => 1 | 26 => -1 | 27 => -2 | 28 => 0 | 29 => 1 | 30 => 1 | _ => 0
-  | 9 => match v.val with | 0 => 2 | 1 => 2 | 2 => 0 | 3 => 0 | 4 => -1 | 5 => -1 | 6 => -3 | 7 => 1 | 8 => -1 | 9 => 1 | 10 => -1 | 11 => 1 | 12 => 0 | 13 => 2 | 14 => 0 | 15 => -2 | 16 => 4 | 17 => 0 | 18 => 0 | 19 => 0 | 20 => 1 | 21 => 1 | 22 => 1 | 23 => 1 | 24 => 1 | 25 => -1 | 26 => -1 | 27 => 1 | 28 => -2 | 29 => 0 | 30 => 0 | _ => 2
-  | 10 => match v.val with | 0 => 2 | 1 => -4 | 2 => 1 | 3 => 1 | 4 => 0 | 5 => 0 | 6 => -1 | 7 => 1 | 8 => -2 | 9 => -2 | 10 => -1 | 11 => 1 | 12 => 0 | 13 => 2 | 14 => 1 | 15 => 1 | 16 => 0 | 17 => -2 | 18 => 1 | 19 => 1 | 20 => 0 | 21 => 0 | 22 => 1 | 23 => -1 | 24 => 2 | 25 => 2 | 26 => 1 | 27 => -1 | 28 => 2 | 29 => 0 | 30 => 1 | _ => 1
-  | 11 => match v.val with | 0 => -2 | 1 => -1 | 2 => 0 | 3 => 1 | 4 => 1 | 5 => 0 | 6 => 1 | 7 => 0 | 8 => 0 | 9 => 1 | 10 => 2 | 11 => 3 | 12 => -1 | 13 => 2 | 14 => -1 | 15 => 2 | 16 => 1 | 17 => 0 | 18 => -1 | 19 => 2 | 20 => 2 | 21 => -1 | 22 => -2 | 23 => -1 | 24 => 1 | 25 => 0 | 26 => -1 | 27 => 2 | 28 => -2 | 29 => -1 | 30 => 2 | _ => -1
-  | 12 => match v.val with | 0 => -2 | 1 => 0 | 2 => 1 | 3 => 1 | 4 => 2 | 5 => 2 | 6 => -1 | 7 => 1 | 8 => 0 | 9 => 2 | 10 => 1 | 11 => -3 | 12 => 2 | 13 => 2 | 14 => 1 | 15 => -1 | 16 => 1 | 17 => -1 | 18 => 2 | 19 => -2 | 20 => -1 | 21 => -1 | 22 => -2 | 23 => 0 | 24 => 1 | 25 => -1 | 26 => 0 | 27 => 0 | 28 => 1 | 29 => 1 | 30 => 2 | _ => 0
-  | 13 => match v.val with | 0 => -2 | 1 => 1 | 2 => -2 | 3 => 1 | 4 => 1 | 5 => 2 | 6 => -3 | 7 => -2 | 8 => 0 | 9 => 1 | 10 => 0 | 11 => 1 | 12 => 1 | 13 => 0 | 14 => 1 | 15 => 0 | 16 => 0 | 17 => 1 | 18 => 0 | 19 => 1 | 20 => 1 | 21 => 0 | 22 => 1 | 23 => 0 | 24 => 0 | 25 => 3 | 26 => 4 | 27 => -1 | 28 => -1 | 29 => 0 | 30 => -1 | _ => 0
-  | 14 => match v.val with | 0 => -2 | 1 => 1 | 2 => 3 | 3 => 0 | 4 => 0 | 5 => -1 | 6 => 1 | 7 => 2 | 8 => -1 | 9 => 0 | 10 => 0 | 11 => -1 | 12 => -1 | 13 => 0 | 14 => 0 | 15 => -1 | 16 => 0 | 17 => 1 | 18 => -3 | 19 => 0 | 20 => 2 | 21 => -1 | 22 => 3 | 23 => 2 | 24 => 1 | 25 => 0 | 26 => 2 | 27 => -1 | 28 => 1 | 29 => 0 | 30 => 2 | _ => -1
-  | 15 => match v.val with | 0 => 2 | 1 => 0 | 2 => 0 | 3 => 2 | 4 => -1 | 5 => 1 | 6 => -1 | 7 => 1 | 8 => -1 | 9 => 1 | 10 => 3 | 11 => 1 | 12 => -2 | 13 => 0 | 14 => 0 | 15 => 2 | 16 => 1 | 17 => 3 | 18 => 1 | 19 => -1 | 20 => -2 | 21 => 0 | 22 => 0 | 23 => 2 | 24 => -2 | 25 => 0 | 26 => 0 | 27 => -2 | 28 => 1 | 29 => -1 | 30 => 1 | _ => -1
-  | 16 => match v.val with | 0 => 0 | 1 => -2 | 2 => 1 | 3 => -1 | 4 => -1 | 5 => -1 | 6 => 0 | 7 => 0 | 8 => 2 | 9 => 2 | 10 => -1 | 11 => 3 | 12 => 1 | 13 => -1 | 14 => -2 | 15 => 0 | 16 => 0 | 17 => 0 | 18 => 3 | 19 => -1 | 20 => 1 | 21 => -1 | 22 => 0 | 23 => 2 | 24 => 0 | 25 => -2 | 26 => 3 | 27 => 1 | 28 => 1 | 29 => 1 | 30 => 0 | _ => 0
-  | 17 => match v.val with | 0 => 0 | 1 => 3 | 2 => 0 | 3 => 1 | 4 => 2 | 5 => -1 | 6 => 0 | 7 => -1 | 8 => -2 | 9 => 1 | 10 => 0 | 11 => 1 | 12 => 0 | 13 => 1 | 14 => 0 | 15 => 3 | 16 => -1 | 17 => -2 | 18 => -1 | 19 => 0 | 20 => -1 | 21 => 0 | 22 => 1 | 23 => 0 | 24 => -1 | 25 => -2 | 26 => 1 | 27 => 2 | 28 => 3 | 29 => 0 | 30 => -1 | _ => 2
-  | 18 => match v.val with | 0 => 0 | 1 => 1 | 2 => 1 | 3 => 2 | 4 => 1 | 5 => -2 | 6 => 0 | 7 => 1 | 8 => 3 | 9 => 0 | 10 => -2 | 11 => -1 | 12 => 0 | 13 => 1 | 14 => 1 | 15 => 2 | 16 => 1 | 17 => 2 | 18 => 2 | 19 => -1 | 20 => 2 | 21 => -1 | 22 => 1 | 23 => -2 | 24 => 0 | 25 => 1 | 26 => -1 | 27 => 0 | 28 => 1 | 29 => -2 | 30 => -2 | _ => -1
-  | 19 => match v.val with | 0 => 0 | 1 => 0 | 2 => 0 | 3 => -2 | 4 => 0 | 5 => 4 | 6 => 0 | 7 => 2 | 8 => -1 | 9 => 1 | 10 => -1 | 11 => -1 | 12 => -1 | 13 => -3 | 14 => -1 | 15 => 3 | 16 => 2 | 17 => 0 | 18 => 0 | 19 => 0 | 20 => 2 | 21 => 0 | 22 => 0 | 23 => 0 | 24 => 1 | 25 => 1 | 26 => -1 | 27 => 1 | 28 => 1 | 29 => 1 | 30 => -1 | _ => 1
-  | 20 => match v.val with | 0 => 0 | 1 => 1 | 2 => -1 | 3 => 0 | 4 => -1 | 5 => 0 | 6 => 2 | 7 => -1 | 8 => -1 | 9 => 2 | 10 => 0 | 11 => -1 | 12 => 0 | 13 => -1 | 14 => 1 | 15 => 0 | 16 => 0 | 17 => 1 | 18 => 3 | 19 => 4 | 20 => -1 | 21 => 0 | 22 => 2 | 23 => -1 | 24 => 3 | 25 => -2 | 26 => 0 | 27 => -1 | 28 => 0 | 29 => -1 | 30 => 1 | _ => 0
-  | 21 => match v.val with | 0 => 0 | 1 => 2 | 2 => 0 | 3 => 0 | 4 => 0 | 5 => 2 | 6 => 2 | 7 => 2 | 8 => 1 | 9 => -1 | 10 => -3 | 11 => 1 | 12 => -1 | 13 => 1 | 14 => 1 | 15 => 1 | 16 => -1 | 17 => -1 | 18 => 1 | 19 => -1 | 20 => -1 | 21 => 3 | 22 => -1 | 23 => 1 | 24 => 0 | 25 => 0 | 26 => 2 | 27 => 0 | 28 => -2 | 29 => -2 | 30 => 2 | _ => 0
-  | 22 => match v.val with | 0 => 0 | 1 => 2 | 2 => 1 | 3 => -1 | 4 => -3 | 5 => 1 | 6 => 0 | 7 => 0 | 8 => 2 | 9 => 0 | 10 => 3 | 11 => 1 | 12 => 1 | 13 => 1 | 14 => 0 | 15 => 0 | 16 => 1 | 17 => -3 | 18 => 0 | 19 => 0 | 20 => 0 | 21 => 2 | 22 => 1 | 23 => -1 | 24 => 1 | 25 => 1 | 26 => 0 | 27 => 0 | 28 => 2 | 29 => 0 | 30 => -1 | _ => -3
-  | 23 => match v.val with | 0 => 0 | 1 => 1 | 2 => -2 | 3 => 1 | 4 => -2 | 5 => 1 | 6 => 0 | 7 => 1 | 8 => 0 | 9 => -1 | 10 => 0 | 11 => 1 | 12 => 0 | 13 => 1 | 14 => 0 | 15 => -1 | 16 => -2 | 17 => 3 | 18 => 0 | 19 => -1 | 20 => 2 | 21 => 1 | 22 => 0 | 23 => -3 | 24 => 0 | 25 => -1 | 26 => 0 | 27 => 1 | 28 => 2 | 29 => 3 | 30 => 2 | _ => 1
-  | 24 => match v.val with | 0 => 0 | 1 => -2 | 2 => 0 | 3 => -2 | 4 => 0 | 5 => 2 | 6 => 2 | 7 => 0 | 8 => 2 | 9 => 0 | 10 => 2 | 11 => 0 | 12 => 0 | 13 => 2 | 14 => 2 | 15 => 0 | 16 => 1 | 17 => 1 | 18 => -1 | 19 => -1 | 20 => -1 | 21 => -1 | 22 => 3 | 23 => -1 | 24 => -1 | 25 => -1 | 26 => 1 | 27 => 1 | 28 => -1 | 29 => -1 | 30 => -1 | _ => 3
-  | 25 => match v.val with | 0 => 0 | 1 => 1 | 2 => 1 | 3 => 0 | 4 => -1 | 5 => 0 | 6 => 0 | 7 => -1 | 8 => 0 | 9 => -1 | 10 => -1 | 11 => 0 | 12 => 1 | 13 => 0 | 14 => 0 | 15 => 1 | 16 => 0 | 17 => 1 | 18 => 1 | 19 => 0 | 20 => -3 | 21 => -2 | 22 => 2 | 23 => 1 | 24 => 0 | 25 => 3 | 26 => -1 | 27 => 4 | 28 => -1 | 29 => 2 | 30 => 2 | _ => -1
-  | 26 => match v.val with | 0 => 0 | 1 => -1 | 2 => 2 | 3 => 1 | 4 => 0 | 5 => 1 | 6 => 2 | 7 => -5 | 8 => -1 | 9 => 0 | 10 => -1 | 11 => 0 | 12 => 1 | 13 => 0 | 14 => 1 | 15 => 0 | 16 => 2 | 17 => 1 | 18 => 0 | 19 => -1 | 20 => 2 | 21 => 3 | 22 => 0 | 23 => 1 | 24 => -1 | 25 => 0 | 26 => -1 | 27 => 0 | 28 => 1 | 29 => 0 | 30 => 1 | _ => 0
-  | 27 => match v.val with | 0 => 0 | 1 => 0 | 2 => 3 | 3 => 1 | 4 => 3 | 5 => 1 | 6 => 0 | 7 => 0 | 8 => 1 | 9 => 1 | 10 => 0 | 11 => 2 | 12 => -2 | 13 => 0 | 14 => -1 | 15 => -1 | 16 => -1 | 17 => 1 | 18 => 0 | 19 => 0 | 20 => -2 | 21 => 2 | 22 => 1 | 23 => -1 | 24 => 2 | 25 => 0 | 26 => -1 | 27 => -1 | 28 => -1 | 29 => 3 | 30 => -2 | _ => 0
-  | 28 => match v.val with | 0 => 0 | 1 => 1 | 2 => 2 | 3 => -1 | 4 => 2 | 5 => 1 | 6 => -2 | 7 => 1 | 8 => 1 | 9 => -2 | 10 => 1 | 11 => 2 | 12 => 3 | 13 => -2 | 14 => 1 | 15 => 0 | 16 => -1 | 17 => 0 | 18 => 1 | 19 => 2 | 20 => 1 | 21 => 0 | 22 => 1 | 23 => 0 | 24 => -2 | 25 => -1 | 26 => -2 | 27 => -1 | 28 => 0 | 29 => -1 | 30 => 2 | _ => 1
-  | 29 => match v.val with | 0 => 0 | 1 => 0 | 2 => 1 | 3 => 3 | 4 => -1 | 5 => 1 | 6 => 0 | 7 => 0 | 8 => 1 | 9 => -1 | 10 => 2 | 11 => -2 | 12 => 0 | 13 => 0 | 14 => -3 | 15 => -1 | 16 => -2 | 17 => 0 | 18 => 1 | 19 => 1 | 20 => 1 | 21 => 1 | 22 => 0 | 23 => 2 | 24 => 1 | 25 => 1 | 26 => 0 | 27 => 2 | 28 => 0 | 29 => -2 | 30 => -1 | _ => 3
-  | 30 => match v.val with | 0 => 0 | 1 => 0 | 2 => -2 | 3 => -2 | 4 => 2 | 5 => -2 | 6 => 0 | 7 => 0 | 8 => 0 | 9 => -2 | 10 => 2 | 11 => 0 | 12 => 2 | 13 => 0 | 14 => 0 | 15 => 2 | 16 => 0 | 17 => 2 | 18 => 0 | 19 => -2 | 20 => 0 | 21 => 2 | 22 => 0 | 23 => 2 | 24 => 4 | 25 => 0 | 26 => 0 | 27 => 0 | 28 => 0 | 29 => 0 | 30 => 0 | _ => 0
-  | _ => match v.val with | 0 => 0 | 1 => 1 | 2 => 1 | 3 => 0 | 4 => -1 | 5 => 0 | 6 => 2 | 7 => 1 | 8 => 0 | 9 => 1 | 10 => -1 | 11 => 2 | 12 => 3 | 13 => 0 | 14 => 0 | 15 => -1 | 16 => 1 | 17 => 2 | 18 => -2 | 19 => 1 | 20 => -2 | 21 => -1 | 22 => -3 | 23 => 0 | 24 => 1 | 25 => 2 | 26 => 0 | 27 => -1 | 28 => 2 | 29 => -1 | 30 => -1 | _ => 2
-
+  (if u.val < 16 then (if u.val < 8 then (if u.val < 4 then (if u.val < 2 then (if u.val < 1 then pks_sb8_r0 v.val else pks_sb8_r1 v.val) else (if u.val < 3 then pks_sb8_r2 v.val else pks_sb8_r3 v.val)) else (if u.val < 6 then (if u.val < 5 then pks_sb8_r4 v.val else pks_sb8_r5 v.val) else (if u.val < 7 then pks_sb8_r6 v.val else pks_sb8_r7 v.val))) else (if u.val < 12 then (if u.val < 10 then (if u.val < 9 then pks_sb8_r8 v.val else pks_sb8_r9 v.val) else (if u.val < 11 then pks_sb8_r10 v.val else pks_sb8_r11 v.val)) else (if u.val < 14 then (if u.val < 13 then pks_sb8_r12 v.val else pks_sb8_r13 v.val) else (if u.val < 15 then pks_sb8_r14 v.val else pks_sb8_r15 v.val)))) else (if u.val < 24 then (if u.val < 20 then (if u.val < 18 then (if u.val < 17 then pks_sb8_r16 v.val else pks_sb8_r17 v.val) else (if u.val < 19 then pks_sb8_r18 v.val else pks_sb8_r19 v.val)) else (if u.val < 22 then (if u.val < 21 then pks_sb8_r20 v.val else pks_sb8_r21 v.val) else (if u.val < 23 then pks_sb8_r22 v.val else pks_sb8_r23 v.val))) else (if u.val < 28 then (if u.val < 26 then (if u.val < 25 then pks_sb8_r24 v.val else pks_sb8_r25 v.val) else (if u.val < 27 then pks_sb8_r26 v.val else pks_sb8_r27 v.val)) else (if u.val < 30 then (if u.val < 29 then pks_sb8_r28 v.val else pks_sb8_r29 v.val) else (if u.val < 31 then pks_sb8_r30 v.val else pks_sb8_r31 v.val)))))
 /-- Precomputed `O(1)` lookup table for `pks_gf32_inv` on `F_32`. -/
 def pks_gf32_inv_tab (x : Fin 32) : Fin 32 :=
   match x.val with
@@ -348,37 +409,73 @@ def pks_gf32_inv_tab (x : Fin 32) : Fin 32 :=
   | 28 => ⟨3, by omega⟩ | 29 => ⟨19, by omega⟩ | 30 => ⟨20, by omega⟩ | _ => ⟨27, by omega⟩
 
 theorem pks_gf32_inv_eq_tab : ∀ x : Fin 32, pks_gf32_inv x = pks_gf32_inv_tab x := by
-  decide
+  have hb : pks_all32 (fun x => decide (pks_gf32_inv x = pks_gf32_inv_tab x)) = true := by decide
+  exact fun x => of_decide_eq_true (pks_of_all32 hb x)
 
 /-- Fast `O(1)`-lookup sum equivalent to `pks_kloosterman32_base`. -/
 def pks_kloosterman32_base_fast (u v : Fin 32) : Int :=
-  finSum (fun x : Fin 32 => bsign (xor (pks_bitDot5 u x) (pks_bitDot5 v (pks_gf32_inv_tab x))))
+  pks_sum32 (fun x : Fin 32 => bsign (xor (pks_bitDot5 u x) (pks_bitDot5 v (pks_gf32_inv_tab x))))
 
 /-- Fast `O(1)`-lookup sum equivalent to `pks_kloosterman32_semibent`. -/
 def pks_kloosterman32_semibent_fast (u v : Fin 32) : Int :=
-  finSum (fun x : Fin 32 =>
+  pks_sum32 (fun x : Fin 32 =>
     bsign (xor (xor (pks_bitDot5 u x) (pks_semiBent5 x))
                (pks_bitDot5 v (pks_gf32_inv_tab x))))
 
-set_option maxRecDepth 2048 in
 theorem pks_kloosterman32_base_eq_tab :
     ∀ u v : Fin 32, pks_kloosterman32_base u v = 4 * pks_k32_base8_tab u v := by
   have hfast : ∀ u v : Fin 32, pks_kloosterman32_base u v = pks_kloosterman32_base_fast u v := by
     intro u v; unfold pks_kloosterman32_base pks_kloosterman32_base_fast
+    rw [← pks_finSum32_eq_sum32]
     apply finSum_congr; intro x; rw [pks_gf32_inv_eq_tab x]
-  have htab : ∀ u v : Fin 32, pks_kloosterman32_base_fast u v = 4 * pks_k32_base8_tab u v := by
+  have htabb : pks_all32_2 (fun u v => decide (pks_kloosterman32_base_fast u v = 4 * pks_k32_base8_tab u v)) = true := by
     decide
-  intro u v; rw [hfast u v, htab u v]
+  intro u v; rw [hfast u v, of_decide_eq_true (pks_of_all32_2 htabb u v)]
 
-set_option maxRecDepth 2048 in
 theorem pks_kloosterman32_semibent_eq_tab :
     ∀ u v : Fin 32, pks_kloosterman32_semibent u v = 4 * pks_k32_sb8_tab u v := by
   have hfast : ∀ u v : Fin 32, pks_kloosterman32_semibent u v = pks_kloosterman32_semibent_fast u v := by
     intro u v; unfold pks_kloosterman32_semibent pks_kloosterman32_semibent_fast
+    rw [← pks_finSum32_eq_sum32]
     apply finSum_congr; intro x; rw [pks_gf32_inv_eq_tab x]
-  have htab : ∀ u v : Fin 32, pks_kloosterman32_semibent_fast u v = 4 * pks_k32_sb8_tab u v := by
+  have htabb : pks_all32_2 (fun u v => decide (pks_kloosterman32_semibent_fast u v = 4 * pks_k32_sb8_tab u v)) = true := by
     decide
-  intro u v; rw [hfast u v, htab u v]
+  intro u v; rw [hfast u v, of_decide_eq_true (pks_of_all32_2 htabb u v)]
+
+private def pks_vec5 (a : Fin 32) : Fin 5 → Bool
+  | ⟨0, _⟩ => (a.val % 2) == 1
+  | ⟨1, _⟩ => ((a.val / 2) % 2) == 1
+  | ⟨2, _⟩ => ((a.val / 4) % 2) == 1
+  | ⟨3, _⟩ => ((a.val / 8) % 2) == 1
+  | _ => ((a.val / 16) % 2) == 1
+
+private theorem pks_bitDot5_eq_bitVecDot :
+    ∀ a x : Fin 32, pks_bitDot5 a x = bitVecDot (pks_vec5 a) (pks_vec5 x) := by
+  have hb : pks_all32_2 (fun a x => decide (pks_bitDot5 a x = bitVecDot (pks_vec5 a) (pks_vec5 x))) = true := by
+    decide
+  exact fun a x => of_decide_eq_true (pks_of_all32_2 hb a x)
+
+private theorem pks_vec5_xor32 :
+    ∀ a b : Fin 32, pks_vec5 (pks_xor32 a b) = vecXor (pks_vec5 a) (pks_vec5 b) := by
+  have hb : pks_all32_2 (fun a b =>
+    let lhs := pks_vec5 (pks_xor32 a b)
+    let rhs := vecXor (pks_vec5 a) (pks_vec5 b)
+    decide (lhs ⟨0, by decide⟩ = rhs ⟨0, by decide⟩) &&
+    decide (lhs ⟨1, by decide⟩ = rhs ⟨1, by decide⟩) &&
+    decide (lhs ⟨2, by decide⟩ = rhs ⟨2, by decide⟩) &&
+    decide (lhs ⟨3, by decide⟩ = rhs ⟨3, by decide⟩) &&
+    decide (lhs ⟨4, by decide⟩ = rhs ⟨4, by decide⟩)) = true := by decide
+  intro a b
+  have hab := pks_of_all32_2 hb a b
+  rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hab
+  funext ⟨k, hk⟩
+  have hk5 : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 := by omega
+  rcases hk5 with rfl | rfl | rfl | rfl | rfl
+  · exact of_decide_eq_true hab.1.1.1.1
+  · exact of_decide_eq_true hab.1.1.1.2
+  · exact of_decide_eq_true hab.1.1.2
+  · exact of_decide_eq_true hab.1.2
+  · exact of_decide_eq_true hab.2
 
 theorem pks_kloosterman32_pure_eq_shift :
     ∀ α u v : Fin 32,
@@ -387,7 +484,11 @@ theorem pks_kloosterman32_pure_eq_shift :
       pks_gf32_trace (pks_gf32_mul α x) = pks_bitDot5 (pks_traceVec32 α) x :=
     pks_gf32_inv_involutive.2.2.2
   have hxor : ∀ a b x : Fin 32,
-      xor (pks_bitDot5 a x) (pks_bitDot5 b x) = pks_bitDot5 (pks_xor32 a b) x := by decide
+      xor (pks_bitDot5 a x) (pks_bitDot5 b x) = pks_bitDot5 (pks_xor32 a b) x := by
+    intro a b x
+    rw [pks_bitDot5_eq_bitVecDot a x, pks_bitDot5_eq_bitVecDot b x,
+        pks_bitDot5_eq_bitVecDot (pks_xor32 a b) x, pks_vec5_xor32 a b,
+        f2DotVec_xor_left]
   intro α u v
   unfold pks_kloosterman32_pure pks_kloosterman32_base
   apply finSum_congr; intro x
@@ -407,16 +508,22 @@ theorem pks_kloosterman32_orth_and_weil :
       (u ≠ pks_traceVec32 α ∨ v.val ≠ 0) →
       w3ef_abs (pks_kloosterman32_pure α u v) ≤ 12) ∧
     (∀ u v : Fin 32, w3ef_abs (pks_kloosterman32_semibent u v) ≤ 20) := by
-  have h1 : ∀ i j : Fin 32,
-      finSum (fun k : Fin 32 => pks_k32_base8_tab i k * pks_k32_base8_tab j k) =
-        if i = j then 64 else 0 := by decide
-  have h2 : ∀ i j : Fin 32,
-      finSum (fun k : Fin 32 => pks_k32_sb8_tab i k * pks_k32_sb8_tab j k) =
-        if i = j then 64 else 0 := by decide
-  have hbase_weil : ∀ u v : Fin 32, (u.val ≠ 0 ∨ v.val ≠ 0) →
-      w3ef_abs (pks_k32_base8_tab u v) ≤ 3 := by decide
-  have hsb_bound : ∀ u v : Fin 32, w3ef_abs (pks_k32_sb8_tab u v) ≤ 5 := by decide
-  refine ⟨h1, h2, ?_, ?_⟩
+  have h1b : pks_all32_2 (fun i j =>
+      decide (pks_sum32 (fun k : Fin 32 => pks_k32_base8_tab i k * pks_k32_base8_tab j k) =
+        if i = j then 64 else 0)) = true := by decide
+  have h2b : pks_all32_2 (fun i j =>
+      decide (pks_sum32 (fun k : Fin 32 => pks_k32_sb8_tab i k * pks_k32_sb8_tab j k) =
+        if i = j then 64 else 0)) = true := by decide
+  have hbase_weil_b : pks_all32_2 (fun u v =>
+      (decide (u.val = 0) && decide (v.val = 0)) || decide (w3ef_abs (pks_k32_base8_tab u v) ≤ 3)) = true := by
+    decide
+  have hsb_bound_b : pks_all32_2 (fun u v => decide (w3ef_abs (pks_k32_sb8_tab u v) ≤ 5)) = true := by
+    decide
+  have hnz_b : pks_all32_2 (fun a b => decide (a = b) || decide ((pks_xor32 a b).val ≠ 0)) = true := by
+    decide
+  refine ⟨fun i j => by rw [pks_finSum32_eq_sum32]; exact of_decide_eq_true (pks_of_all32_2 h1b i j),
+          fun i j => by rw [pks_finSum32_eq_sum32]; exact of_decide_eq_true (pks_of_all32_2 h2b i j),
+          ?_, ?_⟩
   · intro α u v hne
     rw [pks_kloosterman32_pure_eq_shift, pks_kloosterman32_base_eq_tab, w3ef_abs_mul]
     have h4 : w3ef_abs 4 = 4 := rfl
@@ -425,16 +532,26 @@ theorem pks_kloosterman32_orth_and_weil :
       cases hne with
       | inl hu =>
           left
-          have hnz : ∀ a b : Fin 32, a ≠ b → (pks_xor32 a b).val ≠ 0 := by decide
-          exact hnz u (pks_traceVec32 α) hu
+          have hx := pks_of_all32_2 hnz_b u (pks_traceVec32 α)
+          rw [Bool.or_eq_true] at hx
+          rcases hx with heq | hnz
+          · exact absurd (of_decide_eq_true heq) hu
+          · exact of_decide_eq_true hnz
       | inr hv => exact Or.inr hv
-    have hb := hbase_weil (pks_xor32 u (pks_traceVec32 α)) v hne'
-    omega
+    have hbw := pks_of_all32_2 hbase_weil_b (pks_xor32 u (pks_traceVec32 α)) v
+    rw [Bool.or_eq_true] at hbw
+    rcases hbw with hzz | hle3
+    · rw [Bool.and_eq_true] at hzz
+      rcases hne' with hnu | hnv
+      · exact absurd (of_decide_eq_true hzz.1) hnu
+      · exact absurd (of_decide_eq_true hzz.2) hnv
+    · have hb := of_decide_eq_true hle3
+      omega
   · intro u v
     rw [pks_kloosterman32_semibent_eq_tab, w3ef_abs_mul]
     have h4 : w3ef_abs 4 = 4 := rfl
     rw [h4]
-    have hb := hsb_bound u v
+    have hb := of_decide_eq_true (pks_of_all32_2 hsb_bound_b u v)
     omega
 
 /-- Principal `4 × 4` submatrix action `(Π_B W Π_B) w` on `Fin 32`. -/
@@ -600,7 +717,27 @@ theorem pks_canonLin2_32_spec :
       (∀ i : Fin 4, πInv (π i) = i) ∧
       (∀ j : Fin 4, π (πInv j) = j) ∧
       (∀ i : Fin 4, B1 i = B2 (π i)) := by
-  decide
+  have hb : pks_all32_2 (fun u v =>
+    decide (u.val = 0) || decide (v.val = 0) || decide (u = v) ||
+    (let (u', v') := pks_canonLin2Pair32 u v
+     let B1 := pks_lin2Plane32 u v
+     let B2 := pks_lin2Plane32 u' v'
+     let π := fun i => pks_findIdx4_32 B2 (B1 i)
+     let πInv := fun j => pks_findIdx4_32 B1 (B2 j)
+     pks_isCanonLin2_32 u' v' &&
+     decide (∀ i : Fin 4, πInv (π i) = i) &&
+     decide (∀ j : Fin 4, π (πInv j) = j) &&
+     decide (∀ i : Fin 4, B1 i = B2 (π i)))) = true := by decide
+  intro u v hu hv huv
+  have hx := pks_of_all32_2 hb u v
+  rw [Bool.or_eq_true, Bool.or_eq_true, Bool.or_eq_true] at hx
+  rcases hx with ((h1 | h2) | h3) | hok
+  · exact absurd (of_decide_eq_true h1) hu
+  · exact absurd (of_decide_eq_true h2) hv
+  · exact absurd (of_decide_eq_true h3) huv
+  · dsimp only at hok ⊢
+    rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hok
+    exact ⟨hok.1.1.1, of_decide_eq_true hok.1.1.2, of_decide_eq_true hok.1.2, of_decide_eq_true hok.2⟩
 
 /-- Scaled 5-qubit Clifford unitary `4 · (H^{⊗4} ⊗ I_1)` on `Fin 32`. -/
 def pks_clifford5_h4i_scaled (u v : Fin 32) : Int :=
@@ -613,7 +750,13 @@ def pks_clifford5_h4i_scaled (u v : Fin 32) : Int :=
 theorem pks_sb32_canon155_sylvester :
     ∀ u v : Fin 32, pks_isCanonLin2_32 u v = true →
       sek_sylvester4_pos (pks_deficitMat4_32 pks_k32_sb8_tab (pks_lin2Plane32 u v) 36 1) = true := by
-  decide
+  have hb : pks_all32_2 (fun u v =>
+      !(pks_isCanonLin2_32 u v) ||
+      sek_sylvester4_pos (pks_deficitMat4_32 pks_k32_sb8_tab (pks_lin2Plane32 u v) 36 1)) = true := by decide
+  intro u v hc
+  have hx := pks_of_all32_2 hb u v
+  rw [hc] at hx
+  exact hx
 
 /-- Certified Sylvester check across all 155 canonical linear 2-planes for single pure
     Kloosterman `W_1` (`t_1 = 9`): whenever `9 ∉ B` (avoiding the unique 2-element spike),
@@ -624,7 +767,22 @@ theorem pks_pure32_avoid_spike_canon155_sylvester :
       sek_sylvester4_pos (pks_deficitMat4_32
         (fun r c => pks_k32_base8_tab (pks_xor32 r ⟨9, by omega⟩) c)
         (pks_lin2Plane32 u v) 32 1) = true := by
-  decide
+  have hb : pks_all32_2 (fun u v =>
+      !(pks_isCanonLin2_32 u v) ||
+      decide (u.val = 9) || decide (v.val = 9) || decide ((pks_xor32 u v).val = 9) ||
+      sek_sylvester4_pos (pks_deficitMat4_32
+        (fun r c => pks_k32_base8_tab (pks_xor32 r ⟨9, by omega⟩) c)
+        (pks_lin2Plane32 u v) 32 1)) = true := by decide
+  intro u v hc ⟨hu, hv, hw⟩
+  have hx := pks_of_all32_2 hb u v
+  rw [hc] at hx
+  rw [Bool.or_eq_true, Bool.or_eq_true, Bool.or_eq_true, Bool.or_eq_true] at hx
+  rcases hx with (((h0 | h1) | h2) | h3) | hok
+  · cases h0
+  · exact absurd (of_decide_eq_true h1) hu
+  · exact absurd (of_decide_eq_true h2) hv
+  · exact absurd (of_decide_eq_true h3) hw
+  · exact hok
 
 /-- Certified Sylvester check across all 155 canonical linear 2-planes for the 4-element pure
     Kloosterman basis family `α ∈ {1, 2, 4, 8}` (`t_α ∈ {9, 20, 26, 13}`): for every linear
@@ -644,7 +802,27 @@ theorem pks_pure32_basis_canon155_sylvester :
       (sek_sylvester4_pos (pks_deficitMat4_32
           (fun r c => pks_k32_base8_tab (pks_xor32 r ⟨13, by omega⟩) c)
           (pks_lin2Plane32 u v) 24 1) = true) := by
-  decide
+  have hb : pks_all32_2 (fun u v =>
+      !(pks_isCanonLin2_32 u v) ||
+      sek_sylvester4_pos (pks_deficitMat4_32
+        (fun r c => pks_k32_base8_tab (pks_xor32 r ⟨9, by omega⟩) c) (pks_lin2Plane32 u v) 24 1) ||
+      sek_sylvester4_pos (pks_deficitMat4_32
+        (fun r c => pks_k32_base8_tab (pks_xor32 r ⟨20, by omega⟩) c) (pks_lin2Plane32 u v) 24 1) ||
+      sek_sylvester4_pos (pks_deficitMat4_32
+        (fun r c => pks_k32_base8_tab (pks_xor32 r ⟨26, by omega⟩) c) (pks_lin2Plane32 u v) 24 1) ||
+      sek_sylvester4_pos (pks_deficitMat4_32
+        (fun r c => pks_k32_base8_tab (pks_xor32 r ⟨13, by omega⟩) c) (pks_lin2Plane32 u v) 24 1)) = true := by
+    decide
+  intro u v hc
+  have hx := pks_of_all32_2 hb u v
+  rw [hc] at hx
+  rw [Bool.or_eq_true, Bool.or_eq_true, Bool.or_eq_true, Bool.or_eq_true] at hx
+  rcases hx with (((h0 | s1) | s2) | s3) | s4
+  · cases h0
+  · exact Or.inl s1
+  · exact Or.inr (Or.inl s2)
+  · exact Or.inr (Or.inr (Or.inl s3))
+  · exact Or.inr (Or.inr (Or.inr s4))
 
 /-- Helper lifting an `8`-scaled `Fin 32` submatrix bound to a `32`-scaled (`4 ×`) bound. -/
 theorem pks_lift_scale4_32 (W32 W8 : Fin 32 → Fin 32 → Int) (B : Fin 4 → Fin 32)

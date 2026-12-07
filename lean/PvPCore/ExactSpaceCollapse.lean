@@ -493,16 +493,16 @@ theorem bent_shift_forrelation_yes {m : Nat} (f_hat : BoolCubeFn m)
     rw [walshChar_zero_left, Int.one_mul, hbent y]
   rw [hcongr, cubeSum_const_one]
 
-/-- Pointwise XOR shift `x ⊕ t` on `{0,1}^m`. -/
-def xorVec {m : Nat} (x t : Fin m → Bool) : Fin m → Bool :=
-  fun k => xor (x k) (t k)
+/-- Pointwise XOR shift `x ⊕ t` on `{0,1}^m` (alias for `vecXor`). -/
+abbrev xorVec {m : Nat} (x t : Fin m → Bool) : Fin m → Bool :=
+  vecXor x t
 
 theorem xorVec_bsnoc {m : Nat} (x t : Fin m → Bool) (bx bt : Bool) :
     xorVec (bsnoc x bx) (bsnoc t bt) = bsnoc (xorVec x t) (xor bx bt) := by
   funext k
   refine Fin.lastCases ?_ (fun j => ?_) k
-  · simp [xorVec, bsnoc_last]
-  · simp [xorVec, bsnoc_castSucc]
+  · simp [vecXor, bsnoc_last]
+  · simp [vecXor, bsnoc_castSucc]
 
 /-- Reindexing `cubeSum` by any XOR translation `x ↦ x ⊕ t` leaves the sum unchanged. -/
 theorem cubeSum_xorShift {R : Type} [CommRingOps R] :
@@ -527,8 +527,8 @@ theorem cubeSum_xorShift {R : Type} [CommRingOps R] :
             cubeSum_xorShift (fun x => g (bsnoc x false)) t', CommRingOps.add_comm]
 
 theorem xorVec_involutive {m : Nat} (x t : Fin m → Bool) :
-    xorVec (xorVec x t) t = x := by
-  funext k; unfold xorVec; cases x k <;> cases t k <;> rfl
+    xorVec (xorVec x t) t = x :=
+  f2VecXor_cancel_right x t
 
 theorem andCount_symm {m : Nat} (S x : Fin m → Bool) :
     andCount S x = andCount x S := by
