@@ -36,4 +36,5 @@ import PvPCore.HomologicalCatalyticWindow
 import PvPCore.ReflectiveInstantiationFixedPoint
 import PvPCore.BaryogenesisTsirelsonFirewall
 import PvPCore.ThermodynamicCatalyticInversion
+import PvPCore.ScrambledExtremalAndKloosterman
 import PvPCore.AxiomAudit

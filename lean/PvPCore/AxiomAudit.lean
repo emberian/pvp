@@ -43,6 +43,7 @@ import PvPCore.HomologicalCatalyticWindow
 import PvPCore.ReflectiveInstantiationFixedPoint
 import PvPCore.BaryogenesisTsirelsonFirewall
 import PvPCore.ThermodynamicCatalyticInversion
+import PvPCore.ScrambledExtremalAndKloosterman
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -1356,3 +1357,19 @@ import PvPCore.ThermodynamicCatalyticInversion
 #print axioms PvPCore.tci_irreversible_4pass_cptp_exact_lower_bound
 #print axioms PvPCore.tci_surface_vs_volume_threshold
 #print axioms PvPCore.tci_3d_holographic_catalytic_inversion
+
+-- Coordinate-Free Secret-GL(2m, F_2) White-Box Extremal Recovery, Parseval Coset-Balance, GL(n, F_2) Extended-Derivation Covariance, and F_{2^c} Kloosterman Stabilizer Separation
+#print axioms PvPCore.sek_affine_scrambled_bent_dual
+#print axioms PvPCore.sek_bent_affine_on_m_plane_forces_other_cosets_balanced
+#print axioms PvPCore.sek_secret_flat_m_plane_single_query_break
+#print axioms PvPCore.sek_gl_derivative_degree_invariance
+#print axioms PvPCore.sek_gl_second_derivative_kernel_covariance
+#print axioms PvPCore.sek_gl_extDerivAlgebra_covariance
+#print axioms PvPCore.sek_scalar_symmetry_shift_equation
+#print axioms PvPCore.sek_field_inv_involutive
+#print axioms PvPCore.sek_perm_unitary_orthogonal
+#print axioms PvPCore.sek_gf2c_pow_inv_bijection
+#print axioms PvPCore.sek_kloosterman16_pure_weil_bound
+#print axioms PvPCore.sek_quad4_nonneg_of_sylvester
+#print axioms PvPCore.sek_kloosterman_c4_beats_stabilizer_retention
+#print axioms PvPCore.sek_kloosterman_c4_basis_family_three_quarters
