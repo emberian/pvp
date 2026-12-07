@@ -10,6 +10,7 @@ import PvPBridge.DyadicCrtBQL
 import PvPBridge.CatalyticQuantumBridge
 import PvPBridge.BentDesignBridge
 import PvPBridge.KolmogorovEFIBridge
+import PvPBridge.QuantumMCSPBridge
 
 -- Module 1: DyadicCrtBQL (ZSqrt2 / DyadicQ CommRing, regular rep, bi-diagonal Cramer minors, Primorial CRT)
 #print axioms PvPCore.ZSqrt2.instCommRing
@@ -66,3 +67,19 @@ import PvPBridge.KolmogorovEFIBridge
 #print axioms PvPBridge.pvp_matTrace_eq_matrix_trace
 #print axioms PvPBridge.pvp_matMul_eq_matrix_mul
 #print axioms PvPBridge.dyadic_efi_marginals_matrix_bridge
+
+-- Module 6: QuantumMCSPBridge (Circuit finsets, <=16b sparse quantum anticheckers, GapMCSP magnification, & OPS19 majority sharpness)
+#print axioms PvPBridge.mem_circuitFinsetLe
+#print axioms PvPBridge.card_circuitFinsetLe_poly_bound
+#print axioms PvPBridge.inMQCSP_mem_quantumComputableSet
+#print axioms PvPBridge.inCleanMCSP_mem_quantumComputableSet
+#print axioms PvPBridge.inCMCSP_mem_quantumComputableSet
+#print axioms PvPBridge.hardTable_notMem_quantumComputableSet
+#print axioms PvPBridge.quantum_good_string_sixteenth_refutation
+#print axioms PvPBridge.quantum_exists_sparse_antichecker
+#print axioms PvPBridge.quantum_exists_sparse_antichecker_of_le
+#print axioms PvPBridge.quantum_exists_sparse_antichecker_poly
+#print axioms PvPBridge.mqcsp_exists_sparse_antichecker
+#print axioms PvPBridge.cmcsp_exists_sparse_antichecker
+#print axioms PvPBridge.gapMCSP_noSet_forces_quantum_antichecker
+#print axioms PvPBridge.point_indicators_require_full_antichecker

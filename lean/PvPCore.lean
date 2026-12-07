@@ -18,6 +18,7 @@ import PvPCore.Syntax
 import PvPCore.MetaCAPP
 import PvPCore.WAYCatalytic
 import PvPCore.KoszulGoI
+import PvPCore.QuantumMCSP
 import PvPCore.QuantumKolmogorovEFI
 import PvPCore.TensorIdempotence
 import PvPCore.AxiomAudit
