@@ -14,7 +14,7 @@
 use crate::common::C64;
 
 /// Deterministic SplitMix64 PRNG (re-exported from `crate::common`).
-pub type Rng64 = crate::common::SplitMix64;
+use crate::common::SplitMix64;
 
 // ---------------------------------------------------------------------------
 // Part 1: Exact 3-Qubit GHZ / Mermin Non-Local Parity Game
@@ -160,18 +160,8 @@ impl StabilizerTableau {
     }
 
     #[inline]
-    pub fn num_qubits(&self) -> usize {
-        self.n
-    }
-
-    #[inline]
     fn get_x(&self, row: usize, q: usize) -> u8 {
         ((self.x[row * self.words + (q / 64)] >> (q % 64)) & 1) as u8
-    }
-
-    #[inline]
-    fn get_z(&self, row: usize, q: usize) -> u8 {
-        ((self.z[row * self.words + (q / 64)] >> (q % 64)) & 1) as u8
     }
 
     #[inline]
@@ -313,7 +303,7 @@ impl StabilizerTableau {
     }
 
     /// Exact Aaronson–Gottesman projective `Z`-basis measurement of qubit `q`.
-    pub fn measure_z(&mut self, q: usize, rng: &mut Rng64) -> bool {
+    pub fn measure_z(&mut self, q: usize, rng: &mut SplitMix64) -> bool {
         let mut pivot: Option<usize> = None;
         for p in self.n..(2 * self.n) {
             if self.get_x(p, q) != 0 {
@@ -361,22 +351,12 @@ impl StabilizerTableau {
     }
 
     /// Measure all `n` qubits sequentially in the computational (`Z`) basis.
-    pub fn measure_all_z(&mut self, rng: &mut Rng64) -> Vec<bool> {
+    pub fn measure_all_z(&mut self, rng: &mut SplitMix64) -> Vec<bool> {
         let mut out = Vec::with_capacity(self.n);
         for q in 0..self.n {
             out.push(self.measure_z(q, rng));
         }
         out
-    }
-
-    /// Read `(x_bit, z_bit)` of row `row` on qubit `q` (helper for diagnostic tests).
-    pub fn row_pauli(&self, row: usize, q: usize) -> (u8, u8) {
-        (self.get_x(row, q), self.get_z(row, q))
-    }
-
-    /// Read sign bit (`0` for `+`, `1` for `-`) of row `row`.
-    pub fn row_sign(&self, row: usize) -> u8 {
-        self.r[row]
     }
 }
 
@@ -411,7 +391,7 @@ impl Hlf2DInstance {
         }
     }
 
-    pub fn random(l: usize, rng: &mut Rng64) -> Self {
+    pub fn random(l: usize, rng: &mut SplitMix64) -> Self {
         let mut inst = Self::empty(l);
         for d in &mut inst.diag {
             *d = rng.next_bool();
@@ -634,7 +614,7 @@ impl Hlf2DInstance {
     /// Fast verification against a precomputed `F_2` kernel basis.
     pub fn verifies_solution_with_basis(&self, z: &[bool], basis: &[Vec<bool>]) -> bool {
         for y in basis {
-            if f2_dot(z, y) != self.hidden_linear(y) {
+            if crate::common::gf2_dot_slice(z, y) != self.hidden_linear(y) {
                 return false;
             }
         }
@@ -648,7 +628,7 @@ impl Hlf2DInstance {
     /// - Layer 4: Vertical-even nearest-neighbor `CZ` matching   (`r % 2 == 0`)
     /// - Layer 5: Vertical-odd nearest-neighbor `CZ` matching    (`r % 2 == 1`)
     /// - Layer 6: `H` on all `L²` qubits, followed by computational-basis measurement.
-    pub fn sample_depth6_qnc0(&self, rng: &mut Rng64) -> Vec<bool> {
+    pub fn sample_depth6_qnc0(&self, rng: &mut SplitMix64) -> Vec<bool> {
         let l = self.l;
         let n = l * l;
         let mut tab = StabilizerTableau::new(n);
@@ -711,17 +691,6 @@ impl Hlf2DInstance {
         }
         tab.measure_all_z(rng)
     }
-}
-
-/// Exact `F_2` inner product `u · v mod 2`.
-#[inline]
-pub fn f2_dot(u: &[bool], v: &[bool]) -> bool {
-    debug_assert_eq!(u.len(), v.len());
-    let mut acc = false;
-    for (&a, &b) in u.iter().zip(v.iter()) {
-        acc ^= a && b;
-    }
-    acc
 }
 
 // ---------------------------------------------------------------------------
@@ -929,16 +898,16 @@ impl BoolGateTree {
     }
 
     /// Generate a random (possibly long-range non-geometric) depth-`d` gate tree.
-    pub fn random_nongeometric(l: usize, depth: usize, rng: &mut Rng64) -> Self {
+    pub fn random_nongeometric(l: usize, depth: usize, rng: &mut SplitMix64) -> Self {
         if depth == 0 {
-            let kind = rng.gen_range(4);
+            let kind = rng.next_usize(4);
             let n = l * l;
             let nh = l * l.saturating_sub(1);
             let nv = l.saturating_sub(1) * l;
             match kind {
-                0 | 1 => Self::Input(Grid2DInputWire::Diag(rng.gen_range(n))),
-                2 if nh > 0 => Self::Input(Grid2DInputWire::HEdge(rng.gen_range(nh))),
-                3 if nv > 0 => Self::Input(Grid2DInputWire::VEdge(rng.gen_range(nv))),
+                0 | 1 => Self::Input(Grid2DInputWire::Diag(rng.next_usize(n))),
+                2 if nh > 0 => Self::Input(Grid2DInputWire::HEdge(rng.next_usize(nh))),
+                3 if nv > 0 => Self::Input(Grid2DInputWire::VEdge(rng.next_usize(nv))),
                 _ => Self::Const(rng.next_bool()),
             }
         } else {
@@ -984,7 +953,7 @@ impl Nc0GridCircuit {
     }
 
     /// Generate a random non-geometric depth-`d` `NC^0` circuit on the `L × L` grid.
-    pub fn random_nongeometric(l: usize, depth: usize, rng: &mut Rng64) -> Self {
+    pub fn random_nongeometric(l: usize, depth: usize, rng: &mut SplitMix64) -> Self {
         let n = l * l;
         let mut outputs = Vec::with_capacity(n);
         for _ in 0..n {
@@ -1062,7 +1031,7 @@ pub struct RefutationWitness {
 pub fn find_clean_triple_and_refute(
     circuit: &Nc0GridCircuit,
     m: usize,
-    rng: &mut Rng64,
+    rng: &mut SplitMix64,
 ) -> Option<RefutationWitness> {
     let l = star_grid_l(m);
     assert_eq!(circuit.l, l);
@@ -1168,7 +1137,7 @@ pub fn find_clean_triple_and_refute(
         debug_assert_eq!(target, x0 || x1 || x2);
 
         let z_cl = circuit.eval(&inst);
-        let dot_cl = f2_dot(&z_cl, &y);
+        let dot_cl = crate::common::gf2_dot_slice(&z_cl, &y);
         let local_xor =
             (if x0 { local[0].1 } else { local[0].0 })
                 ^ (if x1 { local[1].1 } else { local[1].0 })
@@ -1179,7 +1148,7 @@ pub fn find_clean_triple_and_refute(
             wins += 1;
         } else if failing.is_none() {
             let z_q = inst.sample_depth6_qnc0(rng);
-            let q_ok = f2_dot(&z_q, &y) == target && inst.verifies_solution(&z_q);
+            let q_ok = crate::common::gf2_dot_slice(&z_q, &y) == target && inst.verifies_solution(&z_q);
             failing = Some(((x0, x1, x2), dot_cl, target, q_ok));
         }
     }

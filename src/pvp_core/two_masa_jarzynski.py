@@ -48,15 +48,20 @@ from typing import Sequence
 import numpy as np
 
 from .dyadic import Dyadic, DyadicMat
-from .kloosterman_triple import (
+from .gf2 import (
     PRIM_POLYS,
+    fwht_inplace,
+    gf2_rank_bitrows,
+    gf2_rref,
+    gf2m_mul,
+    gf2m_pow,
+    gf2m_trace_table,
+)
+from .kloosterman_triple import (
     count_flat_2planes_exhaustive,
     evaluate_triple_island_functional,
-    fwht_inplace,
-    gf2n_mul,
-    gf2n_pow,
-    gf2n_trace_table,
 )
+from .quantum_ops import local_clifford_min_branching
 
 
 # =============================================================================
@@ -400,37 +405,16 @@ def synthesize_clifford_lagrangian_to_z(
     C = np.eye(1 << n, dtype=np.complex128)
     gates: list[str] = []
 
-    def rref_pair(Xm: np.ndarray, Zm: np.ndarray) -> tuple[np.ndarray, np.ndarray, list[int]]:
-        Xm, Zm = Xm.copy(), Zm.copy()
-        piv_cols: list[int] = []
-        row = 0
-        for col in range(n):
-            piv = None
-            for r in range(row, n):
-                if Xm[r, col]:
-                    piv = r
-                    break
-            if piv is None:
-                continue
-            if piv != row:
-                Xm[[row, piv]] = Xm[[piv, row]]
-                Zm[[row, piv]] = Zm[[piv, row]]
-            for r in range(n):
-                if r != row and Xm[r, col]:
-                    Xm[r] ^= Xm[row]
-                    Zm[r] ^= Zm[row]
-            piv_cols.append(col)
-            row += 1
-        return Xm, Zm, piv_cols
-
-    X, Z, piv_cols = rref_pair(X, Z)
+    aug, piv_cols = gf2_rref(np.hstack([X, Z]), max_cols=n)
+    X, Z = aug[:, :n].copy(), aug[:, n:].copy()
     free_cols = [q for q in range(n) if q not in piv_cols]
     for q in free_cols:
         X[:, q], Z[:, q] = Z[:, q].copy(), X[:, q].copy()
         C = embed_unitary(H_mat, n, [q]) @ C
         gates.append(f"H({q})")
 
-    X, Z, piv_cols = rref_pair(X, Z)
+    aug, piv_cols = gf2_rref(np.hstack([X, Z]), max_cols=n)
+    X, Z = aug[:, :n].copy(), aug[:, n:].copy()
     if len(piv_cols) != n or not np.array_equal(X, np.eye(n, dtype=np.uint8)):
         raise ValueError("Input vectors are not linearly independent over F_2^{2n}")
     if not np.array_equal(Z, Z.T):
@@ -532,49 +516,6 @@ class MasaDefectProfile:
     recovered_monomial_residual: float | None
 
 
-def min_local_clifford_branching(U: np.ndarray) -> tuple[float, tuple[str, str]]:
-    """Exact exhaustive minimization of ||L1 U L2||_{inf->inf} - 1 over ALL 24^{2n}
-    local 1-qubit Clifford pairs (L1, L2) in Cl_1^{otimes n} x Cl_1^{otimes n}.
-
-    Because ||.||_{inf->inf} is invariant under left/right monomial Cliffords (order 8),
-    the quotient Mon_1 \\ Cl_1 has size 24 / 8 = 3, reducing the exact optimum to
-    3^n x 3^n stabilizer-axis combinations ({I, H, H S^dag} on left, {I, H, S H} on right).
-    """
-    U_c = np.asarray(U, dtype=np.complex128)
-    dim = U_c.shape[0]
-    n = dim.bit_length() - 1
-    I2 = np.eye(2, dtype=np.complex128)
-    H = DyadicMat.hadamard().to_float().astype(np.complex128)
-    S = np.diag([1.0 + 0j, 1j])
-    names = ("Z", "X", "Y")
-    left_1 = (I2, H, H @ S.conj().T)
-    right_1 = (I2, H, S @ H)
-
-    L1_list, L1_nm = [np.array([[1.0 + 0j]])], [""]
-    L2_list, L2_nm = [np.array([[1.0 + 0j]])], [""]
-    for _ in range(n):
-        L1_list = [np.kron(a, b) for a in L1_list for b in left_1]
-        L1_nm = [a + b for a in L1_nm for b in names]
-        L2_list = [np.kron(a, b) for a in L2_list for b in right_1]
-        L2_nm = [a + b for a in L2_nm for b in names]
-
-    L1 = np.array(L1_list)
-    L2 = np.array(L2_list)
-    LU = np.einsum("iab,bc->iac", L1, U_c)
-    best = float("inf")
-    best_pair = ("", "")
-    for i in range(len(L1)):
-        prod = np.einsum("ab,jbc->jac", LU[i], L2)
-        norms = np.max(np.sum(np.abs(prod), axis=2), axis=1) - 1.0
-        j = int(np.argmin(norms))
-        if float(norms[j]) < best:
-            best = float(norms[j])
-            best_pair = (L1_nm[i], L2_nm[j])
-    if abs(best) < 1e-12:
-        best = 0.0
-    return max(0.0, best), best_pair
-
-
 def compute_omega_masa(U: np.ndarray, name: str = "", tol: float = 1e-10) -> MasaDefectProfile:
     """Evaluate Omega_MASA(U) = min_{Lagrangian L} E_U(L), plus local-Clifford branching,
     Triple-Island diagnostics, fast rank threshold tau_rank, and zero-locus frame recovery.
@@ -598,7 +539,7 @@ def compute_omega_masa(U: np.ndarray, name: str = "", tol: float = 1e-10) -> Mas
     is_single = rec is not None and rec.monomial_branching_residual <= 1e-9
 
     tri = evaluate_triple_island_functional(name, U_c)
-    loc_min, _ = min_local_clifford_branching(U_c)
+    loc_min, _, _ = local_clifford_min_branching(U_c, mode="bilateral", exact=True)
     return MasaDefectProfile(
         name=name,
         n_qubits=n,
@@ -992,20 +933,6 @@ def run_dyadic_coe_to_cue_crossover(
 # =============================================================================
 
 
-def _f2_rank_bitrows(rows: Sequence[int]) -> int:
-    """Exact rank over F_2 of a matrix whose rows are packed as arbitrary-precision Python ints."""
-    basis: dict[int, int] = {}
-    for r in rows:
-        while r:
-            msb = r.bit_length() - 1
-            if msb in basis:
-                r ^= basis[msb]
-            else:
-                basis[msb] = r
-                break
-    return len(basis)
-
-
 @lru_cache(maxsize=32)
 def _monomial_masks_up_to(n: int, max_deg: int) -> tuple[int, ...]:
     masks: list[int] = []
@@ -1026,7 +953,7 @@ def _eval_rank_on_support(support: Sequence[int], masks: Sequence[int]) -> int:
             if (x & m) == m:
                 row |= 1 << idx
         rows.append(row)
-    return _f2_rank_bitrows(rows)
+    return gf2_rank_bitrows(rows)
 
 
 def exact_algebraic_immunity_rank_triple(bits: Sequence[int] | np.ndarray) -> tuple[int, int, int]:
@@ -1087,18 +1014,18 @@ def artin_schreier_point_count_char2(
     if b == 0:
         raise ValueError("b must be nonzero for full genus g = k curve")
     if tr is None:
-        tr = gf2n_trace_table(n, poly)
+        tr = gf2m_trace_table(n, poly)
     N = 1 << n
     k = len(coeffs)
     count = 2
     for z in range(1, N):
-        iz = gf2n_pow(z, N - 2, n, poly)
-        iz2 = gf2n_mul(iz, iz, n, poly)
+        iz = gf2m_pow(z, N - 2, n, poly)
+        iz2 = gf2m_mul(iz, iz, n, poly)
         cur = iz
-        acc = gf2n_mul(b, z, n, poly)
+        acc = gf2m_mul(b, z, n, poly)
         for j in range(k):
-            acc ^= gf2n_mul(int(coeffs[j]), cur, n, poly)
-            cur = gf2n_mul(cur, iz2, n, poly)
+            acc ^= gf2m_mul(int(coeffs[j]), cur, n, poly)
+            cur = gf2m_mul(cur, iz2, n, poly)
         if tr[acc] == 0:
             count += 2
     return count
@@ -1142,8 +1069,8 @@ def build_growing_genus_artin_schreier(
     N = 1 << n
     opt = (n + 1) // 2
     k = n // 2
-    tr = gf2n_trace_table(n, poly)
-    inv = [0] + [gf2n_pow(z, N - 2, n, poly) for z in range(1, N)]
+    tr = gf2m_trace_table(n, poly)
+    inv = [0] + [gf2m_pow(z, N - 2, n, poly) for z in range(1, N)]
 
     klo_bits = np.array([tr[inv[z]] for z in range(N)], dtype=np.uint8)
     klo_ai, klo_rk, M_top = exact_algebraic_immunity_rank_triple(klo_bits)
@@ -1153,11 +1080,11 @@ def build_growing_genus_artin_schreier(
     inv_pows = np.zeros((k, N), dtype=np.int64)
     for z in range(1, N):
         iz = inv[z]
-        iz2 = gf2n_mul(iz, iz, n, poly)
+        iz2 = gf2m_mul(iz, iz, n, poly)
         cur = iz
         for j in range(k):
             inv_pows[j, z] = cur
-            cur = gf2n_mul(cur, iz2, n, poly)
+            cur = gf2m_mul(cur, iz2, n, poly)
 
     xs_arr = np.arange(N, dtype=np.int64)
     parity_lut = np.array([bin(i).count("1") & 1 for i in range(N)], dtype=np.uint8)
@@ -1176,7 +1103,7 @@ def build_growing_genus_artin_schreier(
         for j in range(k):
             aj = coeffs[j]
             for z in range(1, N):
-                vals[z] ^= gf2n_mul(aj, int(inv_pows[j, z]), n, poly)
+                vals[z] ^= gf2m_mul(aj, int(inv_pows[j, z]), n, poly)
         h_bits = tr[vals].copy()
         h_pm1 = np.where(h_bits == 1, -1.0, 1.0)
         wh = fwht_inplace(h_pm1)

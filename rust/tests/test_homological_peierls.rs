@@ -8,9 +8,8 @@
 //! - 4D `(2,2)` Toric Code `4m` open membrane tension, loop meta-checks, and girth-4 rigidity.
 //! - Exact integer verification of `BDL26` (`arXiv:2605.10943`) de Sitter volume threshold.
 
-use pvp_core_rs::homological_peierls::{
-    CubicalTorusComplex, F2Chain, SplitRng64, bdl26_exact_round_factors,
-};
+use pvp_core_rs::common::{BitVec, SplitMix64};
+use pvp_core_rs::homological_peierls::{CubicalTorusComplex, bdl26_exact_round_factors};
 
 #[test]
 fn test_css_orthogonality_and_poincare_duality_all_d_k() {
@@ -39,12 +38,12 @@ fn test_css_orthogonality_and_poincare_duality_all_d_k() {
         );
 
         // Verify Poincaré duality intertwines ∂_k and δ_{d-k} on random k-chains
-        let mut rng = SplitRng64::new((d as u64) * 1000 + (l as u64) * 100 + k as u64);
+        let mut rng = SplitMix64::new((d as u64) * 1000 + (l as u64) * 100 + k as u64);
         let cob_dual = cplx.coboundary_map(d - k);
         for _ in 0..16 {
-            let mut chain = F2Chain::zeros(cplx.num_cells(k));
+            let mut chain = BitVec::zeros(cplx.num_cells(k));
             for _ in 0..17 {
-                chain.toggle(rng.gen_range(chain.ncells));
+                chain.toggle(rng.next_usize(chain.len()));
             }
             let lhs = cplx.poincare_dual(k - 1, &d_k.apply(&chain));
             let rhs = cob_dual.apply(&cplx.poincare_dual(k, &chain));
@@ -154,12 +153,12 @@ fn test_d_le_3_toric_energy_2_logical_string_paths() {
             prev = cur;
         }
         let closed = prev;
-        assert!(closed.inner_f2(&sheet), "Logical string must intersect dual sheet once");
+        assert!(closed.ip2(&sheet), "Logical string must intersect dual sheet once");
 
         // Independent linear-algebra check: closed ∉ im(∂_2)
         let im_d2_rows = d2.to_bit_matrix().transpose();
         assert!(
-            !im_d2_rows.in_row_space(&closed.words),
+            !im_d2_rows.in_row_space(&closed.words()),
             "Closed string must be homologically non-trivial (∉ im ∂_2)"
         );
     }
@@ -185,10 +184,10 @@ fn test_d_le_3_toric_energy_2_logical_string_paths() {
         prev = cur;
     }
     let closed_dual = prev;
-    assert!(closed_dual.inner_f2(&dual_sheet_2cycle));
+    assert!(closed_dual.ip2(&dual_sheet_2cycle));
     let im_cob1_rows = cob1.to_bit_matrix().transpose();
     assert!(
-        !im_cob1_rows.in_row_space(&closed_dual.words),
+        !im_cob1_rows.in_row_space(&closed_dual.words()),
         "Closed dual string in (3,2) Toric Code must be cohomologically non-trivial (∉ im δ_1)"
     );
 }
@@ -235,10 +234,10 @@ fn test_4d_toric_membrane_4m_tension_and_girth4_metachecks() {
         assert!(d2.apply(&closed_mem).is_zero());
         let dual_sheet = cplx.dual_sheet_k2();
         assert!(cob2.apply(&dual_sheet).is_zero());
-        assert!(closed_mem.inner_f2(&dual_sheet));
+        assert!(closed_mem.ip2(&dual_sheet));
         if l == 4 {
             let d3_rows = cplx.boundary_map(3).to_bit_matrix().transpose();
-            assert!(!d3_rows.in_row_space(&closed_mem.words));
+            assert!(!d3_rows.in_row_space(&closed_mem.words()));
         }
     }
 
@@ -251,7 +250,7 @@ fn test_4d_toric_membrane_4m_tension_and_girth4_metachecks() {
 
     // Every single one of the 1536 physical 2-cell qubits has exact boundary & coboundary weight 4!
     for q in 0..cplx.num_cells(2) {
-        let mut e = F2Chain::zeros(cplx.num_cells(2));
+        let mut e = BitVec::zeros(cplx.num_cells(2));
         e.set(q, true);
         let sx = d2.apply(&e);
         let sz = cob2.apply(&e);
@@ -262,12 +261,12 @@ fn test_4d_toric_membrane_4m_tension_and_girth4_metachecks() {
     }
 
     // 2,000 random X- and Z-error patterns of weights 1..=25 on T_4^4: zero syndromes of weight 1, 2, or 3!
-    let mut rng = SplitRng64::new(0x4D22_701C_2026_0001);
+    let mut rng = SplitMix64::new(0x4D22_701C_2026_0001);
     for trial in 0..2_000 {
         let w = 1 + (trial % 25);
-        let mut e = F2Chain::zeros(cplx.num_cells(2));
+        let mut e = BitVec::zeros(cplx.num_cells(2));
         for _ in 0..w {
-            e.toggle(rng.gen_range(e.ncells));
+            e.toggle(rng.next_usize(e.len()));
         }
         let sx = d2.apply(&e);
         assert!(d1.apply(&sx).is_zero());
@@ -285,7 +284,7 @@ fn test_4d_toric_membrane_4m_tension_and_girth4_metachecks() {
     let t2_4 = CubicalTorusComplex::new(2, 4);
     let d1_4 = t2_4.boundary_map(1);
     let n_edges = t2_4.num_cells(1); // 32
-    let mut c = F2Chain::zeros(n_edges);
+    let mut c = BitVec::zeros(n_edges);
     for i in 0..n_edges {
         c.toggle(i);
         assert!(!d1_4.apply(&c).is_zero(), "Weight-1 1-cycle impossible");

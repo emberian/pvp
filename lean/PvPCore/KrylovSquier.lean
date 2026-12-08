@@ -32,59 +32,7 @@ namespace PvPCore
 
 open CommRingOps
 
-/-! ### Part 0: Product Reindexing, Conjugated Powers, and Vectors over a Commutative Ring -/
-
-private theorem div_lt_of_lt_mul_comm {k m n : Nat} (h : k < m * n) : k / n < m :=
-  (Nat.div_lt_iff_lt_mul (Nat.pos_of_ne_zero (fun hn => by subst hn; rw [Nat.mul_zero] at h; exact Nat.not_lt_zero _ h))).mpr h
-
-/-- Row-major index of `(i, j)` in `Fin (m * n)`. -/
-def finProdIdx {m n : Nat} (i : Fin m) (j : Fin n) : Fin (m * n) :=
-  ⟨i.val * n + j.val, by
-    have hi : i.val + 1 ≤ m := i.isLt
-    have h1 : (i.val + 1) * n ≤ m * n := Nat.mul_le_mul_right n hi
-    rw [Nat.add_mul, Nat.one_mul] at h1
-    omega⟩
-
-/-- Block (row) coordinate `i / n` of a flattened index. -/
-def finDivIdx {m n : Nat} (i : Fin (m * n)) : Fin m :=
-  ⟨i.val / n, div_lt_of_lt_mul_comm i.isLt⟩
-
-/-- Inner coordinate `i % n` of a flattened index. -/
-def finModIdx {m n : Nat} (hn : 0 < n) (i : Fin (m * n)) : Fin n :=
-  ⟨i.val % n, Nat.mod_lt _ hn⟩
-
-theorem finDivIdx_prod {m n : Nat} (hn : 0 < n) (t : Fin m) (x : Fin n) :
-    finDivIdx (finProdIdx t x) = t := by
-  apply Fin.ext
-  simp only [finDivIdx, finProdIdx]
-  rw [Nat.mul_comm t.val n, Nat.mul_add_div hn, Nat.div_eq_of_lt x.isLt, Nat.add_zero]
-
-theorem finModIdx_prod {m n : Nat} (hn : 0 < n) (t : Fin m) (x : Fin n) :
-    finModIdx hn (finProdIdx t x) = x := by
-  apply Fin.ext
-  simp only [finModIdx, finProdIdx]
-  rw [Nat.mul_comm t.val n, Nat.mul_add_mod, Nat.mod_eq_of_lt x.isLt]
-
-theorem finProdIdx_div_mod {m n : Nat} (hn : 0 < n) (i : Fin (m * n)) :
-    finProdIdx (finDivIdx i) (finModIdx hn i) = i := by
-  apply Fin.ext
-  simp only [finProdIdx, finDivIdx, finModIdx]
-  rw [Nat.mul_comm]
-  exact Nat.div_add_mod i.val n
-
-theorem finProdIdx_eq_iff {m n : Nat} (hn : 0 < n) (t t' : Fin m) (x x' : Fin n) :
-    finProdIdx t x = finProdIdx t' x' ↔ t = t' ∧ x = x' := by
-  constructor
-  · intro h
-    exact ⟨by rw [← finDivIdx_prod hn t x, h, finDivIdx_prod hn],
-      by rw [← finModIdx_prod hn t x, h, finModIdx_prod hn]⟩
-  · intro ⟨ht, hx⟩
-    rw [ht, hx]
-
-/-- Every flattened index is `finProdIdx t x` for some block `t` and inner index `x`. -/
-theorem finProdIdx_surj {m n : Nat} (hn : 0 < n) (i : Fin (m * n)) :
-    ∃ t x, finProdIdx t x = i :=
-  ⟨_, _, finProdIdx_div_mod hn i⟩
+/-! ### Part 0: Conjugated Powers and Vectors over a Commutative Ring -/
 
 section Generic
 
@@ -95,11 +43,6 @@ theorem finSum_cast {a b : Nat} (hab : a = b) (fa : Fin a → R) (fb : Fin b →
     (heq : ∀ k : Fin a, fa k = fb ⟨k.val, hab ▸ k.isLt⟩) : finSum fa = finSum fb := by
   subst hab
   exact finSum_congr heq
-
-/-- A sum over `Fin (m * n)` is the iterated sum over blocks and inner indices. -/
-theorem finSum_prod {m n : Nat} (f : Fin (m * n) → R) :
-    finSum f = finSum (fun i : Fin m => finSum (fun j : Fin n => f (finProdIdx i j))) :=
-  finSum_prod_finPairEncode f
 
 /-- For a symmetric matrix, `(A^(a+b))_{ij} = Σ_l (A^a)_{li} (A^b)_{lj}`. -/
 theorem matPow_add_entry_symm {n : Nat} (A : Mat n n R) (hSymm : transpose A = A)
@@ -601,11 +544,6 @@ theorem fk_clock_krylov_invariant {T N : Nat} (hN : 0 < N)
       exact inTwoProjSpan_zero hN Pi
   exact inTwoProjSpan_add hN Pi (inTwoProjSpan_add hN Pi hHop hIn) hOut
 
-/-- Kronecker product `A ⊗ B` as a flattened `(m * n) × (m * n)` matrix. -/
-def kronMat {m n : Nat} (hn : 0 < n) (A : Mat m m R) (B : Mat n n R) :
-    Mat (m * n) (m * n) R :=
-  fun i j => A (finDivIdx i) (finDivIdx j) * B (finModIdx hn i) (finModIdx hn j)
-
 /-- The flattened `((T + 1) * N) × ((T + 1) * N)` clock-data matrix
     `M_clock ⊗ I_N + β_in · (E_{0,0} ⊗ (I_N - Π_0)) + γ · (E_{T,T} ⊗ Pi)`. -/
 def fkClockMat (T : Nat) {N : Nat} (hN : 0 < N)
@@ -617,9 +555,9 @@ def fkClockMat (T : Nat) {N : Nat} (hN : 0 < N)
     fun t1 t2 => if t1 = Fin.last T ∧ t2 = Fin.last T then 1 else 0
   matAdd
     (matAdd
-      (kronMat hN M_clock (matId N))
-      (matScale β_in (kronMat hN e00 (matSub (matId N) (rankOneE0 hN)))))
-    (matScale γ (kronMat hN eTT Pi))
+      (rectMatKron M_clock (matId N))
+      (matScale β_in (rectMatKron e00 (matSub (matId N) (rankOneE0 hN)))))
+    (matScale γ (rectMatKron eTT Pi))
 
 /-- Flattened initial vector `|0⟩ ⊗ e0`. -/
 def flatE0 (T : Nat) {N : Nat} (hN : 0 < N) : Fin ((T + 1) * N) → R :=
@@ -628,16 +566,16 @@ def flatE0 (T : Nat) {N : Nat} (hN : 0 < N) : Fin ((T + 1) * N) → R :=
 /-- Membership of a flattened vector in `span_t (|t⟩ ⊗ e0, |t⟩ ⊗ Pi e0)`. -/
 def InFlatTwoProjClockSpan (T : Nat) {N : Nat} (hN : 0 < N) (Pi : Mat N N R)
     (v : Fin ((T + 1) * N) → R) : Prop :=
-  InTwoProjClockSpan T hN Pi (fun t x => v (finProdIdx t x))
+  InTwoProjClockSpan T hN Pi (fun t x => v (finPairEncode (t, x)))
 
 /-- The clock slices of `|0⟩ ⊗ e0`: `e0` at `t = 0`, zero elsewhere. -/
 theorem flatE0_slice (T : Nat) {N : Nat} (hN : 0 < N) (t : Fin (T + 1)) :
-    (fun x : Fin N => (flatE0 T hN : Fin ((T + 1) * N) → R) (finProdIdx t x)) =
+    (fun x : Fin N => (flatE0 T hN : Fin ((T + 1) * N) → R) (finPairEncode (t, x))) =
       if t = ⟨0, Nat.zero_lt_succ T⟩ then e0 hN else fun _ => 0 := by
   funext x
   have h0 : (⟨0, Nat.mul_pos (Nat.zero_lt_succ T) hN⟩ : Fin ((T + 1) * N)) =
-      finProdIdx (⟨0, Nat.zero_lt_succ T⟩ : Fin (T + 1)) (⟨0, hN⟩ : Fin N) := by
-    apply Fin.ext; simp [finProdIdx]
+      finPairEncode ((⟨0, Nat.zero_lt_succ T⟩ : Fin (T + 1)), (⟨0, hN⟩ : Fin N)) := by
+    apply Fin.ext; simp [finPairEncode]
   by_cases ht : t = ⟨0, Nat.zero_lt_succ T⟩
   · subst ht
     rw [ite_eq_left rfl]
@@ -647,25 +585,25 @@ theorem flatE0_slice (T : Nat) {N : Nat} (hN : 0 < N) (t : Fin (T + 1)) :
       rw [ite_eq_left h0.symm, ite_eq_left rfl]
     · rw [ite_eq_right hx, ite_eq_right]
       intro h
-      exact hx ((finProdIdx_eq_iff hN _ _ _ _).mp (h.trans h0)).2
+      exact hx (finPairEncode_eq_iff.mp (h.trans h0)).2
   · rw [ite_eq_right ht]
     simp only [flatE0, basisVec]
     rw [ite_eq_right]
     intro h
-    exact ht ((finProdIdx_eq_iff hN _ _ _ _).mp (h.trans h0)).1
+    exact ht (finPairEncode_eq_iff.mp (h.trans h0)).1
 
-theorem matVecMul_kronMat_slice {m n : Nat} (hn : 0 < n)
+theorem matVecMul_kronMat_slice {m n : Nat}
     (A : Mat m m R) (B : Mat n n R) (v : Fin (m * n) → R) (t : Fin m) (x : Fin n) :
-    rectMatVec (kronMat hn A B) v (finProdIdx t x) =
-      finSum (fun t' : Fin m => A t t' * rectMatVec B (fun x' => v (finProdIdx t' x')) x) := by
+    rectMatVec (rectMatKron A B) v (finPairEncode (t, x)) =
+      finSum (fun t' : Fin m => A t t' * rectMatVec B (fun x' => v (finPairEncode (t', x'))) x) := by
   simp only [rectMatVec]
-  rw [finSum_prod]
+  rw [finSum_prod_finPairEncode]
   apply finSum_congr
   intro t'
   rw [← finSum_mul_left]
   apply finSum_congr
   intro x'
-  simp only [kronMat, finDivIdx_prod hn, finModIdx_prod hn]
+  simp only [rectMatKron_encode]
   exact mul_assoc _ _ _
 
 private theorem finSum_indicator_mul {m : Nat} (t0 : Fin m) (g : Fin m → R) :
@@ -676,12 +614,12 @@ private theorem finSum_indicator_mul {m : Nat} (t0 : Fin m) (g : Fin m → R) :
 theorem matVecMul_fkClockMat_eq_apply {T N : Nat} (hN : 0 < N)
     (M_clock : Mat (T + 1) (T + 1) R) (β_in γ : R) (Pi : Mat N N R)
     (v : Fin ((T + 1) * N) → R) (t : Fin (T + 1)) (x : Fin N) :
-    rectMatVec (fkClockMat T hN M_clock β_in γ Pi) v (finProdIdx t x) =
-      applyFKClockOp hN M_clock β_in γ Pi (fun t' x' => v (finProdIdx t' x')) t x := by
+    rectMatVec (fkClockMat T hN M_clock β_in γ Pi) v (finPairEncode (t, x)) =
+      applyFKClockOp hN M_clock β_in γ Pi (fun t' x' => v (finPairEncode (t', x'))) t x := by
   unfold fkClockMat
   rw [matVecMul_matAdd, matVecMul_matAdd, matVecMul_matScale, matVecMul_matScale]
   simp only [vecAdd, vecScale]
-  rw [matVecMul_kronMat_slice hN, matVecMul_kronMat_slice hN, matVecMul_kronMat_slice hN]
+  rw [matVecMul_kronMat_slice, matVecMul_kronMat_slice, matVecMul_kronMat_slice]
   unfold applyFKClockOp
   congr 1
   · congr 1
@@ -714,7 +652,7 @@ theorem fk_clock_mat_pow_in_span (T : Nat) {N : Nat} (hN : 0 < N)
       show InFlatTwoProjClockSpan T hN Pi (rectMatVec (matId _) (flatE0 T hN))
       rw [rectMatVec_id]
       intro t
-      show InTwoProjSpan hN Pi (fun x => flatE0 T hN (finProdIdx t x))
+      show InTwoProjSpan hN Pi (fun x => flatE0 T hN (finPairEncode (t, x)))
       rw [flatE0_slice]
       by_cases ht : t = ⟨0, Nat.zero_lt_succ T⟩
       · rw [ite_eq_left ht]; exact inTwoProjSpan_e0 hN Pi
@@ -725,15 +663,15 @@ theorem fk_clock_mat_pow_in_span (T : Nat) {N : Nat} (hN : 0 < N)
       intro t
       have heq : (fun x => rectMatVec (fkClockMat T hN M_clock β_in γ Pi)
             (rectMatVec (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN))
-            (finProdIdx t x)) =
+            (finPairEncode (t, x))) =
           applyFKClockOp hN M_clock β_in γ Pi
             (fun t' x' => rectMatVec (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN)
-              (finProdIdx t' x')) t := by
+              (finPairEncode (t', x'))) t := by
         funext x
         exact matVecMul_fkClockMat_eq_apply hN M_clock β_in γ Pi _ t x
       show InTwoProjSpan hN Pi (fun x => rectMatVec (fkClockMat T hN M_clock β_in γ Pi)
             (rectMatVec (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN))
-            (finProdIdx t x))
+            (finPairEncode (t, x)))
       rw [heq]
       exact hstep t
 
@@ -758,32 +696,33 @@ theorem fk_history_conjugated_krylov_invariant (T : Nat) {N : Nat} (hN : 0 < N)
 /-! ### Part 3: Circuits Through the History Operator `W = Σ_t |t⟩⟨t| ⊗ U_t ⋯ U_1` -/
 
 /-- Block-diagonal matrix `Σ_t |t⟩⟨t| ⊗ V t` on the flattened clock-data space. -/
-def blockDiag {m n : Nat} (hn : 0 < n) (V : Fin m → Mat n n R) : Mat (m * n) (m * n) R :=
+def blockDiag {m n : Nat} (_hn : 0 < n) (V : Fin m → Mat n n R) : Mat (m * n) (m * n) R :=
   fun i j =>
-    if finDivIdx i = finDivIdx j then V (finDivIdx i) (finModIdx hn i) (finModIdx hn j) else 0
+    if (finPairSplit i).1 = (finPairSplit j).1 then
+      V (finPairSplit i).1 (finPairSplit i).2 (finPairSplit j).2
+    else 0
 
 theorem blockDiag_entry {m n : Nat} (hn : 0 < n) (V : Fin m → Mat n n R)
     (t t' : Fin m) (x x' : Fin n) :
-    blockDiag hn V (finProdIdx t x) (finProdIdx t' x') = if t = t' then V t x x' else 0 := by
-  simp only [blockDiag, finDivIdx_prod hn, finModIdx_prod hn]
+    blockDiag hn V (finPairEncode (t, x)) (finPairEncode (t', x')) =
+      if t = t' then V t x x' else 0 := by
+  simp only [blockDiag, finPairSplit_encode]
 
 theorem matVecMul_blockDiag_slice {m n : Nat} (hn : 0 < n) (V : Fin m → Mat n n R)
     (v : Fin (m * n) → R) (t : Fin m) (x : Fin n) :
-    rectMatVec (blockDiag hn V) v (finProdIdx t x) =
-      rectMatVec (V t) (fun x' => v (finProdIdx t x')) x := by
+    rectMatVec (blockDiag hn V) v (finPairEncode (t, x)) =
+      rectMatVec (V t) (fun x' => v (finPairEncode (t, x'))) x := by
   simp only [rectMatVec]
-  rw [finSum_prod, finSum_eq_single t]
+  rw [finSum_prod_finPairEncode, finSum_eq_single t]
   · exact finSum_congr (fun x' => by rw [blockDiag_entry, ite_eq_left rfl])
   · intro t' ht'
     exact finSum_eq_zero (fun x' => by rw [blockDiag_entry, ite_eq_right (Ne.symm ht'), zero_mul])
 
 theorem matMul_blockDiag {m n : Nat} (hn : 0 < n) (V V' : Fin m → Mat n n R) :
     matMul (blockDiag hn V) (blockDiag hn V') = blockDiag hn (fun t => matMul (V t) (V' t)) := by
-  funext i j
-  obtain ⟨t, x, rfl⟩ := finProdIdx_surj hn i
-  obtain ⟨t', x', rfl⟩ := finProdIdx_surj hn j
+  apply mat_prod_ext; intro t x t' x'
   simp only [matMul]
-  rw [finSum_prod, finSum_eq_single t]
+  rw [finSum_prod_finPairEncode, finSum_eq_single t]
   · rw [blockDiag_entry]
     by_cases htt : t = t'
     · subst htt
@@ -797,11 +736,9 @@ theorem matMul_blockDiag {m n : Nat} (hn : 0 < n) (V V' : Fin m → Mat n n R) :
 
 theorem blockDiag_matId {m n : Nat} (hn : 0 < n) :
     blockDiag hn (fun _ : Fin m => matId n) = (matId (m * n) : Mat (m * n) (m * n) R) := by
-  funext i j
-  obtain ⟨t, x, rfl⟩ := finProdIdx_surj hn i
-  obtain ⟨t', x', rfl⟩ := finProdIdx_surj hn j
+  apply mat_prod_ext; intro t x t' x'
   rw [blockDiag_entry]
-  simp only [matId, finProdIdx_eq_iff hn]
+  simp only [matId, finPairEncode_eq_iff]
   by_cases htt : t = t' <;> by_cases hxx : x = x' <;> simp [htt, hxx]
 
 /-- Prefix product `U_{k-1} ⋯ U_0` of a gate sequence (gates beyond `T` are ignored). -/
@@ -874,11 +811,10 @@ theorem fk_circuit_krylov_invariant (T : Nat) {N : Nat} (hN : 0 < N)
       fun _ => matId N from funext (fun t => gatePrefixInv_mul U Uinv hUinvU t.val)]
     exact blockDiag_matId hN
   have hWinv0 : rectMatVec (historyOpInv T hN Uinv) (flatE0 T hN) = flatE0 T hN := by
-    funext i
-    obtain ⟨t, x, rfl⟩ := finProdIdx_surj hN i
+    apply vec_prod_ext; intro t x
     unfold historyOpInv
     rw [matVecMul_blockDiag_slice, flatE0_slice]
-    show _ = (fun x : Fin N => (flatE0 T hN : Fin ((T + 1) * N) → R) (finProdIdx t x)) x
+    show _ = (fun x : Fin N => (flatE0 T hN : Fin ((T + 1) * N) → R) (finPairEncode (t, x))) x
     rw [flatE0_slice]
     by_cases ht : t = ⟨0, Nat.zero_lt_succ T⟩
     · subst ht

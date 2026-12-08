@@ -20,8 +20,8 @@
        `m`-wise `strictMajority` of size-`≤ s` circuits, `(allCircuitsLe w s).length < 2^b` yields
        `Y : Finset (BitString n)` of size `#Y ≤ 16 * b` (and `≤ 2^b` yields `#Y ≤ 16 * (b + 1)`)
        refuting every size-`≤ s` quantum circuit on `Y`,
-     - `mqcsp_and_cmcsp_sparse_anticheckers`: instantiated directly for bounded-error `InMQCSP`,
-       clean `InCleanMCSP`, and arbitrary-catalyst `InCMCSP`.
+     - `mqcsp_exists_sparse_antichecker` & `cmcsp_exists_sparse_antichecker`: instantiated directly
+       for bounded-error `InMQCSP`, clean `InCleanMCSP`, and arbitrary-catalyst `InCMCSP`.
   3. Unconditional Magnification Bridge from `Cslib.GapMCSP.noSet` & `Cslib.SuccinctMCSP`
      (`gapMCSP_noSet_forces_quantum_antichecker`), plus the Sharpness Theorem for OPS19's
      Majority-Non-Closure Hypothesis (`point_indicators_require_full_antichecker`, proving `#Y = 2^n`

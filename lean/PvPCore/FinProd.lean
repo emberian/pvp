@@ -1,8 +1,9 @@
 /-
   PvPCore/FinProd.lean
-  Canonical `Classical.choice`-free rectangular matrix-vector multiplication,
-  bilinear dot product, row-major `Fin m × Fin n ≃ Fin (m * n)` product indexing,
-  and rectangular Kronecker product over any `CommRingOps R`.
+  Canonical `Classical.choice`-free finite permutations (`Perm`), rectangular
+  matrix-vector multiplication, bilinear dot product, row-major
+  `Fin m × Fin n ≃ Fin (m * n)` product indexing, and rectangular Kronecker
+  product over any `CommRingOps R`.
 -/
 
 import PvPCore.Tactics
@@ -10,6 +11,47 @@ import PvPCore.Tactics
 namespace PvPCore
 
 open CommRingOps
+
+/-! ### Finite Permutations (`Perm`) -/
+
+/-- A constructive bijection on `Fin N` with explicit two-sided inverse. -/
+structure Perm (N : Nat) where
+  toFun : Fin N → Fin N
+  invFun : Fin N → Fin N
+  left_inv : ∀ x : Fin N, invFun (toFun x) = x
+  right_inv : ∀ y : Fin N, toFun (invFun y) = y
+
+namespace Perm
+
+def id (N : Nat) : Perm N where
+  toFun := fun x => x
+  invFun := fun x => x
+  left_inv := fun _ => rfl
+  right_inv := fun _ => rfl
+
+def symm {N : Nat} (P : Perm N) : Perm N where
+  toFun := P.invFun
+  invFun := P.toFun
+  left_inv := P.right_inv
+  right_inv := P.left_inv
+
+def comp {N : Nat} (P Q : Perm N) : Perm N where
+  toFun := fun x => P.toFun (Q.toFun x)
+  invFun := fun y => Q.invFun (P.invFun y)
+  left_inv := fun x => by rw [P.left_inv, Q.left_inv]
+  right_inv := fun y => by rw [Q.right_inv, P.right_inv]
+
+theorem injective {N : Nat} (P : Perm N) {x y : Fin N} (h : P.toFun x = P.toFun y) : x = y := by
+  have := congrArg P.invFun h
+  rwa [P.left_inv, P.left_inv] at this
+
+theorem toFun_eq_iff {N : Nat} (P : Perm N) (x y : Fin N) :
+    P.toFun x = y ↔ x = P.invFun y := by
+  constructor
+  · intro h; subst h; exact (P.left_inv x).symm
+  · intro h; subst h; exact P.right_inv y
+
+end Perm
 
 /-! ### Canonical Rectangular `rectMatVec` and `ringVecDot` -/
 
@@ -175,6 +217,34 @@ theorem finPairEncode_injective {m n : Nat} {p q : Fin m × Fin n}
   have h' := congrArg finPairSplit h
   rwa [finPairSplit_encode, finPairSplit_encode] at h'
 
+theorem finPairEncode_eq_iff {m n : Nat} {i i' : Fin m} {j j' : Fin n} :
+    finPairEncode (i, j) = finPairEncode (i', j') ↔ i = i' ∧ j = j' :=
+  ⟨fun h => Prod.mk.inj (finPairEncode_injective h), fun ⟨hi, hj⟩ => by rw [hi, hj]⟩
+
+theorem vec_prod_ext {m n : Nat} {α : Type} {u v : Fin (m * n) → α}
+    (h : ∀ (i : Fin m) (j : Fin n), u (finPairEncode (i, j)) = v (finPairEncode (i, j))) :
+    u = v := by
+  funext idx
+  rw [← finPairEncode_split idx]
+  exact h (finPairSplit idx).1 (finPairSplit idx).2
+
+theorem mat_prod_ext {mA nA mB nB : Nat} {α : Type} {M N : Mat (mA * mB) (nA * nB) α}
+    (h : ∀ (i : Fin mA) (r : Fin mB) (j : Fin nA) (s : Fin nB),
+      M (finPairEncode (i, r)) (finPairEncode (j, s)) =
+      N (finPairEncode (i, r)) (finPairEncode (j, s))) : M = N := by
+  funext row col
+  rw [← finPairEncode_split row, ← finPairEncode_split col]
+  exact h (finPairSplit row).1 (finPairSplit row).2 (finPairSplit col).1 (finPairSplit col).2
+
+theorem finSum_nat_prod_finPairEncode {m n : Nat} (f : Fin (m * n) → Nat) :
+    finSum f = finSum (fun i : Fin m => finSum (fun j : Fin n => f (finPairEncode (i, j)))) := by
+  induction m with
+  | zero => rw [← finSum_nat_cast_eq (Nat.zero_mul n).symm f]; rfl
+  | succ m ih =>
+      rw [← finSum_nat_cast_eq (Nat.succ_mul m n).symm f, finSum_nat_split, ih]
+      simp only [finSum]
+      congr 1
+
 section Kronecker
 
 variable {R : Type} [CommRingOps R]
@@ -262,6 +332,55 @@ theorem rectMatVec_kron {mA nA mB nB : Nat} (A : Mat mA nA R) (B : Mat mB nB R)
   refine finSum_congr (fun s => ?_)
   simp only [rectMatKron_encode, rectVecKron_encode]
   poly_ring_r
+
+/-- Rank-1 outer product `|u⟩⟨v|`. -/
+def outerKet {m n : Nat} (u : Fin m → R) (v : Fin n → R) : Mat m n R :=
+  fun i j => u i * v j
+
+/-- Rank-1 projector `|ψ⟩⟨ψ|`. -/
+def projKet {n : Nat} (ψ : Fin n → R) : Mat n n R :=
+  outerKet ψ ψ
+
+theorem rectMatKron_scale_left {mA nA mB nB : Nat} (c : R) (A : Mat mA nA R) (B : Mat mB nB R) :
+    rectMatKron (matScale c A) B = matScale c (rectMatKron A B) := by
+  funext r col
+  simp only [rectMatKron, matScale]
+  exact mul_assoc _ _ _
+
+theorem rectMatKron_scale_right {mA nA mB nB : Nat} (c : R) (A : Mat mA nA R) (B : Mat mB nB R) :
+    rectMatKron A (matScale c B) = matScale c (rectMatKron A B) := by
+  funext r col
+  simp only [rectMatKron, matScale]
+  exact (mul_left_comm _ _ _).symm
+
+theorem matTrace_rectMatKron {m n : Nat} (A : Mat m m R) (B : Mat n n R) :
+    matTrace (rectMatKron A B) = matTrace A * matTrace B := by
+  unfold matTrace
+  rw [finSum_prod_finPairEncode]
+  simp only [rectMatKron_encode]
+  rw [finSum_congr (fun i => finSum_mul_left (A i i) (fun j => B j j)), finSum_mul_right]
+
+theorem rectMatKron_outerKet {mA nA mB nB : Nat}
+    (u1 : Fin mA → R) (u2 : Fin nA → R) (v1 : Fin mB → R) (v2 : Fin nB → R) :
+    rectMatKron (outerKet u1 u2) (outerKet v1 v2) =
+      outerKet (rectVecKron u1 v1) (rectVecKron u2 v2) := by
+  apply mat_prod_ext; intro i r j s
+  simp only [rectMatKron_encode, outerKet, rectVecKron_encode]
+  poly_ring_r
+
+theorem rectMatKron_projKet {m n : Nat} (u : Fin m → R) (v : Fin n → R) :
+    rectMatKron (projKet u) (projKet v) = projKet (rectVecKron u v) :=
+  rectMatKron_outerKet u u v v
+
+theorem ringVecDot_rectVecKron {m n : Nat} (u1 u2 : Fin m → R) (v1 v2 : Fin n → R) :
+    ringVecDot (rectVecKron u1 v1) (rectVecKron u2 v2) = ringVecDot u1 u2 * ringVecDot v1 v2 := by
+  unfold ringVecDot
+  rw [finSum_prod_finPairEncode]
+  simp only [rectVecKron_encode]
+  calc finSum (fun i => finSum (fun j => (u1 i * v1 j) * (u2 i * v2 j)))
+      = finSum (fun i => (u1 i * u2 i) * finSum (fun j => v1 j * v2 j)) :=
+        finSum_congr (fun i => by rw [← finSum_mul_left]; exact finSum_congr (fun j => by poly_ring_r))
+    _ = finSum (fun i => u1 i * u2 i) * finSum (fun j => v1 j * v2 j) := finSum_mul_right _ _
 
 end Kronecker
 

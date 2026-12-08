@@ -1,8 +1,9 @@
 use pvp_core_rs::catalytic_ip2_stream::{
-    BitVec, EntangledFourPassIp2, SplitMix64, run_four_pass_catalytic_ip2,
+    EntangledFourPassIp2, pass_cnot_in_place, pass_toffoli_in_place, run_four_pass_catalytic_ip2,
     run_four_pass_gate_level, simulate_bqskincl_s3_c12, simulate_four_pass_cptp_stream,
     skin3_forrelation_pair, skin_two_forrelation_amplitude, skin_two_forrelation_circuit_prob,
 };
+use pvp_core_rs::common::{BitVec, SplitMix64};
 
 #[test]
 fn test_four_pass_catalytic_ip2_10000_random_up_to_4096() {
@@ -57,14 +58,14 @@ fn test_four_pass_reversibility_involution_check() {
 
         // Pass 1 / Pass 3 CNOT is an involution:
         let mut t = tau0.clone();
-        t.pass_cnot_in_place(&x);
-        t.pass_cnot_in_place(&x);
+        pass_cnot_in_place(&mut t, &x);
+        pass_cnot_in_place(&mut t, &x);
         assert_eq!(t, tau0);
 
         // Pass 2 / Pass 4 Toffoli is an involution:
         let mut acc = true;
-        tau0.pass_toffoli_in_place(&y, &mut acc);
-        tau0.pass_toffoli_in_place(&y, &mut acc);
+        pass_toffoli_in_place(&tau0, &y, &mut acc);
+        pass_toffoli_in_place(&tau0, &y, &mut acc);
         assert!(acc);
 
         // Applying the full 4-pass map twice restores both tau and acc identically.
@@ -72,10 +73,10 @@ fn test_four_pass_reversibility_involution_check() {
         assert_eq!(tau1, tau0);
         let mut tau2 = tau1.clone();
         let mut acc2 = res1.output_bit;
-        tau2.pass_cnot_in_place(&x);
-        tau2.pass_toffoli_in_place(&y, &mut acc2);
-        tau2.pass_cnot_in_place(&x);
-        tau2.pass_toffoli_in_place(&y, &mut acc2);
+        pass_cnot_in_place(&mut tau2, &x);
+        pass_toffoli_in_place(&tau2, &y, &mut acc2);
+        pass_cnot_in_place(&mut tau2, &x);
+        pass_toffoli_in_place(&tau2, &y, &mut acc2);
         assert_eq!(tau2, tau0);
         assert!(!acc2, "Applying 4-pass IP_2 twice must uncompute acc back to false");
     }

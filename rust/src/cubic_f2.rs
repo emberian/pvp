@@ -49,11 +49,6 @@ impl CubicPoly {
     }
 
     #[inline]
-    pub fn toggle_const(&mut self, bit: u8) {
-        self.c0 ^= bit & 1;
-    }
-
-    #[inline]
     pub fn toggle_lin(&mut self, i: usize) {
         debug_assert!(i < self.n_vars);
         self.lin[i >> 6] ^= 1u64 << (i & 63);
@@ -1153,21 +1148,6 @@ pub fn simulate_statevector_zero_amp(n_qubits: usize, gates: &[Gate]) -> f64 {
     psi[0]
 }
 
-#[inline]
-fn gf2k_prim_poly(k: usize) -> u32 {
-    crate::common::gf2m_prim_poly(k) as u32
-}
-
-#[inline]
-fn gf2k_mul(a: u32, b: u32, k: usize, poly: u32) -> u32 {
-    crate::common::gf2m_mul(a as u64, b as u64, k, poly as u64) as u32
-}
-
-#[inline]
-fn gf2k_trace(u: u32, k: usize, poly: u32) -> u8 {
-    crate::common::gf2m_trace(u as u64, k, poly as u64) as u8
-}
-
 /// Emit `{Z, CZ, CCZ}` phase-oracle gates implementing `U_f |x> = (-1)^{f(x)} |x>` for any
 /// degree-<=3 truth table `tt` of length `2^n` (LSB = qubit 0).
 pub fn phase_oracle_gates_from_cubic_tt(n: usize, tt: &[u8]) -> Vec<Gate> {
@@ -1215,20 +1195,20 @@ pub fn build_gold_cubic_forrelation_circuit(k: usize) -> (Vec<Gate>, Vec<u8>, Ve
     let n = 2 * k;
     let total = 1usize << n;
     let mask_k = (1usize << k) - 1;
-    let poly = gf2k_prim_poly(k);
+    let poly = crate::common::gf2m_prim_poly(k);
     let mut f_tt = vec![0u8; total];
     let mut g_tt = vec![0u8; total];
 
     for z in 0..total {
-        let x1 = (z & mask_k) as u32;
-        let x2 = ((z >> k) & mask_k) as u32;
-        let x2_sq = gf2k_mul(x2, x2, k, poly);
-        let x2_cu = gf2k_mul(x2_sq, x2, k, poly);
-        f_tt[z] = gf2k_trace(gf2k_mul(x1, x2_cu, k, poly), k, poly);
+        let x1 = (z & mask_k) as u64;
+        let x2 = ((z >> k) & mask_k) as u64;
+        let x2_sq = crate::common::gf2m_mul(x2, x2, k, poly);
+        let x2_cu = crate::common::gf2m_mul(x2_sq, x2, k, poly);
+        f_tt[z] = crate::common::gf2m_trace(crate::common::gf2m_mul(x1, x2_cu, k, poly), k, poly);
 
-        let x1_sq = gf2k_mul(x1, x1, k, poly);
-        let x1_cu = gf2k_mul(x1_sq, x1, k, poly);
-        g_tt[z] = gf2k_trace(gf2k_mul(x2, x1_cu, k, poly), k, poly);
+        let x1_sq = crate::common::gf2m_mul(x1, x1, k, poly);
+        let x1_cu = crate::common::gf2m_mul(x1_sq, x1, k, poly);
+        g_tt[z] = crate::common::gf2m_trace(crate::common::gf2m_mul(x2, x1_cu, k, poly), k, poly);
     }
 
     let mut gates = Vec::new();
@@ -1302,17 +1282,6 @@ pub fn build_cubic_feistel_bent_forrelation_circuit(k: usize) -> (Vec<Gate>, Vec
         gates.push(Gate::H(q));
     }
     (gates, f_tt, g_tt)
-}
-
-/// Exact FWHT reference Forrelation `Phi(f, g) = 2^{-3n/2} sum_{x, y} (-1)^{f(x) ^ (x.y) ^ g(y)}`.
-pub fn exact_fwht_forrelation_sum(f_tt: &[u8], g_tt: &[u8]) -> i128 {
-    assert_eq!(f_tt.len(), g_tt.len());
-    let mut wf: Vec<i128> = f_tt.iter().map(|&b| if b == 1 { -1 } else { 1 }).collect();
-    crate::common::fwht_i128(&mut wf);
-    wf.iter()
-        .zip(g_tt.iter())
-        .map(|(&w, &gb)| if gb == 1 { -w } else { w })
-        .sum()
 }
 
 /// Construct an explicit 6-variable involution-free balanced cubic polynomial `P`

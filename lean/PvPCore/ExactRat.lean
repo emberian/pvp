@@ -514,6 +514,19 @@ theorem exactRatOfInt_add (a b : Int) :
     exactRatOfInt (a + b) = exactRatOfInt a + exactRatOfInt b := by
   rw [exactRatOfInt_eq_intCast, exactRatOfInt_eq_intCast, exactRatOfInt_eq_intCast, intCast_add]
 
+theorem exactRatOfInt_ne_zero {a : Int} (ha : a ≠ 0) : exactRatOfInt a ≠ 0 := by
+  intro h0; have heq := Quotient.exact h0
+  change a * 1 = 0 * 1 at heq; omega
+
+theorem exactRatDiv_zero_left (b : Int) (hb : b ≠ 0) : exactRatDiv 0 b hb = 0 := by
+  rw [exactRatDiv_eq_mul_inv]
+  show (0 : ExactRat) * _ = 0
+  exact zero_mul _
+
+theorem exactRatDiv_self (b : Int) (hb : b ≠ 0) : exactRatDiv b b hb = 1 := by
+  rw [exactRatDiv_eq_mul_inv]
+  exact exactRat_mul_inv_cancel (exactRatOfInt_ne_zero hb)
+
 theorem exactRatInv_pos {q : ExactRat} (hq : (0 : ExactRat) < q) : (0 : ExactRat) < exactRatInv q := by
   rcases lt_trichotomy (0 : ExactRat) (exactRatInv q) with hpos | heq | hneg
   · exact hpos

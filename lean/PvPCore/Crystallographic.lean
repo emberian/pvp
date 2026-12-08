@@ -4,13 +4,14 @@
     1. Exact polynomial quantum-dimension recurrence in `D = delta^2` (`qDimEven`, `qDimOddDiv`),
        closed forms & factorizations through `k = 7`, and monic integer polynomial structure
        for all levels `r >= 3`.
-    2. Gauss's Monic Rational-Root Lemma (general `List Int`, degree-2, degree-3, and unreduced),
+    2. Gauss's Monic Rational-Root Lemma (general `List Int` and unreduced),
        the open unitary interval integer trichotomy `0 < D < 4 <-> D in {1, 2, 3}`,
        the Master Crystallographic Dichotomy (both for general monic polynomials and across
        every primitive level `r >= 3`), and zero-rational-root certificates for `P_5`, `P_7`, `P_8`.
-    3. Exact real-root isolation in linearly ordered commutative rings and signature flip to
-       indefinite `SU(p, q)` on every non-physical Galois conjugate sheet at `r = 5, 7, 8`,
-       realized concretely in `PvPCore.ZPhi` (`Z[phi]` -> `Z[zeta_10]`) and `PvPCore.Dyadic`.
+    3. Exact real-root isolation and quantum-dimension sign localization across Galois conjugate
+       sheets at `r = 5, 7, 8` in any `LinearOrderedCommRing`, realized concretely in
+       `PvPCore.ZPhi` (`Z[phi]` -> `Z[zeta_10]`) and `PvPCore.Dyadic` (only `r = 5` builds the
+       explicit `2x2` `SU(1,1)` Hermitian form in `PvPCore.GaloisJW4`).
 -/
 
 import PvPCore.ZPhi
@@ -228,47 +229,18 @@ theorem monic_rat_root_den_eq_one (coeffs : List Int) (p : Int) (q : Nat)
   rw [evalMonicHom_one] at hroot
   exact ⟨rfl, hroot⟩
 
-/-- Explicit degree-2 Gauss Monic Rational-Root Lemma:
-    if `p^2 + a*p*q + b*q^2 = 0` with `Coprime |p| q`, then `q = 1`. -/
-theorem monic_deg2_rat_root_den_eq_one (a b p : Int) (q : Nat)
-    (hcop : p.natAbs.Coprime q)
-    (hroot : p ^ 2 + a * p * (q : Int) + b * (q : Int) ^ 2 = 0) :
-    q = 1 ∧ p ^ 2 + a * p + b = 0 := by
-  have hhom : evalMonicHom [b, a] p q = 0 := by
-    change b * (q : Int) ^ 2 + p * (a * (q : Int) ^ 1 + p * 1) = 0
-    rw [← hroot]; poly_ring_r
-  have ⟨hq1, hint⟩ := monic_rat_root_den_eq_one [b, a] p q hcop hhom
-  refine ⟨hq1, ?_⟩
-  change b + p * (a + p * 1) = 0 at hint
-  rw [← hint]; poly_ring_r
-
-/-- Explicit degree-3 Gauss Monic Rational-Root Lemma:
-    if `p^3 + a*p^2*q + b*p*q^2 + c*q^3 = 0` with `Coprime |p| q`, then `q = 1`. -/
-theorem monic_deg3_rat_root_den_eq_one (a b c p : Int) (q : Nat)
-    (hcop : p.natAbs.Coprime q)
-    (hroot : p ^ 3 + a * p ^ 2 * (q : Int) + b * p * (q : Int) ^ 2 + c * (q : Int) ^ 3 = 0) :
-    q = 1 ∧ p ^ 3 + a * p ^ 2 + b * p + c = 0 := by
-  have hhom : evalMonicHom [c, b, a] p q = 0 := by
-    change c * (q : Int) ^ 3 + p * (b * (q : Int) ^ 2 + p * (a * (q : Int) ^ 1 + p * 1)) = 0
-    rw [← hroot]; poly_ring_r
-  have ⟨hq1, hint⟩ := monic_rat_root_den_eq_one [c, b, a] p q hcop hhom
-  refine ⟨hq1, ?_⟩
-  change c + p * (b + p * (a + p * 1)) = 0 at hint
-  rw [← hint]; poly_ring_r
-
-/-- Unreduced Gauss Monic Rational-Root Lemma:
-    for any `(p : Int)` and `(q : Nat)` with `q > 0` (no coprimality hypothesis required),
-    if `evalMonicHom coeffs p q = 0`, then `q ∣ p` and `p / q` is an exact integer root. -/
-theorem monic_rat_root_is_int (coeffs : List Int) (p : Int) (q : Nat)
-    (hq : 0 < q) (hroot : evalMonicHom coeffs p q = 0) :
-    (q : Int) ∣ p ∧ evalMonic coeffs (p / (q : Int)) = 0 := by
+/-- Reduce `(p, q)` (`0 < q`) by `g = gcd(|p|, q)` into a coprime pair `(p', q')` with
+    `p' * g = p` and `q' * g = q`. -/
+private theorem rat_reduce_coprime (p : Int) (q : Nat) (hq : 0 < q) :
+    ∃ (g : Nat) (p' : Int) (q' : Nat),
+      0 < g ∧ (g : Int) ∣ p ∧ g ∣ q ∧ p' * (g : Int) = p ∧ q' * g = q ∧
+        p'.natAbs.Coprime q' ∧ p' = p / (g : Int) ∧ q' = q / g ∧ g = p.natAbs.gcd q := by
   let g := p.natAbs.gcd q
-  have hgpos : 0 < g := Nat.gcd_pos_of_pos_right p.natAbs hq
-  have hgdvd_p_nat : g ∣ p.natAbs := Nat.gcd_dvd_left p.natAbs q
-  have hgdvd_q : g ∣ q := Nat.gcd_dvd_right p.natAbs q
-  have hgdvd_p : (g : Int) ∣ p := Int.ofNat_dvd_left.mpr hgdvd_p_nat
   let p' : Int := p / (g : Int)
   let q' : Nat := q / g
+  have hgpos : 0 < g := Nat.gcd_pos_of_pos_right p.natAbs hq
+  have hgdvd_p : (g : Int) ∣ p := Int.ofNat_dvd_left.mpr (Nat.gcd_dvd_left p.natAbs q)
+  have hgdvd_q : g ∣ q := Nat.gcd_dvd_right p.natAbs q
   have hp_eq : p' * (g : Int) = p := Int.ediv_mul_cancel hgdvd_p
   have hq_eq : q' * g = q := Nat.div_mul_cancel hgdvd_q
   have hcop : p'.natAbs.Coprime q' := by
@@ -280,6 +252,16 @@ theorem monic_rat_root_is_int (coeffs : List Int) (p : Int) (q : Nat)
       rw [← hm, Nat.mul_div_cancel p'.natAbs hgpos]
     rw [hnatAbs]
     exact Nat.coprime_div_gcd_div_gcd hgpos
+  exact ⟨g, p', q', hgpos, hgdvd_p, hgdvd_q, hp_eq, hq_eq, hcop, rfl, rfl, rfl⟩
+
+/-- Unreduced Gauss Monic Rational-Root Lemma:
+    for any `(p : Int)` and `(q : Nat)` with `q > 0` (no coprimality hypothesis required),
+    if `evalMonicHom coeffs p q = 0`, then `q ∣ p` and `p / q` is an exact integer root. -/
+theorem monic_rat_root_is_int (coeffs : List Int) (p : Int) (q : Nat)
+    (hq : 0 < q) (hroot : evalMonicHom coeffs p q = 0) :
+    (q : Int) ∣ p ∧ evalMonic coeffs (p / (q : Int)) = 0 := by
+  obtain ⟨g, p', q', hgpos, hgdvd_p, _, hp_eq, hq_eq, hcop, hp'def, _, _⟩ :=
+    rat_reduce_coprime p q hq
   have hscale : (g : Int) ^ coeffs.length * evalMonicHom coeffs p' q' = 0 := by
     rw [← evalMonicHom_mul_scale, hp_eq, hq_eq, hroot]
   have hgpow_ne : (g : Int) ^ coeffs.length ≠ 0 :=
@@ -291,7 +273,7 @@ theorem monic_rat_root_is_int (coeffs : List Int) (p : Int) (q : Nat)
   have ⟨hq'1, hint'⟩ := monic_rat_root_den_eq_one coeffs p' q' hcop hroot'
   have hqg : q = g := by
     rw [← hq_eq, hq'1, Nat.one_mul]
-  rw [hqg]
+  rw [hqg, ← hp'def]
   exact ⟨hgdvd_p, hint'⟩
 
 /-- **Open Unitary Interval Integer Trichotomy**:
@@ -299,17 +281,14 @@ theorem monic_rat_root_is_int (coeffs : List Int) (p : Int) (q : Nat)
 theorem open_unitary_int_trichotomy (D : Int) :
     (0 < D ∧ D < 4) ↔ D = 1 ∨ D = 2 ∨ D = 3 := by
   constructor
-  · rintro ⟨hlow, hhigh⟩
-    match D, hlow, hhigh with
-    | Int.ofNat 0, h, _ => exact absurd h (by decide)
-    | Int.ofNat 1, _, _ => exact Or.inl rfl
-    | Int.ofNat 2, _, _ => exact Or.inr (Or.inl rfl)
-    | Int.ofNat 3, _, _ => exact Or.inr (Or.inr rfl)
-    | Int.ofNat (n + 4), _, h =>
-        have hlt : n + 4 < 4 := Int.ofNat_lt.mp h
-        exact absurd hlt (Nat.not_lt.mpr (Nat.le_add_left 4 n))
-    | Int.negSucc _, h, _ => exact absurd h (fun h' => nomatch h')
-  · rintro (rfl | rfl | rfl) <;> decide
+  · intro ⟨h0, h4⟩
+    by_cases h1 : D = 1
+    · exact Or.inl h1
+    · by_cases h2 : D = 2
+      · exact Or.inr (Or.inl h2)
+      · exact Or.inr (Or.inr (by omega))
+  · intro h
+    rcases h with rfl | rfl | rfl <;> exact ⟨by decide, by decide⟩
 
 /-- **Master Crystallographic Dichotomy Theorem (Reduced Form)**:
     If a monic integer polynomial has a reduced rational root `p / q` strictly inside `(0, 4)`,
@@ -546,23 +525,8 @@ theorem crystallographic_all_levels_dichotomy_unreduced (r : Nat) (hr : 3 ≤ r)
     (p : Int) (q : Nat) (hq : 0 < q) (hlow : 0 < p) (hhigh : p < 4 * (q : Int)) :
     (qDimRedHom (r - 1) p q = 0 ∧ ∀ k, 1 ≤ k → k < r - 1 → qDimRedHom k p q ≠ 0) ↔
     (r = 3 ∧ p = (q : Int)) ∨ (r = 4 ∧ p = 2 * (q : Int)) ∨ (r = 6 ∧ p = 3 * (q : Int)) := by
-  let g := p.natAbs.gcd q
-  have hgpos : 0 < g := Nat.gcd_pos_of_pos_right p.natAbs hq
-  have hgdvd_p : (g : Int) ∣ p := Int.ofNat_dvd_left.mpr (Nat.gcd_dvd_left p.natAbs q)
-  have hgdvd_q : g ∣ q := Nat.gcd_dvd_right p.natAbs q
-  let p' : Int := p / (g : Int)
-  let q' : Nat := q / g
-  have hp_eq : p' * (g : Int) = p := Int.ediv_mul_cancel hgdvd_p
-  have hq_eq : q' * g = q := Nat.div_mul_cancel hgdvd_q
-  have hcop : p'.natAbs.Coprime q' := by
-    have hnatAbs : p'.natAbs = p.natAbs / g := by
-      have hm : p'.natAbs * g = p.natAbs := by
-        calc p'.natAbs * g = p'.natAbs * (g : Int).natAbs := by rw [Int.natAbs_natCast]
-          _ = (p' * (g : Int)).natAbs := (Int.natAbs_mul p' (g : Int)).symm
-          _ = p.natAbs := by rw [hp_eq]
-      rw [← hm, Nat.mul_div_cancel p'.natAbs hgpos]
-    rw [hnatAbs]
-    exact Nat.coprime_div_gcd_div_gcd hgpos
+  obtain ⟨g, p', q', hgpos, _, _, hp_eq, hq_eq, hcop, _, hq'def, hgdef⟩ :=
+    rat_reduce_coprime p q hq
   have hlow' : 0 < p' := by
     rcases Int.lt_or_le 0 p' with h | h
     · exact h
@@ -592,12 +556,25 @@ theorem crystallographic_all_levels_dichotomy_unreduced (r : Nat) (hr : 3 ≤ r)
       · exact h2
     · intro h0; rw [h0, Int.mul_zero]
   have hred := crystallographic_all_levels_dichotomy r hr p' q' hcop hlow' hhigh'
+  have hmul_red : ∀ c : Nat, p = (c : Int) * (q : Int) → p' = (c : Int) ∧ q' = 1 := by
+    intro c hpc
+    have hqg : g = q := by
+      rw [hgdef]
+      have habs : p.natAbs = c * q := by
+        rw [hpc, Int.natAbs_mul, Int.natAbs_natCast, Int.natAbs_natCast]
+      rw [habs]
+      exact Nat.gcd_eq_right ⟨c, Nat.mul_comm c q⟩
+    have hq'1 : q' = 1 := by rw [hq'def, hqg, Nat.div_self hq]
+    have hqnz : (q : Int) ≠ 0 := Int.ofNat_ne_zero.mpr (Nat.ne_of_gt hq)
+    have hp'c : p' = (c : Int) := by
+      have : p' * (q : Int) = (c : Int) * (q : Int) := by rw [← hqg, hp_eq, hpc, hqg]
+      exact Int.eq_of_mul_eq_mul_right hqnz this
+    exact ⟨hp'c, hq'1⟩
   constructor
   · rintro ⟨h0, hprim⟩
     have h0' : qDimRedHom (r - 1) p' q' = 0 := (hscale_iff (r - 1)).mp h0
-    have hprim' : ∀ k, 1 ≤ k → k < r - 1 → qDimRedHom k p' q' ≠ 0 := by
-      intro k hk1 hkr hk0
-      exact hprim k hk1 hkr ((hscale_iff k).mpr hk0)
+    have hprim' : ∀ k, 1 ≤ k → k < r - 1 → qDimRedHom k p' q' ≠ 0 := fun k hk1 hkr hk0 =>
+      hprim k hk1 hkr ((hscale_iff k).mpr hk0)
     rcases hred.mp ⟨h0', hprim'⟩ with ⟨rfl, hp1, hq1⟩ | ⟨rfl, hp2, hq1⟩ | ⟨rfl, hp3, hq1⟩
     · left; refine ⟨rfl, ?_⟩
       have hqg : q = g := by rw [← hq_eq, hq1, Nat.one_mul]
@@ -609,37 +586,13 @@ theorem crystallographic_all_levels_dichotomy_unreduced (r : Nat) (hr : 3 ≤ r)
       have hqg : q = g := by rw [← hq_eq, hq1, Nat.one_mul]
       rw [← hp_eq, hp3, hqg]
   · intro hcases
-    have hqnz : (q : Int) ≠ 0 := Int.ofNat_ne_zero.mpr (Nat.ne_of_gt hq)
     have hred_rhs : (r = 3 ∧ p' = 1 ∧ q' = 1) ∨ (r = 4 ∧ p' = 2 ∧ q' = 1) ∨ (r = 6 ∧ p' = 3 ∧ q' = 1) := by
       rcases hcases with ⟨rfl, hpq⟩ | ⟨rfl, hpq⟩ | ⟨rfl, hpq⟩
-      · have hqg : g = q := by
-          dsimp only [g]; rw [hpq, Int.natAbs_natCast, Nat.gcd_self]
-        have hq'1 : q' = 1 := by dsimp only [q']; rw [hqg, Nat.div_self hq]
-        have hp'1 : p' = 1 := by
-          have : p' * (q : Int) = 1 * (q : Int) := by rw [← hqg, hp_eq, hpq, Int.one_mul, hqg]
-          exact Int.eq_of_mul_eq_mul_right hqnz this
+      · obtain ⟨hp'1, hq'1⟩ := hmul_red 1 (by rw [hpq, Int.natCast_one, Int.one_mul])
         exact Or.inl ⟨rfl, hp'1, hq'1⟩
-      · have hqg : g = q := by
-          dsimp only [g]
-          have habs : p.natAbs = 2 * q := by
-            rw [hpq, Int.natAbs_mul, Int.natAbs_natCast]; rfl
-          rw [habs]
-          exact Nat.gcd_eq_right ⟨2, Nat.mul_comm 2 q⟩
-        have hq'1 : q' = 1 := by dsimp only [q']; rw [hqg, Nat.div_self hq]
-        have hp'2 : p' = 2 := by
-          have : p' * (q : Int) = 2 * (q : Int) := by rw [← hqg, hp_eq, hpq, hqg]
-          exact Int.eq_of_mul_eq_mul_right hqnz this
+      · obtain ⟨hp'2, hq'1⟩ := hmul_red 2 hpq
         exact Or.inr (Or.inl ⟨rfl, hp'2, hq'1⟩)
-      · have hqg : g = q := by
-          dsimp only [g]
-          have habs : p.natAbs = 3 * q := by
-            rw [hpq, Int.natAbs_mul, Int.natAbs_natCast]; rfl
-          rw [habs]
-          exact Nat.gcd_eq_right ⟨3, Nat.mul_comm 3 q⟩
-        have hq'1 : q' = 1 := by dsimp only [q']; rw [hqg, Nat.div_self hq]
-        have hp'3 : p' = 3 := by
-          have : p' * (q : Int) = 3 * (q : Int) := by rw [← hqg, hp_eq, hpq, hqg]
-          exact Int.eq_of_mul_eq_mul_right hqnz this
+      · obtain ⟨hp'3, hq'1⟩ := hmul_red 3 hpq
         exact Or.inr (Or.inr ⟨rfl, hp'3, hq'1⟩)
     have ⟨h0', hprim'⟩ := hred.mpr hred_rhs
     refine ⟨(hscale_iff (r - 1)).mpr h0', fun k hk1 hkr hk0 => hprim' k hk1 hkr ((hscale_iff k).mp hk0)⟩
@@ -758,7 +711,7 @@ theorem crystallographic_classification_r3_to_r8 :
     (∀ (p : Int) (q : Nat), 0 < q → homP8 p q ≠ 0) :=
   ⟨⟨rfl, rfl, rfl⟩, P5_no_rat_root, P7_no_rat_root, P8_no_rat_root⟩
 
-/-! ### Part 3: Linearly Ordered Rings, Real-Root Isolation, and `SU(p, q)` Signature Flip -/
+/-! ### Part 3: Linearly Ordered Rings, Real-Root Isolation, and Root-Sheet Sign Localization -/
 
 /-- Exact integer sign-change certificates enclosing all real roots of `P_5`, `P_7`, and `P_8`
     (zero floating-point arithmetic). -/
@@ -889,11 +842,12 @@ theorem P5R_root_localization (D : R) (hroot : qDim4R D = 0) :
       (add_pos_of_nonneg_of_pos (add_nonneg (mul_nonneg ht ht) (mul_nonneg (natCast_nonneg 3) ht))
         zero_lt_one)).elim
 
-/-- **Signature Flip at `r = 5` (`SU(2)_3` Fibonacci vs. Hyperbolic `SU(1, 1)`)**:
+/-- **Root-Sheet Sign Localization at `r = 5`**:
     In any linearly ordered commutative ring `R`, every root `D` of `P_5(D) = D^2 - 3D + 1 = 0`
     lies either on the physical sheet `D ∈ (2, 3)`, where `Delta_2, Delta_3/delta > 0`, or on the
-    Galois conjugate sheet `D ∈ (0, 1)`, where `Delta_2(D) = D - 1 < 0` (indefinite `SU(1, 1)`). -/
-theorem su11_signature_flip_r5 (D : R) (hroot : qDim4R D = 0) :
+    Galois conjugate sheet `D ∈ (0, 1)`, where `Delta_2(D) = D - 1 < 0` and `Delta_3/delta < 0`.
+    (The explicit `2×2` `SU(1,1)` Hermitian form at `r = 5` is constructed in `PvPCore.GaloisJW4`.) -/
+theorem qDim_root_sheet_signs_r5 (D : R) (hroot : qDim4R D = 0) :
     ((0 < D ∧ D < 1) ∧ qDim2R D < 0 ∧ qDim3DivR D < 0) ∨
     ((natCast 2 < D ∧ D < natCast 3) ∧ 0 < qDim2R D ∧ 0 < qDim3DivR D) := by
   rcases P5R_root_localization D hroot with ⟨h0, h1⟩ | ⟨h2, h3⟩
@@ -941,12 +895,14 @@ theorem P7R_root_localization (D : R) (hroot : qDim6R D = 0) :
         (mul_nonneg (natCast_nonneg 7) (mul_nonneg ht ht))) (mul_nonneg (natCast_nonneg 14) ht))
         (natCast_pos (by decide)))).elim
 
-/-- **Indefinite `SU(p, q)` Signature on Every Non-Physical Galois Sheet at `r = 7`**:
-    In any linearly ordered commutative ring `R`, every root `D` of `P_7(D) = 0` lies on
+/-- **Root-Sheet Sign Localization at `r = 7`**:
+    In any linearly ordered commutative ring `R`, every root `D` of `P_7(D) = 0` lies on:
     - the physical sheet `D ∈ (3, 4)`, where `Delta_2, Delta_3/delta, Delta_4, Delta_5/delta > 0`;
     - conjugate sheet 1 `D ∈ (0, 1)`, where `Delta_2(D) = D - 1 < 0`; or
-    - conjugate sheet 2 `D ∈ (1, 2)`, where `Delta_2(D) > 0` but `Delta_3(D)/delta = D - 2 < 0`. -/
-theorem su_indefinite_r7 (D : R) (hroot : qDim6R D = 0) :
+    - conjugate sheet 2 `D ∈ (1, 2)`, where `Delta_2(D) > 0` but `Delta_3(D)/delta = D - 2 < 0`.
+    (1-variable polynomial sign localization only; only `r = 5` builds the explicit `2×2` `SU(1,1)`
+    Hermitian form in `PvPCore.GaloisJW4`.) -/
+theorem qDim_root_sheet_signs_r7 (D : R) (hroot : qDim6R D = 0) :
     ((0 < D ∧ D < 1) ∧ qDim2R D < 0) ∨
     ((1 < D ∧ D < natCast 2) ∧ 0 < qDim2R D ∧ qDim3DivR D < 0) ∨
     ((natCast 3 < D ∧ D < natCast 4) ∧
@@ -959,22 +915,6 @@ theorem su_indefinite_r7 (D : R) (hroot : qDim6R D = 0) :
     refine Or.inr (Or.inr ⟨⟨h3, h4⟩, hd1, (sub_pos_iff _ _).mpr hgt2, qDim4R_pos_of_gt3 h3, ?_⟩)
     rw [qDim5DivR_factored]
     exact mul_pos hd1 ((sub_pos_iff _ _).mpr h3)
-
-/-- Biconditional form at `r = 7`: a root `D` of `P_7(D) = 0` has all of
-    `Delta_2, Delta_3/delta, Delta_4, Delta_5/delta` positive iff it lies in `(2, 4)`. -/
-theorem su_indefinite_r7_iff (D : R) (hroot : qDim6R D = 0) :
-    (0 < qDim2R D ∧ 0 < qDim3DivR D ∧ 0 < qDim4R D ∧ 0 < qDim5DivR D) ↔
-    (natCast 2 < D ∧ D < natCast 4) := by
-  rcases su_indefinite_r7 D hroot with
-    ⟨⟨_, h1⟩, hneg2⟩ | ⟨⟨_, h2⟩, _, hneg3⟩ | ⟨⟨h3, h4⟩, hd1, hd2, hd4, hd5⟩
-  · constructor
-    · intro ⟨hpos2, _⟩; exact absurd (lt_trans hpos2 hneg2) (lt_irrefl 0)
-    · intro ⟨hgt2, _⟩
-      exact absurd (lt_trans (lt_trans (one_lt_natCast (by decide)) hgt2) h1) (lt_irrefl 1)
-  · constructor
-    · intro ⟨_, hpos3, _⟩; exact absurd (lt_trans hpos3 hneg3) (lt_irrefl 0)
-    · intro ⟨hgt2, _⟩; exact absurd (lt_trans hgt2 h2) (lt_irrefl _)
-  · exact ⟨fun _ => ⟨lt_trans (natCast_lt (by decide)) h3, h4⟩, fun _ => ⟨hd1, hd2, hd4, hd5⟩⟩
 
 /-- Every root of `P_8(D) = D^2 - 4D + 2` lies strictly in `(0, 1) ∪ (3, 4)`. -/
 theorem P8R_root_localization (D : R) (hroot : P8R D = 0) :
@@ -1004,12 +944,15 @@ theorem P8R_root_localization (D : R) (hroot : P8R D = 0) :
       (add_pos_of_nonneg_of_pos (add_nonneg (mul_nonneg ht ht) (mul_nonneg (natCast_nonneg 4) ht))
         (natCast_pos (by decide)))).elim
 
-/-- **Signature Flip at `r = 8` (`P_8(D) = D^2 - 4D + 2`)**:
+/-- **Root-Sheet Sign Localization at `r = 8` (`P_8(D) = D^2 - 4D + 2`)**:
     In any linearly ordered commutative ring `R`, every root `D` of `P_8(D) = 0` lies either
     - on the physical sheet `D ∈ (3, 4)`, where `Delta_2, Delta_3/delta, Delta_4, Delta_5/delta,
       Delta_6` are all positive (`Delta_6(D) = 1` modulo `P_8`), or
-    - on the Galois conjugate sheet `D ∈ (0, 1)`, where `Delta_2(D) = D - 1 < 0`. -/
-theorem su11_signature_flip_r8 (D : R) (hroot : P8R D = 0) :
+    - on the Galois conjugate sheet `D ∈ (0, 1)`, where `Delta_2(D) = D - 1 < 0` and
+      `Delta_3(D)/delta < 0`.
+    (1-variable polynomial sign localization only; only `r = 5` builds the explicit `2×2` `SU(1,1)`
+    Hermitian form in `PvPCore.GaloisJW4`.) -/
+theorem qDim_root_sheet_signs_r8 (D : R) (hroot : P8R D = 0) :
     ((0 < D ∧ D < 1) ∧ qDim2R D < 0 ∧ qDim3DivR D < 0) ∨
     ((natCast 3 < D ∧ D < natCast 4) ∧
       0 < qDim2R D ∧ 0 < qDim3DivR D ∧ 0 < qDim4R D ∧ 0 < qDim5DivR D ∧ 0 < qDim6R D) := by
@@ -1031,7 +974,7 @@ end LinearOrderedCommRing
 /-! ### Part 4: Concrete Galois Sheets in `Z[phi] ↪ Z[zeta_10]` and `Dyadic` -/
 
 open LinearOrderedCommRing CommRingOps in
-/-- Galois signature flip at `r = 5` in `Z[phi]` (`PvPCore.ZPhi`), bridged to `PvPCore.GoldenTL`:
+/-- Galois sign flip at `r = 5` in `Z[phi]` (`PvPCore.ZPhi`), bridged to `PvPCore.GoldenTL`:
     1. `phi^2` and its conjugate `conj(phi^2) = phi^{-2}` are roots of `P_5(D) = D^2 - 3D + 1`.
     2. `phi^2 ∈ (2, 3)` is the physical sheet, with `Delta_2(phi^2) = phi > 0`.
     3. `conj(phi^2) ∈ (0, 1)` is the conjugate sheet, with `Delta_2(conj(phi^2)) = -phi^{-1} < 0`.
@@ -1066,64 +1009,5 @@ theorem dyadic_r8_roots_and_flip :
       (Dyadic.mul (Dyadic.sub dyadicD8Phys Dyadic.one) (Dyadic.sub dyadicD8Conj Dyadic.one))
       (Dyadic.ofInt (-1)) := by
   exact ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩
-
-/-! ### Top-Level Bundled Signature-Flip Theorems -/
-
-open LinearOrderedCommRing CommRingOps in
-/-- **Signature flip at `r = 5`**: integer sign changes of `P_5` on `0, 1, 2, 3`; the
-    ordered-ring sheet dichotomy (`D ∈ (0, 1)` with `Delta_2, Delta_3/delta < 0`, or
-    `D ∈ (2, 3)` with both positive) in every `LinearOrderedCommRing`; and its concrete
-    conjugate sheet in `Z[phi]`: `conj(phi^2) ∈ (0, 1)` with
-    `Delta_2(conj(phi^2)) = conj(Delta_2(phi)) < 0`, matching
-    `Zeta10.galoisTau (Zeta10.qdim 2) = Zeta10.neg Zeta10.phiInv`. -/
-theorem su11_signature_flip_r5 :
-    (P5 0 = 1 ∧ P5 1 = -1 ∧ P5 2 = -1 ∧ P5 3 = 1) ∧
-    (∀ {R : Type} [LinearOrderedCommRing R] (D : R), qDim4R D = 0 →
-      ((0 < D ∧ D < 1) ∧ qDim2R D < 0 ∧ qDim3DivR D < 0) ∨
-      ((natCast 2 < D ∧ D < natCast 3) ∧ 0 < qDim2R D ∧ 0 < qDim3DivR D)) ∧
-    (qDim4R (ZPhi.conj ZPhi.phiSq) = 0 ∧
-      0 < ZPhi.conj ZPhi.phiSq ∧ ZPhi.conj ZPhi.phiSq < 1 ∧
-      qDim2R (ZPhi.conj ZPhi.phiSq) = ZPhi.conj (ZPhi.qdim 2) ∧
-      ZPhi.conj (ZPhi.qdim 2) < 0 ∧
-      Zeta10.galoisTau (Zeta10.qdim 2) = Zeta10.neg Zeta10.phiInv) :=
-  ⟨⟨rfl, rfl, rfl, rfl⟩,
-   fun D hroot => LinearOrderedCommRing.su11_signature_flip_r5 D hroot,
-   ⟨rfl, by decide, by decide, rfl, by decide, rfl⟩⟩
-
-open LinearOrderedCommRing CommRingOps in
-/-- **Indefinite signature at `r = 7`**: integer sign changes of `P_7` on `0, ..., 4` (three
-    real roots, in `(0, 1)`, `(1, 2)`, `(3, 4)`), and in every `LinearOrderedCommRing` the
-    trichotomy of `su_indefinite_r7`: only the sheet `(3, 4)` has all active quantum dimensions
-    positive; each conjugate sheet has a negative one. -/
-theorem su_indefinite_r7 :
-    (P7 0 = -1 ∧ P7 1 = 1 ∧ P7 2 = -1 ∧ P7 3 = -1 ∧ P7 4 = 7) ∧
-    (∀ {R : Type} [LinearOrderedCommRing R] (D : R), qDim6R D = 0 →
-      ((0 < D ∧ D < 1) ∧ qDim2R D < 0) ∨
-      ((1 < D ∧ D < natCast 2) ∧ 0 < qDim2R D ∧ qDim3DivR D < 0) ∨
-      ((natCast 3 < D ∧ D < natCast 4) ∧
-        0 < qDim2R D ∧ 0 < qDim3DivR D ∧ 0 < qDim4R D ∧ 0 < qDim5DivR D)) :=
-  ⟨⟨rfl, rfl, rfl, rfl, rfl⟩,
-   fun D hroot => LinearOrderedCommRing.su_indefinite_r7 D hroot⟩
-
-open LinearOrderedCommRing CommRingOps in
-/-- **Signature flip at `r = 8`**: integer sign changes of `P_8` on `0, 1, 3, 4`; the
-    ordered-ring dichotomy of `su11_signature_flip_r8` in every `LinearOrderedCommRing`; and the
-    concrete roots `2 ± sqrt(2)` in `PvPCore.Dyadic`. -/
-theorem su11_signature_flip_r8 :
-    (P8 0 = 2 ∧ P8 1 = -1 ∧ P8 3 = -1 ∧ P8 4 = 2) ∧
-    (∀ {R : Type} [LinearOrderedCommRing R] (D : R), P8R D = 0 →
-      ((0 < D ∧ D < 1) ∧ qDim2R D < 0 ∧ qDim3DivR D < 0) ∨
-      ((natCast 3 < D ∧ D < natCast 4) ∧
-        0 < qDim2R D ∧ 0 < qDim3DivR D ∧ 0 < qDim4R D ∧ 0 < qDim5DivR D ∧ 0 < qDim6R D)) ∧
-    (Dyadic.equiv (Dyadic.add (Dyadic.sub (Dyadic.mul dyadicD8Phys dyadicD8Phys)
-        (Dyadic.mul (Dyadic.ofInt 4) dyadicD8Phys)) (Dyadic.ofInt 2)) Dyadic.zero ∧
-      Dyadic.equiv (Dyadic.add (Dyadic.sub (Dyadic.mul dyadicD8Conj dyadicD8Conj)
-        (Dyadic.mul (Dyadic.ofInt 4) dyadicD8Conj)) (Dyadic.ofInt 2)) Dyadic.zero ∧
-      Dyadic.equiv
-        (Dyadic.mul (Dyadic.sub dyadicD8Phys Dyadic.one) (Dyadic.sub dyadicD8Conj Dyadic.one))
-        (Dyadic.ofInt (-1))) :=
-  ⟨⟨rfl, rfl, rfl, rfl⟩,
-   fun D hroot => LinearOrderedCommRing.su11_signature_flip_r8 D hroot,
-   dyadic_r8_roots_and_flip⟩
 
 end PvPCore

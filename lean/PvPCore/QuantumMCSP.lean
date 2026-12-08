@@ -90,120 +90,6 @@ theorem boolFunEqBool_eq_true_iff {n : Nat} (f g : (Fin n → Bool) → Bool) :
 
 /-! ### Part 1: `UMCSP`, `RevMCSP`, `CleanMCSP`, `CMCSP`, & `MQCSP` Definitions & Hierarchy Laws -/
 
-/-- Classical reversible Toffoli-family gates (`{X, CNOT, Toffoli}`), excluding `H` and `Z`. -/
-def IsClassicalGate {n : Nat} : GateCode n → Bool
-  | .pauliX _ => true
-  | .cnot _ _ _ => true
-  | .toffoli _ _ _ _ _ _ => true
-  | .hadamard _ => false
-  | .pauliZ _ => false
-
-/-- Every gate in `c : CircuitCode n` belongs to the classical reversible basis `{X, CNOT, Toffoli}`. -/
-def IsClassicalCircuit {n : Nat} : CircuitCode n → Bool
-  | [] => true
-  | g :: gs => IsClassicalGate g && IsClassicalCircuit gs
-
-theorem IsClassicalGate.not_isHadamard {n : Nat} {g : GateCode n}
-    (hg : IsClassicalGate g = true) : g.isHadamard = false := by
-  cases g <;> simp [IsClassicalGate, GateCode.isHadamard] at hg ⊢
-
-theorem IsClassicalCircuit_append {n : Nat} (c1 c2 : CircuitCode n) :
-    IsClassicalCircuit (c1 ++ c2) = (IsClassicalCircuit c1 && IsClassicalCircuit c2) := by
-  induction c1 with
-  | nil => simp [IsClassicalCircuit]
-  | cons g gs ih => simp only [List.cons_append, IsClassicalCircuit, ih, Bool.and_assoc]
-
-theorem IsClassicalCircuit_reverse {n : Nat} (c : CircuitCode n) :
-    IsClassicalCircuit c.reverse = IsClassicalCircuit c := by
-  induction c with
-  | nil => rfl
-  | cons g gs ih =>
-      simp only [List.reverse_cons, IsClassicalCircuit_append, IsClassicalCircuit, ih,
-        Bool.true_and, Bool.and_comm]
-
-theorem hadamardCount_eq_zero_of_isClassical {n : Nat} {c : CircuitCode n}
-    (hc : IsClassicalCircuit c = true) : hadamardCount c = 0 := by
-  induction c with
-  | nil => rfl
-  | cons g gs ih =>
-      simp only [IsClassicalCircuit, Bool.and_eq_true] at hc
-      simp [hadamardCount, IsClassicalGate.not_isHadamard hc.1, ih hc.2]
-
-/-- Bit-vector action of a classical reversible gate on `(Fin n → Bool)`. -/
-def evalClassicalGateBits {n : Nat} : GateCode n → (Fin n → Bool) → (Fin n → Bool)
-  | .pauliX q, x => flipBit x q
-  | .cnot c t _, x => cnotBits c t x
-  | .toffoli c1 c2 t _ _ _, x => toffoliBits c1 c2 t x
-  | .hadamard _, x => x
-  | .pauliZ _, x => x
-
-/-- Sequential bit-vector action of `c : CircuitCode n` (`g₀` acts first, matching `evalCircuitMat`). -/
-def evalClassicalCircuitBits {n : Nat} : CircuitCode n → (Fin n → Bool) → (Fin n → Bool)
-  | [], x => x
-  | g :: gs, x => evalClassicalCircuitBits gs (evalClassicalGateBits g x)
-
-theorem evalClassicalGateBits_involutive {n : Nat} (g : GateCode n) (x : Fin n → Bool) :
-    evalClassicalGateBits g (evalClassicalGateBits g x) = x := by
-  cases g with
-  | pauliX q => exact flipBit_flipBit x q
-  | cnot c t hne => exact cnotBits_involutive c t hne x
-  | toffoli c1 c2 t _ h1t h2t => exact toffoliBits_involutive c1 c2 t h1t h2t x
-  | hadamard _ => rfl
-  | pauliZ _ => rfl
-
-theorem evalGateMat_of_isClassicalGate {n : Nat} {g : GateCode n}
-    (hg : IsClassicalGate g = true) :
-    evalGateMat g =
-      intCastMat (involIntMat (fun idx => basisIndex (evalClassicalGateBits g (basisBits idx)))) := by
-  have hh : g.isHadamard = false := IsClassicalGate.not_isHadamard hg
-  have h1 : ∀ M : Mat (2 ^ n) (2 ^ n) DyadicQ, matScale (1 : DyadicQ) M = M :=
-    fun _ => funext (fun _ => funext (fun _ => one_mul _))
-  cases g with
-  | pauliX q =>
-      simp only [evalGateMat, hh, Bool.false_eq_true, ↓reduceIte, h1, gateIntMat,
-        evalClassicalGateBits]
-      rfl
-  | cnot c t _ =>
-      simp only [evalGateMat, hh, Bool.false_eq_true, ↓reduceIte, h1, gateIntMat,
-        evalClassicalGateBits]
-  | toffoli c1 c2 t _ _ _ =>
-      simp only [evalGateMat, hh, Bool.false_eq_true, ↓reduceIte, h1, gateIntMat,
-        evalClassicalGateBits]
-  | hadamard _ => cases hg
-  | pauliZ _ => cases hg
-
-/-- Classical reversible circuits evaluate to exact `{0, 1}` basis-permutation matrices in `DyadicQ`. -/
-theorem evalCircuitMat_of_isClassicalCircuit {n : Nat} {c : CircuitCode n}
-    (hc : IsClassicalCircuit c = true) (y x : Fin (2 ^ n)) :
-    evalCircuitMat c y x =
-      if y = basisIndex (evalClassicalCircuitBits c (basisBits x)) then 1 else 0 := by
-  induction c generalizing x with
-  | nil =>
-      simp only [evalCircuitMat, evalClassicalCircuitBits, basisIndex_basisBits, matId]
-  | cons g gs ih =>
-      simp only [IsClassicalCircuit, Bool.and_eq_true] at hc
-      simp only [evalCircuitMat, evalGateMat_of_isClassicalGate hc.1, matMul, intCastMat,
-        involIntMat, evalClassicalCircuitBits]
-      let nextIdx := basisIndex (evalClassicalGateBits g (basisBits x))
-      rw [finSum_congr (g := fun l =>
-          if l = nextIdx then evalCircuitMat gs y nextIdx else 0) (fun l => by
-        by_cases hl : l = nextIdx
-        · subst hl
-          dsimp only [nextIdx]
-          simp only [↓reduceIte]
-          rw [intCast_one, mul_one]
-        · have hl' : l ≠ basisIndex (evalClassicalGateBits g (basisBits x)) := hl
-          simp only [hl, hl', ↓reduceIte]
-          rw [intCast_zero, mul_zero])]
-      rw [finSum_single nextIdx, ih hc.2 nextIdx]
-      have harg : basisIndex (evalClassicalCircuitBits gs (basisBits nextIdx)) =
-          basisIndex (evalClassicalCircuitBits gs (evalClassicalGateBits g (basisBits x))) := by
-        dsimp only [nextIdx]
-        rw [basisBits_basisIndex]
-      by_cases hy : y = basisIndex (evalClassicalCircuitBits gs (evalClassicalGateBits g (basisBits x)))
-      · simp [harg, hy]
-      · simp [harg, hy]
-
 /-- **Exact Unitary MCSP (`InUMCSP n s U`)**: `U ∈ O(2^n, Z[1/√2])` has a `{H, X, Z, CNOT, Toffoli}`
     circuit on `n` wires of length at most `s`. -/
 def InUMCSP (n s : Nat) (U : Mat (2 ^ n) (2 ^ n) DyadicQ) : Prop :=
@@ -212,7 +98,7 @@ def InUMCSP (n s : Nat) (U : Mat (2 ^ n) (2 ^ n) DyadicQ) : Prop :=
 /-- **Exact Classical Reversible Unitary MCSP (`InRevUMCSP n s U`)**: `U` has a classical
     reversible `{X, CNOT, Toffoli}` circuit on `n` wires of length at most `s`. -/
 def InRevUMCSP (n s : Nat) (U : Mat (2 ^ n) (2 ^ n) DyadicQ) : Prop :=
-  ∃ c : CircuitCode n, c.length ≤ s ∧ IsClassicalCircuit c = true ∧ evalCircuitMat c = U
+  ∃ c : CircuitCode n, c.length ≤ s ∧ IsClassicalCircuit c ∧ evalCircuitMat c = U
 
 theorem InRevUMCSP.toUMCSP {n s : Nat} {U : Mat (2 ^ n) (2 ^ n) DyadicQ}
     (h : InRevUMCSP n s U) : InUMCSP n s U := by
@@ -223,7 +109,7 @@ theorem InUMCSP_id (n : Nat) : InUMCSP n 0 (matId (2 ^ n)) :=
   ⟨[], Nat.le_refl 0, rfl⟩
 
 theorem InRevUMCSP_id (n : Nat) : InRevUMCSP n 0 (matId (2 ^ n)) :=
-  ⟨[], Nat.le_refl 0, rfl, rfl⟩
+  ⟨[], Nat.le_refl 0, IsClassicalCircuit_nil, rfl⟩
 
 /-- Monotonicity of `InUMCSP` in the gate threshold `s`. -/
 theorem InUMCSP_mono {n s1 s2 : Nat} {U : Mat (2 ^ n) (2 ^ n) DyadicQ}
@@ -251,9 +137,8 @@ theorem InRevUMCSP_mul {n s1 s2 : Nat} {U1 U2 : Mat (2 ^ n) (2 ^ n) DyadicQ}
     InRevUMCSP n (s1 + s2) (matMul U2 U1) := by
   obtain ⟨c1, hlen1, hcl1, heval1⟩ := h1
   obtain ⟨c2, hlen2, hcl2, heval2⟩ := h2
-  refine ⟨c1 ++ c2, ?_, ?_, ?_⟩
+  refine ⟨c1 ++ c2, ?_, IsClassicalCircuit_append hcl1 hcl2, ?_⟩
   · rw [List.length_append]; omega
-  · rw [IsClassicalCircuit_append, hcl1, hcl2]; rfl
   · rw [evalCircuitMat_append, heval1, heval2]
 
 /-- Inversion / transpose symmetry of `InUMCSP` via circuit reversal (`evalCircuitMat_reverse_eq_transpose`). -/
@@ -272,11 +157,11 @@ theorem InRevUMCSP_transpose {n s : Nat} {U : Mat (2 ^ n) (2 ^ n) DyadicQ} :
   constructor
   · rintro ⟨c, hlen, hcl, rfl⟩
     exact ⟨c.reverse, by rw [List.length_reverse]; exact hlen,
-      by rw [IsClassicalCircuit_reverse]; exact hcl,
+      IsClassicalCircuit_reverse hcl,
       evalCircuitMat_reverse_eq_transpose c⟩
   · rintro ⟨c, hlen, hcl, heval⟩
     refine ⟨c.reverse, by rw [List.length_reverse]; exact hlen,
-      by rw [IsClassicalCircuit_reverse]; exact hcl, ?_⟩
+      IsClassicalCircuit_reverse hcl, ?_⟩
     rw [evalCircuitMat_reverse_eq_transpose, heval]
     funext i j; rfl
 
@@ -304,18 +189,18 @@ def boolFlipBits {n : Nat} (f : (Fin n → Bool) → Bool) (xb : Fin (n + 1) →
   · simp [flipBit, hb]
   · simp [flipBit, hb]
 
-theorem boolFlipBits_joinBits {n : Nat} (f : (Fin n → Bool) → Bool)
+theorem boolFlipBits_appendVec {n : Nat} (f : (Fin n → Bool) → Bool)
     (x : Fin n → Bool) (b : Bool) :
-    boolFlipBits f (joinBits x (fun _ : Fin 1 => b)) =
-      joinBits x (fun _ : Fin 1 => bne b (f x)) := by
-  have hx : (fun i : Fin n => joinBits x (fun _ : Fin 1 => b) i.castSucc) = x := by
-    funext i; simp [joinBits, i.isLt]
+    boolFlipBits f (appendVec x (fun _ : Fin 1 => b)) =
+      appendVec x (fun _ : Fin 1 => bne b (f x)) := by
+  have hx : (fun i : Fin n => appendVec x (fun _ : Fin 1 => b) i.castSucc) = x := by
+    funext i; simp [appendVec, i.isLt]
   funext j
   refine Fin.lastCases ?_ (fun i => ?_) j
   · rw [boolFlipBits_last, hx]
-    simp [joinBits]
+    simp [appendVec]
   · rw [boolFlipBits_castSucc]
-    simp [joinBits, i.isLt]
+    simp [appendVec, i.isLt]
 
 theorem boolFlipBits_involutive {n : Nat} (f : (Fin n → Bool) → Bool)
     (xb : Fin (n + 1) → Bool) :
@@ -378,20 +263,15 @@ def InCleanMCSP (n a s : Nat) (f : (Fin n → Bool) → Bool) : Prop :=
 /-- Classical reversible clean MCSP (`{X, CNOT, Toffoli}` only). -/
 def InRevCleanMCSP (n a s : Nat) (f : (Fin n → Bool) → Bool) : Prop :=
   ∃ c : CircuitCode ((n + 1) + a),
-    c.length ≤ s ∧ IsClassicalCircuit c = true ∧ ComputesBoolClean n a c f
+    c.length ≤ s ∧ IsClassicalCircuit c ∧ ComputesBoolClean n a c f
 
 /-- Quantum catalytic MCSP (`CMCSP`) at clean ancilla budget `a`, catalyst budget `cat`, and size `s`. -/
 def InCMCSP (n a cat s : Nat) (f : (Fin n → Bool) → Bool) : Prop :=
   ∃ c : CircuitCode ((n + 1) + a + cat), c.length ≤ s ∧ ComputesBoolCatalytic n a cat c f
 
-/-- Classical reversible catalytic MCSP (`{X, CNOT, Toffoli}` only). -/
-def InRevCMCSP (n a cat s : Nat) (f : (Fin n → Bool) → Bool) : Prop :=
-  ∃ c : CircuitCode ((n + 1) + a + cat),
-    c.length ≤ s ∧ IsClassicalCircuit c = true ∧ ComputesBoolCatalytic n a cat c f
-
 /-- Computational basis index of `|x, 0⟩ ⊗ |0^a⟩` in `Fin (2 ^ ((n + 1) + a))`. -/
 def cleanBoolInputIdx {n a : Nat} (x : Fin n → Bool) : Fin (2 ^ ((n + 1) + a)) :=
-  packCleanIdx (basisIndex (joinBits x (fun _ : Fin 1 => false))) (zeroBasis a)
+  packCleanIdx (basisIndex (appendVec x (fun _ : Fin 1 => false))) (zeroBasis a)
 
 /-- Output bit on wire `Fin.last n` of a basis state in `Fin (2 ^ ((n + 1) + a))`. -/
 def cleanBoolOutputBit {n a : Nat} (r : Fin (2 ^ ((n + 1) + a))) : Bool :=
@@ -478,8 +358,8 @@ theorem BornComputesBool.eq_mqcspEval {n a : Nat} {c : CircuitCode ((n + 1) + a)
 /-- Computable evaluator for catalytic quantum circuits (evaluates at `τ = zeroBasis cat`). -/
 def cmcspEval (n a cat : Nat) (c : CircuitCode ((n + 1) + a + cat))
     (x : Fin n → Bool) : Bool :=
-  let xFalse := basisIndex (joinBits x (fun _ : Fin 1 => false))
-  let xTrue  := basisIndex (joinBits x (fun _ : Fin 1 => true))
+  let xFalse := basisIndex (appendVec x (fun _ : Fin 1 => false))
+  let xTrue  := basisIndex (appendVec x (fun _ : Fin 1 => true))
   decide (evalCircuitMat c
     (packCatIdx xTrue (zeroBasis a) (zeroBasis cat))
     (packCatIdx xFalse (zeroBasis a) (zeroBasis cat)) = 1)
@@ -490,8 +370,8 @@ theorem ComputesBoolCatalytic.eq_cmcspEval {n a cat : Nat}
     cmcspEval n a cat c = f := by
   funext x
   unfold cmcspEval
-  let xFalse := basisIndex (joinBits x (fun _ : Fin 1 => false))
-  let xTrue  := basisIndex (joinBits x (fun _ : Fin 1 => true))
+  let xFalse := basisIndex (appendVec x (fun _ : Fin 1 => false))
+  let xTrue  := basisIndex (appendVec x (fun _ : Fin 1 => true))
   have hent := h xTrue xFalse (zeroBasis a) (zeroBasis cat) (zeroBasis cat)
   simp only [and_self, ↓reduceIte] at hent
   change decide (evalCircuitMat c (packCatIdx xTrue (zeroBasis a) (zeroBasis cat))
@@ -499,15 +379,15 @@ theorem ComputesBoolCatalytic.eq_cmcspEval {n a cat : Nat}
   rw [hent]
   have htarget : boolTargetMat f xTrue xFalse = if f x then 1 else 0 := by
     unfold boolTargetMat intCastMat involIntMat
-    simp only [xTrue, xFalse, basisBits_basisIndex, boolFlipBits_joinBits, Bool.false_bne]
+    simp only [xTrue, xFalse, basisBits_basisIndex, boolFlipBits_appendVec, Bool.false_bne]
     cases hfx : f x with
     | true => simp [intCast_one]
     | false =>
-        have hne : basisIndex (joinBits x (fun _ : Fin 1 => true)) ≠
-            basisIndex (joinBits x (fun _ : Fin 1 => false)) := by
+        have hne : basisIndex (appendVec x (fun _ : Fin 1 => true)) ≠
+            basisIndex (appendVec x (fun _ : Fin 1 => false)) := by
           intro heq
           have hj := congrFun (basisIndex_injective heq) (Fin.last n)
-          simp [joinBits] at hj
+          simp [appendVec] at hj
         simp [hne, intCast_zero]
   rw [htarget]
   cases f x with
@@ -519,8 +399,8 @@ theorem ComputesBoolClean.toBornComputesBool {n a : Nat}
     {c : CircuitCode ((n + 1) + a)} {f : (Fin n → Bool) → Bool}
     (h : ComputesBoolClean n a c f) : BornComputesBool n a c f := by
   intro x
-  let x0 := basisIndex (joinBits x (fun _ : Fin 1 => false))
-  let yStar := basisIndex (joinBits x (fun _ : Fin 1 => f x))
+  let x0 := basisIndex (appendVec x (fun _ : Fin 1 => false))
+  let yStar := basisIndex (appendVec x (fun _ : Fin 1 => f x))
   let rStar := packCleanIdx yStar (zeroBasis a)
   let col := cleanBoolInputIdx (a := a) x
   have hcol : col = packCleanIdx x0 (zeroBasis a) := rfl
@@ -530,7 +410,7 @@ theorem ComputesBoolClean.toBornComputesBool {n a : Nat}
     simp only [↓reduceIte] at hr
     rw [hr]
     unfold boolTargetMat intCastMat involIntMat
-    simp only [yStar, x0, basisBits_basisIndex, boolFlipBits_joinBits, Bool.false_bne, ↓reduceIte]
+    simp only [yStar, x0, basisBits_basisIndex, boolFlipBits_appendVec, Bool.false_bne, ↓reduceIte]
     exact intCast_one
   have hsqStar : pathGapMat c rStar col * pathGapMat c rStar col =
       ((2 ^ hadamardCount c : Nat) : Int) := by
@@ -541,7 +421,7 @@ theorem ComputesBoolClean.toBornComputesBool {n a : Nat}
     unfold cleanBoolOutputBit
     dsimp only [rStar, yStar]
     rw [unpackCleanIdx_packCleanIdx, basisBits_basisIndex]
-    simp [joinBits]
+    simp [appendVec]
   have hnn_sum : ∀ {N : Nat} (g : Fin N → Int), (∀ i, 0 ≤ g i) → 0 ≤ finSum g := by
     intro N
     induction N with
@@ -614,7 +494,7 @@ theorem InMQCSP_mono {n a s1 s2 : Nat} {f : (Fin n → Bool) → Bool}
 theorem and2_in_clean_mcsp_size_1 :
     InRevCleanMCSP 2 0 1 (fun x : Fin 2 → Bool => x 0 && x 1) := by
   let g : GateCode ((2 + 1) + 0) := .toffoli 0 1 2 (by decide) (by decide) (by decide)
-  refine ⟨[g], Nat.le_refl 1, rfl, ?_⟩
+  refine ⟨[g], Nat.le_refl 1, IsClassicalCircuit_cons rfl IsClassicalCircuit_nil, ?_⟩
   intro y x α
   have hα : α = zeroBasis 0 := by ext; omega
   subst hα
@@ -649,10 +529,6 @@ theorem and2_in_quantum_catalytic_not_classical_2wire :
 
 /-! ### Part 2: Complete Computable Gate/Circuit Enumeration & Shannon Anti-Largeness -/
 
-/-- Constructive 1-wire register `Fin 1 ↪ Fin n`. -/
-def mkQReg1 {n : Nat} (q : Fin n) : QReg 1 n :=
-  ⟨fun _ => q, fun i j _ => by ext; have := i.isLt; have := j.isLt; omega⟩
-
 /-- Constructive 2-wire register `Fin 2 ↪ Fin n` from distinct wires `c ≠ t`. -/
 def mkQReg2 {n : Nat} (c t : Fin n) (hne : c ≠ t) : QReg 2 n where
   wires i := if i.val = 0 then c else t
@@ -685,7 +561,7 @@ def mkQReg3 {n : Nat} (c1 c2 t : Fin n) (h12 : c1 ≠ c2) (h1t : c1 ≠ t) (h2t 
 
 /-- Computable enumeration of all 1-qubit registers `QReg 1 n`. -/
 def allQRegs1 (n : Nat) : List (QReg 1 n) :=
-  (List.finRange n).map mkQReg1
+  (List.finRange n).map QReg.singleton
 
 /-- Computable enumeration of all ordered 2-qubit registers `QReg 2 n`. -/
 def allQRegs2 (n : Nat) : List (QReg 2 n) :=
@@ -751,7 +627,7 @@ theorem mem_allQRegs1 {n : Nat} (r : QReg 1 n) : r ∈ allQRegs1 n := by
   refine ⟨r.wires ⟨0, by decide⟩, List.mem_finRange _, ?_⟩
   cases r with
   | mk w hinj =>
-      unfold mkQReg1
+      unfold QReg.singleton
       congr
       funext i
       match i with
@@ -825,11 +701,11 @@ theorem mem_allGateCodes {n : Nat} (g : GateCode n) : g ∈ allGateCodes n := by
   simp only [List.mem_append, List.mem_map]
   cases g with
   | hadamard q =>
-      exact Or.inl (Or.inl (Or.inl (Or.inl ⟨mkQReg1 q, mem_allQRegs1 _, rfl⟩)))
+      exact Or.inl (Or.inl (Or.inl (Or.inl ⟨QReg.singleton q, mem_allQRegs1 _, rfl⟩)))
   | pauliX q =>
-      exact Or.inl (Or.inl (Or.inl (Or.inr ⟨mkQReg1 q, mem_allQRegs1 _, rfl⟩)))
+      exact Or.inl (Or.inl (Or.inl (Or.inr ⟨QReg.singleton q, mem_allQRegs1 _, rfl⟩)))
   | pauliZ q =>
-      exact Or.inl (Or.inl (Or.inr ⟨mkQReg1 q, mem_allQRegs1 _, rfl⟩))
+      exact Or.inl (Or.inl (Or.inr ⟨QReg.singleton q, mem_allQRegs1 _, rfl⟩))
   | cnot c t hne =>
       exact Or.inl (Or.inr ⟨mkQReg2 c t hne, mem_allQRegs2 _, rfl⟩)
   | toffoli c1 c2 t h12 h1t h2t =>
@@ -1387,8 +1263,7 @@ theorem peelCircuit_sound_and_complete
     (∀ c : CircuitCode n, peelCircuit dec s U = some c →
       c.length ≤ s ∧ evalCircuitMat c = U ∧
       (∀ c' : CircuitCode n, evalCircuitMat c' = U → c.length ≤ c'.length) ∧
-      ((0 < s → ¬ InUMCSP n (s - 1) U) → c.length = s) ∧
-      (¬ InUMCSP n (s - 1) U → c.length = s)) ∧
+      ((0 < s → ¬ InUMCSP n (s - 1) U) → c.length = s)) ∧
     (InUMCSP n s U → ∃ c : CircuitCode n, peelCircuit dec s U = some c) ∧
     (peelCircuitTraced dec s U).1 = peelCircuit dec s U ∧
     (peelCircuitTraced dec s U).2 ≤ (s + 1) * (1 + (allGateCodes n).length) := by
@@ -1499,7 +1374,7 @@ theorem peelCircuit_sound_and_complete
         by_cases hlt : c.length ≤ s'
         · exact absurd ⟨c, hlt, heval⟩ hn
         · omega
-  exact ⟨hlen, heval, hmin, hexact, fun hn => hexact (fun _ => hn)⟩
+  exact ⟨hlen, heval, hmin, hexact⟩
 
 /-- Computable reference `UMCSP` decision procedure scanning `allCircuitsLe n s`. -/
 def decideUMCSP (n s : Nat) (U : Mat (2 ^ n) (2 ^ n) DyadicQ) : Bool :=
@@ -1525,8 +1400,8 @@ theorem umcsp_search_to_decision (n s : Nat) (U : Mat (2 ^ n) (2 ^ n) DyadicQ) :
   have hmain := peelCircuit_sound_and_complete s
     (fun k _ V => decideUMCSP_eq_true_iff n k V) U
   refine ⟨fun c hc => ?_, ?_⟩
-  · obtain ⟨hlen, heval, hmin, _, hexact⟩ := hmain.1 c hc
-    exact ⟨hlen, heval, hmin, hexact⟩
+  · obtain ⟨hlen, heval, hmin, hexact⟩ := hmain.1 c hc
+    exact ⟨hlen, heval, hmin, fun hn => hexact (fun _ => hn)⟩
   · constructor
     · intro hIn
       obtain ⟨c, hc⟩ := hmain.2.1 hIn

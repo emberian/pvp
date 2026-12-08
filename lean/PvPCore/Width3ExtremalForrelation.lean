@@ -5,26 +5,23 @@
   Zero `Lean.ofReduceBool`).
 
   Main machine-checked theorems:
-  1. **Part 1 — Width-2 ROBP Exact CP-Rank `≤ N + 1` Collapse (`Theorem 1.1`)**:
-     - `w3ef_width2_affine_recurrence`: exact 2-state sign recurrence
-       `Z_i(x) = c_i(x_i) + m_i(x_i) · Z_{i-1}(x)` with `c_i(b), m_i(b) ∈ {-1, 0, +1}`.
-     - `w3ef_width2_cp_rank_le_succ`: exact integer CP-rank `≤ N + 1` tensor-product
-       decomposition of `(-1)^{f(x)}` for every width-2 ROBP `f`.
-     - `w3ef_width2_fourier_l1_le_succ` & `w3ef_width2_forrelation_bound`:
-       unconditional Fourier `L_1`-norm ceiling `∑_α |W_f(α)| ≤ (N + 1) · 2^N` and
-       `|S(f, g)| ≤ (N + 1) · 2^N` against every Boolean function `g`, plus the exact
-       permuted rank-1 transfer-matrix evaluation identity `w3ef_rank1_permuted_forr_eq`.
+  1. **Part 1 — Width-2 Permuted Rank-1 `O(N w_g)` Transfer-Vector Contraction (`Theorem 1.1`)**:
+     - Builds on the unified `ROBP` type and width-2 CP-rank / Fourier `L_1` collapse
+       (`width2_robp_cp_rank_le_succ`, `width2_robp_fourier_l1_le`) in `PermutedROBPForrelation`.
+     - `w3ef_rank1_permuted_forr_eq`: exact permuted rank-1 transfer-vector evaluation identity
+       in `O(N w_g)` integer operations in `Q`'s own variable order.
   2. **Part 2 — Width-`(3, 3)` Read-Once CNF `× V_copy^⊥` Exact `#SAT` / `GapP` Identity (`Theorem 1.2`)**:
-     - `w3ef_cnfROBP` & `w3ef_evenParityGroupsROBP`: explicit width-3 ROBPs for arbitrary
-       read-once CNFs and arbitrary disjoint even-parity conjunctions, with exact semantics
-       `w3ef_cnfROBP_eval` and `w3ef_evenParityGroupsROBP_eval`.
+     - Uses the unified width-3 read-once CNF ROBP `readOnceCNFROBP3` (`readOnceCNFROBP3_eval`)
+       from `PermutedROBPForrelation` together with `w3ef_evenParityGroupsROBP`
+       (`w3ef_evenParityGroupsROBP_eval`).
      - `w3ef_width3_cnf_dualCopy_exact_identity` (and `CommRingOps` version
        `w3ef_width3_cnf_dualCopy_ring_identity`): exact integer identity
        `S(f, g ∘ π) = 2^{N - V + 2} · #SAT(Ψ) - 2^N · (1 + 2 Ψ(0^V))` for every CNF `Ψ`
        and variable-grouping permutation `π`.
      - `w3ef_gapP_cnf_selector_identity` & `w3ef_pure_perm_vertexCover_identity`:
        exact `GapP` difference reduction `S = 2^{N - V + 2} (#A - #B)` and fixed-function
-       pure-permutation `#Vertex-Cover` identity for `f_{OR_2} × (g_{EVEN_3} ∘ π)`.
+       pure-permutation `#Vertex-Cover` identity instantiating BOTH universal width-3 ROBPs
+       `w3ef_or2ROBP` and `w3ef_even3ROBP` with wire permutation `π`.
   3. **Part 3 — Exact `11/4 < 2√2` Three-Step Coupled `L_1`-Contraction & Bent Impossibility (`Theorem 1.4`)**:
      - `w3ef_hexagon_decomp`: exact conic decomposition of every `u ∈ W = {u_0 + u_1 + u_2 = 0}`
        into the 6 signed basis differences `±(1, -1, 0), ±(1, 0, -1), ±(0, 1, -1)` preserving `‖u‖_1`.
@@ -51,82 +48,13 @@
 -/
 
 import PvPCore.CubicPhase
+import PvPCore.PermutedROBPForrelation
 
 namespace PvPCore
 
 open CommRingOps
 
-/-! ### Section 0: Core Integer `L_1`, Cube Sums, Walsh-Fourier & ROBP Preliminaries -/
-
-theorem w3ef_abs_add_plus_abs_sub (a b : Int) :
-    intAbs (a + b) + intAbs (a - b) = 2 * max (intAbs a) (intAbs b) := by
-  unfold intAbs
-  split <;> split <;> split <;> split <;> omega
-
-/-- Structural finite product over `Fin N`. -/
-def w3ef_finProd {R : Type} [One R] [Mul R] : {N : Nat} → (Fin N → R) → R
-  | 0, _ => 1
-  | n + 1, f => w3ef_finProd (fun i : Fin n => f i.castSucc) * f (Fin.last n)
-
-theorem w3ef_finProd_congr {R : Type} [One R] [Mul R] {N : Nat} {f g : Fin N → R}
-    (h : ∀ i, f i = g i) : w3ef_finProd f = w3ef_finProd g := by
-  rw [funext h]
-
-theorem w3ef_finProd_ones {R : Type} [CommRingOps R] {N : Nat} :
-    w3ef_finProd (fun _ : Fin N => (1 : R)) = 1 := by
-  induction N with
-  | zero => rfl
-  | succ n ih => simp only [w3ef_finProd, ih, mul_one]
-
-theorem w3ef_finProd_nonneg {N : Nat} {f : Fin N → Int} (h : ∀ i, 0 ≤ f i) :
-    0 ≤ w3ef_finProd f := by
-  induction N with
-  | zero => show (0 : Int) ≤ 1; omega
-  | succ n ih =>
-      simp only [w3ef_finProd]
-      exact Int.mul_nonneg (ih (fun i => h i.castSucc)) (h (Fin.last n))
-
-theorem w3ef_finProd_le_finProd {N : Nat} {f g : Fin N → Int}
-    (hf : ∀ i, 0 ≤ f i) (hle : ∀ i, f i ≤ g i) :
-    w3ef_finProd f ≤ w3ef_finProd g := by
-  induction N with
-  | zero => exact Int.le_refl 1
-  | succ n ih =>
-      simp only [w3ef_finProd]
-      have h1 := ih (fun i => hf i.castSucc) (fun i => hle i.castSucc)
-      have h2 := hle (Fin.last n)
-      have hp1 : 0 ≤ w3ef_finProd (fun i : Fin n => f i.castSucc) :=
-        w3ef_finProd_nonneg (fun i => hf i.castSucc)
-      have hp2 : 0 ≤ g (Fin.last n) := Int.le_trans (hf (Fin.last n)) h2
-      calc w3ef_finProd (fun i : Fin n => f i.castSucc) * f (Fin.last n)
-          ≤ w3ef_finProd (fun i : Fin n => f i.castSucc) * g (Fin.last n) :=
-            Int.mul_le_mul_of_nonneg_left h2 hp1
-        _ ≤ w3ef_finProd (fun i : Fin n => g i.castSucc) * g (Fin.last n) :=
-            Int.mul_le_mul_of_nonneg_right h1 hp2
-
-theorem w3ef_finProd_const_two (N : Nat) :
-    w3ef_finProd (fun _ : Fin N => (2 : Int)) = (2 ^ N : Int) := by
-  induction N with
-  | zero => rfl
-  | succ n ih =>
-      simp only [w3ef_finProd, ih]
-      rw [Int.pow_succ]
-
-theorem w3ef_finProd_abs {N : Nat} (f : Fin N → Int) :
-    intAbs (w3ef_finProd f) = w3ef_finProd (fun i => intAbs (f i)) := by
-  induction N with
-  | zero => rfl
-  | succ n ih =>
-      simp only [w3ef_finProd, intAbs_mul, ih]
-
-theorem w3ef_finSum_const {N : Nat} (c : Int) :
-    finSum (fun _ : Fin N => c) = (N : Int) * c := by
-  induction N with
-  | zero => simp [finSum]
-  | succ n ih =>
-      simp only [finSum, ih]
-      have h : ((n + 1 : Nat) : Int) = (n : Int) + 1 := by omega
-      rw [h, Int.add_mul, Int.one_mul]
+/-! ### Section 0: Core Integer `L_1`, Cube Sums, & Walsh-Fourier Preliminaries -/
 
 theorem w3ef_cubeSum_const {R : Type} [CommRingOps R] {N : Nat} (c : R) :
     cubeSum (fun _ : Fin N → Bool => c) = CommRingOps.natCast (2 ^ N) * c := by
@@ -145,30 +73,6 @@ theorem w3ef_cubeSum_const_int {N : Nat} (c : Int) :
       have h : ((2 ^ (n + 1) : Nat) : Int) = ((2 ^ n : Nat) : Int) + ((2 ^ n : Nat) : Int) := by
         rw [Nat.pow_succ, Nat.mul_two]; omega
       rw [h, Int.add_mul]
-
-theorem w3ef_cubeSum_finProd {R : Type} [CommRingOps R] :
-    {N : Nat} → (ψ : Fin N → Bool → R) →
-    cubeSum (fun x : Fin N → Bool => w3ef_finProd (fun j => ψ j (x j))) =
-      w3ef_finProd (fun j => ψ j false + ψ j true)
-  | 0, _ => rfl
-  | n + 1, ψ => by
-      simp only [cubeSum, w3ef_finProd]
-      have hf : (fun x : Fin n → Bool =>
-          w3ef_finProd (fun j : Fin n => ψ j.castSucc (bsnoc x false j.castSucc)) *
-            ψ (Fin.last n) (bsnoc x false (Fin.last n))) =
-          (fun x : Fin n → Bool =>
-            w3ef_finProd (fun j : Fin n => ψ j.castSucc (x j)) * ψ (Fin.last n) false) := by
-        funext x
-        simp only [bsnoc_castSucc, bsnoc_last]
-      have ht : (fun x : Fin n → Bool =>
-          w3ef_finProd (fun j : Fin n => ψ j.castSucc (bsnoc x true j.castSucc)) *
-            ψ (Fin.last n) (bsnoc x true (Fin.last n))) =
-          (fun x : Fin n → Bool =>
-            w3ef_finProd (fun j : Fin n => ψ j.castSucc (x j)) * ψ (Fin.last n) true) := by
-        funext x
-        simp only [bsnoc_castSucc, bsnoc_last]
-      rw [hf, ht, cubeSum_mul_right, cubeSum_mul_right,
-          w3ef_cubeSum_finProd (fun j => ψ j.castSucc), ← left_distrib]
 
 /-- Orthogonality of Walsh characters over any `CommRingOps R`:
     `∑_{x ∈ F_2^N} (-1)^{x · y} = 2^N` if `y = 0` and `0` otherwise. -/
@@ -327,380 +231,7 @@ theorem w3ef_parseval :
       dsimp [f0, f1]
       poly_ring_r
 
-/-- Read-Once Branching Program (ROBP) of width `w` on `N` input variables read in order
-    `0, 1, …, N - 1`. -/
-structure W3efROBP (N w : Nat) where
-  init : Fin w
-  step : Fin N → Bool → Fin w → Fin w
-  out  : Fin w → Bool
-
-/-- Execute an ROBP from initial state `s0` across variables `0, …, N - 1`. -/
-def w3ef_evalState : {N w : Nat} → Fin w → (Fin N → Bool → Fin w → Fin w) → (Fin N → Bool) → Fin w
-  | 0, _, s0, _, _ => s0
-  | n + 1, _, s0, step, x =>
-      step (Fin.last n) (x (Fin.last n))
-        (w3ef_evalState s0 (fun i => step i.castSucc) (fun i => x i.castSucc))
-
-/-- Boolean function computed by a width-`w` ROBP. -/
-def w3ef_eval {N w : Nat} (P : W3efROBP N w) (x : Fin N → Bool) : Bool :=
-  P.out (w3ef_evalState P.init P.step x)
-
-theorem w3ef_evalState_bsnoc {n w : Nat} (s0 : Fin w) (step : Fin (n + 1) → Bool → Fin w → Fin w)
-    (x : Fin n → Bool) (b : Bool) :
-    w3ef_evalState s0 step (bsnoc x b) =
-      step (Fin.last n) b (w3ef_evalState s0 (fun i => step i.castSucc) x) := by
-  simp only [w3ef_evalState, bsnoc_last]
-  have h : (fun i : Fin n => bsnoc x b i.castSucc) = x := funext (bsnoc_castSucc x b)
-  rw [h]
-
-/-! ### Section 1: Part 1 — Width-2 ROBP Exact CP-Rank `≤ N + 1` Collapse (`Theorem 1.1`) -/
-
-/-- Affine intercept `c(b) = ((-1)^{T_b(0)} + (-1)^{T_b(1)}) / 2 ∈ {-1, 0, +1}` of a width-2 layer. -/
-def w3ef_w2Const (T : Bool → Fin 2 → Fin 2) (b : Bool) : Int :=
-  (width2Sign (T b ⟨0, by decide⟩) + width2Sign (T b ⟨1, by decide⟩)) / 2
-
-/-- Affine slope `m(b) = ((-1)^{T_b(0)} - (-1)^{T_b(1)}) / 2 ∈ {-1, 0, +1}` of a width-2 layer. -/
-def w3ef_w2Slope (T : Bool → Fin 2 → Fin 2) (b : Bool) : Int :=
-  (width2Sign (T b ⟨0, by decide⟩) - width2Sign (T b ⟨1, by decide⟩)) / 2
-
-theorem w3ef_w2Const_abs_le_one (T : Bool → Fin 2 → Fin 2) (b : Bool) :
-    intAbs (w3ef_w2Const T b) ≤ 1 := by
-  unfold w3ef_w2Const width2Sign intAbs
-  rcases h0 : T b ⟨0, by decide⟩ with ⟨v0, hv0⟩
-  rcases h1 : T b ⟨1, by decide⟩ with ⟨v1, hv1⟩
-  have h0c : v0 = 0 ∨ v0 = 1 := by omega
-  have h1c : v1 = 0 ∨ v1 = 1 := by omega
-  rcases h0c with rfl | rfl <;> rcases h1c with rfl | rfl <;> (show _ ≤ 1; omega)
-
-theorem w3ef_w2Slope_abs_le_one (T : Bool → Fin 2 → Fin 2) (b : Bool) :
-    intAbs (w3ef_w2Slope T b) ≤ 1 := by
-  unfold w3ef_w2Slope width2Sign intAbs
-  rcases h0 : T b ⟨0, by decide⟩ with ⟨v0, hv0⟩
-  rcases h1 : T b ⟨1, by decide⟩ with ⟨v1, hv1⟩
-  have h0c : v0 = 0 ∨ v0 = 1 := by omega
-  have h1c : v1 = 0 ∨ v1 = 1 := by omega
-  rcases h0c with rfl | rfl <;> rcases h1c with rfl | rfl <;> (show _ ≤ 1; omega)
-
-/-- **Exact Width-2 Affine Sign Recurrence (`Theorem 1.1`, core step)**:
-    for every transition `T : Bool → Fin 2 → Fin 2`, input bit `b`, and previous state `s : Fin 2`,
-    `(-1)^{T_b(s)} = c(b) + m(b) · (-1)^s`. -/
-theorem w3ef_width2_affine_recurrence (T : Bool → Fin 2 → Fin 2) (b : Bool) (s : Fin 2) :
-    width2Sign (T b s) = w3ef_w2Const T b + w3ef_w2Slope T b * width2Sign s := by
-  rcases s with ⟨vs, hvs⟩
-  have hsv : vs = 0 ∨ vs = 1 := by omega
-  rcases hsv with rfl | rfl
-  · change width2Sign (T b ⟨0, by decide⟩) =
-      w3ef_w2Const T b + w3ef_w2Slope T b * 1
-    unfold w3ef_w2Const w3ef_w2Slope width2Sign
-    rcases h0 : T b ⟨0, by decide⟩ with ⟨v0, hv0⟩
-    rcases h1 : T b ⟨1, by decide⟩ with ⟨v1, hv1⟩
-    have h0c : v0 = 0 ∨ v0 = 1 := by omega
-    have h1c : v1 = 0 ∨ v1 = 1 := by omega
-    rcases h0c with rfl | rfl <;> rcases h1c with rfl | rfl <;> rfl
-  · change width2Sign (T b ⟨1, by decide⟩) =
-      w3ef_w2Const T b + w3ef_w2Slope T b * (-1)
-    unfold w3ef_w2Const w3ef_w2Slope width2Sign
-    rcases h0 : T b ⟨0, by decide⟩ with ⟨v0, hv0⟩
-    rcases h1 : T b ⟨1, by decide⟩ with ⟨v1, hv1⟩
-    have h0c : v0 = 0 ∨ v0 = 1 := by omega
-    have h1c : v1 = 0 ∨ v1 = 1 := by omega
-    rcases h0c with rfl | rfl <;> rcases h1c with rfl | rfl <;> rfl
-
-/-- Rank-1 factor `φ_{k, j}(b) ∈ {-1, 0, +1}` for the `k`-th CP term (`k : Fin (N + 1)`) of
-    the state-sign function `Z_N(x) = (-1)^{s_N(x)}`.
-    - `k = 0`: `∏_j m_j(x_j)` (scaled by `(-1)^{s_0}`).
-    - `k = i + 1`: `1` on `j < i`, `c_i(x_i)` at `j = i`, and `m_j(x_j)` on `j > i`. -/
-def w3ef_w2StateFactor {N : Nat} (step : Fin N → Bool → Fin 2 → Fin 2)
-    (k : Fin (N + 1)) (j : Fin N) (b : Bool) : Int :=
-  if k.val = 0 then w3ef_w2Slope (step j) b
-  else if j.val + 1 < k.val then 1
-  else if j.val + 1 = k.val then w3ef_w2Const (step j) b
-  else w3ef_w2Slope (step j) b
-
-/-- Outer sign coefficient `σ_k ∈ {-1, +1}` for the `k`-th CP term of `Z_N(x)`. -/
-def w3ef_w2StateCoeff {N : Nat} (s0 : Fin 2) (k : Fin (N + 1)) : Int :=
-  if k.val = 0 then width2Sign s0 else 1
-
-theorem w3ef_w2StateFactor_abs_le_one {N : Nat} (step : Fin N → Bool → Fin 2 → Fin 2)
-    (k : Fin (N + 1)) (j : Fin N) (b : Bool) :
-    intAbs (w3ef_w2StateFactor step k j b) ≤ 1 := by
-  unfold w3ef_w2StateFactor
-  split
-  · exact w3ef_w2Slope_abs_le_one (step j) b
-  · split
-    · exact Int.le_refl 1
-    · split
-      · exact w3ef_w2Const_abs_le_one (step j) b
-      · exact w3ef_w2Slope_abs_le_one (step j) b
-
-theorem w3ef_w2StateCoeff_abs_le_one {N : Nat} (s0 : Fin 2) (k : Fin (N + 1)) :
-    intAbs (w3ef_w2StateCoeff s0 k) ≤ 1 := by
-  unfold w3ef_w2StateCoeff width2Sign intAbs
-  split
-  · rcases s0 with ⟨v, hv⟩
-    have : v = 0 ∨ v = 1 := by omega
-    rcases this with rfl | rfl <;> exact Int.le_refl 1
-  · exact Int.le_refl 1
-
-/-- Exact unrolling of the width-2 affine recurrence into `N + 1` rank-1 tensor products. -/
-theorem w3ef_width2_stateSign_cp_decomp :
-    {N : Nat} → (s0 : Fin 2) → (step : Fin N → Bool → Fin 2 → Fin 2) → (x : Fin N → Bool) →
-    width2Sign (w3ef_evalState s0 step x) =
-      finSum (fun k : Fin (N + 1) =>
-        w3ef_w2StateCoeff s0 k * w3ef_finProd (fun j : Fin N => w3ef_w2StateFactor step k j (x j)))
-  | 0, s0, _, _ => by
-      simp only [w3ef_evalState, finSum, w3ef_finProd, w3ef_w2StateCoeff, Fin.val_last, ↓reduceIte]
-      rw [zero_add, mul_one]
-  | n + 1, s0, step, x => by
-      rw [← bsnoc_eta x, w3ef_evalState_bsnoc, w3ef_width2_affine_recurrence]
-      let x' : Fin n → Bool := fun i => x i.castSucc
-      let step' : Fin n → Bool → Fin 2 → Fin 2 := fun i => step i.castSucc
-      let bn : Bool := x (Fin.last n)
-      rw [w3ef_width2_stateSign_cp_decomp s0 step' x']
-      conv => rhs; unfold finSum
-      have hlast_coeff : w3ef_w2StateCoeff s0 (Fin.last (n + 1)) = 1 := by
-        simp [w3ef_w2StateCoeff]
-      have hlast_prod :
-          w3ef_finProd (fun j : Fin (n + 1) =>
-            w3ef_w2StateFactor step (Fin.last (n + 1)) j (bsnoc x' bn j)) =
-            w3ef_w2Const (step (Fin.last n)) bn := by
-        simp only [w3ef_finProd, bsnoc_last]
-        have hpre : (fun j : Fin n =>
-            w3ef_w2StateFactor step (Fin.last (n + 1)) j.castSucc (bsnoc x' bn j.castSucc)) =
-            (fun _ : Fin n => (1 : Int)) := by
-          funext j
-          unfold w3ef_w2StateFactor
-          simp
-        have hlt : w3ef_w2StateFactor step (Fin.last (n + 1)) (Fin.last n) bn =
-            w3ef_w2Const (step (Fin.last n)) bn := by
-          unfold w3ef_w2StateFactor
-          simp
-        rw [hpre, w3ef_finProd_ones, hlt, one_mul]
-      have hcast :
-          finSum (fun k : Fin (n + 1) =>
-            w3ef_w2StateCoeff s0 k.castSucc *
-              w3ef_finProd (fun j : Fin (n + 1) =>
-                w3ef_w2StateFactor step k.castSucc j (bsnoc x' bn j))) =
-          w3ef_w2Slope (step (Fin.last n)) bn *
-            finSum (fun k : Fin (n + 1) =>
-              w3ef_w2StateCoeff s0 k *
-                w3ef_finProd (fun j : Fin n => w3ef_w2StateFactor step' k j (x' j))) := by
-        rw [← finSum_mul_left]
-        apply finSum_congr; intro k
-        have hc : w3ef_w2StateCoeff s0 k.castSucc = w3ef_w2StateCoeff s0 k := rfl
-        simp only [w3ef_finProd, bsnoc_last, bsnoc_castSucc, hc]
-        have hpre : (fun j : Fin n =>
-            w3ef_w2StateFactor step k.castSucc j.castSucc (x' j)) =
-            (fun j : Fin n => w3ef_w2StateFactor step' k j (x' j)) := by
-          funext j; rfl
-        have hlast_f : w3ef_w2StateFactor step k.castSucc (Fin.last n) bn =
-            w3ef_w2Slope (step (Fin.last n)) bn := by
-          unfold w3ef_w2StateFactor
-          by_cases hk0 : k.castSucc.val = 0
-          · simp only [hk0, ↓reduceIte]
-          · have hlt1 : ¬ ((Fin.last n).val + 1 < k.castSucc.val) := by
-              have hklt := k.isLt; simp only [Fin.val_castSucc, Fin.val_last]; omega
-            have heq1 : ¬ ((Fin.last n).val + 1 = k.castSucc.val) := by
-              have hklt := k.isLt; simp only [Fin.val_castSucc, Fin.val_last]; omega
-            simp only [hk0, hlt1, heq1, ↓reduceIte]
-        rw [hpre, hlast_f]
-        poly_ring_r
-      dsimp only
-      rw [hlast_coeff, hlast_prod, hcast, one_mul, add_comm]
-
-/-- Output decomposition `bsign (out s) = c_out + m_out * (-1)^s` for width 2. -/
-theorem w3ef_width2_out_cases (out : Fin 2 → Bool) :
-    (∀ s : Fin 2, bsign (out s) = bsign (out ⟨0, by decide⟩)) ∨
-    (∀ s : Fin 2, bsign (out s) = bsign (out ⟨0, by decide⟩) * width2Sign s) := by
-  have hcase : ∀ s : Fin 2, s = ⟨0, by decide⟩ ∨ s = ⟨1, by decide⟩ := by
-    intro ⟨v, hv⟩
-    have : v = 0 ∨ v = 1 := by omega
-    rcases this with rfl | rfl
-    · exact Or.inl rfl
-    · exact Or.inr rfl
-  cases h0 : out ⟨0, by decide⟩ <;> cases h1 : out ⟨1, by decide⟩
-  · left; intro s; rcases hcase s with rfl | rfl
-    · rw [h0]
-    · rw [h1]
-  · right; intro s; rcases hcase s with rfl | rfl
-    · rw [h0]; rfl
-    · rw [h1]; rfl
-  · right; intro s; rcases hcase s with rfl | rfl
-    · rw [h0]; rfl
-    · rw [h1]; rfl
-  · left; intro s; rcases hcase s with rfl | rfl
-    · rw [h0]
-    · rw [h1]
-
-/-- **Theorem 1.1(1) (`w3ef_width2_cp_rank_le_succ`)**:
-    Every width-2 ROBP `P : W3efROBP N 2` has exact integer CP-rank `≤ N + 1`:
-    `(-1)^{P(x)} = ∑_{k=0}^N σ_k ∏_{j=0}^{N-1} φ_{k, j}(x_j)` with `|σ_k| ≤ 1` and `|φ_{k, j}(b)| ≤ 1`. -/
-theorem w3ef_width2_cp_rank_le_succ {N : Nat} (P : W3efROBP N 2) :
-    ∃ (σ : Fin (N + 1) → Int) (φ : Fin (N + 1) → Fin N → Bool → Int),
-      (∀ k, intAbs (σ k) ≤ 1) ∧
-      (∀ k j b, intAbs (φ k j b) ≤ 1) ∧
-      (∀ x : Fin N → Bool,
-        bsign (w3ef_eval P x) = finSum (fun k => σ k * w3ef_finProd (fun j => φ k j (x j)))) := by
-  rcases w3ef_width2_out_cases P.out with hconst | hprop
-  · refine ⟨fun k => if k.val = 0 then bsign (P.out ⟨0, by decide⟩) else 0,
-            fun _ _ _ => 1, ?_, ?_, ?_⟩
-    · intro k; dsimp only; split
-      · rw [intAbs_bsign]; exact Int.le_refl 1
-      · exact (by decide : (0 : Int) ≤ 1)
-    · intro _ _ _; exact Int.le_refl 1
-    · intro x
-      unfold w3ef_eval
-      rw [hconst (w3ef_evalState P.init P.step x)]
-      have hterm : (fun k : Fin (N + 1) =>
-          (if k.val = 0 then bsign (P.out ⟨0, by decide⟩) else 0) *
-            w3ef_finProd (fun _ : Fin N => (1 : Int))) =
-          (fun k : Fin (N + 1) =>
-            if k = ⟨0, Nat.zero_lt_succ N⟩ then bsign (P.out ⟨0, by decide⟩) else 0) := by
-        funext k
-        rw [w3ef_finProd_ones, mul_one]
-        by_cases hk : k = ⟨0, Nat.zero_lt_succ N⟩
-        · subst hk; simp
-        · have hv : k.val ≠ 0 := by intro h; apply hk; ext; exact h
-          simp only [hv, hk, ↓reduceIte]
-      rw [hterm, finSum_single]
-  · refine ⟨fun k => bsign (P.out ⟨0, by decide⟩) * w3ef_w2StateCoeff P.init k,
-            w3ef_w2StateFactor P.step, ?_, ?_, ?_⟩
-    · intro k
-      rw [intAbs_mul, intAbs_bsign, one_mul]
-      exact w3ef_w2StateCoeff_abs_le_one P.init k
-    · intro k j b
-      exact w3ef_w2StateFactor_abs_le_one P.step k j b
-    · intro x
-      unfold w3ef_eval
-      rw [hprop (w3ef_evalState P.init P.step x),
-          w3ef_width2_stateSign_cp_decomp P.init P.step x, ← finSum_mul_left]
-      apply finSum_congr; intro k
-      rw [mul_assoc]
-
-private theorem w3ef_bsign_finXor_mul_finProd :
-    {m : Nat} → (p : Fin m → Bool) → (q : Fin m → Int) →
-    bsign (finXor p) * w3ef_finProd q = w3ef_finProd (fun i => bsign (p i) * q i)
-  | 0, _, _ => by simp [finXor, w3ef_finProd, bsign]
-  | k + 1, p, q => by
-      simp only [finXor, w3ef_finProd, bsign_xor]
-      rw [← w3ef_bsign_finXor_mul_finProd (fun i : Fin k => p i.castSucc) (fun i : Fin k => q i.castSucc)]
-      poly_ring_r
-
-/-- The unnormalized Walsh transform of any rank-1 tensor product factorizes completely. -/
-theorem w3ef_walshUnnorm_rank1 {N : Nat} (ψ : Fin N → Bool → Int) (α : Fin N → Bool) :
-    w3ef_walshUnnorm (fun x => w3ef_finProd (fun j => ψ j (x j))) α =
-      w3ef_finProd (fun j => ψ j false + bsign (α j) * ψ j true) := by
-  unfold w3ef_walshUnnorm
-  have hfac : (fun x : Fin N → Bool =>
-      bsign (bitVecDot x α) * w3ef_finProd (fun j => ψ j (x j))) =
-      (fun x : Fin N → Bool =>
-        w3ef_finProd (fun j => bsign (x j && α j) * ψ j (x j))) := by
-    funext x
-    exact w3ef_bsign_finXor_mul_finProd (fun j => x j && α j) (fun j => ψ j (x j))
-  rw [hfac, w3ef_cubeSum_finProd (fun j b => bsign (b && α j) * ψ j b)]
-  apply w3ef_finProd_congr; intro j
-  simp [bsign]
-
-/-- Every rank-1 tensor product with `|ψ j b| ≤ 1` has scaled Fourier `L_1`-norm `≤ 2^N`. -/
-theorem w3ef_fourierL1Scaled_rank1_le {N : Nat} (ψ : Fin N → Bool → Int)
-    (hψ : ∀ j b, intAbs (ψ j b) ≤ 1) :
-    w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => ψ j (x j))) ≤ ((2 ^ N : Nat) : Int) := by
-  unfold w3ef_fourierL1Scaled
-  have h1 : (fun α : Fin N → Bool =>
-      intAbs (w3ef_walshUnnorm (fun x => w3ef_finProd (fun j => ψ j (x j))) α)) =
-      (fun α : Fin N → Bool =>
-        w3ef_finProd (fun j => intAbs (ψ j false + bsign (α j) * ψ j true))) := by
-    funext α
-    rw [w3ef_walshUnnorm_rank1, w3ef_finProd_abs]
-  rw [h1, w3ef_cubeSum_finProd (fun j b => intAbs (ψ j false + bsign b * ψ j true))]
-  have h2 : w3ef_finProd (fun j : Fin N =>
-      intAbs (ψ j false + bsign false * ψ j true) +
-      intAbs (ψ j false + bsign true * ψ j true)) ≤
-      w3ef_finProd (fun _ : Fin N => (2 : Int)) := by
-    apply w3ef_finProd_le_finProd
-    · intro j
-      have ha := intAbs_nonneg (ψ j false + bsign false * ψ j true)
-      have hb := intAbs_nonneg (ψ j false + bsign true * ψ j true)
-      omega
-    · intro j
-      have h0 := hψ j false
-      have h1' := hψ j true
-      have heq0 : ψ j false + bsign false * ψ j true = ψ j false + ψ j true := by
-        simp [bsign]
-      have heq1 : ψ j false + bsign true * ψ j true = ψ j false - ψ j true := by
-        simp [bsign]; omega
-      rw [heq0, heq1, w3ef_abs_add_plus_abs_sub]
-      omega
-  rw [w3ef_finProd_const_two] at h2
-  have hpow : ∀ m : Nat, (2 : Int) ^ m = ((2 ^ m : Nat) : Int) := by
-    intro m
-    induction m with
-    | zero => rfl
-    | succ k ih => rw [Int.pow_succ, ih, Nat.pow_succ]; omega
-  rw [← hpow N]
-  exact h2
-
-/-- **Theorem 1.1(3) (`w3ef_width2_fourier_l1_le_succ`)**:
-    Every width-2 ROBP `P` on `N` bits satisfies `∑_α |W_P(α)| ≤ (N + 1) · 2^N`,
-    i.e., `‖(-1)^P̂‖_1 ≤ N + 1`. -/
-theorem w3ef_width2_fourier_l1_le_succ {N : Nat} (P : W3efROBP N 2) :
-    w3ef_fourierL1Scaled (fun x => bsign (w3ef_eval P x)) ≤
-      ((N + 1 : Nat) : Int) * ((2 ^ N : Nat) : Int) := by
-  obtain ⟨σ, φ, hσ, hφ, hdecomp⟩ := w3ef_width2_cp_rank_le_succ P
-  have hwalsh : ∀ α : Fin N → Bool,
-      w3ef_walshUnnorm (fun x => bsign (w3ef_eval P x)) α =
-        finSum (fun k : Fin (N + 1) =>
-          σ k * w3ef_walshUnnorm (fun x => w3ef_finProd (fun j => φ k j (x j))) α) := by
-    intro α
-    unfold w3ef_walshUnnorm
-    have hpt : (fun x : Fin N → Bool => bsign (bitVecDot x α) * bsign (w3ef_eval P x)) =
-        (fun x : Fin N → Bool => finSum (fun k : Fin (N + 1) =>
-          σ k * (bsign (bitVecDot x α) * w3ef_finProd (fun j => φ k j (x j))))) := by
-      funext x
-      rw [hdecomp x, ← finSum_mul_left]
-      apply finSum_congr; intro k; poly_ring_r
-    rw [hpt, cubeSum_finSum_comm]
-    apply finSum_congr; intro k
-    rw [cubeSum_mul_left]
-  calc w3ef_fourierL1Scaled (fun x => bsign (w3ef_eval P x))
-      = cubeSum (fun α => intAbs (finSum (fun k : Fin (N + 1) =>
-          σ k * w3ef_walshUnnorm (fun x => w3ef_finProd (fun j => φ k j (x j))) α))) := by
-        unfold w3ef_fourierL1Scaled
-        apply cubeSum_congr; intro α; rw [hwalsh α]
-    _ ≤ cubeSum (fun α => finSum (fun k : Fin (N + 1) =>
-          intAbs (σ k * w3ef_walshUnnorm (fun x => w3ef_finProd (fun j => φ k j (x j))) α))) := by
-        apply cubeSum_le_cubeSum_int; intro α
-        exact finSum_intAbs_le _
-    _ = finSum (fun k : Fin (N + 1) =>
-          intAbs (σ k) * w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => φ k j (x j)))) := by
-        rw [cubeSum_finSum_comm]
-        apply finSum_congr; intro k
-        unfold w3ef_fourierL1Scaled
-        rw [← cubeSum_mul_left]
-        apply cubeSum_congr; intro α
-        exact intAbs_mul _ _
-    _ ≤ finSum (fun _ : Fin (N + 1) => ((2 ^ N : Nat) : Int)) := by
-        apply finSum_int_le_of_le; intro k
-        have h1 := hσ k
-        have h2 := w3ef_fourierL1Scaled_rank1_le (φ k) (hφ k)
-        have h3 : 0 ≤ w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => φ k j (x j))) := by
-          unfold w3ef_fourierL1Scaled
-          have hz : cubeSum (fun _ : Fin N → Bool => (0 : Int)) = 0 := cubeSum_zero_const
-          rw [← hz]
-          exact cubeSum_le_cubeSum_int (fun α => intAbs_nonneg _)
-        calc intAbs (σ k) * w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => φ k j (x j)))
-            ≤ 1 * w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => φ k j (x j))) :=
-              Int.mul_le_mul_of_nonneg_right h1 h3
-          _ = w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => φ k j (x j))) := one_mul _
-          _ ≤ ((2 ^ N : Nat) : Int) := h2
-    _ = ((N + 1 : Nat) : Int) * ((2 ^ N : Nat) : Int) := w3ef_finSum_const _
-
-/-- **Theorem 1.1(3) Corollary (`w3ef_width2_forrelation_bound`)**:
-    For every width-2 ROBP `P` and every Boolean function `g : (Fin N → Bool) → Bool` whatsoever,
-    `|S(P, g)| ≤ (N + 1) · 2^N` (equivalently `|Φ(P, g)| ≤ (N + 1) · 2^{-N/2}`). -/
-theorem w3ef_width2_forrelation_bound {N : Nat} (P : W3efROBP N 2) (g : (Fin N → Bool) → Bool) :
-    intAbs (w3ef_forrSum (w3ef_eval P) g) ≤ ((N + 1 : Nat) : Int) * ((2 ^ N : Nat) : Int) :=
-  Int.le_trans (w3ef_forrSum_le_fourierL1 (w3ef_eval P) g) (w3ef_width2_fourier_l1_le_succ P)
+/-! ### Section 1: Part 1 — Permuted Rank-1 `O(N w_g)` Transfer-Vector Contraction (`Theorem 1.1`) -/
 
 /-- Transfer-vector propagation of a rank-1 weight vector `w : Fin N → Bool → Int` through a
     width-`w_g` ROBP `Q` in `Q`'s own variable order (`O(N w_g)` integer operations). -/
@@ -714,66 +245,65 @@ def w3ef_weightedROBPVec : {N w : Nat} → (Fin w → Int) → (Fin N → Bool �
         (if step (Fin.last n) true t = s then wt (Fin.last n) true * prev t else 0))
 
 /-- Exact `O(N w_g)` transfer-vector contraction identity:
-    `∑_z (-1)^{Q(z)} ∏_r wt_r(z_r) = ⟨w3ef_weightedROBPVec e_{init} step wt, (-1)^{Q.out}⟩`. -/
+    `∑_z outVal(Q.run z) ∏_r wt_r(z_r) = ⟨w3ef_weightedROBPVec e_{Q.start} Q.step wt, outVal⟩`. -/
 theorem w3ef_weightedROBPVec_dot_eq :
-    {N w : Nat} → (s0 : Fin w) → (step : Fin N → Bool → Fin w → Fin w) →
-    (wt : Fin N → Bool → Int) → (outVal : Fin w → Int) →
+    {N w : Nat} → (Q : ROBP N w) → (wt : Fin N → Bool → Int) → (outVal : Fin w → Int) →
     cubeSum (fun z : Fin N → Bool =>
-      outVal (w3ef_evalState s0 step z) * w3ef_finProd (fun r => wt r (z r))) =
+      outVal (Q.run z) * finProd (fun r => wt r (z r))) =
     finSum (fun s : Fin w =>
-      w3ef_weightedROBPVec (fun s' => if s' = s0 then 1 else 0) step wt s * outVal s)
-  | 0, w, s0, _, _, outVal => by
-      simp only [cubeSum, w3ef_evalState, w3ef_finProd, mul_one, w3ef_weightedROBPVec]
-      have h : (fun s : Fin w => (if s = s0 then (1 : Int) else 0) * outVal s) =
-          (fun s : Fin w => if s = s0 then outVal s0 else 0) := by
+      w3ef_weightedROBPVec (fun s' => if s' = Q.start then 1 else 0) Q.step wt s * outVal s)
+  | 0, w, Q, _, outVal => by
+      simp only [cubeSum, ROBP.run, ROBP.runFrom, finProd, mul_one, w3ef_weightedROBPVec]
+      have h : (fun s : Fin w => (if s = Q.start then (1 : Int) else 0) * outVal s) =
+          (fun s : Fin w => if s = Q.start then outVal Q.start else 0) := by
         funext s; split
         · rename_i hs; subst hs; simp
         · simp
       rw [h, finSum_single]
-  | n + 1, w, s0, step, wt, outVal => by
+  | n + 1, w, Q, wt, outVal => by
       simp only [cubeSum, w3ef_weightedROBPVec]
-      let step' := fun i : Fin n => step i.castSucc
       let wt' := fun i : Fin n => wt i.castSucc
-      let prev := w3ef_weightedROBPVec (fun s' => if s' = s0 then 1 else 0) step' wt'
+      let prev := w3ef_weightedROBPVec (fun s' => if s' = Q.start then 1 else 0) (fun i => Q.step i.castSucc) wt'
       have hsplit : ∀ b : Bool,
           cubeSum (fun z : Fin n → Bool =>
-            outVal (w3ef_evalState s0 step (bsnoc z b)) *
-              w3ef_finProd (fun r : Fin (n + 1) => wt r (bsnoc z b r))) =
-          finSum (fun t : Fin w => prev t * (wt (Fin.last n) b * outVal (step (Fin.last n) b t))) := by
+            outVal (Q.run (bsnoc z b)) *
+              finProd (fun r : Fin (n + 1) => wt r (bsnoc z b r))) =
+          finSum (fun t : Fin w => prev t * (wt (Fin.last n) b * outVal (Q.step (Fin.last n) b t))) := by
         intro b
         have h1 : (fun z : Fin n → Bool =>
-            outVal (w3ef_evalState s0 step (bsnoc z b)) *
-              w3ef_finProd (fun r : Fin (n + 1) => wt r (bsnoc z b r))) =
+            outVal (Q.run (bsnoc z b)) *
+              finProd (fun r : Fin (n + 1) => wt r (bsnoc z b r))) =
             (fun z : Fin n → Bool =>
-              (wt (Fin.last n) b * outVal (step (Fin.last n) b (w3ef_evalState s0 step' z))) *
-                w3ef_finProd (fun r : Fin n => wt' r (z r))) := by
+              (wt (Fin.last n) b * outVal (Q.step (Fin.last n) b (Q.dropLast.run z))) *
+                finProd (fun r : Fin n => wt' r (z r))) := by
           funext z
-          rw [w3ef_evalState_bsnoc]
-          simp only [w3ef_finProd, bsnoc_last, bsnoc_castSucc]
-          dsimp [step', wt']
+          rw [Q.run_bsnoc]
+          simp only [finProd, bsnoc_last, bsnoc_castSucc]
+          dsimp [wt']
           poly_ring_r
-        rw [h1, w3ef_weightedROBPVec_dot_eq s0 step' wt'
-          (fun t => wt (Fin.last n) b * outVal (step (Fin.last n) b t))]
+        rw [h1]
+        exact w3ef_weightedROBPVec_dot_eq Q.dropLast wt'
+          (fun t => wt (Fin.last n) b * outVal (Q.step (Fin.last n) b t))
       rw [hsplit false, hsplit true, ← finSum_add]
       have hrhs : finSum (fun s : Fin w =>
           finSum (fun t : Fin w =>
-            (if step (Fin.last n) false t = s then wt (Fin.last n) false * prev t else 0) +
-            (if step (Fin.last n) true t = s then wt (Fin.last n) true * prev t else 0)) * outVal s) =
+            (if Q.step (Fin.last n) false t = s then wt (Fin.last n) false * prev t else 0) +
+            (if Q.step (Fin.last n) true t = s then wt (Fin.last n) true * prev t else 0)) * outVal s) =
           finSum (fun t : Fin w =>
             finSum (fun s : Fin w =>
-              ((if step (Fin.last n) false t = s then wt (Fin.last n) false * prev t else 0) +
-               (if step (Fin.last n) true t = s then wt (Fin.last n) true * prev t else 0)) * outVal s)) := by
+              ((if Q.step (Fin.last n) false t = s then wt (Fin.last n) false * prev t else 0) +
+               (if Q.step (Fin.last n) true t = s then wt (Fin.last n) true * prev t else 0)) * outVal s)) := by
         rw [← finSum_comm]
         apply finSum_congr; intro s
         rw [← finSum_mul_right]
       rw [hrhs]
       apply finSum_congr; intro t
       have hdist : (fun s : Fin w =>
-          ((if step (Fin.last n) false t = s then wt (Fin.last n) false * prev t else 0) +
-           (if step (Fin.last n) true t = s then wt (Fin.last n) true * prev t else 0)) * outVal s) =
+          ((if Q.step (Fin.last n) false t = s then wt (Fin.last n) false * prev t else 0) +
+           (if Q.step (Fin.last n) true t = s then wt (Fin.last n) true * prev t else 0)) * outVal s) =
           (fun s : Fin w =>
-            (if step (Fin.last n) false t = s then wt (Fin.last n) false * prev t * outVal (step (Fin.last n) false t) else 0) +
-            (if step (Fin.last n) true t = s then wt (Fin.last n) true * prev t * outVal (step (Fin.last n) true t) else 0)) := by
+            (if Q.step (Fin.last n) false t = s then wt (Fin.last n) false * prev t * outVal (Q.step (Fin.last n) false t) else 0) +
+            (if Q.step (Fin.last n) true t = s then wt (Fin.last n) true * prev t * outVal (Q.step (Fin.last n) true t) else 0)) := by
         funext s
         rw [right_distrib]
         congr 1
@@ -786,161 +316,42 @@ theorem w3ef_weightedROBPVec_dot_eq :
       rw [hdist, finSum_add, finSum_single_right, finSum_single_right]
       poly_ring_r
 
-private theorem w3ef_finProd_replace_mul {R : Type} [CommRingOps R] :
-    {n : Nat} → (f : Fin n → R) → (k : Fin n) → (c d : R) →
-    w3ef_finProd (fun i => if i = k then c else f i) * d =
-    w3ef_finProd (fun i => if i = k then d else f i) * c
-  | 0, _, k, _, _ => k.elim0
-  | n + 1, f, k, c, d => by
-      simp only [w3ef_finProd]
-      refine Fin.lastCases ?_ (fun j => ?_) k
-      · simp only [↓reduceIte]
-        have h1 : (fun i : Fin n => if i.castSucc = Fin.last n then c else f i.castSucc) =
-            (fun i : Fin n => f i.castSucc) := by
-          funext i; simp [Fin.castSucc_ne_last i]
-        have h2 : (fun i : Fin n => if i.castSucc = Fin.last n then d else f i.castSucc) =
-            (fun i : Fin n => f i.castSucc) := by
-          funext i; simp [Fin.castSucc_ne_last i]
-        rw [h1, h2]
-        poly_ring_r
-      · simp only [(Fin.castSucc_ne_last j).symm, ↓reduceIte]
-        have h1 : (fun i : Fin n => if i.castSucc = j.castSucc then c else f i.castSucc) =
-            (fun i : Fin n => if i = j then c else f i.castSucc) := by
-          funext i; simp [Fin.castSucc_inj]
-        have h2 : (fun i : Fin n => if i.castSucc = j.castSucc then d else f i.castSucc) =
-            (fun i : Fin n => if i = j then d else f i.castSucc) := by
-          funext i; simp [Fin.castSucc_inj]
-        rw [h1, h2]
-        have ih := w3ef_finProd_replace_mul (fun i : Fin n => f i.castSucc) j c d
-        calc (w3ef_finProd (fun i => if i = j then c else f i.castSucc) * f (Fin.last n)) * d
-            = (w3ef_finProd (fun i => if i = j then c else f i.castSucc) * d) * f (Fin.last n) := by
-              poly_ring_r
-          _ = (w3ef_finProd (fun i => if i = j then d else f i.castSucc) * c) * f (Fin.last n) := by
-              rw [ih]
-          _ = (w3ef_finProd (fun i => if i = j then d else f i.castSucc) * f (Fin.last n)) * c := by
-              poly_ring_r
-
-private theorem w3ef_finProd_swap_last {R : Type} [CommRingOps R] {n : Nat}
-    (f : Fin (n + 1) → R) (p : Fin (n + 1)) :
-    w3ef_finProd (fun i => f (swapFin p (Fin.last n) i)) = w3ef_finProd f := by
-  refine Fin.lastCases ?_ (fun j => ?_) p
-  · apply w3ef_finProd_congr; intro i
-    unfold swapFin
-    by_cases h : i = Fin.last n
-    · subst h; simp
-    · simp [h]
-  · simp only [w3ef_finProd]
-    have hlast : swapFin j.castSucc (Fin.last n) (Fin.last n) = j.castSucc := by
-      unfold swapFin
-      simp [(Fin.castSucc_ne_last j).symm]
-    have hpre : (fun i : Fin n => f (swapFin j.castSucc (Fin.last n) i.castSucc)) =
-        (fun i : Fin n => if i = j then f (Fin.last n) else f i.castSucc) := by
-      funext i
-      unfold swapFin
-      by_cases hij : i = j
-      · subst hij; simp
-      · have hne1 : i.castSucc ≠ j.castSucc := fun h => hij (Fin.castSucc_inj.mp h)
-        simp [hij, hne1, Fin.castSucc_ne_last i]
-    rw [hlast, hpre]
-    have hrep := w3ef_finProd_replace_mul (fun i : Fin n => f i.castSucc) j (f (Fin.last n)) (f j.castSucc)
-    have hsame : (fun i : Fin n => if i = j then f j.castSucc else f i.castSucc) =
-        (fun i : Fin n => f i.castSucc) := by
-      funext i
-      by_cases hij : i = j
-      · subst hij; simp
-      · simp [hij]
-    rw [hsame] at hrep
-    exact hrep
-
-/-- Bijection invariance of `w3ef_finProd` over any `CommRingOps R` (`Classical.choice`-free). -/
-theorem w3ef_finProd_bijection {R : Type} [CommRingOps R] :
-    {N : Nat} → (π πInv : Fin N → Fin N) →
-    (∀ i, πInv (π i) = i) → (∀ j, π (πInv j) = j) →
-    (a : Fin N → R) →
-    w3ef_finProd (fun r => a (π r)) = w3ef_finProd a
-  | 0, _, _, _, _, _ => rfl
-  | n + 1, π, πInv, hleft, hright, a => by
-      let p : Fin (n + 1) := π (Fin.last n)
-      let σ : Fin (n + 1) → Fin (n + 1) := swapFin p (Fin.last n)
-      let π1 : Fin (n + 1) → Fin (n + 1) := fun i => σ (π i)
-      let π1Inv : Fin (n + 1) → Fin (n + 1) := fun j => πInv (σ j)
-      have hπ1_last : π1 (Fin.last n) = Fin.last n := by
-        dsimp [π1, σ, p, swapFin]; simp
-      have hπ1_left : ∀ i, π1Inv (π1 i) = i := by
-        intro i; dsimp [π1, π1Inv, σ]; rw [swapFin_involutive, hleft]
-      have hπ1_right : ∀ j, π1 (π1Inv j) = j := by
-        intro j; dsimp [π1, π1Inv, σ]; rw [hright, swapFin_involutive]
-      have hπ1_lt : ∀ i : Fin n, (π1 i.castSucc).val < n := by
-        intro i
-        have hne : π1 i.castSucc ≠ Fin.last n := by
-          intro h
-          have h1 := congrArg π1Inv h
-          rw [hπ1_left, ← hπ1_last, hπ1_left] at h1
-          exact Fin.castSucc_ne_last i h1
-        have hlt := (π1 i.castSucc).isLt
-        have hne_val : (π1 i.castSucc).val ≠ n := by
-          intro hv; apply hne; ext; exact hv
-        omega
-      have hπ1Inv_lt : ∀ j : Fin n, (π1Inv j.castSucc).val < n := by
-        intro j
-        have hne : π1Inv j.castSucc ≠ Fin.last n := by
-          intro h
-          have h1 := congrArg π1 h
-          rw [hπ1_right, hπ1_last] at h1
-          exact Fin.castSucc_ne_last j h1
-        have hlt := (π1Inv j.castSucc).isLt
-        have hne_val : (π1Inv j.castSucc).val ≠ n := by
-          intro hv; apply hne; ext; exact hv
-        omega
-      let ρ : Fin n → Fin n := fun i => ⟨(π1 i.castSucc).val, hπ1_lt i⟩
-      let ρInv : Fin n → Fin n := fun j => ⟨(π1Inv j.castSucc).val, hπ1Inv_lt j⟩
-      have hρ_cast : ∀ i : Fin n, (ρ i).castSucc = π1 i.castSucc := by
-        intro i; ext; rfl
-      have hρInv_cast : ∀ j : Fin n, (ρInv j).castSucc = π1Inv j.castSucc := by
-        intro j; ext; rfl
-      have hρ_left : ∀ i, ρInv (ρ i) = i := by
-        intro i; apply Fin.castSucc_inj.mp
-        rw [hρInv_cast, hρ_cast, hπ1_left]
-      have hρ_right : ∀ j, ρ (ρInv j) = j := by
-        intro j; apply Fin.castSucc_inj.mp
-        rw [hρ_cast, hρInv_cast, hπ1_right]
-      let b : Fin (n + 1) → R := fun j => a (σ j)
-      have ha_eq : (fun r : Fin (n + 1) => a (π r)) = (fun r : Fin (n + 1) => b (π1 r)) := by
-        funext r; dsimp [b, π1, σ]; rw [swapFin_involutive]
-      rw [ha_eq]
-      simp only [w3ef_finProd, hπ1_last]
-      have hpre : (fun r : Fin n => b (π1 r.castSucc)) = (fun r : Fin n => b (ρ r).castSucc) := by
-        funext r; rw [hρ_cast]
-      rw [hpre, w3ef_finProd_bijection ρ ρInv hρ_left hρ_right (fun j : Fin n => b j.castSucc)]
-      change w3ef_finProd b = w3ef_finProd a
-      exact w3ef_finProd_swap_last a p
-
 /-- **Theorem 1.1(2) (`w3ef_rank1_permuted_forr_eq`)**:
     Under any wire permutation `π` (with inverse `πInv`), the `2`-Forrelation of a rank-1 tensor
-    product `∏_j ψ_j(x_j)` against `g ∘ π` (for any width-`w_g` ROBP `Q`) collapses to a single
-    `O(N w_g)` transfer-vector inner product in `Q`'s own variable order. -/
+    product `∏_j ψ_j(x_j)` against `Q.eval ∘ π` (for any width-`w_g` ROBP `Q : ROBP N w`) collapses
+    to a single `O(N w_g)` transfer-vector inner product in `Q`'s own variable order. -/
 theorem w3ef_rank1_permuted_forr_eq {N w : Nat}
-    (ψ : Fin N → Bool → Int) (Q : W3efROBP N w)
+    (ψ : Fin N → Bool → Int) (Q : ROBP N w)
     (π πInv : Fin N → Fin N)
     (hleft : ∀ i, πInv (π i) = i) (hright : ∀ j, π (πInv j) = j) :
     cubeSum (fun y : Fin N → Bool =>
-      w3ef_walshUnnorm (fun x => w3ef_finProd (fun j => ψ j (x j))) y *
-        bsign (w3ef_eval Q (fun r => y (π r)))) =
+      w3ef_walshUnnorm (fun x => finProd (fun j => ψ j (x j))) y *
+        bsign (Q.eval (fun r => y (π r)))) =
     finSum (fun s : Fin w =>
-      w3ef_weightedROBPVec (fun s' => if s' = Q.init then 1 else 0) Q.step
-        (fun r b => ψ (π r) false + bsign b * ψ (π r) true) s * bsign (Q.out s)) := by
+      w3ef_weightedROBPVec (fun s' => if s' = Q.start then 1 else 0) Q.step
+        (fun r b => ψ (π r) false + bsign b * ψ (π r) true) s * bsign (Q.accept s)) := by
+  have hwalsh_rank1 : ∀ y : Fin N → Bool,
+      w3ef_walshUnnorm (fun x => finProd (fun j => ψ j (x j))) y =
+        finProd (fun j => ψ j false + bsign (y j) * ψ j true) := by
+    intro y
+    unfold w3ef_walshUnnorm
+    have hcomm : (fun x : Fin N → Bool => bsign (bitVecDot x y) * finProd (fun j => ψ j (x j))) =
+        (fun x : Fin N → Bool => finProd (fun j => ψ j (x j)) * bsign (bitVecDot x y)) := by
+      funext x; exact mul_comm _ _
+    rw [hcomm, cubeSum_finProd_walsh ψ y]
+    rfl
   have hrew : (fun y : Fin N → Bool =>
-      w3ef_walshUnnorm (fun x => w3ef_finProd (fun j => ψ j (x j))) y *
-        bsign (w3ef_eval Q (fun r => y (π r)))) =
+      w3ef_walshUnnorm (fun x => finProd (fun j => ψ j (x j))) y *
+        bsign (Q.eval (fun r => y (π r)))) =
       (fun y : Fin N → Bool =>
         (fun z : Fin N → Bool =>
-          bsign (w3ef_eval Q z) *
-            w3ef_finProd (fun r => ψ (π r) false + bsign (z r) * ψ (π r) true))
+          bsign (Q.eval z) *
+            finProd (fun r => ψ (π r) false + bsign (z r) * ψ (π r) true))
           (fun r => y (π r))) := by
     funext y
-    rw [w3ef_walshUnnorm_rank1, mul_comm]
+    rw [hwalsh_rank1, mul_comm]
     congr 1
-    exact (w3ef_finProd_bijection π πInv hleft hright
+    exact (finProd_bijection π πInv hleft hright
       (fun j => ψ j false + bsign (y j) * ψ j true)).symm
   rw [hrew]
   have hbij := cubeSum_bijection (R := Int)
@@ -948,228 +359,13 @@ theorem w3ef_rank1_permuted_forr_eq {N w : Nat}
     (fun (z : Fin N → Bool) (j : Fin N) => z (πInv j))
     (fun y => funext (fun j => by change y (π (πInv j)) = y j; rw [hright]))
     (fun z => funext (fun r => by change z (πInv (π r)) = z r; rw [hleft]))
-    (fun z => bsign (w3ef_eval Q z) *
-      w3ef_finProd (fun r => ψ (π r) false + bsign (z r) * ψ (π r) true))
+    (fun z => bsign (Q.eval z) *
+      finProd (fun r => ψ (π r) false + bsign (z r) * ψ (π r) true))
   rw [hbij]
-  exact w3ef_weightedROBPVec_dot_eq Q.init Q.step
-    (fun r b => ψ (π r) false + bsign b * ψ (π r) true) (fun s => bsign (Q.out s))
+  exact w3ef_weightedROBPVec_dot_eq Q
+    (fun r b => ψ (π r) false + bsign b * ψ (π r) true) (fun s => bsign (Q.accept s))
 
 /-! ### Section 2: Part 2 — Width-`(3, 3)` Read-Once CNF `× V_copy^⊥` Exact `#SAT` / `GapP` Identity (`Theorem 1.2`) -/
-
-/-- Explicit width-3 ROBP computing an arbitrary read-once CNF in clause order.
-    States: `0` = alive (current clause unsat), `1` = alive (current clause sat), `2` = dead.
-    Literal `i` is positive when `negOf i = false` and negated when `negOf i = true`. -/
-def w3ef_cnfStep {N : Nat} (negOf isClauseEnd : Fin N → Bool)
-    (i : Fin N) (b : Bool) (s : Fin 3) : Fin 3 :=
-  let litSat := b != negOf i
-  if isClauseEnd i then
-    match s.val with
-    | 0 => if litSat then ⟨0, by decide⟩ else ⟨2, by decide⟩
-    | 1 => ⟨0, by decide⟩
-    | _ => ⟨2, by decide⟩
-  else
-    match s.val with
-    | 0 => if litSat then ⟨1, by decide⟩ else ⟨0, by decide⟩
-    | 1 => ⟨1, by decide⟩
-    | _ => ⟨2, by decide⟩
-
-def w3ef_cnfROBP {N : Nat} (negOf isClauseEnd : Fin N → Bool) : W3efROBP N 3 where
-  init := ⟨0, by decide⟩
-  step := w3ef_cnfStep negOf isClauseEnd
-  out := fun s => decide (s.val = 0)
-
-/-- Every closed clause (ending at an index `e` with `isClauseEnd e = true`) has a satisfied literal. -/
-def w3ef_allClosedClausesSat {N : Nat} (negOf isClauseEnd : Fin N → Bool)
-    (x : Fin N → Bool) : Prop :=
-  ∀ e : Fin N, isClauseEnd e = true →
-    ∃ j : Fin N, j.val ≤ e.val ∧
-      (∀ k : Fin N, j.val ≤ k.val → k.val < e.val → isClauseEnd k = false) ∧
-      (x j != negOf j) = true
-
-/-- The trailing open clause (after the last `isClauseEnd = true`) contains a satisfied literal. -/
-def w3ef_openClauseSat {N : Nat} (negOf isClauseEnd : Fin N → Bool)
-    (x : Fin N → Bool) : Prop :=
-  ∃ j : Fin N, (∀ k : Fin N, j.val ≤ k.val → isClauseEnd k = false) ∧ (x j != negOf j) = true
-
-/-- Exact 3-state invariant of `w3ef_cnfROBP` across all prefixes `N`. -/
-theorem w3ef_cnfROBP_state_spec :
-    {N : Nat} → (negOf isClauseEnd : Fin N → Bool) → (x : Fin N → Bool) →
-    let s := w3ef_evalState ⟨0, by decide⟩ (w3ef_cnfStep negOf isClauseEnd) x
-    (s.val = 0 ↔ w3ef_allClosedClausesSat negOf isClauseEnd x ∧ ¬ w3ef_openClauseSat negOf isClauseEnd x) ∧
-    (s.val = 1 ↔ w3ef_allClosedClausesSat negOf isClauseEnd x ∧ w3ef_openClauseSat negOf isClauseEnd x) ∧
-    (s.val = 2 ↔ ¬ w3ef_allClosedClausesSat negOf isClauseEnd x)
-  | 0, negOf, isClauseEnd, x => by
-      dsimp only [w3ef_evalState]
-      have hclosed : w3ef_allClosedClausesSat negOf isClauseEnd x := fun e => e.elim0
-      have hopen : ¬ w3ef_openClauseSat negOf isClauseEnd x := fun ⟨j, _⟩ => j.elim0
-      refine ⟨?_, ?_, ?_⟩
-      · exact ⟨fun _ => ⟨hclosed, hopen⟩, fun _ => rfl⟩
-      · exact ⟨fun h => absurd h (by decide), fun ⟨_, ho⟩ => absurd ho hopen⟩
-      · exact ⟨fun h => absurd h (by decide), fun hn => absurd hclosed hn⟩
-  | n + 1, negOf, isClauseEnd, x => by
-      let neg' : Fin n → Bool := fun i => negOf i.castSucc
-      let end' : Fin n → Bool := fun i => isClauseEnd i.castSucc
-      let x' : Fin n → Bool := fun i => x i.castSucc
-      let sPrev := w3ef_evalState ⟨0, by decide⟩ (w3ef_cnfStep neg' end') x'
-      have ih := w3ef_cnfROBP_state_spec neg' end' x'
-      have hstep : w3ef_evalState ⟨0, by decide⟩ (w3ef_cnfStep negOf isClauseEnd) x =
-          w3ef_cnfStep negOf isClauseEnd (Fin.last n) (x (Fin.last n)) sPrev := rfl
-      have hsv : sPrev.val = 0 ∨ sPrev.val = 1 ∨ sPrev.val = 2 := by
-        have := sPrev.isLt; omega
-      cases hend : isClauseEnd (Fin.last n) with
-      | false =>
-          have hall_iff : w3ef_allClosedClausesSat negOf isClauseEnd x ↔
-              w3ef_allClosedClausesSat neg' end' x' := by
-            constructor
-            · intro h e he
-              obtain ⟨j, hjle, hmid, hsat⟩ := h e.castSucc he
-              have hjlt : j.val < n := Nat.lt_of_le_of_lt hjle e.isLt
-              refine ⟨⟨j.val, hjlt⟩, hjle, ?_, hsat⟩
-              intro k hk1 hk2
-              exact hmid k.castSucc hk1 hk2
-            · intro h e he
-              refine Fin.lastCases (fun he' => absurd (hend.symm.trans he') (by decide)) (fun e' he' => ?_) e he
-              obtain ⟨j, hjle, hmid, hsat⟩ := h e' he'
-              refine ⟨j.castSucc, hjle, ?_, hsat⟩
-              intro k hk1 hk2
-              have hklt : k.val < n := Nat.lt_trans hk2 e'.isLt
-              exact hmid ⟨k.val, hklt⟩ hk1 hk2
-          have hopen_iff : w3ef_openClauseSat negOf isClauseEnd x ↔
-              (w3ef_openClauseSat neg' end' x' ∨ (x (Fin.last n) != negOf (Fin.last n)) = true) := by
-            constructor
-            · rintro ⟨j, hall, hsat⟩
-              refine Fin.lastCases (fun _ hsat' => Or.inr hsat') (fun j' hall' hsat' => Or.inl ?_) j hall hsat
-              refine ⟨j', ?_, hsat'⟩
-              intro k hk
-              exact hall' k.castSucc hk
-            · rintro (⟨j', hall', hsat'⟩ | hsat)
-              · refine ⟨j'.castSucc, ?_, hsat'⟩
-                intro k hk
-                refine Fin.lastCases (fun _ => hend) (fun k' hk' => hall' k' hk') k hk
-              · refine ⟨Fin.last n, ?_, hsat⟩
-                intro k hk
-                have hk_eq : k = Fin.last n := by
-                  ext; have := k.isLt; simp only [Fin.val_last] at hk ⊢; omega
-                rw [hk_eq]; exact hend
-          dsimp only
-          rw [hstep]; unfold w3ef_cnfStep
-          simp only [hend, Bool.false_eq_true, ↓reduceIte]
-          rcases hsv with h0 | h1 | h2
-          · have hA := ih.1.mp h0
-            rw [h0]
-            cases hlit : (x (Fin.last n) != negOf (Fin.last n)) with
-            | false =>
-                have hno : ¬ w3ef_openClauseSat negOf isClauseEnd x := by
-                  intro ho; rcases hopen_iff.mp ho with h' | h'
-                  · exact hA.2 h'
-                  · rw [hlit] at h'; exact Bool.noConfusion h'
-                refine ⟨⟨fun _ => ⟨hall_iff.mpr hA.1, hno⟩, fun _ => by simp⟩,
-                        ⟨fun h => by simp at h, fun ⟨_, ho⟩ => absurd ho hno⟩,
-                        ⟨fun h => by simp at h, fun hn => absurd (hall_iff.mpr hA.1) hn⟩⟩
-            | true =>
-                have hyes : w3ef_openClauseSat negOf isClauseEnd x := hopen_iff.mpr (Or.inr hlit)
-                refine ⟨⟨fun h => by simp at h, fun ⟨_, hno⟩ => absurd hyes hno⟩,
-                        ⟨fun _ => ⟨hall_iff.mpr hA.1, hyes⟩, fun _ => by simp⟩,
-                        ⟨fun h => by simp at h, fun hn => absurd (hall_iff.mpr hA.1) hn⟩⟩
-          · have hA := ih.2.1.mp h1
-            rw [h1]
-            have hyes : w3ef_openClauseSat negOf isClauseEnd x := hopen_iff.mpr (Or.inl hA.2)
-            refine ⟨⟨fun h => by simp at h, fun ⟨_, hno⟩ => absurd hyes hno⟩,
-                    ⟨fun _ => ⟨hall_iff.mpr hA.1, hyes⟩, fun _ => by simp⟩,
-                    ⟨fun h => by simp at h, fun hn => absurd (hall_iff.mpr hA.1) hn⟩⟩
-          · have hA := ih.2.2.mp h2
-            rw [h2]
-            have hno : ¬ w3ef_allClosedClausesSat negOf isClauseEnd x := fun h => hA (hall_iff.mp h)
-            refine ⟨⟨fun h => by simp at h, fun ⟨hc, _⟩ => absurd hc hno⟩,
-                    ⟨fun h => by simp at h, fun ⟨hc, _⟩ => absurd hc hno⟩,
-                    ⟨fun _ => hno, fun _ => by simp⟩⟩
-      | true =>
-          have hopen_false : ¬ w3ef_openClauseSat negOf isClauseEnd x := by
-            rintro ⟨j, hall, _⟩
-            have hle : j.val ≤ (Fin.last n).val := Nat.le_of_lt_succ j.isLt
-            have := hall (Fin.last n) hle
-            rw [hend] at this
-            exact Bool.noConfusion this
-          have hall_iff : w3ef_allClosedClausesSat negOf isClauseEnd x ↔
-              (w3ef_allClosedClausesSat neg' end' x' ∧
-                (w3ef_openClauseSat neg' end' x' ∨ (x (Fin.last n) != negOf (Fin.last n)) = true)) := by
-            constructor
-            · intro h
-              refine ⟨?_, ?_⟩
-              · intro e he
-                obtain ⟨j, hjle, hmid, hsat⟩ := h e.castSucc he
-                have hjlt : j.val < n := Nat.lt_of_le_of_lt hjle e.isLt
-                refine ⟨⟨j.val, hjlt⟩, hjle, ?_, hsat⟩
-                intro k hk1 hk2; exact hmid k.castSucc hk1 hk2
-              · obtain ⟨j, _, hmid, hsat⟩ := h (Fin.last n) hend
-                refine Fin.lastCases (fun _ hsat' => Or.inr hsat') (fun j' hmid' hsat' => Or.inl ?_) j hmid hsat
-                refine ⟨j', ?_, hsat'⟩
-                intro k hk
-                exact hmid' k.castSucc hk k.isLt
-            · rintro ⟨hprev, hcur⟩ e he
-              refine Fin.lastCases (fun _ => ?_) (fun e' he' => ?_) e he
-              · rcases hcur with ⟨j', hall', hsat'⟩ | hsat
-                · refine ⟨j'.castSucc, Nat.le_of_lt j'.isLt, ?_, hsat'⟩
-                  intro k hk1 hk2
-                  exact hall' ⟨k.val, hk2⟩ hk1
-                · refine ⟨Fin.last n, Nat.le_refl _, ?_, hsat⟩
-                  intro k hk1 hk2; omega
-              · obtain ⟨j', hjle, hmid, hsat⟩ := hprev e' he'
-                refine ⟨j'.castSucc, hjle, ?_, hsat⟩
-                intro k hk1 hk2
-                exact hmid ⟨k.val, Nat.lt_trans hk2 e'.isLt⟩ hk1 hk2
-          dsimp only
-          rw [hstep]; unfold w3ef_cnfStep
-          simp only [hend, ↓reduceIte]
-          rcases hsv with h0 | h1 | h2
-          · have hA := ih.1.mp h0
-            rw [h0]
-            cases hlit : (x (Fin.last n) != negOf (Fin.last n)) with
-            | false =>
-                have hno : ¬ w3ef_allClosedClausesSat negOf isClauseEnd x := by
-                  intro h; rcases (hall_iff.mp h).2 with ho | hl
-                  · exact hA.2 ho
-                  · rw [hlit] at hl; exact Bool.noConfusion hl
-                refine ⟨⟨fun h => by simp at h, fun ⟨hc, _⟩ => absurd hc hno⟩,
-                        ⟨fun h => by simp at h, fun ⟨_, ho⟩ => absurd ho hopen_false⟩,
-                        ⟨fun _ => hno, fun _ => by simp⟩⟩
-            | true =>
-                have hyes : w3ef_allClosedClausesSat negOf isClauseEnd x :=
-                  hall_iff.mpr ⟨hA.1, Or.inr hlit⟩
-                refine ⟨⟨fun _ => ⟨hyes, hopen_false⟩, fun _ => by simp⟩,
-                        ⟨fun h => by simp at h, fun ⟨_, ho⟩ => absurd ho hopen_false⟩,
-                        ⟨fun h => by simp at h, fun hn => absurd hyes hn⟩⟩
-          · have hA := ih.2.1.mp h1
-            rw [h1]
-            have hyes : w3ef_allClosedClausesSat negOf isClauseEnd x :=
-              hall_iff.mpr ⟨hA.1, Or.inl hA.2⟩
-            refine ⟨⟨fun _ => ⟨hyes, hopen_false⟩, fun _ => by simp⟩,
-                    ⟨fun h => by simp at h, fun ⟨_, ho⟩ => absurd ho hopen_false⟩,
-                    ⟨fun h => by simp at h, fun hn => absurd hyes hn⟩⟩
-          · have hA := ih.2.2.mp h2
-            rw [h2]
-            have hno : ¬ w3ef_allClosedClausesSat negOf isClauseEnd x := fun h => hA (hall_iff.mp h).1
-            refine ⟨⟨fun h => by simp at h, fun ⟨hc, _⟩ => absurd hc hno⟩,
-                    ⟨fun h => by simp at h, fun ⟨_, ho⟩ => absurd ho hopen_false⟩,
-                    ⟨fun _ => hno, fun _ => by simp⟩⟩
-
-/-- **Exact Semantics of Width-3 Read-Once CNF ROBP (`w3ef_cnfROBP_eval`)**:
-    when the last literal terminates a clause, `w3ef_cnfROBP` accepts `x` iff every closed clause
-    contains at least one satisfied literal. -/
-theorem w3ef_cnfROBP_eval {n : Nat} (negOf isClauseEnd : Fin (n + 1) → Bool)
-    (hLast : isClauseEnd (Fin.last n) = true) (x : Fin (n + 1) → Bool) :
-    w3ef_eval (w3ef_cnfROBP negOf isClauseEnd) x = true ↔
-      w3ef_allClosedClausesSat negOf isClauseEnd x := by
-  have hspec := w3ef_cnfROBP_state_spec negOf isClauseEnd x
-  have hopen_false : ¬ w3ef_openClauseSat negOf isClauseEnd x := by
-    rintro ⟨j, hall, _⟩
-    have := hall (Fin.last n) (Nat.le_of_lt_succ j.isLt)
-    rw [hLast] at this
-    exact Bool.noConfusion this
-  unfold w3ef_eval w3ef_cnfROBP
-  dsimp only
-  rw [decide_eq_true_iff, hspec.1]
-  exact ⟨fun h => h.1, fun h => ⟨h, hopen_false⟩⟩
 
 /-- Explicit width-3 ROBP computing an arbitrary disjoint even-parity conjunction in
     variable-group order. States: `0` = alive (parity 0), `1` = alive (parity 1), `2` = dead. -/
@@ -1186,10 +382,10 @@ def w3ef_evenParityStep {N : Nat} (isGroupEnd : Fin N → Bool)
     | 1 => if b then ⟨0, by decide⟩ else ⟨1, by decide⟩
     | _ => ⟨2, by decide⟩
 
-def w3ef_evenParityGroupsROBP {N : Nat} (isGroupEnd : Fin N → Bool) : W3efROBP N 3 where
-  init := ⟨0, by decide⟩
+def w3ef_evenParityGroupsROBP {N : Nat} (isGroupEnd : Fin N → Bool) : ROBP N 3 where
+  start := ⟨0, by decide⟩
   step := w3ef_evenParityStep isGroupEnd
-  out := fun s => decide (s.val = 0)
+  accept := fun s => decide (s.val = 0)
 
 /-- Parity of the closed group ending at `e` (`isGroupEnd e = true`). -/
 def w3ef_closedGroupParity {N : Nat} (isGroupEnd : Fin N → Bool) (y : Fin N → Bool) (e : Fin N) : Bool :=
@@ -1209,12 +405,12 @@ def w3ef_openGroupParity {N : Nat} (isGroupEnd : Fin N → Bool) (y : Fin N → 
 /-- Exact 3-state invariant of `w3ef_evenParityGroupsROBP` across all prefixes `N`. -/
 theorem w3ef_evenParityGroupsROBP_state_spec :
     {N : Nat} → (isGroupEnd : Fin N → Bool) → (y : Fin N → Bool) →
-    let s := w3ef_evalState ⟨0, by decide⟩ (w3ef_evenParityStep isGroupEnd) y
+    let s := (w3ef_evenParityGroupsROBP isGroupEnd).run y
     (s.val = 0 ↔ w3ef_allClosedGroupsEven isGroupEnd y ∧ w3ef_openGroupParity isGroupEnd y = false) ∧
     (s.val = 1 ↔ w3ef_allClosedGroupsEven isGroupEnd y ∧ w3ef_openGroupParity isGroupEnd y = true) ∧
     (s.val = 2 ↔ ¬ w3ef_allClosedGroupsEven isGroupEnd y)
   | 0, isGroupEnd, y => by
-      dsimp only [w3ef_evalState]
+      dsimp only [w3ef_evenParityGroupsROBP, ROBP.run, ROBP.runFrom]
       have hclosed : w3ef_allClosedGroupsEven isGroupEnd y := fun e => e.elim0
       have hopen : w3ef_openGroupParity isGroupEnd y = false := rfl
       refine ⟨?_, ?_, ?_⟩
@@ -1224,9 +420,9 @@ theorem w3ef_evenParityGroupsROBP_state_spec :
   | n + 1, isGroupEnd, y => by
       let end' : Fin n → Bool := fun i => isGroupEnd i.castSucc
       let y' : Fin n → Bool := fun i => y i.castSucc
-      let sPrev := w3ef_evalState ⟨0, by decide⟩ (w3ef_evenParityStep end') y'
+      let sPrev := (w3ef_evenParityGroupsROBP end').run y'
       have ih := w3ef_evenParityGroupsROBP_state_spec end' y'
-      have hstep : w3ef_evalState ⟨0, by decide⟩ (w3ef_evenParityStep isGroupEnd) y =
+      have hstep : (w3ef_evenParityGroupsROBP isGroupEnd).run y =
           w3ef_evenParityStep isGroupEnd (Fin.last n) (y (Fin.last n)) sPrev := rfl
       have hsv : sPrev.val = 0 ∨ sPrev.val = 1 ∨ sPrev.val = 2 := by
         have := sPrev.isLt; omega
@@ -1421,7 +617,7 @@ theorem w3ef_evenParityGroupsROBP_state_spec :
 /-- **Exact Semantics of Width-3 Disjoint Even-Parity ROBP (`w3ef_evenParityGroupsROBP_eval`)**. -/
 theorem w3ef_evenParityGroupsROBP_eval {n : Nat} (isGroupEnd : Fin (n + 1) → Bool)
     (hLast : isGroupEnd (Fin.last n) = true) (y : Fin (n + 1) → Bool) :
-    w3ef_eval (w3ef_evenParityGroupsROBP isGroupEnd) y = true ↔
+    (w3ef_evenParityGroupsROBP isGroupEnd).eval y = true ↔
       w3ef_allClosedGroupsEven isGroupEnd y := by
   have hspec := w3ef_evenParityGroupsROBP_state_spec isGroupEnd y
   have hopen_false : w3ef_openGroupParity isGroupEnd y = false := by
@@ -1436,8 +632,8 @@ theorem w3ef_evenParityGroupsROBP_eval {n : Nat} (isGroupEnd : Fin (n + 1) → B
         rw [hLast] at this; exact Bool.noConfusion this
       simp [hnot]
     rw [hz, finXor_false]
-  unfold w3ef_eval w3ef_evenParityGroupsROBP
-  dsimp only
+  change decide (((w3ef_evenParityGroupsROBP isGroupEnd).run y).val = 0) = true ↔
+    w3ef_allClosedGroupsEven isGroupEnd y
   rw [decide_eq_true_iff, hspec.1]
   exact ⟨fun h => h.1, fun h => ⟨h, hopen_false⟩⟩
 
@@ -1463,9 +659,9 @@ theorem w3ef_grouped_evenParityROBP_eq_inDualCopy {n V : Nat}
         varOf (π j) = varOf (π e))
     (hEndOfVar : ∀ v : Fin V, ∃ e : Fin (n + 1), isGroupEnd e = true ∧ varOf (π e) = v)
     (y : Fin (n + 1) → Bool) :
-    w3ef_eval (w3ef_evenParityGroupsROBP isGroupEnd) (fun r => y (π r)) =
+    (w3ef_evenParityGroupsROBP isGroupEnd).eval (fun r => y (π r)) =
       w3ef_inDualCopy varOf y := by
-  have hiff : w3ef_eval (w3ef_evenParityGroupsROBP isGroupEnd) (fun r => y (π r)) = true ↔
+  have hiff : (w3ef_evenParityGroupsROBP isGroupEnd).eval (fun r => y (π r)) = true ↔
       w3ef_inDualCopy varOf y = true := by
     rw [w3ef_evenParityGroupsROBP_eval isGroupEnd hLast]
     unfold w3ef_inDualCopy w3ef_allClosedGroupsEven
@@ -1504,7 +700,7 @@ theorem w3ef_grouped_evenParityROBP_eq_inDualCopy {n V : Nat}
     · intro h e he
       rw [hpar_eq e he]
       exact h (varOf (π e))
-  cases h1 : w3ef_eval (w3ef_evenParityGroupsROBP isGroupEnd) (fun r => y (π r)) <;>
+  cases h1 : (w3ef_evenParityGroupsROBP isGroupEnd).eval (fun r => y (π r)) <;>
     cases h2 : w3ef_inDualCopy varOf y
   · rfl
   · exact absurd (hiff.mpr h2) (by rw [h1]; decide)
@@ -1834,32 +1030,210 @@ theorem w3ef_gapP_cnf_selector_identity {N V : Nat} (hV : 2 ≤ V)
     _ = ((2 ^ (N - V + 2) : Nat) : Int) * gap := by poly_ring_r
 
 /-- Fixed universal width-3 ROBP `f_{OR_2}(x) = ⋀_{e=0}^{E-1} (x_{2e} ∨ x_{2e+1})` on `2E` wires. -/
-def w3ef_or2ROBP (E : Nat) : W3efROBP (2 * E) 3 :=
-  w3ef_cnfROBP (fun _ => false) (fun i => i.val % 2 == 1)
+def w3ef_or2ROBP (E : Nat) : ROBP (2 * E) 3 :=
+  readOnceCNFROBP3 (fun _ => false) (fun i => i.val % 2 == 1)
+
+/-- Exact semantics of `w3ef_or2ROBP E`: accepts `x` iff every disjoint edge pair `(x_{2e}, x_{2e+1})`
+    has at least one `true` bit. -/
+theorem w3ef_or2ROBP_eval_iff (E : Nat) (x : Fin (2 * E) → Bool) :
+    (w3ef_or2ROBP E).eval x = true ↔
+      ∀ e : Fin E, x ⟨2 * e.val, by omega⟩ = true ∨ x ⟨2 * e.val + 1, by omega⟩ = true := by
+  cases E with
+  | zero =>
+      exact ⟨fun _ e => e.elim0, fun _ => rfl⟩
+  | succ k =>
+      have hcast : ∀ (n1 n2 : Nat) (h : n1 = n2) (negOf isClauseEnd x : Fin n1 → Bool),
+          (readOnceCNFROBP3 negOf isClauseEnd).eval x =
+            (readOnceCNFROBP3 (fun i : Fin n2 => negOf ⟨i.val, h ▸ i.isLt⟩)
+                              (fun i : Fin n2 => isClauseEnd ⟨i.val, h ▸ i.isLt⟩)).eval
+              (fun i : Fin n2 => x ⟨i.val, h ▸ i.isLt⟩) := by
+        intro n1 n2 h negOf isClauseEnd x; subst h; rfl
+      have h2k : 2 * (k + 1) = (2 * k + 1) + 1 := by omega
+      unfold w3ef_or2ROBP
+      rw [hcast (2 * (k + 1)) ((2 * k + 1) + 1) h2k]
+      have hLast : (fun i : Fin ((2 * k + 1) + 1) =>
+          ((⟨i.val, by omega⟩ : Fin (2 * (k + 1))).val % 2 == 1))
+          (Fin.last (2 * k + 1)) = true := by
+        change ((2 * k + 1) % 2 == 1) = true
+        have : (2 * k + 1) % 2 = 1 := by omega
+        rw [this]; rfl
+      rw [readOnceCNFROBP3_eval _ _ hLast]
+      unfold allClosedClausesSat
+      constructor
+      · intro h e
+        have he1 : (((⟨2 * e.val + 1, by omega⟩ : Fin ((2 * k + 1) + 1)).val % 2 == 1)) = true := by
+          dsimp only
+          have hmod : (2 * e.val + 1) % 2 = 1 := by omega
+          rw [hmod]; rfl
+        obtain ⟨j, hjle, hmid, hsat⟩ := h ⟨2 * e.val + 1, by omega⟩ he1
+        have hnotlt : ¬ (j.val < 2 * e.val) := by
+          intro hlt
+          have h2e := hmid ⟨2 * e.val - 1, by omega⟩ (by dsimp only; omega) (by dsimp only; omega)
+          dsimp only at h2e
+          have hmod : (2 * e.val - 1) % 2 = 1 := by omega
+          rw [hmod] at h2e
+          exact Bool.noConfusion h2e
+        have hjcases : j.val = 2 * e.val ∨ j.val = 2 * e.val + 1 := by
+          dsimp only at hjle
+          by_cases h0 : j.val = 2 * e.val
+          · exact Or.inl h0
+          · exact Or.inr (by omega)
+        have hsat' : x ⟨j.val, by omega⟩ = true := by
+          dsimp only at hsat; simpa using hsat
+        rcases hjcases with hj0 | hj1
+        · left
+          have hidx : (⟨2 * e.val, by omega⟩ : Fin (2 * (k + 1))) = ⟨j.val, by omega⟩ := Fin.ext hj0.symm
+          rw [hidx]; exact hsat'
+        · right
+          have hidx : (⟨2 * e.val + 1, by omega⟩ : Fin (2 * (k + 1))) = ⟨j.val, by omega⟩ := Fin.ext hj1.symm
+          rw [hidx]; exact hsat'
+      · intro h e he
+        dsimp only at he
+        have heodd : e.val % 2 = 1 := Nat.eq_of_beq_eq_true he
+        let eidx : Fin (k + 1) := ⟨e.val / 2, by omega⟩
+        rcases h eidx with h0 | h1
+        · refine ⟨⟨2 * eidx.val, by omega⟩, by dsimp only [eidx]; omega, ?_, ?_⟩
+          · intro t ht1 ht2
+            dsimp only [eidx] at ht1 ⊢
+            have htval : t.val = 2 * (e.val / 2) := by omega
+            have hmod : t.val % 2 = 0 := by omega
+            rw [hmod]; rfl
+          · dsimp only [eidx] at h0 ⊢; simp [h0]
+        · refine ⟨⟨2 * eidx.val + 1, by omega⟩, by dsimp only [eidx]; omega, ?_, ?_⟩
+          · intro t ht1 ht2; dsimp only [eidx] at ht1; omega
+          · dsimp only [eidx] at h1 ⊢; simp [h1]
 
 /-- Fixed universal width-3 ROBP `g_{EVEN_3}(y) = ⋀_{v=0}^{V-1} 1[y_{3v} ⊕ y_{3v+1} ⊕ y_{3v+2} = 0]`
     on `3V` wires. -/
-def w3ef_even3ROBP (V : Nat) : W3efROBP (3 * V) 3 :=
+def w3ef_even3ROBP (V : Nat) : ROBP (3 * V) 3 :=
   w3ef_evenParityGroupsROBP (fun i => i.val % 3 == 2)
 
 /-- **Theorem 1.2(3) (`w3ef_pure_perm_vertexCover_identity`)**:
-    For any `3`-regular graph incidence on `V ≥ 1` vertices (`N = 3V` wires, every edge a positive
-    `2`-clause `z_u ∨ z_v` so `Ψ_G(0^V) = false`), fixing BOTH universal width-3 ROBPs
-    `f_{OR_2}` and `g_{EVEN_3}` and varying only the wire permutation `π` yields
+    For any `3`-regular graph incidence on `V` vertices and `E ≥ 1` edges (`2 * E = 3 * V`),
+    represented by edge-endpoint map `varOf : Fin (3 * V) → Fin V` and vertex-grouping wire
+    bijection `(π, πInv)` with `varOf (π r) = r / 3`, fixing BOTH universal width-3 ROBPs
+    `w3ef_or2ROBP E` and `w3ef_even3ROBP V` and varying only the wire permutation `π` yields
     `S(f_{OR_2}, g_{EVEN_3} ∘ π) = 2^{2V + 2} · #VC(G) - 2^{3V}`. -/
-theorem w3ef_pure_perm_vertexCover_identity {V : Nat}
-    (varOf : Fin (3 * V) → Fin V) (rep : Fin V → Fin (3 * V)) (hrep : ∀ v, varOf (rep v) = v)
-    (fOR2 gPerm : (Fin (3 * V) → Bool) → Bool)
-    (hfZero : fOR2 zeroVec = false)
-    (hg : ∀ y, gPerm y = w3ef_inDualCopy varOf y) :
+theorem w3ef_pure_perm_vertexCover_identity {V E : Nat} (hE : 1 ≤ E) (h2E : 2 * E = 3 * V)
+    (varOf : Fin (3 * V) → Fin V)
+    (π πInv : Fin (3 * V) → Fin (3 * V))
+    (hleft : ∀ i, πInv (π i) = i) (hright : ∀ j, π (πInv j) = j)
+    (hReg : ∀ r : Fin (3 * V), varOf (π r) = ⟨r.val / 3, by omega⟩) :
+    let fOR2 : (Fin (3 * V) → Bool) → Bool :=
+      fun x => (w3ef_or2ROBP E).eval (fun i => x ⟨i.val, by omega⟩)
+    let gPerm : (Fin (3 * V) → Bool) → Bool :=
+      fun y => (w3ef_even3ROBP V).eval (fun r => y (π r))
     w3ef_forrSum fOR2 gPerm =
-      ((2 ^ (2 * V + 2) : Nat) : Int) * cubeCount (fun z => fOR2 (reindexBits varOf z)) -
+      ((2 ^ (2 * V + 2) : Nat) : Int) *
+        cubeCount (fun z : Fin V → Bool =>
+          decide (∀ e : Fin E, z (varOf ⟨2 * e.val, by omega⟩) = true ∨
+                              z (varOf ⟨2 * e.val + 1, by omega⟩) = true)) -
       ((2 ^ (3 * V) : Nat) : Int) := by
+  intro fOR2 gPerm
+  have hVpos : 1 ≤ V := by omega
+  let rep : Fin V → Fin (3 * V) := fun v => π ⟨3 * v.val, by omega⟩
+  have hrep : ∀ v : Fin V, varOf (rep v) = v := by
+    intro v; dsimp only [rep]; rw [hReg]; ext; dsimp only; omega
+  have hg : ∀ y : Fin (3 * V) → Bool, gPerm y = w3ef_inDualCopy varOf y := by
+    intro y
+    have hN : 3 * V = (3 * V - 1) + 1 := by omega
+    have hcast_ev : ∀ (n1 n2 : Nat) (h : n1 = n2) (isGroupEnd y' : Fin n1 → Bool),
+        (w3ef_evenParityGroupsROBP isGroupEnd).eval y' =
+          (w3ef_evenParityGroupsROBP (fun i : Fin n2 => isGroupEnd ⟨i.val, h ▸ i.isLt⟩)).eval
+            (fun i : Fin n2 => y' ⟨i.val, h ▸ i.isLt⟩) := by
+      intro n1 n2 h isGroupEnd y'; subst h; rfl
+    have hcast_dc : ∀ (n1 n2 : Nat) (h : n1 = n2) (vo : Fin n1 → Fin V) (y' : Fin n1 → Bool),
+        w3ef_inDualCopy vo y' =
+          w3ef_inDualCopy (fun i : Fin n2 => vo ⟨i.val, h ▸ i.isLt⟩)
+            (fun i : Fin n2 => y' ⟨i.val, h ▸ i.isLt⟩) := by
+      intro n1 n2 h vo y'; subst h; rfl
+    let varOf' : Fin ((3 * V - 1) + 1) → Fin V := fun i => varOf ⟨i.val, by omega⟩
+    let isGroupEnd' : Fin ((3 * V - 1) + 1) → Bool := fun i => i.val % 3 == 2
+    let π' : Fin ((3 * V - 1) + 1) → Fin ((3 * V - 1) + 1) := fun i => ⟨(π ⟨i.val, by omega⟩).val, by omega⟩
+    let πInv' : Fin ((3 * V - 1) + 1) → Fin ((3 * V - 1) + 1) := fun i => ⟨(πInv ⟨i.val, by omega⟩).val, by omega⟩
+    let y' : Fin ((3 * V - 1) + 1) → Bool := fun i => y ⟨i.val, by omega⟩
+    have hleft' : ∀ i, πInv' (π' i) = i := by
+      intro i; ext; dsimp only [π', πInv']
+      have h1 : (⟨(π ⟨i.val, by omega⟩).val, by omega⟩ : Fin (3 * V)) = π ⟨i.val, by omega⟩ := rfl
+      rw [h1, hleft]
+    have hright' : ∀ j, π' (πInv' j) = j := by
+      intro j; ext; dsimp only [π', πInv']
+      have h1 : (⟨(πInv ⟨j.val, by omega⟩).val, by omega⟩ : Fin (3 * V)) = πInv ⟨j.val, by omega⟩ := rfl
+      rw [h1, hright]
+    have hLast' : isGroupEnd' (Fin.last (3 * V - 1)) = true := by
+      dsimp only [isGroupEnd', Fin.last]
+      have : (3 * V - 1) % 3 = 2 := by omega
+      rw [this]; rfl
+    have hBlock' : ∀ (e : Fin ((3 * V - 1) + 1)), isGroupEnd' e = true →
+        ∀ j : Fin ((3 * V - 1) + 1),
+          (j.val ≤ e.val ∧ ∀ k : Fin ((3 * V - 1) + 1), j.val ≤ k.val → k.val < e.val → isGroupEnd' k = false) ↔
+          varOf' (π' j) = varOf' (π' e) := by
+      intro e he j
+      dsimp only [isGroupEnd'] at he ⊢
+      have he2 : e.val % 3 = 2 := Nat.eq_of_beq_eq_true he
+      have hreg_j : varOf' (π' j) = ⟨j.val / 3, by omega⟩ := by
+        dsimp only [varOf', π']; exact hReg ⟨j.val, by omega⟩
+      have hreg_e : varOf' (π' e) = ⟨e.val / 3, by omega⟩ := by
+        dsimp only [varOf', π']; exact hReg ⟨e.val, by omega⟩
+      rw [hreg_j, hreg_e]
+      constructor
+      · rintro ⟨hje, hmid⟩
+        ext; dsimp only
+        by_cases hlt : j.val / 3 < e.val / 3
+        · exfalso
+          have hbad := hmid ⟨3 * (j.val / 3) + 2, by omega⟩ (by dsimp only; omega) (by dsimp only; omega)
+          dsimp only at hbad
+          have hmod : (3 * (j.val / 3) + 2) % 3 = 2 := by omega
+          rw [hmod] at hbad
+          exact Bool.noConfusion hbad
+        · omega
+      · intro hv
+        have hdiv : j.val / 3 = e.val / 3 := congrArg Fin.val hv
+        refine ⟨by omega, fun k hk1 hk2 => ?_⟩
+        have hmod : k.val % 3 ≠ 2 := by omega
+        cases hb : (k.val % 3 == 2) with
+        | false => rfl
+        | true => exact absurd (Nat.eq_of_beq_eq_true hb) hmod
+    have hEndOfVar' : ∀ v : Fin V, ∃ e : Fin ((3 * V - 1) + 1), isGroupEnd' e = true ∧ varOf' (π' e) = v := by
+      intro v
+      refine ⟨⟨3 * v.val + 2, by omega⟩, ?_, ?_⟩
+      · dsimp only [isGroupEnd']
+        have hmod : (3 * v.val + 2) % 3 = 2 := by omega
+        rw [hmod]; rfl
+      · dsimp only [varOf', π']; rw [hReg]; ext; dsimp only; omega
+    have hbridge := w3ef_grouped_evenParityROBP_eq_inDualCopy varOf' isGroupEnd' π' πInv'
+      hleft' hright' hLast' hBlock' hEndOfVar' y'
+    dsimp only [gPerm, w3ef_even3ROBP]
+    rw [hcast_ev (3 * V) ((3 * V - 1) + 1) hN, hcast_dc (3 * V) ((3 * V - 1) + 1) hN]
+    exact hbridge
+  have hfZero : fOR2 zeroVec = false := by
+    cases hf : fOR2 zeroVec with
+    | false => rfl
+    | true =>
+        exfalso
+        have hall := (w3ef_or2ROBP_eval_iff E (fun i => zeroVec (n := 3 * V) ⟨i.val, by omega⟩)).mp hf
+        rcases hall ⟨0, by omega⟩ with h0 | h0 <;> exact Bool.noConfusion h0
+  have hvc_eq : (fun z : Fin V → Bool => fOR2 (reindexBits varOf z)) =
+      (fun z : Fin V → Bool =>
+        decide (∀ e : Fin E, z (varOf ⟨2 * e.val, by omega⟩) = true ∨
+                            z (varOf ⟨2 * e.val + 1, by omega⟩) = true)) := by
+    funext z
+    have hiff : fOR2 (reindexBits varOf z) = true ↔
+        ∀ e : Fin E, z (varOf ⟨2 * e.val, by omega⟩) = true ∨
+                     z (varOf ⟨2 * e.val + 1, by omega⟩) = true := by
+      exact w3ef_or2ROBP_eval_iff E (fun i => reindexBits varOf z ⟨i.val, by omega⟩)
+    cases h1 : fOR2 (reindexBits varOf z) <;>
+      cases h2 : decide (∀ e : Fin E, z (varOf ⟨2 * e.val, by omega⟩) = true ∨
+                                      z (varOf ⟨2 * e.val + 1, by omega⟩) = true)
+    · rfl
+    · exact absurd (hiff.mpr (of_decide_eq_true h2)) (by rw [h1]; decide)
+    · exact absurd (decide_eq_true (hiff.mp h1)) (by rw [h2]; decide)
+    · rfl
   have h := w3ef_width3_cnf_dualCopy_exact_identity varOf rep hrep fOR2 gPerm hg
   have hrep0 : reindexBits varOf zeroVec = zeroVec := funext (fun _ => rfl)
   rw [hrep0, hfZero] at h
   have hexp : 3 * V - V + 2 = 2 * V + 2 := by omega
-  rw [hexp] at h
+  rw [hexp, hvc_eq] at h
   simp only [Bool.false_eq_true, ↓reduceIte] at h
   rw [h]; poly_ring_r
 
@@ -1959,10 +1333,6 @@ def W3efPerm3.permVec (p : W3efPerm3) (u : W3efVec) : W3efVec :=
 
 theorem W3efPerm3.permVec_l1 (p : W3efPerm3) (u : W3efVec) : (p.permVec u).l1 = u.l1 := by
   cases p <;> (unfold W3efPerm3.permVec W3efVec.l1; dsimp only; try omega)
-
-theorem W3efPerm3.permVec_neg (p : W3efPerm3) (u : W3efVec) :
-    p.permVec u.neg = (p.permVec u).neg := by
-  cases p <;> rfl
 
 /-- Canonical extreme vector `u_A = (1, -1, 0) ∈ W` (`‖u_A‖_1 = 2`). -/
 def w3ef_uA : W3efVec := ⟨1, -1, 0⟩
@@ -3207,7 +2577,7 @@ def w3ef_outVec (out : Fin 3 → Bool) : W3efVec :=
   ⟨bsign (out ⟨0, by decide⟩), bsign (out ⟨1, by decide⟩), bsign (out ⟨2, by decide⟩)⟩
 
 /-- Convert a width-3 ROBP's transition function to `W3efLayer3` layers. -/
-def w3ef_robpLayers {N : Nat} (P : W3efROBP N 3) : Fin N → W3efLayer3 :=
+def w3ef_robpLayers {N : Nat} (P : ROBP N 3) : Fin N → W3efLayer3 :=
   fun i => W3efLayer3.ofStep (P.step i)
 
 private theorem w3ef_ite_dot3 (t : Fin 3) (a : Int) (out : Fin 3 → Bool) :
@@ -3249,61 +2619,77 @@ private theorem w3ef_applyMap_dot_out (f : Fin 3 → Fin 3) (u : W3efVec) (out :
         u.v1 * bsign (out (f ⟨1, by decide⟩)) +
         u.v2 * bsign (out (f ⟨2, by decide⟩)) := by rw [h0, h1, h2]
 
+private theorem w3ef_runFrom_eq_of_step_eq :
+    {m w : Nat} → (Q1 Q2 : ROBP m w) → (Q1.step = Q2.step) →
+    (s : Fin w) → (x : Fin m → Bool) → Q1.runFrom s x = Q2.runFrom s x
+  | 0, _, _, _, _, _, _ => rfl
+  | _ + 1, _, Q1, Q2, hstep, s, x => by
+      simp only [ROBP.runFrom]
+      have hdrop : Q1.dropLast.step = Q2.dropLast.step := by
+        funext i; exact congrFun hstep i.castSucc
+      rw [w3ef_runFrom_eq_of_step_eq Q1.dropLast Q2.dropLast hdrop s _, hstep]
+
 /-- Exact integer matrix-product formula for the unnormalized Walsh transform of any width-3 ROBP:
-    `W_P(α) = ⟨e_{init}^T M_{2,α_0}^{(0)} ⋯ M_{2,α_{N-1}}^{(N-1)}, (-1)^{P.out}⟩`. -/
+    `W_P(α) = ⟨e_{start}^T M_{2,α_0}^{(0)} ⋯ M_{2,α_{N-1}}^{(N-1)}, (-1)^{P.accept}⟩`. -/
 theorem w3ef_walshUnnorm_robp_eq_dot :
-    {N : Nat} → (s0 : Fin 3) → (step : Fin N → Bool → Fin 3 → Fin 3) →
-    (out : Fin 3 → Bool) → (α : Fin N → Bool) →
-    w3ef_walshUnnorm (fun x => bsign (out (w3ef_evalState s0 step x))) α =
-      (w3ef_robpWalshVec (w3ef_basisVec s0) (fun i => W3efLayer3.ofStep (step i)) α).dot (w3ef_outVec out)
-  | 0, s0, _, out, α => by
-      unfold w3ef_walshUnnorm w3ef_robpWalshVec w3ef_evalState
+    {N : Nat} → (P : ROBP N 3) → (α : Fin N → Bool) →
+    w3ef_walshUnnorm (fun x => bsign (P.eval x)) α =
+      (w3ef_robpWalshVec (w3ef_basisVec P.start) (w3ef_robpLayers P) α).dot (w3ef_outVec P.accept)
+  | 0, P, α => by
+      unfold w3ef_walshUnnorm w3ef_robpWalshVec ROBP.eval ROBP.run ROBP.runFrom
       simp only [cubeSum]
       have hd : bitVecDot (fun k : Fin 0 => k.elim0) α = false := rfl
       rw [hd]
-      change 1 * bsign (out s0) = (w3ef_basisVec s0).dot (w3ef_outVec out)
-      rcases s0 with ⟨v, hv⟩
+      change 1 * bsign (P.accept P.start) = (w3ef_basisVec P.start).dot (w3ef_outVec P.accept)
+      rcases P.start with ⟨v, hv⟩
       have : v = 0 ∨ v = 1 ∨ v = 2 := by omega
       rcases this with rfl | rfl | rfl <;> (unfold w3ef_basisVec W3efVec.dot w3ef_outVec; simp)
-  | n + 1, s0, step, out, α => by
-      let step' := fun i : Fin n => step i.castSucc
+  | n + 1, P, α => by
       let α' := fun i : Fin n => α i.castSucc
-      let layers' := fun i : Fin n => W3efLayer3.ofStep (step' i)
-      let prev := w3ef_robpWalshVec (w3ef_basisVec s0) layers' α'
+      let prev := w3ef_robpWalshVec (w3ef_basisVec P.start) (w3ef_robpLayers P.dropLast) α'
+      let P0 : ROBP n 3 := { start := P.start, step := P.dropLast.step, accept := fun s => P.accept (P.step (Fin.last n) false s) }
+      let P1 : ROBP n 3 := { start := P.start, step := P.dropLast.step, accept := fun s => P.accept (P.step (Fin.last n) true s) }
+      have hrun0 : ∀ x : Fin n → Bool, P0.run x = P.dropLast.run x :=
+        fun x => w3ef_runFrom_eq_of_step_eq P0 P.dropLast rfl P.start x
+      have hrun1 : ∀ x : Fin n → Bool, P1.run x = P.dropLast.run x :=
+        fun x => w3ef_runFrom_eq_of_step_eq P1 P.dropLast rfl P.start x
       have h0 : cubeSum (fun x : Fin n → Bool =>
-          bsign (bitVecDot (bsnoc x false) α) * bsign (out (w3ef_evalState s0 step (bsnoc x false)))) =
-          prev.dot (w3ef_outVec (fun s => out (step (Fin.last n) false s))) := by
+          bsign (bitVecDot (bsnoc x false) α) * bsign (P.eval (bsnoc x false))) =
+          prev.dot (w3ef_outVec (fun s => P.accept (P.step (Fin.last n) false s))) := by
         have hc : (fun x : Fin n → Bool =>
-            bsign (bitVecDot (bsnoc x false) α) * bsign (out (w3ef_evalState s0 step (bsnoc x false)))) =
-            (fun x : Fin n → Bool =>
-              bsign (bitVecDot x α') * bsign (out (step (Fin.last n) false (w3ef_evalState s0 step' x)))) := by
+            bsign (bitVecDot (bsnoc x false) α) * bsign (P.eval (bsnoc x false))) =
+            (fun x : Fin n → Bool => bsign (bitVecDot x α') * bsign (P0.eval x)) := by
           funext x
-          rw [w3ef_evalState_bsnoc]
+          rw [P.eval_bsnoc]
           conv => lhs; rw [← bsnoc_eta α]
-          rw [bitVecDot_bsnoc]; simp [α', step']
+          rw [bitVecDot_bsnoc]
+          simp only [Bool.false_and, Bool.xor_false, ROBP.eval, hrun0 x]
+          rfl
         rw [hc]
-        exact w3ef_walshUnnorm_robp_eq_dot s0 step' (fun s => out (step (Fin.last n) false s)) α'
+        exact w3ef_walshUnnorm_robp_eq_dot P0 α'
       have h1 : cubeSum (fun x : Fin n → Bool =>
-          bsign (bitVecDot (bsnoc x true) α) * bsign (out (w3ef_evalState s0 step (bsnoc x true)))) =
-          bsign (α (Fin.last n)) * prev.dot (w3ef_outVec (fun s => out (step (Fin.last n) true s))) := by
+          bsign (bitVecDot (bsnoc x true) α) * bsign (P.eval (bsnoc x true))) =
+          bsign (α (Fin.last n)) * prev.dot (w3ef_outVec (fun s => P.accept (P.step (Fin.last n) true s))) := by
         have hc : (fun x : Fin n → Bool =>
-            bsign (bitVecDot (bsnoc x true) α) * bsign (out (w3ef_evalState s0 step (bsnoc x true)))) =
+            bsign (bitVecDot (bsnoc x true) α) * bsign (P.eval (bsnoc x true))) =
             (fun x : Fin n → Bool =>
-              bsign (α (Fin.last n)) *
-                (bsign (bitVecDot x α') * bsign (out (step (Fin.last n) true (w3ef_evalState s0 step' x))))) := by
+              bsign (α (Fin.last n)) * (bsign (bitVecDot x α') * bsign (P1.eval x))) := by
           funext x
-          rw [w3ef_evalState_bsnoc]
+          rw [P.eval_bsnoc]
           conv => lhs; rw [← bsnoc_eta α]
           rw [bitVecDot_bsnoc, Bool.true_and, bsign_xor]
-          dsimp [α', step']
+          have hev : P1.eval x = P.accept (P.step (Fin.last n) true (P.dropLast.run x)) := by
+            unfold ROBP.eval; rw [hrun1 x]
+          rw [hev]
+          dsimp [α']
           poly_ring_r
         rw [hc, cubeSum_mul_left]
         congr 1
-        exact w3ef_walshUnnorm_robp_eq_dot s0 step' (fun s => out (step (Fin.last n) true s)) α'
+        exact w3ef_walshUnnorm_robp_eq_dot P1 α'
       unfold w3ef_walshUnnorm
       simp only [cubeSum]
       rw [h0, h1]
-      unfold w3ef_robpWalshVec
+      unfold w3ef_robpWalshVec w3ef_robpLayers
       dsimp only
       have hdot_add : ∀ a b c : W3efVec, (a.add b).dot c = a.dot c + b.dot c := by
         intro a b c; unfold W3efVec.add W3efVec.dot; dsimp only; poly_ring_r
@@ -3319,10 +2705,10 @@ theorem w3ef_walshUnnorm_robp_eq_dot :
           simp only [↓reduceIte, bsign]
           unfold w3ef_step1 W3efLayer3.ofStep
           rw [hdot_sub, w3ef_applyMap_dot_out, w3ef_applyMap_dot_out]
-          change prev.dot (w3ef_outVec (fun s => out (step (Fin.last n) false s))) +
-              (-1) * prev.dot (w3ef_outVec (fun s => out (step (Fin.last n) true s))) =
-            prev.dot (w3ef_outVec (fun s => out (step (Fin.last n) false s))) -
-              prev.dot (w3ef_outVec (fun s => out (step (Fin.last n) true s)))
+          change prev.dot (w3ef_outVec (fun s => P.accept (P.step (Fin.last n) false s))) +
+              (-1) * prev.dot (w3ef_outVec (fun s => P.accept (P.step (Fin.last n) true s))) =
+            prev.dot (w3ef_outVec (fun s => P.accept (P.step (Fin.last n) false s))) -
+              prev.dot (w3ef_outVec (fun s => P.accept (P.step (Fin.last n) true s)))
           poly_ring_r
 
 /-- Total scaled `L_1`-norm across all `2^N` Walsh branches starting from vector `u`. -/
@@ -3616,19 +3002,19 @@ theorem w3ef_branchL1Sum_nonneg_bound :
         _ = KR * (22 : Int) ^ (Q + 1) * p.l1 := by rw [Int.pow_succ]; poly_ring_r
 
 /-- **Theorem 1.4(2) (`w3ef_width3_fourier_l1_le`)**:
-    For every `N = 3Q + R` (`R < 3`) and every general width-3 ROBP `P : W3efROBP (3 * Q + R) 3`,
+    For every `N = 3Q + R` (`R < 3`) and every general width-3 ROBP `P : ROBP (3 * Q + R) 3`,
     `7 · ∑_α |W_P(α)| ≤ 36 · 22^Q · 2^R`
     (equivalently `‖(-1)^P̂‖_1 ≤ (36 / 7) · (11 / 4)^Q = O(1.40102^N)`). -/
-theorem w3ef_width3_fourier_l1_le {Q R : Nat} (hR : R < 3) (P : W3efROBP (3 * Q + R) 3) :
-    7 * w3ef_fourierL1Scaled (fun x => bsign (w3ef_eval P x)) ≤
+theorem w3ef_width3_fourier_l1_le {Q R : Nat} (hR : R < 3) (P : ROBP (3 * Q + R) 3) :
+    7 * w3ef_fourierL1Scaled (fun x => bsign (P.eval x)) ≤
       36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int) := by
-  have hle : w3ef_fourierL1Scaled (fun x => bsign (w3ef_eval P x)) ≤
-      w3ef_branchL1Sum (w3ef_basisVec P.init) (w3ef_robpLayers P) := by
-    unfold w3ef_fourierL1Scaled w3ef_branchL1Sum w3ef_eval w3ef_robpLayers
+  have hle : w3ef_fourierL1Scaled (fun x => bsign (P.eval x)) ≤
+      w3ef_branchL1Sum (w3ef_basisVec P.start) (w3ef_robpLayers P) := by
+    unfold w3ef_fourierL1Scaled w3ef_branchL1Sum
     apply cubeSum_le_cubeSum_int; intro α
-    rw [w3ef_walshUnnorm_robp_eq_dot]
-    exact W3efVec.abs_dot_bsign_le_l1 _ P.out
-  have hb := w3ef_branchL1Sum_nonneg_bound Q hR (w3ef_basisVec P.init) (w3ef_basisVec_nonneg P.init) (w3ef_robpLayers P)
+    rw [w3ef_walshUnnorm_robp_eq_dot P α]
+    exact W3efVec.abs_dot_bsign_le_l1 _ P.accept
+  have hb := w3ef_branchL1Sum_nonneg_bound Q hR (w3ef_basisVec P.start) (w3ef_basisVec_nonneg P.start) (w3ef_robpLayers P)
   rw [w3ef_basisVec_l1, mul_one] at hb
   have hK : (if R = 0 then (18 : Int) else if R = 1 then 54 else 144) ≤ 36 * ((2 ^ R : Nat) : Int) := by
     have hRc : R = 0 ∨ R = 1 ∨ R = 2 := by omega
@@ -3645,19 +3031,19 @@ theorem w3ef_width3_fourier_l1_le {Q R : Nat} (hR : R < 3) (P : W3efROBP (3 * Q 
     `49 · 128^Q · 2^R · S(P, g)^2 ≤ 1296 · 121^Q · 2^{3(3Q + R)}`
     (equivalently `Φ(P, g)^2 ≤ (1296 / (49 · 2^R)) · (121 / 128)^Q`, decaying exponentially since `121 < 128`). -/
 theorem w3ef_width3_forrelation_sixth_pow_decay {Q R : Nat} (hR : R < 3)
-    (P : W3efROBP (3 * Q + R) 3) (g : (Fin (3 * Q + R) → Bool) → Bool) :
-    49 * (128 : Int) ^ Q * ((2 ^ R : Nat) : Int) * (w3ef_forrSum (w3ef_eval P) g * w3ef_forrSum (w3ef_eval P) g) ≤
+    (P : ROBP (3 * Q + R) 3) (g : (Fin (3 * Q + R) → Bool) → Bool) :
+    49 * (128 : Int) ^ Q * ((2 ^ R : Nat) : Int) * (w3ef_forrSum P.eval g * w3ef_forrSum P.eval g) ≤
       1296 * (121 : Int) ^ Q * ((2 ^ (3 * (3 * Q + R)) : Nat) : Int) := by
-  have h1 : 7 * intAbs (w3ef_forrSum (w3ef_eval P) g) ≤ 36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int) := by
-    have ha := w3ef_forrSum_le_fourierL1 (w3ef_eval P) g
+  have h1 : 7 * intAbs (w3ef_forrSum P.eval g) ≤ 36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int) := by
+    have ha := w3ef_forrSum_le_fourierL1 P.eval g
     have hb := w3ef_width3_fourier_l1_le hR P
     omega
-  have hnn : 0 ≤ 7 * intAbs (w3ef_forrSum (w3ef_eval P) g) := by
-    have := intAbs_nonneg (w3ef_forrSum (w3ef_eval P) g); omega
-  have hsq : (7 * intAbs (w3ef_forrSum (w3ef_eval P) g)) * (7 * intAbs (w3ef_forrSum (w3ef_eval P) g)) ≤
+  have hnn : 0 ≤ 7 * intAbs (w3ef_forrSum P.eval g) := by
+    have := intAbs_nonneg (w3ef_forrSum P.eval g); omega
+  have hsq : (7 * intAbs (w3ef_forrSum P.eval g)) * (7 * intAbs (w3ef_forrSum P.eval g)) ≤
       (36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int)) * (36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int)) := by
-    calc (7 * intAbs (w3ef_forrSum (w3ef_eval P) g)) * (7 * intAbs (w3ef_forrSum (w3ef_eval P) g))
-        ≤ (7 * intAbs (w3ef_forrSum (w3ef_eval P) g)) * (36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int)) :=
+    calc (7 * intAbs (w3ef_forrSum P.eval g)) * (7 * intAbs (w3ef_forrSum P.eval g))
+        ≤ (7 * intAbs (w3ef_forrSum P.eval g)) * (36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int)) :=
           Int.mul_le_mul_of_nonneg_left h1 hnn
       _ ≤ (36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int)) * (36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int)) :=
           Int.mul_le_mul_of_nonneg_right h1 (Int.le_trans hnn h1)
@@ -3665,9 +3051,9 @@ theorem w3ef_width3_forrelation_sixth_pow_decay {Q R : Nat} (hR : R < 3)
     Int.mul_nonneg (w3ef_int_pow_nonneg (by omega) Q) (Int.natCast_nonneg (2 ^ R))
   have hmul := Int.mul_le_mul_of_nonneg_left hsq h128_nn
   have hlhs : ((128 : Int) ^ Q * ((2 ^ R : Nat) : Int)) *
-      ((7 * intAbs (w3ef_forrSum (w3ef_eval P) g)) * (7 * intAbs (w3ef_forrSum (w3ef_eval P) g))) =
-      49 * (128 : Int) ^ Q * ((2 ^ R : Nat) : Int) * (w3ef_forrSum (w3ef_eval P) g * w3ef_forrSum (w3ef_eval P) g) := by
-    have habs := intAbs_sq (w3ef_forrSum (w3ef_eval P) g)
+      ((7 * intAbs (w3ef_forrSum P.eval g)) * (7 * intAbs (w3ef_forrSum P.eval g))) =
+      49 * (128 : Int) ^ Q * ((2 ^ R : Nat) : Int) * (w3ef_forrSum P.eval g * w3ef_forrSum P.eval g) := by
+    have habs := intAbs_sq (w3ef_forrSum P.eval g)
     have h49 : ∀ x y z : Int, (x * y) * ((7 * z) * (7 * z)) = 49 * x * y * (z * z) := fun x y z => by poly_ring_r
     rw [h49, habs]
   have hrhs_pow : ∀ q : Nat, (128 : Int) ^ q * ((22 : Int) ^ q * (22 : Int) ^ q) =
@@ -3791,27 +3177,27 @@ private theorem w3ef_sign_definite_bent_forces_n_eq_1 {n : Nat}
 /-- **Unconditional Bent Impossibility for ALL Width-3 ROBPs on `N ≥ 3` (`w3ef_no_width3_bent_for_N_ge_3`)**:
     No width-3 ROBP on `N ≥ 3` bits can be bent (i.e., have `W_P(α)^2 = 2^N` for all `α`).
     (Tight: `x_0 x_1` is bent at `N = 2` with width 2 ≤ 3) -/
-theorem w3ef_no_width3_bent_for_N_ge_3 {N : Nat} (hN : 3 ≤ N) (P : W3efROBP N 3) :
+theorem w3ef_no_width3_bent_for_N_ge_3 {N : Nat} (hN : 3 ≤ N) (P : ROBP N 3) :
     ¬ (∀ α : Fin N → Bool,
-        w3ef_walshUnnorm (fun x => bsign (w3ef_eval P x)) α *
-        w3ef_walshUnnorm (fun x => bsign (w3ef_eval P x)) α = ((2 ^ N : Nat) : Int)) := by
+        w3ef_walshUnnorm (fun x => bsign (P.eval x)) α *
+        w3ef_walshUnnorm (fun x => bsign (P.eval x)) α = ((2 ^ N : Nat) : Int)) := by
   cases N with
   | zero => omega
   | succ n =>
       intro hbent
       let g : Fin 3 → Bool × Bool := fun s =>
-        (P.out (P.step (Fin.last n) false s), P.out (P.step (Fin.last n) true s))
-      let f0 : (Fin n → Bool) → Bool := fun x' => w3ef_eval P (bsnoc x' false)
-      let f1 : (Fin n → Bool) → Bool := fun x' => w3ef_eval P (bsnoc x' true)
+        (P.accept (P.step (Fin.last n) false s), P.accept (P.step (Fin.last n) true s))
+      let f0 : (Fin n → Bool) → Bool := fun x' => P.eval (bsnoc x' false)
+      let f1 : (Fin n → Bool) → Bool := fun x' => P.eval (bsnoc x' true)
       have hpair_mem : ∀ x' : Fin n → Bool,
-          (f0 x', f1 x') = g (w3ef_evalState P.init (fun i => P.step i.castSucc) x') := by
+          (f0 x', f1 x') = g (P.dropLast.run x') := by
         intro x'
-        dsimp [f0, f1, g, w3ef_eval]
-        rw [w3ef_evalState_bsnoc, w3ef_evalState_bsnoc]
+        dsimp [f0, f1, g]
+        rw [P.eval_bsnoc, P.eval_bsnoc]
       let hPlus : (Fin n → Bool) → Int := fun x' => bsign (f0 x') + bsign (f1 x')
       let hMinus : (Fin n → Bool) → Int := fun x' => bsign (f0 x') - bsign (f1 x')
       have hWPlus : ∀ α' : Fin n → Bool,
-          w3ef_walshUnnorm hPlus α' = w3ef_walshUnnorm (fun x => bsign (w3ef_eval P x)) (bsnoc α' false) := by
+          w3ef_walshUnnorm hPlus α' = w3ef_walshUnnorm (fun x => bsign (P.eval x)) (bsnoc α' false) := by
         intro α'
         unfold w3ef_walshUnnorm hPlus
         simp only [cubeSum]
@@ -3821,7 +3207,7 @@ theorem w3ef_no_width3_bent_for_N_ge_3 {N : Nat} (hN : 3 ≤ N) (P : W3efROBP N 
         simp only [Bool.and_false, Bool.xor_false]
         dsimp [f0, f1]; poly_ring_r
       have hWMinus : ∀ α' : Fin n → Bool,
-          w3ef_walshUnnorm hMinus α' = w3ef_walshUnnorm (fun x => bsign (w3ef_eval P x)) (bsnoc α' true) := by
+          w3ef_walshUnnorm hMinus α' = w3ef_walshUnnorm (fun x => bsign (P.eval x)) (bsnoc α' true) := by
         intro α'
         unfold w3ef_walshUnnorm hMinus
         simp only [cubeSum]
@@ -3830,9 +3216,9 @@ theorem w3ef_no_width3_bent_for_N_ge_3 {N : Nat} (hN : 3 ≤ N) (P : W3efROBP N 
         rw [bitVecDot_bsnoc, bitVecDot_bsnoc, Bool.false_and, Bool.true_and,
             Bool.xor_false, bsign_xor]
         dsimp [f0, f1]
-        change bsign (bitVecDot x' α') * (bsign (w3ef_eval P (bsnoc x' false)) - bsign (w3ef_eval P (bsnoc x' true))) =
-          bsign (bitVecDot x' α') * bsign (w3ef_eval P (bsnoc x' false)) +
-          bsign (bitVecDot x' α') * (-1) * bsign (w3ef_eval P (bsnoc x' true))
+        change bsign (bitVecDot x' α') * (bsign (P.eval (bsnoc x' false)) - bsign (P.eval (bsnoc x' true))) =
+          bsign (bitVecDot x' α') * bsign (P.eval (bsnoc x' false)) +
+          bsign (bitVecDot x' α') * (-1) * bsign (P.eval (bsnoc x' true))
         poly_ring_r
       have hbentPlus : ∀ α', w3ef_walshUnnorm hPlus α' * w3ef_walshUnnorm hPlus α' = ((2 ^ (n + 1) : Nat) : Int) := by
         intro α'; rw [hWPlus]; exact hbent (bsnoc α' false)
@@ -3842,7 +3228,7 @@ theorem w3ef_no_width3_bent_for_N_ge_3 {N : Nat} (hN : 3 ≤ N) (P : W3efROBP N 
         rcases w3ef_pigeonhole_3_to_4 g with hmiss | hmiss | hmiss | hmiss
         · apply w3ef_sign_definite_bent_forces_n_eq_1 hPlus (-1) rfl _ hbentPlus
           intro x'
-          have hne := hmiss (w3ef_evalState P.init (fun i => P.step i.castSucc) x')
+          have hne := hmiss (P.dropLast.run x')
           rw [← hpair_mem x'] at hne
           dsimp [hPlus]
           cases h0 : f0 x' <;> cases h1 : f1 x'
@@ -3852,7 +3238,7 @@ theorem w3ef_no_width3_bent_for_N_ge_3 {N : Nat} (hN : 3 ≤ N) (P : W3efROBP N 
           · rfl
         · apply w3ef_sign_definite_bent_forces_n_eq_1 hPlus 1 rfl _ hbentPlus
           intro x'
-          have hne := hmiss (w3ef_evalState P.init (fun i => P.step i.castSucc) x')
+          have hne := hmiss (P.dropLast.run x')
           rw [← hpair_mem x'] at hne
           dsimp [hPlus]
           cases h0 : f0 x' <;> cases h1 : f1 x'
@@ -3862,7 +3248,7 @@ theorem w3ef_no_width3_bent_for_N_ge_3 {N : Nat} (hN : 3 ≤ N) (P : W3efROBP N 
           · exact absurd (by rw [h0, h1]) hne
         · apply w3ef_sign_definite_bent_forces_n_eq_1 hMinus (-1) rfl _ hbentMinus
           intro x'
-          have hne := hmiss (w3ef_evalState P.init (fun i => P.step i.castSucc) x')
+          have hne := hmiss (P.dropLast.run x')
           rw [← hpair_mem x'] at hne
           dsimp [hMinus]
           cases h0 : f0 x' <;> cases h1 : f1 x'
@@ -3872,7 +3258,7 @@ theorem w3ef_no_width3_bent_for_N_ge_3 {N : Nat} (hN : 3 ≤ N) (P : W3efROBP N 
           · rfl
         · apply w3ef_sign_definite_bent_forces_n_eq_1 hMinus 1 rfl _ hbentMinus
           intro x'
-          have hne := hmiss (w3ef_evalState P.init (fun i => P.step i.castSucc) x')
+          have hne := hmiss (P.dropLast.run x')
           rw [← hpair_mem x'] at hne
           dsimp [hMinus]
           cases h0 : f0 x' <;> cases h1 : f1 x'
@@ -3882,19 +3268,13 @@ theorem w3ef_no_width3_bent_for_N_ge_3 {N : Nat} (hN : 3 ≤ N) (P : W3efROBP N 
           · rfl
       omega
 
-/-- **Theorem 1.4(2) Corollary (`w3ef_no_width3_robp_bent_ge_4` & `w3ef_no_width3_bent_for_N_ge_4`)**:
+/-- **Theorem 1.4(2) Corollary (`w3ef_no_width3_bent_for_N_ge_4`)**:
     No width-3 ROBP on `N ≥ 4` bits is bent. -/
-theorem w3ef_no_width3_robp_bent_ge_4 {N : Nat} (hN : 4 ≤ N) (P : W3efROBP N 3) :
+theorem w3ef_no_width3_bent_for_N_ge_4 {N : Nat} (hN : 4 ≤ N) (P : ROBP N 3) :
     ¬ (∀ α : Fin N → Bool,
-        w3ef_walshUnnorm (fun x => bsign (w3ef_eval P x)) α *
-        w3ef_walshUnnorm (fun x => bsign (w3ef_eval P x)) α = ((2 ^ N : Nat) : Int)) :=
+        w3ef_walshUnnorm (fun x => bsign (P.eval x)) α *
+        w3ef_walshUnnorm (fun x => bsign (P.eval x)) α = ((2 ^ N : Nat) : Int)) :=
   w3ef_no_width3_bent_for_N_ge_3 (by omega) P
-
-theorem w3ef_no_width3_bent_for_N_ge_4 {N : Nat} (hN : 4 ≤ N) (P : W3efROBP N 3) :
-    ¬ (∀ α : Fin N → Bool,
-        w3ef_walshUnnorm (fun x => bsign (w3ef_eval P x)) α *
-        w3ef_walshUnnorm (fun x => bsign (w3ef_eval P x)) α = ((2 ^ N : Nat) : Int)) :=
-  w3ef_no_width3_robp_bent_ge_4 hN P
 
 /-! ### Section 4: Part 4 — White-Box Extremal Forrelation Collapse, Linear-Derivative Chain, & Char-2 Cubic `M^#` Singularity (`Theorems 2.1, 2.3, 2.4`) -/
 

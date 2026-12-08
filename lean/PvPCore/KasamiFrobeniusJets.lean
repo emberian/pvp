@@ -57,25 +57,13 @@ open CommRingOps
     represented by coefficients on bitmask monomials `Fin (2 ^ n)`. -/
 abbrev kfj_Jet2 (n : Nat) := Fin (2 ^ n) → Bool
 
-/-- Additive zero in `J_2(n)`. -/
-def kfj_jetZero {n : Nat} : kfj_Jet2 n := fun _ => false
-
 /-- Multiplicative identity `1` (empty bitmask `0`) in `J_2(n)`. -/
 def kfj_jetOne {n : Nat} : kfj_Jet2 n := fun m => m.val == 0
-
-/-- Characteristic-2 addition in `J_2(n)`. -/
-def kfj_jetAdd {n : Nat} (f g : kfj_Jet2 n) : kfj_Jet2 n :=
-  fun m => xor (f m) (g m)
 
 /-- Bitwise OR of two `n`-bit masks remains strictly below `2 ^ n`. -/
 theorem kfj_or_lt_two_pow {n a b : Nat} (ha : a < 2 ^ n) (hb : b < 2 ^ n) :
     (a ||| b) < 2 ^ n :=
   Nat.or_lt_two_pow ha hb
-
-/-- Bitwise AND of two `n`-bit masks remains strictly below `2 ^ n`. -/
-theorem kfj_and_lt_two_pow {n a b : Nat} (ha : a < 2 ^ n) :
-    (a &&& b) < 2 ^ n :=
-  Nat.lt_of_le_of_lt Nat.and_le_left ha
 
 /-- Commutative exterior multiplication in `J_2(n)`:
     `(f * g)_m = ⨁_{m1, m2 : m1 &&& m2 = 0, m1 ||| m2 = m} (f m1 && g m2)`. -/
@@ -126,26 +114,6 @@ def kfj_maskDeg {n : Nat} (m : Fin (2 ^ n)) : Nat :=
 def kfj_isHomog {n : Nat} (d : Nat) (f : kfj_Jet2 n) : Prop :=
   ∀ m : Fin (2 ^ n), f m = true → kfj_maskDeg m = d
 
-theorem kfj_jetAdd_comm {n : Nat} (f g : kfj_Jet2 n) :
-    kfj_jetAdd f g = kfj_jetAdd g f := by
-  funext m; unfold kfj_jetAdd; bool_cases f m, g m
-
-theorem kfj_jetAdd_assoc {n : Nat} (f g h : kfj_Jet2 n) :
-    kfj_jetAdd (kfj_jetAdd f g) h = kfj_jetAdd f (kfj_jetAdd g h) := by
-  funext m; unfold kfj_jetAdd; bool_cases f m, g m, h m
-
-theorem kfj_jetAdd_self {n : Nat} (f : kfj_Jet2 n) :
-    kfj_jetAdd f f = kfj_jetZero := by
-  funext m; unfold kfj_jetAdd kfj_jetZero; bool_cases f m
-
-theorem kfj_jetAdd_zero_left {n : Nat} (f : kfj_Jet2 n) :
-    kfj_jetAdd kfj_jetZero f = f := by
-  funext m; unfold kfj_jetAdd kfj_jetZero; bool_cases f m
-
-theorem kfj_jetAdd_zero_right {n : Nat} (f : kfj_Jet2 n) :
-    kfj_jetAdd f kfj_jetZero = f := by
-  funext m; unfold kfj_jetAdd kfj_jetZero; bool_cases f m
-
 theorem kfj_jetMul_comm {n : Nat} (f g : kfj_Jet2 n) :
     kfj_jetMul f g = kfj_jetMul g f := by
   funext m
@@ -156,9 +124,9 @@ theorem kfj_jetMul_comm {n : Nat} (f g : kfj_Jet2 n) :
   rw [Nat.and_comm m2.val m1.val, Nat.or_comm m2.val m1.val, Bool.and_comm (f m2) (g m1)]
 
 theorem kfj_jetMul_zero_left {n : Nat} (g : kfj_Jet2 n) :
-    kfj_jetMul kfj_jetZero g = kfj_jetZero := by
+    kfj_jetMul zeroVec g = zeroVec := by
   funext m
-  unfold kfj_jetMul kfj_jetZero
+  unfold kfj_jetMul zeroVec
   have h1 : ∀ m1 : Fin (2 ^ n),
       finXor (fun m2 : Fin (2 ^ n) =>
         if ((m1.val &&& m2.val) == 0 && (m1.val ||| m2.val) == m.val) = true
@@ -172,13 +140,13 @@ theorem kfj_jetMul_zero_left {n : Nat} (g : kfj_Jet2 n) :
   rw [finXor_congr h1, finXor_false]
 
 theorem kfj_jetMul_zero_right {n : Nat} (f : kfj_Jet2 n) :
-    kfj_jetMul f kfj_jetZero = kfj_jetZero := by
+    kfj_jetMul f zeroVec = zeroVec := by
   rw [kfj_jetMul_comm, kfj_jetMul_zero_left]
 
 theorem kfj_jetMul_add_left {n : Nat} (f1 f2 g : kfj_Jet2 n) :
-    kfj_jetMul (kfj_jetAdd f1 f2) g = kfj_jetAdd (kfj_jetMul f1 g) (kfj_jetMul f2 g) := by
+    kfj_jetMul (vecXor f1 f2) g = vecXor (kfj_jetMul f1 g) (kfj_jetMul f2 g) := by
   funext m
-  unfold kfj_jetMul kfj_jetAdd
+  unfold kfj_jetMul vecXor
   rw [← finXor_xor]
   apply finXor_congr; intro m1
   rw [← finXor_xor]
@@ -186,10 +154,6 @@ theorem kfj_jetMul_add_left {n : Nat} (f1 f2 g : kfj_Jet2 n) :
   split
   · cases f1 m1 <;> cases f2 m1 <;> cases g m2 <;> rfl
   · rfl
-
-theorem kfj_jetMul_add_right {n : Nat} (f g1 g2 : kfj_Jet2 n) :
-    kfj_jetMul f (kfj_jetAdd g1 g2) = kfj_jetAdd (kfj_jetMul f g1) (kfj_jetMul f g2) := by
-  rw [kfj_jetMul_comm, kfj_jetMul_add_left, kfj_jetMul_comm g1 f, kfj_jetMul_comm g2 f]
 
 theorem kfj_jetMul_one_left {n : Nat} (g : kfj_Jet2 n) :
     kfj_jetMul kfj_jetOne g = g := by
@@ -455,9 +419,9 @@ theorem kfj_jetMul_assoc {n : Nat} (f g h : kfj_Jet2 n) :
     and off-diagonal pairs `(m1, m2)` and `(m2, m1)` cancel identically in characteristic 2. -/
 theorem kfj_jet_sq_zero_of_const_false {n : Nat} (f : kfj_Jet2 n)
     (hconst : f ⟨0, Nat.two_pow_pos n⟩ = false) :
-    kfj_jetMul f f = kfj_jetZero := by
+    kfj_jetMul f f = zeroVec := by
   funext m
-  unfold kfj_jetMul kfj_jetZero
+  unfold kfj_jetMul zeroVec
   exact w3ef_finXor_symm_zero_diag
     (fun m1 m2 : Fin (2 ^ n) =>
       if (m1.val &&& m2.val) == 0 && (m1.val ||| m2.val) == m.val then f m1 && f m2 else false)
@@ -476,7 +440,7 @@ theorem kfj_jet_sq_zero_of_const_false {n : Nat} (f : kfj_Jet2 n)
 /-- **Linear 1-Jet Nilpotence (`kfj_linear_jet_sq_zero`)**: every homogeneous linear form
     `l = ∑_i c_i z_i ∈ J_2^{(1)}(n)` satisfies `l * l = 0` in `J_2(n)`. -/
 theorem kfj_linear_jet_sq_zero {n : Nat} (c : Fin n → Bool) :
-    kfj_jetMul (kfj_linearJet c) (kfj_linearJet c) = kfj_jetZero := by
+    kfj_jetMul (kfj_linearJet c) (kfj_linearJet c) = zeroVec := by
   apply kfj_jet_sq_zero_of_const_false
   unfold kfj_linearJet kfj_jetVar kfj_jetBasis
   have h : (fun i : Fin n => c i && decide ((⟨0, Nat.two_pow_pos n⟩ : Fin (2 ^ n)) =
@@ -494,9 +458,9 @@ theorem kfj_jetMul_basis {n : Nat} (m1 m2 : Fin (2 ^ n)) :
     kfj_jetMul (kfj_jetBasis m1) (kfj_jetBasis m2) =
       if (m1.val &&& m2.val) == 0 then
         kfj_jetBasis ⟨m1.val ||| m2.val, kfj_or_lt_two_pow m1.isLt m2.isLt⟩
-      else kfj_jetZero := by
+      else zeroVec := by
   funext m
-  unfold kfj_jetMul kfj_jetBasis kfj_jetZero
+  unfold kfj_jetMul kfj_jetBasis zeroVec
   have houter : (fun a : Fin (2 ^ n) =>
       finXor (fun b : Fin (2 ^ n) =>
         if ((a.val &&& b.val) == 0 && (a.val ||| b.val) == m.val) = true
@@ -629,20 +593,6 @@ theorem kfj_exists_true_of_finXor_true :
           obtain ⟨i, hi⟩ := kfj_exists_true_of_finXor_true h'
           exact ⟨i.castSucc, hi⟩
 
-/-- `kfj_jetAdd` preserves homogeneous degree `d`. -/
-theorem kfj_jetAdd_homog {n d : Nat} {f g : kfj_Jet2 n}
-    (hf : kfj_isHomog d f) (hg : kfj_isHomog d g) :
-    kfj_isHomog d (kfj_jetAdd f g) := by
-  intro m hm
-  unfold kfj_jetAdd at hm
-  cases hfm : f m with
-  | true => exact hf m hfm
-  | false =>
-      rw [hfm] at hm
-      cases hgm : g m with
-      | true => exact hg m hgm
-      | false => rw [hgm] at hm; exact Bool.noConfusion hm
-
 /-- `kfj_jetMul` is strictly graded: multiplying a `d1`-jet by a `d2`-jet yields a `(d1 + d2)`-jet. -/
 theorem kfj_jetMul_homog {n d1 d2 : Nat} {f g : kfj_Jet2 n}
     (hf : kfj_isHomog d1 f) (hg : kfj_isHomog d2 g) :
@@ -692,8 +642,8 @@ theorem kfj_jetProd_mul {n : Nat} :
           kfj_jetMul_assoc, ← kfj_jetMul_assoc]
 
 theorem kfj_jetProd_zero_of_exists {n : Nat} :
-    {k : Nat} → {F : Fin k → kfj_Jet2 n} → (i : Fin k) → F i = kfj_jetZero →
-    kfj_jetProd F = kfj_jetZero
+    {k : Nat} → {F : Fin k → kfj_Jet2 n} → (i : Fin k) → F i = zeroVec →
+    kfj_jetProd F = zeroVec
   | 0, _, i, _ => i.elim0
   | k + 1, F, i, hi => by
       simp only [kfj_jetProd]
@@ -729,12 +679,12 @@ private theorem kfj_and_eq_zero_iff_bits {n a b : Nat} (ha : a < 2 ^ n) (_hb : b
 
 /-- Monomial evaluation is multiplicative on `J_2(n)` whenever every `L i` squares to zero. -/
 theorem kfj_evalMonomial_mul {n : Nat} (L : Fin n → kfj_Jet2 n)
-    (hsq : ∀ i : Fin n, kfj_jetMul (L i) (L i) = kfj_jetZero)
+    (hsq : ∀ i : Fin n, kfj_jetMul (L i) (L i) = zeroVec)
     (m1 m2 : Fin (2 ^ n)) :
     kfj_jetMul (kfj_evalMonomial L m1) (kfj_evalMonomial L m2) =
       if (m1.val &&& m2.val) == 0 then
         kfj_evalMonomial L ⟨m1.val ||| m2.val, kfj_or_lt_two_pow m1.isLt m2.isLt⟩
-      else kfj_jetZero := by
+      else zeroVec := by
   unfold kfj_evalMonomial
   rw [kfj_jetProd_mul]
   by_cases hdisj : (m1.val &&& m2.val) = 0
@@ -776,9 +726,9 @@ theorem kfj_evalMonomial_mul {n : Nat} (L : Fin n → kfj_Jet2 n)
     · exact absurd ((kfj_and_eq_zero_iff_bits m1.isLt m2.isLt).mpr hall) hdisj
 
 theorem kfj_jetSubst_add {n : Nat} (L : Fin n → kfj_Jet2 n) (f g : kfj_Jet2 n) :
-    kfj_jetSubst L (kfj_jetAdd f g) = kfj_jetAdd (kfj_jetSubst L f) (kfj_jetSubst L g) := by
+    kfj_jetSubst L (vecXor f g) = vecXor (kfj_jetSubst L f) (kfj_jetSubst L g) := by
   funext m
-  unfold kfj_jetSubst kfj_jetAdd
+  unfold kfj_jetSubst vecXor
   rw [← finXor_xor]
   apply finXor_congr; intro m'
   cases f m' <;> cases g m' <;> cases kfj_evalMonomial L m' m <;> rfl
@@ -853,7 +803,7 @@ theorem kfj_jetSubst_var {n : Nat} (L : Fin n → kfj_Jet2 n) (i : Fin n) :
     Any family of nilpotent jets `L : Fin n → J_2(n)` (`L i * L i = 0`) induces an exact
     multiplicative ring homomorphism `kfj_jetSubst L : J_2(n) → J_2(n)`. -/
 theorem kfj_jetSubst_mul {n : Nat} (L : Fin n → kfj_Jet2 n)
-    (hsq : ∀ i : Fin n, kfj_jetMul (L i) (L i) = kfj_jetZero)
+    (hsq : ∀ i : Fin n, kfj_jetMul (L i) (L i) = zeroVec)
     (f g : kfj_Jet2 n) :
     kfj_jetSubst L (kfj_jetMul f g) = kfj_jetMul (kfj_jetSubst L f) (kfj_jetSubst L g) := by
   funext m
@@ -927,7 +877,7 @@ theorem kfj_jetSubst_mul {n : Nat} (L : Fin n → kfj_Jet2 n)
     rw [kfj_evalMonomial_mul L hsq m1 m2]
     split
     · rfl
-    · unfold kfj_jetZero; exact Bool.and_false _
+    · unfold zeroVec; exact Bool.and_false _
   rw [hsub]
   -- Expand LHS and collapse the inner `m'` sum via `finXor_single`.
   unfold kfj_jetSubst kfj_jetMul
@@ -973,7 +923,7 @@ def kfj_jetAction {n : Nat} (A : Fin n → Fin n → Bool) : kfj_Jet2 n → kfj_
   kfj_jetSubst (fun i => kfj_linearJet (A i))
 
 theorem kfj_jetAction_add {n : Nat} (A : Fin n → Fin n → Bool) (f g : kfj_Jet2 n) :
-    kfj_jetAction A (kfj_jetAdd f g) = kfj_jetAdd (kfj_jetAction A f) (kfj_jetAction A g) :=
+    kfj_jetAction A (vecXor f g) = vecXor (kfj_jetAction A f) (kfj_jetAction A g) :=
   kfj_jetSubst_add _ f g
 
 theorem kfj_jetAction_one {n : Nat} (A : Fin n → Fin n → Bool) :
@@ -1011,7 +961,7 @@ private theorem kfj_evalMonomial_hom {n : Nat}
 
 /-- Composition of two ring homomorphisms `kfj_jetSubst L1 ∘ kfj_jetSubst L2`. -/
 theorem kfj_jetSubst_comp {n : Nat} (L1 L2 : Fin n → kfj_Jet2 n)
-    (hsq1 : ∀ i : Fin n, kfj_jetMul (L1 i) (L1 i) = kfj_jetZero)
+    (hsq1 : ∀ i : Fin n, kfj_jetMul (L1 i) (L1 i) = zeroVec)
     (f : kfj_Jet2 n) :
     kfj_jetSubst L1 (kfj_jetSubst L2 f) =
       kfj_jetSubst (fun i => kfj_jetSubst L1 (L2 i)) f := by
@@ -1262,7 +1212,7 @@ theorem kfj_gl_induces_jet_automorphism {n : Nat}
     (A Ainv : Fin n → Fin n → Bool)
     (hLeft : matMulF2 Ainv A = matIdF2 n)
     (hRight : matMulF2 A Ainv = matIdF2 n) :
-    (∀ f g, kfj_jetAction A (kfj_jetAdd f g) = kfj_jetAdd (kfj_jetAction A f) (kfj_jetAction A g)) ∧
+    (∀ f g, kfj_jetAction A (vecXor f g) = vecXor (kfj_jetAction A f) (kfj_jetAction A g)) ∧
     (∀ f g, kfj_jetAction A (kfj_jetMul f g) = kfj_jetMul (kfj_jetAction A f) (kfj_jetAction A g)) ∧
     (kfj_jetAction A kfj_jetOne = kfj_jetOne) ∧
     (∀ f, kfj_jetAction A (kfj_jetAction Ainv f) = f) ∧
@@ -1286,24 +1236,24 @@ theorem kfj_gl_exterior_annihilator_equiv {n : Nat}
     (hLeft : matMulF2 Ainv A = matIdF2 n)
     (hRight : matMulF2 A Ainv = matIdF2 n)
     (r : Nat) (η ω : kfj_Jet2 n) :
-    (kfj_isHomog r η ∧ kfj_jetMul η ω = kfj_jetZero) ↔
+    (kfj_isHomog r η ∧ kfj_jetMul η ω = zeroVec) ↔
       (kfj_isHomog r (kfj_jetAction A η) ∧
-        kfj_jetMul (kfj_jetAction A η) (kfj_jetAction A ω) = kfj_jetZero) := by
+        kfj_jetMul (kfj_jetAction A η) (kfj_jetAction A ω) = zeroVec) := by
   have haut := kfj_gl_induces_jet_automorphism A Ainv hLeft hRight
-  have hzero : kfj_jetAction A kfj_jetZero = kfj_jetZero := by
-    have h0 := haut.1 kfj_jetZero kfj_jetZero
-    rw [kfj_jetAdd_self] at h0
-    rw [h0, kfj_jetAdd_self]
+  have hzero : kfj_jetAction A zeroVec = zeroVec := by
+    have h0 := haut.1 zeroVec zeroVec
+    rw [vecXor_self] at h0
+    rw [h0, vecXor_self]
   constructor
   · intro ⟨hdeg, hann⟩
     refine ⟨(haut.2.2.2.2.2 r η).mp hdeg, ?_⟩
     rw [← haut.2.1 η ω, hann, hzero]
   · intro ⟨hdegA, hannA⟩
     refine ⟨(haut.2.2.2.2.2 r η).mpr hdegA, ?_⟩
-    have hzeroInv : kfj_jetAction Ainv kfj_jetZero = kfj_jetZero := by
-      have h0 := kfj_jetAction_add Ainv kfj_jetZero kfj_jetZero
-      rw [kfj_jetAdd_self] at h0
-      rw [h0, kfj_jetAdd_self]
+    have hzeroInv : kfj_jetAction Ainv zeroVec = zeroVec := by
+      have h0 := kfj_jetAction_add Ainv zeroVec zeroVec
+      rw [vecXor_self] at h0
+      rw [h0, vecXor_self]
     have h1 := congrArg (kfj_jetAction Ainv) hannA
     rw [kfj_jetAction_mul Ainv, haut.2.2.2.2.1, haut.2.2.2.2.1, hzeroInv] at h1
     exact h1
@@ -1326,20 +1276,8 @@ def kfj_matBracket {n : Nat} (X Y : Fin n → Fin n → Bool) : Fin n → Fin n 
 def kfj_quadLieAct {n : Nat} (B Q : Fin n → Fin n → Bool) : Fin n → Fin n → Bool :=
   kfj_matXor (matMulF2 (transposeF2 B) Q) (matMulF2 Q B)
 
-theorem kfj_matXor_comm {r c : Nat} (X Y : Fin r → Fin c → Bool) :
-    kfj_matXor X Y = kfj_matXor Y X := by
-  funext i j; unfold kfj_matXor; cases X i j <;> cases Y i j <;> rfl
-
-theorem kfj_matXor_assoc {r c : Nat} (X Y Z : Fin r → Fin c → Bool) :
-    kfj_matXor (kfj_matXor X Y) Z = kfj_matXor X (kfj_matXor Y Z) := by
-  funext i j; unfold kfj_matXor; cases X i j <;> cases Y i j <;> cases Z i j <;> rfl
-
 theorem kfj_matXor_self {r c : Nat} (X : Fin r → Fin c → Bool) :
     kfj_matXor X X = kfj_matZero r c := by
-  funext i j; unfold kfj_matXor kfj_matZero; cases X i j <;> rfl
-
-theorem kfj_matXor_zero_left {r c : Nat} (X : Fin r → Fin c → Bool) :
-    kfj_matXor (kfj_matZero r c) X = X := by
   funext i j; unfold kfj_matXor kfj_matZero; cases X i j <;> rfl
 
 theorem kfj_matXor_zero_right {r c : Nat} (X : Fin r → Fin c → Bool) :

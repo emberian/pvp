@@ -1,4 +1,4 @@
-use pvp_core_rs::dvr_snf::SplitMix64;
+use pvp_core_rs::common::SplitMix64;
 use pvp_core_rs::tensor_pricing::{
     FormalPolyTable, MetricHypergraph, Point2D, audit_polya_hadamard_signings,
     bareiss_determinant_i128, chain_1d_cut_count_bitboard, exhaustive_grid_isoperimetry_scan,

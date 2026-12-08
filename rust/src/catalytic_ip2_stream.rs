@@ -12,103 +12,20 @@
 //!    thermally dephased classical bulk bits) simultaneously defeating exact coherent `QCL`
 //!    on matching slices (`N_0 = 4088, M = 8`) and classical `CL` on skin 2-Forrelation / DJ.
 
-pub use crate::common::{C64, SplitMix64};
+use crate::common::{BitVec, C64, SplitMix64};
 
 // ============================================================================
 // Part 1: Bit-Sliced 4-Pass Reversible Catalytic IP_2 Engine
 // ============================================================================
 
-/// Word-packed bit vector of arbitrary length `n` with strict masking of trailing bits.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct BitVec {
-    len: usize,
-    words: Vec<u64>,
+/// Reversible Pass 1 / Pass 3 (CNOT stream reading `x`): `tau <- tau XOR x`.
+pub fn pass_cnot_in_place(tau: &mut BitVec, x: &BitVec) {
+    tau.xor_assign(x);
 }
 
-impl BitVec {
-    pub fn zeros(len: usize) -> Self {
-        let num_words = len.div_ceil(64);
-        Self {
-            len,
-            words: vec![0u64; num_words],
-        }
-    }
-
-    pub fn random(len: usize, rng: &mut SplitMix64) -> Self {
-        let num_words = len.div_ceil(64);
-        let mut words = Vec::with_capacity(num_words);
-        for _ in 0..num_words {
-            words.push(rng.next_u64());
-        }
-        let mut bv = Self { len, words };
-        bv.mask_tail();
-        bv
-    }
-
-    pub fn from_u64(len: usize, val: u64) -> Self {
-        let mut bv = Self::zeros(len);
-        if !bv.words.is_empty() {
-            bv.words[0] = val;
-            bv.mask_tail();
-        }
-        bv
-    }
-
-    #[inline]
-    fn mask_tail(&mut self) {
-        let rem = self.len % 64;
-        if rem != 0 {
-            if let Some(last) = self.words.last_mut() {
-                *last &= (1u64 << rem) - 1;
-            }
-        }
-    }
-
-    #[inline]
-    pub fn len(&self) -> usize {
-        self.len
-    }
-
-    #[inline]
-    pub fn is_empty(&self) -> bool {
-        self.len == 0
-    }
-
-    #[inline]
-    pub fn get(&self, idx: usize) -> bool {
-        assert!(idx < self.len);
-        ((self.words[idx / 64] >> (idx % 64)) & 1) != 0
-    }
-
-    #[inline]
-    pub fn flip(&mut self, idx: usize) {
-        assert!(idx < self.len);
-        self.words[idx / 64] ^= 1u64 << (idx % 64);
-    }
-
-    /// Bit-sliced inner product modulo 2: `⨁_{i=0}^{n-1} (self[i] & other[i])`.
-    pub fn ip2(&self, other: &Self) -> bool {
-        assert_eq!(self.len, other.len);
-        let mut parity: u32 = 0;
-        for (&a, &b) in self.words.iter().zip(other.words.iter()) {
-            parity ^= (a & b).count_ones() & 1;
-        }
-        parity != 0
-    }
-
-    /// Reversible Pass 1 / Pass 3 (CNOT stream reading `x`): `tau <- tau XOR x`.
-    pub fn pass_cnot_in_place(&mut self, x: &Self) {
-        assert_eq!(self.len, x.len);
-        for (t, &xw) in self.words.iter_mut().zip(x.words.iter()) {
-            *t ^= xw;
-        }
-        self.mask_tail();
-    }
-
-    /// Reversible Pass 2 / Pass 4 (Toffoli stream reading `y`): `acc <- acc XOR ip2(tau, y)`.
-    pub fn pass_toffoli_in_place(&self, y: &Self, acc: &mut bool) {
-        *acc ^= self.ip2(y);
-    }
+/// Reversible Pass 2 / Pass 4 (Toffoli stream reading `y`): `acc <- acc XOR ip2(tau, y)`.
+pub fn pass_toffoli_in_place(tau: &BitVec, y: &BitVec, acc: &mut bool) {
+    *acc ^= tau.ip2(y);
 }
 
 /// Audit record returned by a single 4-pass catalytic `IP_2` execution.
@@ -137,14 +54,14 @@ pub fn run_four_pass_catalytic_ip2(
     let mut acc = false;
 
     // Pass 1 (reads x)
-    tau.pass_cnot_in_place(x);
+    pass_cnot_in_place(&mut tau, x);
     // Pass 2 (reads y)
-    tau.pass_toffoli_in_place(y, &mut acc);
+    pass_toffoli_in_place(&tau, y, &mut acc);
     // Pass 3 (reads x)
-    tau.pass_cnot_in_place(x);
+    pass_cnot_in_place(&mut tau, x);
     let restored3 = tau == *tau0;
     // Pass 4 (reads y)
-    tau.pass_toffoli_in_place(y, &mut acc);
+    pass_toffoli_in_place(&tau, y, &mut acc);
     let restored4 = tau == *tau0;
 
     let expected = x.ip2(y);
@@ -170,7 +87,7 @@ pub fn run_four_pass_gate_level(x: &BitVec, y: &BitVec, tau0: &BitVec) -> (bool,
 
     for i in 0..n {
         if x.get(i) {
-            tau.flip(i);
+            tau.toggle(i);
         }
     }
     for i in 0..n {
@@ -180,7 +97,7 @@ pub fn run_four_pass_gate_level(x: &BitVec, y: &BitVec, tau0: &BitVec) -> (bool,
     }
     for i in 0..n {
         if x.get(i) {
-            tau.flip(i);
+            tau.toggle(i);
         }
     }
     for i in 0..n {

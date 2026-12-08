@@ -130,7 +130,7 @@
       ]
       #v(3pt)
       #text(size: 13.5pt, fill: rgb("#93c5fd"))[
-        Closing Open Problems of Folkertsma–Buhrman–Mertz–Speelman–Strelchuk–Subramanian–Tupker (`arXiv:2506.16324`) & Girish–Servedio (`ITCS 2026`)
+        Closing Open Problems of Buhrman–Folkertsma–Mertz–Speelman–Strelchuk–Subramanian–Tupker (`arXiv:2506.16324`) & Girish–Servedio (`ITCS 2026`)
       ]
     ],
     align(right)[
@@ -185,14 +185,14 @@
       ]
 
       // Arrow Labels on Spine
-      #place(top + left, dx: 107pt, dy: 34pt)[
-        #text(size: 9.5pt, weight: "bold", fill: blue)[Prop 17]
+      #place(top + left, dx: 103pt, dy: 34pt)[
+        #text(size: 8.8pt, weight: "bold", fill: blue)[P1 Prop 17]
       ]
-      #place(top + left, dx: 268pt, dy: 34pt)[
-        #text(size: 9.5pt, weight: "bold", fill: emerald)[Thm 1.1 ($S_x$)]
+      #place(top + left, dx: 266pt, dy: 34pt)[
+        #text(size: 9.2pt, weight: "bold", fill: emerald)[P2 Thm 2 ($S_x$)]
       ]
       #place(top + left, dx: 547pt, dy: 34pt)[
-        #text(size: 9.5pt, weight: "bold", fill: emerald)[Thm A4]
+        #text(size: 9.5pt, weight: "bold", fill: emerald)[P2 Thm 7]
       ]
 
       // Heavy-Tail CL Node
@@ -201,7 +201,7 @@
       ]
       #place(top + left, dx: 378pt, dy: 136pt)[
         #block(fill: rgb("#ffffff"), stroke: 0.8pt + emerald.lighten(45%), radius: 5pt, inset: (x: 7pt, y: 4pt))[
-          #text(size: 10.5pt, weight: "bold", fill: emerald)[Thm 1.2: $"CL" slash "poly" subset.eq "EQ"_"U""CL" slash "poly"$] \
+          #text(size: 10.5pt, weight: "bold", fill: emerald)[P2 Thm 2: $"CL" slash "poly" subset.eq "EQ"_"U""CL" slash "poly"$] \
           #text(size: 9.8pt, fill: slate)[$"DSPACE"(n) subset.eq.not "SIZE"(2^(epsilon n)) ==> "CL" subset.eq "EQ"_"U""CL"$]
         ]
       ]
@@ -209,13 +209,13 @@
       // Right-hand Oracle Separation Cards
       #place(top + left, dx: 676pt, dy: 34pt)[
         #block(width: 306pt, fill: rgb("#ffffff"), stroke: 1.4pt + crimson, radius: 6pt, inset: (x: 8pt, y: 5pt))[
-          #text(size: 11pt, weight: "bold", fill: crimson)[Thm 1.3: $"CL"^O subset.eq.not "QCL"^O$ & $"EQ"_"U""CL"_(2^(-Omega(n)))^O subset.eq.not "QCL"^O$] \
+          #text(size: 11pt, weight: "bold", fill: crimson)[P2 Thm 4: $"CL"^O subset.eq.not "QCL"^O$ & $"EQ"_"U""CL"_(2^(-Omega(n)))^O subset.eq.not "QCL"^O$] \
           #text(size: 9.8pt, fill: slate)[Falling-factorial matching $D(N_0)=0 ==> T >= (2^n+1)/2$]
         ]
       ]
       #place(top + left, dx: 676pt, dy: 93pt)[
         #block(width: 306pt, fill: rgb("#ffffff"), stroke: 1.4pt + crimson, radius: 6pt, inset: (x: 8pt, y: 5pt))[
-          #text(size: 11pt, weight: "bold", fill: crimson)[Thm B2: $"QNC"^(0,O) subset.eq.not "BQCL"_epsilon^O union "DQC"_1^O union "BPP"^O$] \
+          #text(size: 11pt, weight: "bold", fill: crimson)[P2 Prop 8: $"QNC"^(0,O) subset.eq.not "BQCL"_epsilon^O union "DQC"_1^O union "BPP"^O$] \
           #text(size: 9.8pt, fill: slate)[Depth-4 Dual-Subspace $(S, S^perp)$ vs. $2^(Omega(n))$ BBBV purity]
         ]
       ]
@@ -240,7 +240,7 @@
         - *$M = n+c+1$ shifts* cover all $(x, tau)$; symmetric $W_"fwd"^dagger "CNOT" W_"fwd"$ uncomputes count.
       ],
       block(fill: emeraldbg, stroke: 0.9pt + emerald.lighten(50%), radius: 7pt, inset: 8.5pt)[
-        #text(size: 11.5pt, weight: "bold", fill: emerald)[Quantum Catalytic Ben-Or–Cleve (`Thm B4–B5`)]
+        #text(size: 11.5pt, weight: "bold", fill: emerald)[Quantum Catalytic Ben-Or–Cleve (`P2 Prop 8(3)–(4)`)]
         #v(2pt)
         - *Lie No-Go:* Connected $G subset.eq U(2^c) ==> [A, V B V^dagger] = I_c$ ($det = 1$).
         - *Finite $FF_q$:* $[I ⊗ X_q^a, W_q (I ⊗ X_q^b) W_q^dagger] = X_q^(a b) ⊗ I$ in $q^2 < q^3$ states.
@@ -252,11 +252,11 @@
       columns: (1.08fr, 1fr),
       column-gutter: 10pt,
       block(fill: rgb("#f8fafc"), stroke: 0.8pt + border, radius: 7pt, inset: 8pt)[
-        *Resolving `BFM+25` OP4 (`BQCL` $subset.eq$ `DQC₁`, `Thm A4`):* Unreachable resets inflate $kappa(A) = Omega(2^(c/2))$, but CPTP Frobenius $norm(M_cal(F))_F^2 <= 4^(s+c)$ + Binomial Szegedy walk cancels $4^c$:
+        *Resolving `BFM+25` OP4 (`BQCL` $subset.eq$ `DQC₁`, `P2 Thm 7`):* Unreachable resets inflate $kappa(A) = Omega(2^(c/2))$, but CPTP Frobenius $norm(M_cal(F))_F^2 <= 4^(s+c)$ + Binomial Szegedy walk cancels $4^c$:
         $ p_0 = 1/2 + (1 + sqrt(2)) / (2 K dot 2^(s/2)) ((2 p_"acc" - 1) plus.minus epsilon), quad epsilon < 1/12 $
       ],
       block(fill: rgb("#f8fafc"), stroke: 0.8pt + border, radius: 7pt, inset: 8pt)[
-        *Clifford No-Go vs. QSVT-RIP (`Thm 1.4`):* Every $C in "Cl"_c$ admits isotropic stabilizer support $<= 2^(ceil(c/2))$ in *both* bases ($norm(Pi_B C Pi_B)_"op" = 1$), whereas Haar/RIP $V$ + Bennett Chebyshev QSVT yields $"CL" subset.eq "EQ"_"U""CL"_(2^(-Omega(n)))^V$.
+        *Clifford No-Go vs. QSVT-RIP (`P2 Thm 5`):* Every $C in "Cl"_c$ admits isotropic stabilizer support $<= 2^(ceil(c/2))$ in *both* bases ($norm(Pi_B C Pi_B)_"op" = 1$), whereas Haar/RIP $V$ + Bennett Chebyshev QSVT yields $"CL" subset.eq "EQ"_"U""CL"_(2^(-Omega(n)))^V$.
       ],
     )
   ],
@@ -320,7 +320,7 @@
 
     #v(6pt)
     #block(fill: amberbg, stroke: 0.9pt + amber.lighten(45%), radius: 6pt, inset: 7.5pt)[
-      *Width-3 Counting-vs-Correlation Split (`Thm 1.2 & 1.4`):* Fixed $S(f_("OR"_2), g_("EVEN"_3) compose pi_G) = 2^(2V+2) \#"VC"(G) - 2^(3V)$ is `#P`-hard in $pi_G$ alone, *yet* 3-step coupled $L_1$-contraction gives *$11/4 < 2 sqrt(2)$* $==> |Phi(f,g)| <= (36/7)(121/128)^(floor(N/3)/2)$ against *every* $g$ (no bent width-3 ROBP for $N >= 3$). Width 4 hits $|Phi|=1$ & `Scaled-PromiseBQP`-hardness.
+      *Width-3 Counting-vs-Correlation Split (`P2 Thm 9(2)–(3)`):* Fixed $S(f_("OR"_2), g_("EVEN"_3) compose pi_G) = 2^(2V+2) \#"VC"(G) - 2^(3V)$ is `#P`-hard in $pi_G$ alone, *yet* 3-step coupled $L_1$-contraction gives *$11/4 < 2 sqrt(2)$* $==> |Phi(f,g)| <= (36/7)(121/128)^(floor(N/3)/2)$ against *every* $g$ (no bent width-3 ROBP for $N >= 3$). Width 4 hits $|Phi|=1$ & `Scaled-PromiseBQP`-hardness.
     ]
 
     #v(6pt)
@@ -377,7 +377,7 @@
       columns: (1.06fr, 1fr),
       column-gutter: 10pt,
       block(fill: bluebg, stroke: 0.9pt + blue.lighten(55%), radius: 7pt, inset: 8.5pt)[
-        *Local-Depolarizing $D_C$-Cancellation & 2D Area Law (`Thm 2.1–2.2`):*
+        *Local-Depolarizing $D_C$-Cancellation & 2D Area Law (`P3 Thm 1`):*
         Under $cal(E)_eta^(⊗ (s+c))$, Pauli weights $w(P) >= 1$ cancel $D_C = 2^c$ identically:
         $ |Pr["acc"] - 1/2| <= sqrt(2^s - 1) / 2 (1 - eta)^T ==> T <= O((log n) / eta) $
         Open reset rate $r$ caps steady negentropy at $N <= r / (2 eta - eta^2) = O(R^2 / eta) << Theta(R^3)$.
@@ -413,7 +413,7 @@
       block(fill: bluebg, stroke: 0.9pt + blue.lighten(50%), radius: 7pt, inset: 8.5pt, width: 100%)[
         #text(size: 11.5pt, weight: "bold", fill: blue)[$(-1) + (+1) = 0$ Weinberg–Witten Gravitational Loop]
         #v(2pt)
-        - *In-bulk annihilator:* conjugation by the $45 degree$ Lorentz rotation $R_45$ gives $cal(L)(M) = -M$ on spin-2, hence $-8 M = 0$; on spin-1, $cal(L)^2(M) = -M$ and the amplitude survives.
+        - *In-bulk annihilator:* conjugation by the $45 degree$ Lorentz rotation $R_45$ gives $cal(L)(M) = -M$ on spin-2, hence $-4(2 + sqrt(2)) M = 0$; on spin-1, $cal(L)^2(M) = -M$ and the amplitude survives.
         - *Reflective loop:* 2D surface cooling ($d -> d - 1$, $"CFT"_3$) followed by radial holographic emergence ($d - 1 -> d$, $"AdS"_4$).
         - *Polarization count:*
           $ dim "TT"(d) = ((d + 1)(d - 2)) / 2 = 2 quad "first at" d = 3, $

@@ -8,11 +8,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from pvp_core.dyadic import DyadicMat
+from pvp_core.gf2 import PRIM_POLYS, gf2m_mul, gf2m_pow, gf2m_trace_table
 from pvp_core.kloosterman_triple import (
-    PRIM_POLYS,
-    gf2n_mul,
-    gf2n_pow,
-    gf2n_trace_table,
     elliptic_curve_point_count_char2,
     analyze_kloosterman_schoof,
     evaluate_triple_island_functional,
@@ -35,11 +32,11 @@ def test_lachaud_wolfmann_elliptic_curve_identity() -> None:
     for n in (5, 6, 7):
         poly = PRIM_POLYS[n]
         N = 1 << n
-        tr = gf2n_trace_table(n, poly)
-        inv = [0] + [gf2n_pow(z, N - 2, n, poly) for z in range(1, N)]
+        tr = gf2m_trace_table(n, poly)
+        inv = [0] + [gf2m_pow(z, N - 2, n, poly) for z in range(1, N)]
         for b in range(1, N):
-            wf = sum((-1 if (tr[inv[z]] ^ tr[gf2n_mul(b, z, n, poly)]) else 1) for z in range(N))
-            a = gf2n_mul(b, b, n, poly)
+            wf = sum((-1 if (tr[inv[z]] ^ tr[gf2m_mul(b, z, n, poly)]) else 1) for z in range(N))
+            a = gf2m_mul(b, b, n, poly)
             pts = elliptic_curve_point_count_char2(a, n, poly, tr=tr)
             assert wf == pts - N, f"Mismatch at n={n}, b={b}: wf={wf} vs pts-N={pts - N}"
 
@@ -135,7 +132,7 @@ def test_point_counting_estimator_dequantizes_unmasked_forrelation() -> None:
     for n in (5, 7, 9):
         tb = gf2n_tables(n)
         poly = PRIM_POLYS[n]
-        tr = gf2n_trace_table(n, poly)
+        tr = gf2m_trace_table(n, poly)
         for a in range(1, 1 << n):
             assert elliptic_curve_point_count_fast(a, tb) == elliptic_curve_point_count_char2(a, n, poly, tr=tr)
 

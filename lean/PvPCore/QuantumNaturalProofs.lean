@@ -7,7 +7,7 @@
      Thm. 2.1, Prop. 7.1, & Prop. 7.2):
      - Finite-keyed ensembles `KeyedFamily K X := Fin K → X` and empirical acceptance counts
        `acceptCount`.
-     - Promise properties `(P_yes, P_no)` (`DisjointPromise`, `IsGaugeInvariant`), rational
+     - Promise properties `(P_yes, P_no)` (`DisjointPromise`), rational
        ensemble largeness (`IsLargeOnEnsemble`, `HasYesWitnessesOnEnsemble`), finite-precision
        `trunc`-constructivity with `ε`-ball robustness (`IsConstructiveOnTrunc`), and `ε`-usefulness
        (`IsUsefulAgainst`).
@@ -70,69 +70,15 @@ section AbstractNaturalProofs
 /-- Finite-keyed family of `K` objects in `X` (circuits, unitaries, or pure state vectors). -/
 abbrev KeyedFamily (K : Nat) (X : Type) := Fin K → X
 
-/-- Empirical count of keys in `E : KeyedFamily M X` accepted by a Boolean decider `D : X → Bool`. -/
-def acceptCount {X : Type} {M : Nat} (D : X → Bool) (E : KeyedFamily M X) : Nat :=
-  finSum (fun i : Fin M => if D (E i) then 1 else 0)
-
-theorem acceptCount_le_card {X : Type} {M : Nat} (D : X → Bool) (E : KeyedFamily M X) :
-    acceptCount D E ≤ M := by
-  calc acceptCount D E
-      ≤ finSum (fun _ : Fin M => (1 : Nat)) :=
-        finSum_nat_le (fun i => by cases D (E i) <;> decide)
-    _ = M := by rw [finSum_nat_const, Nat.mul_one]
-
-theorem acceptCount_eq_zero_of_forall_false {X : Type} {M : Nat}
-    (D : X → Bool) (E : KeyedFamily M X) (h : ∀ i : Fin M, D (E i) = false) :
-    acceptCount D E = 0 := by
-  unfold acceptCount
-  rw [finSum_nat_congr (g := fun _ => 0) (fun i => by rw [h i]; rfl)]
-  exact finSum_nat_zero
-
-theorem acceptCount_eq_card_of_forall_true {X : Type} {M : Nat}
-    (D : X → Bool) (E : KeyedFamily M X) (h : ∀ i : Fin M, D (E i) = true) :
-    acceptCount D E = M := by
-  unfold acceptCount
-  rw [finSum_nat_congr (g := fun _ => 1) (fun i => by rw [h i]; rfl),
-      finSum_nat_const, Nat.mul_one]
-
-theorem acceptCount_mono {X : Type} {M : Nat}
-    (D1 D2 : X → Bool) (E : KeyedFamily M X)
-    (h : ∀ i : Fin M, D1 (E i) = true → D2 (E i) = true) :
-    acceptCount D1 E ≤ acceptCount D2 E := by
-  apply finSum_nat_le
-  intro i
-  cases h1 : D1 (E i) with
-  | false => exact Nat.zero_le _
-  | true =>
-      rw [h i h1]
-      exact Nat.le_refl 1
-
-theorem acceptCount_comp {X Desc : Type} {M : Nat}
-    (D : Desc → Bool) (trunc : X → Desc) (E : KeyedFamily M X) :
-    acceptCount (fun x => D (trunc x)) E = acceptCount D (fun i => trunc (E i)) := rfl
-
-theorem acceptCount_add_neg {X : Type} {M : Nat} (D : X → Bool) (E : KeyedFamily M X) :
-    acceptCount D E + acceptCount (fun x => !(D x)) E = M := by
-  unfold acceptCount
-  rw [← finSum_nat_add]
-  calc finSum (fun i : Fin M => (if D (E i) then 1 else 0) + (if !(D (E i)) then 1 else 0))
-      = finSum (fun _ : Fin M => 1) :=
-        finSum_nat_congr (fun i => by cases D (E i) <;> rfl)
-    _ = M := by rw [finSum_nat_const, Nat.mul_one]
-
 /-- Disjointness of a promise property `(P_yes, P_no)` on `X`. -/
 def DisjointPromise {X : Type} (P_yes P_no : X → Prop) : Prop :=
   ∀ x : X, P_yes x → P_no x → False
 
-/-- Invariance of a property `P : X → Prop` under a global-phase / symmetry action `act`. -/
-def IsGaugeInvariant {Phase X : Type} (act : Phase → X → X) (P : X → Prop) : Prop :=
-  ∀ (φ : Phase) (x : X), P x → P (act φ x)
-
-/-- Rational density largeness (`acceptCount D HaarProxy / M ≥ num / denom`) on a reference
+/-- Rational density largeness (`finCount (D ∘ HaarProxy) / M ≥ num / denom`) on a reference
     ensemble `HaarProxy : KeyedFamily M X`, cleared of denominators. -/
 def IsLargeOnEnsemble {X : Type} {M : Nat}
     (D : X → Bool) (HaarProxy : KeyedFamily M X) (num denom : Nat) : Prop :=
-  num * M ≤ acceptCount D HaarProxy * denom
+  num * M ≤ finCount (fun i => D (HaarProxy i)) * denom
 
 /-- Constructive YES-set witness indicator certifying that at least `M_yes` elements of `E`
     belong to `P_yes` (avoiding `Classical.propDecidable` on `P_yes`). -/
@@ -194,13 +140,13 @@ theorem disjoint_of_constructive_refl {X Desc R : Type}
   rw [ht] at hf
   cases hf
 
-theorem acceptCount_ge_of_yes_witnesses {X Desc R : Type} {M M_yes : Nat}
+theorem finCount_ge_of_yes_witnesses {X Desc R : Type} {M M_yes : Nat}
     {Close : R → X → X → Prop} {ε : R}
     {P_yes P_no : X → Prop} {trunc : X → Desc} {D : Desc → Bool}
     {E : KeyedFamily M X} {isYes : Fin M → Bool}
     (hc : IsConstructiveOnTrunc Close ε P_yes P_no trunc D)
     (hw : HasYesWitnessesOnEnsemble P_yes E isYes M_yes) :
-    M_yes ≤ acceptCount (fun x => D (trunc x)) E := by
+    M_yes ≤ finCount (fun i => D (trunc (E i))) := by
   refine Nat.le_trans hw.2 (finSum_nat_le (fun i => ?_))
   cases hy : isYes i with
   | false => exact Nat.zero_le _
@@ -225,18 +171,18 @@ def IsTruncPRSecure {X Desc R : Type} [LinearOrderedCommRing R] {K M : Nat}
     (E : KeyedFamily M X) (C : KeyedFamily K X) (δ : R) : Prop :=
   ∀ A : Desc → Bool, Adm A →
     absLe
-      (natCast K * natCast (acceptCount (fun x => A (trunc x)) E) -
-       natCast M * natCast (acceptCount (fun x => A (trunc x)) C))
+      (natCast K * natCast (finCount (fun i => A (trunc (E i)))) -
+       natCast M * natCast (finCount (fun k => A (trunc (C k)))))
       (natCast K * natCast M * δ)
 
 /-- **`unitary_natural_proofs_barrier` (`arXiv:2610.06826`, Proposition 7.1 & Theorem 2.1)**:
     Suppose `(P_yes, P_no)` has a `trunc`-constructive decider `D` (`IsConstructiveOnTrunc`) that
     is `ε`-useful against a keyed family `C : KeyedFamily K X` (`IsUsefulAgainst`), and `D ∘ trunc`
     accepts `M_yes` out of `M` reference elements in `E` (or at least `M_yes`). Then:
-    1. `D ∘ trunc` accepts **0 out of `K`** elements of `C` (`acceptCount (D ∘ trunc) C = 0`),
-    2. When `acceptCount (D ∘ trunc) E = M_yes`, the exact integer distinguishing discrepancy is
-       `|(K : Int) * acceptCount_E - (M : Int) * acceptCount_C| = K * M_yes`,
-    3. Whenever `M_yes ≤ acceptCount (D ∘ trunc) E`, `0 < K`, `Adm D`, and `M * δ < M_yes` in `R`,
+    1. `D ∘ trunc` accepts **0 out of `K`** elements of `C` (`finCount (fun k => D (trunc (C k))) = 0`),
+    2. When `finCount (fun i => D (trunc (E i))) = M_yes`, the exact integer distinguishing discrepancy is
+       `|(K : Int) * count_E - (M : Int) * count_C| = K * M_yes`,
+    3. Whenever `M_yes ≤ finCount (fun i => D (trunc (E i)))`, `0 < K`, `Adm D`, and `M * δ < M_yes` in `R`,
        `C` **cannot** be `δ`-pseudorandom on `trunc`-descriptions (`¬ IsTruncPRSecure Adm trunc E C δ`). -/
 theorem unitary_natural_proofs_barrier {X Desc R : Type} [LinearOrderedCommRing R]
     {K M : Nat} {Close : R → X → X → Prop} {ε : R}
@@ -244,18 +190,18 @@ theorem unitary_natural_proofs_barrier {X Desc R : Type} [LinearOrderedCommRing 
     (E : KeyedFamily M X) (C : KeyedFamily K X)
     (hc : IsConstructiveOnTrunc Close ε P_yes P_no trunc D)
     (hu : IsUsefulAgainst Close ε P_no C) :
-    acceptCount (fun x => D (trunc x)) C = 0 ∧
-    (∀ M_yes : Nat, acceptCount (fun x => D (trunc x)) E = M_yes →
-      ((K : Int) * (acceptCount (fun x => D (trunc x)) E : Int) -
-       (M : Int) * (acceptCount (fun x => D (trunc x)) C : Int)).natAbs = K * M_yes) ∧
+    finCount (fun k => D (trunc (C k))) = 0 ∧
+    (∀ M_yes : Nat, finCount (fun i => D (trunc (E i))) = M_yes →
+      ((K : Int) * (finCount (fun i => D (trunc (E i))) : Int) -
+       (M : Int) * (finCount (fun k => D (trunc (C k))) : Int)).natAbs = K * M_yes) ∧
     (∀ (M_yes : Nat) (Adm : (Desc → Bool) → Prop) (δ : R),
-      M_yes ≤ acceptCount (fun x => D (trunc x)) E →
+      M_yes ≤ finCount (fun i => D (trunc (E i))) →
       0 < K →
       Adm D →
       natCast M * δ < natCast M_yes →
       ¬ IsTruncPRSecure Adm trunc E C δ) := by
-  have hzero : acceptCount (fun x => D (trunc x)) C = 0 := by
-    apply acceptCount_eq_zero_of_forall_false
+  have hzero : finCount (fun k => D (trunc (C k))) = 0 := by
+    apply (finCount_eq_zero_iff _).mpr
     intro k
     obtain ⟨V, hcl, hno⟩ := hu k
     exact hc.rejects_close_no (C k) V hcl hno
@@ -271,10 +217,10 @@ theorem unitary_natural_proofs_barrier {X Desc R : Type} [LinearOrderedCommRing 
     have hbound := (hsec D hAdm).2
     rw [hzero, natCast_zero, mul_zero, sub_zero] at hbound
     have hK_pos : (0 : R) < natCast K := natCast_pos hK
-    have hae_bound : le (natCast (acceptCount (fun x => D (trunc x)) E)) (natCast M * δ) := by
+    have hae_bound : le (natCast (finCount (fun i => D (trunc (E i))))) (natCast M * δ) := by
       apply le_of_mul_le_mul_left_pos hK_pos
       rwa [← mul_assoc]
-    have hmono : le (natCast M_yes : R) (natCast (acceptCount (fun x => D (trunc x)) E)) := by
+    have hmono : le (natCast M_yes : R) (natCast (finCount (fun i => D (trunc (E i))))) := by
       obtain ⟨d, hd⟩ := Nat.exists_eq_add_of_le hlarge
       rw [hd, natCast_add]
       rw [le_iff_sub_nonneg, show (natCast M_yes + natCast d : R) - natCast M_yes = natCast d by
@@ -304,19 +250,19 @@ theorem unitary_natural_proofs_barrier_of_large {X Desc R : Type} [LinearOrdered
   have hK_pos : (0 : R) < natCast K := natCast_pos hK
   have hM_pos : (0 : R) < natCast M := natCast_pos hM
   have hden_pos : (0 : R) < natCast denom := natCast_pos hdenom
-  have hae : le (natCast (acceptCount (fun x => D (trunc x)) E)) (natCast M * δ) := by
+  have hae : le (natCast (finCount (fun i => D (trunc (E i))))) (natCast M * δ) := by
     apply le_of_mul_le_mul_left_pos hK_pos
     rwa [← mul_assoc]
-  have hae_den : le (natCast (acceptCount (fun x => D (trunc x)) E * denom))
+  have hae_den : le (natCast (finCount (fun i => D (trunc (E i))) * denom))
       (natCast M * (natCast denom * δ)) := by
     rw [natCast_mul]
-    have hm := mul_le_mul_of_nonneg_left_ord (natCast_nonneg denom) hae
-    rwa [show (natCast denom : R) * natCast (acceptCount (fun x => D (trunc x)) E) =
-           natCast (acceptCount (fun x => D (trunc x)) E) * natCast denom by poly_ring_r,
+    have hm := mul_le_mul_of_nonneg_left (natCast_nonneg denom) hae
+    rwa [show (natCast denom : R) * natCast (finCount (fun i => D (trunc (E i)))) =
+           natCast (finCount (fun i => D (trunc (E i)))) * natCast denom by poly_ring_r,
          show natCast denom * (natCast M * δ) = natCast M * (natCast denom * δ) by
            poly_ring_r] at hm
   have hnum_le : le (natCast (num * M) : R)
-      (natCast (acceptCount (fun x => D (trunc x)) E * denom)) := by
+      (natCast (finCount (fun i => D (trunc (E i))) * denom)) := by
     obtain ⟨d, hd⟩ := Nat.exists_eq_add_of_le hlarge
     rw [hd, natCast_add, le_iff_sub_nonneg,
         show (natCast (num * M) + natCast d : R) - natCast (num * M) = natCast d by poly_ring_r]
@@ -353,7 +299,7 @@ theorem state_pral_natural_proofs_barrier {AmplitudeList R : Type} [LinearOrdere
     (PRALStates : KeyedFamily K (Fin D → ComplexPair R))
     (hc : IsConstructiveOnTrunc StateClose ε P_yes P_no alTrunc F)
     (hu : IsUsefulAgainst StateClose ε P_no PRALStates)
-    (hlarge : M_yes ≤ acceptCount (fun ψ => F (alTrunc ψ)) HaarStates)
+    (hlarge : M_yes ≤ finCount (fun i => F (alTrunc (HaarStates i))))
     (hK : 0 < K) (hAdm : Adm F) (hδ : natCast M * δ < natCast M_yes)
     (hsec : IsTruncPRSecure Adm alTrunc HaarStates PRALStates δ) : False :=
   (unitary_natural_proofs_barrier HaarStates PRALStates hc hu).2.2 M_yes Adm δ hlarge hK hAdm hδ hsec
@@ -411,7 +357,7 @@ theorem magic_rung_natural_barrier {CliffordOp MagicOp X Desc R : Type}
     (hmagic : ∀ k : Fin K, magicCount (C_prog k) ≤ t)
     (hsec : IsTruncPRSecure Adm trunc E (fun k => evalProg (C_prog k)) δ)
     (hc : IsConstructiveOnTrunc Close ε P_yes P_no trunc D)
-    (hlarge : M_yes ≤ acceptCount (fun x => D (trunc x)) E)
+    (hlarge : M_yes ≤ finCount (fun i => D (trunc (E i))))
     (hK : 0 < K) (hAdm : Adm D) (hδ : natCast M * δ < natCast M_yes)
     (hlower_bound :
       ∀ prog : List (MagicCircuitStep CliffordOp MagicOp),
@@ -465,7 +411,7 @@ theorem absLe_mul {x y a b : R} (hx : absLe x a) (hy : absLe y b) :
   · have hnx_pos : 0 < -x := (neg_pos_iff x).mpr hxn
     have hnx : absLe (-x) a := absLe_neg hx
     have hmul : absLe ((-x) * y) ((-x) * b) := absLe_mul_nonneg_left (Or.inl hnx_pos) hy
-    have hbd : le ((-x) * b) (a * b) := mul_le_mul_of_nonneg_right_ord hnx.2 hb
+    have hbd : le ((-x) * b) (a * b) := mul_le_mul_of_nonneg_right hnx.2 hb
     have hneg_prod : absLe (-(x * y)) (a * b) := by
       rw [← neg_mul]
       exact absLe_mono hmul hbd
@@ -474,7 +420,7 @@ theorem absLe_mul {x y a b : R} (hx : absLe x a) (hy : absLe y b) :
   · rw [hx0, zero_mul]
     exact absLe_mono absLe_refl_zero (mul_nonneg ha hb)
   · have hmul : absLe (x * y) (x * b) := absLe_mul_nonneg_left (Or.inl hxp) hy
-    exact absLe_mono hmul (mul_le_mul_of_nonneg_right_ord hx.2 hb)
+    exact absLe_mono hmul (mul_le_mul_of_nonneg_right hx.2 hb)
 
 /-- Constructive square-root bound at `1`: `x * x ≤ 1` implies `|x| ≤ 1` in any `LinearOrderedCommRing`. -/
 theorem absLe_one_of_sq_le_one {x : R} (hsq : le (x * x) 1) : absLe x 1 := by
@@ -738,7 +684,7 @@ theorem ipr4_threshold_is_constructive_on_trunc {D : Nat}
               poly_ring_r]
         exact sub_nonneg_of_le hlip.2
       exact le_trans h1 (add_le_add_ord hUyes (le_refl _))
-    have hmul2 := mul_le_mul_of_nonneg_left_ord (natCast_nonneg 2) hhi
+    have hmul2 := mul_le_mul_of_nonneg_left (natCast_nonneg 2) hhi
     have hst : natCast 2 * (α_yes + natCast 4 * (natCast D * natCast D) * ε) < α_yes + α_no := by
       rw [← sub_pos_iff,
           show (α_yes + α_no) - natCast 2 * (α_yes + natCast 4 * (natCast D * natCast D) * ε) =
@@ -766,7 +712,7 @@ theorem ipr4_threshold_is_constructive_on_trunc {D : Nat}
             (α_no - α_yes) - natCast 8 * (natCast D * natCast D) * ε by poly_ring_r]
       exact (sub_pos_iff _ _).mpr hgap
     exact not_lt_of_le_ord
-      (Or.inl (lt_of_lt_of_le hst (mul_le_mul_of_nonneg_left_ord (natCast_nonneg 2) hlo)))
+      (Or.inl (lt_of_lt_of_le hst (mul_le_mul_of_nonneg_left (natCast_nonneg 2) hlo)))
 
 /-- **`ipr4_threshold_trapped_by_natural_barrier`**:
     Any degree-4 `ipr4Sum` stabilizer-magic threshold property with promise gap `> 8 * D² * ε`
@@ -786,7 +732,7 @@ theorem ipr4_threshold_trapped_by_natural_barrier {D K M M_yes : Nat}
     (hu : IsUsefulAgainst
       (fun η U V => (∀ i j, absLe (U i j) 1) ∧ lInfClose η U V)
       ε_impl (fun V => (∀ i j, absLe (V i j) 1) ∧ le α_no (ipr4Sum V)) C)
-    (hlarge : M_yes ≤ acceptCount (fun U => ipr4MidpointDecider α_yes α_no (trunc U)) E)
+    (hlarge : M_yes ≤ finCount (fun i => ipr4MidpointDecider α_yes α_no (trunc (E i))))
     (hK : 0 < K)
     (hAdm : Adm (ipr4MidpointDecider α_yes α_no))
     (hδ : natCast M * δ < natCast M_yes) :
@@ -1979,26 +1925,6 @@ theorem finPigeonholePair_spec :
         obtain ⟨hlt_ij, hgeq⟩ := finPigeonholePair_spec g
         exact ⟨hlt_ij, compressSkipFin_inj _ _ hgeq⟩
 
-private def packFinPair {A B : Nat} (a : Fin A) (b : Fin B) : Fin (A * B) :=
-  ⟨a.val * B + b.val, by
-    calc a.val * B + b.val
-        < a.val * B + B := Nat.add_lt_add_left b.isLt _
-      _ = (a.val + 1) * B := by rw [Nat.succ_mul]
-      _ ≤ A * B := Nat.mul_le_mul_right B a.isLt⟩
-
-private theorem packFinPair_inj {A B : Nat} {a1 a2 : Fin A} {b1 b2 : Fin B}
-    (h : packFinPair a1 b1 = packFinPair a2 b2) : a1 = a2 ∧ b1 = b2 := by
-  have hv : a1.val * B + b1.val = a2.val * B + b2.val := congrArg Fin.val h
-  have hB : 0 < B := Nat.lt_of_le_of_lt (Nat.zero_le _) b1.isLt
-  have ha : a1.val = a2.val := by
-    have hd1 : (a1.val * B + b1.val) / B = a1.val := by
-      rw [Nat.mul_comm, Nat.mul_add_div hB, Nat.div_eq_of_lt b1.isLt, Nat.add_zero]
-    have hd2 : (a2.val * B + b2.val) / B = a2.val := by
-      rw [Nat.mul_comm, Nat.mul_add_div hB, Nat.div_eq_of_lt b2.isLt, Nat.add_zero]
-    rw [← hd1, hv, hd2]
-  rw [ha] at hv
-  exact ⟨Fin.ext ha, Fin.ext (Nat.add_left_cancel hv)⟩
-
 /-- Pack an entry of `roundMat τ U` (`U ∈ O(3, DyadicQ)`) into `Fin (2 * 2^τ + 2)`. -/
 def packOrthoRoundEntry (τ : Nat) (q : DyadicQ) (hq : absLe q 1) : Fin (2 * 2 ^ τ + 2) :=
   let m := roundDyadicInt τ q
@@ -2026,14 +1952,14 @@ def packOrthoRoundMat3 (τ : Nat) (U : Mat 3 3 DyadicQ)
     Fin ((2 * 2 ^ τ + 2) ^ 9) :=
   let B := 2 * 2 ^ τ + 2
   let e := fun (i j : Fin 3) => packOrthoRoundEntry τ (U i j) (hU i j)
-  let p2 := packFinPair (e 0 0) (e 0 1)
-  let p3 := packFinPair p2 (e 0 2)
-  let p4 := packFinPair p3 (e 1 0)
-  let p5 := packFinPair p4 (e 1 1)
-  let p6 := packFinPair p5 (e 1 2)
-  let p7 := packFinPair p6 (e 2 0)
-  let p8 := packFinPair p7 (e 2 1)
-  let p9 := packFinPair p8 (e 2 2)
+  let p2 := finPairEncode (e 0 0, e 0 1)
+  let p3 := finPairEncode (p2, e 0 2)
+  let p4 := finPairEncode (p3, e 1 0)
+  let p5 := finPairEncode (p4, e 1 1)
+  let p6 := finPairEncode (p5, e 1 2)
+  let p7 := finPairEncode (p6, e 2 0)
+  let p8 := finPairEncode (p7, e 2 1)
+  let p9 := finPairEncode (p8, e 2 2)
   ⟨p9.val, by
     have hp : B * B * B * B * B * B * B * B * B = B ^ 9 := by
       simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul]
@@ -2047,14 +1973,14 @@ theorem packOrthoRoundMat3_eq_imp_roundMat_eq {τ : Nat} {U V : Mat 3 3 DyadicQ}
     roundMat τ U = roundMat τ V := by
   have hv := congrArg Fin.val h
   dsimp only [packOrthoRoundMat3] at hv
-  obtain ⟨h8, e22⟩ := packFinPair_inj (Fin.ext hv)
-  obtain ⟨h7, e21⟩ := packFinPair_inj h8
-  obtain ⟨h6, e20⟩ := packFinPair_inj h7
-  obtain ⟨h5, e12⟩ := packFinPair_inj h6
-  obtain ⟨h4, e11⟩ := packFinPair_inj h5
-  obtain ⟨h3, e10⟩ := packFinPair_inj h4
-  obtain ⟨h2, e02⟩ := packFinPair_inj h3
-  obtain ⟨e00, e01⟩ := packFinPair_inj h2
+  obtain ⟨h8, e22⟩ := finPairEncode_eq_iff.mp (Fin.ext hv)
+  obtain ⟨h7, e21⟩ := finPairEncode_eq_iff.mp h8
+  obtain ⟨h6, e20⟩ := finPairEncode_eq_iff.mp h7
+  obtain ⟨h5, e12⟩ := finPairEncode_eq_iff.mp h6
+  obtain ⟨h4, e11⟩ := finPairEncode_eq_iff.mp h5
+  obtain ⟨h3, e10⟩ := finPairEncode_eq_iff.mp h4
+  obtain ⟨h2, e02⟩ := finPairEncode_eq_iff.mp h3
+  obtain ⟨e00, e01⟩ := finPairEncode_eq_iff.mp h2
   funext i j
   unfold roundMat
   refine Fin.cases ?_ (fun i1 => Fin.cases ?_ (fun i2 => Fin.cases ?_ (fun x => Fin.elim0 x) i2) i1) i <;>

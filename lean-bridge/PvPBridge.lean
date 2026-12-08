@@ -4,6 +4,7 @@
   complexity core) with `PaperLib`, `CslibFrontier`, `TauCeti`, and `Mathlib` on Lean v4.36.0.
 -/
 
+import PvPBridge.RingBridge
 import PvPBridge.DyadicCrtBQL
 import PvPBridge.CatalyticQuantumBridge
 import PvPBridge.BentDesignBridge

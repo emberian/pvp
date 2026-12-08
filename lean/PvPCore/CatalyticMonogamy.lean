@@ -297,6 +297,24 @@ theorem gram_rank_bound
       omega
     exact no_r_by_m_scalar_gram_ordered_ring hlt J c hc hgram
 
+/-- For `m ≤ r` the identity Gram shape `Jᵀ J = I_m` is realized by the `0/1` matrix
+    `J i p = [i = p]` over any commutative ring. -/
+theorem exists_r_by_m_identity_gram {R : Type} [CommRingOps R] {r m : Nat} (hmr : m ≤ r) :
+    ∃ J : Mat r m R,
+      ∀ p q : Fin m, matMul (transpose J) J p q = if p = q then (1 : R) else 0 := by
+  let J : Mat r m R := fun i p => if i.val = p.val then 1 else 0
+  refine ⟨J, fun p q => ?_⟩
+  let idxP : Fin r := ⟨p.val, by omega⟩
+  show finSum (fun i => J i p * J i q) = _
+  rw [finSum_eq_single idxP (fun i hi => ?_)]
+  · show (if p.val = p.val then (1 : R) else 0) * (if p.val = q.val then 1 else 0) = _
+    rw [ite_eq_left rfl, one_mul]
+    by_cases hpq : p = q
+    · rw [ite_eq_left (congrArg Fin.val hpq), ite_eq_left hpq]
+    · rw [ite_eq_right (fun hv => hpq (Fin.ext hv)), ite_eq_right hpq]
+  · show (if i.val = p.val then (1 : R) else 0) * _ = 0
+    rw [ite_eq_right (fun hv => hi (Fin.ext hv)), zero_mul]
+
 /-- `gram_rank_bound` is tight: for `h + 1 ≤ s` the Gram shape `Jᵀ J = I_{2^(h+1)}` is
     satisfied by the `0/1` matrix `J i p = [i = p]` over any commutative ring. This shows the
     shape is satisfiable by some matrix; no circuit is claimed to realize it. -/
@@ -309,18 +327,7 @@ theorem gram_rank_bound_tight {R : Type} [CommRingOps R] (h s : Nat) (hs : h + 1
     have hpos : 1 ≤ 2 ^ h := Nat.two_pow_pos h
     rw [Nat.pow_succ]
     omega
-  let J : Mat (2 * (2 ^ s - 1)) (2 ^ (h + 1)) R := fun i p => if i.val = p.val then 1 else 0
-  refine ⟨J, fun p q => ?_⟩
-  let idxP : Fin (2 * (2 ^ s - 1)) := ⟨p.val, by omega⟩
-  show finSum (fun i => J i p * J i q) = _
-  rw [finSum_eq_single idxP (fun i hi => ?_)]
-  · show (if p.val = p.val then (1 : R) else 0) * (if p.val = q.val then 1 else 0) = _
-    rw [ite_eq_left rfl, one_mul]
-    by_cases hpq : p = q
-    · rw [ite_eq_left (congrArg Fin.val hpq), ite_eq_left hpq]
-    · rw [ite_eq_right (fun hv => hpq (Fin.ext hv)), ite_eq_right hpq]
-  · show (if i.val = p.val then (1 : R) else 0) * _ = 0
-    rw [ite_eq_right (fun hv => hi (Fin.ext hv)), zero_mul]
+  exact exists_r_by_m_identity_gram (by omega)
 
 /-- Rank bound with `2^s - 1` rows (real amplitude coordinates on `s` qubits) and `2^h`
     columns: `2^h` pairwise orthogonal vectors of equal positive norm in `R^{2^s - 1}` force
@@ -354,24 +361,6 @@ theorem gram_rank_bound_product
       rw [Nat.mul_assoc 2 d (2 ^ b - 1)]
       omega
     exact no_r_by_m_scalar_gram_ordered_ring hlt J c hc hgram
-
-/-- For `m ≤ r` the identity Gram shape `Jᵀ J = I_m` is realized by the `0/1` matrix
-    `J i p = [i = p]`. -/
-theorem exists_r_by_m_identity_gram {r m : Nat} (hmr : m ≤ r) :
-    ∃ J : Mat r m R,
-      ∀ p q : Fin m, matMul (transpose J) J p q = if p = q then (1 : R) else 0 := by
-  let J : Mat r m R := fun i p => if i.val = p.val then 1 else 0
-  refine ⟨J, fun p q => ?_⟩
-  let idxP : Fin r := ⟨p.val, by omega⟩
-  show finSum (fun i => J i p * J i q) = _
-  rw [finSum_eq_single idxP (fun i hi => ?_)]
-  · show (if p.val = p.val then (1 : R) else 0) * (if p.val = q.val then 1 else 0) = _
-    rw [ite_eq_left rfl, one_mul]
-    by_cases hpq : p = q
-    · rw [ite_eq_left (congrArg Fin.val hpq), ite_eq_left hpq]
-    · rw [ite_eq_right (fun hv => hpq (Fin.ext hv)), ite_eq_right hpq]
-  · show (if i.val = p.val then (1 : R) else 0) * _ = 0
-    rw [ite_eq_right (fun hv => hi (Fin.ext hv)), zero_mul]
 
 /-- Non-degenerate form of the projective Hessian rank bound. For `s ≥ 1` the natural-number
     row count `2 (2^s - 1)` is not truncated: it is at least `2` and agrees with the integer
@@ -584,17 +573,6 @@ theorem bckls_trajectory_nodup
     iter step t1 (s0, tau) ≠ iter step t2 (s0, tau) := fun heq =>
   hne (bckls_trajectory_injective step isHalting s0 T h_halt h_first h_restore ht1 ht2 heq).2
 
-private theorem exists_pos_of_finSum_nat_pos :
-    ∀ {n : Nat} (f : Fin n → Nat), 0 < finSum f → ∃ i : Fin n, 0 < f i
-  | 0, _, h => by simp [finSum] at h
-  | n + 1, f, h => by
-      simp only [finSum] at h
-      by_cases hlast : 0 < f (Fin.last n)
-      · exact ⟨Fin.last n, hlast⟩
-      · have hpre : 0 < finSum (fun i : Fin n => f i.castSucc) := by omega
-        let ⟨i0, hi0⟩ := exists_pos_of_finSum_nat_pos (fun i : Fin n => f i.castSucc) hpre
-        exact ⟨i0.castSucc, hi0⟩
-
 /-- BCKLS Total Visited States Bound:
     the disjoint halting trajectories across all `tau : Fin C` visit at most `S * C`
     configurations in total: `∑_{tau : Fin C} (T tau + 1) ≤ S * C`. -/
@@ -613,7 +591,7 @@ theorem bckls_total_visited_states_le
       have hC : 0 < C' + 1 := Nat.zero_lt_succ C'
       let hitsAt (cfg : Fin (S * (C' + 1))) (tau : Fin (C' + 1)) : Nat :=
         finSum (fun t : Fin (T tau + 1) =>
-          if cfg = encodePair (iter step t.val (s0, tau)) then 1 else 0)
+          if cfg = finPairEncode (iter step t.val (s0, tau)) then 1 else 0)
       -- Step 1: Double-count `T tau + 1` via indicator sum over `Fin (S * (C' + 1))`.
       have hrow : ∀ tau : Fin (C' + 1),
           T tau + 1 = finSum (fun cfg : Fin (S * (C' + 1)) => hitsAt cfg tau) := by
@@ -624,10 +602,10 @@ theorem bckls_total_visited_states_le
                 (finSum_nat_const (T tau + 1) 1).symm
           _ = finSum (fun t : Fin (T tau + 1) =>
                 finSum (fun cfg : Fin (S * (C' + 1)) =>
-                  if cfg = encodePair (iter step t.val (s0, tau)) then 1 else 0)) := by
+                  if cfg = finPairEncode (iter step t.val (s0, tau)) then 1 else 0)) := by
                 apply finSum_nat_congr
                 intro t
-                exact (finSum_nat_single (encodePair (iter step t.val (s0, tau))) 1).symm
+                exact (finSum_nat_single (finPairEncode (iter step t.val (s0, tau))) 1).symm
           _ = finSum (fun cfg : Fin (S * (C' + 1)) => hitsAt cfg tau) :=
                 finSum_nat_comm _
       -- Step 2: Each configuration `cfg` is visited at most once across ALL `(tau, t)`.
@@ -640,9 +618,9 @@ theorem bckls_total_visited_states_le
           have h1 : hitsAt cfg tau ≤ 1 := by
             apply finSum_indicator_le_one
             intro t1 t2 ht1 ht2
-            have henc : encodePair (iter step t1.val (s0, tau)) =
-                encodePair (iter step t2.val (s0, tau)) := ht1.symm.trans ht2
-            have heq := encodePair_injective hC henc
+            have henc : finPairEncode (iter step t1.val (s0, tau)) =
+                finPairEncode (iter step t2.val (s0, tau)) := ht1.symm.trans ht2
+            have heq := finPairEncode_injective henc
             have hres := bckls_trajectory_injective step isHalting s0 T
               h_halt h_first h_restore (Nat.le_of_lt_succ t1.isLt) (Nat.le_of_lt_succ t2.isLt) heq
             exact Fin.ext hres.2
@@ -656,17 +634,17 @@ theorem bckls_total_visited_states_le
           _ ≤ 1 := by
               apply finSum_indicator_le_one
               intro tau1 tau2 hpos1 hpos2
-              obtain ⟨t1, ht1_pos⟩ := exists_pos_of_finSum_nat_pos _ hpos1
-              obtain ⟨t2, ht2_pos⟩ := exists_pos_of_finSum_nat_pos _ hpos2
-              have heq1 : cfg = encodePair (iter step t1.val (s0, tau1)) := by
-                by_cases h : cfg = encodePair (iter step t1.val (s0, tau1))
+              obtain ⟨t1, ht1_pos⟩ := finSum_nat_exists_pos _ hpos1
+              obtain ⟨t2, ht2_pos⟩ := finSum_nat_exists_pos _ hpos2
+              have heq1 : cfg = finPairEncode (iter step t1.val (s0, tau1)) := by
+                by_cases h : cfg = finPairEncode (iter step t1.val (s0, tau1))
                 · exact h
                 · simp [h] at ht1_pos
-              have heq2 : cfg = encodePair (iter step t2.val (s0, tau2)) := by
-                by_cases h : cfg = encodePair (iter step t2.val (s0, tau2))
+              have heq2 : cfg = finPairEncode (iter step t2.val (s0, tau2)) := by
+                by_cases h : cfg = finPairEncode (iter step t2.val (s0, tau2))
                 · exact h
                 · simp [h] at ht2_pos
-              have heq := encodePair_injective hC (heq1.symm.trans heq2)
+              have heq := finPairEncode_injective (heq1.symm.trans heq2)
               exact (bckls_trajectory_injective step isHalting s0 T
                 h_halt h_first h_restore
                 (Nat.le_of_lt_succ t1.isLt) (Nat.le_of_lt_succ t2.isLt) heq).1
@@ -866,7 +844,7 @@ theorem perm_heisenberg_z0_diagonal {C : Nat} (hC : 0 < C) (P : PermProd 2 C) :
     ∀ i j : Fin (2 * C),
       matMul (transpose M) (matMul (z0ObsInt C) M) i j =
         if i = j then
-          let p := decodePair hC i
+          let p := finPairDecode hC i
           permZ0Sign P p.1 p.2
         else 0 := by
   intro M i j
@@ -908,9 +886,9 @@ theorem perm_heisenberg_z0_diagonal {C : Nat} (hC : 0 < C) (P : PermProd 2 C) :
   by_cases hij : i = j
   · subst hij
     simp only [↓reduceIte]
-    have hval : ((Q.toFun i).val < C) ↔ ((P.toFun (decodePair hC i)).1 = 0) := by
-      dsimp only [Q, PermProd.toPerm, encodePair]
-      rcases P.toFun (decodePair hC i) with ⟨b, t⟩
+    have hval : ((Q.toFun i).val < C) ↔ ((P.toFun (finPairDecode hC i)).1 = 0) := by
+      dsimp only [Q, PermProd.toPerm, finPairEncode]
+      rcases P.toFun (finPairDecode hC i) with ⟨b, t⟩
       have hb := b.isLt
       have ht := t.isLt
       constructor
@@ -931,7 +909,7 @@ theorem perm_heisenberg_z0_diagonal {C : Nat} (hC : 0 < C) (P : PermProd 2 C) :
     by_cases hlt : (Q.toFun i).val < C
     · have hb0 := hval.mp hlt
       simp [hlt, hb0]
-    · have hbne : (P.toFun (decodePair hC i)).1 ≠ 0 := fun h0 => hlt (hval.mpr h0)
+    · have hbne : (P.toFun (finPairDecode hC i)).1 ≠ 0 := fun h0 => hlt (hval.mpr h0)
       simp [hlt, hbne]
   · have hqne : Q.toFun i ≠ Q.toFun j := fun h => hij (Q.injective h)
     simp [hij, hqne]
@@ -946,29 +924,29 @@ theorem perm_specht_decoupling_iff_output_const {C : Nat} (hC : 0 < C) (P : Perm
       finSum (fun tau : Fin C =>
         finSum (fun tau' : Fin C =>
           matMul (transpose M) (matMul (z0ObsInt C) M)
-            (encodePair (0, tau)) (encodePair (0, tau')) * w tau')) = 0) ↔
+            (finPairEncode (0, tau)) (finPairEncode (0, tau')) * w tau')) = 0) ↔
     (∀ tau1 tau2 : Fin C, (P.toFun (0, tau1)).1 = (P.toFun (0, tau2)).1) := by
   intro M
   have hcollapse : ∀ w : Fin C → Int,
       finSum (fun tau : Fin C =>
         finSum (fun tau' : Fin C =>
           matMul (transpose M) (matMul (z0ObsInt C) M)
-            (encodePair (0, tau)) (encodePair (0, tau')) * w tau')) =
+            (finPairEncode (0, tau)) (finPairEncode (0, tau')) * w tau')) =
       finSum (fun tau : Fin C => permZ0Sign P 0 tau * w tau) := by
     intro w
     apply finSum_congr
     intro tau
     have hinner : (fun tau' : Fin C =>
         matMul (transpose M) (matMul (z0ObsInt C) M)
-          (encodePair (0, tau)) (encodePair (0, tau')) * w tau') =
+          (finPairEncode (0, tau)) (finPairEncode (0, tau')) * w tau') =
         (fun tau' : Fin C => if tau = tau' then permZ0Sign P 0 tau * w tau else 0) := by
       funext tau'
       rw [perm_heisenberg_z0_diagonal hC P]
       by_cases htt : tau = tau'
       · subst htt
-        simp [decodePair_encodePair hC]
-      · have hne : encodePair ((0 : Fin 2), tau) ≠ encodePair ((0 : Fin 2), tau') := fun h =>
-          htt (congrArg Prod.snd (encodePair_injective hC h))
+        simp [finPairDecode_encode hC]
+      · have hne : finPairEncode ((0 : Fin 2), tau) ≠ finPairEncode ((0 : Fin 2), tau') := fun h =>
+          htt (congrArg Prod.snd (finPairEncode_injective h))
         simp [htt, hne]
     rw [hinner]
     exact finSum_single_right tau _
@@ -1010,7 +988,7 @@ theorem strictlyCatalytic_specht_decoupled {C : Nat} (hC : 0 < C)
       finSum (fun tau : Fin C =>
         finSum (fun tau' : Fin C =>
           matMul (transpose M) (matMul (z0ObsInt C) M)
-            (encodePair (0, tau)) (encodePair (0, tau')) * w tau')) = 0 := by
+            (finPairEncode (0, tau)) (finPairEncode (0, tau')) * w tau')) = 0 := by
   exact (perm_specht_decoupling_iff_output_const hC P).mpr (fun tau1 tau2 => by
     rw [hcat.2 tau1, hcat.2 tau2])
 

@@ -992,10 +992,6 @@ theorem pks_cMatVec_zero [CommRingOps R] {D : Nat} (v : Fin D → ComplexPair R)
 def pks_projMat [CommRingOps R] {D : Nat} (B : Fin D → Bool) : Mat D D (ComplexPair R) :=
   fun i j => if i = j then (if B i then 1 else 0) else 0
 
-/-- Complementary orthogonal projector `I - Π_B` onto the good set. -/
-def pks_complProjMat [CommRingOps R] {D : Nat} (B : Fin D → Bool) : Mat D D (ComplexPair R) :=
-  pks_projMat (fun i => !(B i))
-
 theorem pks_cMatVec_projMat [CommRingOps R] {D : Nat}
     (B : Fin D → Bool) (v : Fin D → ComplexPair R) (i : Fin D) :
     cMatVec (pks_projMat B) v i = if B i then v i else 0 := by
@@ -1204,16 +1200,6 @@ theorem pks_walkResidual_normSq_eq [CommRingOps R] {D : Nat}
   rw [pks_walkResidual_eq_cum_mul_seqResidual m K B hK, cMatVec_matMul,
       cNormSq_cMatVec_of_unitary (pks_cumUnitary_unitary m K hK)]
 
-/-- Product of `R`-elements over `Fin m`. -/
-def pks_finProd [CommRingOps R] : {m : Nat} → (Fin m → R) → R
-  | 0, _ => 1
-  | m + 1, f => pks_finProd (fun i : Fin m => f i.castSucc) * f (Fin.last m)
-
-/-- Power `γ^k` in any `CommRingOps R`. -/
-def pks_powR [CommRingOps R] (γ : R) : Nat → R
-  | 0 => 1
-  | k + 1 => pks_powR γ k * γ
-
 /-- **Sequential Scrambled Bad-Set Decay (Variable Contraction Rates)**:
     For any `m + 1` unitary catalyst scramblers `W_0, ..., W_m` and any bad set `B`,
     if each consecutive relative transition `T_j = W_{j+1} W_j†` contracts `Π_B` with
@@ -1232,9 +1218,9 @@ theorem pks_sequential_scrambled_bad_set_decay_prod [LinearOrderedCommRing R] {D
            (γ j * cNormSq (cMatVec (pks_projMat B) v))) →
       ∀ psi : Fin D → ComplexPair R,
         le (cNormSq (cMatVec (pks_seqResidual (m + 1) W B) psi))
-           (pks_finProd γ * cNormSq (cMatVec (pks_projMat B) (cMatVec (W 0) psi)))
+           (finProd γ * cNormSq (cMatVec (pks_projMat B) (cMatVec (W 0) psi)))
   | 0, W, B, γ, hW, _, _, psi => by
-      simp only [pks_seqResidual, pks_finProd]
+      simp only [pks_seqResidual, finProd]
       rw [matMul_id_right, pks_cNormSq_conjProj (hW (Fin.last 0)) B psi, one_mul]
       exact le_refl _
   | m + 1, W, B, γ, hW, hγ_nn, hcontract, psi => by
@@ -1275,14 +1261,14 @@ theorem pks_sequential_scrambled_bad_set_decay_prod [LinearOrderedCommRing R] {D
       have hvmid_norm : cNormSq (cMatVec (pks_projMat B) v_mid) = cNormSq u := by
         rw [hu_decomp, cNormSq_cMatVec_adjoint_of_unitary (hW (Fin.last m).castSucc)]
       rw [hvmid_norm] at h1
-      have h2 := mul_le_mul_of_nonneg_left_ord (hγ_nn (Fin.last m)) ih
+      have h2 := mul_le_mul_of_nonneg_left (hγ_nn (Fin.last m)) ih
       have hcomb := le_trans h1 h2
-      have hrhs : γ (Fin.last m) * (pks_finProd γpre * cNormSq (cMatVec (pks_projMat B) (cMatVec (Wpre 0) psi))) =
-          pks_finProd γ * cNormSq (cMatVec (pks_projMat B) (cMatVec (W 0) psi)) := by
-        simp only [pks_finProd, γpre, Wpre]
-        change γ (Fin.last m) * ((pks_finProd fun i => γ i.castSucc) *
+      have hrhs : γ (Fin.last m) * (finProd γpre * cNormSq (cMatVec (pks_projMat B) (cMatVec (Wpre 0) psi))) =
+          finProd γ * cNormSq (cMatVec (pks_projMat B) (cMatVec (W 0) psi)) := by
+        simp only [finProd, γpre, Wpre]
+        change γ (Fin.last m) * ((finProd fun i => γ i.castSucc) *
             cNormSq (cMatVec (pks_projMat B) (cMatVec (W 0) psi))) =
-          ((pks_finProd fun i => γ i.castSucc) * γ (Fin.last m)) *
+          ((finProd fun i => γ i.castSucc) * γ (Fin.last m)) *
             cNormSq (cMatVec (pks_projMat B) (cMatVec (W 0) psi))
         poly_ring_r
       rwa [hrhs] at hcomb
@@ -1299,22 +1285,22 @@ theorem pks_sequential_scrambled_bad_set_decay [LinearOrderedCommRing R] {D : Na
               (cMatVec (pks_projMat B) v))))
          (γ * cNormSq (cMatVec (pks_projMat B) v)))
     (psi : Fin D → ComplexPair R) :
-    le (cNormSq (cMatVec (pks_seqResidual (m + 1) W B) psi)) (pks_powR γ m * cNormSq psi) := by
-  have hprod_eq : ∀ k : Nat, pks_finProd (fun _ : Fin k => γ) = pks_powR γ k := by
+    le (cNormSq (cMatVec (pks_seqResidual (m + 1) W B) psi)) (npow γ m * cNormSq psi) := by
+  have hprod_eq : ∀ k : Nat, finProd (fun _ : Fin k => γ) = npow γ k := by
     intro k
     induction k with
     | zero => rfl
-    | succ k ih => unfold pks_finProd pks_powR; rw [ih]
-  have hpow_nn : ∀ k : Nat, le 0 (pks_powR γ k) := by
+    | succ k ih => unfold finProd npow; rw [ih]
+  have hpow_nn : ∀ k : Nat, le 0 (npow γ k) := by
     intro k
     induction k with
     | zero => exact Or.inl zero_lt_one
-    | succ k ih => unfold pks_powR; exact mul_nonneg ih hγ
+    | succ k ih => unfold npow; exact mul_nonneg ih hγ
   have h1 := pks_sequential_scrambled_bad_set_decay_prod m W B (fun _ => γ) hW (fun _ => hγ) hcontract psi
   rw [hprod_eq m] at h1
   have hproj := pks_cNormSq_proj_le B (cMatVec (W 0) psi)
   rw [cNormSq_cMatVec_of_unitary (hW 0)] at hproj
-  exact le_trans h1 (mul_le_mul_of_nonneg_left_ord (hpow_nn m) hproj)
+  exact le_trans h1 (mul_le_mul_of_nonneg_left (hpow_nn m) hproj)
 
 end SequentialScrambledDecay
 
@@ -1910,7 +1896,7 @@ theorem pks_coherent_or_catalytic_probe_epr_error_bound [LinearOrderedCommRing R
     finSum (fun r : Fin Rdim =>
       pks_ancInner (pks_initAnc (psiCR r)) (pks_hadTestBranch1 true W B (psiCR r))) =
       ofReal (natCast 2 * (totNormSq - totResSq)) ∧
-    le totResSq (pks_powR γ m * totNormSq) := by
+    le totResSq (npow γ m * totNormSq) := by
   intro totNormSq totResSq
   have h2sq : normSq (ofReal (natCast 2 : R)) = natCast 4 := by
     unfold normSq ofReal natCast; poly_ring_r
@@ -1979,10 +1965,10 @@ theorem pks_coherent_or_catalytic_probe_epr_error_bound [LinearOrderedCommRing R
   · rw [finSum_congr hbr1_inner, ← ofReal_finSum, finSum_mul_left, finSum_sub]
   · have hstep : ∀ r : Fin Rdim,
         le (cNormSq (cMatVec (pks_seqResidual (m + 1) W B) (psiCR r)))
-           (pks_powR γ m * cNormSq (psiCR r)) :=
+           (npow γ m * cNormSq (psiCR r)) :=
       fun r => pks_sequential_scrambled_bad_set_decay m W B γ hW hγ hcontract (psiCR r)
     have hdiff : le 0 (finSum (fun r : Fin Rdim =>
-        pks_powR γ m * cNormSq (psiCR r) -
+        npow γ m * cNormSq (psiCR r) -
           cNormSq (cMatVec (pks_seqResidual (m + 1) W B) (psiCR r)))) :=
       finSum_nonneg (fun r => (le_iff_sub_nonneg _ _).mp (hstep r))
     rw [finSum_sub, finSum_mul_left] at hdiff
@@ -2044,7 +2030,7 @@ theorem pks_cumulative_walk_epr_error_bound [LinearOrderedCommRing R] {m D Rdim 
     (psiCR : Fin Rdim → Fin D → ComplexPair R) :
     le (finSum (fun r : Fin Rdim =>
           cNormSq (cMatVec (pks_walkResidual (m + 1) K B) (psiCR r))))
-       (pks_powR γ m * finSum (fun r : Fin Rdim => cNormSq (psiCR r))) := by
+       (npow γ m * finSum (fun r : Fin Rdim => cNormSq (psiCR r))) := by
   have hW : ∀ j : Fin (m + 1), IsUnitaryMat (pks_prefixCumUnitary K j) :=
     fun j => pks_cumUnitary_unitary (j.val + 1) _ (fun r => hK _)
   have hmain := pks_coherent_or_catalytic_probe_epr_error_bound
@@ -2418,7 +2404,7 @@ theorem pks_physicalBennettCascade_epr_error_bound [LinearOrderedCommRing R]
     finSum (fun r : Fin Rdim =>
       pks_ancInner (pks_initAnc (psiCR r)) (pks_hadTestBranch1 true W inBad (psiCR r))) =
       ofReal (natCast 2 * (totNormSq - totResSq)) ∧
-    le totResSq (pks_powR γ m * totNormSq) := by
+    le totResSq (npow γ m * totNormSq) := by
   intro totNormSq totResSq
   have hcasc := fun (s : pks_AncState R (m + 1) D) =>
     pks_physicalBennettCascade_realizes (T_cut := T_cut) phi phiInv hleft atRoot ans

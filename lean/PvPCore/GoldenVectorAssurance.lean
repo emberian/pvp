@@ -38,21 +38,17 @@ open CommRingOps
 
 /-! ### Section 1: `GF(16)` & `GF(32)` Arithmetic and Prime-5 Kloosterman Entries -/
 
-/-- Packs a 16-point Boolean predicate on `Fin 16` into a 16-bit natural number (`bit x = P x`). -/
-def gva_packMask16 (P : Fin 16 → Bool) : Nat :=
-  finSum (fun x : Fin 16 => if P x then 2 ^ x.val else 0)
-
-/-- Packs a 32-point Boolean predicate on `Fin 32` into a 32-bit natural number (`bit x = P x`). -/
-def gva_packMask32 (P : Fin 32 → Bool) : Nat :=
-  finSum (fun x : Fin 32 => if P x then 2 ^ x.val else 0)
+/-- Packs an `n`-point Boolean predicate on `Fin n` into an `n`-bit natural number (`bit x = P x`). -/
+def gva_packMask {n : Nat} (P : Fin n → Bool) : Nat :=
+  finSum (fun x : Fin n => if P x then 2 ^ x.val else 0)
 
 /-- Packed 16-bit trace mask of `Tr_{F_16/F_2}` over `F_2[t]/(t^4 + t + 1)` (`modPoly = 19`). -/
 def gva_gf16TraceMask : Nat :=
-  gva_packMask16 sek_gf16_trace
+  gva_packMask sek_gf16_trace
 
 /-- Packed 32-bit trace mask of `Tr_{F_32/F_2}` over `F_2[x]/(x^5 + x^2 + 1)` (`modPoly = 37`). -/
 def gva_gf32TraceMask : Nat :=
-  gva_packMask32 pks_gf32_trace
+  gva_packMask pks_gf32_trace
 
 /-- **Subsystem 1 Golden Vectors (`gva_gf16_gf32_kloosterman_vectors`)**:
     Exact multiplication, inversion, and trace tables in `F_16` (`modPoly = 0x13 = 19`) and
@@ -125,7 +121,7 @@ def gva_maskOfBitVec4 (x : Fin 4 → Bool) : Nat :=
 /-- Packs the 16-entry truth table of `f : (Fin 4 → Bool) → Bool` into a 16-bit integer
     where bit `m` (`0..15`) equals `f (gva_bitVec4OfMask m)`. -/
 def gva_packTruthTable4 (f : (Fin 4 → Bool) → Bool) : Nat :=
-  gva_packMask16 (fun m => f (gva_bitVec4OfMask m.val))
+  gva_packMask (fun m : Fin 16 => f (gva_bitVec4OfMask m.val))
 
 /-- Explicit non-involution 3-cycle wire permutation `π = [1, 2, 0, 3]` on `Fin 4`. -/
 def gva_perm3Cycle : Fin 4 → Fin 4
@@ -176,12 +172,11 @@ theorem gva_permuted_robp_convention_vector :
 
 /-! ### Section 3: ROBP Walsh Transfer, `O(w^2)` Prefix Marginals, and `2`-, `3`-, `4`-Forrelation -/
 
-/-- Clause-start markers `[true, false, true, false]` for the 2-clause read-once 2-CNF
+/-- Clause-end markers `[false, true, false, true]` for the 2-clause read-once 2-CNF
     `(x_0 ∨ ¬x_1) ∧ (x_2 ∨ x_3)` on `n = 4` bits. -/
-def gva_cnfClauseStart4 : Fin 4 → Bool
-  | ⟨0, _⟩ => true
-  | ⟨1, _⟩ => false
-  | ⟨2, _⟩ => true
+def gva_cnfClauseEnd4 : Fin 4 → Bool
+  | ⟨1, _⟩ => true
+  | ⟨3, _⟩ => true
   | _ => false
 
 /-- Literal-negation markers `[false, true, false, false]` for `(x_0 ∨ ¬x_1) ∧ (x_2 ∨ x_3)`. -/
@@ -191,7 +186,7 @@ def gva_cnfNeg4 : Fin 4 → Bool
 
 /-- Concrete width-3 ROBP on `n = 4` wires computing `(x_0 ∨ ¬x_1) ∧ (x_2 ∨ x_3)`. -/
 def gva_cnfWidth3ROBP4 : ROBP 4 3 :=
-  crk4_readOnceCNFROBP3 gva_cnfClauseStart4 gva_cnfNeg4
+  readOnceCNFROBP3 gva_cnfNeg4 gva_cnfClauseEnd4
 
 /-- Concrete 4-bit frequency path `y = [true, false, true, true]` (mask `0b1101 = 13`). -/
 def gva_prefixPath4 : Fin 4 → Bool :=
@@ -292,9 +287,7 @@ def gva_and3CatCircuit5 : CircuitCode 5 :=
 /-- Packs an 8-point Boolean function on `Fin 3 → Bool` (`x_0` = bit 0, `x_1` = bit 1, `x_2` = bit 2)
     into an 8-bit integer `0..255` matching `mcsp_quantum.rs` `u8` truth tables. -/
 def gva_packTruthTable3 (f : (Fin 3 → Bool) → Bool) : Nat :=
-  finSum (fun m : Fin 8 =>
-    let x : Fin 3 → Bool := fun i => Nat.testBit m.val i.val
-    if f x then 2 ^ m.val else 0)
+  gva_packMask (fun m : Fin 8 => f (fun i : Fin 3 => Nat.testBit m.val i.val))
 
 /-- Embeds `(x : Fin 3 → Bool, b : Bool)` into `Fin 4 → Bool`. -/
 def gva_embed4 (x : Fin 3 → Bool) (b : Bool) : Fin 4 → Bool
@@ -342,18 +335,18 @@ theorem gva_width3_and_mcsp_vectors :
     gva_packTruthTable3 gva_and3Fn = 0x80 ∧
     gva_packTruthTable3 gva_maj3Fn = 0xE8 ∧
     gva_and3OutCircuit4.length = 3 ∧
-    IsClassicalCircuit gva_and3OutCircuit4 = true ∧
+    IsClassicalCircuit gva_and3OutCircuit4 ∧
     gva_packTruthTable3 (fun x => evalClassicalCircuitBits gva_and3OutCircuit4 (gva_embed4 x false) ⟨0, by decide⟩) = 0x2A ∧
     gva_packTruthTable3 (fun x => evalClassicalCircuitBits gva_and3OutCircuit4 (gva_embed4 x false) ⟨1, by decide⟩) = 0xCC ∧
     gva_packTruthTable3 (fun x => evalClassicalCircuitBits gva_and3OutCircuit4 (gva_embed4 x false) ⟨2, by decide⟩) = 0xF0 ∧
     gva_packTruthTable3 (fun x => evalClassicalCircuitBits gva_and3OutCircuit4 (gva_embed4 x false) ⟨3, by decide⟩) = 0x80 ∧
     gva_maj3CleanCircuit4.length = 3 ∧
-    IsClassicalCircuit gva_maj3CleanCircuit4 = true ∧
+    IsClassicalCircuit gva_maj3CleanCircuit4 ∧
     (∀ (x : Fin 3 → Bool) (b : Bool),
       evalClassicalCircuitBits gva_maj3CleanCircuit4 (gva_embed4 x b) =
         gva_embed4 x (xor b (gva_maj3Fn x))) ∧
     gva_and3CatCircuit5.length = 4 ∧
-    IsClassicalCircuit gva_and3CatCircuit5 = true ∧
+    IsClassicalCircuit gva_and3CatCircuit5 ∧
     (∀ (x : Fin 3 → Bool) (b τ : Bool),
       evalClassicalCircuitBits gva_and3CatCircuit5 (gva_embed5 x b τ) =
         gva_embed5 x (xor b (gva_and3Fn x)) τ) := by
@@ -367,7 +360,7 @@ def gva_jetOfMask4 (mask : Nat) : kfj_Jet2 4 :=
 
 /-- Packs a jet `f ∈ J_2(4)` into its 16-bit monomial support mask (`0..65535`). -/
 def gva_packJet4 (f : kfj_Jet2 4) : Nat :=
-  gva_packMask16 f
+  gva_packMask f
 
 /-- Builds a `4 × 4` matrix over `F_2` from four 4-bit row masks `r0, r1, r2, r3`. -/
 def gva_mat4OfRows (r0 r1 r2 r3 : Nat) : Fin 4 → Fin 4 → Bool :=
@@ -441,11 +434,11 @@ theorem gva_kasami_jet_vectors :
   have hmul1 : matMulF2 gva_glMatA4 gva_glMatA4Inv = matIdF2 4 :=
     funext (fun i => funext (fun j => by revert i j; decide))
   have hf_decomp : gva_jetF4 =
-      kfj_jetAdd (kfj_jetAdd kfj_jetOne (kfj_jetVar ⟨0, by decide⟩))
+      vecXor (vecXor kfj_jetOne (kfj_jetVar ⟨0, by decide⟩))
         (kfj_jetMul (kfj_jetVar ⟨1, by decide⟩) (kfj_jetVar ⟨2, by decide⟩)) :=
     funext (by decide)
   have hact_eq : kfj_jetAction gva_glMatA4 gva_jetF4 =
-      kfj_jetAdd (kfj_jetAdd kfj_jetOne (kfj_linearJet (gva_glMatA4 ⟨0, by decide⟩)))
+      vecXor (vecXor kfj_jetOne (kfj_linearJet (gva_glMatA4 ⟨0, by decide⟩)))
         (kfj_jetMul (kfj_linearJet (gva_glMatA4 ⟨1, by decide⟩))
                     (kfj_linearJet (gva_glMatA4 ⟨2, by decide⟩))) := by
     rw [hf_decomp, kfj_jetAction_add, kfj_jetAction_add, kfj_jetAction_one,
@@ -555,7 +548,11 @@ theorem gva_catalytic_ip2_vectors :
 
 /-! ### Section 8: Umbrella Golden-Vector Assurance Conjunction -/
 
-/-- Master conjunction combining all seven mechanized golden-vector parity theorems. -/
+/-- Headline golden-vector summary assembling representative parity checks from all seven
+    subsystems (finite-field trace masks, non-involution permuted ROBP truth tables, `3`- and
+    `4`-Forrelation sums, width-3 `11/4` witness and `MCSP` truth tables, `J_2(4)` product and
+    `GL(4, F_2)` action, 3D Ising droplet volume/boundary, and 4-pass reversible catalytic `IP_2`
+    restoration trajectories). -/
 theorem gva_all_golden_vectors_assured :
     (gva_gf16TraceMask = 0xff00 ∧ gva_gf32TraceMask = 0x55aa55aa) ∧
     (gva_packTruthTable4 (fun x => (bentMatchingROBP 2).eval (fun i => x (gva_perm3Cycle i))) = 0x6ac0 ∧
@@ -569,22 +566,22 @@ theorem gva_all_golden_vectors_assured :
      gva_packJet4 (kfj_jetAction gva_glMatA4 gva_jetF4) = 5191) ∧
     (hpw_weight (hpw_isingDroplet 3 4 2) = 8 ∧
      hpw_weight (hpw_coboundary (hpw_isingDroplet 3 4 2)) = 24) ∧
-    (bitVecDot gva_ip2X_case0 gva_ip2Y_case0 = false ∧
-     bitVecDot gva_ip2X_case1 gva_ip2Y_case1 = true) :=
-  ⟨⟨gva_gf16_gf32_kloosterman_vectors.2.2.2.2.2.2.2.2.2.1,
-    gva_gf16_gf32_kloosterman_vectors.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩,
-   ⟨gva_permuted_robp_convention_vector.2.2.2.1,
-    gva_permuted_robp_convention_vector.2.2.2.2.1⟩,
-   ⟨gva_robp_kforr_vectors.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
-    gva_robp_kforr_vectors.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩,
-   ⟨gva_width3_and_mcsp_vectors.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
-    gva_width3_and_mcsp_vectors.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
-    gva_width3_and_mcsp_vectors.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩,
-   ⟨gva_kasami_jet_vectors.2.2.2.1,
-    gva_kasami_jet_vectors.2.2.2.2.2.1⟩,
-   ⟨gva_homological_vectors.1,
-    gva_homological_vectors.2.1⟩,
-   ⟨gva_catalytic_ip2_vectors.2.2.2.2.2.2.2.2.2.2.1,
-    gva_catalytic_ip2_vectors.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩⟩
+    (tci_fourPassCatIP2 gva_ip2X_case0 gva_ip2Y_case0 (gva_ip2Tau0_case0, false) = (gva_ip2Tau0_case0, false) ∧
+     tci_fourPassCatIP2 gva_ip2X_case1 gva_ip2Y_case1 (gva_ip2Tau0_case1, false) = (gva_ip2Tau0_case1, true)) := by
+  have h1 := gva_gf16_gf32_kloosterman_vectors
+  have h2 := gva_permuted_robp_convention_vector
+  have h3 := gva_robp_kforr_vectors
+  have h4 := gva_width3_and_mcsp_vectors
+  have h5 := gva_kasami_jet_vectors
+  have h6 := gva_homological_vectors
+  have h7 := gva_catalytic_ip2_vectors
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · simp only [h1, and_self]
+  · simp only [h2, and_self]
+  · simp only [h3, and_self]
+  · simp only [h4, and_self]
+  · simp only [h5, and_self]
+  · simp only [h6, and_self]
+  · simp only [h7, Prod.ext_iff, and_self]
 
 end PvPCore

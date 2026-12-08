@@ -360,142 +360,7 @@ theorem MatEquiv.trans {m n : Nat} {A B C : Mat m n Dyadic}
 /-- `calc` chains for `MatEquiv`. -/
 instance {m n : Nat} : Trans (@MatEquiv m n) (@MatEquiv m n) (@MatEquiv m n) := ⟨MatEquiv.trans⟩
 
-/-! ### Reusable `finSum` and Matrix Lemmas over `Nat` and `Dyadic` -/
-
-theorem finSum_nat_congr {n : Nat} {f g : Fin n → Nat} (h : ∀ i, f i = g i) :
-    finSum f = finSum g := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [finSum]
-      rw [ih (fun i => h i.castSucc), h (Fin.last n)]
-
-theorem finSum_nat_add {n : Nat} (f g : Fin n → Nat) :
-    finSum (fun i => f i + g i) = finSum f + finSum g := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [finSum]
-      rw [ih (fun i => f i.castSucc) (fun i => g i.castSucc)]
-      omega
-
-theorem finSum_nat_mul_left {n : Nat} (c : Nat) (f : Fin n → Nat) :
-    finSum (fun i => c * f i) = c * finSum f := by
-  induction n with
-  | zero => simp [finSum]
-  | succ n ih =>
-      simp only [finSum]
-      rw [ih (fun i => f i.castSucc), Nat.mul_add]
-
-theorem finSum_nat_mul_right {n : Nat} (f : Fin n → Nat) (c : Nat) :
-    finSum (fun i => f i * c) = finSum f * c := by
-  induction n with
-  | zero => simp [finSum]
-  | succ n ih =>
-      simp only [finSum]
-      rw [ih (fun i => f i.castSucc), Nat.add_mul]
-
-theorem finSum_nat_comm {m n : Nat} (f : Fin m → Fin n → Nat) :
-    finSum (fun i => finSum (fun j => f i j)) = finSum (fun j => finSum (fun i => f i j)) := by
-  induction m with
-  | zero =>
-      simp [finSum, finSum_nat_zero]
-  | succ m ih =>
-      simp only [finSum]
-      rw [ih (fun i j => f i.castSucc j)]
-      rw [← finSum_nat_add]
-
-/-- Sum of a constant `v` across `Fin n` equals `n * v`. -/
-theorem finSum_nat_const (n v : Nat) : finSum (fun _ : Fin n => v) = n * v := by
-  induction n with
-  | zero => simp [finSum]
-  | succ k ih =>
-      simp only [finSum, ih]
-      rw [Nat.succ_mul]
-
-theorem finSum_nat_le {n : Nat} {f g : Fin n → Nat} (h : ∀ i, f i ≤ g i) :
-    finSum f ≤ finSum g := by
-  induction n with
-  | zero => exact Nat.le_refl 0
-  | succ n ih =>
-      simp only [finSum]
-      have h1 := ih (fun i => h i.castSucc)
-      have h2 := h (Fin.last n)
-      omega
-
-theorem finSum_nat_elem_le {n : Nat} (f : Fin n → Nat) (i : Fin n) :
-    f i ≤ finSum f := by
-  induction n with
-  | zero => exact Fin.elim0 i
-  | succ n ih =>
-      simp only [finSum]
-      refine Fin.lastCases ?_ ?_ i
-      · omega
-      · intro j
-        have h := ih (fun k => f k.castSucc) j
-        omega
-
-theorem finSum_nat_single {n : Nat} (k : Fin n) (v : Nat) :
-    finSum (fun i : Fin n => if i = k then v else 0) = v := by
-  induction n with
-  | zero => exact Fin.elim0 k
-  | succ n ih =>
-      simp only [finSum]
-      refine Fin.lastCases ?_ ?_ k
-      · have hzero : finSum (fun i : Fin n => if i.castSucc = Fin.last n then v else 0) = 0 := by
-          have : (fun i : Fin n => if i.castSucc = Fin.last n then v else 0) = (fun _ => 0) := by
-            funext i
-            have hne := Fin.castSucc_ne_last i
-            simp [hne]
-          rw [this, finSum_nat_zero]
-        rw [hzero]
-        simp
-      · intro j
-        have hne : Fin.last n ≠ j.castSucc := (Fin.castSucc_ne_last j).symm
-        simp only [hne, ↓reduceIte, Nat.add_zero]
-        have hcongr : (fun i : Fin n => if i.castSucc = j.castSucc then v else 0) =
-            (fun i : Fin n => if i = j then v else 0) := by
-          funext i
-          simp [Fin.castSucc_inj]
-        rw [hcongr]
-        exact ih j
-
-theorem finSum_nat_single_right {n : Nat} (k : Fin n) (v : Nat) :
-    finSum (fun i : Fin n => if k = i then v else 0) = v := by
-  have h : (fun i : Fin n => if k = i then v else 0) =
-      (fun i : Fin n => if i = k then v else 0) := by
-    funext i
-    by_cases hki : k = i
-    · subst hki; simp
-    · have hik : i ≠ k := fun h => hki h.symm
-      simp [hki, hik]
-  rw [h]
-  exact finSum_nat_single k v
-
-theorem finSum_nat_split {m n : Nat} (f : Fin (m + n) → Nat) :
-    finSum f =
-      finSum (fun i : Fin m => f (Fin.castAdd n i)) +
-      finSum (fun j : Fin n => f (Fin.natAdd m j)) := by
-  induction n with
-  | zero =>
-      simp [finSum]
-  | succ n ih =>
-      change finSum (fun k : Fin (m + n) => f k.castSucc) + f (Fin.last (m + n)) =
-        finSum (fun i : Fin m => f (Fin.castAdd (n + 1) i)) +
-        (finSum (fun j : Fin n => f (Fin.natAdd m j.castSucc)) + f (Fin.natAdd m (Fin.last n)))
-      have h1 := ih (fun k : Fin (m + n) => f k.castSucc)
-      have hcast : ∀ i : Fin m, (Fin.castAdd n i).castSucc = Fin.castAdd (n + 1) i := by
-        intro i; ext; simp
-      have hnat : ∀ j : Fin n, (Fin.natAdd m j).castSucc = Fin.natAdd m j.castSucc := by
-        intro j; ext; simp
-      have hlast : Fin.last (m + n) = Fin.natAdd m (Fin.last n) := by
-        ext; simp
-      have hc : (fun i : Fin m => f (Fin.castAdd n i).castSucc) =
-          (fun i : Fin m => f (Fin.castAdd (n + 1) i)) := funext (fun i => by rw [hcast i])
-      have hn : (fun j : Fin n => f (Fin.natAdd m j).castSucc) =
-          (fun j : Fin n => f (Fin.natAdd m j.castSucc)) := funext (fun j => by rw [hnat j])
-      rw [h1, hc, hn, hlast]
-      omega
+/-! ### Matrix Algebra Lemmas over `Nat` and `Dyadic` -/
 
 -- Matrix algebra lemmas over `Nat`
 
@@ -1178,8 +1043,65 @@ theorem toQ_injective {p q : DyadicQ} (h : toQ p = toQ q) : p = q := by
 /-- Exact `1/2` in `DyadicQ`. -/
 def half : DyadicQ := mk Dyadic.half
 
+/-- Exact `1/sqrt(2)` in `DyadicQ`. -/
+def invSqrt2 : DyadicQ := mk Dyadic.invSqrt2
+
+/-- Exact `sqrt(2)` in `DyadicQ`. -/
+def sqrt2 : DyadicQ := mk Dyadic.sqrt2
+
+instance : Pow DyadicQ Nat := ⟨npow⟩
+
+theorem pow_zero (x : DyadicQ) : x ^ 0 = 1 := rfl
+theorem pow_succ (x : DyadicQ) (k : Nat) : x ^ (k + 1) = (x ^ k) * x := rfl
+
+theorem half_add_half : half + half = 1 :=
+  Quotient.sound (by decide : Dyadic.add Dyadic.half Dyadic.half ≈ Dyadic.one)
+
 theorem two_mul_half : (CommRingOps.intCast 2 : DyadicQ) * half = 1 :=
   Quotient.sound Dyadic.two_mul_half
+
+theorem sqrt2_mul_invSqrt2 : sqrt2 * invSqrt2 = 1 :=
+  Quotient.sound Dyadic.sqrt2_mul_invSqrt2
+
+theorem sqrt2_sq : sqrt2 * sqrt2 = CommRingOps.intCast 2 :=
+  Quotient.sound Dyadic.sqrt2_sq
+
+theorem sqrt2_sq_eq_one_add_one : sqrt2 * sqrt2 = 1 + 1 :=
+  Quotient.sound (by decide : Dyadic.mul Dyadic.sqrt2 Dyadic.sqrt2 ≈ Dyadic.add Dyadic.one Dyadic.one)
+
+theorem invSqrt2_sq : invSqrt2 * invSqrt2 = half :=
+  Quotient.sound Dyadic.invSqrt2_sq
+
+theorem invSqrt2_sq_mul_two : (invSqrt2 * invSqrt2) * CommRingOps.intCast 2 = 1 :=
+  Quotient.sound (by decide :
+    Dyadic.mul (Dyadic.mul Dyadic.invSqrt2 Dyadic.invSqrt2) (Dyadic.ofInt 2) ≈ Dyadic.one)
+
+theorem two_mul_invSqrt2_eq_sqrt2 : CommRingOps.intCast 2 * invSqrt2 = sqrt2 :=
+  Quotient.sound (by decide : Dyadic.mul (Dyadic.ofInt 2) Dyadic.invSqrt2 ≈ Dyadic.sqrt2)
+
+theorem sqrt2_mul_half : sqrt2 * half = invSqrt2 :=
+  Quotient.sound (by decide : Dyadic.mul Dyadic.sqrt2 Dyadic.half ≈ Dyadic.invSqrt2)
+
+theorem invSqrt2_npow_sq (n : Nat) : npow invSqrt2 n * npow invSqrt2 n = npow half n := by
+  rw [← npow_mul_distrib, invSqrt2_sq]
+
+theorem sqrt2_pow_mul_invSqrt2_pow (k : Nat) : (sqrt2 ^ k) * (invSqrt2 ^ k) = 1 := by
+  induction k with
+  | zero => exact CommRingOps.one_mul 1
+  | succ k ih =>
+      change ((sqrt2 ^ k) * sqrt2) * ((invSqrt2 ^ k) * invSqrt2) = 1
+      calc ((sqrt2 ^ k) * sqrt2) * ((invSqrt2 ^ k) * invSqrt2)
+          = ((sqrt2 ^ k) * (invSqrt2 ^ k)) * (sqrt2 * invSqrt2) := by poly_ring_r
+        _ = 1 := by rw [ih, sqrt2_mul_invSqrt2, CommRingOps.one_mul]
+
+theorem sqrt2_pow_sq (k : Nat) :
+    (sqrt2 ^ k) * (sqrt2 ^ k) = CommRingOps.intCast ((2 ^ k : Nat) : Int) := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+      rw [pow_succ, Nat.pow_succ, Int.natCast_mul, CommRingOps.intCast_mul]
+      have h2 : (CommRingOps.intCast ((2 : Nat) : Int) : DyadicQ) = CommRingOps.intCast 2 := rfl
+      rw [h2, ← sqrt2_sq, ← ih]; poly_ring_r
 
 theorem one_ne_zero : (1 : DyadicQ) ≠ 0 := by
   intro h

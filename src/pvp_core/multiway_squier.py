@@ -44,6 +44,7 @@ import numpy as np
 import z3
 
 from .dyadic import Dyadic, DyadicMat
+from .gf2 import gf2_nullspace, gf2_rref
 
 
 Edge = tuple[str, int, int, str]  # (source_word, position, rule_idx, target_word)
@@ -424,52 +425,8 @@ def srs_lp_nonconfluent() -> SRS:
 
 
 # ---------------------------------------------------------------------------
-# GF(2) Linear Algebra & Squier Cellular Homology
+# Squier Cellular Homology (GF(2) linear algebra imported from pvp_core.gf2)
 # ---------------------------------------------------------------------------
-
-def f2_rref(M: np.ndarray) -> tuple[np.ndarray, list[int]]:
-    """Compute reduced row echelon form and pivot column indices over GF(2)."""
-    A = np.array(M, dtype=np.int8, copy=True) & 1
-    if A.size == 0:
-        return A, []
-    rows, cols = A.shape
-    pivots: list[int] = []
-    r = 0
-    for c in range(cols):
-        piv = None
-        for i in range(r, rows):
-            if A[i, c] == 1:
-                piv = i
-                break
-        if piv is None:
-            continue
-        if piv != r:
-            A[[r, piv]] = A[[piv, r]]
-        for i in range(rows):
-            if i != r and A[i, c] == 1:
-                A[i] ^= A[r]
-        pivots.append(c)
-        r += 1
-    return A, pivots
-
-
-def f2_nullspace(M: np.ndarray) -> list[np.ndarray]:
-    """Compute an exact basis of ker(M) over GF(2)."""
-    if M.shape[1] == 0:
-        return []
-    A, pivots = f2_rref(M)
-    piv_set = set(pivots)
-    cols = M.shape[1]
-    basis: list[np.ndarray] = []
-    for c in range(cols):
-        if c not in piv_set:
-            v = np.zeros(cols, dtype=np.int8)
-            v[c] = 1
-            for r_idx, p_col in enumerate(pivots):
-                if A[r_idx, c] == 1:
-                    v[p_col] = 1
-            basis.append(v)
-    return basis
 
 
 @dataclass(frozen=True)
@@ -502,8 +459,8 @@ class SquierComplex:
     def betti_numbers(self) -> tuple[int, int, int]:
         """Exact GF(2) Betti numbers (beta_0, beta_1, beta_2) of the 2-complex."""
         d1, d2 = self.boundary_matrices()
-        _, p1 = f2_rref(d1)
-        _, p2 = f2_rref(d2)
+        _, p1 = gf2_rref(d1)
+        _, p2 = gf2_rref(d2)
         rk1 = len(p1)
         rk2 = len(p2)
         b0 = len(self.verts) - rk1
@@ -514,7 +471,7 @@ class SquierComplex:
     def z2_basis(self) -> list[np.ndarray]:
         """Basis of Squier 2-spheres H_2(D, Z_2) = ker(d2)."""
         _, d2 = self.boundary_matrices()
-        return f2_nullspace(d2)
+        return [row.astype(np.int8) for row in gf2_nullspace(d2)]
 
     def uniform_cell_signs(self, eps_crit: int, eps_peif: int) -> list[int]:
         """Build 2-cochain assigning eps_crit to critical diamonds and eps_peif to Peiffer squares."""
@@ -532,7 +489,7 @@ class SquierComplex:
             for j in np.where(vec == 1)[0]:
                 c = self.cells2[j]
                 M[r, t_idx[(c.kind, c.cell_type)]] ^= 1
-        A, pivs = f2_rref(M)
+        A, pivs = gf2_rref(M)
         return all_types, A[: len(pivs)], pivs
 
     def uniform_obstruction_rank(self) -> tuple[int, list[str]]:
@@ -544,7 +501,7 @@ class SquierComplex:
         for r, vec in enumerate(z2):
             for j in np.where(vec == 1)[0]:
                 M[r, 0 if self.cells2[j].kind == "critical" else 1] ^= 1
-        A, pivs = f2_rref(M)
+        A, pivs = gf2_rref(M)
         eqs = []
         for r in range(len(pivs)):
             terms = [["CRIT", "PEIF"][c] for c in range(2) if A[r, c] == 1]
@@ -661,17 +618,17 @@ def z3_synthesize_h1_holonomy(cpx: SquierComplex) -> dict[Edge, int] | None:
     or returns None if H^1(D, Z_2) == 0 (e.g., on any confluent slice).
     """
     d1, d2 = cpx.boundary_matrices()
-    cocycle_basis = f2_nullspace(d2.T)
+    cocycle_basis = [row.astype(np.int8) for row in gf2_nullspace(d2.T)]
     if not cocycle_basis:
         return None
     cobound_cols = d1.T
-    _, piv_cb = f2_rref(cobound_cols)
+    _, piv_cb = gf2_rref(cobound_cols)
     rk_cb = len(piv_cb)
 
     chosen: np.ndarray | None = None
     for vec in cocycle_basis:
         aug = np.hstack([cobound_cols, vec.reshape(-1, 1)])
-        _, piv_aug = f2_rref(aug)
+        _, piv_aug = gf2_rref(aug)
         if len(piv_aug) > rk_cb:
             chosen = vec
             break
@@ -1053,19 +1010,6 @@ def srs_circuit_sweep_dyadic(srs: SRS, n: int, det_sign: int = +1) -> DyadicMat:
         for offset in range(k):
             for pos in range(offset, n - k + 1, k):
                 G = DyadicMat.embed_gate(g, n, list(range(pos, pos + k)))
-                U = G @ U
-    return U
-
-
-def srs_circuit_sweep_float(srs: SRS, n: int, det_sign: int = +1) -> np.ndarray:
-    """Float64 counterpart of srs_circuit_sweep_dyadic (for fast n=8 sweeps)."""
-    U = np.eye(1 << n, dtype=np.float64)
-    for rule in srs.rules:
-        k = len(rule.lhs)
-        g = local_rewrite_gate(rule.lhs, rule.rhs, det_sign=det_sign)
-        for offset in range(k):
-            for pos in range(offset, n - k + 1, k):
-                G = DyadicMat.embed_gate(g, n, list(range(pos, pos + k))).to_float()
                 U = G @ U
     return U
 

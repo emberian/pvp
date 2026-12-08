@@ -20,7 +20,8 @@
 //! 5. Exact FWHT reference evaluators for 2-, 3-, and 4-Forrelation, plus empirical probes
 //!    of the k = 4 sign-problem variance blowup and derandomization barriers.
 
-use crate::robp_forr::{Robp, bsign, fwht_i128, min_robp_width};
+use crate::common::{SplitMix64, bsign, fwht};
+use crate::robp_forr::{Robp, min_robp_width};
 
 // ============================================================================
 // Stack-Allocated Exact Signed 256-Bit Integer (I256) and Deterministic RNG
@@ -42,24 +43,6 @@ impl I256 {
     pub const NEG_ONE: Self = Self {
         limbs: [u64::MAX; 4],
     };
-
-    #[inline]
-    pub fn from_i64(v: i64) -> Self {
-        let sign_ext = if v < 0 { u64::MAX } else { 0 };
-        Self {
-            limbs: [v as u64, sign_ext, sign_ext, sign_ext],
-        }
-    }
-
-    #[inline]
-    pub fn from_i128(v: i128) -> Self {
-        let lo = v as u64;
-        let hi = (v >> 64) as u64;
-        let sign_ext = if v < 0 { u64::MAX } else { 0 };
-        Self {
-            limbs: [lo, hi, sign_ext, sign_ext],
-        }
-    }
 
     #[inline]
     pub fn from_u64(v: u64) -> Self {
@@ -212,8 +195,6 @@ impl I256 {
         0
     }
 }
-
-pub use crate::common::SplitMix64;
 
 impl SplitMix64 {
     /// Exact uniform draw from `[0, bound)` for any strictly positive `bound : I256`
@@ -702,22 +683,8 @@ where
     for (x, slot) in a.iter_mut().enumerate() {
         *slot = bsign(f_eval(x));
     }
-    fwht_i128(&mut a);
+    fwht(&mut a);
     a
-}
-
-/// Exact `2`-Forrelation amplitude `Phi_2(f, g)` via FWHT (`N <= 20`).
-pub fn exact_2forr_fwht<G>(f: &Robp, g_eval: G) -> f64
-where
-    G: Fn(usize) -> bool,
-{
-    let n = f.n;
-    let wf = exact_fwht_bool(n, |x| f.eval_u64(x as u64));
-    let mut sum = 0i128;
-    for (y, &w) in wf.iter().enumerate() {
-        sum += w * bsign(g_eval(y));
-    }
-    (sum as f64) * (-1.5 * (n as f64)).exp2()
 }
 
 /// Exact `3`-Forrelation amplitude `Phi_3(f1, f2, f3)` via FWHT (`N <= 20`).
@@ -748,7 +715,7 @@ where
     for (y, slot) in v.iter_mut().enumerate() {
         *slot *= bsign(f2_eval(y));
     }
-    fwht_i128(&mut v);
+    fwht(&mut v);
     let w4 = exact_fwht_bool(n, |w| f4.eval_u64(w as u64));
     let mut sum = 0i128;
     for z in 0..(1usize << n) {

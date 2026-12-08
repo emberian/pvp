@@ -1,8 +1,42 @@
-"""Exact algebraic substrates and probes (Dyadic Z[1/sqrt(2)], FinGoI, TL_n(phi))."""
+"""Exact algebraic substrates, GF(2)/GF(2^m) algebra, FinGoI, TL_n, and quantum probes."""
 
+from . import (
+    artin_schreier_otoc,
+    catalytic_probe,
+    dyadic,
+    gf2,
+    goi,
+    goi_monotone,
+    kloosterman_triple,
+    monotone_foundry,
+    multiway_squier,
+    qlsp_chebyshev,
+    quantum_ops,
+    sporadic_physics,
+    tl_fib,
+    tl_probe,
+    two_masa_jarzynski,
+    whitebox_pvp,
+)
 from .dyadic import Dyadic, DyadicMat
-from .goi import exec_goi_dyadic, exec_goi_float, dqc1_trace_dyadic
-from .tl_fib import Zeta10, PlanarMatching, TemperleyLiebFib, FibonacciRep
+from .gf2 import (
+    PRIM_POLYS,
+    fwht_inplace,
+    gf2_inv,
+    gf2_nullspace,
+    gf2_rank,
+    gf2_rank_bitrows,
+    gf2_rank_packed,
+    gf2_rref,
+    gf2_rref_and_nullspace_packed,
+    gf2m_mul,
+    gf2m_pow,
+    gf2m_trace_matrix,
+    gf2m_trace_table,
+)
+from .goi import dqc1_trace_dyadic, exec_goi_dyadic, exec_goi_float
+from .quantum_ops import kron_all, local_clifford_min_branching
+from .tl_fib import FibonacciRep, PlanarMatching, TemperleyLiebFib, Zeta10
 from .tl_probe import (
     FibonacciMPO,
     MPOResult,
@@ -15,11 +49,42 @@ from .tl_probe import (
 )
 
 __all__ = [
+    "artin_schreier_otoc",
+    "catalytic_probe",
+    "dyadic",
+    "gf2",
+    "goi",
+    "goi_monotone",
+    "kloosterman_triple",
+    "monotone_foundry",
+    "multiway_squier",
+    "qlsp_chebyshev",
+    "quantum_ops",
+    "sporadic_physics",
+    "tl_fib",
+    "tl_probe",
+    "two_masa_jarzynski",
+    "whitebox_pvp",
     "Dyadic",
     "DyadicMat",
+    "PRIM_POLYS",
+    "fwht_inplace",
+    "gf2_inv",
+    "gf2_nullspace",
+    "gf2_rank",
+    "gf2_rank_bitrows",
+    "gf2_rank_packed",
+    "gf2_rref",
+    "gf2_rref_and_nullspace_packed",
+    "gf2m_mul",
+    "gf2m_pow",
+    "gf2m_trace_matrix",
+    "gf2m_trace_table",
     "exec_goi_dyadic",
     "exec_goi_float",
     "dqc1_trace_dyadic",
+    "kron_all",
+    "local_clifford_min_branching",
     "Zeta10",
     "PlanarMatching",
     "TemperleyLiebFib",

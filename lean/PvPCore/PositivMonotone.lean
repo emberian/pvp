@@ -280,42 +280,80 @@ private theorem sqrt2Pos_add_nonneg_u {u1 v1 u2 v2 : Int}
         subst hu2eq; subst hv2eq
         rcases h1 with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;>
           rcases h2 with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;>
-          (try omega)
-        · have e1 : (-u1) * (-u1) = u1 * u1 := Int.neg_mul_neg u1 u1
-          have e2 : (-v1) * (-v1) = v1 * v1 := Int.neg_mul_neg v1 v1
-          omega
-        · have e1 : (-u1) * (-u1) = u1 * u1 := Int.neg_mul_neg u1 u1
-          have e2 : (-v1) * (-v1) = v1 * v1 := Int.neg_mul_neg v1 v1
-          omega
+          (try omega) <;>
+          (have e1 : (-u1) * (-u1) = u1 * u1 := Int.neg_mul_neg u1 u1;
+           have e2 : (-v1) * (-v1) = v1 * v1 := Int.neg_mul_neg v1 v1; omega)
       · exact Or.inr (by omega)
     · exact Or.inl (by omega)
   · right; left
     have hvn : v1 + v2 < 0 := by omega
-    rcases h1 with ⟨hu1, hv1, _⟩ | ⟨hu1, hv1, hsq1⟩ | ⟨hu1, hv1, hsq1⟩
+    have hPosNeg : ∀ {a1 b1 a2 b2 : Int}, 0 ≤ a1 → 0 ≤ b1 → 0 < a2 → b2 < 0 →
+        2 * (b2 * b2) < a2 * a2 → b1 + b2 < 0 →
+        0 < a1 + a2 ∧ b1 + b2 < 0 ∧ 2 * ((b1 + b2) * (b1 + b2)) < (a1 + a2) * (a1 + a2) := by
+      intro a1 b1 a2 b2 ha1 hb1 ha2 hb2 hsq2 hbn
+      have hv_bound : (b1 + b2) * (b1 + b2) ≤ b2 * b2 := by
+        have : b2 * b2 - (b1 + b2) * (b1 + b2) = (-b1) * (b1 + 2 * b2) := by poly_ring_r
+        have hp : 0 ≤ (-b1) * (b1 + 2 * b2) :=
+          Int.mul_nonneg_of_nonpos_of_nonpos (by omega) (by omega)
+        omega
+      have hu_bound : a2 * a2 ≤ (a1 + a2) * (a1 + a2) := by
+        have : (a1 + a2) * (a1 + a2) - a2 * a2 = a1 * (a1 + 2 * a2) := by poly_ring_r
+        have hp : 0 ≤ a1 * (a1 + 2 * a2) := Int.mul_nonneg ha1 (by omega)
+        omega
+      exact ⟨by omega, hbn, by omega⟩
+    have hOpp : ∀ {a1 b1 a2 b2 : Int}, 0 < a1 → b1 < 0 → 2 * (b1 * b1) < a1 * a1 →
+        0 < b2 → a2 * a2 < 2 * (b2 * b2) → b1 + b2 < 0 →
+        0 < a1 + a2 ∧ b1 + b2 < 0 ∧ 2 * ((b1 + b2) * (b1 + b2)) < (a1 + a2) * (a1 + a2) := by
+      intro a1 b1 a2 b2 ha1 hb1 hsq1 hb2 hsq2 hbn
+      have hcross := sqrt2Pos_cross ha1 hb1 hsq1 hb2 hsq2
+      have ha12_pos : 0 < a1 + a2 := by
+        have hid : (-b1) * (a1 + a2) = a1 * (-b1 - b2) + (a1 * b2 - a2 * b1) := by poly_ring_r
+        have hp1 : 0 < a1 * (-b1 - b2) := Int.mul_pos ha1 (by omega)
+        rcases Decidable.em (0 < a1 + a2) with h | hn
+        · exact h
+        · have : (-b1) * (a1 + a2) ≤ 0 :=
+            Int.mul_nonpos_of_nonneg_of_nonpos (by omega) (by omega)
+          omega
+      have hsq_final : 2 * ((b1 + b2) * (b1 + b2)) < (a1 + a2) * (a1 + a2) := by
+        have hid1 : (-b1) * (a1 + a2) - a1 * (-b1 - b2) = a1 * b2 - a2 * b1 := by poly_ring_r
+        have hposL : 0 < a1 * (-b1 - b2) := Int.mul_pos ha1 (by omega)
+        have hsq1_lt : (a1 * (-b1 - b2)) * (a1 * (-b1 - b2)) <
+            ((-b1) * (a1 + a2)) * ((-b1) * (a1 + a2)) := by
+          have : ((-b1) * (a1 + a2)) * ((-b1) * (a1 + a2)) -
+              (a1 * (-b1 - b2)) * (a1 * (-b1 - b2)) =
+              ((-b1) * (a1 + a2) - a1 * (-b1 - b2)) *
+              ((-b1) * (a1 + a2) + a1 * (-b1 - b2)) := by poly_ring_r
+          have hp : 0 < ((-b1) * (a1 + a2) - a1 * (-b1 - b2)) *
+              ((-b1) * (a1 + a2) + a1 * (-b1 - b2)) := Int.mul_pos (by omega) (by omega)
+          omega
+        have hsq2_lt : (b1 * b1) * (2 * ((b1 + b2) * (b1 + b2))) <
+            (a1 * (-b1 - b2)) * (a1 * (-b1 - b2)) := by
+          have hid2 : (a1 * (-b1 - b2)) * (a1 * (-b1 - b2)) -
+              (b1 * b1) * (2 * ((b1 + b2) * (b1 + b2))) =
+              (a1 * a1 - 2 * (b1 * b1)) * ((b1 + b2) * (b1 + b2)) := by poly_ring_r
+          have hp : 0 < (a1 * a1 - 2 * (b1 * b1)) * ((b1 + b2) * (b1 + b2)) :=
+            Int.mul_pos (by omega) (Int.mul_pos_of_neg_of_neg hbn hbn)
+          omega
+        have heqR : ((-b1) * (a1 + a2)) * ((-b1) * (a1 + a2)) =
+            (b1 * b1) * ((a1 + a2) * (a1 + a2)) := by poly_ring_r
+        have hb1sq : 0 < b1 * b1 := Int.mul_pos_of_neg_of_neg hb1 hb1
+        rcases Decidable.em (2 * ((b1 + b2) * (b1 + b2)) < (a1 + a2) * (a1 + a2)) with h | hn
+        · exact h
+        · have : (b1 * b1) * ((a1 + a2) * (a1 + a2) - 2 * ((b1 + b2) * (b1 + b2))) ≤ 0 :=
+            Int.mul_nonpos_of_nonneg_of_nonpos (Int.le_of_lt hb1sq) (by omega)
+          have hid3 : (b1 * b1) * ((a1 + a2) * (a1 + a2)) -
+              (b1 * b1) * (2 * ((b1 + b2) * (b1 + b2))) =
+              (b1 * b1) * ((a1 + a2) * (a1 + a2) - 2 * ((b1 + b2) * (b1 + b2))) := by poly_ring_r
+          omega
+      exact ⟨ha12_pos, hbn, hsq_final⟩
+    rcases h1 with ⟨hu1, hv1, _⟩ | ⟨hu1, hv1, hsq1⟩ | ⟨_, hv1, hsq1⟩
     · rcases h2 with ⟨_, hv2, _⟩ | ⟨hu2, hv2, hsq2⟩ | ⟨_, hv2, _⟩
       · omega
-      · have hv_bound : (v1 + v2) * (v1 + v2) ≤ v2 * v2 := by
-          have : v2 * v2 - (v1 + v2) * (v1 + v2) = (-v1) * (v1 + 2 * v2) := by poly_ring_r
-          have hp : 0 ≤ (-v1) * (v1 + 2 * v2) :=
-            Int.mul_nonneg_of_nonpos_of_nonpos (by omega) (by omega)
-          omega
-        have hu_bound : u2 * u2 ≤ (u1 + u2) * (u1 + u2) := by
-          have : (u1 + u2) * (u1 + u2) - u2 * u2 = u1 * (u1 + 2 * u2) := by poly_ring_r
-          have hp : 0 ≤ u1 * (u1 + 2 * u2) := Int.mul_nonneg hu1 (by omega)
-          omega
-        exact ⟨by omega, hvn, by omega⟩
+      · exact hPosNeg hu1 hv1 hu2 hv2 hsq2 hvn
       · omega
     · rcases h2 with ⟨hu2, hv2, _⟩ | ⟨hu2, hv2, hsq2⟩ | ⟨_, hv2, hsq2⟩
-      · have hv_bound : (v1 + v2) * (v1 + v2) ≤ v1 * v1 := by
-          have : v1 * v1 - (v1 + v2) * (v1 + v2) = (-v2) * (v2 + 2 * v1) := by poly_ring_r
-          have hp : 0 ≤ (-v2) * (v2 + 2 * v1) :=
-            Int.mul_nonneg_of_nonpos_of_nonpos (by omega) (by omega)
-          omega
-        have hu_bound : u1 * u1 ≤ (u1 + u2) * (u1 + u2) := by
-          have : (u1 + u2) * (u1 + u2) - u1 * u1 = u2 * (u2 + 2 * u1) := by poly_ring_r
-          have hp : 0 ≤ u2 * (u2 + 2 * u1) := Int.mul_nonneg hu2 (by omega)
-          omega
-        exact ⟨by omega, hvn, by omega⟩
+      · rw [Int.add_comm u1 u2, Int.add_comm v1 v2]
+        exact hPosNeg hu2 hv2 hu1 hv1 hsq1 (by omega)
       · have hcs : 2 * (v1 * v2) < u1 * u2 := by
           rcases Decidable.em (2 * (v1 * v2) < u1 * u2) with hlt | hnlt
           · exact hlt
@@ -340,90 +378,11 @@ private theorem sqrt2Pos_add_nonneg_u {u1 v1 u2 v2 : Int}
             (u1 * u1 - 2 * (v1 * v1)) + (u2 * u2 - 2 * (v2 * v2)) +
             2 * (u1 * u2 - 2 * (v1 * v2)) := by poly_ring_r
         exact ⟨by omega, hvn, by omega⟩
-      · have hcross := sqrt2Pos_cross hu1 hv1 hsq1 hv2 hsq2
-        have hu12_pos : 0 < u1 + u2 := by
-          have hid : (-v1) * (u1 + u2) = u1 * (-v1 - v2) + (u1 * v2 - u2 * v1) := by poly_ring_r
-          have hp1 : 0 < u1 * (-v1 - v2) := Int.mul_pos hu1 (by omega)
-          rcases Decidable.em (0 < u1 + u2) with h | hn
-          · exact h
-          · have : (-v1) * (u1 + u2) ≤ 0 :=
-              Int.mul_nonpos_of_nonneg_of_nonpos (by omega) (by omega)
-            omega
-        have hsq_final : 2 * ((v1 + v2) * (v1 + v2)) < (u1 + u2) * (u1 + u2) := by
-          have hid1 : (-v1) * (u1 + u2) - u1 * (-v1 - v2) = u1 * v2 - u2 * v1 := by poly_ring_r
-          have hposL : 0 < u1 * (-v1 - v2) := Int.mul_pos hu1 (by omega)
-          have hsq1_lt : (u1 * (-v1 - v2)) * (u1 * (-v1 - v2)) <
-              ((-v1) * (u1 + u2)) * ((-v1) * (u1 + u2)) := by
-            have : ((-v1) * (u1 + u2)) * ((-v1) * (u1 + u2)) -
-                (u1 * (-v1 - v2)) * (u1 * (-v1 - v2)) =
-                ((-v1) * (u1 + u2) - u1 * (-v1 - v2)) *
-                ((-v1) * (u1 + u2) + u1 * (-v1 - v2)) := by poly_ring_r
-            have hp : 0 < ((-v1) * (u1 + u2) - u1 * (-v1 - v2)) *
-                ((-v1) * (u1 + u2) + u1 * (-v1 - v2)) := Int.mul_pos (by omega) (by omega)
-            omega
-          have hsq2_lt : (v1 * v1) * (2 * ((v1 + v2) * (v1 + v2))) <
-              (u1 * (-v1 - v2)) * (u1 * (-v1 - v2)) := by
-            have hid2 : (u1 * (-v1 - v2)) * (u1 * (-v1 - v2)) -
-                (v1 * v1) * (2 * ((v1 + v2) * (v1 + v2))) =
-                (u1 * u1 - 2 * (v1 * v1)) * ((v1 + v2) * (v1 + v2)) := by poly_ring_r
-            have hp : 0 < (u1 * u1 - 2 * (v1 * v1)) * ((v1 + v2) * (v1 + v2)) :=
-              Int.mul_pos (by omega) (Int.mul_pos_of_neg_of_neg hvn hvn)
-            omega
-          have heqR : ((-v1) * (u1 + u2)) * ((-v1) * (u1 + u2)) =
-              (v1 * v1) * ((u1 + u2) * (u1 + u2)) := by poly_ring_r
-          have hv1sq : 0 < v1 * v1 := Int.mul_pos_of_neg_of_neg hv1 hv1
-          rcases Decidable.em (2 * ((v1 + v2) * (v1 + v2)) < (u1 + u2) * (u1 + u2)) with h | hn
-          · exact h
-          · have : (v1 * v1) * ((u1 + u2) * (u1 + u2) - 2 * ((v1 + v2) * (v1 + v2))) ≤ 0 :=
-              Int.mul_nonpos_of_nonneg_of_nonpos (Int.le_of_lt hv1sq) (by omega)
-            have hid3 : (v1 * v1) * ((u1 + u2) * (u1 + u2)) -
-                (v1 * v1) * (2 * ((v1 + v2) * (v1 + v2))) =
-                (v1 * v1) * ((u1 + u2) * (u1 + u2) - 2 * ((v1 + v2) * (v1 + v2))) := by poly_ring_r
-            omega
-        exact ⟨hu12_pos, hvn, hsq_final⟩
+      · exact hOpp hu1 hv1 hsq1 hv2 hsq2 hvn
     · rcases h2 with ⟨_, hv2, _⟩ | ⟨hu2, hv2, hsq2⟩ | ⟨_, hv2, _⟩
       · omega
-      · have hcross := sqrt2Pos_cross hu2 hv2 hsq2 hv1 hsq1
-        have hu12_pos : 0 < u1 + u2 := by
-          have hid : (-v2) * (u1 + u2) = u2 * (-v1 - v2) + (u2 * v1 - u1 * v2) := by poly_ring_r
-          have hp1 : 0 < u2 * (-v1 - v2) := Int.mul_pos hu2 (by omega)
-          rcases Decidable.em (0 < u1 + u2) with h | hn
-          · exact h
-          · have : (-v2) * (u1 + u2) ≤ 0 :=
-              Int.mul_nonpos_of_nonneg_of_nonpos (by omega) (by omega)
-            omega
-        have hsq_final : 2 * ((v1 + v2) * (v1 + v2)) < (u1 + u2) * (u1 + u2) := by
-          have hid1 : (-v2) * (u1 + u2) - u2 * (-v1 - v2) = u2 * v1 - u1 * v2 := by poly_ring_r
-          have hposL : 0 < u2 * (-v1 - v2) := Int.mul_pos hu2 (by omega)
-          have hsq1_lt : (u2 * (-v1 - v2)) * (u2 * (-v1 - v2)) <
-              ((-v2) * (u1 + u2)) * ((-v2) * (u1 + u2)) := by
-            have : ((-v2) * (u1 + u2)) * ((-v2) * (u1 + u2)) -
-                (u2 * (-v1 - v2)) * (u2 * (-v1 - v2)) =
-                ((-v2) * (u1 + u2) - u2 * (-v1 - v2)) *
-                ((-v2) * (u1 + u2) + u2 * (-v1 - v2)) := by poly_ring_r
-            have hp : 0 < ((-v2) * (u1 + u2) - u2 * (-v1 - v2)) *
-                ((-v2) * (u1 + u2) + u2 * (-v1 - v2)) := Int.mul_pos (by omega) (by omega)
-            omega
-          have hsq2_lt : (v2 * v2) * (2 * ((v1 + v2) * (v1 + v2))) <
-              (u2 * (-v1 - v2)) * (u2 * (-v1 - v2)) := by
-            have hid2 : (u2 * (-v1 - v2)) * (u2 * (-v1 - v2)) -
-                (v2 * v2) * (2 * ((v1 + v2) * (v1 + v2))) =
-                (u2 * u2 - 2 * (v2 * v2)) * ((v1 + v2) * (v1 + v2)) := by poly_ring_r
-            have hp : 0 < (u2 * u2 - 2 * (v2 * v2)) * ((v1 + v2) * (v1 + v2)) :=
-              Int.mul_pos (by omega) (Int.mul_pos_of_neg_of_neg hvn hvn)
-            omega
-          have heqR : ((-v2) * (u1 + u2)) * ((-v2) * (u1 + u2)) =
-              (v2 * v2) * ((u1 + u2) * (u1 + u2)) := by poly_ring_r
-          have hv2sq : 0 < v2 * v2 := Int.mul_pos_of_neg_of_neg hv2 hv2
-          rcases Decidable.em (2 * ((v1 + v2) * (v1 + v2)) < (u1 + u2) * (u1 + u2)) with h | hn
-          · exact h
-          · have : (v2 * v2) * ((u1 + u2) * (u1 + u2) - 2 * ((v1 + v2) * (v1 + v2))) ≤ 0 :=
-              Int.mul_nonpos_of_nonneg_of_nonpos (Int.le_of_lt hv2sq) (by omega)
-            have hid3 : (v2 * v2) * ((u1 + u2) * (u1 + u2)) -
-                (v2 * v2) * (2 * ((v1 + v2) * (v1 + v2))) =
-                (v2 * v2) * ((u1 + u2) * (u1 + u2) - 2 * ((v1 + v2) * (v1 + v2))) := by poly_ring_r
-            omega
-        exact ⟨hu12_pos, hvn, hsq_final⟩
+      · rw [Int.add_comm u1 u2, Int.add_comm v1 v2]
+        exact hOpp hu2 hv2 hsq2 hv1 hsq1 (by omega)
       · omega
 
 private theorem sqrt2Pos_add {u1 v1 u2 v2 : Int}
@@ -1581,31 +1540,8 @@ theorem motifM4_rational_kill_m3_to_2_ordered {R : Type} [LinearOrderedCommRing 
       _ = 1 := by rw [h25]; poly_ring_r
   · -- Clear S^4 = 3125^4 > 0 to match the exact integer difference.
     let S : R := intCast 3125
-    have h2_pos : (0 : R) < intCast 2 := by
-      rw [show (intCast 2 : R) = 1 + 1 by poly_ring_r]
-      exact LinearOrderedCommRing.add_pos LinearOrderedCommRing.zero_lt_one
-        LinearOrderedCommRing.zero_lt_one
-    have h4_pos : (0 : R) < intCast 4 := by
-      rw [show (intCast 4 : R) = intCast 2 * intCast 2 by poly_ring_r]
-      exact LinearOrderedCommRing.mul_pos h2_pos h2_pos
-    have h16_pos : (0 : R) < intCast 16 := by
-      rw [show (intCast 16 : R) = intCast 4 * intCast 4 by poly_ring_r]
-      exact LinearOrderedCommRing.mul_pos h4_pos h4_pos
-    have hS_pos : (0 : R) < S := by
-      have h55 : intCast 3125 = (intCast 55 : R) * intCast 55 +
-          (intCast 6 * intCast 6 + (intCast 8 * intCast 8)) := by
-        repeat rw [← intCast_mul]
-        repeat rw [← intCast_add]
-        rfl
-      have h8_pos : (0 : R) < intCast 8 := by
-        rw [show (intCast 8 : R) = intCast 2 * intCast 4 by poly_ring_r]
-        exact LinearOrderedCommRing.mul_pos h2_pos h4_pos
-      rw [show S = intCast 3125 from rfl, h55]
-      exact LinearOrderedCommRing.add_pos_of_nonneg_of_pos
-        (LinearOrderedCommRing.mul_self_nonneg _)
-        (LinearOrderedCommRing.add_pos_of_nonneg_of_pos
-          (LinearOrderedCommRing.mul_self_nonneg _)
-          (LinearOrderedCommRing.mul_pos h8_pos h8_pos))
+    have hS_pos : (0 : R) < S :=
+      LinearOrderedCommRing.natCast_pos (n := 3125) (by decide)
     have hS2_pos : (0 : R) < S * S := LinearOrderedCommRing.mul_pos hS_pos hS_pos
     have hS4_pos : (0 : R) < (S * S) * (S * S) := LinearOrderedCommRing.mul_pos hS2_pos hS2_pos
     have hscale1 : ∀ z : Int, intCast 3125 * (inv5 * intCast z) = intCast (625 * z) := by
@@ -1722,28 +1658,8 @@ theorem motifM4_rational_kill_m3_to_2_ordered {R : Type} [LinearOrderedCommRing 
       exact congrArg intCast (by decide :
         scaledDeficitM4 3125 vRatKill2Scaled - scaledDeficitM4 3125 uRatKill3Scaled =
           21910858953984)
-    -- Show intCast 21910858953984 > 0 via 4-square identity 4680896^2 + 8432^2 + 640^2 + 288^2:
-    have h4sq : (intCast 21910858953984 : R) =
-        ((intCast 4680896 * intCast 4680896 + intCast 8432 * intCast 8432) +
-         intCast 640 * intCast 640) +
-        (intCast 16 * intCast 18) * (intCast 16 * intCast 18) := by
-      repeat rw [← intCast_mul]
-      repeat rw [← intCast_add]
-      rfl
-    have h18_pos : (0 : R) < intCast 18 := by
-      rw [show (intCast 18 : R) = intCast 16 + intCast 2 by poly_ring_r]
-      exact LinearOrderedCommRing.add_pos h16_pos h2_pos
-    have h288_pos : (0 : R) < intCast 16 * intCast 18 :=
-      LinearOrderedCommRing.mul_pos h16_pos h18_pos
-    have hpos_rhs : (0 : R) < intCast 21910858953984 := by
-      rw [h4sq]
-      exact LinearOrderedCommRing.add_pos_of_nonneg_of_pos
-        (LinearOrderedCommRing.add_nonneg
-          (LinearOrderedCommRing.add_nonneg
-            (LinearOrderedCommRing.mul_self_nonneg _)
-            (LinearOrderedCommRing.mul_self_nonneg _))
-          (LinearOrderedCommRing.mul_self_nonneg _))
-        (LinearOrderedCommRing.mul_pos h288_pos h288_pos)
+    have hpos_rhs : (0 : R) < intCast 21910858953984 :=
+      LinearOrderedCommRing.natCast_pos (n := 21910858953984) (by decide)
     have hprod_pos : (0 : R) < ((S * S) * (S * S)) *
         (deficitM4 V - deficitM4 (householderLift V r)) := by
       rw [hdiff]; exact hpos_rhs
@@ -1974,12 +1890,8 @@ theorem diophantine_octagon_descent : ∀ (k : Nat) (a b c d : Int),
     ∃ p ∈ octagonDyadics, (⟨a, b, k⟩ : Dyadic) ≈ p.1 ∧ (⟨c, d, k⟩ : Dyadic) ≈ p.2
   | 0, a, b, c, d, h1, _ => by
       change a * a + c * c + 2 * (b * b + d * d) = 1 at h1
-      have sq_nonneg : ∀ x : Int, 0 ≤ x * x := fun x => by
-        by_cases hx : 0 ≤ x
-        · exact Int.mul_nonneg hx hx
-        · exact Int.mul_nonneg_of_nonpos_of_nonpos (by omega) (by omega)
-      have ha2 := sq_nonneg a; have hc2 := sq_nonneg c
-      have hb2 := sq_nonneg b; have hd2 := sq_nonneg d
+      have ha2 := int_mul_self_nonneg a; have hc2 := int_mul_self_nonneg c
+      have hb2 := int_mul_self_nonneg b; have hd2 := int_mul_self_nonneg d
       have hb_bd := int_abs_le_of_sq_lt (B := 0) (by decide) (z := b) (by omega)
       have hd_bd := int_abs_le_of_sq_lt (B := 0) (by decide) (z := d) (by omega)
       have hb0 : b = 0 := by omega
@@ -1996,31 +1908,67 @@ theorem diophantine_octagon_descent : ∀ (k : Nat) (a b c d : Int),
       · exact ⟨(⟨1, 0, 0⟩, ⟨0, 0, 0⟩), by decide, by decide, by decide⟩
   | 1, a, b, c, d, h1, h2 => by
       change a * a + c * c + 2 * (b * b + d * d) = 4 at h1
-      have sq_nonneg : ∀ x : Int, 0 ≤ x * x := fun x => by
-        by_cases hx : 0 ≤ x
-        · exact Int.mul_nonneg hx hx
-        · exact Int.mul_nonneg_of_nonpos_of_nonpos (by omega) (by omega)
-      have ha2 := sq_nonneg a; have hc2 := sq_nonneg c
-      have hb2 := sq_nonneg b; have hd2 := sq_nonneg d
-      have hb_bound := int_abs_le_of_sq_lt (B := 1) (by decide) (z := b) (by omega)
-      have hd_bound := int_abs_le_of_sq_lt (B := 1) (by decide) (z := d) (by omega)
-      have ha_bound := int_abs_le_of_sq_lt (B := 2) (by decide) (z := a) (by omega)
-      have hc_bound := int_abs_le_of_sq_lt (B := 2) (by decide) (z := c) (by omega)
-      rcases (show b = -1 ∨ b = 0 ∨ b = 1 by omega) with rfl | rfl | rfl <;>
-        rcases (show d = -1 ∨ d = 0 ∨ d = 1 by omega) with rfl | rfl | rfl <;>
-        rcases (show a = -2 ∨ a = -1 ∨ a = 0 ∨ a = 1 ∨ a = 2 by omega) with
-          rfl | rfl | rfl | rfl | rfl <;>
-        rcases (show c = -2 ∨ c = -1 ∨ c = 0 ∨ c = 1 ∨ c = 2 by omega) with
-          rfl | rfl | rfl | rfl | rfl <;>
-        (try omega)
-      · exact ⟨(⟨0, -1, 1⟩, ⟨0, -1, 1⟩), by decide, by decide, by decide⟩
-      · exact ⟨(⟨0, -1, 1⟩, ⟨0, 1, 1⟩), by decide, by decide, by decide⟩
-      · exact ⟨(⟨-1, 0, 0⟩, ⟨0, 0, 0⟩), by decide, by decide, by decide⟩
-      · exact ⟨(⟨0, 0, 0⟩, ⟨-1, 0, 0⟩), by decide, by decide, by decide⟩
-      · exact ⟨(⟨0, 0, 0⟩, ⟨1, 0, 0⟩), by decide, by decide, by decide⟩
-      · exact ⟨(⟨1, 0, 0⟩, ⟨0, 0, 0⟩), by decide, by decide, by decide⟩
-      · exact ⟨(⟨0, 1, 1⟩, ⟨0, -1, 1⟩), by decide, by decide, by decide⟩
-      · exact ⟨(⟨0, 1, 1⟩, ⟨0, 1, 1⟩), by decide, by decide, by decide⟩
+      have ha2 := int_mul_self_nonneg a; have hc2 := int_mul_self_nonneg c
+      have hb2 := int_mul_self_nonneg b; have hd2 := int_mul_self_nonneg d
+      have hsq0 : ∀ x : Int, x * x = 0 → x = 0 := fun x hx => by
+        have := int_abs_le_of_sq_lt (B := 0) (by decide) (z := x) (by omega); omega
+      rcases (show b * b + d * d = 0 ∨ b * b + d * d = 1 ∨ b * b + d * d = 2 by omega)
+        with hbd | hbd | hbd
+      · have hb0 : b = 0 := hsq0 b (by omega)
+        have hd0 : d = 0 := hsq0 d (by omega)
+        subst hb0; subst hd0
+        have hmod : (a * a + c * c) % 8 = 4 := by omega
+        have hev : a % 2 = 0 ∧ c % 2 = 0 := by
+          rw [Int.add_emod] at hmod
+          rcases int_sq_mod8_cases a with ⟨hae, _, ha0 | ha4⟩ | ⟨_, ha1⟩ <;>
+            rcases int_sq_mod8_cases c with ⟨hce, _, hc0 | hc4⟩ | ⟨_, hc1⟩ <;>
+            simp_all
+        have ha_eq : a = 2 * (a / 2) := (Int.mul_ediv_cancel' (Int.dvd_of_emod_eq_zero hev.1)).symm
+        have hc_eq : c = 2 * (c / 2) := (Int.mul_ediv_cancel' (Int.dvd_of_emod_eq_zero hev.2)).symm
+        let a' := a / 2; let c' := c / 2
+        have h1' : a' * a' + c' * c' + 2 * (0 * 0 + 0 * 0) = Dyadic.pow2Int (2 * 0) := by
+          have : 4 * (a' * a' + c' * c') = a * a + c * c := by
+            conv => rhs; rw [ha_eq, hc_eq]
+            poly_ring_r
+          change a' * a' + c' * c' + 2 * (0 * 0 + 0 * 0) = 1; omega
+        obtain ⟨p, hp_mem, hp1, hp2⟩ := diophantine_octagon_descent 0 a' 0 c' 0 h1' (by omega)
+        have heq1 : (⟨a, 0, 1⟩ : Dyadic) ≈ ⟨a', 0, 0⟩ := by
+          constructor <;> dsimp only
+          · change a * 1 = a' * 2; omega
+          · rfl
+        have heq2 : (⟨c, 0, 1⟩ : Dyadic) ≈ ⟨c', 0, 0⟩ := by
+          constructor <;> dsimp only
+          · change c * 1 = c' * 2; omega
+          · rfl
+        exact ⟨p, hp_mem, Dyadic.equiv_trans heq1 hp1, Dyadic.equiv_trans heq2 hp2⟩
+      · exfalso
+        have ha_bd := int_abs_le_of_sq_lt (B := 1) (by decide) (z := a) (by omega)
+        have hc_bd := int_abs_le_of_sq_lt (B := 1) (by decide) (z := c) (by omega)
+        have ha1 : a * a = 1 := by
+          rcases (show a = -1 ∨ a = 0 ∨ a = 1 by omega) with rfl | rfl | rfl <;>
+            rcases (show c = -1 ∨ c = 0 ∨ c = 1 by omega) with rfl | rfl | rfl <;> omega
+        have hc1 : c * c = 1 := by omega
+        have hbd0 : b * d = 0 := by
+          have hb_bd := int_abs_le_of_sq_lt (B := 1) (by decide) (z := b) (by omega)
+          have hd_bd := int_abs_le_of_sq_lt (B := 1) (by decide) (z := d) (by omega)
+          rcases (show b = -1 ∨ b = 0 ∨ b = 1 by omega) with rfl | rfl | rfl <;>
+            rcases (show d = -1 ∨ d = 0 ∨ d = 1 by omega) with rfl | rfl | rfl <;> omega
+        have hsq : (a * b + c * d) * (a * b + c * d) =
+            (a * a) * (b * b) + (c * c) * (d * d) + 2 * a * c * (b * d) := by poly_ring_r
+        rw [h2, ha1, hc1, hbd0] at hsq
+        omega
+      · have ha0 : a = 0 := hsq0 a (by omega)
+        have hc0 : c = 0 := hsq0 c (by omega)
+        subst ha0; subst hc0
+        have hb_bd := int_abs_le_of_sq_lt (B := 1) (by decide) (z := b) (by omega)
+        have hd_bd := int_abs_le_of_sq_lt (B := 1) (by decide) (z := d) (by omega)
+        rcases (show b = -1 ∨ b = 0 ∨ b = 1 by omega) with rfl | rfl | rfl <;>
+          rcases (show d = -1 ∨ d = 0 ∨ d = 1 by omega) with rfl | rfl | rfl <;>
+          (try omega)
+        · exact ⟨(⟨0, -1, 1⟩, ⟨0, -1, 1⟩), by decide, by decide, by decide⟩
+        · exact ⟨(⟨0, -1, 1⟩, ⟨0, 1, 1⟩), by decide, by decide, by decide⟩
+        · exact ⟨(⟨0, 1, 1⟩, ⟨0, -1, 1⟩), by decide, by decide, by decide⟩
+        · exact ⟨(⟨0, 1, 1⟩, ⟨0, 1, 1⟩), by decide, by decide, by decide⟩
   | k + 2, a, b, c, d, h1, h2 => by
       have hpow4 : Dyadic.pow2Int (2 * (k + 2)) = Dyadic.pow2Int (2 * k) * 16 := by
         rw [show 2 * (k + 2) = 2 * k + 4 by omega, Dyadic.pow2Int_add]
@@ -2822,25 +2770,6 @@ def borderRank1 {d : Nat} {R : Type} [Zero R] (r c : Fin d → R) (W : Mat d d R
 section DetIdentities
 
 variable {R : Type} [CommRingOps R]
-
-@[simp] theorem skipIdx_zero {n : Nat} (i : Fin n) : skipIdx 0 i = i.succ := by
-  unfold skipIdx
-  simp
-  rfl
-
-@[simp] theorem skipIdx_succ_zero {n : Nat} (c : Fin (n + 1)) : skipIdx c.succ 0 = 0 := by
-  unfold skipIdx
-  simp
-
-@[simp] theorem skipIdx_succ_succ {n : Nat} (c : Fin (n + 1)) (i : Fin n) :
-    skipIdx c.succ i.succ = (skipIdx c i).succ := by
-  unfold skipIdx
-  have hiff : (i.succ.val < c.succ.val) ↔ (i.val < c.val) := by simp
-  by_cases h : i.val < c.val
-  · have hs : i.succ.val < c.succ.val := hiff.mpr h
-    simp only [h, hs, ↓reduceIte]; rfl
-  · have hs : ¬ i.succ.val < c.succ.val := fun hc => h (hiff.mp hc)
-    simp only [h, hs, ↓reduceIte]; rfl
 
 @[simp] theorem matDet_zero (M : Mat 0 0 R) : matDet M = 1 := rfl
 

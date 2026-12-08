@@ -19,7 +19,10 @@
 //! Bent, Dillon `PS_ap` Bent, and compiled quantum echo circuits under both contragredient affine
 //! masking and deep nonlinear reversible scrambling.
 
-pub use crate::common::{SplitMix64, fwht_i128};
+use crate::common::{
+    GlMatrixF2, SplitMix64, fwht, fwht_f64_normalized, gf2_dot, gf2m_mul, gf2m_pow,
+    gf2m_prim_poly, gf2m_trace,
+};
 
 // ============================================================================
 // Part 1: Exact Circuit Syntax & All 4 Formalized Compilers
@@ -70,11 +73,6 @@ impl Junta3Gate {
 #[inline]
 pub fn big_endian_bit(idx: usize, n: usize, q: usize) -> u8 {
     ((idx >> (n - 1 - q)) & 1) as u8
-}
-
-#[inline]
-pub fn toggle_wire_be(idx: usize, n: usize, q: usize) -> usize {
-    idx ^ (1usize << (n - 1 - q))
 }
 
 /// Exact statevector evolution of `c` starting from `|0^n>` (returns `(int_vec, h_count)` where
@@ -387,17 +385,6 @@ pub fn kforr_to_circuit(m: usize, gs: &[Junta3Gate]) -> Vec<GateCode> {
     out
 }
 
-/// Fast in-place normalized Walsh-Hadamard transform over `f64` (multiplies by `H^{\otimes m}`
-/// with exact `2^{-m/2}` normalization so arbitrary depth `k` never overflows).
-pub fn fwht_norm_f64(a: &mut [f64], m: usize) {
-    debug_assert_eq!(a.len(), 1usize << m);
-    crate::common::fwht_f64(a);
-    let scale = 2.0f64.powf(-0.5 * (m as f64));
-    for v in a.iter_mut() {
-        *v *= scale;
-    }
-}
-
 /// Exact-to-float `k`-fold Forrelation amplitude `kForrAmplitude fs` normalized per layer
 /// (handles arbitrary `k` without integer overflow).
 pub fn eval_kforr_tables_f64(m: usize, tables: &[Vec<u8>]) -> f64 {
@@ -411,7 +398,7 @@ pub fn eval_kforr_tables_f64(m: usize, tables: &[Vec<u8>]) -> f64 {
                 vec[x] = -vec[x];
             }
         }
-        fwht_norm_f64(&mut vec, m);
+        fwht_f64_normalized(&mut vec);
     }
     vec[0]
 }
@@ -438,7 +425,7 @@ pub fn eval_kforr_tables(m: usize, tables: &[Vec<u8>]) -> (i128, f64) {
                 vec[x] = -vec[x];
             }
         }
-        fwht_i128(&mut vec);
+        fwht(&mut vec);
     }
     let int_sum = vec[0];
     let exp = -0.5 * (((tables.len() + 1) * m) as f64);
@@ -560,7 +547,7 @@ pub fn eval_2forr(m: usize, f: &[u8], g: &[u8]) -> (i128, f64) {
     debug_assert_eq!(f.len(), dim);
     debug_assert_eq!(g.len(), dim);
     let mut fw: Vec<i128> = f.iter().map(|&b| if b == 0 { 1 } else { -1 }).collect();
-    fwht_i128(&mut fw);
+    fwht(&mut fw);
     let mut sum = 0i128;
     for y in 0..dim {
         let sg = if g[y] == 0 { 1i128 } else { -1i128 };
@@ -573,82 +560,6 @@ pub fn eval_2forr(m: usize, f: &[u8], g: &[u8]) -> (i128, f64) {
 // ============================================================================
 // Part 2: Contragredient GL(M, F_2) Masking & Adversarial White-Box Hinge Lab
 // ============================================================================
-
-/// Invertible `M x M` matrix `A` over `F_2` with its exact inverse `A^{-1}` and
-/// inverse-transpose `A^{-T}` (stored as row bitmasks over `u32`).
-#[derive(Clone, Debug)]
-pub struct GlMatrixF2 {
-    pub m: usize,
-    pub rows_a: Vec<u32>,
-    pub rows_a_inv: Vec<u32>,
-    pub rows_a_inv_t: Vec<u32>,
-}
-
-impl GlMatrixF2 {
-    pub fn sample_random(m: usize, rng: &mut SplitMix64) -> Self {
-        assert!((1..=20).contains(&m));
-        let mask = (1u32 << m) - 1;
-        loop {
-            let rows_a: Vec<u32> = (0..m).map(|_| (rng.next_u64() as u32) & mask).collect();
-            let mut aug: Vec<u64> = rows_a
-                .iter()
-                .enumerate()
-                .map(|(r, &row)| (row as u64) | (1u64 << (m + r)))
-                .collect();
-
-            let mut ok = true;
-            for col in 0..m {
-                let bit = 1u64 << col;
-                let Some(piv) = (col..m).find(|&r| (aug[r] & bit) != 0) else {
-                    ok = false;
-                    break;
-                };
-                aug.swap(col, piv);
-                let prow = aug[col];
-                for (r, rval) in aug.iter_mut().enumerate() {
-                    if r != col && (*rval & bit) != 0 {
-                        *rval ^= prow;
-                    }
-                }
-            }
-            if !ok {
-                continue;
-            }
-            let rows_a_inv: Vec<u32> = (0..m).map(|r| ((aug[r] >> m) as u32) & mask).collect();
-            let mut rows_a_inv_t = vec![0u32; m];
-            for (r, &inv_row) in rows_a_inv.iter().enumerate() {
-                for (c, t_row) in rows_a_inv_t.iter_mut().enumerate() {
-                    if ((inv_row >> c) & 1) != 0 {
-                        *t_row |= 1u32 << r;
-                    }
-                }
-            }
-            return Self {
-                m,
-                rows_a,
-                rows_a_inv,
-                rows_a_inv_t,
-            };
-        }
-    }
-
-    #[inline]
-    pub fn apply_rows(rows: &[u32], x: usize) -> usize {
-        let xu = x as u32;
-        let mut out = 0usize;
-        for (r, &row) in rows.iter().enumerate() {
-            if ((row & xu).count_ones() & 1) != 0 {
-                out |= 1usize << r;
-            }
-        }
-        out
-    }
-}
-
-#[inline]
-pub fn dot_f2(x: usize, y: usize) -> u8 {
-    ((x & y).count_ones() & 1) as u8
-}
 
 /// Exact contragredient `GL(M, F_2)` + affine-shift mask preserving `2`-Forrelation identically
 /// (`PvPCore.forrelation_contragredient_invariance`):
@@ -670,12 +581,12 @@ pub fn contragredient_mask_pair(
 
     for z in 0..dim {
         let az_c = GlMatrixF2::apply_rows(&mat.rows_a, z) ^ c;
-        fp[z] = f[az_c] ^ dot_f2(a, z) ^ alpha;
+        fp[z] = f[az_c] ^ gf2_dot(a as u64, z as u64) ^ alpha;
     }
     for w in 0..dim {
         let wa = w ^ a;
         let arg = GlMatrixF2::apply_rows(&mat.rows_a_inv_t, wa);
-        gp[w] = g[arg] ^ dot_f2(wa, a_inv_c) ^ alpha;
+        gp[w] = g[arg] ^ gf2_dot(wa as u64, a_inv_c as u64) ^ alpha;
     }
 
     (fp, gp)
@@ -693,7 +604,7 @@ pub fn exact_bent_dual(m: usize, f: &[u8]) -> Option<Vec<u8>> {
     let dim = 1usize << m;
     let target = 1i128 << (m / 2);
     let mut fw: Vec<i128> = f.iter().map(|&b| if b == 0 { 1 } else { -1 }).collect();
-    fwht_i128(&mut fw);
+    fwht(&mut fw);
     let mut dual = vec![0u8; dim];
     for y in 0..dim {
         if fw[y] == target {
@@ -723,43 +634,24 @@ pub fn make_quadratic_bent_pair(m: usize) -> (Vec<u8>, Vec<u8>) {
     (f.clone(), f)
 }
 
-#[inline]
-fn gf2_poly(k: usize) -> u32 {
-    crate::common::gf2m_prim_poly(k) as u32
-}
-
-#[inline]
-fn gf2_mul(a: u32, b: u32, k: usize, poly: u32) -> u32 {
-    crate::common::gf2m_mul(a as u64, b as u64, k, poly as u64) as u32
-}
-
-#[inline]
-fn gf2_pow(base: u32, exp: u32, k: usize, poly: u32) -> u32 {
-    crate::common::gf2m_pow(base as u64, exp as u64, k, poly as u64) as u32
-}
-
-#[inline]
-fn gf2_trace(x: u32, k: usize, poly: u32) -> u8 {
-    crate::common::gf2m_trace(x as u64, k, poly as u64) as u8
-}
-
 /// Dillon `PS_ap` bent pair on even `M = 2k` (`k in {3, 4, 5, 6}`):
 /// `f(x, y) = Tr_{GF(2^k)}(alpha * x * y^{2^k - 2})` (maximal algebraic degree `k = M/2`,
-/// zero Maiorana-McFarland `k`-dim flat half-space!) paired with its exact dual `f^*`.
+/// zero Maiorana-McFarland `k`-dim flat half-space) paired with its exact dual `f^*`.
 pub fn make_dillon_ps_ap_pair(m: usize, alpha: u32) -> (Vec<u8>, Vec<u8>) {
     assert!(m.is_multiple_of(2));
     let k = m / 2;
-    let poly = gf2_poly(k);
-    let mask = (1u32 << k) - 1;
-    let inv_exp = (1u32 << k) - 2;
+    let poly = gf2m_prim_poly(k);
+    let mask = (1u64 << k) - 1;
+    let inv_exp = (1u64 << k) - 2;
+    let alpha_u = (alpha as u64) & mask;
     let dim = 1usize << m;
     let mut f = vec![0u8; dim];
     for idx in 0..dim {
-        let x = (idx as u32) & mask;
-        let y = ((idx >> k) as u32) & mask;
-        let y_inv = if y == 0 { 0 } else { gf2_pow(y, inv_exp, k, poly) };
-        let prod = gf2_mul(alpha & mask, gf2_mul(x, y_inv, k, poly), k, poly);
-        f[idx] = gf2_trace(prod, k, poly);
+        let x = (idx as u64) & mask;
+        let y = ((idx >> k) as u64) & mask;
+        let y_inv = if y == 0 { 0 } else { gf2m_pow(y, inv_exp, k, poly) };
+        let prod = gf2m_mul(alpha_u, gf2m_mul(x, y_inv, k, poly), k, poly);
+        f[idx] = gf2m_trace(prod, k, poly);
     }
     let g = exact_bent_dual(m, &f).expect("Dillon PS_ap function must be bent");
     (f, g)
@@ -791,16 +683,16 @@ pub fn make_cubic_bent_pair(m: usize, seed: u64) -> (Vec<u8>, Vec<u8>) {
     // First try genuine cubic trace bent `Tr_{GF(2^m)}(alpha * x^d)` with `hw(d) == 3`
     // (for `m = 6`: `d = 7` is the famous Dillon/Gold cubic bent!).
     if m == 6 || m == 10 {
-        let poly = gf2_poly(m);
-        let candidates: &[u32] = if m == 6 { &[7, 11, 13, 19, 21] } else { &[13, 19, 25, 37, 41, 57, 73] };
+        let poly = gf2m_prim_poly(m);
+        let candidates: &[u64] = if m == 6 { &[7, 11, 13, 19, 21] } else { &[13, 19, 25, 37, 41, 57, 73] };
         let mut rng = SplitMix64::new(seed ^ 0xC0B1_C001);
         for &d in candidates {
             for _ in 0..48 {
-                let alpha = 1 + (rng.next_u64() as u32 % ((1u32 << m) - 1));
+                let alpha = 1 + (rng.next_u64() % ((1u64 << m) - 1));
                 let mut f = vec![0u8; dim];
                 for x in 0..dim {
-                    let xd = gf2_pow(x as u32, d, m, poly);
-                    f[x] = gf2_trace(gf2_mul(alpha, xd, m, poly), m, poly);
+                    let xd = gf2m_pow(x as u64, d, m, poly);
+                    f[x] = gf2m_trace(gf2m_mul(alpha, xd, m, poly), m, poly);
                 }
                 if let Some(g) = exact_bent_dual(m, &f) {
                     if anf_degree(m, &f) == 3 {
@@ -893,9 +785,9 @@ pub fn make_mm_feistel_pair(m: usize, rounds: usize, rng: &mut SplitMix64) -> (V
     for idx in 0..dim {
         let xl = idx & half_mask;
         let xr = (idx >> k) & half_mask;
-        f[idx] = dot_f2(xl, perm[xr]) ^ h[xr];
+        f[idx] = gf2_dot(xl as u64, perm[xr] as u64) ^ h[xr];
         let inv_xl = inv[xl];
-        g[idx] = dot_f2(xr, inv_xl) ^ h[inv_xl];
+        g[idx] = gf2_dot(xr as u64, inv_xl as u64) ^ h[inv_xl];
     }
     (f, g)
 }
@@ -945,7 +837,7 @@ pub fn anf_degree(m: usize, f: &[u8]) -> usize {
 pub fn gowers_u2_pow4(m: usize, f: &[u8]) -> f64 {
     debug_assert_eq!(f.len(), 1usize << m);
     let mut fw: Vec<i128> = f.iter().map(|&b| if b == 0 { 1 } else { -1 }).collect();
-    fwht_i128(&mut fw);
+    fwht(&mut fw);
     let mut sum4 = 0.0f64;
     let inv_n = 2.0f64.powi(-(m as i32));
     for &w in &fw {
@@ -954,20 +846,6 @@ pub fn gowers_u2_pow4(m: usize, f: &[u8]) -> f64 {
         sum4 += w2 * w2;
     }
     sum4
-}
-
-/// Exact single-function Gowers `||f||_{U^3}^8 = E_{h in F_2^m} [||D_h f||_{U^2}^4]`.
-pub fn gowers_u3_pow8(m: usize, f: &[u8]) -> f64 {
-    let dim = 1usize << m;
-    let mut acc = 0.0f64;
-    let mut deriv = vec![0u8; dim];
-    for h in 0..dim {
-        for x in 0..dim {
-            deriv[x] = f[x] ^ f[x ^ h];
-        }
-        acc += gowers_u2_pow4(m, &deriv);
-    }
-    acc / (dim as f64)
 }
 
 /// Directional-derivative linearity / rank / flat 2-plane statistics for `f : F_2^m -> F_2`:
@@ -1017,7 +895,7 @@ pub fn analyze_single_func(m: usize, f: &[u8]) -> SingleFuncHinges {
             deriv[x] = d;
             fw[x] = if d == 0 { 1 } else { -1 };
         }
-        fwht_i128(&mut fw);
+        fwht(&mut fw);
 
         let mut u2_h = 0.0f64;
         for (i, &w) in fw.iter().enumerate() {
@@ -1037,7 +915,7 @@ pub fn analyze_single_func(m: usize, f: &[u8]) -> SingleFuncHinges {
             // Exact autocorrelation of `D_{h1} f` via second FWHT in `O(m 2^m)`:
             // `sq[h2] = 2^m * sum_x (-1)^{D_{h1} f(x) ^ D_{h1} f(x ^ h2)}`.
             // Thus `sq[h2] == 2^{2m}` iff `D_{h1} D_{h2} f == 0` identically!
-            fwht_i128(&mut sq);
+            fwht(&mut sq);
             for (h2, &corr) in sq.iter().enumerate() {
                 if h2 != 0 && h2 != h1 && corr == full_corr {
                     flat_ordered_pairs += 1;
@@ -1111,7 +989,7 @@ pub fn analyze_joint_phase(m: usize, f: &[u8], g: &[u8]) -> JointPhaseHinges {
         for x in 0..dim {
             buf[x] = if (f[x] ^ f[x ^ h]) == 0 { 1 } else { -1 };
         }
-        fwht_i128(&mut buf);
+        fwht(&mut buf);
         for (k, &w) in buf.iter().enumerate() {
             if w.abs() == n_i128 {
                 f_const_partner[h] = Some(k);
@@ -1123,7 +1001,7 @@ pub fn analyze_joint_phase(m: usize, f: &[u8], g: &[u8]) -> JointPhaseHinges {
         for y in 0..dim {
             buf[y] = if (g[y] ^ g[y ^ h]) == 0 { 1 } else { -1 };
         }
-        fwht_i128(&mut buf);
+        fwht(&mut buf);
         for (k, &w) in buf.iter().enumerate() {
             if w.abs() == n_i128 {
                 g_const_partner[h] = Some(k);
@@ -1146,7 +1024,7 @@ pub fn analyze_joint_phase(m: usize, f: &[u8], g: &[u8]) -> JointPhaseHinges {
     // 2. Exact `||P||_{U^2}^4` via `sum_{u} sum_{v} W_P(u, v)^4`:
     // For fixed `u`, `vec[y] = W_f(y ^ u) * (-1)^{g(y)}`, and `W_P(u, v) = FWHT(vec)[v]`.
     let mut wf: Vec<i128> = f.iter().map(|&b| if b == 0 { 1 } else { -1 }).collect();
-    fwht_i128(&mut wf);
+    fwht(&mut wf);
     let sg: Vec<i128> = g.iter().map(|&b| if b == 0 { 1 } else { -1 }).collect();
 
     let mut slice = vec![0i128; dim];
@@ -1157,7 +1035,7 @@ pub fn analyze_joint_phase(m: usize, f: &[u8], g: &[u8]) -> JointPhaseHinges {
         for y in 0..dim {
             slice[y] = wf[y ^ u] * sg[y];
         }
-        fwht_i128(&mut slice);
+        fwht(&mut slice);
         for &w in &slice {
             let wn = (w as f64) * inv_2m;
             let w2 = wn * wn;

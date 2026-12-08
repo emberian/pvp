@@ -20,7 +20,7 @@ from pvp_core.goi_monotone import (
     weingarten_echo_upper_bound,
 )
 from pvp_core.goi import exec_goi_dyadic
-from pvp_core.kloosterman_triple import PRIM_POLYS, gf2n_mul, gf2n_pow, gf2n_trace_table
+from pvp_core.gf2 import PRIM_POLYS, gf2m_mul, gf2m_pow, gf2m_trace_table
 from pvp_core.two_masa_jarzynski import (
     artin_schreier_point_count_char2,
     build_peierls_diag_dyadic,
@@ -267,21 +267,21 @@ def test_probe3_artin_schreier_point_counting_identity() -> None:
         poly = PRIM_POLYS[n]
         N = 1 << n
         g = len(coeffs)
-        tr = gf2n_trace_table(n, poly)
-        inv = [0] + [gf2n_pow(z, N - 2, n, poly) for z in range(1, N)]
+        tr = gf2m_trace_table(n, poly)
+        inv = [0] + [gf2m_pow(z, N - 2, n, poly) for z in range(1, N)]
         L_vals = [0] * N
         for z in range(1, N):
             iz = inv[z]
-            iz2 = gf2n_mul(iz, iz, n, poly)
+            iz2 = gf2m_mul(iz, iz, n, poly)
             cur = iz
             acc = 0
             for aj in coeffs:
-                acc ^= gf2n_mul(aj, cur, n, poly)
-                cur = gf2n_mul(cur, iz2, n, poly)
+                acc ^= gf2m_mul(aj, cur, n, poly)
+                cur = gf2m_mul(cur, iz2, n, poly)
             L_vals[z] = acc
         h_bits = [int(tr[L_vals[z]]) for z in range(N)]
         for b in range(1, N):
-            wf = sum((-1 if (h_bits[z] ^ int(tr[gf2n_mul(b, z, n, poly)])) else 1) for z in range(N))
+            wf = sum((-1 if (h_bits[z] ^ int(tr[gf2m_mul(b, z, n, poly)])) else 1) for z in range(N))
             pts = artin_schreier_point_count_char2(coeffs, b, n, poly, tr=tr)
             assert wf == pts - N, f"n={n}, b={b}: wf={wf} vs pts-N={pts - N}"
             assert abs(pts - (N + 1)) <= 2 * g * math.sqrt(N) + 1e-9

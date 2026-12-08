@@ -11,17 +11,15 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from pvp_core.gf2 import PRIM_POLYS, fwht_inplace, gf2m_mul, gf2m_trace_table
 from pvp_core.kloosterman_triple import (
     build_kloosterman_schoof_pair,
     build_pauli_group_matrices,
     count_flat_2planes_exhaustive,
-    fwht_inplace,
-    gf2n_mul,
-    gf2n_trace_table,
 )
+from pvp_core.quantum_ops import kron_all, local_clifford_min_branching
 from pvp_core.artin_schreier_otoc import (
     GAUSSIAN_FORRELATION_LIMIT,
-    PRIM_POLYS_EXT,
     SATO_TATE_FORRELATION_LIMIT,
     analyze_laurent_forrelation,
     anf_degree,
@@ -39,9 +37,7 @@ from pvp_core.artin_schreier_otoc import (
     exact_algebraic_immunity,
     feng_liao_yang_bound,
     find_balanced_optimal_ai_laurent,
-    kron_all,
     laurent_key_entropy_bits,
-    local_clifford_min_branching,
     min_operator_entanglement,
     operator_schmidt_entropy,
     psi_bqp_4factor,
@@ -120,14 +116,14 @@ def test_artin_schreier_curve_point_count_identity() -> None:
         ("g=5 sym", [1, 3, 5], [1, 7, 11], 5),
     ]
     for n in (5, 6):
-        poly = PRIM_POLYS_EXT[n]
+        poly = PRIM_POLYS[n]
         N = 1 << n
-        tr = gf2n_trace_table(n, poly)
+        tr = gf2m_trace_table(n, poly)
         for name, a_c, c_c, exp_g in families:
             tt = build_laurent_artin_schreier_tt(n, a_c, c_c)
             for b in range(N):
                 wf = sum(
-                    (-1 if (int(tt[z]) ^ int(tr[gf2n_mul(b, z, n, poly)])) else 1)
+                    (-1 if (int(tt[z]) ^ int(tr[gf2m_mul(b, z, n, poly)])) else 1)
                     for z in range(N)
                 )
                 pts, genus = artin_schreier_curve_point_count(a_c, c_c, b, n, poly=poly, tr=tr)

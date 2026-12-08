@@ -9,6 +9,7 @@ import PvPCore.Algebra
 import PvPCore.Tactics
 import PvPCore.F2
 import PvPCore.FinProd
+import PvPCore.ComplexPair
 import PvPCore.ExactRat
 import PvPCore.Dyadic
 import PvPCore.ZPhi
@@ -223,9 +224,9 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.ZPhi.toZeta10_qdim
 #print axioms PvPCore.ZPhi.golden_galois_signature_flip
 #print axioms PvPCore.dyadic_r8_roots_and_flip
-#print axioms PvPCore.su11_signature_flip_r5
-#print axioms PvPCore.su_indefinite_r7
-#print axioms PvPCore.su11_signature_flip_r8
+#print axioms PvPCore.LinearOrderedCommRing.qDim_root_sheet_signs_r5
+#print axioms PvPCore.LinearOrderedCommRing.qDim_root_sheet_signs_r7
+#print axioms PvPCore.LinearOrderedCommRing.qDim_root_sheet_signs_r8
 
 -- Consolidation: shared algebra, reflective normalizer, canonical forms
 #print axioms PvPCore.matMul_assoc
@@ -258,7 +259,7 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.classical_2wire_xor
 
 -- Hypercube calculus, exact Walsh-Fourier identities, projector trace cancellation
-#print axioms PvPCore.boolean_or_sensitivity_tradeoff
+#print axioms PvPCore.edge_gap_lower_bound
 #print axioms PvPCore.walshCoeff_discDeriv
 #print axioms PvPCore.walsh_level2_derivative_identity
 #print axioms PvPCore.walsh_level2_derivative_double_count
@@ -341,15 +342,14 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.walshCoeff_xorShift
 #print axioms PvPCore.exact_catalytic_requires_every_basis_state
 #print axioms PvPCore.no_degree1_sym_matrix_dj
-#print axioms PvPCore.pauli_exact_1design
-#print axioms PvPCore.pauli_snaps_at_k2
-#print axioms PvPCore.r6_qutrit_cl1_impostor_moments
-#print axioms PvPCore.clifford_stabilizer_exact_3design
-#print axioms PvPCore.clifford_stabilizer_snaps_at_k4
-#print axioms PvPCore.d4_clifford_and_witting_4design_barrier
-#print axioms PvPCore.twoO_exact_3design_snaps_k4
-#print axioms PvPCore.twoI_exact_5design_and_k6_snap_zphi
-#print axioms PvPCore.dictator_sensitivity_tradeoff
+#print axioms PvPCore.pauliCharHistogram_k1_eq_four_pow
+#print axioms PvPCore.pauliCharHistogram_k2_exceeds_two_mul_four_pow
+#print axioms PvPCore.qutritCl1CharHistogram_moments
+#print axioms PvPCore.stabMomentFormula_eq_haar_k1_to_k3
+#print axioms PvPCore.stabMomentFormula_exceeds_haar_k4
+#print axioms PvPCore.d4_charHistogram_moments
+#print axioms PvPCore.twoOCharHistogram_moments
+#print axioms PvPCore.twoICharHistogramZPhi_moments
 #print axioms PvPCore.ctrlDiagOracle_orthogonal
 #print axioms PvPCore.ctrlDiag_clean_zero_exact
 #print axioms PvPCore.bent_deriv_walsh_vanishes_off_hyperplane
@@ -462,6 +462,8 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.multi_cut_2_unbiased
 #print axioms PvPCore.multi_cut_2_second_moment_exact
 #print axioms PvPCore.multi_cut_variance_exponential_blowup
+#print axioms PvPCore.multiCutClearedNum_one_eq_midpoint_1cut
+#print axioms PvPCore.multiCutClearedNum_two_eq_multi_cut_2
 #print axioms PvPCore.multi_cut_r_moment_closed_form
 #print axioms PvPCore.multi_cut_r_exponential_lower_bound
 #print axioms PvPCore.hybrid_gate_verification_soundness
@@ -471,13 +473,13 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.promise_gap_blind_at_midpoint
 
 -- Pillar 16: Wigner-Araki-Yanase obstructions, Åberg marginal catalysis lock, battery drain, & dual-rail DFS
-#print axioms PvPCore.finSum_prod_encodePair
-#print axioms PvPCore.matKron_mul
-#print axioms PvPCore.transpose_matKron
-#print axioms PvPCore.matKron_id
-#print axioms PvPCore.matTrace_matKron
-#print axioms PvPCore.matVec_matKron
-#print axioms PvPCore.ketDot_vecKron
+#print axioms PvPCore.finSum_prod_finPairEncode
+#print axioms PvPCore.rectMatKron_mul
+#print axioms PvPCore.rectMatKron_transpose
+#print axioms PvPCore.rectMatKron_id
+#print axioms PvPCore.matTrace_rectMatKron
+#print axioms PvPCore.rectMatVec_kron
+#print axioms PvPCore.ringVecDot_rectVecKron
 #print axioms PvPCore.matTrace_partialTraceCat
 #print axioms PvPCore.matTrace_partialTraceSys
 #print axioms PvPCore.partialTraceCat_matKron
@@ -605,7 +607,6 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.one_design_c1_overlap_norm_sum
 #print axioms PvPCore.prsMembershipScore_exact_mean_on_1design
 #print axioms PvPCore.prsMembershipScore_exact_mean_on_2design
-#print axioms PvPCore.classical_oracle_query_state_blind
 #print axioms PvPCore.prsMembershipScore_ge_one_on_family
 #print axioms PvPCore.swapTest_uniform_key_in_offPromiseZone
 #print axioms PvPCore.capp_prs_continuous_scaled_gap
@@ -658,12 +659,12 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.idempVanishPoly_nonzero_formal_yet_zero_on_cube
 
 -- Pillar 21: Quantum natural proofs barrier (arXiv:2610.06826), Lipschitz magic trap, & O(3, Z[1/sqrt(2)]) 2-adic evasion
-#print axioms PvPCore.acceptCount_le_card
-#print axioms PvPCore.acceptCount_eq_zero_of_forall_false
-#print axioms PvPCore.acceptCount_add_neg
+#print axioms PvPCore.finCount_le
+#print axioms PvPCore.finCount_eq_zero_iff
+#print axioms PvPCore.finCount_add_compl
 #print axioms PvPCore.isConstructiveOnTrunc_of_margin
 #print axioms PvPCore.disjoint_of_constructive_refl
-#print axioms PvPCore.acceptCount_ge_of_yes_witnesses
+#print axioms PvPCore.finCount_ge_of_yes_witnesses
 #print axioms PvPCore.unitary_natural_proofs_barrier
 #print axioms PvPCore.unitary_natural_proofs_barrier_of_large
 #print axioms PvPCore.cNormSq_scaleStatePhase_of_unit
@@ -939,8 +940,9 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.cubeSum_cauchy_schwarz_int
 #print axioms PvPCore.fourier_l1_bounded_forrelation_approx
 #print axioms PvPCore.forrelation_heavy_fourier_parseval_approx
-#print axioms PvPCore.width2_robp_state_fourier_l1_le
+#print axioms PvPCore.width2_robp_cp_rank_le_succ
 #print axioms PvPCore.width2_robp_fourier_l1_le
+#print axioms PvPCore.readOnceCNFROBP3_eval
 #print axioms PvPCore.width2_robp_permuted_2forr_bound
 #print axioms PvPCore.width2_robp_rank1_decomp
 #print axioms PvPCore.width2_vs_permuted_robp_exact_eval
@@ -1039,14 +1041,10 @@ import PvPCore.GoldenVectorAssurance
 -- Pillar 29: Double critical ROBP width threshold (w*_exact = 3 < w*_approx = 4), exact 11/4 3-step L1-contraction, & White-Box Extremal Forrelation cryptanalysis
 #print axioms PvPCore.w3ef_forrSum_le_fourierL1
 #print axioms PvPCore.w3ef_parseval
-#print axioms PvPCore.w3ef_width2_affine_recurrence
-#print axioms PvPCore.w3ef_width2_cp_rank_le_succ
-#print axioms PvPCore.w3ef_width2_fourier_l1_le_succ
-#print axioms PvPCore.w3ef_width2_forrelation_bound
-#print axioms PvPCore.w3ef_finProd_bijection
+#print axioms PvPCore.finProd_bijection
 #print axioms PvPCore.w3ef_rank1_permuted_forr_eq
 #print axioms PvPCore.finXor_bijection
-#print axioms PvPCore.w3ef_cnfROBP_eval
+#print axioms PvPCore.w3ef_or2ROBP_eval_iff
 #print axioms PvPCore.w3ef_evenParityGroupsROBP_eval
 #print axioms PvPCore.w3ef_grouped_evenParityROBP_eq_inDualCopy
 #print axioms PvPCore.w3ef_inDualCopy_walsh_expansion
@@ -1065,7 +1063,6 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.w3ef_width3_fourier_l1_le
 #print axioms PvPCore.w3ef_width3_forrelation_sixth_pow_decay
 #print axioms PvPCore.w3ef_no_width3_bent_for_N_ge_3
-#print axioms PvPCore.w3ef_no_width3_robp_bent_ge_4
 #print axioms PvPCore.w3ef_no_width3_bent_for_N_ge_4
 #print axioms PvPCore.w3ef_extremal_single_point_sign
 #print axioms PvPCore.w3ef_extremal_forrSum_eq
@@ -1079,7 +1076,7 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.w3ef_cubic_block_slice_kernel
 #print axioms PvPCore.w3ef_mm_subspace_single_query_break
 
--- End-to-End Relativized Mixed-Oracle Quantum Circuit Lower Bound, BFM+25 QCL^O <= EQP^O, & CL^O !<= QCL^O Separation
+-- End-to-End Relativized Mixed-Oracle Quantum Circuit Lower Bound, BFM+25 QCL^O <= EQP^O, & CL^O ⊈ QCL^O Separation
 #print axioms PvPCore.exists_nonzero_kernel_complex
 #print axioms PvPCore.complex_linIndep_card_le
 #print axioms PvPCore.allMatchings_nodup
@@ -1116,7 +1113,7 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.cl_separates_from_qcl_on_oracleSlice
 
 -- Gate-Level {X, CNOT, Toffoli} Syntax.CircuitCode Compiler & Polynomial Size Bounds for HeavyTailQCL (RCLP <= EQ_U CL & CL/poly <= EQ_U CL/poly)
-#print axioms PvPCore.evalCircuitMat_perm_of_basisAction
+#print axioms PvPCore.evalGateMat_of_isClassicalGate
 #print axioms PvPCore.evalCircuitMat_reverse_inv
 #print axioms PvPCore.applyCircuitTensor_eq_applyBijectionTensor
 #print axioms PvPCore.mcxClean_toffoliOnly
@@ -1155,7 +1152,6 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.compileBennettProbe_length_le
 #print axioms PvPCore.compileBennettProbe_exact_action
 #print axioms PvPCore.compiled_rclp_evalCircuitMat_exact
-#print axioms PvPCore.compiled_rclp_realizesCatalytic
 #print axioms PvPCore.compileXorShift_toffoliOnly
 #print axioms PvPCore.compileXorShift_length_le
 #print axioms PvPCore.compileShiftedProbeInc_exact_action
@@ -1205,10 +1201,9 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.hpw_ising_3d_compact_barrier_600_in_1000_spins
 
 -- Pillar 31: Weinberg-Witten spin-2 no-go vs. spin-1 survival, linearized graviton TT-polarization threshold d >= 3, positive-mass U1 multipole cancellation, & sub-horizon reflective fixed point
-#print axioms PvPCore.wwr_dyadicQ_inv2_spec
-#print axioms PvPCore.wwr_dyadicQ_sqrt2_sq
-#print axioms PvPCore.wwr_ZSqrt2_instCommRingOps
-#print axioms PvPCore.wwr_ZSqrt2_s2_sq
+#print axioms PvPCore.DyadicQ.half_add_half
+#print axioms PvPCore.DyadicQ.sqrt2_sq_eq_one_add_one
+#print axioms PvPCore.DyadicQ.sqrt2_mul_half
 #print axioms PvPCore.wwr_R45_orth_left
 #print axioms PvPCore.wwr_R45_orth_right
 #print axioms PvPCore.wwr_R45_preserves_minkowski
@@ -1350,12 +1345,11 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.btf_oneway_kickback_expectation
 #print axioms PvPCore.btf_oneway_walshDecoder_completeness
 #print axioms PvPCore.btf_ip2_walsh_pair
-#print axioms PvPCore.btf_ip2_walsh_orthogonality
+#print axioms PvPCore.walsh_orthogonality_cube
 #print axioms PvPCore.btf_vandam_prbox_1bit_ip2_collapse
 
 -- BQSkinCL Dephasing-as-Liberation, 4-Pass Catalytic IP_2, Nayak-Salzman/CvDNT98 Entanglement-Assisted Bound, Irreversible 4-Pass CPTP Bound, & 3+1D Holographic Inversion
-#print axioms PvPCore.tci_complex_cauchy_schwarz
-#print axioms PvPCore.tci_walshMat_mul_self
+#print axioms PvPCore.walshMat_mul_self
 #print axioms PvPCore.tci_bulkPinch_idempotent
 #print axioms PvPCore.tci_bulkPinch_trace_eq
 #print axioms PvPCore.tci_bulkPinch_eq_kraus
@@ -1383,6 +1377,7 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.tci_coherent_vs_dephased_variable_time_dichotomy
 #print axioms PvPCore.tci_classical_catalytic_query_collapse
 #print axioms PvPCore.tci_classical_catalytic_query_collapse_uniform
+#print axioms PvPCore.StepwiseCLOracleMachine.query_collapse
 #print axioms PvPCore.tci_canonicalBalanced_isBalanced
 #print axioms PvPCore.tci_skin_dj_1query_exact
 #print axioms PvPCore.tci_skin_bv_1query_exact
@@ -1542,7 +1537,6 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.crk4_iqp_amplitude_eq_4forr_exact
 #print axioms PvPCore.crk4_disjointCCZShiftedROBP4_eval
 #print axioms PvPCore.crk4_bipartite_iqp_eq_width4_4forr
-#print axioms PvPCore.crk4_readOnceCNFROBP3_eval
 #print axioms PvPCore.crk4_copyBlocksROBP3_eval
 #print axioms PvPCore.crk4_width3_inner_4forr_sat_identity
 #print axioms PvPCore.crk4_crossed_4forr_embeds_cubic_iqp
@@ -1599,6 +1593,7 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.f2mPolyEval_mulLinear
 #print axioms PvPCore.f2mVanishingProd_root
 #print axioms PvPCore.reed_solomon_root_factored_pinned_isotropic_subspace
+#print axioms PvPCore.reed_solomon_gf16_pinned_isotropic_subspace
 #print axioms PvPCore.grover_quadratic_amplification_pos_steps
 #print axioms PvPCore.grover_vs_classical_or_quadratic_gap_pos_steps
 #print axioms PvPCore.williamsEasyWitnessLaw_padded_hardTable_model
@@ -1649,7 +1644,8 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.smg_fkGroundState_zero_single_majorana
 #print axioms PvPCore.smg_fkGroundState_zero_bilinear_condensates
 #print axioms PvPCore.smg_majorana16_clifford_relations
-#print axioms PvPCore.smg_chiral_16mode_mirror_gapping_and_sm16_weld
+#print axioms PvPCore.smg_two_octet_16majorana_gap
+#print axioms PvPCore.smg_sm15_vs_sm16_weyl_count_arithmetic
 
 -- Mechanized Lean <-> Rust 7-Subsystem Golden-Vector Parity Assurance
 #print axioms PvPCore.gva_gf16_gf32_kloosterman_vectors
@@ -1705,16 +1701,18 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.cAdjoint_matSub
 #print axioms PvPCore.cAdjoint_matScale
 #print axioms PvPCore.cAdjoint_matMul
-#print axioms PvPCore.cAdjoint_matKron
+#print axioms PvPCore.cAdjoint_rectMatKron
 #print axioms PvPCore.isUnitaryMat_cAdjoint
 #print axioms PvPCore.isUnitaryMat_mul
-#print axioms PvPCore.isUnitaryMat_matKron
+#print axioms PvPCore.isUnitaryMat_rectMatKron
 #print axioms PvPCore.cInner_zero_left
 #print axioms PvPCore.cInner_zero_right
 #print axioms PvPCore.cInner_add_left
 #print axioms PvPCore.cInner_add_right
 #print axioms PvPCore.cInner_sub_left
 #print axioms PvPCore.cInner_sub_right
+#print axioms PvPCore.cInner_scale_left
+#print axioms PvPCore.cInner_cMatVec_unitary
 #print axioms PvPCore.cMatVec_zero
 #print axioms PvPCore.cMatVec_id
 #print axioms PvPCore.cMatVec_add
@@ -1728,6 +1726,11 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.normSq_nonneg
 #print axioms PvPCore.normSq_eq_zero_iff
 #print axioms PvPCore.cNormSq_nonneg
+#print axioms PvPCore.cNormSq_eq_zero_iff
+#print axioms PvPCore.cInner_normSq_le_mul_cNormSq
+#print axioms PvPCore.ComplexPair.mul_eq_zero
 #print axioms PvPCore.cNormSq_cMatVec_of_unitary
 #print axioms PvPCore.matCast_cAdjoint
 #print axioms PvPCore.matCast_unitary
+#print axioms PvPCore.intAbs_le_iff
+#print axioms PvPCore.f4Trace

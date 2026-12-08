@@ -61,29 +61,6 @@ theorem normSq_cInner_self_unit {D : Nat} {ψ : CState D R} (hψ : cNormSq ψ = 
     normSq (cInner ψ ψ) = 1 := by
   rw [cInner_self_eq_ofReal_cNormSq, hψ, normSq_ofReal, one_mul]
 
-theorem cInner_cMatVec_unitary {D : Nat} {U : Mat D D (ComplexPair R)}
-    (hU : IsUnitaryMat U) (u v : CState D R) :
-    cInner (cMatVec U u) (cMatVec U v) = cInner u v := by
-  have hid : cMatVec (matId D) u = u := by
-    funext i; unfold cMatVec matId
-    rw [finSum_congr (g := fun j => if i = j then u i else 0)
-      (fun j => by by_cases h : i = j <;> simp [h, one_mul, zero_mul])]
-    exact finSum_single_right i (u i)
-  calc cInner (cMatVec U u) (cMatVec U v)
-      = cQuadForm (cMatVec U u) U v := rfl
-    _ = cInner (cMatVec (cAdjoint U) (cMatVec U u)) v := cQuadForm_eq_adjoint_left _ U v
-    _ = cInner u v := by
-        congr 1; funext k; unfold cMatVec
-        calc finSum (fun i => cAdjoint U k i * finSum (fun j => U i j * u j))
-            = finSum (fun i => finSum (fun j => cAdjoint U k i * (U i j * u j))) :=
-                finSum_congr (fun _ => (finSum_mul_left _ _).symm)
-          _ = finSum (fun j => finSum (fun i => (cAdjoint U k i * U i j) * u j)) := by
-                rw [finSum_comm]
-                exact finSum_congr (fun _ => finSum_congr (fun _ => (mul_assoc _ _ _).symm))
-          _ = finSum (fun j => matMul (cAdjoint U) U k j * u j) :=
-                finSum_congr (fun _ => finSum_mul_right _ _)
-          _ = u k := by rw [hU.1]; exact congrFun hid k
-
 theorem cFrobNormSq_sub_comm {m n : Nat} (A B : Mat m n (ComplexPair R)) :
     cFrobNormSq (matSub A B) = cFrobNormSq (matSub B A) := by
   unfold cFrobNormSq matSub
@@ -157,68 +134,6 @@ end RingIdentities
 
 section OrderedIdentities
 variable {R : Type} [LinearOrderedCommRing R]
-
-theorem cNormSq_eq_zero_iff {D : Nat} (u : CState D R) :
-    cNormSq u = 0 ↔ ∀ i : Fin D, u i = 0 := by
-  unfold cNormSq
-  induction D with
-  | zero => exact ⟨fun _ i => i.elim0, fun _ => rfl⟩
-  | succ D ih =>
-      simp only [finSum]
-      have h1 : le 0 (finSum (fun i : Fin D => normSq (u i.castSucc))) :=
-        finSum_nonneg (fun i => normSq_nonneg _)
-      have h2 : le 0 (normSq (u (Fin.last D))) := normSq_nonneg _
-      refine ⟨fun hz i => ?_, fun hall => ?_⟩
-      · have hlast0 : normSq (u (Fin.last D)) = 0 := by
-          rcases h2 with hpos | heq
-          · exact absurd (hz ▸ add_pos_of_nonneg_of_pos h1 hpos) (lt_irrefl 0)
-          · exact heq.symm
-        have hinit0 : finSum (fun j : Fin D => normSq (u j.castSucc)) = 0 := by
-          rw [hlast0, add_zero] at hz; exact hz
-        refine Fin.lastCases ((normSq_eq_zero_iff _).mp hlast0) ?_ i
-        intro j; exact (ih (fun k => u k.castSucc)).mp hinit0 j
-      · rw [(ih (fun k => u k.castSucc)).mpr (fun k => hall k.castSucc),
-            (normSq_eq_zero_iff _).mpr (hall (Fin.last D)), add_zero]
-
-/-- **General Division-Free Cauchy-Schwarz Inequality (`cInner_normSq_le_mul_cNormSq`)**:
-    `|⟨u | v⟩|² ≤ ‖u‖² · ‖v‖²` over any `LinearOrderedCommRing R` (`100%` Choice-free). -/
-theorem cInner_normSq_le_mul_cNormSq {D : Nat} (u v : CState D R) :
-    le (normSq (cInner u v)) (cNormSq u * cNormSq v) := by
-  rcases cNormSq_nonneg u with hu_pos | hu_zero
-  · let α := cNormSq u
-    let μ := cInner u v
-    let w : CState D R := fun i => ofReal α * v i - μ * u i
-    have hw_nn : le 0 (cNormSq w) := cNormSq_nonneg w
-    have hw_eq : cNormSq w = α * (α * cNormSq v - normSq μ) := by
-      apply ofReal_injective; rw [← cInner_self_eq_ofReal_cNormSq]
-      have hpt : ∀ i : Fin D, conj (w i) * w i =
-          ((ofReal α * ofReal α) * (conj (v i) * v i) -
-            (ofReal α * μ) * (conj (v i) * u i) -
-            (ofReal α * conj μ) * (conj (u i) * v i)) +
-            (conj μ * μ) * (conj (u i) * u i) := fun i => by
-        dsimp [w]; rw [conj_sub, conj_mul, conj_mul, conj_ofReal]; poly_ring_r
-      unfold cInner
-      rw [finSum_congr hpt, finSum_add, finSum_sub, finSum_sub,
-          finSum_mul_left, finSum_mul_left, finSum_mul_left, finSum_mul_left]
-      change ((ofReal α * ofReal α) * cInner v v -
-              (ofReal α * μ) * cInner v u -
-              (ofReal α * conj μ) * cInner u v) +
-             (conj μ * μ) * cInner u u = ofReal (α * (α * cNormSq v - normSq μ))
-      rw [← conj_cInner u v, cInner_self_eq_ofReal_cNormSq v, cInner_self_eq_ofReal_cNormSq u,
-          mul_assoc (ofReal α) μ (conj (cInner u v)),
-          mul_assoc (ofReal α) (conj μ) (cInner u v)]
-      dsimp [μ]
-      rw [mul_conj, conj_mul_self, ofReal_mul, ofReal_sub, ofReal_mul]
-      dsimp [α]; poly_ring_r
-    rw [hw_eq] at hw_nn
-    have h0 : le (α * 0) (α * (α * cNormSq v - normSq μ)) := by rwa [mul_zero]
-    exact (le_iff_sub_nonneg _ _).mpr (le_of_mul_le_mul_left_pos hu_pos h0)
-  · have hu0 : ∀ i : Fin D, u i = 0 := (cNormSq_eq_zero_iff u).mp hu_zero.symm
-    have hinner0 : cInner u v = 0 := by
-      unfold cInner
-      exact finSum_eq_zero (fun i => by rw [hu0 i]; ext <;> simp <;> poly_ring_r)
-    rw [hinner0, normSq_zero_c, ← hu_zero, zero_mul]
-    exact le_refl 0
 
 theorem normSq_add_le_two_mul (z w : ComplexPair R) :
     le (normSq (z + w)) (natCast 2 * (normSq z + normSq w)) := by
@@ -378,7 +293,7 @@ theorem HasSmoothStateKtLe_stability {P : Type} {D : Nat} {descLen : P → Nat}
     rw [le_iff_sub_nonneg, show ε2 - (1 - normSq (cInner ψ φ)) =
         normSq (cInner ψ φ) - (1 - ε2) by poly_ring_r]
     exact (le_iff_sub_nonneg _ _).mp hclose
-  have hsum := mul_le_mul_of_nonneg_left_ord (natCast_nonneg 2) (add_le_add_ord loss1 loss2)
+  have hsum := mul_le_mul_of_nonneg_left (natCast_nonneg 2) (add_le_add_ord loss1 loss2)
   have htot := le_trans htri hsum
   rw [le_iff_sub_nonneg] at htot ⊢
   rwa [show normSq (cInner (S p) φ) - (1 - natCast 2 * (ε1 + ε2)) =
@@ -429,15 +344,15 @@ theorem reducedSysState_symm {dS dE : Nat} (ψ : Fin (dS * dE) → R) :
   exact finSum_congr (fun τ => mul_comm _ _)
 
 theorem reducedSysState_vecKron_unit {dS dE : Nat} (u : Fin dS → R) (τ : Fin dE → R)
-    (hτ : ringVecDot τ τ = 1) : reducedSysState (vecKron u τ) = projKet u := by
+    (hτ : ringVecDot τ τ = 1) : reducedSysState (rectVecKron u τ) = projKet u := by
   unfold reducedSysState
-  rw [← matKron_projKet, partialTraceCat_matKron, matTrace_projKet, hτ]
+  rw [← rectMatKron_projKet, partialTraceCat_matKron, matTrace_projKet, hτ]
   funext i j; exact one_mul _
 
 /-- Local Born-rule expectation on a purification equals expectation on its `reducedSysState`. -/
 theorem purification_local_measurement_eq_marginal {dS dE : Nat}
     (M : Mat dS dS R) (ψ : Fin (dS * dE) → R) :
-    ringVecDot ψ (rectMatVec (matKron M (matId dE)) ψ) = matTrace (matMul M (reducedSysState ψ)) := by
+    ringVecDot ψ (rectMatVec (rectMatKron M (matId dE)) ψ) = matTrace (matMul M (reducedSysState ψ)) := by
   rw [← matTrace_mul_projKet, trace_matKron_id_right]; rfl
 
 theorem statePurity_eq_frobNormSq_of_symm {d : Nat} {ρ : Mat d d R} (hSymm : transpose ρ = ρ) :
@@ -875,22 +790,6 @@ theorem prsMembershipScore_exact_mean_on_2design {K M D : Nat}
       natCast K * natCast M :=
   prsMembershipScore_exact_mean_on_1design G hG_unit E.to1Design
 
-/-- **Classical-Oracle (`NP`) Blindness to Quantum Input States (`classical_oracle_query_state_blind`)**:
-    Any classical oracle algorithm `A : (Q_cl → Bool) → Bool` whose oracle queries are purely
-    classical strings `q : Q_cl` (independent of the quantum state `φ : CState D R`) achieves
-    exact `0` scaled distinguishing advantage (`prsScaledAdvantage = 0`) for every oracle `L`. -/
-theorem classical_oracle_query_state_blind {Q_cl : Type} {K M D : Nat}
-    (A : (Q_cl → Bool) → Bool) (L : Q_cl → Bool)
-    (G : Fin K → CState D R) (H : Fin M → CState D R) :
-    (prsScaledAdvantage (fun _ : CState D R => A L) G H : R) = 0 := by
-  unfold prsScaledAdvantage prsAcceptCount
-  cases A L with
-  | true =>
-      simp only [↓reduceIte, finSum_one]
-      poly_ring_r
-  | false =>
-      simp only [Bool.false_eq_true, ↓reduceIte, finSum_zero, mul_zero, sub_self]
-
 end SchismRing
 
 section SchismOrdered
@@ -977,11 +876,11 @@ theorem capp_prs_continuous_scaled_gap {K M D : Nat} {ε : R}
       (finSum (fun m : Fin M => prsMembershipScore G (E.φ m)) + natCast M * ε) := by
     rw [← finSum_one M, ← finSum_mul_right, ← finSum_add, le_iff_sub_nonneg, ← finSum_sub]
     exact finSum_nonneg (fun m => by rw [one_mul]; exact (le_iff_sub_nonneg _ _).mp (hE_pt m))
-  have hDE_sum := mul_le_mul_of_nonneg_left_ord (natCast_nonneg D) hE_sum
+  have hDE_sum := mul_le_mul_of_nonneg_left (natCast_nonneg D) hE_sum
   rw [left_distrib, prsMembershipScore_exact_mean_on_1design G hG_unit E] at hDE_sum
-  have hDG_sum := mul_le_mul_of_nonneg_left_ord
+  have hDG_sum := mul_le_mul_of_nonneg_left
     (mul_nonneg (natCast_nonneg D) (natCast_nonneg M)) hG_sum
-  have hKE_sum := mul_le_mul_of_nonneg_left_ord (natCast_nonneg K) hDE_sum
+  have hKE_sum := mul_le_mul_of_nonneg_left (natCast_nonneg K) hDE_sum
   rw [le_iff_sub_nonneg,
       show natCast D * (natCast M * finSum (fun k : Fin K => O.estimate (G k)) -
              natCast K * finSum (fun m : Fin M => O.estimate (E.φ m))) -
@@ -1084,7 +983,7 @@ theorem capp_breaks_bounded_key_prs {K M D : Nat} {ε : R}
     unfold prsAcceptCount
     rw [← finSum_mul_left, ← finSum_mul_left, le_iff_sub_nonneg, ← finSum_sub]
     exact finSum_nonneg (fun m => (le_iff_sub_nonneg _ _).mp (hmarkov_pt m))
-  have hmarkov_D := mul_le_mul_of_nonneg_left_ord (natCast_nonneg D) hmarkov_sum
+  have hmarkov_D := mul_le_mul_of_nonneg_left (natCast_nonneg D) hmarkov_sum
   rw [show natCast D * (natCast 4 * finSum (fun m : Fin M => prsMembershipScore G (E.φ m))) =
       natCast 4 * (natCast D * finSum (fun m : Fin M => prsMembershipScore G (E.φ m))) by poly_ring_r,
       prsMembershipScore_exact_mean_on_1design G hG_unit E] at hmarkov_D
@@ -1193,7 +1092,7 @@ end SchismBooleanDecider
 
 /-- Concrete `DyadicQ` non-vacuity check for `capp_breaks_bounded_key_prs` (`D = 4, K = 1, M = 4`):
     1-key 2-qubit Bell family vs. 4-state computational-basis 1-design, exact `CAPPOracle` (`ε = 0`),
-    accepting `1 / 1` of `G` and rejecting `3 / 4` (`≥ 1/2`) of the 1-design. -/
+    accepting `1 / 1` of `G` and rejecting `4 / 4` (`≥ 1/2`) of the 1-design. -/
 theorem dyadic_capp_breaks_prs_witness :
     let bellKey : Fin 1 → CState 4 DyadicQ :=
       fun _ idx => ComplexPair.ofReal (psiBell00 idx)
@@ -1221,39 +1120,13 @@ theorem bool_table_card_le_two_pow {N Q : Nat} (O_for : Fin N → (Fin Q → Boo
   fin_card_le_of_inj (fun i => basisIndex (O_for i))
     (fun i j h => hinj i j (basisIndex_injective h))
 
-/-- Constructive floor base-2 logarithm `⌊log₂ N⌋` (`natLog2Floor 0 = 0`, `natLog2Floor 1 = 0`). -/
-def natLog2Floor (n : Nat) : Nat :=
-  if n < 2 then 0 else 1 + natLog2Floor (n / 2)
-termination_by n
-decreasing_by omega
+theorem two_pow_log2_le {n : Nat} (hn : 1 ≤ n) : 2 ^ Nat.log2 n ≤ n :=
+  Nat.log2_self_le (by omega)
 
-theorem two_pow_natLog2Floor_le : ∀ {n : Nat}, 1 ≤ n → 2 ^ natLog2Floor n ≤ n := by
-  intro n
-  induction n using Nat.strongRecOn with
-  | ind n ih =>
-      intro hn
-      unfold natLog2Floor
-      by_cases hlt : n < 2
-      · simp [hlt, hn]
-      · simp only [hlt, ↓reduceIte]
-        have hdiv : 1 ≤ n / 2 := by omega
-        have hrec := ih (n / 2) (by omega) hdiv
-        rw [Nat.pow_add, Nat.pow_one]
-        have : 2 * (n / 2) ≤ n := Nat.mul_div_le n 2
-        omega
-
-theorem lt_two_pow_succ_natLog2Floor : ∀ n : Nat, n < 2 ^ (natLog2Floor n + 1) := by
-  intro n
-  induction n using Nat.strongRecOn with
-  | ind n ih =>
-      unfold natLog2Floor
-      by_cases hlt : n < 2
-      · simp only [hlt, ↓reduceIte]
-      · simp only [hlt, ↓reduceIte]
-        have hrec := ih (n / 2) (by omega)
-        rw [show 1 + natLog2Floor (n / 2) + 1 = (natLog2Floor (n / 2) + 1) + 1 by omega,
-            Nat.pow_succ]
-        omega
+theorem lt_two_pow_succ_log2 (n : Nat) : n < 2 ^ (Nat.log2 n + 1) := by
+  rcases Nat.eq_zero_or_pos n with rfl | hpos
+  · decide
+  · exact (Nat.log2_lt (by omega)).mp (Nat.lt_succ_self _)
 
 /-- Boolean list prefix check `isBoolPrefix p₁ p₂ = true ↔ p₁ <+: p₂`. -/
 def isBoolPrefix : List Bool → List Bool → Bool
@@ -1356,48 +1229,12 @@ theorem plain_short_code_card_le {C k : Nat} (short : Fin C → List Bool)
       (fun a b h => hinj a b (bitstringIndex_injective _ _ (congrArg Fin.val h)))
     omega
 
-/-- Constructive `Nat` count of `true` entries of `pred : Fin N → Bool`. -/
-def oracleBoolCount : {N : Nat} → (Fin N → Bool) → Nat
-  | 0, _ => 0
-  | N + 1, pred =>
-      oracleBoolCount (fun i : Fin N => pred i.castSucc) +
-        (if pred (Fin.last N) then 1 else 0)
-
-theorem oracleBoolCount_add_neg : ∀ {N : Nat} (pred : Fin N → Bool),
-    oracleBoolCount pred + oracleBoolCount (fun i => !pred i) = N
-  | 0, _ => rfl
-  | N + 1, pred => by
-      simp only [oracleBoolCount]
-      have ih := oracleBoolCount_add_neg (fun i : Fin N => pred i.castSucc)
-      by_cases hlast : pred (Fin.last N) = true
-      · simp [hlast]; omega
-      · have hfls : pred (Fin.last N) = false := Bool.eq_false_iff.mpr hlast
-        simp [hfls]; omega
-
-theorem oracleBoolCount_const_true : ∀ N : Nat, oracleBoolCount (fun _ : Fin N => true) = N
-  | 0 => rfl
-  | N + 1 => by
-      simp only [oracleBoolCount, ↓reduceIte]
-      rw [oracleBoolCount_const_true N]
-
-theorem oracleBoolCount_mono : ∀ {N : Nat} (p q : Fin N → Bool),
-    (∀ i : Fin N, p i = true → q i = true) → oracleBoolCount p ≤ oracleBoolCount q
-  | 0, _, _, _ => Nat.le_refl 0
-  | N + 1, p, q, himp => by
-      simp only [oracleBoolCount]
-      have ih := oracleBoolCount_mono (fun i => p i.castSucc) (fun i => q i.castSucc)
-        (fun i hp => himp i.castSucc hp)
-      cases hp : p (Fin.last N)
-      · simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
-        exact Nat.le_trans ih (Nat.le_add_right _ _)
-      · rw [himp (Fin.last N) hp]; simp only [↓reduceIte]; omega
-
-/-- Constructive order-preserving embedding `Fin (oracleBoolCount pred) ↪ {i : Fin N // pred i = true}`. -/
+/-- Constructive order-preserving embedding `Fin (finCount pred) ↪ {i : Fin N // pred i = true}`. -/
 def extractTrueFin : {N : Nat} → (pred : Fin N → Bool) →
-    Fin (oracleBoolCount pred) → {i : Fin N // pred i = true}
+    Fin (finCount pred) → {i : Fin N // pred i = true}
   | 0, _, idx => idx.elim0
   | N + 1, pred, idx =>
-      let initCnt := oracleBoolCount (fun i : Fin N => pred i.castSucc)
+      let initCnt := finCount (fun i : Fin N => pred i.castSucc)
       if hlt : idx.val < initCnt then
         let sub := extractTrueFin (fun i : Fin N => pred i.castSucc) ⟨idx.val, hlt⟩
         ⟨sub.1.castSucc, sub.2⟩
@@ -1412,26 +1249,26 @@ def extractTrueFin : {N : Nat} → (pred : Fin N → Bool) →
         ⟨Fin.last N, hlast⟩
 
 theorem extractTrueFin_injective : ∀ {N : Nat} (pred : Fin N → Bool)
-    (a b : Fin (oracleBoolCount pred)),
+    (a b : Fin (finCount pred)),
     (extractTrueFin pred a).1 = (extractTrueFin pred b).1 → a = b
   | 0, _, a, _, _ => a.elim0
   | N + 1, pred, a, b, heq => by
       dsimp only [extractTrueFin] at heq
-      by_cases ha : a.val < oracleBoolCount (fun i : Fin N => pred i.castSucc)
-      · by_cases hb : b.val < oracleBoolCount (fun i : Fin N => pred i.castSucc)
+      by_cases ha : a.val < finCount (fun i : Fin N => pred i.castSucc)
+      · by_cases hb : b.val < finCount (fun i : Fin N => pred i.castSucc)
         · simp only [ha, hb, ↓reduceDIte] at heq
           have hsub := extractTrueFin_injective (fun i : Fin N => pred i.castSucc)
             ⟨a.val, ha⟩ ⟨b.val, hb⟩ (Fin.castSucc_inj.mp heq)
-          exact Fin.ext (congrArg (Fin.val (n := oracleBoolCount (fun i => pred i.castSucc))) hsub)
+          exact Fin.ext (congrArg (Fin.val (n := finCount (fun i => pred i.castSucc))) hsub)
         · simp only [ha, hb, ↓reduceDIte] at heq
           exact absurd heq (Fin.castSucc_ne_last _)
-      · by_cases hb : b.val < oracleBoolCount (fun i : Fin N => pred i.castSucc)
+      · by_cases hb : b.val < finCount (fun i : Fin N => pred i.castSucc)
         · simp only [ha, hb, ↓reduceDIte] at heq
           exact absurd heq.symm (Fin.castSucc_ne_last _)
         · have ha_lt := a.isLt; have hb_lt := b.isLt
-          change a.val < oracleBoolCount (fun i : Fin N => pred i.castSucc) +
+          change a.val < finCount (fun i : Fin N => pred i.castSucc) +
             (if pred (Fin.last N) = true then 1 else 0) at ha_lt
-          change b.val < oracleBoolCount (fun i : Fin N => pred i.castSucc) +
+          change b.val < finCount (fun i : Fin N => pred i.castSucc) +
             (if pred (Fin.last N) = true then 1 else 0) at hb_lt
           by_cases hp : pred (Fin.last N) = true
           · simp only [hp, ↓reduceIte] at ha_lt hb_lt
@@ -1543,7 +1380,7 @@ theorem separated_states_require_distinct_oracles_fidelity {D Q N : Nat}
         rw [le_iff_sub_nonneg, show δ - (1 - normSq (cInner (synthFromOracle (O_for i)) (ψ j))) =
             normSq (cInner (synthFromOracle (O_for i)) (ψ j)) - (1 - δ) by poly_ring_r]
         exact (le_iff_sub_nonneg _ _).mp hj
-      have hbd := le_trans htri (mul_le_mul_of_nonneg_left_ord (natCast_nonneg 2) (add_le_add_ord l1 l2))
+      have hbd := le_trans htri (mul_le_mul_of_nonneg_left (natCast_nonneg 2) (add_le_add_ord l1 l2))
       have hfid : HasFidelityAtLeast (1 - natCast 4 * δ) (ψ i) (ψ j) := by
         unfold HasFidelityAtLeast
         rw [le_iff_sub_nonneg, show normSq (cInner (ψ i) (ψ j)) - (1 - natCast 4 * δ) =
@@ -1572,51 +1409,51 @@ theorem aaronson_kuperberg_prefixFree_incompressibility {D Q N : Nat}
     (progOf : Fin N → List Bool)
     (hdec : ∀ i : Fin N, decode (progOf i) = some (O_for i))
     (hpf : ∀ a b : Fin N, progOf a ≠ progOf b → isBoolPrefix (progOf a) (progOf b) = false) :
-    N ≤ 2 * oracleBoolCount (fun i : Fin N => decide (natLog2Floor N ≤ (progOf i).length)) ∧
-    N ≤ 2 * oracleBoolCount (fun i : Fin N => decide (natLog2Floor N - 1 ≤ (progOf i).length)) := by
+    N ≤ 2 * finCount (fun i : Fin N => decide (Nat.log2 N ≤ (progOf i).length)) ∧
+    N ≤ 2 * finCount (fun i : Fin N => decide (Nat.log2 N - 1 ≤ (progOf i).length)) := by
   have ⟨hinj_O, _⟩ := separated_states_require_distinct_oracles synthFromOracle Close ε htri ψ hsep O_for happrox
   have hinj_prog : ∀ i j : Fin N, progOf i = progOf j → i = j := fun i j hp => by
     have hd : some (O_for i) = some (O_for j) := by rw [← hdec i, ← hdec j, hp]
     exact hinj_O i j (Option.some.inj hd)
-  have hpart : oracleBoolCount (fun i : Fin N => decide (natLog2Floor N ≤ (progOf i).length)) +
-      oracleBoolCount (fun i : Fin N => !decide (natLog2Floor N ≤ (progOf i).length)) = N :=
-    oracleBoolCount_add_neg _
-  have h2_short : 2 * oracleBoolCount
-      (fun i : Fin N => !decide (natLog2Floor N ≤ (progOf i).length)) ≤ N := by
-    rcases Nat.eq_zero_or_pos (natLog2Floor N) with hm0 | hm_pos
-    · have hall : oracleBoolCount
-          (fun i : Fin N => decide (natLog2Floor N ≤ (progOf i).length)) = N := by
-        rw [show (fun i : Fin N => decide (natLog2Floor N ≤ (progOf i).length)) =
+  have hpart : finCount (fun i : Fin N => decide (Nat.log2 N ≤ (progOf i).length)) +
+      finCount (fun i : Fin N => !decide (Nat.log2 N ≤ (progOf i).length)) = N :=
+    finCount_add_compl _
+  have h2_short : 2 * finCount
+      (fun i : Fin N => !decide (Nat.log2 N ≤ (progOf i).length)) ≤ N := by
+    rcases Nat.eq_zero_or_pos (Nat.log2 N) with hm0 | hm_pos
+    · have hall : finCount
+          (fun i : Fin N => decide (Nat.log2 N ≤ (progOf i).length)) = N := by
+        rw [show (fun i : Fin N => decide (Nat.log2 N ≤ (progOf i).length)) =
             (fun _ : Fin N => true) by funext i; rw [hm0]; simp]
-        exact oracleBoolCount_const_true N
+        exact finCount_const_true N
       omega
     · let shortPred : Fin N → Bool :=
-        fun i => !decide (natLog2Floor N ≤ (progOf i).length)
+        fun i => !decide (Nat.log2 N ≤ (progOf i).length)
       let emb := extractTrueFin shortPred
-      let shortCode : Fin (oracleBoolCount shortPred) → List Bool := fun u => progOf (emb u).1
-      have hsc_pf : ∀ u v : Fin (oracleBoolCount shortPred), u ≠ v →
+      let shortCode : Fin (finCount shortPred) → List Bool := fun u => progOf (emb u).1
+      have hsc_pf : ∀ u v : Fin (finCount shortPred), u ≠ v →
           isBoolPrefix (shortCode u) (shortCode v) = false := fun u v huv => by
         refine hpf (emb u).1 (emb v).1 (fun heq => huv ?_)
         exact extractTrueFin_injective shortPred u v (hinj_prog _ _ heq)
-      have hsc_len : ∀ u : Fin (oracleBoolCount shortPred),
-          (shortCode u).length ≤ natLog2Floor N - 1 := fun u => by
+      have hsc_len : ∀ u : Fin (finCount shortPred),
+          (shortCode u).length ≤ Nat.log2 N - 1 := fun u => by
         have hu := (emb u).2
         dsimp only [shortPred] at hu
-        have hlt : ¬ (natLog2Floor N ≤ (progOf (emb u).1).length) := by
+        have hlt : ¬ (Nat.log2 N ≤ (progOf (emb u).1).length) := by
           intro hge; rw [decide_eq_true hge] at hu; cases hu
         dsimp only [shortCode]; omega
-      have hcard : oracleBoolCount (fun i : Fin N => !decide (natLog2Floor N ≤ (progOf i).length)) ≤
-          2 ^ (natLog2Floor N - 1) := prefixFree_short_code_card_le shortCode hsc_pf hsc_len
-      have h2m : 2 ^ natLog2Floor N ≤ N := two_pow_natLog2Floor_le hN
-      have hpow : 2 * 2 ^ (natLog2Floor N - 1) = 2 ^ natLog2Floor N := by
-        obtain ⟨r, hr⟩ : ∃ r, natLog2Floor N = r + 1 := ⟨natLog2Floor N - 1, by omega⟩
+      have hcard : finCount (fun i : Fin N => !decide (Nat.log2 N ≤ (progOf i).length)) ≤
+          2 ^ (Nat.log2 N - 1) := prefixFree_short_code_card_le shortCode hsc_pf hsc_len
+      have h2m : 2 ^ Nat.log2 N ≤ N := two_pow_log2_le hN
+      have hpow : 2 * 2 ^ (Nat.log2 N - 1) = 2 ^ Nat.log2 N := by
+        obtain ⟨r, hr⟩ : ∃ r, Nat.log2 N = r + 1 := ⟨Nat.log2 N - 1, by omega⟩
         rw [hr, Nat.add_sub_cancel, Nat.pow_succ, Nat.mul_comm]
       omega
-  have hlong_ge : N ≤ 2 * oracleBoolCount
-      (fun i : Fin N => decide (natLog2Floor N ≤ (progOf i).length)) := by omega
-  have hmono : oracleBoolCount (fun i : Fin N => decide (natLog2Floor N ≤ (progOf i).length)) ≤
-      oracleBoolCount (fun i : Fin N => decide (natLog2Floor N - 1 ≤ (progOf i).length)) :=
-    oracleBoolCount_mono _ _ (fun i hi => by
+  have hlong_ge : N ≤ 2 * finCount
+      (fun i : Fin N => decide (Nat.log2 N ≤ (progOf i).length)) := by omega
+  have hmono : finCount (fun i : Fin N => decide (Nat.log2 N ≤ (progOf i).length)) ≤
+      finCount (fun i : Fin N => decide (Nat.log2 N - 1 ≤ (progOf i).length)) :=
+    finCount_mono (fun i hi => by
       have hge := of_decide_eq_true hi
       exact decide_eq_true (by omega))
   exact ⟨hlong_ge, by omega⟩
@@ -1639,49 +1476,49 @@ theorem aaronson_kuperberg_plain_incompressibility {D Q N : Nat}
     (decode : List Bool → Option (Fin Q → Bool))
     (progOf : Fin N → List Bool)
     (hdec : ∀ i : Fin N, decode (progOf i) = some (O_for i)) :
-    N ≤ 2 * oracleBoolCount (fun i : Fin N => decide (natLog2Floor N - 1 ≤ (progOf i).length)) ∧
-    (2 ≤ N → N + 2 ≤ 2 * oracleBoolCount
-      (fun i : Fin N => decide (natLog2Floor N - 1 ≤ (progOf i).length))) := by
+    N ≤ 2 * finCount (fun i : Fin N => decide (Nat.log2 N - 1 ≤ (progOf i).length)) ∧
+    (2 ≤ N → N + 2 ≤ 2 * finCount
+      (fun i : Fin N => decide (Nat.log2 N - 1 ≤ (progOf i).length))) := by
   have ⟨hinj_O, _⟩ := separated_states_require_distinct_oracles synthFromOracle Close ε htri ψ hsep O_for happrox
   have hinj_prog : ∀ i j : Fin N, progOf i = progOf j → i = j := fun i j hp => by
     have hd : some (O_for i) = some (O_for j) := by rw [← hdec i, ← hdec j, hp]
     exact hinj_O i j (Option.some.inj hd)
-  have hpart : oracleBoolCount
-      (fun i : Fin N => decide (natLog2Floor N - 1 ≤ (progOf i).length)) +
-      oracleBoolCount (fun i : Fin N => !decide (natLog2Floor N - 1 ≤ (progOf i).length)) = N :=
-    oracleBoolCount_add_neg _
+  have hpart : finCount
+      (fun i : Fin N => decide (Nat.log2 N - 1 ≤ (progOf i).length)) +
+      finCount (fun i : Fin N => !decide (Nat.log2 N - 1 ≤ (progOf i).length)) = N :=
+    finCount_add_compl _
   rcases (show N = 1 ∨ 2 ≤ N by omega) with rfl | hN2
-  · have hm0 : natLog2Floor 1 - 1 = 0 := by unfold natLog2Floor; simp
-    have h1 : oracleBoolCount
-        (fun i : Fin 1 => decide (natLog2Floor 1 - 1 ≤ (progOf i).length)) = 1 := by
-      rw [show (fun i : Fin 1 => decide (natLog2Floor 1 - 1 ≤ (progOf i).length)) =
+  · have hm0 : Nat.log2 1 - 1 = 0 := by decide
+    have h1 : finCount
+        (fun i : Fin 1 => decide (Nat.log2 1 - 1 ≤ (progOf i).length)) = 1 := by
+      rw [show (fun i : Fin 1 => decide (Nat.log2 1 - 1 ≤ (progOf i).length)) =
           (fun _ : Fin 1 => true) by funext i; rw [hm0]; simp]
-      exact oracleBoolCount_const_true 1
+      exact finCount_const_true 1
     exact ⟨by omega, fun h => absurd h (by decide)⟩
-  · have hm_pos : 1 ≤ natLog2Floor N := by
-      rcases Nat.eq_zero_or_pos (natLog2Floor N) with hm0 | hp
-      · have hlt := lt_two_pow_succ_natLog2Floor N
+  · have hm_pos : 1 ≤ Nat.log2 N := by
+      rcases Nat.eq_zero_or_pos (Nat.log2 N) with hm0 | hp
+      · have hlt := lt_two_pow_succ_log2 N
         rw [hm0] at hlt; omega
       · exact hp
     let shortPred : Fin N → Bool :=
-      fun i => !decide (natLog2Floor N - 1 ≤ (progOf i).length)
+      fun i => !decide (Nat.log2 N - 1 ≤ (progOf i).length)
     let emb := extractTrueFin shortPred
-    let shortCode : Fin (oracleBoolCount shortPred) → List Bool := fun u => progOf (emb u).1
-    have hsc_inj : ∀ u v : Fin (oracleBoolCount shortPred), shortCode u = shortCode v → u = v :=
+    let shortCode : Fin (finCount shortPred) → List Bool := fun u => progOf (emb u).1
+    have hsc_inj : ∀ u v : Fin (finCount shortPred), shortCode u = shortCode v → u = v :=
       fun u v heq => extractTrueFin_injective shortPred u v (hinj_prog _ _ heq)
-    have hsc_len : ∀ u : Fin (oracleBoolCount shortPred),
-        (shortCode u).length < natLog2Floor N - 1 := fun u => by
+    have hsc_len : ∀ u : Fin (finCount shortPred),
+        (shortCode u).length < Nat.log2 N - 1 := fun u => by
       have hu := (emb u).2
       dsimp only [shortPred] at hu
-      have hlt : ¬ (natLog2Floor N - 1 ≤ (progOf (emb u).1).length) := by
+      have hlt : ¬ (Nat.log2 N - 1 ≤ (progOf (emb u).1).length) := by
         intro hge; rw [decide_eq_true hge] at hu; cases hu
       dsimp only [shortCode]; omega
-    have hcard : oracleBoolCount
-        (fun i : Fin N => !decide (natLog2Floor N - 1 ≤ (progOf i).length)) + 1 ≤
-        2 ^ (natLog2Floor N - 1) := plain_short_code_card_le shortCode hsc_inj hsc_len
-    have h2m : 2 ^ natLog2Floor N ≤ N := two_pow_natLog2Floor_le hN
-    have hpow : 2 * 2 ^ (natLog2Floor N - 1) = 2 ^ natLog2Floor N := by
-      obtain ⟨r, hr⟩ : ∃ r, natLog2Floor N = r + 1 := ⟨natLog2Floor N - 1, by omega⟩
+    have hcard : finCount
+        (fun i : Fin N => !decide (Nat.log2 N - 1 ≤ (progOf i).length)) + 1 ≤
+        2 ^ (Nat.log2 N - 1) := plain_short_code_card_le shortCode hsc_inj hsc_len
+    have h2m : 2 ^ Nat.log2 N ≤ N := two_pow_log2_le hN
+    have hpow : 2 * 2 ^ (Nat.log2 N - 1) = 2 ^ Nat.log2 N := by
+      obtain ⟨r, hr⟩ : ∃ r, Nat.log2 N = r + 1 := ⟨Nat.log2 N - 1, by omega⟩
       rw [hr, Nat.add_sub_cancel, Nat.pow_succ, Nat.mul_comm]
     exact ⟨by omega, fun _ => by omega⟩
 

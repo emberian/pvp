@@ -10,15 +10,16 @@
 //! 5. Derandomization barriers: exponentially small-bias bent zero set S_0 and exact
 //!    (sqrt(2N) - 1)-wise independent self-dual Reed-Muller codes RM(1, 3) and RM(2, 5).
 
+use pvp_core_rs::common::{SplitMix64, exact_2forr_amplitude_fwht};
 use pvp_core_rs::robp_forr::build_bent_matching_robp;
 use pvp_core_rs::robp_kforr_bpp::{
-    I256, RobpFourierSampler, SplitMix64, estimate_2forr_bpp, estimate_3forr_bpp,
-    eval_bent_matching_u64, exact_2forr_fwht, exact_3forr_fwht, exact_4forr_fwht, exact_fwht_bool,
-    probe_4forr_samplers, reed_muller_self_dual_basis, robp_and_all, robp_brickwall_bent,
-    robp_brickwall_vertical_paths, robp_disjoint_ccz, robp_linear_parity, robp_mod3_global,
-    robp_mod4_e2, robp_permuted_bent_matching, robp_spiked_subspace_bent, robp_tribes,
-    robp_walsh_at_point, robp_walsh_at_point_i256, robp_walsh_at_point_u64,
-    sample_robp_fourier_distribution, xor_min_robp_width,
+    I256, RobpFourierSampler, estimate_2forr_bpp, estimate_3forr_bpp, eval_bent_matching_u64,
+    exact_3forr_fwht, exact_4forr_fwht, exact_fwht_bool, probe_4forr_samplers,
+    reed_muller_self_dual_basis, robp_and_all, robp_brickwall_bent, robp_brickwall_vertical_paths,
+    robp_disjoint_ccz, robp_linear_parity, robp_mod3_global, robp_mod4_e2,
+    robp_permuted_bent_matching, robp_spiked_subspace_bent, robp_tribes, robp_walsh_at_point,
+    robp_walsh_at_point_i256, robp_walsh_at_point_u64, sample_robp_fourier_distribution,
+    xor_min_robp_width,
 };
 
 fn pseudo_perm(n: usize, seed: u64) -> Vec<usize> {
@@ -163,7 +164,7 @@ fn test_2forr_bpp_vs_exact_fwht_n12_to_n18() {
         let f = robp_permuted_bent_matching(n / 2, perm_f).unwrap();
         let g = robp_mod3_global(n, perm_g).unwrap();
 
-        let exact = exact_2forr_fwht(&f, |y| g.eval_u64(y as u64));
+        let exact = exact_2forr_amplitude_fwht(n, |x| f.eval_u64(x), |y| g.eval_u64(y));
         let est = estimate_2forr_bpp(&f, |y| g.eval_slice(y), 11, 2000, 0xC000 + n as u64).unwrap();
         let err = (est.median_of_means - exact).abs();
         assert!(
@@ -185,8 +186,8 @@ fn test_2forr_bpp_vs_exact_fwht_n12_to_n18() {
     // High-correlation non-local witness at N = 16: f = bent_8, g = bent_8 ^ AND_16.
     let n = 16usize;
     let f = build_bent_matching_robp(n / 2);
-    let exact = exact_2forr_fwht(&f, |y| {
-        f.eval_u64(y as u64) ^ (y == (1 << n) - 1)
+    let exact = exact_2forr_amplitude_fwht(n, |x| f.eval_u64(x), |y| {
+        f.eval_u64(y) ^ (y == (1u64 << n) - 1)
     });
     let est = estimate_2forr_bpp(
         &f,

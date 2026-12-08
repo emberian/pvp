@@ -1,8 +1,9 @@
 /-
   PvPCore/ExactSpaceCollapse.lean
   Exact (`δ = 0`) clean oracle synthesis primitives, Wiener-Khinchin bent-shift orthogonality,
-  exact catalytic basis-state convexity & affine-matrix obstructions, and the exact `k`-design
-  frame-potential impostor hierarchy up to the universal `d ≥ 3` 4-design barrier.
+  exact catalytic basis-state convexity & degree-1 matrix-polynomial obstructions, literature
+  character-table histogram / moment-formula evaluations, and 4-query `DQC₁` self-dual trace
+  separation over `walshMat`.
 
   1. Chebyshev-`T₃` Oblivious Amplitude Amplification & Uncomputed Phase Cancellation:
      Over any `CommRingOps R`, the 3-round oblivious amplitude-amplification operator
@@ -18,41 +19,29 @@
      `g_s(y) = (-1)^{s · y} f_hat(y)` has exact Forrelation sum `2^m` at `s = 0^m` and `0`
      for every nonzero shift `s ≠ 0^m`, together with the XOR-translation Fourier identity
      `walshCoeff (fun x => f (vecXor x t)) y = walshChar y t * walshCoeff f y`.
-  3. Exact-to-Exact (`δ = 0, δ' = 0`) Catalytic Convexity & Degree-1 DJ Obstruction:
+  3. Exact-to-Exact (`δ = 0, δ' = 0`) Catalytic Convexity & Degree-1 Matrix-Polynomial Obstruction:
      Over any `LinearOrderedCommRing R`, if `0 ≤ p_τ ≤ 1` for all `τ : Fin M`, then
      `∑_τ p_τ = M ↔ ∀ τ, p_τ = 1` and `∑_τ p_τ = 0 ↔ ∀ τ, p_τ = 0`; moreover no degree-1
-     symmetric diagonal matrix family can match `Z ⊗ I` on balanced inputs and `±I` on both
-     constant inputs (`+1^N` and `-1^N`).
-  4. Exact `k`-Design Frame Potential Impostor Hierarchy & 4-Design Barrier:
-     Exact cleared-denominator frame potential and stabilizer moment identities across:
-     - `k = 1` impostor (`n`-qubit Pauli group `P_n`: `F₁ = 1`, snaps at `F₂ = 4^n > 2`);
-     - `k = 2` impostor (`r = 6` qutrit Clifford `PCl₁(3)`, order `216`: `F₁ = 1, F₂ = 2`,
-       snaps at `F₃ = 7 > 6, F₄ = 40 > 24`, and `m ≥ 2` qutrit Clifford `1, 2, 8, 80`);
-     - `k = 3` impostors (`n`-qubit stabilizer states `∏_{i=0}^{k-2}(2^i + 1)` over
-       `2^n ∏_{i=0}^{k-2}(2^n + 2^i)`: exact match to Haar at `k = 1, 2, 3`, snapping strictly
-       above Haar by `6(2^n - 1) > 0` at `k = 4` for every `n ≥ 1` with asymptotic limit
-       `F₄ = 30 > 24` (Haar 4th moment `24`); 2-qubit `PCl₂(2)` order `11,520` at `F₄ = 29`; Witting
-       `PSp(4, F₃)` order `25,920` in `d = 4` at `F₁..₄ = 1, 2, 6, 25 = 24 + 1`);
-     - `d = 2` exceptional ceiling: binary octahedral `2O = PCl₁(2)` (`F₁..₄ = 1, 2, 5, 15`)
-       and binary icosahedral `2I ⊂ SU(2)` over `Z[φ]`: exact unitary **5-design** matching
-       Catalan Haar moments `C₁..₅ = 1, 2, 5, 14, 42` in `Z[φ]` and snapping by `+1` at
-       `k = 6` (`F₆(2I) = 133 > 132 = C₆`).
-  5. Two-Rung Total/Exact Separation, Bent Hyperplane Vanishing, & 4-Query `DQC₁` Self-Duality Trap:
-     - Rung 1 (`URASC(0, 1/6)` on total `Dictator₀`): 1-query exact (`δ = 0`) clean ancilla
-       restoration `ctrlDiag_clean_zero_exact` on all `{-1, 1}^N` vs. `N ≤ 12 T · 2^s`
-       catalytic lower bound `dictator_sensitivity_tradeoff`.
+     matrix polynomial `M(x) = C₀ + (∑_i signR (x i)) • C₁ : Mat (2 * d) (2 * d) R` (`0 < d`)
+     can equal `Z ⊗ I_d` on a balanced input while equaling scalar multiples `s_+ I` and `s_- I`
+     on the all-`false` and all-`true` inputs.
+  4. Literature Character-Table Histograms & Stabilizer Moment-Formula Checks:
+     Exact integer and `Z[φ]` arithmetic evaluations of literature character-table power sums
+     and Kueng–Gross / Haar closed-form moment formulas (no finite matrix groups or Haar
+     integrals are constructed in this section).
+  5. Clean Controlled-Diagonal Restoration, Bent Hyperplane Vanishing, & 4-Query `DQC₁` Trace:
+     - 1-query exact (`δ = 0`) clean ancilla restoration `ctrlDiag_clean_zero_exact` on all
+       `{-1, 1}^N`.
      - Directional-derivative bent Walsh hyperplane vanishing `bent_deriv_walsh_vanishes_off_hyperplane`:
        whenever `bitVecDot z w = true`, `∑_x χ_w(x) f(x ⊕ z) f(x) = 0`.
-     - 4-query `DQC₁` self-dual trace identity `dqc1_four_query_self_dual_trace` &
-       `dqc1_self_dual_bent_shift_leak`: for flat-magnitude symmetric Hadamard `H` with `H² = cN · I`
-       and `V = H D_g H D_f H`, `Tr(V²) = cN² h_sq (∑_x f(x) g(x))²`, certifying why unmasked
-       self-dual bent seeds leak `(2^m)²` in 4 `DQC₁` queries prior to contragredient `GL(m, F₂)` masking.
+     - 4-query `DQC₁` self-dual trace identity `dqc1_four_query_self_dual_trace` composed with
+       `walshMat m` in `dqc1_self_dual_bent_shift_leak`: for `V_s = W_m D_{g_s} W_m D_f W_m`,
+       `matTrace (matMul (V_s) (V_s))` equals `(2^m)^4` at `s = 0^m` and `0` for every `s ≠ 0^m`.
 -/
 
-import PvPCore.SensitivityBounds
+import PvPCore.CubicPhase
 import PvPCore.CatalyticMonogamy
 import PvPCore.ZPhi
-import PvPCore.TotalSearchMQ
 
 namespace PvPCore
 
@@ -152,66 +141,35 @@ theorem chebyshevT3Mat_col0_decomp {α β : R} (hunit : α * α + β * β = 1) :
       _ = (1 - intCast 4 * (α * α)) * β := by poly_ring_r
 
 theorem r0SubMat_orthogonal : matMul (transpose (r0SubMat (R := R))) r0SubMat = matId 2 := by
-  funext ⟨i, hi⟩ ⟨j, hj⟩
-  match i, j with
-  | 0, 0 | 1, 1 =>
-      simp only [matMul, transpose, matId, finSum2_eq, r0SubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
-      poly_ring_r
-  | 0, 1 =>
-      have hne : (⟨0, hi⟩ : Fin 2) ≠ ⟨1, hj⟩ := fun h => by cases h
-      simp only [matMul, transpose, matId, finSum2_eq, r0SubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
-      poly_ring_r
-  | 1, 0 =>
-      have hne : (⟨1, hi⟩ : Fin 2) ≠ ⟨0, hj⟩ := fun h => by cases h
-      simp only [matMul, transpose, matId, finSum2_eq, r0SubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
-      poly_ring_r
-  | n + 2, _ => exact False.elim (Nat.not_lt_zero n (Nat.lt_of_add_lt_add_right hi))
-  | _, n + 2 => exact False.elim (Nat.not_lt_zero n (Nat.lt_of_add_lt_add_right hj))
+  funext i j
+  rcases (show i = 0 ∨ i = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    rcases (show j = 0 ∨ j = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    (simp only [matMul, transpose, matId, finSum2_eq, r0SubMat, Fin.val_zero, Fin.val_one,
+      show (0 : Fin 2) ≠ 1 by decide, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte]; poly_ring_r)
 
 theorem wSubMat_orthogonal {α β : R} (hunit : α * α + β * β = 1) :
     matMul (transpose (wSubMat α β)) (wSubMat α β) = matId 2 := by
-  funext ⟨i, hi⟩ ⟨j, hj⟩
-  match i, j with
-  | 0, 0 =>
-      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
-      exact hunit
-  | 0, 1 =>
-      have hne : (⟨0, hi⟩ : Fin 2) ≠ ⟨1, hj⟩ := fun h => by cases h
-      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
-      poly_ring_r
-  | 1, 0 =>
-      have hne : (⟨1, hi⟩ : Fin 2) ≠ ⟨0, hj⟩ := fun h => by cases h
-      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
-      poly_ring_r
-  | 1, 1 =>
-      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
-      calc -β * -β + α * α = α * α + β * β := by poly_ring_r
-        _ = 1 := hunit
-  | n + 2, _ => exact False.elim (Nat.not_lt_zero n (Nat.lt_of_add_lt_add_right hi))
-  | _, n + 2 => exact False.elim (Nat.not_lt_zero n (Nat.lt_of_add_lt_add_right hj))
+  funext i j
+  rcases (show i = 0 ∨ i = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    rcases (show j = 0 ∨ j = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one,
+      show (0 : Fin 2) ≠ 1 by decide, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte]
+  · exact hunit
+  · poly_ring_r
+  · poly_ring_r
+  · rw [show -β * -β + α * α = α * α + β * β by poly_ring_r]; exact hunit
 
 theorem wSubMat_transpose_orthogonal {α β : R} (hunit : α * α + β * β = 1) :
     matMul (wSubMat α β) (transpose (wSubMat α β)) = matId 2 := by
-  funext ⟨i, hi⟩ ⟨j, hj⟩
-  match i, j with
-  | 0, 0 =>
-      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
-      calc α * α + -β * -β = α * α + β * β := by poly_ring_r
-        _ = 1 := hunit
-  | 0, 1 =>
-      have hne : (⟨0, hi⟩ : Fin 2) ≠ ⟨1, hj⟩ := fun h => by cases h
-      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
-      poly_ring_r
-  | 1, 0 =>
-      have hne : (⟨1, hi⟩ : Fin 2) ≠ ⟨0, hj⟩ := fun h => by cases h
-      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
-      poly_ring_r
-  | 1, 1 =>
-      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
-      calc β * β + α * α = α * α + β * β := by poly_ring_r
-        _ = 1 := hunit
-  | n + 2, _ => exact False.elim (Nat.not_lt_zero n (Nat.lt_of_add_lt_add_right hi))
-  | _, n + 2 => exact False.elim (Nat.not_lt_zero n (Nat.lt_of_add_lt_add_right hj))
+  funext i j
+  rcases (show i = 0 ∨ i = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    rcases (show j = 0 ∨ j = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one,
+      show (0 : Fin 2) ≠ 1 by decide, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte]
+  · rw [show α * α + -β * -β = α * α + β * β by poly_ring_r]; exact hunit
+  · poly_ring_r
+  · poly_ring_r
+  · rw [show β * β + α * α = α * α + β * β by poly_ring_r]; exact hunit
 
 private theorem matNeg_eq_scale_neg_one {m n : Nat} (A : Mat m n R) :
     matNeg A = matScale (-1) A := by
@@ -270,6 +228,75 @@ def ctrlZeroZ4 : Mat 4 4 R :=
 def cleanConjZ4 (U : Mat 2 2 R) : Mat 4 4 R :=
   matMul (kronId2Left (transpose U)) (matMul ctrlZeroZ4 (kronId2Left U))
 
+private theorem kronId2Left_eq_rectMatKron (U : Mat 2 2 R) :
+    kronId2Left U = rectMatKron (matId 2) U := by
+  refine mat_prod_ext (mA := 2) (nA := 2) (mB := 2) (nB := 2) (fun i r j s => ?_)
+  simp only [rectMatKron, finPairSplit_encode, matId]
+  rcases (show i = 0 ∨ i = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    rcases (show r = 0 ∨ r = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    rcases (show j = 0 ∨ j = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    rcases (show s = 0 ∨ s = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    (simp only [kronId2Left, finPairEncode, Fin.val_zero, Fin.val_one,
+      show (0 : Fin 2) ≠ 1 by decide, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte];
+     poly_ring_r)
+
+private theorem ctrlZeroZ4_eq_block :
+    (ctrlZeroZ4 : Mat 4 4 R) =
+      matAdd (rectMatKron (diagMat (fun i : Fin 2 => if i.val = 0 then (1 : R) else 0)) (matId 2))
+             (rectMatKron (diagMat (fun i : Fin 2 => if i.val = 1 then (1 : R) else 0))
+               (matNeg r0SubMat)) := by
+  refine mat_prod_ext (mA := 2) (nA := 2) (mB := 2) (nB := 2) (fun i r j s => ?_)
+  simp only [matAdd, rectMatKron, finPairSplit_encode, diagMat, matId, matNeg, r0SubMat]
+  rcases (show i = 0 ∨ i = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    rcases (show r = 0 ∨ r = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    rcases (show j = 0 ∨ j = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    rcases (show s = 0 ∨ s = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
+    (simp only [ctrlZeroZ4, finPairEncode, Fin.val_zero, Fin.val_one,
+      show (0 : Fin 2) ≠ 1 by decide, show (1 : Fin 2) ≠ 0 by decide,
+      show (0 : Nat) ≠ 1 by decide, show (1 : Nat) ≠ 0 by decide, ↓reduceIte];
+     poly_ring_r)
+
+private theorem cleanConjZ4_eq_block (U : Mat 2 2 R) :
+    cleanConjZ4 U =
+      matAdd (rectMatKron (diagMat (fun i : Fin 2 => if i.val = 0 then (1 : R) else 0))
+                (matMul (transpose U) U))
+             (rectMatKron (diagMat (fun i : Fin 2 => if i.val = 1 then (1 : R) else 0))
+                (matMul (transpose U) (matMul (matNeg r0SubMat) U))) := by
+  unfold cleanConjZ4
+  rw [kronId2Left_eq_rectMatKron, kronId2Left_eq_rectMatKron, ctrlZeroZ4_eq_block,
+    matMul_add_left, matMul_add_right,
+    rectMatKron_mul, rectMatKron_mul, rectMatKron_mul, rectMatKron_mul,
+    matMul_id_left, matMul_id_right, matMul_id_left, matMul_id_left, matMul_id_right]
+
+private theorem cleanConjZ4_col0_col2 (U : Mat 2 2 R) :
+    let A := matMul (transpose U) U
+    let B := matMul (transpose U) (matMul (matNeg r0SubMat) U)
+    cleanConjZ4 U 0 0 = A 0 0 ∧ cleanConjZ4 U 1 0 = A 1 0 ∧
+      cleanConjZ4 U 2 0 = 0 ∧ cleanConjZ4 U 3 0 = 0 ∧
+      cleanConjZ4 U 0 2 = 0 ∧ cleanConjZ4 U 1 2 = 0 ∧
+      cleanConjZ4 U 2 2 = B 0 0 ∧ cleanConjZ4 U 3 2 = B 1 0 := by
+  have hentry : ∀ (i r j s : Fin 2),
+      cleanConjZ4 U (finPairEncode (i, r)) (finPairEncode (j, s)) =
+        (if i = j then if i.val = 0 then (1 : R) else 0 else 0) * matMul (transpose U) U r s +
+        (if i = j then if i.val = 1 then (1 : R) else 0 else 0) *
+          matMul (transpose U) (matMul (matNeg r0SubMat) U) r s := by
+    intro i r j s
+    rw [cleanConjZ4_eq_block]
+    simp only [matAdd, rectMatKron, finPairSplit_encode, diagMat]
+  have h0 : (0 : Fin 4) = finPairEncode ((0 : Fin 2), (0 : Fin 2)) := rfl
+  have h1 : (1 : Fin 4) = finPairEncode ((0 : Fin 2), (1 : Fin 2)) := rfl
+  have h2 : (2 : Fin 4) = finPairEncode ((1 : Fin 2), (0 : Fin 2)) := rfl
+  have h3 : (3 : Fin 4) = finPairEncode ((1 : Fin 2), (1 : Fin 2)) := rfl
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [h0, hentry]; simp only [Fin.val_zero, show (0 : Nat) ≠ 1 by decide, ↓reduceIte]; poly_ring_r
+  · rw [h1, h0, hentry]; simp only [Fin.val_zero, show (0 : Nat) ≠ 1 by decide, ↓reduceIte]; poly_ring_r
+  · rw [h2, h0, hentry]; simp only [show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte]; poly_ring_r
+  · rw [h3, h0, hentry]; simp only [show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte]; poly_ring_r
+  · rw [h0, h2, hentry]; simp only [show (0 : Fin 2) ≠ 1 by decide, ↓reduceIte]; poly_ring_r
+  · rw [h1, h2, hentry]; simp only [show (0 : Fin 2) ≠ 1 by decide, ↓reduceIte]; poly_ring_r
+  · rw [h2, hentry]; simp only [Fin.val_one, show (1 : Nat) ≠ 0 by decide, ↓reduceIte]; poly_ring_r
+  · rw [h3, h2, hentry]; simp only [Fin.val_one, show (1 : Nat) ≠ 0 by decide, ↓reduceIte]; poly_ring_r
+
 /-- Phase-cancelling YES theorem (`(±1)² = +1`): if `U |0⟩ = σ |0⟩` with `σ² = 1` and zero
     `|⊥⟩` component (`U 1 0 = 0`), then `(I₂ ⊗ Uᵀ) C_{|0⟩}(Z) (I₂ ⊗ U)` maps `|0, 0⟩ ↦ +|0, 0⟩`
     and `|1, 0⟩ ↦ -|1, 0⟩` with **zero global phase** and **zero ancilla garbage**, regardless
@@ -281,31 +308,21 @@ theorem cleanConjZ4_exact_phase_cancel {U : Mat 2 2 R}
       cleanConjZ4 U 2 0 = 0 ∧ cleanConjZ4 U 3 0 = 0 ∧
       cleanConjZ4 U 0 2 = 0 ∧ cleanConjZ4 U 1 2 = 0 ∧
       cleanConjZ4 U 2 2 = -1 ∧ cleanConjZ4 U 3 2 = 0 := by
+  obtain ⟨c00, c10, c20, c30, c02, c12, c22, c32⟩ := cleanConjZ4_col0_col2 U
   simp only [matMul, transpose, finSum2_eq, horth] at hunit01
-  have hu01 : U 0 1 = 0 := by
-    calc U 0 1 = 1 * U 0 1 := (one_mul _).symm
-      _ = (U 0 0 * U 0 0) * U 0 1 := by rw [hsq]
-      _ = U 0 0 * (U 0 0 * U 0 1 + 0 * U 1 1) := by poly_ring_r
-      _ = U 0 0 * 0 := by rw [hunit01]
-      _ = 0 := mul_zero _
-  unfold cleanConjZ4
-  simp only [matMul, transpose, finSum4_eq, kronId2Left, ctrlZeroZ4,
-    show (0 : Fin 4).val = 0 from rfl, show (1 : Fin 4).val = 1 from rfl,
-    show (2 : Fin 4).val = 2 from rfl, show (3 : Fin 4).val = 3 from rfl, horth, hu01]
-  refine ⟨?_, by poly_ring_r, by poly_ring_r, by poly_ring_r,
-    by poly_ring_r, by poly_ring_r, ?_, by poly_ring_r⟩
-  · calc (((U 0 0 * (((1 * U 0 0 + 0 * 0) + 0 * 0) + 0 * 0) +
-          0 * (((0 * U 0 0 + 1 * 0) + 0 * 0) + 0 * 0)) +
-          0 * (((0 * U 0 0 + 0 * 0) + -1 * 0) + 0 * 0)) +
-          0 * (((0 * U 0 0 + 0 * 0) + 0 * 0) + 1 * 0))
-        = U 0 0 * U 0 0 := by poly_ring_r
-      _ = 1 := hsq
-  · calc (((0 * (((1 * 0 + 0 * 0) + 0 * U 0 0) + 0 * 0) +
-          0 * (((0 * 0 + 1 * 0) + 0 * U 0 0) + 0 * 0)) +
-          U 0 0 * (((0 * 0 + 0 * 0) + -1 * U 0 0) + 0 * 0)) +
-          0 * (((0 * 0 + 0 * 0) + 0 * U 0 0) + 1 * 0))
-        = -(U 0 0 * U 0 0) := by poly_ring_r
-      _ = -1 := by rw [hsq]
+  refine ⟨?_, ?_, c20, c30, c02, c12, ?_, ?_⟩
+  · rw [c00]; simp only [matMul, transpose, finSum2_eq, horth]
+    rw [show U 0 0 * U 0 0 + 0 * 0 = U 0 0 * U 0 0 by poly_ring_r]; exact hsq
+  · rw [c10]; simp only [matMul, transpose, finSum2_eq, horth]
+    rw [show U 0 1 * U 0 0 + U 1 1 * 0 = U 0 0 * U 0 1 + 0 * U 1 1 by poly_ring_r]; exact hunit01
+  · rw [c22]; simp only [matMul, transpose, finSum2_eq, matNeg, r0SubMat, horth,
+      Fin.val_zero, Fin.val_one]
+    rw [show U 0 0 * (-1 * U 0 0 + -0 * 0) + 0 * (-0 * U 0 0 + -(-1) * 0) =
+      -(U 0 0 * U 0 0) by poly_ring_r, hsq]
+  · rw [c32]; simp only [matMul, transpose, finSum2_eq, matNeg, r0SubMat, horth,
+      Fin.val_zero, Fin.val_one]
+    rw [show U 0 1 * (-1 * U 0 0 + -0 * 0) + U 1 1 * (-0 * U 0 0 + -(-1) * 0) =
+      -(U 0 0 * U 0 1 + 0 * U 1 1) by poly_ring_r, hunit01]; poly_ring_r
 
 /-- Orthogonal NO theorem (`U 0 0 = 0` and `Uᵀ U = I₂`): when `U |0⟩ ⊥ |0⟩`, `C_{|0⟩}(Z)` never
     fires and `Uᵀ` restores the ancilla exactly, mapping `|0, 0⟩ ↦ +|0, 0⟩` and `|1, 0⟩ ↦ +|1, 0⟩`. -/
@@ -317,36 +334,16 @@ theorem cleanConjZ4_exact_orth_identity {U : Mat 2 2 R}
       cleanConjZ4 U 2 0 = 0 ∧ cleanConjZ4 U 3 0 = 0 ∧
       cleanConjZ4 U 0 2 = 0 ∧ cleanConjZ4 U 1 2 = 0 ∧
       cleanConjZ4 U 2 2 = 1 ∧ cleanConjZ4 U 3 2 = 0 := by
-  simp only [matMul, transpose, finSum2_eq, hz] at hunit00 hunit10
-  unfold cleanConjZ4
-  simp only [matMul, transpose, finSum4_eq, kronId2Left, ctrlZeroZ4,
-    show (0 : Fin 4).val = 0 from rfl, show (1 : Fin 4).val = 1 from rfl,
-    show (2 : Fin 4).val = 2 from rfl, show (3 : Fin 4).val = 3 from rfl, hz]
-  refine ⟨?_, ?_, by poly_ring_r, by poly_ring_r, by poly_ring_r, by poly_ring_r, ?_, ?_⟩
-  · calc (((0 * (((1 * 0 + 0 * U 1 0) + 0 * 0) + 0 * 0) +
-          U 1 0 * (((0 * 0 + 1 * U 1 0) + 0 * 0) + 0 * 0)) +
-          0 * (((0 * 0 + 0 * U 1 0) + -1 * 0) + 0 * 0)) +
-          0 * (((0 * 0 + 0 * U 1 0) + 0 * 0) + 1 * 0))
-        = 0 * 0 + U 1 0 * U 1 0 := by poly_ring_r
-      _ = 1 := hunit00
-  · calc (((U 0 1 * (((1 * 0 + 0 * U 1 0) + 0 * 0) + 0 * 0) +
-          U 1 1 * (((0 * 0 + 1 * U 1 0) + 0 * 0) + 0 * 0)) +
-          0 * (((0 * 0 + 0 * U 1 0) + -1 * 0) + 0 * 0)) +
-          0 * (((0 * 0 + 0 * U 1 0) + 0 * 0) + 1 * 0))
-        = U 0 1 * 0 + U 1 1 * U 1 0 := by poly_ring_r
-      _ = 0 := hunit10
-  · calc (((0 * (((1 * 0 + 0 * 0) + 0 * 0) + 0 * U 1 0) +
-          0 * (((0 * 0 + 1 * 0) + 0 * 0) + 0 * U 1 0)) +
-          0 * (((0 * 0 + 0 * 0) + -1 * 0) + 0 * U 1 0)) +
-          U 1 0 * (((0 * 0 + 0 * 0) + 0 * 0) + 1 * U 1 0))
-        = 0 * 0 + U 1 0 * U 1 0 := by poly_ring_r
-      _ = 1 := hunit00
-  · calc (((0 * (((1 * 0 + 0 * 0) + 0 * 0) + 0 * U 1 0) +
-          0 * (((0 * 0 + 1 * 0) + 0 * 0) + 0 * U 1 0)) +
-          U 0 1 * (((0 * 0 + 0 * 0) + -1 * 0) + 0 * U 1 0)) +
-          U 1 1 * (((0 * 0 + 0 * 0) + 0 * 0) + 1 * U 1 0))
-        = U 0 1 * 0 + U 1 1 * U 1 0 := by poly_ring_r
-      _ = 0 := hunit10
+  obtain ⟨c00, c10, c20, c30, c02, c12, c22, c32⟩ := cleanConjZ4_col0_col2 U
+  refine ⟨c00.trans hunit00, c10.trans hunit10, c20, c30, c02, c12, ?_, ?_⟩
+  · rw [c22]; simp only [matMul, transpose, finSum2_eq, matNeg, r0SubMat, hz,
+      Fin.val_zero, Fin.val_one] at hunit00 ⊢
+    rw [show 0 * (-1 * 0 + -0 * U 1 0) + U 1 0 * (-0 * 0 + -(-1) * U 1 0) =
+      0 * 0 + U 1 0 * U 1 0 by poly_ring_r]; exact hunit00
+  · rw [c32]; simp only [matMul, transpose, finSum2_eq, matNeg, r0SubMat, hz,
+      Fin.val_zero, Fin.val_one] at hunit10 ⊢
+    rw [show U 0 1 * (-1 * 0 + -0 * U 1 0) + U 1 1 * (-0 * 0 + -(-1) * U 1 0) =
+      U 0 1 * 0 + U 1 1 * U 1 0 by poly_ring_r]; exact hunit10
 
 /-- Combined Chebyshev-`T₃` exact clean phase implementation theorem:
     `cleanConjZ4 (chebyshevT3Mat α β)` implements `Z ⊗ |0⟩` with zero error and zero global
@@ -512,18 +509,13 @@ theorem walshCoeff_xorShift {m : Nat} (f : BoolCubeFn m) (t y : Fin m → Bool) 
 
 end BentShift
 
-/-! ### Part 3: Exact Catalytic Convexity (`URASC(0, 0)`) & Degree-1 DJ Obstruction -/
+/-! ### Part 3: Exact Catalytic Convexity & Degree-1 Matrix-Polynomial DJ Obstruction -/
 
 section ExactCatalyticConvexity
 
 open CommRingOps LinearOrderedCommRing
 
 variable {R : Type} [LinearOrderedCommRing R]
-
-theorem finSum_const_one : ∀ M : Nat, finSum (fun _ : Fin M => (1 : R)) = natCast M
-  | 0 => rfl
-  | M + 1 => by
-      simp only [finSum, finSum_const_one M, natCast_succ]
 
 /-- Sum of nonnegative elements in a linearly ordered commutative ring vanishes iff every
     summand vanishes (Choice-free via `lt_trichotomy` and `finSum_pos_of_nonneg`). -/
@@ -554,31 +546,72 @@ theorem exact_catalytic_requires_every_basis_state {M : Nat} {p : Fin M → R}
   constructor
   · intro hsum τ
     have hsub : finSum (fun τ : Fin M => 1 - p τ) = 0 := by
-      rw [finSum_sub, finSum_const_one, hsum, sub_self]
+      rw [finSum_sub, finSum_one, hsum, sub_self]
     have hτ := hzero_iff.mp hsub τ
     exact ((sub_eq_zero_iff 1 (p τ)).mp hτ).symm
   · intro hall
-    rw [finSum_congr hall, finSum_const_one]
+    rw [finSum_congr hall, finSum_one]
 
-/-- **Degree-1 Symmetric Matrix Obstruction on Deutsch-Jozsa (`URASC(0, 0)` at `T = 1`)**:
-    No degree-1 matrix polynomial `M(S) = C₀ + S · C₁` in `S = ∑_i x_i` can equal `Z ⊗ I`
-    (eigenvalues `+1` on top block and `-1` on bottom block) at `S = 0` (Balanced) while
-    simultaneously equaling scalar multiples `s_+ I` at `S = +N` (`+1^N`) and `s_- I` at
-    `S = -N` (`-1^N`), because `M(+N) + M(-N) = 2 C₀` forces `+2 = s_+ + s_- = -2`. -/
-theorem no_degree1_sym_matrix_dj (N c0_top c0_bot c1_top c1_bot s_pos s_neg : R)
-    (hbal_top : c0_top = 1) (hbal_bot : c0_bot = -1)
-    (hpos_top : c0_top + N * c1_top = s_pos)
-    (hpos_bot : c0_bot + N * c1_bot = s_pos)
-    (hneg_top : c0_top - N * c1_top = s_neg)
-    (hneg_bot : c0_bot - N * c1_bot = s_neg) : False := by
+/-- **Degree-1 Symmetric Matrix-Polynomial Obstruction on Deutsch–Jozsa**:
+    For any `d > 0` and any degree-1 symmetric matrix polynomial
+    `M (x : Fin N → Bool) : Mat (2 * d) (2 * d) R := matAdd C0 (matScale (finSum (fun i => signR (x i))) C1)`,
+    if `x_bal` is balanced (`∑_i signR (x_bal i) = 0`) and `M x_bal` reproduces the complementary
+    `±1` block diagonal of `Z ⊗ I_d` (`rectMatKron r0SubMat (matId d)`), then `M` cannot
+    simultaneously equal scalar multiples `s_pos • I` on the all-`false` input and `s_neg • I`
+    on the all-`true` input (since `M (all-false) + M (all-true) = 2 C0` forces `+2 = s_pos + s_neg = -2`). -/
+theorem no_degree1_sym_matrix_dj {N d : Nat} (hd : 0 < d)
+    (C0 C1 : Mat (2 * d) (2 * d) R) (s_pos s_neg : R)
+    (x_bal : Fin N → Bool) (hbal : finSum (fun i : Fin N => (signR (x_bal i) : R)) = 0)
+    (hbal_mat :
+      let M : (Fin N → Bool) → Mat (2 * d) (2 * d) R :=
+        fun x => matAdd C0 (matScale (finSum (fun i => signR (x i))) C1)
+      M x_bal = rectMatKron (r0SubMat (R := R)) (matId d))
+    (hfalse_mat :
+      let M : (Fin N → Bool) → Mat (2 * d) (2 * d) R :=
+        fun x => matAdd C0 (matScale (finSum (fun i => signR (x i))) C1)
+      M (fun _ => false) = matScale s_pos (matId (2 * d)))
+    (htrue_mat :
+      let M : (Fin N → Bool) → Mat (2 * d) (2 * d) R :=
+        fun x => matAdd C0 (matScale (finSum (fun i => signR (x i))) C1)
+      M (fun _ => true) = matScale s_neg (matId (2 * d))) : False := by
+  let k0 : Fin d := ⟨0, hd⟩
+  let topIdx : Fin (2 * d) := finPairEncode ((0 : Fin 2), k0)
+  let botIdx : Fin (2 * d) := finPairEncode ((1 : Fin 2), k0)
+  have hC0 : C0 = rectMatKron (r0SubMat (R := R)) (matId d) := by
+    funext i j
+    have h := congrFun (congrFun hbal_mat i) j
+    dsimp only [matAdd, matScale] at h
+    rw [hbal, zero_mul, add_zero] at h
+    exact h
+  have hS_true : finSum (fun _ : Fin N => (signR true : R)) =
+      -finSum (fun _ : Fin N => (signR false : R)) := by
+    rw [← finSum_neg]
+    exact finSum_congr (fun _ => rfl)
+  have hsum_entry : ∀ idx : Fin (2 * d), C0 idx idx + C0 idx idx = s_pos + s_neg := by
+    intro idx
+    have hf := congrFun (congrFun hfalse_mat idx) idx
+    have ht := congrFun (congrFun htrue_mat idx) idx
+    dsimp only [matAdd, matScale, matId] at hf ht
+    simp only [↓reduceIte, mul_one] at hf ht
+    rw [hS_true] at ht
+    calc C0 idx idx + C0 idx idx
+        = (C0 idx idx + finSum (fun _ : Fin N => (signR false : R)) * C1 idx idx) +
+          (C0 idx idx + -finSum (fun _ : Fin N => (signR false : R)) * C1 idx idx) := by poly_ring_r
+      _ = s_pos + s_neg := by rw [hf, ht]
+  have hC0_top : C0 topIdx topIdx = 1 := by
+    rw [hC0]
+    unfold rectMatKron topIdx
+    rw [finPairSplit_encode]
+    simp [r0SubMat, matId, mul_one]
+  have hC0_bot : C0 botIdx botIdx = -1 := by
+    rw [hC0]
+    unfold rectMatKron botIdx
+    rw [finPairSplit_encode]
+    simp [r0SubMat, matId, mul_one]
   have hsum_top : (1 : R) + 1 = s_pos + s_neg := by
-    calc (1 : R) + 1 = (c0_top + N * c1_top) + (c0_top - N * c1_top) := by
-            rw [hbal_top]; poly_ring_r
-      _ = s_pos + s_neg := by rw [hpos_top, hneg_top]
+    rw [← hC0_top]; exact hsum_entry topIdx
   have hsum_bot : (-1 : R) + -1 = s_pos + s_neg := by
-    calc (-1 : R) + -1 = (c0_bot + N * c1_bot) + (c0_bot - N * c1_bot) := by
-            rw [hbal_bot]; poly_ring_r
-      _ = s_pos + s_neg := by rw [hpos_bot, hneg_bot]
+    rw [← hC0_bot]; exact hsum_entry botIdx
   have htwo_eq : ((1 : R) + 1) + ((1 : R) + 1) = 0 := by
     calc ((1 : R) + 1) + ((1 : R) + 1)
         = (s_pos + s_neg) - ((-1 : R) + -1) := by rw [← hsum_top]; poly_ring_r
@@ -591,14 +624,17 @@ theorem no_degree1_sym_matrix_dj (N c0_top c0_bot c1_top c1_bot s_pos s_neg : R)
 
 end ExactCatalyticConvexity
 
-/-! ### Part 4: Exact `k`-Design Frame Potential Impostor Hierarchy & 4-Design Barrier -/
+/-! ### Part 4: Character-Table Histogram & Moment-Formula Arithmetic Checks
 
-section ImpostorCartography
+Note on scope: this section evaluates closed-form integer and `Z[φ]` character-table
+histograms and Kueng–Gross / Haar moment recurrences from the finite-group design literature.
+No finite matrix groups, matrix traces, or Haar integrals are constructed in this section. -/
 
-/-- **`k = 1` Impostor (`n`-qubit Projective Pauli Group `P_n`, order `4^n`)**:
-    `pauliFrameSum n k = ∑_{[P] ∈ P_n} |Tr(P)|^{2k} = (2^n)^{2k}` (since the identity has
-    `|Tr(I)|² = 4^n` and all `4^n - 1` non-identity Paulis are traceless). -/
-def pauliFrameSum (n k : Nat) : Nat := (2 ^ n) ^ (2 * k)
+section CharacterHistogramMoments
+
+/-- Character-table power sum `(2^n)^{2k}` for the `n`-qubit projective Pauli histogram
+    (`1` term of squared trace `4^n` and `4^n - 1` terms of trace `0`). -/
+def pauliCharHistogram (n k : Nat) : Nat := (2 ^ n) ^ (2 * k)
 
 private theorem two_pow_sq_eq_four_pow : ∀ n : Nat, (2 ^ n) ^ 2 = 4 ^ n
   | 0 => rfl
@@ -612,13 +648,15 @@ private theorem two_pow_sq_eq_four_pow : ∀ n : Nat, (2 ^ n) ^ 2 = 4 ^ n
               Nat.mul_mul_mul_comm _ _ _ _
         _ = (2 ^ n * 2 ^ n) * 4 := rfl
 
-theorem pauli_exact_1design (n : Nat) : pauliFrameSum n 1 = 1 * 4 ^ n := by
-  unfold pauliFrameSum
+/-- At `k = 1`, `pauliCharHistogram n 1 = 1 * 4^n`. -/
+theorem pauliCharHistogram_k1_eq_four_pow (n : Nat) : pauliCharHistogram n 1 = 1 * 4 ^ n := by
+  unfold pauliCharHistogram
   rw [Nat.mul_one, Nat.one_mul, two_pow_sq_eq_four_pow]
 
-theorem pauli_snaps_at_k2 {n : Nat} (hn : 1 ≤ n) :
-    pauliFrameSum n 2 = 4 ^ n * 4 ^ n ∧ 2 * 4 ^ n < pauliFrameSum n 2 ∧ 2 < 2 ^ n + 1 := by
-  unfold pauliFrameSum
+/-- At `k = 2` with `1 ≤ n`, `pauliCharHistogram n 2 = 4^n * 4^n > 2 * 4^n`. -/
+theorem pauliCharHistogram_k2_exceeds_two_mul_four_pow {n : Nat} (hn : 1 ≤ n) :
+    pauliCharHistogram n 2 = 4 ^ n * 4 ^ n ∧ 2 * 4 ^ n < pauliCharHistogram n 2 ∧ 2 < 2 ^ n + 1 := by
+  unfold pauliCharHistogram
   have hsq : ∀ x : Nat, x ^ 2 = x * x := fun x => by
     show (1 * x) * x = x * x; rw [Nat.one_mul]
   have hpow : (2 ^ n) ^ (2 * 2) = 4 ^ n * 4 ^ n := by
@@ -636,68 +674,68 @@ theorem pauli_snaps_at_k2 {n : Nat} (hn : 1 ≤ n) :
   calc 2 * 4 ^ n < 4 * 4 ^ n := Nat.mul_lt_mul_of_pos_right (by decide) h4pos
     _ ≤ 4 ^ n * 4 ^ n := Nat.mul_le_mul_right (4 ^ n) h4n
 
-/-- **`k = 2` Impostor (`r = 6` Potts / Single-Qutrit Clifford `PCl₁(3)` = Hesse Group, order `216`)**:
-    Exact `|Tr(U)|²` conjugacy-class decomposition: `1` class of `|Tr|² = 9`, `24` of `|Tr|² = 3`,
-    `135` of `|Tr|² = 1`, and `56` of `|Tr|² = 0` (`1 + 24 + 135 + 56 = 216`). -/
-def qutritCl1FrameSum (k : Nat) : Nat :=
+/-- Literature character-table histogram polynomial for the order-`216` single-qutrit
+    projective Clifford conjugacy counts (`1` at `9`, `24` at `3`, `135` at `1`, `56` at `0`). -/
+def qutritCl1CharHistogram (k : Nat) : Nat :=
   9 ^ k + 24 * 3 ^ k + 135 * 1 ^ k + 56 * 0 ^ k
 
-theorem r6_qutrit_cl1_impostor_moments :
+/-- Arithmetic evaluation of `qutritCl1CharHistogram` at `k = 1, 2, 3, 4` (`216 * {1, 2, 7, 40}`). -/
+theorem qutritCl1CharHistogram_moments :
     1 + 24 + 135 + 56 = 216 ∧
-      qutritCl1FrameSum 1 = 216 * 1 ∧
-      qutritCl1FrameSum 2 = 216 * 2 ∧
-      qutritCl1FrameSum 3 = 216 * 7 ∧
-      qutritCl1FrameSum 4 = 216 * 40 := by
+      qutritCl1CharHistogram 1 = 216 * 1 ∧
+      qutritCl1CharHistogram 2 = 216 * 2 ∧
+      qutritCl1CharHistogram 3 = 216 * 7 ∧
+      qutritCl1CharHistogram 4 = 216 * 40 := by
   decide
 
-/-- **`k = 3` Impostor (`n`-qubit Clifford Group `Cl_n(2)` & Stabilizer State Moments)**:
-    Exact Kueng-Gross numerator `∏_{i=0}^{k-2}(2^i + 1)` (`1, 2, 6, 30` for `k = 1..4`) and
-    stabilizer denominator `2^n ∏_{i=0}^{k-2}(2^n + 2^i)` vs. Haar `∏_{j=0}^{k-1}(2^n + j)`. -/
-def stabMomentNum : Nat → Nat
+/-- Closed-form Kueng–Gross stabilizer moment numerator `∏_{i=0}^{k-2}(2^i + 1)` and denominator
+    `2^n ∏_{i=0}^{k-2}(2^n + 2^i)` compared against the Haar formula `k! / ∏_{j=0}^{k-1}(2^n + j)`. -/
+def stabMomentFormulaNum : Nat → Nat
   | 0 => 1
   | 1 => 1
-  | k + 2 => stabMomentNum (k + 1) * (2 ^ k + 1)
+  | k + 2 => stabMomentFormulaNum (k + 1) * (2 ^ k + 1)
 
-def stabMomentDen (n : Nat) : Nat → Nat
+def stabMomentFormulaDen (n : Nat) : Nat → Nat
   | 0 => 1
   | 1 => 2 ^ n
-  | k + 2 => stabMomentDen n (k + 1) * (2 ^ n + 2 ^ k)
+  | k + 2 => stabMomentFormulaDen n (k + 1) * (2 ^ n + 2 ^ k)
 
-def haarStateNum : Nat → Nat
+def haarStateMomentFormulaNum : Nat → Nat
   | 0 => 1
-  | k + 1 => haarStateNum k * (k + 1)
+  | k + 1 => haarStateMomentFormulaNum k * (k + 1)
 
-def haarStateDen (n : Nat) : Nat → Nat
+def haarStateMomentFormulaDen (n : Nat) : Nat → Nat
   | 0 => 1
-  | k + 1 => haarStateDen n k * (2 ^ n + k)
+  | k + 1 => haarStateMomentFormulaDen n k * (2 ^ n + k)
 
-theorem stabMomentNum_values :
-    stabMomentNum 1 = 1 ∧ stabMomentNum 2 = 2 ∧
-      stabMomentNum 3 = 6 ∧ stabMomentNum 4 = 30 ∧
-      haarStateNum 4 = 24 ∧ 24 < stabMomentNum 4 := by
-  decide
-
-/-- Webb/Zhu/Kueng-Gross 3-Design Identity: for **every** qubit count `n`, `n`-qubit stabilizer
-    moments match Haar identically at `k = 1, 2, 3` (`0 = 0`, `2^0 = 1`, `2^1 = 2`). -/
-theorem clifford_stabilizer_exact_3design (n : Nat) :
-    stabMomentNum 1 * haarStateDen n 1 = haarStateNum 1 * stabMomentDen n 1 ∧
-      stabMomentNum 2 * haarStateDen n 2 = haarStateNum 2 * stabMomentDen n 2 ∧
-      stabMomentNum 3 * haarStateDen n 3 = haarStateNum 3 * stabMomentDen n 3 := by
-  simp only [stabMomentNum, stabMomentDen, haarStateNum, haarStateDen,
+/-- Cross-multiplied equality of the closed-form stabilizer and Haar state-moment formulas at
+    `k = 1, 2, 3` for every `n : Nat`. -/
+theorem stabMomentFormula_eq_haar_k1_to_k3 (n : Nat) :
+    stabMomentFormulaNum 1 * haarStateMomentFormulaDen n 1 =
+        haarStateMomentFormulaNum 1 * stabMomentFormulaDen n 1 ∧
+      stabMomentFormulaNum 2 * haarStateMomentFormulaDen n 2 =
+        haarStateMomentFormulaNum 2 * stabMomentFormulaDen n 2 ∧
+      stabMomentFormulaNum 3 * haarStateMomentFormulaDen n 3 =
+        haarStateMomentFormulaNum 3 * stabMomentFormulaDen n 3 := by
+  simp only [stabMomentFormulaNum, stabMomentFormulaDen,
+    haarStateMomentFormulaNum, haarStateMomentFormulaDen,
     Nat.one_mul, Nat.add_zero]
   exact ⟨by omega, trivial, trivial⟩
 
-/-- **Exact `k = 4` Gottesman-Knill / Magic `M₂` Snap**: at `k = 4`, `2² = 4 ≠ 3`, so the
-    cross-multiplied excess of stabilizer 4th moments over Haar equals
-    `6 * 2^n * (2^n + 1) * (2^n + 2) * (2^n - 1)`, which is **strictly positive for every `n ≥ 1`**. -/
-theorem clifford_stabilizer_snaps_at_k4 {n : Nat} (hn : 1 ≤ n) :
-    (stabMomentNum 4 : Int) * haarStateDen n 4 - (haarStateNum 4 : Int) * stabMomentDen n 4 =
+/-- Exact `k = 4` cross-multiplied difference between the closed-form stabilizer and Haar
+    4th-moment formulas: `6 * 2^n * (2^n + 1) * (2^n + 2) * (2^n - 1) > 0` for all `n ≥ 1`. -/
+theorem stabMomentFormula_exceeds_haar_k4 {n : Nat} (hn : 1 ≤ n) :
+    (stabMomentFormulaNum 4 : Int) * haarStateMomentFormulaDen n 4 -
+        (haarStateMomentFormulaNum 4 : Int) * stabMomentFormulaDen n 4 =
       6 * (2 ^ n : Int) * ((2 ^ n : Int) + 1) * ((2 ^ n : Int) + 2) * ((2 ^ n : Int) - 1) ∧
-      haarStateNum 4 * stabMomentDen n 4 < stabMomentNum 4 * haarStateDen n 4 := by
+      haarStateMomentFormulaNum 4 * stabMomentFormulaDen n 4 <
+        stabMomentFormulaNum 4 * haarStateMomentFormulaDen n 4 := by
   have hdiff :
-      (stabMomentNum 4 : Int) * haarStateDen n 4 - (haarStateNum 4 : Int) * stabMomentDen n 4 =
+      (stabMomentFormulaNum 4 : Int) * haarStateMomentFormulaDen n 4 -
+          (haarStateMomentFormulaNum 4 : Int) * stabMomentFormulaDen n 4 =
         6 * (2 ^ n : Int) * ((2 ^ n : Int) + 1) * ((2 ^ n : Int) + 2) * ((2 ^ n : Int) - 1) := by
-    simp only [stabMomentNum, stabMomentDen, haarStateNum, haarStateDen]
+    simp only [stabMomentFormulaNum, stabMomentFormulaDen,
+      haarStateMomentFormulaNum, haarStateMomentFormulaDen]
     push_cast
     poly_ring_r
   refine ⟨hdiff, ?_⟩
@@ -714,131 +752,95 @@ theorem clifford_stabilizer_snaps_at_k4 {n : Nat} (hn : 1 ≤ n) :
       6 * (2 ^ n : Int) * ((2 ^ n : Int) + 1) * ((2 ^ n : Int) + 2) * ((2 ^ n : Int) - 1) :=
     Int.mul_pos (Int.mul_pos (Int.mul_pos hpos1 hpos2) hpos3) hpos4
   rw [← hdiff] at hprod_pos
-  have hlt_int : (haarStateNum 4 * stabMomentDen n 4 : Nat) <
-      ((stabMomentNum 4 * haarStateDen n 4 : Nat) : Int) := by
+  have hlt_int : (haarStateMomentFormulaNum 4 * stabMomentFormulaDen n 4 : Nat) <
+      ((stabMomentFormulaNum 4 * haarStateMomentFormulaDen n 4 : Nat) : Int) := by
     push_cast at hprod_pos ⊢; omega
   exact Int.ofNat_lt.mp hlt_int
 
-/-- **2-Qubit Projective Clifford `PCl₂(2)` (order `11,520`) & Witting `PSp(4, F₃)` (order `25,920`)
-    in Dimension `d = 4`**:
-    Exact `|Tr(U)|²` histograms demonstrating the `d ≥ 3` finite-group **4-Design Barrier**:
-    both groups are exact unitary 3-designs (`F₁ = 1, F₂ = 2, F₃ = 6`), with `PCl₂(2)` snapping
-    at `F₄ = 29 > 24` and Witting `PSp(4, F₃)` coming within `+1` of the Haar 4th moment `24` at `F₄ = 25`. -/
-def qubitCl2FrameSum (k : Nat) : Nat :=
+/-- Literature character-table `|Tr|²` histograms for the order-`11,520` 2-qubit projective
+    Clifford group and the order-`25,920` Witting group `PSp(4, F₃)` in dimension `4`. -/
+def qubitCl2CharHistogram (k : Nat) : Nat :=
   3825 * 0 ^ k + 4864 * 1 ^ k + 2400 * 2 ^ k + 400 * 4 ^ k + 30 * 8 ^ k + 1 * 16 ^ k
 
-def wittingPSp43FrameSum (k : Nat) : Nat :=
+def wittingPSp43CharHistogram (k : Nat) : Nat :=
   7155 * 0 ^ k + 15744 * 1 ^ k + 2160 * 3 ^ k + 780 * 4 ^ k + 80 * 7 ^ k + 1 * 16 ^ k
 
-theorem d4_clifford_and_witting_4design_barrier :
+/-- Arithmetic evaluation of `qubitCl2CharHistogram` and `wittingPSp43CharHistogram` at
+    `k = 1, 2, 3, 4` (`{1, 2, 6, 29}` and `{1, 2, 6, 25}`). -/
+theorem d4_charHistogram_moments :
     3825 + 4864 + 2400 + 400 + 30 + 1 = 11520 ∧
-      qubitCl2FrameSum 1 = 11520 * 1 ∧
-      qubitCl2FrameSum 2 = 11520 * 2 ∧
-      qubitCl2FrameSum 3 = 11520 * 6 ∧
-      qubitCl2FrameSum 4 = 11520 * 29 ∧
+      qubitCl2CharHistogram 1 = 11520 * 1 ∧
+      qubitCl2CharHistogram 2 = 11520 * 2 ∧
+      qubitCl2CharHistogram 3 = 11520 * 6 ∧
+      qubitCl2CharHistogram 4 = 11520 * 29 ∧
       7155 + 15744 + 2160 + 780 + 80 + 1 = 25920 ∧
-      wittingPSp43FrameSum 1 = 25920 * 1 ∧
-      wittingPSp43FrameSum 2 = 25920 * 2 ∧
-      wittingPSp43FrameSum 3 = 25920 * 6 ∧
-      wittingPSp43FrameSum 4 = 25920 * 25 := by
+      wittingPSp43CharHistogram 1 = 25920 * 1 ∧
+      wittingPSp43CharHistogram 2 = 25920 * 2 ∧
+      wittingPSp43CharHistogram 3 = 25920 * 6 ∧
+      wittingPSp43CharHistogram 4 = 25920 * 25 := by
   decide
 
-/-- **`d = 2` Exceptional Ceiling (`SU(2)` Haar Catalan Moments `C_k` vs. `2O` and `2I` in `Z[φ]`)**:
-    In `d = 2`, Haar frame potentials are the Catalan numbers `C₁..₆ = 1, 2, 5, 14, 42, 132`.
-    - Binary octahedral `2O = PCl₁(2)` (projective order `|S₄| = 24`): exact **3-design**,
-      snaps at `F₄ = 15 = C₄ + 1`.
-    - Binary icosahedral `2I ⊂ SU(2)` (projective order `|A₅| = 60`): order-5 classes carry
-      exact golden-ratio squared traces `φ²` and `φ̄²` in `ZPhi = Z[φ]`, summing via Lucas
-      numbers `L_{2k}` to an exact unitary **5-design** (`F₁..₅ = 1, 2, 5, 14, 42`) that snaps
-      by `+1` at `k = 6` (`F₆(2I) = 133 = C₆ + 1`). -/
-def catalanSU2Haar : Nat → Int
+/-- Lookup table of Catalan numbers `C₁..₆ = 1, 2, 5, 14, 42, 132` (the `SU(2)` Haar frame
+    moments in dimension `2`), alongside literature character-table histograms for `S₄ = 2O/{±I}`
+    and `A₅ = 2I/{±I}` over `Int` and `Z[φ]`. -/
+def catalanMomentTable : Nat → Int
   | 1 => 1 | 2 => 2 | 3 => 5 | 4 => 14 | 5 => 42 | 6 => 132 | _ => 0
 
-def twoOFrameSum (k : Nat) : Int :=
+def twoOCharHistogram (k : Nat) : Int :=
   4 ^ k + 8 * 1 ^ k + 6 * 2 ^ k
 
-theorem twoO_exact_3design_snaps_k4 :
+/-- Arithmetic evaluation of `twoOCharHistogram` against `catalanMomentTable` at `k = 1..4`
+    (`24 * {1, 2, 5, 15}`, with `14 < 15`). -/
+theorem twoOCharHistogram_moments :
     1 + 9 + 8 + 6 = 24 ∧
-      twoOFrameSum 1 = 24 * catalanSU2Haar 1 ∧
-      twoOFrameSum 2 = 24 * catalanSU2Haar 2 ∧
-      twoOFrameSum 3 = 24 * catalanSU2Haar 3 ∧
-      twoOFrameSum 4 = 24 * 15 ∧ catalanSU2Haar 4 < 15 := by
+      twoOCharHistogram 1 = 24 * catalanMomentTable 1 ∧
+      twoOCharHistogram 2 = 24 * catalanMomentTable 2 ∧
+      twoOCharHistogram 3 = 24 * catalanMomentTable 3 ∧
+      twoOCharHistogram 4 = 24 * 15 ∧ catalanMomentTable 4 < 15 := by
   decide
 
-/-- Unnormalized `A₅ = 2I / {±I}` frame-potential sum in the exact golden ring `Z[φ]`:
+/-- Character-table histogram sum in `Z[φ]` for the `A₅ = 2I / {±I}` squared-trace table:
     `1 · 4^k + 15 · 0^k + 20 · 1^k + 12 · ((φ²)^k + (φ̄²)^k)`. -/
-def twoIFrameSumZPhi (k : Nat) : ZPhi :=
+def twoICharHistogramZPhi (k : Nat) : ZPhi :=
   ZPhi.add (ZPhi.ofInt ((4 : Int) ^ k + 20 * (1 : Int) ^ k + 15 * (0 : Int) ^ k))
     (ZPhi.mul (ZPhi.ofInt 12)
       (ZPhi.add (ZPhi.pow ZPhi.phiSq k) (ZPhi.pow (ZPhi.conj ZPhi.phiSq) k)))
 
-/-- **Binary Icosahedral `2I ⊂ SU(2)` Exact 5-Design & `k = 6` Snap over `Z[φ]`**:
-    The irrational `φ` components cancel identically across the two icosahedral 5-cycle classes,
-    yielding `60 · C_k` for `k = 1..5` (`1, 2, 5, 14, 42`) and `60 · 133` (`C₆ + 1`) at `k = 6`. -/
-theorem twoI_exact_5design_and_k6_snap_zphi :
+/-- Exact `Z[φ]` evaluation of `twoICharHistogramZPhi` at `k = 1..6`: the irrational `φ`
+    components cancel, matching `60 * catalanMomentTable k` for `k = 1..5` and giving
+    `60 * 133` (`132 < 133`) at `k = 6`. -/
+theorem twoICharHistogramZPhi_moments :
     1 + 15 + 20 + 12 + 12 = 60 ∧
-      twoIFrameSumZPhi 1 = ZPhi.ofInt (60 * catalanSU2Haar 1) ∧
-      twoIFrameSumZPhi 2 = ZPhi.ofInt (60 * catalanSU2Haar 2) ∧
-      twoIFrameSumZPhi 3 = ZPhi.ofInt (60 * catalanSU2Haar 3) ∧
-      twoIFrameSumZPhi 4 = ZPhi.ofInt (60 * catalanSU2Haar 4) ∧
-      twoIFrameSumZPhi 5 = ZPhi.ofInt (60 * catalanSU2Haar 5) ∧
-      twoIFrameSumZPhi 6 = ZPhi.ofInt (60 * 133) ∧
-      catalanSU2Haar 6 < 133 := by
+      twoICharHistogramZPhi 1 = ZPhi.ofInt (60 * catalanMomentTable 1) ∧
+      twoICharHistogramZPhi 2 = ZPhi.ofInt (60 * catalanMomentTable 2) ∧
+      twoICharHistogramZPhi 3 = ZPhi.ofInt (60 * catalanMomentTable 3) ∧
+      twoICharHistogramZPhi 4 = ZPhi.ofInt (60 * catalanMomentTable 4) ∧
+      twoICharHistogramZPhi 5 = ZPhi.ofInt (60 * catalanMomentTable 5) ∧
+      twoICharHistogramZPhi 6 = ZPhi.ofInt (60 * 133) ∧
+      catalanMomentTable 6 < 133 := by
   decide
 
-end ImpostorCartography
+end CharacterHistogramMoments
 
-/-! ### Part 5: Total Exact Dictator Separation, Bent Hyperplane Vanishing, & 4-Query `DQC₁` Self-Dual Trace -/
+/-! ### Part 5: Clean Controlled-Diagonal Restoration, Bent Hyperplane Vanishing, & 4-Query `DQC₁` Trace -/
 
 section DictatorAndSelfDualTrap
 
 open CommRingOps
 
-/-- **Total Exact Dictator Catalytic Lower Bound (`dictator_sensitivity_tradeoff`)**:
-    For `Dictator₀(x) = x₀` defined on **all** `x ∈ {0, 1}^N` (no promise), any scaled acceptance
-    polynomial `f = D · p` satisfying `p(x) ≤ 1/3` when `x₀ = false`, `p(x) ≥ 2/3` when `x₀ = true`,
-    and the `s`-clean-qubit edge sensitivity bound `N · |f(x ⊕ e₀) - f(x)| ≤ 4 T 2^s D` obeys
-    `N ≤ 12 · T · 2^s`. -/
-theorem dictator_sensitivity_tradeoff {N T s : Nat} {D : Int} (f : BoolCubeFn N)
-    (hN : 0 < N) (hD : 0 < D)
-    (hfalse : ∀ x : Fin N → Bool, x ⟨0, hN⟩ = false → 3 * f x ≤ D)
-    (htrue : ∀ x : Fin N → Bool, x ⟨0, hN⟩ = true → 2 * D ≤ 3 * f x)
-    (hedge : ∀ x : Fin N → Bool,
-      (N : Int) * ((f (flipBit x ⟨0, hN⟩) - f x).natAbs : Int) ≤ 4 * T * 2 ^ s * D) :
-    N ≤ 12 * T * 2 ^ s := by
-  let i0 : Fin N := ⟨0, hN⟩
-  let x0 : Fin N → Bool := fun _ => false
-  have hx0 : x0 i0 = false := rfl
-  have hx1 : flipBit x0 i0 i0 = true := by simp [flipBit, x0]
-  have h0 := hfalse x0 hx0
-  have h1 := htrue (flipBit x0 i0) hx1
-  have he := hedge x0
-  have hgap : D ≤ 3 * ((f (flipBit x0 i0) - f x0).natAbs : Int) := by
-    have := Int.le_natAbs (a := f (flipBit x0 i0) - f x0)
-    omega
-  have hNn : (0 : Int) ≤ N := Int.natCast_nonneg N
-  have hmul : (N : Int) * D ≤ ((12 * T * 2 ^ s : Nat) : Int) * D := by
-    calc (N : Int) * D
-        ≤ (N : Int) * (3 * ((f (flipBit x0 i0) - f x0).natAbs : Int)) :=
-          Int.mul_le_mul_of_nonneg_left hgap hNn
-      _ = 3 * ((N : Int) * ((f (flipBit x0 i0) - f x0).natAbs : Int)) := by poly_ring_r
-      _ ≤ 3 * (4 * T * 2 ^ s * D) := Int.mul_le_mul_of_nonneg_left he (by decide)
-      _ = ((12 * T * 2 ^ s : Nat) : Int) * D := by push_cast; poly_ring_r
-  exact Int.ofNat_le.mp (Int.le_of_mul_le_mul_right hmul hD)
-
 /-- Controlled phase oracle `O_d = |0⟩⟨0| ⊗ I_N + |1⟩⟨1| ⊗ diag(d)` on `Fin 2 × Fin N`
-    (encoded in `Fin (2 * N)` via `encodePair`/`decodePair`). -/
+    (encoded in `Fin (2 * N)` via `finPairEncode`/`finPairDecode`). -/
 def ctrlDiagOracle {N : Nat} {R : Type} [Zero R] [One R] (hN : 0 < N) (d : Fin N → R) :
     Mat (2 * N) (2 * N) R :=
   fun p q =>
     if p = q then
-      if (decodePair hN p).1.val = 0 then 1 else d (decodePair hN p).2
+      if (finPairDecode hN p).1.val = 0 then 1 else d (finPairDecode hN p).2
     else 0
 
 /-- Clean initial state `|ψ⟩ ⊗ |0^m⟩` on `Fin 2 × Fin N` (`0^m` represented by `⟨0, hN⟩`). -/
 def cleanZeroVec {N : Nat} {R : Type} [Zero R] (hN : 0 < N) (ψ : Fin 2 → R) :
     Fin (2 * N) → R :=
-  fun q => if (decodePair hN q).2 = ⟨0, hN⟩ then ψ (decodePair hN q).1 else 0
+  fun q => if (finPairDecode hN q).2 = ⟨0, hN⟩ then ψ (finPairDecode hN q).1 else 0
 
 /-- Orthogonality of `ctrlDiagOracle` for **every** total phase table `d ∈ {-1, 1}^N`. -/
 theorem ctrlDiagOracle_orthogonal {N : Nat} {R : Type} [CommRingOps R]
@@ -851,9 +853,9 @@ theorem ctrlDiagOracle_orthogonal {N : Nat} {R : Type} [CommRingOps R]
     simp only [↓reduceIte]
     rw [finSum_eq_single i (fun l hli => by simp [hli, zero_mul])]
     simp only [↓reduceIte]
-    rcases Decidable.em ((decodePair hN i).1.val = 0) with hz | hnz
+    rcases Decidable.em ((finPairDecode hN i).1.val = 0) with hz | hnz
     · simp only [hz, ↓reduceIte]; exact one_mul 1
-    · simp only [hnz, ↓reduceIte]; exact hd (decodePair hN i).2
+    · simp only [hnz, ↓reduceIte]; exact hd (finPairDecode hN i).2
   · simp only [hij, ↓reduceIte]
     refine finSum_eq_zero (fun l => ?_)
     rcases Decidable.em (l = i) with hli | hli
@@ -867,7 +869,7 @@ theorem ctrlDiagOracle_orthogonal {N : Nat} {R : Type} [CommRingOps R]
 theorem ctrlDiag_clean_zero_exact {N : Nat} {R : Type} [CommRingOps R]
     (hN : 0 < N) (d : Fin N → R) (ψ : Fin 2 → R) :
     (∀ (b b' : Fin 2) (a' : Fin N),
-      ctrlDiagOracle hN d (encodePair (b', a')) (encodePair (b, ⟨0, hN⟩)) =
+      ctrlDiagOracle hN d (finPairEncode (b', a')) (finPairEncode (b, ⟨0, hN⟩)) =
         if b' = b ∧ a' = ⟨0, hN⟩ then (if b.val = 0 then 1 else d ⟨0, hN⟩) else 0) ∧
     (fun p : Fin (2 * N) =>
       finSum (fun q : Fin (2 * N) => ctrlDiagOracle hN d p q * cleanZeroVec hN ψ q)) =
@@ -878,9 +880,9 @@ theorem ctrlDiag_clean_zero_exact {N : Nat} {R : Type} [CommRingOps R]
     rcases Decidable.em ((b', a') = (b, (⟨0, hN⟩ : Fin N))) with hpair | hpair
     · injection hpair with hb ha
       subst hb; subst ha
-      simp only [and_self, ↓reduceIte, decodePair_encodePair hN]
-    · have henc : encodePair (b', a') ≠ encodePair (b, ⟨0, hN⟩) :=
-        fun h => hpair (encodePair_injective hN h)
+      simp only [and_self, ↓reduceIte, finPairDecode_encode hN]
+    · have henc : finPairEncode (b', a') ≠ finPairEncode (b, ⟨0, hN⟩) :=
+        fun h => hpair (finPairEncode_injective h)
       have hand : ¬ (b' = b ∧ a' = ⟨0, hN⟩) :=
         fun ⟨hb, ha⟩ => hpair (Prod.ext hb ha)
       simp only [henc, hand, ↓reduceIte]
@@ -890,9 +892,9 @@ theorem ctrlDiag_clean_zero_exact {N : Nat} {R : Type} [CommRingOps R]
       simp [Ne.symm hqp, zero_mul])]
     unfold ctrlDiagOracle cleanZeroVec
     simp only [↓reduceIte]
-    rcases Decidable.em ((decodePair hN p).2 = ⟨0, hN⟩) with ha | ha
+    rcases Decidable.em ((finPairDecode hN p).2 = ⟨0, hN⟩) with ha | ha
     · simp only [ha, ↓reduceIte]
-      rcases hb : (decodePair hN p).1 with ⟨bv, hbv⟩
+      rcases hb : (finPairDecode hN p).1 with ⟨bv, hbv⟩
       match bv with
       | 0 =>
           have hb0 : (⟨0, hbv⟩ : Fin 2) = 0 := rfl
@@ -919,7 +921,7 @@ private theorem neg_one_pow_finSum_ite :
             if xor b1 b2 then -1 else 1 := by decide
       exact hstep (finXor (fun j : Fin m => g j.castSucc)) (g (Fin.last m))
 
-theorem walshChar_eq_if_dotBool {m : Nat} (w z : Fin m → Bool) :
+theorem walshChar_eq_if_bitVecDot {m : Nat} (w z : Fin m → Bool) :
     walshChar w z = if bitVecDot z w then -1 else 1 := by
   rw [bitVecDot_comm z w]
   unfold walshChar andCount bitVecDot
@@ -935,7 +937,7 @@ theorem bent_deriv_walsh_vanishes_off_hyperplane {m : Nat}
     (f : BoolCubeFn m) {z w : Fin m → Bool} (hzw : bitVecDot z w = true) :
     cubeSum (fun x => walshChar w x * (f (vecXor x z) * f x)) = 0 := by
   have hwz : walshChar w z = -1 := by
-    rw [walshChar_eq_if_dotBool, hzw]
+    rw [walshChar_eq_if_bitVecDot, hzw]
     rfl
   let term : BoolCubeFn m := fun x => walshChar w x * (f (vecXor x z) * f x)
   have hshift := cubeSum_vecXor_right term z
@@ -1029,23 +1031,57 @@ theorem dqc1_four_query_self_dual_trace {M : Nat}
 
 end DQC1FourQueryTrace
 
-/-- **Self-Dual Bent-Shift Leak (`dqc1_self_dual_bent_shift_leak`)**:
-    When a bent function is self-dual (`f_hat = f`, with `f(x)² = 1`), the squared correlation
-    `(∑_x f(x) g_s(x))²` governing `Tr(V_{f, g_s}²)` equals `(2^m)²` on YES (`s = 0^m`,
-    normalized `2^{-m} Tr(V²) = 1`) and `0` on every NO shift (`s ≠ 0^m`), certifying why
-    unmasked self-dual seeds admit a 4-query `DQC₁` distinguisher unless masked by contragredient
-    `(A, A⁻ᵀ) ∈ GL(m, F₂)`. -/
+/-- **4-Query `DQC₁` Self-Dual Bent-Shift Trace Separation (`dqc1_self_dual_bent_shift_leak`)**:
+    Composing `dqc1_four_query_self_dual_trace` with the unnormalized Walsh–Hadamard matrix
+    `W = walshMat m` (`W² = 2^m I`, `W_{i,j} W_{j,i} = 1`), for any `±1`-valued function
+    `f : BoolCubeFn m` (`f(x)² = 1`) and shift `s : Fin m → Bool`, let
+    `V s = W · diag(g_s) · W · diag(f) · W` where `g_s = bentShiftDual f s`. Then:
+    - at `s = 0^m` (YES), `matTrace (matMul (V 0^m) (V 0^m)) = (2^m)^2 * (2^m)^2`
+      (normalized `2^{-m} Tr(V_norm²) = 1`);
+    - at every `s ≠ 0^m` (NO), `matTrace (matMul (V s) (V s)) = 0`. -/
 theorem dqc1_self_dual_bent_shift_leak {m : Nat} (f : BoolCubeFn m)
     (hbent : ∀ x : Fin m → Bool, f x * f x = 1) :
-    (cubeSum (fun x => f x * bentShiftDual f (fun _ => false) x) *
-      cubeSum (fun x => f x * bentShiftDual f (fun _ => false) x) = (2 ^ m) * (2 ^ m)) ∧
-    (∀ s : Fin m → Bool, s ≠ (fun _ => false) →
-      cubeSum (fun x => f x * bentShiftDual f s x) *
-        cubeSum (fun x => f x * bentShiftDual f s x) = 0) := by
+    let W : Mat (2 ^ m) (2 ^ m) Int := walshMat m
+    let V : (Fin m → Bool) → Mat (2 ^ m) (2 ^ m) Int := fun s =>
+      matMul W (matMul (diagMat (fun i => bentShiftDual f s (decodeBits i)))
+        (matMul W (matMul (diagMat (fun i => f (decodeBits i))) W)))
+    matTrace (matMul (V (fun _ => false)) (V (fun _ => false))) =
+        ((2 ^ m : Int) * (2 ^ m)) * ((2 ^ m : Int) * (2 ^ m)) ∧
+      (∀ s : Fin m → Bool, s ≠ (fun _ => false) →
+        matTrace (matMul (V s) (V s)) = 0) := by
+  intro W V
+  have hW2 : matMul W W = matScale (natCast (2 ^ m)) (matId (2 ^ m)) :=
+    walshMat_mul_self (R := Int) m
+  have hflat : ∀ i j : Fin (2 ^ m), W i j * W j i = 1 := by
+    intro i j
+    dsimp only [W, walshMat]
+    rw [bitVecDot_comm (decodeBits j) (decodeBits i)]
+    exact signR_sq _
+  have htrace : ∀ s : Fin m → Bool,
+      matTrace (matMul (V s) (V s)) =
+        ((2 ^ m : Int) * (2 ^ m)) *
+          (cubeSum (fun x => f x * bentShiftDual f s x) *
+            cubeSum (fun x => f x * bentShiftDual f s x)) := by
+    intro s
+    have htr := dqc1_four_query_self_dual_trace W (natCast (2 ^ m)) 1 hW2 hflat
+      (fun i => f (decodeBits i)) (fun i => bentShiftDual f s (decodeBits i))
+    dsimp only at htr
+    rw [htr, ← cubeSum_eq_finSum (fun x => f x * bentShiftDual f s x)]
+    have hcast : (natCast (2 ^ m) : Int) = (2 : Int) ^ m := by
+      have hnat : ∀ k : Nat, (natCast k : Int) = (k : Int) := fun k => by
+        induction k with
+        | zero => rfl
+        | succ k ih =>
+            show (natCast k : Int) + 1 = ((k + 1 : Nat) : Int)
+            rw [ih]; omega
+      rw [hnat, Int.natCast_pow]
+      rfl
+    rw [hcast]
+    poly_ring_r
   refine ⟨?_, ?_⟩
-  · rw [bent_shift_forrelation_yes f hbent]
+  · rw [htrace (fun _ => false), bent_shift_forrelation_yes f hbent]
   · intro s hs
-    rw [bent_shift_forrelation_zero f hbent hs, Int.zero_mul]
+    rw [htrace s, bent_shift_forrelation_zero f hbent hs, Int.zero_mul, Int.mul_zero]
 
 end DictatorAndSelfDualTrap
 

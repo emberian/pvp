@@ -12,7 +12,7 @@
        `{H, X, Z, CNOT}` `CircuitCode 2` realization over `DyadicQ` (`grover_2qubit_concrete_circuit_exact`).
      - Constructive ordered-ring quadratic amplification bounds (`grover_quadratic_slope_lower_bound`,
        `grover_quadratic_amplification_exists`) reaching acceptance weight `≥ 1/2` in `O(1/√p)`
-       steps, juxtaposed against `SensitivityBounds.boolean_or_sensitivity_tradeoff` (`Ω(N)` vs. `O(√N)`
+       steps, juxtaposed against `SensitivityBounds.edge_gap_lower_bound` (`Ω(N)` vs. `O(√N)`
        at `N = 4^m`, `grover_vs_classical_or_quadratic_gap`).
 
   2. Padded `Gap-CAPP` / `CircuitSAT` Sub-Quadratic `PromiseBQP` Simulation vs. `NEXP ⊈ P/poly`
@@ -554,20 +554,12 @@ def grover2QubitDiffusion : CircuitCode 2 :=
 def grover2QubitCircuit : CircuitCode 2 :=
   grover2QubitInit ++ grover2QubitOracle ++ grover2QubitDiffusion
 
-/-- Explicit `4 × 4` `H ⊗ H` matrix in `DyadicQ` for fast compositional verification. -/
-private def h2MatDyadic : Mat 4 4 DyadicQ :=
-  fun i j =>
-    let s : Int :=
-      (if (i.val / 2 == 1) && (j.val / 2 == 1) then -1 else 1) *
-      (if (i.val % 2 == 1) && (j.val % 2 == 1) then -1 else 1)
-    DyadicQ.mk ⟨s, 0, 1⟩
-
 /-- Explicit `4 × 4` `X ⊗ X` permutation matrix in `DyadicQ`. -/
 private def xxMatDyadic : Mat 4 4 DyadicQ :=
   fun i j => if i.val + j.val = 3 then 1 else 0
 
 private theorem eval_grover2QubitInit :
-    evalCircuitMat grover2QubitInit = h2MatDyadic := by
+    evalCircuitMat grover2QubitInit = hh4 := by
   funext i j; revert i j; decide
 
 private theorem eval_grover2QubitXX :
@@ -611,18 +603,18 @@ theorem grover_2qubit_concrete_circuit_exact :
   have hcol0 : ∀ i : Fin 4, evalCircuitMat grover2QubitCircuit i ⟨0, by decide⟩ =
       if i.val = 3 then (-1 : DyadicQ) else 0 := by
     have hcirc : evalCircuitMat grover2QubitCircuit =
-        matMul (matNeg (groverIterate grover2QubitUniform groverMark11)) h2MatDyadic := by
+        matMul (matNeg (groverIterate grover2QubitUniform groverMark11)) hh4 := by
       unfold grover2QubitCircuit
       rw [List.append_assoc, evalCircuitMat_append, eval_grover2QubitInit, hiter]
-    have hinit0 : (fun k : Fin 4 => h2MatDyadic k ⟨0, by decide⟩) = grover2QubitUniform := by
+    have hinit0 : (fun k : Fin 4 => hh4 k ⟨0, by decide⟩) = grover2QubitUniform := by
       funext k; revert k; decide
     have hexact := (grover_one_step_quarter_exact grover2QubitUniform groverMark11 hnorm hqtr).2.2.2.1
     intro i
     rw [hcirc]
     show finSum (fun k : Fin 4 => matNeg (groverIterate grover2QubitUniform groverMark11) i k *
-      h2MatDyadic k ⟨0, by decide⟩) = _
+      hh4 k ⟨0, by decide⟩) = _
     have hneg : finSum (fun k : Fin 4 => matNeg (groverIterate grover2QubitUniform groverMark11) i k *
-        h2MatDyadic k ⟨0, by decide⟩) =
+        hh4 k ⟨0, by decide⟩) =
         -(rectMatVec (groverIterate grover2QubitUniform groverMark11) grover2QubitUniform i) := by
       rw [← hinit0]
       unfold rectMatVec matNeg
@@ -690,7 +682,7 @@ theorem grover_quadratic_slope_lower_bound {p : R} (hp : le 0 p) :
               rw [Nat.mul_add, ← Nat.mul_assoc, ← Nat.mul_assoc]
       have hmono_nat : 2 * t * (t + 1) ≤ 2 * (t + 1) * (t + 2) := by omega
       have hwin_t : le (natCast (2 * t * (t + 1)) * p) 1 :=
-        le_trans (mul_le_mul_of_nonneg_right_ord (natCast_le hmono_nat) hp) hwin
+        le_trans (mul_le_mul_of_nonneg_right (natCast_le hmono_nat) hp) hwin
       obtain ⟨hb0, hb1, hblo, ha0, ha1, halo⟩ := grover_quadratic_slope_lower_bound hp t hwin_t
       have hab_nonneg : le 0 (groverCoeffA p t + groverCoeffB p t) := add_nonneg ha0 hb0
       have hab_le : le (groverCoeffA p t + groverCoeffB p t) (natCast (2 * (t + 1))) := by
@@ -710,7 +702,7 @@ theorem grover_quadratic_slope_lower_bound {p : R} (hp : le 0 p) :
         exact hsub_nonneg
       have hdrop_le : le (natCast 2 * p * (groverCoeffA p t + groverCoeffB p t))
           (natCast (4 * (t + 1)) * p) := by
-        have h1 := mul_le_mul_of_nonneg_left_ord (mul_nonneg (natCast_nonneg 2) hp) hab_le
+        have h1 := mul_le_mul_of_nonneg_left (mul_nonneg (natCast_nonneg 2) hp) hab_le
         have hcast4 : natCast 2 * p * (natCast (2 * (t + 1)) : R) = natCast (4 * (t + 1)) * p := by
           calc natCast 2 * p * (natCast (2 * (t + 1)) : R)
               = (natCast 2 * natCast (2 * (t + 1))) * p := by poly_ring_r
@@ -748,7 +740,7 @@ theorem grover_quadratic_slope_lower_bound {p : R} (hp : le 0 p) :
         rw [ha_eq]
         have hA_lo : le (natCast (2 * t + 1) * (1 - natCast (2 * (t + 1) * (t + 2)) * p))
             (groverCoeffA p t) :=
-          le_trans (mul_le_mul_of_nonneg_left_ord (natCast_nonneg (2 * t + 1)) hfactor_le) halo
+          le_trans (mul_le_mul_of_nonneg_left (natCast_nonneg (2 * t + 1)) hfactor_le) halo
         have hB_lo : le (1 - natCast (2 * (t + 1) * (t + 2)) * p) (groverCoeffB p t) :=
           le_trans hfactor_le hblo
         have hsum := add_le_add_ord (add_le_add_ord hA_lo hB_lo) hblo'
@@ -767,7 +759,7 @@ theorem grover_half_window_linear_amplitude {p : R} (hp : le 0 p) (t : Nat)
     le (natCast ((2 * t + 1) * (2 * t + 1)) * p)
       (natCast 4 * (p * (groverCoeffA p t * groverCoeffA p t))) := by
   have hwin2 : le (natCast (2 * t * (t + 1)) * p) 1 := by
-    refine le_trans (mul_le_mul_of_nonneg_right_ord (natCast_le ?_) hp) hwin
+    refine le_trans (mul_le_mul_of_nonneg_right (natCast_le ?_) hp) hwin
     exact Nat.mul_le_mul_right (t + 1) (by omega)
   have hslope := (grover_quadratic_slope_lower_bound hp t hwin2).2.2.2.2.2
   have h1 : le (1 : R) (natCast 2 * (1 - natCast (2 * t * (t + 1)) * p)) := by
@@ -778,19 +770,19 @@ theorem grover_half_window_linear_amplitude {p : R} (hp : le 0 p) (t : Nat)
         1 - natCast (4 * t * (t + 1)) * p by rw [h4]; poly_ring_r]
     exact sub_nonneg_of_le hwin
   have hlin' : le (natCast (2 * t + 1)) (natCast 2 * groverCoeffA p t) := by
-    have hmul1 := mul_le_mul_of_nonneg_left_ord (natCast_nonneg (2 * t + 1)) h1
+    have hmul1 := mul_le_mul_of_nonneg_left (natCast_nonneg (2 * t + 1)) h1
     rw [mul_one, show natCast (2 * t + 1) * (natCast 2 * (1 - natCast (2 * t * (t + 1)) * p)) =
         natCast 2 * (natCast (2 * t + 1) * (1 - natCast (2 * t * (t + 1)) * p)) by poly_ring_r] at hmul1
-    exact le_trans hmul1 (mul_le_mul_of_nonneg_left_ord (natCast_nonneg 2) hslope)
+    exact le_trans hmul1 (mul_le_mul_of_nonneg_left (natCast_nonneg 2) hslope)
   have hsq : le (natCast ((2 * t + 1) * (2 * t + 1)))
       ((natCast 2 * groverCoeffA p t) * (natCast 2 * groverCoeffA p t)) := by
     rw [natCast_mul]
     have hposA : le 0 (natCast 2 * groverCoeffA p t) :=
       le_trans (natCast_nonneg (2 * t + 1)) hlin'
-    exact le_trans (mul_le_mul_of_nonneg_left_ord (natCast_nonneg (2 * t + 1)) hlin')
-      (mul_le_mul_of_nonneg_right_ord hlin' hposA)
+    exact le_trans (mul_le_mul_of_nonneg_left (natCast_nonneg (2 * t + 1)) hlin')
+      (mul_le_mul_of_nonneg_right hlin' hposA)
   refine ⟨hlin', ?_⟩
-  have hmul := mul_le_mul_of_nonneg_right_ord hsq hp
+  have hmul := mul_le_mul_of_nonneg_right hsq hp
   rwa [show (natCast 2 * groverCoeffA p t) * (natCast 2 * groverCoeffA p t) * p =
       natCast 4 * (p * (groverCoeffA p t * groverCoeffA p t)) by poly_ring_r] at hmul
 
@@ -812,7 +804,7 @@ private theorem grover_stays_above_half_drop {p : R} (hp : le 0 p) :
         apply le_of_mul_le_mul_left_pos (natCast_pos (n := 2) (by decide))
         rw [groverCoeffA_eq_add_B]
         have hsum := add_le_add_ord (add_le_add_ord
-          (mul_le_mul_of_nonneg_left_ord (natCast_nonneg 2) ih.1) hb_m) hb_m1
+          (mul_le_mul_of_nonneg_left (natCast_nonneg 2) ih.1) hb_m) hb_m1
         rwa [show natCast 2 * (natCast (m + 1) : R) + 1 + 1 = natCast 2 * natCast (m + 2) by
             rw [show (natCast (m + 2) : R) = natCast (m + 1) + 1 from rfl]; poly_ring_r,
           show natCast 2 * groverCoeffA p m + natCast 2 * groverCoeffB p m +
@@ -829,7 +821,7 @@ private theorem grover_stays_above_half_drop {p : R} (hp : le 0 p) :
         rw [groverCoeffB_succ]
         have hdrop : le (natCast (2 * (m + 1)) * p)
             (natCast 2 * p * (groverCoeffA p m + groverCoeffB p m)) := by
-          have h := mul_le_mul_of_nonneg_left_ord (mul_nonneg (natCast_nonneg 2) hp) hab_ge
+          have h := mul_le_mul_of_nonneg_left (mul_nonneg (natCast_nonneg 2) hp) hab_ge
           rwa [show natCast 2 * p * (natCast (m + 1) : R) = natCast (2 * (m + 1)) * p by
             rw [natCast_mul]; poly_ring_r] at h
         have hnat : (m + 1) * (m + 2) = m * (m + 1) + 2 * (m + 1) := by
@@ -930,7 +922,7 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
         · exfalso
           have hdrop := (grover_stays_above_half_drop (Or.inl hp_pos) T hall).2
           have hbT := hall T (Nat.le_refl T)
-          have hmul := mul_le_mul_of_nonneg_left_ord (natCast_nonneg 2) hdrop
+          have hmul := mul_le_mul_of_nonneg_left (natCast_nonneg 2) hdrop
           have hle1 : le (1 : R) (natCast 2 * (1 - natCast (T * (T + 1)) * p)) :=
             le_trans hbT hmul
           have h2T : (natCast (2 * T * (T + 1)) : R) = natCast 2 * natCast (T * (T + 1)) := by
@@ -956,7 +948,7 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
           have hbm_ge : le (1 : R) (natCast 2 * groverCoeffB p m) := hall_m m (Nat.le_refl m)
           -- Query bound: `2 * m * (m + 1) * p ≤ 1`
           have hqbound : le (natCast (2 * m * (m + 1)) * p) 1 := by
-            have hmul := mul_le_mul_of_nonneg_left_ord (natCast_nonneg 2) hprev.2
+            have hmul := mul_le_mul_of_nonneg_left (natCast_nonneg 2) hprev.2
             have hle1 := le_trans hbm_ge hmul
             have h2m : (natCast (2 * m * (m + 1)) : R) = natCast 2 * natCast (m * (m + 1)) := by
               rw [← natCast_mul, Nat.mul_assoc]
@@ -980,11 +972,11 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
               rw [show (natCast 12 * (natCast 2 * p * groverCoeffA p m)) *
                     (natCast 12 * (natCast 2 * p * groverCoeffA p m)) =
                   natCast 48 * (natCast 12 * p) * (p * (groverCoeffA p m * groverCoeffA p m)) by poly_ring_r]
-              have h := mul_le_mul_of_nonneg_left_ord
+              have h := mul_le_mul_of_nonneg_left
                 (mul_nonneg (natCast_nonneg 48) (mul_nonneg (natCast_nonneg 12) (Or.inl hp_pos))) hpa2_le1
               rwa [mul_one] at h
             have hstep2 : natCast 48 * (natCast 12 * p) < natCast 48 := by
-              have h := mul_lt_mul_of_pos_left_ord (natCast_pos (n := 48) (by decide)) hp_small
+              have h := mul_lt_mul_of_pos_left (natCast_pos (n := 48) (by decide)) hp_small
               rwa [mul_one] at h
             have hstep3 : (natCast 48 : R) < natCast 7 * natCast 7 := by
               rw [← sub_pos_iff, show (natCast 7 * natCast 7 : R) - natCast 48 = 1 by poly_ring_r]
@@ -1001,8 +993,8 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
             apply le_of_mul_le_mul_left_pos (natCast_pos (n := 2) (by decide))
             rw [mul_zero]; exact le_trans (Or.inl zero_lt_one) hbm_ge
           have hterm1 : le (natCast 5) (natCast 12 * ((1 - natCast 2 * p) * groverCoeffB p m)) := by
-            have h1 := mul_le_mul_of_nonneg_left_ord (natCast_nonneg 5) hbm_ge
-            have h2 := mul_le_mul_of_nonneg_right_ord h12_1m2p (mul_nonneg (natCast_nonneg 2) hbm_pos)
+            have h1 := mul_le_mul_of_nonneg_left (natCast_nonneg 5) hbm_ge
+            have h2 := mul_le_mul_of_nonneg_right h12_1m2p (mul_nonneg (natCast_nonneg 2) hbm_pos)
             rw [mul_one] at h1
             have h3 := le_trans h1 h2
             rwa [show natCast 6 * (1 - natCast 2 * p) * (natCast 2 * groverCoeffB p m) =
@@ -1030,9 +1022,9 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
             have h1mp_le1 : le (1 - p) 1 := by
               rw [le_iff_sub_nonneg, show (1 : R) - (1 - p) = p by poly_ring_r]; exact Or.inl hp_pos
             have hprod_le : le (natCast 2 * ((1 - p) * (groverCoeffB p (m + 1) * groverCoeffB p (m + 1)))) 1 := by
-              have h1 := mul_le_mul_of_nonneg_right_ord h1mp_le1 (mul_self_nonneg (groverCoeffB p (m + 1)))
+              have h1 := mul_le_mul_of_nonneg_right h1mp_le1 (mul_self_nonneg (groverCoeffB p (m + 1)))
               rw [one_mul] at h1
-              have h2 := mul_le_mul_of_nonneg_left_ord (natCast_nonneg 2) h1
+              have h2 := mul_le_mul_of_nonneg_left (natCast_nonneg 2) h1
               have h3 : le (natCast 2 * (groverCoeffB p (m + 1) * groverCoeffB p (m + 1))) 1 := by
                 apply le_of_mul_le_mul_left_pos (natCast_pos (n := 2) (by decide))
                 rw [show natCast 2 * (natCast 2 * (groverCoeffB p (m + 1) * groverCoeffB p (m + 1))) =
@@ -1083,7 +1075,7 @@ theorem grover_quadratic_amplification_exists {p : R} (hp_pos : 0 < p) (hp_le : 
         rw [mul_zero, show natCast 9 * (natCast 16 * p * (1 - p) - 1) =
             (natCast 12 * p - 1) * (natCast 11 - natCast 12 * p) + natCast 2 by poly_ring_r]
         have h12lt11 : natCast 12 * p < natCast 11 := by
-          have h6 := mul_lt_mul_of_pos_left_ord (natCast_pos (n := 6) (by decide)) hp_lt_half
+          have h6 := mul_lt_mul_of_pos_left (natCast_pos (n := 6) (by decide)) hp_lt_half
           rw [mul_one, show natCast 6 * (natCast 2 * p) = natCast 12 * p by poly_ring_r] at h6
           exact lt_trans h6 (by
             rw [← sub_pos_iff, show (natCast 11 : R) - natCast 6 = natCast 5 by poly_ring_r]
@@ -1162,7 +1154,7 @@ theorem dyadicInvPow4_le_one (m : Nat) : le (dyadicInvPow4 m) 1 := by
     At search space size `N = 4^m = 2^{2m}` (`p = 1 / 4^m` in `DyadicQ`):
     1. **Quantum Grover upper bound**: there constructively exists `t ≤ 2^m` with `2 * (t - 1) * t ≤ 4^m`
        such that `t` Grover iterates boost acceptance probability from `1 / 4^m` to **`≥ 1/2`**.
-    2. **Classical / 0-clean-qubit sensitivity lower bound** (via `SensitivityBounds.boolean_or_sensitivity_tradeoff`):
+    2. **Classical / 0-clean-qubit sensitivity lower bound** (via `SensitivityBounds.edge_gap_lower_bound`):
        any query algorithm on `OR_{4^m}` with edge sensitivity `≤ 4 T / N` requires **`4^m ≤ 12 * T`**
        (`Ω(2^{2m})` queries vs. Grover's `O(2^m)`). -/
 theorem grover_vs_classical_or_quadratic_gap (m : Nat) :
@@ -1198,7 +1190,7 @@ theorem grover_vs_classical_or_quadratic_gap (m : Nat) :
     obtain ⟨t, ht_le, hq_dyad, hprob⟩ :=
       grover_quadratic_amplification_exists (dyadicInvPow4_pos m) (dyadicInvPow4_le_one m) (2 ^ m) hT
     have hq_nat : 2 * (t - 1) * t ≤ 4 ^ m := by
-      have hmul := mul_le_mul_of_nonneg_left_ord (Or.inl h4pos) hq_dyad
+      have hmul := mul_le_mul_of_nonneg_left (Or.inl h4pos) hq_dyad
       rw [mul_one, show natCast (4 ^ m) * (natCast (2 * (t - 1) * t) * dyadicInvPow4 m) =
           natCast (2 * (t - 1) * t) * (natCast (4 ^ m) * dyadicInvPow4 m) by poly_ring_r,
         dyadicInvPow4_mul_pow4, mul_one] at hmul
@@ -1213,9 +1205,16 @@ theorem grover_vs_classical_or_quadratic_gap (m : Nat) :
       · exact hle
     exact ⟨t, ht_le, hq_nat, hprob⟩
   · intro T D f hD h0 h1 hedge
-    have h := boolean_or_sensitivity_tradeoff (N := 4 ^ m) (T := T) (s := 0) f
-      (Nat.pow_pos (by decide)) hD h0 h1 hedge
-    simpa only [Nat.pow_zero, Nat.mul_one] using h
+    let i0 : Fin (4 ^ m) := ⟨0, Nat.pow_pos (by decide)⟩
+    have he := hedge (fun _ => false) i0
+    rw [flipBit_zero] at he
+    have he' : ((4 ^ m : Nat) : Int) * ((f (stdBasisBool i0) - f (fun _ => false)).natAbs : Int) ≤
+        ((4 * T : Nat) : Int) * D := by
+      have h1 : (4 : Int) * (T : Int) * (2 : Int) ^ 0 * D = ((4 * T : Nat) : Int) * D := by
+        rw [Int.natCast_mul]; change 4 * (T : Int) * 1 * D = 4 * (T : Int) * D; rw [Int.mul_one]
+      exact h1 ▸ he
+    have h := edge_gap_lower_bound f (fun _ => false) (stdBasisBool i0) hD h0 (h1 i0) he'
+    omega
 
 /-- **`grover_vs_classical_or_quadratic_gap_pos_steps`**:
     Non-truncated `1 ≤ t` companion to `grover_vs_classical_or_quadratic_gap`: for every `1 ≤ m`
@@ -2328,24 +2327,16 @@ theorem rademacherProd_nonneg :
           have h2 : p * -1 * b (Fin.last _) = -(p * b (Fin.last _)) := by poly_ring_r
           omega
 
-/-- Exact count of coordinates where `h` and `f` agree on `Fin N → Bool`. -/
-def agreeCountVec {N : Nat} (h v : Fin N → Bool) : Nat :=
-  finSum (fun i : Fin N => if h i == v i then 1 else 0)
-
 theorem rademacherProd_eq_agree_pow {N : Nat} (q : Nat) (hq : 1 ≤ q) (h v : Fin N → Bool) :
     rademacherProd (q : Int) 1 (fun i => bsign (h i)) v =
-      (((q + 1) ^ agreeCountVec h v * (q - 1) ^ (N - agreeCountVec h v) : Nat) : Int) := by
+      (((q + 1) ^ finCount (fun i => h i == v i) * (q - 1) ^ (N - finCount (fun i => h i == v i)) : Nat) : Int) := by
   induction N with
   | zero =>
-      simp [rademacherProd, agreeCountVec, finSum]
+      simp [rademacherProd, finCount, finSum]
   | succ N ih =>
-      let prev := agreeCountVec (fun j : Fin N => h j.castSucc) (fun j : Fin N => v j.castSucc)
-      have hle : prev ≤ N := by
-        dsimp [prev]; unfold agreeCountVec
-        calc finSum (fun j : Fin N => if (h j.castSucc == v j.castSucc) then 1 else 0)
-            ≤ finSum (fun _ : Fin N => 1) := finSum_nat_le (fun j => by cases h j.castSucc <;> cases v j.castSucc <;> decide)
-          _ = N := by rw [finSum_nat_const, Nat.mul_one]
-      have hsplit : agreeCountVec h v = prev + (if h (Fin.last N) == v (Fin.last N) then 1 else 0) := rfl
+      let prev := finCount (fun j : Fin N => h j.castSucc == v j.castSucc)
+      have hle : prev ≤ N := finCount_le _
+      have hsplit : finCount (fun i => h i == v i) = prev + (if h (Fin.last N) == v (Fin.last N) then 1 else 0) := rfl
       simp only [rademacherProd]
       rw [ih (fun j => h j.castSucc) (fun j => v j.castSucc), hsplit]
       have hqm1 : ((q - 1 : Nat) : Int) = (q : Int) - 1 := by rw [Int.ofNat_sub hq]; rfl
@@ -2490,13 +2481,13 @@ theorem cubeSum_markov_int {N : Nat} (F : (Fin N → Bool) → Int) (P : (Fin N 
 /-- **`boolean_hypothesis_approx_count_bound`** (Constructive Exponential Chernoff–Hoeffding Tail):
     Over ALL `2 ^ N` Boolean vectors `v ∈ allBoolVecs N` (for truth tables, `N = 2^n`), for any
     fixed Boolean hypothesis `h : Fin N → Bool` and any advantage count `t ≥ 1` with `k := N / (2 * t) + 1`,
-    the number of vectors `v` agreeing with `h` on at least `N/2 + t` positions (`N + 2*t ≤ 2 * agreeCountVec h v`)
+    the number of vectors `v` agreeing with `h` on at least `N/2 + t` positions (`N + 2*t ≤ 2 * finCount (fun i => h i == v i)`)
     satisfies the exact `Nat` exponential bound (`0` `Real.exp`, `0` `Classical.choice`):
-    **`((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * agreeCountVec h v))).length * 2 ^ (t / (2 * k)) ≤ 2 ^ N`**.
+    **`((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)))).length * 2 ^ (t / (2 * k)) ≤ 2 ^ N`**.
     For `N = 2^n` and `t = γ * 2^n`, `t / (2 * k) = Ω(γ^2 * 2^n)`, matching `AGG+21` Eq. (5). -/
 theorem boolean_hypothesis_approx_count_bound (N t : Nat) (ht : 1 ≤ t) (h : Fin N → Bool) :
     let k := N / (2 * t) + 1
-    ((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * agreeCountVec h v))).length *
+    ((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)))).length *
       2 ^ (t / (2 * k)) ≤ 2 ^ N := by
   dsimp only
   let k := N / (2 * t) + 1
@@ -2509,31 +2500,27 @@ theorem boolean_hypothesis_approx_count_bound (N t : Nat) (ht : 1 ≤ t) (h : Fi
   have hF_nn : ∀ v, 0 ≤ F v := fun v =>
     rademacherProd_nonneg (D := 1) (by decide) (by dsimp [q]; omega) (fun i => bsign (h i))
       (fun i => by cases h i <;> decide) v
-  have hF_M : ∀ v, decide (N + 2 * t ≤ 2 * agreeCountVec h v) = true →
+  have hF_M : ∀ v, decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)) = true →
       ((2 ^ (t / (2 * k)) * q ^ N : Nat) : Int) ≤ F v := by
     intro v hv
-    have hge : N + 2 * t ≤ 2 * agreeCountVec h v := of_decide_eq_true hv
-    have hle : agreeCountVec h v ≤ N := by
-      unfold agreeCountVec
-      calc finSum (fun i : Fin N => if (h i == v i) then 1 else 0)
-          ≤ finSum (fun _ : Fin N => 1) := finSum_nat_le (fun i => by cases h i <;> cases v i <;> decide)
-        _ = N := by rw [finSum_nat_const, Nat.mul_one]
+    have hge : N + 2 * t ≤ 2 * finCount (fun i => h i == v i) := of_decide_eq_true hv
+    have hle : finCount (fun i => h i == v i) ≤ N := finCount_le _
     dsimp [F]
     rw [rademacherProd_eq_agree_pow q (by dsimp [q]; omega) h v]
-    exact Int.ofNat_le.mpr (mgf_discrete_weight_ge_two_pow N t k (agreeCountVec h v) hk hNle hle hge)
-  have hmarkov := cubeSum_markov_int F (fun v => decide (N + 2 * t ≤ 2 * agreeCountVec h v))
+    exact Int.ofNat_le.mpr (mgf_discrete_weight_ge_two_pow N t k (finCount (fun i => h i == v i)) hk hNle hle hge)
+  have hmarkov := cubeSum_markov_int F (fun v => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)))
     ((2 ^ (t / (2 * k)) * q ^ N : Nat) : Int) hF_nn hF_M
   have hsum : cubeSum F = ((2 ^ N : Nat) : Int) * (q : Int) ^ N :=
     cubeSum_rademacher_prod_eq_two_pow (q : Int) 1 (fun i => bsign (h i))
   rw [hsum] at hmarkov
   have hnat : (2 ^ (t / (2 * k)) * q ^ N) *
-      ((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * agreeCountVec h v))).length ≤
+      ((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)))).length ≤
       2 ^ N * q ^ N := by
     apply Int.ofNat_le.mp
     rw [Int.natCast_mul, Int.natCast_mul, Int.natCast_pow]
     exact hmarkov
   have hqN_pos : 0 < q ^ N := Nat.pow_pos (by dsimp [q]; omega)
-  have hreord : ((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * agreeCountVec h v))).length *
+  have hreord : ((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)))).length *
       2 ^ (t / (2 * k)) * q ^ N ≤ 2 ^ N * q ^ N := by
     simpa only [Nat.mul_assoc, Nat.mul_comm (2 ^ (t / (2 * k))), Nat.mul_left_comm] using hnat
   exact Nat.le_of_mul_le_mul_right hreord hqN_pos
@@ -2541,42 +2528,19 @@ theorem boolean_hypothesis_approx_count_bound (N t : Nat) (ht : 1 ≤ t) (h : Fi
 /-- Exact `2^d`-term AM-GM inequality in pure `Nat` arithmetic (`0` `Classical.choice`):
     `(2^d)^(2^d) * ∏_{i : Fin (2^d)} a_i ≤ (∑_{i : Fin (2^d)} a_i)^(2^d)`.
     Powers the dyadic-valued quantum hypothesis extension of the MGF tail bound. -/
-def finProdNat : {N : Nat} → (Fin N → Nat) → Nat
-  | 0, _ => 1
-  | _ + 1, f => finProdNat (fun i => f i.castSucc) * f (Fin.last _)
-
-theorem finProdNat_split {m n : Nat} (f : Fin (m + n) → Nat) :
-    finProdNat f = finProdNat (fun i : Fin m => f (Fin.castAdd n i)) *
-      finProdNat (fun j : Fin n => f (Fin.natAdd m j)) := by
-  induction n with
-  | zero => simp [finProdNat]
-  | succ n ih =>
-      show finProdNat (fun i : Fin (m + n) => f i.castSucc) * f (Fin.last (m + n)) = _
-      rw [ih (fun i => f i.castSucc)]
-      simp only [finProdNat, Nat.mul_assoc]
-      rfl
-
-private theorem finProdNat_cast {m n : Nat} (h : m = n) (a : Fin m → Nat) :
-    finProdNat a = finProdNat (fun i : Fin n => a ⟨i.val, h ▸ i.isLt⟩) := by
-  subst h; rfl
-
-private theorem finSumNat_cast {m n : Nat} (h : m = n) (a : Fin m → Nat) :
-    finSum a = finSum (fun i : Fin n => a ⟨i.val, h ▸ i.isLt⟩) := by
-  subst h; rfl
-
 theorem dyadic_amgm_nat :
     ∀ (d : Nat) (a : Fin (2 ^ d) → Nat),
-      (2 ^ d) ^ (2 ^ d) * finProdNat a ≤ (finSum a) ^ (2 ^ d)
+      (2 ^ d) ^ (2 ^ d) * finProd a ≤ (finSum a) ^ (2 ^ d)
   | 0, a => by
-      have h1 : finProdNat a = a 0 := by show 1 * a 0 = a 0; exact Nat.one_mul _
+      have h1 : finProd a = a 0 := by show 1 * a 0 = a 0; exact Nat.one_mul _
       have h2 : finSum a = a 0 := by show 0 + a 0 = a 0; exact Nat.zero_add _
       simp [h1, h2]
   | d + 1, a => by
       have hcast : 2 ^ (d + 1) = 2 ^ d + 2 ^ d := by rw [Nat.pow_succ, Nat.mul_two]
-      let a' : Fin (2 ^ d + 2 ^ d) → Nat := fun i => a ⟨i.val, hcast.symm ▸ i.isLt⟩
-      have hprod_eq : finProdNat a = finProdNat a' := finProdNat_cast hcast a
-      have hsum_eq : finSum a = finSum a' := finSumNat_cast hcast a
-      rw [hprod_eq, hsum_eq, finProdNat_split, finSum_nat_split]
+      let a' : Fin (2 ^ d + 2 ^ d) → Nat := fun i => a (Fin.cast hcast.symm i)
+      have hprod_eq : finProd a = finProd a' := (finProd_cast_eq hcast.symm a).symm
+      have hsum_eq : finSum a = finSum a' := (finSum_nat_cast_eq hcast.symm a).symm
+      rw [hprod_eq, hsum_eq, finProd_nat_split, finSum_nat_split]
       let Lv : Fin (2 ^ d) → Nat := fun i => a' (Fin.castAdd (2 ^ d) i)
       let Rv : Fin (2 ^ d) → Nat := fun j => a' (Fin.natAdd (2 ^ d) j)
       have ihL := dyadic_amgm_nat d Lv
@@ -2599,8 +2563,8 @@ theorem dyadic_amgm_nat :
         exact Int.ofNat_le.mp (by rw [Int.natCast_mul, Int.natCast_mul, Int.natCast_mul, Int.natCast_add]; exact hInt)
       have hpow4 := Nat.pow_le_pow_left h4xy (2 ^ d)
       have hmul := Nat.mul_le_mul ihL ihR
-      have hLHS : (2 ^ (d + 1)) ^ (2 ^ (d + 1)) * (finProdNat Lv * finProdNat Rv) =
-          4 ^ (2 ^ d) * (((2 ^ d) ^ (2 ^ d) * finProdNat Lv) * ((2 ^ d) ^ (2 ^ d) * finProdNat Rv)) := by
+      have hLHS : (2 ^ (d + 1)) ^ (2 ^ (d + 1)) * (finProd Lv * finProd Rv) =
+          4 ^ (2 ^ d) * (((2 ^ d) ^ (2 ^ d) * finProd Lv) * ((2 ^ d) ^ (2 ^ d) * finProd Rv)) := by
         have hpow_lhs : (2 ^ (d + 1)) ^ (2 ^ (d + 1)) = 4 ^ (2 ^ d) * ((2 ^ d) ^ (2 ^ d) * (2 ^ d) ^ (2 ^ d)) := by
           rw [show 2 ^ (d + 1) = 2 * 2 ^ d by rw [Nat.pow_succ, Nat.mul_comm]]
           rw [Nat.mul_pow]
@@ -2611,7 +2575,7 @@ theorem dyadic_amgm_nat :
         rw [hpow_lhs]
         exact nat_eq_of_int (by simp only [Int.natCast_mul]; poly_ring_r)
       rw [hLHS]
-      calc 4 ^ (2 ^ d) * (((2 ^ d) ^ (2 ^ d) * finProdNat Lv) * ((2 ^ d) ^ (2 ^ d) * finProdNat Rv))
+      calc 4 ^ (2 ^ d) * (((2 ^ d) ^ (2 ^ d) * finProd Lv) * ((2 ^ d) ^ (2 ^ d) * finProd Rv))
           ≤ 4 ^ (2 ^ d) * ((finSum Lv) ^ (2 ^ d) * (finSum Rv) ^ (2 ^ d)) := Nat.mul_le_mul_left _ hmul
         _ = (4 * (finSum Lv * finSum Rv)) ^ (2 ^ d) := by rw [Nat.mul_pow, Nat.mul_pow]
         _ ≤ ((finSum Lv + finSum Rv) ^ 2) ^ (2 ^ d) := hpow4
@@ -2627,16 +2591,16 @@ theorem dyadic_amgm_two_val (d q : Nat) (hq : 1 ≤ q) (r : Nat) (hr : r ≤ 2 ^
   let M := 2 ^ (d + 1)
   have hM : M = 2 * 2 ^ d := by dsimp [M]; rw [Nat.pow_succ, Nat.mul_comm]
   let a : Fin M → Nat := fun i => if i.val < r then q + 1 else q - 1
-  have hprod : finProdNat a = (q + 1) ^ r * (q - 1) ^ (M - r) := by
+  have hprod : finProd a = (q + 1) ^ r * (q - 1) ^ (M - r) := by
     have hgen : ∀ (K s : Nat), s ≤ K →
-        finProdNat (fun i : Fin K => if i.val < s then q + 1 else q - 1) =
+        finProd (fun i : Fin K => if i.val < s then q + 1 else q - 1) =
           (q + 1) ^ s * (q - 1) ^ (K - s) := by
       intro K
       induction K with
-      | zero => intro s hs; have := Nat.le_zero.mp hs; subst this; simp [finProdNat]
+      | zero => intro s hs; have := Nat.le_zero.mp hs; subst this; simp [finProd]
       | succ K ih =>
           intro s hs
-          simp only [finProdNat, Fin.val_castSucc, Fin.val_last]
+          simp only [finProd, Fin.val_castSucc, Fin.val_last]
           by_cases hlt : K < s
           · have hsK : s = K + 1 := by omega
             subst hsK
@@ -2930,16 +2894,16 @@ theorem agg_theorem_3_1_union_bound_density (N t : Nat) (ht : 1 ≤ t)
     (H : List (Fin N → Bool))
     (hsize : 2 * H.length ≤ 2 ^ (t / (2 * (N / (2 * t) + 1)))) :
     let approxByAny : (Fin N → Bool) → Bool :=
-      fun v => H.any (fun h => decide (N + 2 * t ≤ 2 * agreeCountVec h v))
+      fun v => H.any (fun h => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)))
     2 * ((allBoolVecs N).filter approxByAny).length ≤ 2 ^ N ∧
     2 ^ N ≤ 2 * ((allBoolVecs N).filter (fun v => !(approxByAny v))).length := by
   dsimp only
   let k := N / (2 * t) + 1
   let E := t / (2 * k)
   let approxByAny : (Fin N → Bool) → Bool :=
-    fun v => H.any (fun h => decide (N + 2 * t ≤ 2 * agreeCountVec h v))
+    fun v => H.any (fun h => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)))
   have hsingle : ∀ h ∈ H,
-      ((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * agreeCountVec h v))).length *
+      ((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)))).length *
         2 ^ E ≤ 2 ^ N :=
     fun h _ => boolean_hypothesis_approx_count_bound N t ht h
   have hunion : ((allBoolVecs N).filter approxByAny).length * 2 ^ E ≤ H.length * 2 ^ N := by
@@ -2953,31 +2917,31 @@ theorem agg_theorem_3_1_union_bound_density (N t : Nat) (ht : 1 ≤ t)
           | cons _ _ ih => simp [List.filter, ih]
         simp [approxByAny, this]
     | cons h hs ih =>
-        have hpred : (fun v => (h :: hs).any (fun h' => decide (N + 2 * t ≤ 2 * agreeCountVec h' v))) =
-            (fun v => decide (N + 2 * t ≤ 2 * agreeCountVec h v) ||
-              hs.any (fun h' => decide (N + 2 * t ≤ 2 * agreeCountVec h' v))) :=
+        have hpred : (fun v : Fin N → Bool => (h :: hs).any (fun h' => decide (N + 2 * t ≤ 2 * finCount (fun i => h' i == v i)))) =
+            (fun v : Fin N → Bool => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)) ||
+              hs.any (fun h' => decide (N + 2 * t ≤ 2 * finCount (fun i => h' i == v i)))) :=
           funext (fun _ => List.any_cons)
         dsimp only [approxByAny] at *
         rw [hpred]
         have hsplit : ∀ U : List (Fin N → Bool),
-            (U.filter (fun v => decide (N + 2 * t ≤ 2 * agreeCountVec h v) ||
-              hs.any (fun h' => decide (N + 2 * t ≤ 2 * agreeCountVec h' v)))).length ≤
-            (U.filter (fun v => decide (N + 2 * t ≤ 2 * agreeCountVec h v))).length +
-            (U.filter (fun v => hs.any (fun h' => decide (N + 2 * t ≤ 2 * agreeCountVec h' v)))).length := by
+            (U.filter (fun v => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)) ||
+              hs.any (fun h' => decide (N + 2 * t ≤ 2 * finCount (fun i => h' i == v i))))).length ≤
+            (U.filter (fun v => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)))).length +
+            (U.filter (fun v => hs.any (fun h' => decide (N + 2 * t ≤ 2 * finCount (fun i => h' i == v i))))).length := by
           intro U; induction U with
           | nil => simp
           | cons u us ihu =>
-              cases hp1 : decide (N + 2 * t ≤ 2 * agreeCountVec h u) <;>
-                cases hp2 : hs.any (fun h' => decide (N + 2 * t ≤ 2 * agreeCountVec h' u)) <;>
+              cases hp1 : decide (N + 2 * t ≤ 2 * finCount (fun i => h i == u i)) <;>
+                cases hp2 : hs.any (fun h' => decide (N + 2 * t ≤ 2 * finCount (fun i => h' i == u i))) <;>
                 simp [List.filter, hp1, hp2] <;> omega
         have h1 := hsingle h (List.mem_cons_self ..)
         have h2 := ih (fun h' hh' => hsingle h' (List.mem_cons_of_mem h hh'))
         calc ((allBoolVecs N).filter _).length * 2 ^ E
-            ≤ (((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * agreeCountVec h v))).length +
-               ((allBoolVecs N).filter (fun v => hs.any (fun h' => decide (N + 2 * t ≤ 2 * agreeCountVec h' v)))).length) *
+            ≤ (((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)))).length +
+               ((allBoolVecs N).filter (fun v => hs.any (fun h' => decide (N + 2 * t ≤ 2 * finCount (fun i => h' i == v i))))).length) *
                 2 ^ E := Nat.mul_le_mul_right _ (hsplit _)
-          _ = ((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * agreeCountVec h v))).length * 2 ^ E +
-              ((allBoolVecs N).filter (fun v => hs.any (fun h' => decide (N + 2 * t ≤ 2 * agreeCountVec h' v)))).length * 2 ^ E :=
+          _ = ((allBoolVecs N).filter (fun v => decide (N + 2 * t ≤ 2 * finCount (fun i => h i == v i)))).length * 2 ^ E +
+              ((allBoolVecs N).filter (fun v => hs.any (fun h' => decide (N + 2 * t ≤ 2 * finCount (fun i => h' i == v i))))).length * 2 ^ E :=
               Nat.add_mul _ _ _
           _ ≤ 2 ^ N + hs.length * 2 ^ N := Nat.add_le_add h1 h2
           _ = hs.length * 2 ^ N + 2 ^ N := Nat.add_comm _ _
@@ -3013,7 +2977,7 @@ theorem agg_theorem_3_1_quantum_circuit_density (w n s t : Nat) (ht : 1 ≤ t)
     let H : List (Fin (2 ^ n) → Bool) :=
       (allCircuitsLe w s).map (fun c idx => qEval c (basisBits idx))
     let approxByCirc : (Fin (2 ^ n) → Bool) → Bool :=
-      fun v => H.any (fun h => decide (2 ^ n + 2 * t ≤ 2 * agreeCountVec h v))
+      fun v => H.any (fun h => decide (2 ^ n + 2 * t ≤ 2 * finCount (fun i => h i == v i)))
     2 ^ (2 ^ n) ≤ 2 * ((allBoolVecs (2 ^ n)).filter (fun v => !(approxByCirc v))).length := by
   dsimp only
   let H : List (Fin (2 ^ n) → Bool) :=
@@ -3087,6 +3051,7 @@ structure PromiseQuantumNatProp (n : Nat) {R : Type} [LinearOrderedCommRing R]
   accProb : (Fin (2 ^ n) → Bool) → R
   isDense : (Fin (2 ^ n) → Bool) → Bool
   accProb_nonneg : ∀ tt, le 0 (accProb tt)
+  accProb_le_one : ∀ tt, le (accProb tt) 1
   accepts_dense : ∀ tt, isDense tt = true → le α_yes (accProb tt)
   rejects_easy : ∀ tt, Easy (fun x => tt (basisIndex x)) → le (accProb tt) β_no
   density_bound :
@@ -3178,8 +3143,8 @@ theorem prg_language_circuit_restriction_breaks_natprop {ℓ n : Nat}
     exact natCast_nonneg d
   have hUnif : le (natCast (2 ^ (2 ^ n)) * (natCast ρ_num * α_yes))
       (natCast ρ_den * cubeSum D.accProb) := by
-    have h1 := mul_le_mul_of_nonneg_right_ord hDensR hα_nn
-    have h2 := mul_le_mul_of_nonneg_left_ord (natCast_nonneg ρ_den) hUnif1
+    have h1 := mul_le_mul_of_nonneg_right hDensR hα_nn
+    have h2 := mul_le_mul_of_nonneg_left (natCast_nonneg ρ_den) hUnif1
     rw [natCast_mul, natCast_mul] at h1
     have h3 : le (natCast ρ_num * natCast (2 ^ (2 ^ n)) * α_yes)
         (natCast ρ_den * cubeSum D.accProb) := by
@@ -3197,8 +3162,8 @@ theorem prg_language_circuit_restriction_breaks_natprop {ℓ n : Nat}
     rw [fixPrefix_prgEncodedSlice] at he
     exact D.rejects_easy (G seed) he
   -- 3. Combine.
-  have hA := mul_le_mul_of_nonneg_left_ord (natCast_nonneg (2 ^ ℓ)) hUnif
-  have hB := mul_le_mul_of_nonneg_left_ord (mul_nonneg (natCast_nonneg ρ_den) (natCast_nonneg (2 ^ (2 ^ n)))) hPRG
+  have hA := mul_le_mul_of_nonneg_left (natCast_nonneg (2 ^ ℓ)) hUnif
+  have hB := mul_le_mul_of_nonneg_left (mul_nonneg (natCast_nonneg ρ_den) (natCast_nonneg (2 ^ (2 ^ n)))) hPRG
   rw [le_iff_sub_nonneg] at hA hB ⊢
   have hsum := add_nonneg hA hB
   rw [natCast_mul]
@@ -3232,13 +3197,13 @@ theorem prg_security_forbids_easy_slice {ℓ n : Nat}
     ¬ (∀ seed : Fin ℓ → Bool, Easy (fixPrefix seed (prgEncodedSlice G))) := by
   intro hall
   have hbrk := prg_language_circuit_restriction_breaks_natprop G D hα_nn hall
-  have hsec_scaled := mul_le_mul_of_nonneg_left_ord (natCast_nonneg ρ_den) hsec
+  have hsec_scaled := mul_le_mul_of_nonneg_left (natCast_nonneg ρ_den) hsec
   have hle := le_trans hbrk hsec_scaled
   have hpos : (0 : R) < natCast (2 ^ (2 ^ n) * 2 ^ ℓ) :=
     natCast_pos (Nat.mul_pos (Nat.two_pow_pos _) (Nat.two_pow_pos _))
   have hlt : natCast (2 ^ (2 ^ n) * 2 ^ ℓ) * (natCast ρ_den * ε) <
       natCast (2 ^ (2 ^ n) * 2 ^ ℓ) * (natCast ρ_num * α_yes - natCast ρ_den * β_no) :=
-    mul_lt_mul_of_pos_left_ord hpos hgap
+    mul_lt_mul_of_pos_left hpos hgap
   rw [show natCast ρ_den * (natCast (2 ^ (2 ^ n) * 2 ^ ℓ) * ε) =
       natCast (2 ^ (2 ^ n) * 2 ^ ℓ) * (natCast ρ_den * ε) by poly_ring_r] at hle
   exact not_lt_of_le_ord hle hlt
@@ -3375,13 +3340,15 @@ theorem agg_theorem_1_learning_implies_bqe_not_subset_poly
       hLearn.ρ_num hLearn.ρ_den hLearn.hα_nn hLearn.hε_nn hLearn.hgap
       (fun n => hLearn.learner_to_natprop (k * hPRG.υ) n) hmono
 
-/-- Constructive non-vacuity witness for `AGG21Framework` + `UniformQuantumPRGLaw` +
-    `QuantumLearnerFamily` over `Int` (using the identity generator `G = id` at `(ℓ = 2^n, n)` so
-    PRG advantage is identically `0`, proving our interfaces are consistent and inhabited). -/
+/-- Purely type-consistency / inhabitance check for `AGG21Framework` + `UniformQuantumPRGLaw` +
+    `QuantumLearnerFamily` over `DyadicQ` with genuine `[0, 1]` probabilities (`accProb ∈ {0, 1}`,
+    `α_yes = 1`, `β_no = 0`, `ε = 1/4`, `ρ = 1/2`), using collapsed (`True`) complexity classes
+    and the zero-stretch identity map `G = id` at `(ℓ = 2^n, n)`. This certifies that the
+    interface signatures are mutually consistent and inhabited, not a nontrivial complexity model. -/
 theorem agg21_interfaces_nonvacuous :
     ∃ (Lang : Type) (F : AGG21Framework Lang),
-      Nonempty (UniformQuantumPRGLaw F (R := Int)) ∧
-      Nonempty (QuantumLearnerFamily F (R := Int)) := by
+      Nonempty (UniformQuantumPRGLaw F (R := DyadicQ)) ∧
+      Nonempty (QuantumLearnerFamily F (R := DyadicQ)) := by
   let Lang := (m : Nat) → (Fin m → Bool) → Bool
   let constTrue : Lang := fun _ _ => true
   let constFalse : Lang := fun _ _ => false
@@ -3441,7 +3408,7 @@ theorem agg21_interfaces_nonvacuous :
     · rename_i n' hsome
       rw [hfind_hit n] at hsome; injection hsome with hn; subst hn
       simp only [↓reduceDIte]
-  let prgLaw : UniformQuantumPRGLaw F (R := Int) := {
+  let prgLaw : UniformQuantumPRGLaw F (R := DyadicQ) := {
     υ := 1
     hυ := Nat.le_refl 1
     prg_from_pspace_hard := fun _ _ _ _ ε _ _ _ hε_nn _ _ =>
@@ -3503,23 +3470,36 @@ theorem agg21_interfaces_nonvacuous :
         _ ≤ 2 ^ M := Nat.pow_le_pow_right (by decide) hM
     show 2 ^ M ≤ 2 * ((allBoolVecs M).filter (fun v => !(allT v))).length
     omega
-  let learnFam : QuantumLearnerFamily F (R := Int) := {
-    α_yes := 4
+  let learnFam : QuantumLearnerFamily F (R := DyadicQ) := {
+    α_yes := 1
     β_no := 0
-    ε := 1
+    ε := DyadicQ.half * DyadicQ.half
     ρ_num := 1
     ρ_den := 2
-    hα_nn := Or.inl (by decide)
-    hε_nn := Or.inl (by decide)
-    hgap := by decide
+    hα_nn := Or.inl zero_lt_one
+    hε_nn := Or.inl (mul_pos DyadicQ.half_pos DyadicQ.half_pos)
+    hgap := by
+      have h2h : (natCast 2 : DyadicQ) * DyadicQ.half = 1 := by
+        simpa only [natCast_two_eq_one_add_one] using
+          (show ((1 : DyadicQ) + 1) * DyadicQ.half = 1 by
+            rw [right_distrib, one_mul]; exact DyadicQ.half_add_half)
+      have hlt : DyadicQ.half < (1 : DyadicQ) := by
+        rw [← sub_pos_iff, show (1 : DyadicQ) - DyadicQ.half = DyadicQ.half by
+          rw [← DyadicQ.half_add_half]; poly_ring_r]
+        exact DyadicQ.half_pos
+      simpa only [natCast_one, one_mul, mul_zero, sub_zero, ← mul_assoc, h2h] using hlt
     learner_to_natprop := fun _ n => {
-      accProb := fun tt => if isNotAllTrue (2 ^ n) tt then 4 else 0
+      accProb := fun tt => if isNotAllTrue (2 ^ n) tt then (1 : DyadicQ) else 0
       isDense := isNotAllTrue (2 ^ n)
       accProb_nonneg := fun tt => by
         cases isNotAllTrue (2 ^ n) tt
         · exact le_refl 0
-        · exact Or.inl (by decide)
-      accepts_dense := fun tt h => by rw [h]; exact le_refl 4
+        · exact Or.inl zero_lt_one
+      accProb_le_one := fun tt => by
+        cases isNotAllTrue (2 ^ n) tt
+        · exact Or.inl zero_lt_one
+        · exact le_refl 1
+      accepts_dense := fun tt h => by rw [h]; exact le_refl 1
       rejects_easy := fun tt heasy => by
         have htrue : ∀ i : Fin (2 ^ n), tt i = true := fun i => by
           have := congrFun heasy (basisBits i)

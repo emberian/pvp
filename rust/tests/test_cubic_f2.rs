@@ -1,13 +1,12 @@
 use std::time::Instant;
 
+use pvp_core_rs::common::{SplitMix64, exact_2forr_sum_from_tt};
 use pvp_core_rs::cubic_f2::{
     CubicPoly, Gate, build_cubic_feistel_bent_forrelation_circuit,
     build_gold_cubic_forrelation_circuit, compile_zero_amplitude, eval_circuit_zero_amplitude_f64,
-    eval_cubic_gray_code, eval_quadratic_exact, exact_fwht_forrelation_sum,
-    has_any_affine_flip_involution_6, involution_free_vanishing_cubic_witness,
-    poly6_truth_table_u64, simulate_statevector_zero_amp,
+    eval_cubic_gray_code, eval_quadratic_exact, has_any_affine_flip_involution_6,
+    involution_free_vanishing_cubic_witness, poly6_truth_table_u64, simulate_statevector_zero_amp,
 };
-use pvp_core_rs::dvr_snf::SplitMix64;
 
 #[test]
 fn test_statevector_agreement_n8() {
@@ -216,7 +215,7 @@ fn test_gold_and_feistel_cubic_forrelation_n10_and_n12() {
         let sum_gray = eval_cubic_gray_code(&compiled.poly);
         let elapsed = t0.elapsed();
 
-        let sum_fwht = exact_fwht_forrelation_sum(&f_tt, &g_tt);
+        let sum_fwht = exact_2forr_sum_from_tt(&f_tt, &g_tt);
         assert_eq!(
             sum_gray, sum_fwht,
             "Exact integer Forrelation sum mismatch on Gold cubic at n={n}"
@@ -253,7 +252,7 @@ fn test_gold_and_feistel_cubic_forrelation_n10_and_n12() {
 
         let expected_sum = 1i128 << (3 * k); // 2^{3n/2} * 1.0
         assert_eq!(sum_gray, expected_sum);
-        assert_eq!(exact_fwht_forrelation_sum(&f_tt, &g_tt), expected_sum);
+        assert_eq!(exact_2forr_sum_from_tt(&f_tt, &g_tt), expected_sum);
         let amp = eval_circuit_zero_amplitude_f64(n, &gates);
         assert!((amp - 1.0).abs() < 1e-12);
         println!(

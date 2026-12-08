@@ -15,27 +15,6 @@ namespace PvPCore
 
 open CommRingOps
 
-/-! ### Powers -/
-
-/-- Natural powers in a `CommRingOps` ring. -/
-def npow {R : Type} [CommRingOps R] (x : R) : Nat → R
-  | 0 => 1
-  | n + 1 => npow x n * x
-
-theorem npow_add {R : Type} [CommRingOps R] (x : R) (m n : Nat) :
-    npow x (m + n) = npow x m * npow x n := by
-  induction n with
-  | zero => show npow x m = npow x m * 1; rw [mul_one]
-  | succ n ih =>
-      show npow x (m + n) * x = npow x m * (npow x n * x)
-      rw [ih, mul_assoc]
-
-/-- `Int` powers agree with `npow`. -/
-theorem int_pow_eq_npow (x : Int) (k : Nat) : x ^ k = npow x k := by
-  induction k with
-  | zero => exact Int.pow_zero x
-  | succ k ih => rw [Int.pow_succ, ih]; rfl
-
 namespace Poly
 
 /-! ### Reflected expressions -/
@@ -162,8 +141,6 @@ theorem insertTermAux_eq (t : Mono × Int) :
 def collectAux : SPoly → SPoly → SPoly
   | acc, [] => acc
   | acc, t :: p => collectAux (insertTermAux t [] acc) p
-
-def collect (p : SPoly) : SPoly := collectAux [] p
 
 /-- Tail-recursive `scale` (`O(1)` stack depth). -/
 def scaleAcc (c : Int) : SPoly → SPoly → SPoly

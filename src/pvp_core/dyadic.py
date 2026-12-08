@@ -253,6 +253,25 @@ class DyadicMat:
     def block(self, r0: int, r1: int, c0: int, c1: int) -> DyadicMat:
         return DyadicMat(self.A[r0:r1, c0:c1], self.B[r0:r1, c0:c1], self.k)
 
+    @staticmethod
+    def from_blocks(blocks: Sequence[Sequence[DyadicMat]]) -> DyadicMat:
+        """Assemble a 2D grid of DyadicMat blocks into a single exact canonical DyadicMat."""
+        if not blocks or not blocks[0]:
+            raise ValueError("blocks must be non-empty")
+        k = max(m.k for row in blocks for m in row)
+        a_rows = []
+        b_rows = []
+        for row in blocks:
+            a_row = []
+            b_row = []
+            for m in row:
+                scale = 1 << (k - m.k)
+                a_row.append(m.A * scale)
+                b_row.append(m.B * scale)
+            a_rows.append(a_row)
+            b_rows.append(b_row)
+        return DyadicMat(np.block(a_rows), np.block(b_rows), k)
+
     def trace(self) -> Dyadic:
         if self.shape[0] != self.shape[1]:
             raise ValueError("Trace requires square matrix")
@@ -303,6 +322,15 @@ class DyadicMat:
     def hadamard() -> DyadicMat:
         B = np.array([[1, 1], [1, -1]], dtype=object)
         return DyadicMat(np.zeros((2, 2), dtype=object), B, 1)
+
+    @staticmethod
+    def hadamard_n(n: int) -> DyadicMat:
+        """Exact n-qubit Hadamard transform H^{otimes n} over Z[1/sqrt(2)]."""
+        H = DyadicMat.hadamard()
+        M = DyadicMat.eye(1)
+        for _ in range(n):
+            M = M.kron(H)
+        return M
 
     @staticmethod
     def pauli_x() -> DyadicMat:

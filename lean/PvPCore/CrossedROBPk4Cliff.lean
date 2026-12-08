@@ -49,11 +49,11 @@ private theorem crk4_ratOfInt_cubeSum :
       rw [crk4_ratOfInt_cubeSum (fun y => F (bsnoc y false)),
           crk4_ratOfInt_cubeSum (fun y => F (bsnoc y true)), exactRatOfInt_add]
 
-private theorem crk4_npow_halfQ_nonneg (r : Nat) : le (0 : DyadicQ) (npow halfQ r) := by
+private theorem crk4_npow_halfQ_nonneg (r : Nat) : le (0 : DyadicQ) (npow DyadicQ.half r) := by
   induction r with
   | zero => exact Or.inl LinearOrderedCommRing.zero_lt_one
   | succ k ih =>
-      have hnp : npow halfQ (k + 1) = npow halfQ k * halfQ := rfl
+      have hnp : npow DyadicQ.half (k + 1) = npow DyadicQ.half k * DyadicQ.half := rfl
       rw [hnp]; exact mul_nonneg ih (Or.inl DyadicQ.half_pos)
 
 private theorem crk4_intCast_le_dyadic {a b : Int} (hab : a ≤ b) :
@@ -337,7 +337,7 @@ theorem crk4_width2_outer_4forr_exp_decay {n : Nat}
     let B : Int := ((n + 1 : Nat) : Int) * ((n + 1 : Nat) : Int)
     intAbs (robpk_fourForrSum f1 f2 f3 f4) ≤ B * ((2 ^ (2 * n) : Nat) : Int) ∧
     le (robpk_fourForrAmplitude f1 f2 f3 f4 * robpk_fourForrAmplitude f1 f2 f3 f4)
-       (intCast (B * B) * npow halfQ n) := by
+       (intCast (B * B) * npow DyadicQ.half n) := by
   intro f1 f4 B
   have hL1_1 : cubeSum (fun y : Fin n → Bool => intAbs (boolWalshInt f1 y)) ≤
       ((n + 1 : Nat) : Int) * (2 ^ n : Int) := by
@@ -412,28 +412,28 @@ theorem crk4_width2_outer_4forr_exp_decay {n : Nat}
         _ = (B * B) * ((2 ^ (4 * n) : Nat) : Int) := by rw [hpow4]
     omega
   unfold robpk_fourForrAmplitude
-  have hPhi_sq : (npow invSqrt2Q (5 * n) * intCast (robpk_fourForrSum f1 f2 f3 f4)) *
-      (npow invSqrt2Q (5 * n) * intCast (robpk_fourForrSum f1 f2 f3 f4)) =
-      npow halfQ (5 * n) * intCast (robpk_fourForrSum f1 f2 f3 f4 * robpk_fourForrSum f1 f2 f3 f4) := by
+  have hPhi_sq : (npow DyadicQ.invSqrt2 (5 * n) * intCast (robpk_fourForrSum f1 f2 f3 f4)) *
+      (npow DyadicQ.invSqrt2 (5 * n) * intCast (robpk_fourForrSum f1 f2 f3 f4)) =
+      npow DyadicQ.half (5 * n) * intCast (robpk_fourForrSum f1 f2 f3 f4 * robpk_fourForrSum f1 f2 f3 f4) := by
     rw [intCast_mul]
-    calc (npow invSqrt2Q (5 * n) * intCast (robpk_fourForrSum f1 f2 f3 f4)) *
-         (npow invSqrt2Q (5 * n) * intCast (robpk_fourForrSum f1 f2 f3 f4))
-        = (npow invSqrt2Q (5 * n) * npow invSqrt2Q (5 * n)) *
+    calc (npow DyadicQ.invSqrt2 (5 * n) * intCast (robpk_fourForrSum f1 f2 f3 f4)) *
+         (npow DyadicQ.invSqrt2 (5 * n) * intCast (robpk_fourForrSum f1 f2 f3 f4))
+        = (npow DyadicQ.invSqrt2 (5 * n) * npow DyadicQ.invSqrt2 (5 * n)) *
           (intCast (robpk_fourForrSum f1 f2 f3 f4) * intCast (robpk_fourForrSum f1 f2 f3 f4)) := by poly_ring_r
-      _ = npow halfQ (5 * n) *
+      _ = npow DyadicQ.half (5 * n) *
           (intCast (robpk_fourForrSum f1 f2 f3 f4) * intCast (robpk_fourForrSum f1 f2 f3 f4)) := by
-            rw [invSqrt2Q_npow_sq]
+            rw [DyadicQ.invSqrt2_npow_sq]
   rw [hPhi_sq]
-  have hmul := mul_le_mul_of_nonneg_left_ord (crk4_npow_halfQ_nonneg (5 * n)) (crk4_intCast_le_dyadic hS_sq)
-  have hrhs : npow halfQ (5 * n) * intCast ((B * B) * ((2 ^ (4 * n) : Nat) : Int)) =
-      intCast (B * B) * npow halfQ n := by
+  have hmul := mul_le_mul_of_nonneg_left (crk4_npow_halfQ_nonneg (5 * n)) (crk4_intCast_le_dyadic hS_sq)
+  have hrhs : npow DyadicQ.half (5 * n) * intCast ((B * B) * ((2 ^ (4 * n) : Nat) : Int)) =
+      intCast (B * B) * npow DyadicQ.half n := by
     rw [intCast_mul]
     have h5 : 5 * n = 4 * n + n := by omega
     rw [h5, npow_add]
-    calc (npow halfQ (4 * n) * npow halfQ n) * (intCast (B * B) * intCast ((2 ^ (4 * n) : Nat) : Int))
-        = (intCast ((2 ^ (4 * n) : Nat) : Int) * npow halfQ (4 * n)) * (intCast (B * B) * npow halfQ n) := by poly_ring_r
-      _ = intCast (B * B) * npow halfQ n := by
-            rw [(show (CommRingOps.intCast ((2 ^ (4 * n) : Nat) : Int) : DyadicQ) * npow halfQ (4 * n) = 1 from DyadicQ.two_pow_mul_half_pow (4 * n)), one_mul]
+    calc (npow DyadicQ.half (4 * n) * npow DyadicQ.half n) * (intCast (B * B) * intCast ((2 ^ (4 * n) : Nat) : Int))
+        = (intCast ((2 ^ (4 * n) : Nat) : Int) * npow DyadicQ.half (4 * n)) * (intCast (B * B) * npow DyadicQ.half n) := by poly_ring_r
+      _ = intCast (B * B) * npow DyadicQ.half n := by
+            rw [(show (CommRingOps.intCast ((2 ^ (4 * n) : Nat) : Int) : DyadicQ) * npow DyadicQ.half (4 * n) = 1 from DyadicQ.two_pow_mul_half_pow (4 * n)), one_mul]
   rwa [hrhs] at hmul
 
 -- ============================================================================
@@ -480,11 +480,11 @@ def crk4_rightPairedLayerMat {n w3 w4 : Nat}
     (P3 : ROBP n w3) (P4 : ROBP n w4) (α : Fin n → Bool) (i : Fin n) :
     Mat (w3 * w4) (w3 * w4) Int :=
   matAdd
-    (matAdd (robpMatKron (P3.transMat i false) (P4.transMat i false))
-            (robpMatKron (P3.transMat i false) (P4.transMat i true)))
+    (matAdd (rectMatKron (P3.transMat i false) (P4.transMat i false))
+            (rectMatKron (P3.transMat i false) (P4.transMat i true)))
     (matScale (bsign (α i))
-      (matSub (robpMatKron (P3.transMat i true) (P4.transMat i false))
-              (robpMatKron (P3.transMat i true) (P4.transMat i true))))
+      (matSub (rectMatKron (P3.transMat i true) (P4.transMat i false))
+              (rectMatKron (P3.transMat i true) (P4.transMat i true))))
 
 /-- Exact `n`-step `(w3 * w4) × (w3 * w4)` right-paired transfer-matrix product. -/
 def crk4_rightPairedTransferProd :
@@ -497,14 +497,14 @@ def crk4_rightPairedTransferProd :
 private theorem crk4_rightPairedLayerMat_entry_expand {n w3 w4 : Nat}
     (P3 : ROBP n w3) (P4 : ROBP n w4) (α : Fin n → Bool) (i : Fin n)
     (s3 t3 : Fin w3) (s4 t4 : Fin w4) :
-    crk4_rightPairedLayerMat P3 P4 α i (pairFin s3 s4) (pairFin t3 t4) =
+    crk4_rightPairedLayerMat P3 P4 α i (finPairEncode (s3, s4)) (finPairEncode (t3, t4)) =
       ((if P3.step i false s3 = t3 ∧ P4.step i false s4 = t4 then (1 : Int) else 0) +
        (if P3.step i false s3 = t3 ∧ P4.step i true s4 = t4 then (1 : Int) else 0)) +
       bsign (α i) *
         ((if P3.step i true s3 = t3 ∧ P4.step i false s4 = t4 then (1 : Int) else 0) -
          (if P3.step i true s3 = t3 ∧ P4.step i true s4 = t4 then (1 : Int) else 0)) := by
   unfold crk4_rightPairedLayerMat matAdd matSub matScale
-  simp only [robpMatKron_pairFin, ROBP.transMat]
+  simp only [rectMatKron_encode, ROBP.transMat]
   have hite : ∀ (p q : Prop) [Decidable p] [Decidable q],
       (if p then (1 : Int) else 0) * (if q then (1 : Int) else 0) = if p ∧ q then 1 else 0 := by
     intro p q _ _; by_cases hp : p <;> by_cases hq : q <;> simp [hp, hq]
@@ -513,7 +513,7 @@ private theorem crk4_rightPairedLayerMat_entry_expand {n w3 w4 : Nat}
 theorem crk4_rightPairedTransferProd_entry :
     {n w3 w4 : Nat} → (P3 : ROBP n w3) → (P4 : ROBP n w4) → (α : Fin n → Bool) →
     (s3 t3 : Fin w3) → (s4 t4 : Fin w4) →
-    crk4_rightPairedTransferProd P3 P4 α (pairFin s3 s4) (pairFin t3 t4) =
+    crk4_rightPairedTransferProd P3 P4 α (finPairEncode (s3, s4)) (finPairEncode (t3, t4)) =
       cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
         if P3.runFrom s3 z = t3 ∧ P4.runFrom s4 w = t4 then
           bsign (xor (bitVecDot α z) (bitVecDot z w))
@@ -525,23 +525,23 @@ theorem crk4_rightPairedTransferProd_entry :
       rw [hd1, hd2]
       by_cases h1 : s3 = t3 <;> by_cases h2 : s4 = t4
       · subst h1; subst h2; simp [bsign]
-      · have hne : pairFin s3 s4 ≠ pairFin t3 t4 := fun h => h2 (pairFin_inj h).2
+      · have hne : finPairEncode (s3, s4) ≠ finPairEncode (t3, t4) := fun h => h2 (finPairEncode_eq_iff.mp h).2
         simp only [hne, h2, and_false, ↓reduceIte]
-      · have hne : pairFin s3 s4 ≠ pairFin t3 t4 := fun h => h1 (pairFin_inj h).1
+      · have hne : finPairEncode (s3, s4) ≠ finPairEncode (t3, t4) := fun h => h1 (finPairEncode_eq_iff.mp h).1
         simp only [hne, h1, false_and, ↓reduceIte]
-      · have hne : pairFin s3 s4 ≠ pairFin t3 t4 := fun h => h1 (pairFin_inj h).1
+      · have hne : finPairEncode (s3, s4) ≠ finPairEncode (t3, t4) := fun h => h1 (finPairEncode_eq_iff.mp h).1
         simp only [hne, h1, false_and, ↓reduceIte]
   | n + 1, w3, w4, P3, P4, α, s3, t3, s4, t4 => by
       simp only [crk4_rightPairedTransferProd, matMul]
-      rw [robpFinSum_prod]
+      rw [finSum_prod_finPairEncode]
       have hih : ∀ (m3 : Fin w3) (m4 : Fin w4),
           crk4_rightPairedTransferProd P3.dropLast P4.dropLast (fun j => α j.castSucc)
-              (pairFin s3 s4) (pairFin m3 m4) *
-            crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (pairFin m3 m4) (pairFin t3 t4) =
+              (finPairEncode (s3, s4)) (finPairEncode (m3, m4)) *
+            crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (finPairEncode (m3, m4)) (finPairEncode (t3, t4)) =
           cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
             (if P3.dropLast.runFrom s3 z = m3 ∧ P4.dropLast.runFrom s4 w = m4 then
               bsign (xor (bitVecDot (fun j => α j.castSucc) z) (bitVecDot z w))
-            else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (pairFin m3 m4) (pairFin t3 t4))) := by
+            else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (finPairEncode (m3, m4)) (finPairEncode (t3, t4)))) := by
         intro m3 m4
         rw [crk4_rightPairedTransferProd_entry P3.dropLast P4.dropLast (fun j => α j.castSucc) s3 m3 s4 m4,
             ← cubeSum_mul_right]
@@ -551,21 +551,21 @@ theorem crk4_rightPairedTransferProd_entry :
             cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
               (if P3.dropLast.runFrom s3 z = m3 ∧ P4.dropLast.runFrom s4 w = m4 then
                 bsign (xor (bitVecDot (fun j => α j.castSucc) z) (bitVecDot z w))
-              else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (pairFin m3 m4) (pairFin t3 t4))))) =
+              else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (finPairEncode (m3, m4)) (finPairEncode (t3, t4)))))) =
           cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
             finSum (fun m3 : Fin w3 => finSum (fun m4 : Fin w4 =>
               (if P3.dropLast.runFrom s3 z = m3 ∧ P4.dropLast.runFrom s4 w = m4 then
                 bsign (xor (bitVecDot (fun j => α j.castSucc) z) (bitVecDot z w))
-              else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (pairFin m3 m4) (pairFin t3 t4))))) := by
+              else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (finPairEncode (m3, m4)) (finPairEncode (t3, t4)))))) := by
         have h1 : ∀ m3 : Fin w3,
             finSum (fun m4 : Fin w4 => cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
               (if P3.dropLast.runFrom s3 z = m3 ∧ P4.dropLast.runFrom s4 w = m4 then
                 bsign (xor (bitVecDot (fun j => α j.castSucc) z) (bitVecDot z w))
-              else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (pairFin m3 m4) (pairFin t3 t4)))) =
+              else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (finPairEncode (m3, m4)) (finPairEncode (t3, t4))))) =
             cubeSum (fun z : Fin n → Bool => finSum (fun m4 : Fin w4 => cubeSum (fun w : Fin n → Bool =>
               (if P3.dropLast.runFrom s3 z = m3 ∧ P4.dropLast.runFrom s4 w = m4 then
                 bsign (xor (bitVecDot (fun j => α j.castSucc) z) (bitVecDot z w))
-              else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (pairFin m3 m4) (pairFin t3 t4)))) :=
+              else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (finPairEncode (m3, m4)) (finPairEncode (t3, t4))))) :=
           fun m3 => (cubeSum_finSum_comm _).symm
         simp only [h1]
         rw [← cubeSum_finSum_comm]
@@ -574,11 +574,11 @@ theorem crk4_rightPairedTransferProd_entry :
             finSum (fun m4 : Fin w4 => cubeSum (fun w : Fin n → Bool =>
               (if P3.dropLast.runFrom s3 z = m3 ∧ P4.dropLast.runFrom s4 w = m4 then
                 bsign (xor (bitVecDot (fun j => α j.castSucc) z) (bitVecDot z w))
-              else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (pairFin m3 m4) (pairFin t3 t4))) =
+              else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (finPairEncode (m3, m4)) (finPairEncode (t3, t4)))) =
             cubeSum (fun w : Fin n → Bool => finSum (fun m4 : Fin w4 =>
               (if P3.dropLast.runFrom s3 z = m3 ∧ P4.dropLast.runFrom s4 w = m4 then
                 bsign (xor (bitVecDot (fun j => α j.castSucc) z) (bitVecDot z w))
-              else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (pairFin m3 m4) (pairFin t3 t4))) :=
+              else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (finPairEncode (m3, m4)) (finPairEncode (t3, t4)))) :=
           fun m3 => (cubeSum_finSum_comm _).symm
         simp only [h2]
         exact (cubeSum_finSum_comm _).symm
@@ -587,10 +587,10 @@ theorem crk4_rightPairedTransferProd_entry :
           finSum (fun m3 : Fin w3 => finSum (fun m4 : Fin w4 =>
             (if P3.dropLast.runFrom s3 z = m3 ∧ P4.dropLast.runFrom s4 w = m4 then
               bsign (xor (bitVecDot (fun j => α j.castSucc) z) (bitVecDot z w))
-            else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (pairFin m3 m4) (pairFin t3 t4))) =
+            else 0) * crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (finPairEncode (m3, m4)) (finPairEncode (t3, t4)))) =
           bsign (xor (bitVecDot (fun j => α j.castSucc) z) (bitVecDot z w)) *
             crk4_rightPairedLayerMat P3 P4 α (Fin.last n)
-              (pairFin (P3.dropLast.runFrom s3 z) (P4.dropLast.runFrom s4 w)) (pairFin t3 t4) := by
+              (finPairEncode ((P3.dropLast.runFrom s3 z), (P4.dropLast.runFrom s4 w))) (finPairEncode (t3, t4)) := by
         intro z w
         let mz := P3.dropLast.runFrom s3 z
         let mw := P4.dropLast.runFrom s4 w
@@ -649,8 +649,8 @@ theorem crk4_right_paired_transfer_exact {n w3 w4 : Nat}
     (y : Fin n → Bool) :
     crk4_rightHalfAmpInt (robpk_permEval P3 σR) (robpk_permEval P4 σR) y =
       finSum (fun c : Fin (w3 * w4) =>
-        crk4_rightPairedTransferProd P3 P4 (fun i => y (σR i)) (pairFin P3.start P4.start) c *
-          bsign (xor (P3.accept (fstFin c)) (P4.accept (sndFin c)))) := by
+        crk4_rightPairedTransferProd P3 P4 (fun i => y (σR i)) (finPairEncode (P3.start, P4.start)) c *
+          bsign (xor (P3.accept ((finPairSplit c).1)) (P4.accept ((finPairSplit c).2)))) := by
   have hperm : crk4_rightHalfAmpInt (robpk_permEval P3 σR) (robpk_permEval P4 σR) y =
       crk4_rightHalfAmpInt P3.eval P4.eval (fun i => y (σR i)) := by
     unfold crk4_rightHalfAmpInt robpk_permEval
@@ -673,16 +673,16 @@ theorem crk4_right_paired_transfer_exact {n w3 w4 : Nat}
     rw [hz, hw, hdot1, hdot2]
   rw [hperm]
   let α : Fin n → Bool := fun i => y (σR i)
-  rw [robpFinSum_prod]
+  rw [finSum_prod_finPairEncode]
   have hterm : ∀ (t3 : Fin w3) (t4 : Fin w4),
-      crk4_rightPairedTransferProd P3 P4 α (pairFin P3.start P4.start) (pairFin t3 t4) *
-        bsign (xor (P3.accept (fstFin (pairFin t3 t4))) (P4.accept (sndFin (pairFin t3 t4)))) =
+      crk4_rightPairedTransferProd P3 P4 α (finPairEncode (P3.start, P4.start)) (finPairEncode (t3, t4)) *
+        bsign (xor (P3.accept ((finPairSplit (finPairEncode (t3, t4))).1)) (P4.accept ((finPairSplit (finPairEncode (t3, t4))).2))) =
       cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
         if P3.run z = t3 ∧ P4.run w = t4 then
           bsign (xor (xor (xor (bitVecDot α z) (P3.eval z)) (bitVecDot z w)) (P4.eval w))
         else 0)) := by
     intro t3 t4
-    rw [fstFin_pairFin, sndFin_pairFin,
+    rw [finPairSplit_encode,
         crk4_rightPairedTransferProd_entry P3 P4 α P3.start t3 P4.start t4,
         ← cubeSum_mul_right]
     congr 1; funext z; rw [← cubeSum_mul_right]; congr 1; funext w
@@ -696,8 +696,8 @@ theorem crk4_right_paired_transfer_exact {n w3 w4 : Nat}
       rw [ite_eq_right h, ite_eq_right h', Int.zero_mul]
   change crk4_rightHalfAmpInt P3.eval P4.eval α =
       finSum (fun t3 : Fin w3 => finSum (fun t4 : Fin w4 =>
-        crk4_rightPairedTransferProd P3 P4 α (pairFin P3.start P4.start) (pairFin t3 t4) *
-          bsign (xor (P3.accept (fstFin (pairFin t3 t4))) (P4.accept (sndFin (pairFin t3 t4))))))
+        crk4_rightPairedTransferProd P3 P4 α (finPairEncode (P3.start, P4.start)) (finPairEncode (t3, t4)) *
+          bsign (xor (P3.accept ((finPairSplit (finPairEncode (t3, t4))).1)) (P4.accept ((finPairSplit (finPairEncode (t3, t4))).2)))))
   simp only [hterm]
   have hswap : finSum (fun t3 : Fin w3 => finSum (fun t4 : Fin w4 =>
         cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
@@ -788,11 +788,11 @@ theorem crk4_rightPairedTransferProd_row_l1_le :
           finSum (fun t : Fin (w3 * w4) =>
             intAbs (crk4_rightPairedLayerMat P3 P4 α (Fin.last n) m t)) ≤ 4 := by
         intro m
-        rw [← pairFin_fstFin_sndFin m, robpFinSum_prod]
-        let m3 := fstFin m
-        let m4 := sndFin m
+        rw [← finPairEncode_split m, finSum_prod_finPairEncode]
+        let m3 := (finPairSplit m).1
+        let m4 := (finPairSplit m).2
         have hpt : ∀ (t3 : Fin w3) (t4 : Fin w4),
-            intAbs (crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (pairFin m3 m4) (pairFin t3 t4)) ≤
+            intAbs (crk4_rightPairedLayerMat P3 P4 α (Fin.last n) (finPairEncode (m3, m4)) (finPairEncode (t3, t4))) ≤
               (if P3.step (Fin.last n) false m3 = t3 ∧ P4.step (Fin.last n) false m4 = t4 then (1 : Int) else 0) +
               (if P3.step (Fin.last n) false m3 = t3 ∧ P4.step (Fin.last n) true m4 = t4 then (1 : Int) else 0) +
               (if P3.step (Fin.last n) true m3 = t3 ∧ P4.step (Fin.last n) false m4 = t4 then (1 : Int) else 0) +
@@ -1180,7 +1180,7 @@ theorem crk4_three_perm_4forr_importance_second_moment_le_one {n : Nat}
         rw [exactRatOfInt_eq_intCast, exactRatOfInt_eq_intCast, exactRatOfInt_eq_intCast, intCast_sub]
       rwa [hsub_eq]
     · right; rw [heq]
-  exact mul_le_mul_of_nonneg_left_ord (Or.inl hinv_pos) hnum_le
+  exact mul_le_mul_of_nonneg_left (Or.inl hinv_pos) hnum_le
 
 /-- **Exact `B`-Sample Chebyshev Concentration Bound for Three-Permutation `4`-Forrelation
     (`crk4_three_perm_4forr_chebyshev_bound`)**:
@@ -1227,7 +1227,7 @@ theorem crk4_three_perm_4forr_chebyshev_bound {n B : Nat} (hB : 1 ≤ B)
     dsimp only [μ]; poly_ring_r
   have h2m_scaled : le (cubeSum (fun y => p y * (Z y * Z y))) c2n := by
     have h1 := (crk4_three_perm_4forr_importance_second_moment_le_one f1 f2 f3 f4).2.1
-    have hmul := mul_le_mul_of_nonneg_left_ord (Or.inl hc2n_pos) h1
+    have hmul := mul_le_mul_of_nonneg_left (Or.inl hc2n_pos) h1
     rw [mul_one, ← mul_assoc, exactRat_mul_inv_cancel hc2n_ne, one_mul] at hmul
     exact hmul
   have hvar_le : le (cubeSum (fun y => p y * (D y * D y))) c2n := by
@@ -1258,7 +1258,7 @@ theorem crk4_three_perm_4forr_chebyshev_bound {n B : Nat} (hB : 1 ≤ B)
     by_cases hbd : bad ys
     · simp only [hbd, ↓reduceIte]
       rw [mul_comm thresh]
-      exact mul_le_mul_of_nonneg_left_ord (hwt_nn_all B ys) hbd
+      exact mul_le_mul_of_nonneg_left (hwt_nn_all B ys) hbd
     · simp only [hbd, ↓reduceIte, mul_zero]
       exact mul_nonneg (hwt_nn_all B ys) (mul_self_nonneg _)
   have hmarkov := robpk_batchSum_mono hpt
@@ -1282,11 +1282,11 @@ theorem crk4_three_perm_4forr_chebyshev_bound {n B : Nat} (hB : 1 ≤ B)
     have hR : (c2n * (intCast (B : Int) : ExactRat)) * (1 : ExactRat) =
         (intCast (B : Int) : ExactRat) * c2n := by poly_ring_r
     rw [hL, hR]
-    exact le_trans hmarkov (mul_le_mul_of_nonneg_left_ord (Or.inl hBpos) hvar_le)
+    exact le_trans hmarkov (mul_le_mul_of_nonneg_left (Or.inl hBpos) hvar_le)
   have hpos_prod : (0 : ExactRat) < c2n * (intCast (B : Int) : ExactRat) :=
     mul_pos hc2n_pos hBpos
   have hne_prod : c2n * (intCast (B : Int) : ExactRat) ≠ 0 := (ne_of_lt hpos_prod).symm
-  have hscaled := mul_le_mul_of_nonneg_left_ord (Or.inl (exactRatInv_pos hpos_prod)) hcomb
+  have hscaled := mul_le_mul_of_nonneg_left (Or.inl (exactRatInv_pos hpos_prod)) hcomb
   rw [mul_one, ← mul_assoc, mul_comm (exactRatInv _), exactRat_mul_inv_cancel hne_prod,
       one_mul] at hscaled
   exact hscaled
@@ -1334,8 +1334,8 @@ def crk4_sameOrder4LayerMat {n w1 w2 w3 w4 : Nat}
   fun r c =>
     crk4_boolSum (fun a => crk4_boolSum (fun b => crk4_boolSum (fun d => crk4_boolSum (fun e =>
       bsign (xor (xor (a && b) (b && d)) (d && e)) *
-        robpMatKron (robpMatKron (P1.transMat i a) (P2.transMat i b))
-                    (robpMatKron (P3.transMat i d) (P4.transMat i e)) r c))))
+        rectMatKron (rectMatKron (P1.transMat i a) (P2.transMat i b))
+                    (rectMatKron (P3.transMat i d) (P4.transMat i e)) r c))))
 
 /-- Exact `n`-step `((w1 * w2) * (w3 * w4))` transfer-matrix product for same-order `4`-Forrelation. -/
 def crk4_sameOrder4TransferProd :
@@ -1350,11 +1350,11 @@ private theorem crk4_kron4_pairFin {w1 w2 w3 w4 : Nat}
     (P1 : ROBP n w1) (P2 : ROBP n w2) (P3 : ROBP n w3) (P4 : ROBP n w4)
     (i : Fin n) (a b d e : Bool)
     (s1 t1 : Fin w1) (s2 t2 : Fin w2) (s3 t3 : Fin w3) (s4 t4 : Fin w4) :
-    robpMatKron (robpMatKron (P1.transMat (R := Int) i a) (P2.transMat (R := Int) i b))
-                (robpMatKron (P3.transMat (R := Int) i d) (P4.transMat (R := Int) i e))
-      (pairFin (pairFin s1 s2) (pairFin s3 s4)) (pairFin (pairFin t1 t2) (pairFin t3 t4)) =
+    rectMatKron (rectMatKron (P1.transMat (R := Int) i a) (P2.transMat (R := Int) i b))
+                (rectMatKron (P3.transMat (R := Int) i d) (P4.transMat (R := Int) i e))
+      (finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4)))) (finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4)))) =
     if P1.step i a s1 = t1 ∧ P2.step i b s2 = t2 ∧ P3.step i d s3 = t3 ∧ P4.step i e s4 = t4 then 1 else 0 := by
-  simp only [robpMatKron_pairFin, ROBP.transMat]
+  simp only [rectMatKron_encode, ROBP.transMat]
   by_cases h1 : P1.step i a s1 = t1 <;>
     by_cases h2 : P2.step i b s2 = t2 <;>
     by_cases h3 : P3.step i d s3 = t3 <;>
@@ -1377,7 +1377,7 @@ theorem crk4_sameOrder4TransferProd_entry :
     {n w1 w2 w3 w4 : Nat} → (P1 : ROBP n w1) → (P2 : ROBP n w2) → (P3 : ROBP n w3) → (P4 : ROBP n w4) →
     (s1 t1 : Fin w1) → (s2 t2 : Fin w2) → (s3 t3 : Fin w3) → (s4 t4 : Fin w4) →
     crk4_sameOrder4TransferProd P1 P2 P3 P4
-      (pairFin (pairFin s1 s2) (pairFin s3 s4)) (pairFin (pairFin t1 t2) (pairFin t3 t4)) =
+      (finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4)))) (finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4)))) =
       cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
         cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
           if P1.runFrom s1 x = t1 ∧ P2.runFrom s2 y = t2 ∧ P3.runFrom s3 z = t3 ∧ P4.runFrom s4 w = t4 then
@@ -1389,70 +1389,70 @@ theorem crk4_sameOrder4TransferProd_entry :
       rw [hd]
       by_cases h1 : s1 = t1 <;> by_cases h2 : s2 = t2 <;> by_cases h3 : s3 = t3 <;> by_cases h4 : s4 = t4
       · subst h1; subst h2; subst h3; subst h4; simp [bsign]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h4 (pairFin_inj (pairFin_inj h).2).2
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h4 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).2).2
         simp [hne, h4]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h3 (pairFin_inj (pairFin_inj h).2).1
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h3 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).2).1
         simp [hne, h3]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h3 (pairFin_inj (pairFin_inj h).2).1
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h3 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).2).1
         simp [hne, h3]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h2 (pairFin_inj (pairFin_inj h).1).2
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h2 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).1).2
         simp [hne, h2]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h2 (pairFin_inj (pairFin_inj h).1).2
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h2 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).1).2
         simp [hne, h2]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h2 (pairFin_inj (pairFin_inj h).1).2
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h2 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).1).2
         simp [hne, h2]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h2 (pairFin_inj (pairFin_inj h).1).2
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h2 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).1).2
         simp [hne, h2]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h1 (pairFin_inj (pairFin_inj h).1).1
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h1 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).1).1
         simp [hne, h1]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h1 (pairFin_inj (pairFin_inj h).1).1
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h1 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).1).1
         simp [hne, h1]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h1 (pairFin_inj (pairFin_inj h).1).1
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h1 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).1).1
         simp [hne, h1]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h1 (pairFin_inj (pairFin_inj h).1).1
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h1 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).1).1
         simp [hne, h1]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h1 (pairFin_inj (pairFin_inj h).1).1
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h1 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).1).1
         simp [hne, h1]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h1 (pairFin_inj (pairFin_inj h).1).1
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h1 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).1).1
         simp [hne, h1]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h1 (pairFin_inj (pairFin_inj h).1).1
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h1 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).1).1
         simp [hne, h1]
-      · have hne : pairFin (pairFin s1 s2) (pairFin s3 s4) ≠ pairFin (pairFin t1 t2) (pairFin t3 t4) :=
-          fun h => h1 (pairFin_inj (pairFin_inj h).1).1
+      · have hne : finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4))) ≠ finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4))) :=
+          fun h => h1 (finPairEncode_eq_iff.mp (finPairEncode_eq_iff.mp h).1).1
         simp [hne, h1]
   | n + 1, w1, w2, w3, w4, P1, P2, P3, P4, s1, t1, s2, t2, s3, t3, s4, t4 => by
       simp only [crk4_sameOrder4TransferProd, matMul]
       let L := crk4_sameOrder4LayerMat P1 P2 P3 P4 (Fin.last n)
-      let T := pairFin (pairFin t1 t2) (pairFin t3 t4)
+      let T := finPairEncode ((finPairEncode (t1, t2)), (finPairEncode (t3, t4)))
       have hih : ∀ m : Fin ((w1 * w2) * (w3 * w4)),
           crk4_sameOrder4TransferProd P1.dropLast P2.dropLast P3.dropLast P4.dropLast
-              (pairFin (pairFin s1 s2) (pairFin s3 s4)) m * L m T =
+              (finPairEncode ((finPairEncode (s1, s2)), (finPairEncode (s3, s4)))) m * L m T =
           cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
             cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
-              (if P1.dropLast.runFrom s1 x = fstFin (fstFin m) ∧
-                  P2.dropLast.runFrom s2 y = sndFin (fstFin m) ∧
-                  P3.dropLast.runFrom s3 z = fstFin (sndFin m) ∧
-                  P4.dropLast.runFrom s4 w = sndFin (sndFin m) then
+              (if P1.dropLast.runFrom s1 x = (finPairSplit ((finPairSplit m).1)).1 ∧
+                  P2.dropLast.runFrom s2 y = (finPairSplit ((finPairSplit m).1)).2 ∧
+                  P3.dropLast.runFrom s3 z = (finPairSplit ((finPairSplit m).2)).1 ∧
+                  P4.dropLast.runFrom s4 w = (finPairSplit ((finPairSplit m).2)).2 then
                 bsign (xor (xor (bitVecDot x y) (bitVecDot y z)) (bitVecDot z w))
               else 0) * L m T)))) := by
         intro m
-        have hm : m = pairFin (pairFin (fstFin (fstFin m)) (sndFin (fstFin m)))
-                              (pairFin (fstFin (sndFin m)) (sndFin (sndFin m))) := by
-          rw [pairFin_fstFin_sndFin, pairFin_fstFin_sndFin, pairFin_fstFin_sndFin]
+        have hm : m = finPairEncode (finPairEncode ((finPairSplit (finPairSplit m).1).1, (finPairSplit (finPairSplit m).1).2),
+                              finPairEncode ((finPairSplit (finPairSplit m).2).1, (finPairSplit (finPairSplit m).2).2)) := by
+          rw [finPairEncode_split, finPairEncode_split, finPairEncode_split]
         conv => lhs; rw [hm]
         rw [crk4_sameOrder4TransferProd_entry P1.dropLast P2.dropLast P3.dropLast P4.dropLast, ← hm]
         rw [← cubeSum_mul_right]; congr 1; funext x
@@ -1462,29 +1462,29 @@ theorem crk4_sameOrder4TransferProd_entry :
       rw [finSum_congr hih, crk4_cubeSum4_finSum_comm]
       have hcol : ∀ (x y z w : Fin n → Bool),
           finSum (fun m : Fin ((w1 * w2) * (w3 * w4)) =>
-            (if P1.dropLast.runFrom s1 x = fstFin (fstFin m) ∧
-                P2.dropLast.runFrom s2 y = sndFin (fstFin m) ∧
-                P3.dropLast.runFrom s3 z = fstFin (sndFin m) ∧
-                P4.dropLast.runFrom s4 w = sndFin (sndFin m) then
+            (if P1.dropLast.runFrom s1 x = (finPairSplit ((finPairSplit m).1)).1 ∧
+                P2.dropLast.runFrom s2 y = (finPairSplit ((finPairSplit m).1)).2 ∧
+                P3.dropLast.runFrom s3 z = (finPairSplit ((finPairSplit m).2)).1 ∧
+                P4.dropLast.runFrom s4 w = (finPairSplit ((finPairSplit m).2)).2 then
               bsign (xor (xor (bitVecDot x y) (bitVecDot y z)) (bitVecDot z w))
             else 0) * L m T) =
           bsign (xor (xor (bitVecDot x y) (bitVecDot y z)) (bitVecDot z w)) *
-            L (pairFin (pairFin (P1.dropLast.runFrom s1 x) (P2.dropLast.runFrom s2 y))
-                       (pairFin (P3.dropLast.runFrom s3 z) (P4.dropLast.runFrom s4 w))) T := by
+            L (finPairEncode (finPairEncode (P1.dropLast.runFrom s1 x, P2.dropLast.runFrom s2 y),
+                       finPairEncode (P3.dropLast.runFrom s3 z, P4.dropLast.runFrom s4 w))) T := by
         intro x y z w
-        let m0 := pairFin (pairFin (P1.dropLast.runFrom s1 x) (P2.dropLast.runFrom s2 y))
-                          (pairFin (P3.dropLast.runFrom s3 z) (P4.dropLast.runFrom s4 w))
+        let m0 := finPairEncode (finPairEncode (P1.dropLast.runFrom s1 x, P2.dropLast.runFrom s2 y),
+                          finPairEncode (P3.dropLast.runFrom s3 z, P4.dropLast.runFrom s4 w))
         rw [finSum_eq_single m0 (fun m hm => by
-          have hne : ¬ (P1.dropLast.runFrom s1 x = fstFin (fstFin m) ∧
-                        P2.dropLast.runFrom s2 y = sndFin (fstFin m) ∧
-                        P3.dropLast.runFrom s3 z = fstFin (sndFin m) ∧
-                        P4.dropLast.runFrom s4 w = sndFin (sndFin m)) := by
+          have hne : ¬ (P1.dropLast.runFrom s1 x = (finPairSplit ((finPairSplit m).1)).1 ∧
+                        P2.dropLast.runFrom s2 y = (finPairSplit ((finPairSplit m).1)).2 ∧
+                        P3.dropLast.runFrom s3 z = (finPairSplit ((finPairSplit m).2)).1 ∧
+                        P4.dropLast.runFrom s4 w = (finPairSplit ((finPairSplit m).2)).2) := by
             rintro ⟨h1, h2, h3, h4⟩; apply hm
             dsimp only [m0]
-            rw [h1, h2, h3, h4, pairFin_fstFin_sndFin, pairFin_fstFin_sndFin, pairFin_fstFin_sndFin]
+            rw [h1, h2, h3, h4, finPairEncode_split, finPairEncode_split, finPairEncode_split]
           rw [ite_eq_right hne, Int.zero_mul])]
         dsimp only [m0]
-        simp only [fstFin_pairFin, sndFin_pairFin, and_self, ↓reduceIte]
+        simp only [finPairSplit_encode, and_self, ↓reduceIte]
       simp only [hcol]
       -- Expand RHS `cubeSum` at `n + 1` into `crk4_boolSum` over `(a, b, d, e)`
       have hcube_step : ∀ (G : (Fin (n + 1) → Bool) → (Fin (n + 1) → Bool) →
@@ -1526,10 +1526,10 @@ theorem crk4_all_same_order_4forr_transfer {n w1 w2 w3 w4 : Nat}
                       (robpk_permEval P3 σ) (robpk_permEval P4 σ) =
       finSum (fun c : Fin ((w1 * w2) * (w3 * w4)) =>
         crk4_sameOrder4TransferProd P1 P2 P3 P4
-          (pairFin (pairFin P1.start P2.start) (pairFin P3.start P4.start)) c *
-        bsign (xor (xor (xor (P1.accept (fstFin (fstFin c))) (P2.accept (sndFin (fstFin c))))
-                        (P3.accept (fstFin (sndFin c))))
-                   (P4.accept (sndFin (sndFin c))))) := by
+          (finPairEncode ((finPairEncode (P1.start, P2.start)), (finPairEncode (P3.start, P4.start)))) c *
+        bsign (xor (xor (xor (P1.accept ((finPairSplit ((finPairSplit c).1)).1)) (P2.accept ((finPairSplit ((finPairSplit c).1)).2)))
+                        (P3.accept ((finPairSplit ((finPairSplit c).2)).1)))
+                   (P4.accept ((finPairSplit ((finPairSplit c).2)).2)))) := by
   have hperm : robpk_fourForrSum (robpk_permEval P1 σ) (robpk_permEval P2 σ)
                                  (robpk_permEval P3 σ) (robpk_permEval P4 σ) =
       robpk_fourForrSum P1.eval P2.eval P3.eval P4.eval := by
@@ -1556,52 +1556,52 @@ theorem crk4_all_same_order_4forr_transfer {n w1 w2 w3 w4 : Nat}
   rw [hperm]
   have hterm : ∀ c : Fin ((w1 * w2) * (w3 * w4)),
       crk4_sameOrder4TransferProd P1 P2 P3 P4
-        (pairFin (pairFin P1.start P2.start) (pairFin P3.start P4.start)) c *
-      bsign (xor (xor (xor (P1.accept (fstFin (fstFin c))) (P2.accept (sndFin (fstFin c))))
-                      (P3.accept (fstFin (sndFin c))))
-                 (P4.accept (sndFin (sndFin c)))) =
+        (finPairEncode ((finPairEncode (P1.start, P2.start)), (finPairEncode (P3.start, P4.start)))) c *
+      bsign (xor (xor (xor (P1.accept ((finPairSplit ((finPairSplit c).1)).1)) (P2.accept ((finPairSplit ((finPairSplit c).1)).2)))
+                      (P3.accept ((finPairSplit ((finPairSplit c).2)).1)))
+                 (P4.accept ((finPairSplit ((finPairSplit c).2)).2))) =
       cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
         cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
-          if P1.run x = fstFin (fstFin c) ∧ P2.run y = sndFin (fstFin c) ∧
-             P3.run z = fstFin (sndFin c) ∧ P4.run w = sndFin (sndFin c) then
+          if P1.run x = (finPairSplit ((finPairSplit c).1)).1 ∧ P2.run y = (finPairSplit ((finPairSplit c).1)).2 ∧
+             P3.run z = (finPairSplit ((finPairSplit c).2)).1 ∧ P4.run w = (finPairSplit ((finPairSplit c).2)).2 then
             bsign (xor (xor (xor (xor (xor (xor (P1.eval x) (bitVecDot x y)) (P2.eval y))
                                       (bitVecDot y z)) (P3.eval z)) (bitVecDot z w)) (P4.eval w))
           else 0)))) := by
     intro c
-    have hc : c = pairFin (pairFin (fstFin (fstFin c)) (sndFin (fstFin c)))
-                          (pairFin (fstFin (sndFin c)) (sndFin (sndFin c))) := by
-      rw [pairFin_fstFin_sndFin, pairFin_fstFin_sndFin, pairFin_fstFin_sndFin]
+    have hc : c = finPairEncode (finPairEncode ((finPairSplit (finPairSplit c).1).1, (finPairSplit (finPairSplit c).1).2),
+                          finPairEncode ((finPairSplit (finPairSplit c).2).1, (finPairSplit (finPairSplit c).2).2)) := by
+      rw [finPairEncode_split, finPairEncode_split, finPairEncode_split]
     conv => lhs; rw [hc]
     rw [crk4_sameOrder4TransferProd_entry P1 P2 P3 P4, ← hc]
     rw [← cubeSum_mul_right]; congr 1; funext x
     rw [← cubeSum_mul_right]; congr 1; funext y
     rw [← cubeSum_mul_right]; congr 1; funext z
     rw [← cubeSum_mul_right]; congr 1; funext w
-    by_cases h : P1.run x = fstFin (fstFin c) ∧ P2.run y = sndFin (fstFin c) ∧
-                 P3.run z = fstFin (sndFin c) ∧ P4.run w = sndFin (sndFin c)
+    by_cases h : P1.run x = (finPairSplit ((finPairSplit c).1)).1 ∧ P2.run y = (finPairSplit ((finPairSplit c).1)).2 ∧
+                 P3.run z = (finPairSplit ((finPairSplit c).2)).1 ∧ P4.run w = (finPairSplit ((finPairSplit c).2)).2
     · rcases h with ⟨h1, h2, h3, h4⟩
       simp only [ROBP.run] at h1 h2 h3 h4
       simp only [h1, h2, h3, h4, and_self, ↓reduceIte, ROBP.eval, ROBP.run]
       rw [bsign_xor, bsign_xor, bsign_xor, bsign_xor, bsign_xor,
           bsign_xor, bsign_xor, bsign_xor, bsign_xor, bsign_xor, bsign_xor]
       poly_ring_r
-    · have h' : ¬ (P1.runFrom P1.start x = fstFin (fstFin c) ∧ P2.runFrom P2.start y = sndFin (fstFin c) ∧
-                   P3.runFrom P3.start z = fstFin (sndFin c) ∧ P4.runFrom P4.start w = sndFin (sndFin c)) := h
+    · have h' : ¬ (P1.runFrom P1.start x = (finPairSplit ((finPairSplit c).1)).1 ∧ P2.runFrom P2.start y = (finPairSplit ((finPairSplit c).1)).2 ∧
+                   P3.runFrom P3.start z = (finPairSplit ((finPairSplit c).2)).1 ∧ P4.runFrom P4.start w = (finPairSplit ((finPairSplit c).2)).2) := h
       rw [ite_eq_right h, ite_eq_right h', Int.zero_mul]
   simp only [hterm]
   rw [crk4_cubeSum4_finSum_comm]
   unfold robpk_fourForrSum
   congr 1; funext x; congr 1; funext y; congr 1; funext z; congr 1; funext w
-  let c0 := pairFin (pairFin (P1.run x) (P2.run y)) (pairFin (P3.run z) (P4.run w))
+  let c0 := finPairEncode ((finPairEncode ((P1.run x), (P2.run y))), (finPairEncode ((P3.run z), (P4.run w))))
   rw [finSum_eq_single c0 (fun c hc => by
-    have hne : ¬ (P1.run x = fstFin (fstFin c) ∧ P2.run y = sndFin (fstFin c) ∧
-                  P3.run z = fstFin (sndFin c) ∧ P4.run w = sndFin (sndFin c)) := by
+    have hne : ¬ (P1.run x = (finPairSplit ((finPairSplit c).1)).1 ∧ P2.run y = (finPairSplit ((finPairSplit c).1)).2 ∧
+                  P3.run z = (finPairSplit ((finPairSplit c).2)).1 ∧ P4.run w = (finPairSplit ((finPairSplit c).2)).2) := by
       rintro ⟨h1, h2, h3, h4⟩; apply hc
       dsimp only [c0]
-      rw [h1, h2, h3, h4, pairFin_fstFin_sndFin, pairFin_fstFin_sndFin, pairFin_fstFin_sndFin]
+      rw [h1, h2, h3, h4, finPairEncode_split, finPairEncode_split, finPairEncode_split]
     rw [ite_eq_right hne])]
   dsimp only [c0]
-  simp only [fstFin_pairFin, sndFin_pairFin, and_self, ↓reduceIte]
+  simp only [finPairSplit_encode, and_self, ↓reduceIte]
 
 -- Sliding-window bandwidth-B permutation compilation into unpermuted width-(w * 2^(2B)) ROBP
 
@@ -1660,13 +1660,13 @@ private def crk4_runBandTail {n w B : Nat} (P : ROBP n w) (σ : Fin n → Fin n)
 def crk4_bandCompileROBP {n w B : Nat} (P : ROBP n w) (σ : Fin n → Fin n)
     (hB : ∀ i : Fin n, i.val ≤ (σ i).val + B ∧ (σ i).val ≤ i.val + B) :
     ROBP n (w * 2 ^ (2 * B)) where
-  start := pairFin P.start (encodeBits (fun _ : Fin (2 * B) => false))
+  start := finPairEncode (P.start, (encodeBits (fun _ : Fin (2 * B) => false)))
   step t b st :=
-    let s := fstFin st
-    let win := decodeBits (sndFin st)
+    let s := (finPairSplit st).1
+    let win := decodeBits ((finPairSplit st).2)
     let win' := crk4_shiftWin win b
     if ht : t.val < B then
-      pairFin s (encodeBits win')
+      finPairEncode (s, (encodeBits win'))
     else
       let i : Fin n := ⟨t.val - B, by omega⟩
       let inBit : Bool :=
@@ -1674,10 +1674,10 @@ def crk4_bandCompileROBP {n w B : Nat} (P : ROBP n w) (σ : Fin n → Fin n)
           win ⟨(σ i).val + 2 * B - t.val, by
             have hi := (hB i).1; have hit : i.val = t.val - B := rfl; omega⟩
         else b
-      pairFin (P.step i inBit s) (encodeBits win')
+      finPairEncode ((P.step i inBit s), (encodeBits win'))
   accept st :=
-    let s := fstFin st
-    let win := decodeBits (sndFin st)
+    let s := (finPairSplit st).1
+    let win := decodeBits ((finPairSplit st).2)
     P.accept (crk4_runBandTail P σ hB win s n (Nat.le_refl n))
 
 /-- **Sliding-Window Bandwidth-`B` Compilation Theorem (`crk4_band_perm_robp_compile`)**:
@@ -1694,15 +1694,15 @@ theorem crk4_band_perm_robp_compile {n w B : Nat} (P : ROBP n w) (σ : Fin n →
     else false
   have hinv : ∀ (t : Nat) (ht : t ≤ n),
       crk4_runPrefix Q x t ht =
-        pairFin (crk4_runPrefix P (fun i => x (σ i)) (t - B) (by omega))
-                (encodeBits (winOf t ht)) := by
+        finPairEncode (crk4_runPrefix P (fun i => x (σ i)) (t - B) (by omega),
+                encodeBits (winOf t ht)) := by
     intro t; induction t with
     | zero =>
         intro ht
         simp only [crk4_runPrefix, Nat.zero_sub]
-        change pairFin P.start (encodeBits (fun _ => false)) =
-               pairFin P.start (encodeBits (winOf 0 ht))
-        congr 1; congr 1; funext d
+        change finPairEncode (P.start, (encodeBits (fun _ => false))) =
+               finPairEncode (P.start, (encodeBits (winOf 0 ht)))
+        congr 1; congr 1; congr 1; funext d
         dsimp only [winOf]
         have hlt : ¬ (2 * B ≤ 0 + d.val) := by have := d.isLt; omega
         rw [dite_eq_right hlt]
@@ -1711,7 +1711,7 @@ theorem crk4_band_perm_robp_compile {n w B : Nat} (P : ROBP n w) (σ : Fin n →
         simp only [crk4_runPrefix]
         rw [ih (by omega)]
         dsimp only [Q, crk4_bandCompileROBP]
-        simp only [fstFin_pairFin, sndFin_pairFin, decodeBits_encodeBits]
+        simp only [finPairSplit_encode, decodeBits_encodeBits]
         have hwin_eq : crk4_shiftWin (winOf t (by omega)) (x ⟨t, by omega⟩) = winOf (t + 1) ht := by
           funext d; dsimp only [crk4_shiftWin, winOf]
           by_cases h1 : d.val + 1 < 2 * B
@@ -1729,7 +1729,7 @@ theorem crk4_band_perm_robp_compile {n w B : Nat} (P : ROBP n w) (σ : Fin n →
         by_cases hltB : t < B
         · simp only [hltB, ↓reduceDIte]
           rw [hwin_eq]
-          congr 1
+          congr 1; congr 1
           exact crk4_runPrefix_congr P (fun i => x (σ i)) (by omega) (by omega) (by omega)
         · simp only [hltB, ↓reduceDIte]
           rw [hwin_eq]
@@ -1750,7 +1750,7 @@ theorem crk4_band_perm_robp_compile {n w B : Nat} (P : ROBP n w) (σ : Fin n →
               have hi2 := (hB ⟨t - B, by omega⟩).2; dsimp only at hi2
               congr 1; ext; dsimp only; omega
           rw [hbit]
-          congr 1
+          congr 1; congr 1
           exact crk4_runPrefix_step_eq P (fun i => x (σ i)) (by omega) (by omega) (by omega)
   have htail_eq : ∀ (k : Nat) (hk : k ≤ n),
       crk4_runBandTail P σ hB (winOf n (Nat.le_refl n))
@@ -1789,7 +1789,7 @@ theorem crk4_band_perm_robp_compile {n w B : Nat} (P : ROBP n w) (σ : Fin n →
   unfold ROBP.eval robpk_permEval
   rw [← crk4_runPrefix_eq_run Q x, hinv n (Nat.le_refl n)]
   dsimp only [Q, crk4_bandCompileROBP]
-  simp only [fstFin_pairFin, sndFin_pairFin, decodeBits_encodeBits]
+  simp only [finPairSplit_encode, decodeBits_encodeBits]
   rw [htail_eq n (Nat.le_refl n)]
   have hnb : n - B ≤ n := Nat.sub_le n B
   simp only [hnb, ↓reduceIte]
@@ -1819,10 +1819,10 @@ theorem crk4_bounded_bandwidth_4forr_exact {n w1 w2 w3 w4 B : Nat}
       finSum (fun c : Fin (((w1 * 2 ^ (2 * B)) * (w2 * 2 ^ (2 * B))) *
                            ((w3 * 2 ^ (2 * B)) * (w4 * 2 ^ (2 * B)))) =>
         crk4_sameOrder4TransferProd Q1 Q2 Q3 Q4
-          (pairFin (pairFin Q1.start Q2.start) (pairFin Q3.start Q4.start)) c *
-        bsign (xor (xor (xor (Q1.accept (fstFin (fstFin c))) (Q2.accept (sndFin (fstFin c))))
-                        (Q3.accept (fstFin (sndFin c))))
-                   (Q4.accept (sndFin (sndFin c))))) := by
+          (finPairEncode ((finPairEncode (Q1.start, Q2.start)), (finPairEncode (Q3.start, Q4.start)))) c *
+        bsign (xor (xor (xor (Q1.accept ((finPairSplit ((finPairSplit c).1)).1)) (Q2.accept ((finPairSplit ((finPairSplit c).1)).2)))
+                        (Q3.accept ((finPairSplit ((finPairSplit c).2)).1)))
+                   (Q4.accept ((finPairSplit ((finPairSplit c).2)).2)))) := by
   intro Q1 Q2 Q3 Q4
   have hQ : ∀ {w : Nat} (P : ROBP n w) (π : Fin n → Fin n)
       (hB : ∀ i : Fin n, i.val ≤ (τ_inv (π i)).val + B ∧ (τ_inv (π i)).val ≤ i.val + B),
@@ -1905,100 +1905,6 @@ theorem crk4_width2_eval_rank1_decomp {n : Nat} (P : ROBP n 2) (x : Fin n → Bo
     simp only [hconst, ↓reduceIte]
     poly_ring_r
 
-private theorem crk4_finProd_replace_mul :
-    {n : Nat} → (f : Fin n → Int) → (k : Fin n) → (c d : Int) →
-    finProd (fun i => if i = k then c else f i) * d =
-    finProd (fun i => if i = k then d else f i) * c
-  | 0, _, k, _, _ => k.elim0
-  | n + 1, f, k, c, d => by
-      simp only [finProd]
-      refine Fin.lastCases ?_ (fun j => ?_) k
-      · simp only [↓reduceIte]
-        have h1 : (fun i : Fin n => if i.castSucc = Fin.last n then c else f i.castSucc) =
-            (fun i => f i.castSucc) := funext fun i => by simp [Fin.castSucc_ne_last i]
-        have h2 : (fun i : Fin n => if i.castSucc = Fin.last n then d else f i.castSucc) =
-            (fun i => f i.castSucc) := funext fun i => by simp [Fin.castSucc_ne_last i]
-        rw [h1, h2]; poly_ring_r
-      · simp only [(Fin.castSucc_ne_last j).symm, ↓reduceIte]
-        have h1 : (fun i : Fin n => if i.castSucc = j.castSucc then c else f i.castSucc) =
-            (fun i => if i = j then c else f i.castSucc) := funext fun i => by simp [Fin.castSucc_inj]
-        have h2 : (fun i : Fin n => if i.castSucc = j.castSucc then d else f i.castSucc) =
-            (fun i => if i = j then d else f i.castSucc) := funext fun i => by simp [Fin.castSucc_inj]
-        rw [h1, h2]
-        have ih := crk4_finProd_replace_mul (fun i => f i.castSucc) j c d
-        calc (finProd (fun i => if i = j then c else f i.castSucc) * f (Fin.last n)) * d
-            = (finProd (fun i => if i = j then c else f i.castSucc) * d) * f (Fin.last n) := by poly_ring_r
-          _ = (finProd (fun i => if i = j then d else f i.castSucc) * c) * f (Fin.last n) := by rw [ih]
-          _ = (finProd (fun i => if i = j then d else f i.castSucc) * f (Fin.last n)) * c := by poly_ring_r
-
-private theorem crk4_finProd_swap_last {n : Nat} (f : Fin (n + 1) → Int) (p : Fin (n + 1)) :
-    finProd (fun i => f (swapFin p (Fin.last n) i)) = finProd f := by
-  refine Fin.lastCases ?_ (fun j => ?_) p
-  · congr 1; funext i; unfold swapFin
-    by_cases h : i = Fin.last n
-    · subst h; simp
-    · simp [h]
-  · simp only [finProd]
-    have hlast : swapFin j.castSucc (Fin.last n) (Fin.last n) = j.castSucc := by
-      unfold swapFin; simp [(Fin.castSucc_ne_last j).symm]
-    have hpre : (fun i : Fin n => f (swapFin j.castSucc (Fin.last n) i.castSucc)) =
-        (fun i => if i = j then f (Fin.last n) else f i.castSucc) := by
-      funext i; unfold swapFin
-      by_cases hij : i = j
-      · subst hij; simp
-      · have hne1 : i.castSucc ≠ j.castSucc := fun h => hij (Fin.castSucc_inj.mp h)
-        simp [hij, hne1, Fin.castSucc_ne_last i]
-    rw [hlast, hpre]
-    have hrep := crk4_finProd_replace_mul (fun i => f i.castSucc) j (f (Fin.last n)) (f j.castSucc)
-    have hsame : (fun i : Fin n => if i = j then f j.castSucc else f i.castSucc) =
-        (fun i => f i.castSucc) := funext fun i => by by_cases hij : i = j <;> simp [hij]
-    rw [hsame] at hrep; exact hrep
-
-private theorem crk4_finProd_bijection :
-    {n : Nat} → (π π_inv : Fin n → Fin n) →
-    (∀ i, π_inv (π i) = i) → (∀ j, π (π_inv j) = j) →
-    (a : Fin n → Int) → finProd (fun i => a (π i)) = finProd a
-  | 0, _, _, _, _, _ => rfl
-  | n + 1, π, π_inv, hL, hR, a => by
-      let p : Fin (n + 1) := π (Fin.last n)
-      let σ : Fin (n + 1) → Fin (n + 1) := swapFin p (Fin.last n)
-      let π1 : Fin (n + 1) → Fin (n + 1) := fun i => σ (π i)
-      let π1Inv : Fin (n + 1) → Fin (n + 1) := fun j => π_inv (σ j)
-      have hπ1_last : π1 (Fin.last n) = Fin.last n := by dsimp [π1, σ, p, swapFin]; simp
-      have hπ1_L : ∀ i, π1Inv (π1 i) = i := fun i => by dsimp [π1, π1Inv, σ]; rw [swapFin_involutive, hL]
-      have hπ1_R : ∀ j, π1 (π1Inv j) = j := fun j => by dsimp [π1, π1Inv, σ]; rw [hR, swapFin_involutive]
-      have hπ1_lt : ∀ i : Fin n, (π1 i.castSucc).val < n := by
-        intro i
-        have hne : π1 i.castSucc ≠ Fin.last n := fun h => by
-          have h1 := congrArg π1Inv h; rw [hπ1_L, ← hπ1_last, hπ1_L] at h1
-          exact Fin.castSucc_ne_last i h1
-        have hlt := (π1 i.castSucc).isLt
-        have hnv : (π1 i.castSucc).val ≠ n := fun hv => hne (Fin.ext hv)
-        omega
-      have hπ1Inv_lt : ∀ j : Fin n, (π1Inv j.castSucc).val < n := by
-        intro j
-        have hne : π1Inv j.castSucc ≠ Fin.last n := fun h => by
-          have h1 := congrArg π1 h; rw [hπ1_R, hπ1_last] at h1
-          exact Fin.castSucc_ne_last j h1
-        have hlt := (π1Inv j.castSucc).isLt
-        have hnv : (π1Inv j.castSucc).val ≠ n := fun hv => hne (Fin.ext hv)
-        omega
-      let ρ : Fin n → Fin n := fun i => ⟨(π1 i.castSucc).val, hπ1_lt i⟩
-      let ρInv : Fin n → Fin n := fun j => ⟨(π1Inv j.castSucc).val, hπ1Inv_lt j⟩
-      have hρ_cast : ∀ i : Fin n, (ρ i).castSucc = π1 i.castSucc := fun _ => Fin.ext rfl
-      have hρInv_cast : ∀ j : Fin n, (ρInv j).castSucc = π1Inv j.castSucc := fun _ => Fin.ext rfl
-      have hρL : ∀ i, ρInv (ρ i) = i := fun i => Fin.castSucc_inj.mp (by rw [hρInv_cast, hρ_cast, hπ1_L])
-      have hρR : ∀ j, ρ (ρInv j) = j := fun j => Fin.castSucc_inj.mp (by rw [hρ_cast, hρInv_cast, hπ1_R])
-      let b : Fin (n + 1) → Int := fun j => a (σ j)
-      have ha_eq : (fun r => a (π r)) = (fun r => b (π1 r)) :=
-        funext fun r => by dsimp [b, π1, σ]; rw [swapFin_involutive]
-      rw [ha_eq]
-      simp only [finProd, hπ1_last]
-      have hpre : (fun r : Fin n => b (π1 r.castSucc)) = (fun r => b (ρ r).castSucc) :=
-        funext fun r => by rw [hρ_cast]
-      rw [hpre, crk4_finProd_bijection ρ ρInv hρL hρR (fun j => b j.castSucc)]
-      exact crk4_finProd_swap_last a p
-
 /-- Single-layer `(w1 * w4) × (w1 * w4)` rank-1 weighted `4`-Forrelation transfer matrix
     for outer ROBPs `(P1, P4)` and per-coordinate inner rank-1 weights `(α, β)` on `(y, z)`. -/
 def crk4_rank1Weighted4LayerMat {n w1 w4 : Nat}
@@ -2007,7 +1913,7 @@ def crk4_rank1Weighted4LayerMat {n w1 w4 : Nat}
   fun r c =>
     crk4_boolSum (fun a => crk4_boolSum (fun b => crk4_boolSum (fun d => crk4_boolSum (fun e =>
       bsign (xor (xor (a && b) (b && d)) (d && e)) * α i b * β i d *
-        robpMatKron (P1.transMat i a) (P4.transMat i e) r c))))
+        rectMatKron (P1.transMat i a) (P4.transMat i e) r c))))
 
 /-- Exact `n`-step `(w1 * w4) × (w1 * w4)` rank-1 weighted transfer product. -/
 def crk4_rank1Weighted4TransferProd :
@@ -2022,7 +1928,7 @@ def crk4_rank1Weighted4TransferProd :
 theorem crk4_rank1Weighted4TransferProd_entry :
     {n w1 w4 : Nat} → (P1 : ROBP n w1) → (P4 : ROBP n w4) →
     (α β : Fin n → Bool → Int) → (s1 t1 : Fin w1) → (s4 t4 : Fin w4) →
-    crk4_rank1Weighted4TransferProd P1 P4 α β (pairFin s1 s4) (pairFin t1 t4) =
+    crk4_rank1Weighted4TransferProd P1 P4 α β (finPairEncode (s1, s4)) (finPairEncode (t1, t4)) =
       cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
         cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
           if P1.runFrom s1 x = t1 ∧ P4.runFrom s4 w = t4 then
@@ -2035,27 +1941,27 @@ theorem crk4_rank1Weighted4TransferProd_entry :
       rw [hd]
       by_cases h1 : s1 = t1 <;> by_cases h4 : s4 = t4
       · subst h1; subst h4; simp [bsign]
-      · have hne : pairFin s1 s4 ≠ pairFin t1 t4 := fun h => h4 (pairFin_inj h).2
+      · have hne : finPairEncode (s1, s4) ≠ finPairEncode (t1, t4) := fun h => h4 (finPairEncode_eq_iff.mp h).2
         simp [hne, h4]
-      · have hne : pairFin s1 s4 ≠ pairFin t1 t4 := fun h => h1 (pairFin_inj h).1
+      · have hne : finPairEncode (s1, s4) ≠ finPairEncode (t1, t4) := fun h => h1 (finPairEncode_eq_iff.mp h).1
         simp [hne, h1]
-      · have hne : pairFin s1 s4 ≠ pairFin t1 t4 := fun h => h1 (pairFin_inj h).1
+      · have hne : finPairEncode (s1, s4) ≠ finPairEncode (t1, t4) := fun h => h1 (finPairEncode_eq_iff.mp h).1
         simp [hne, h1]
   | n + 1, w1, w4, P1, P4, α, β, s1, t1, s4, t4 => by
       simp only [crk4_rank1Weighted4TransferProd, matMul]
       let L := crk4_rank1Weighted4LayerMat P1 P4 α β (Fin.last n)
-      let T := pairFin t1 t4
+      let T := finPairEncode (t1, t4)
       have hih : ∀ m : Fin (w1 * w4),
           crk4_rank1Weighted4TransferProd P1.dropLast P4.dropLast
-              (fun j => α j.castSucc) (fun j => β j.castSucc) (pairFin s1 s4) m * L m T =
+              (fun j => α j.castSucc) (fun j => β j.castSucc) (finPairEncode (s1, s4)) m * L m T =
           cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
             cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
-              (if P1.dropLast.runFrom s1 x = fstFin m ∧ P4.dropLast.runFrom s4 w = sndFin m then
+              (if P1.dropLast.runFrom s1 x = (finPairSplit m).1 ∧ P4.dropLast.runFrom s4 w = (finPairSplit m).2 then
                 bsign (xor (xor (bitVecDot x y) (bitVecDot y z)) (bitVecDot z w)) *
                   finProd (fun j => α j.castSucc (y j)) * finProd (fun j => β j.castSucc (z j))
               else 0) * L m T)))) := by
         intro m
-        have hm : m = pairFin (fstFin m) (sndFin m) := (pairFin_fstFin_sndFin m).symm
+        have hm : m = finPairEncode (((finPairSplit m).1), ((finPairSplit m).2)) := (finPairEncode_split m).symm
         conv => lhs; rw [hm]
         rw [crk4_rank1Weighted4TransferProd_entry P1.dropLast P4.dropLast, ← hm]
         rw [← cubeSum_mul_right]; congr 1; funext x
@@ -2065,20 +1971,20 @@ theorem crk4_rank1Weighted4TransferProd_entry :
       rw [finSum_congr hih, crk4_cubeSum4_finSum_comm]
       have hcol : ∀ (x y z w : Fin n → Bool),
           finSum (fun m : Fin (w1 * w4) =>
-            (if P1.dropLast.runFrom s1 x = fstFin m ∧ P4.dropLast.runFrom s4 w = sndFin m then
+            (if P1.dropLast.runFrom s1 x = (finPairSplit m).1 ∧ P4.dropLast.runFrom s4 w = (finPairSplit m).2 then
               bsign (xor (xor (bitVecDot x y) (bitVecDot y z)) (bitVecDot z w)) *
                 finProd (fun j => α j.castSucc (y j)) * finProd (fun j => β j.castSucc (z j))
             else 0) * L m T) =
           bsign (xor (xor (bitVecDot x y) (bitVecDot y z)) (bitVecDot z w)) *
             finProd (fun j => α j.castSucc (y j)) * finProd (fun j => β j.castSucc (z j)) *
-            L (pairFin (P1.dropLast.runFrom s1 x) (P4.dropLast.runFrom s4 w)) T := by
+            L (finPairEncode ((P1.dropLast.runFrom s1 x), (P4.dropLast.runFrom s4 w))) T := by
         intro x y z w
-        let m0 := pairFin (P1.dropLast.runFrom s1 x) (P4.dropLast.runFrom s4 w)
+        let m0 := finPairEncode ((P1.dropLast.runFrom s1 x), (P4.dropLast.runFrom s4 w))
         rw [finSum_eq_single m0 (fun m hm => by
-          have hne : ¬ (P1.dropLast.runFrom s1 x = fstFin m ∧ P4.dropLast.runFrom s4 w = sndFin m) := by
-            rintro ⟨h1, h4⟩; apply hm; dsimp only [m0]; rw [h1, h4, pairFin_fstFin_sndFin]
+          have hne : ¬ (P1.dropLast.runFrom s1 x = (finPairSplit m).1 ∧ P4.dropLast.runFrom s4 w = (finPairSplit m).2) := by
+            rintro ⟨h1, h4⟩; apply hm; dsimp only [m0]; rw [h1, h4, finPairEncode_split]
           rw [ite_eq_right hne, Int.zero_mul])]
-        dsimp only [m0]; simp only [fstFin_pairFin, sndFin_pairFin, and_self, ↓reduceIte]
+        dsimp only [m0]; simp only [finPairSplit_encode, and_self, ↓reduceIte]
       simp only [hcol]
       have hcube_step : ∀ (G : (Fin (n + 1) → Bool) → (Fin (n + 1) → Bool) →
             (Fin (n + 1) → Bool) → (Fin (n + 1) → Bool) → Int),
@@ -2095,7 +2001,7 @@ theorem crk4_rank1Weighted4TransferProd_entry :
       rw [crk4_boolSum_mul_left]; apply crk4_boolSum_congr; intro b
       rw [crk4_boolSum_mul_left]; apply crk4_boolSum_congr; intro d
       rw [crk4_boolSum_mul_left]; apply crk4_boolSum_congr; intro e
-      simp only [robpMatKron_pairFin, ROBP.transMat]
+      simp only [rectMatKron_encode, ROBP.transMat]
       rw [P1.runFrom_bsnoc, P4.runFrom_bsnoc,
           bitVecDot_bsnoc, bitVecDot_bsnoc, bitVecDot_bsnoc]
       have hfp : ∀ (wt : Fin (n + 1) → Bool → Int) (u : Fin n → Bool) (bit : Bool),
@@ -2134,8 +2040,8 @@ theorem crk4_width2_inner_same_outer_exact_collapse {n w1 w4 : Nat}
           crk4_rank1Weighted4TransferProd P1 P4
             (fun i b => crk4_width2SignFactor P2 k2 (π2_inv (σ i)) b)
             (fun i b => crk4_width2SignFactor P3 k3 (π3_inv (σ i)) b)
-            (pairFin P1.start P4.start) c *
-          bsign (xor (P1.accept (fstFin c)) (P4.accept (sndFin c)))))) := by
+            (finPairEncode (P1.start, P4.start)) c *
+          bsign (xor (P1.accept ((finPairSplit c).1)) (P4.accept ((finPairSplit c).2)))))) := by
   let ρ2 : Fin n → Fin n := fun j => σ_inv (π2 j)
   let ρ2_inv : Fin n → Fin n := fun i => π2_inv (σ i)
   let ρ3 : Fin n → Fin n := fun j => σ_inv (π3 j)
@@ -2174,47 +2080,47 @@ theorem crk4_width2_inner_same_outer_exact_collapse {n w1 w4 : Nat}
   -- Evaluate each weighted transfer contraction explicitly
   have hsingle : ∀ (α β : Fin n → Bool → Int),
       finSum (fun c : Fin (w1 * w4) =>
-        crk4_rank1Weighted4TransferProd P1 P4 α β (pairFin P1.start P4.start) c *
-          bsign (xor (P1.accept (fstFin c)) (P4.accept (sndFin c)))) =
+        crk4_rank1Weighted4TransferProd P1 P4 α β (finPairEncode (P1.start, P4.start)) c *
+          bsign (xor (P1.accept ((finPairSplit c).1)) (P4.accept ((finPairSplit c).2)))) =
       cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
         cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
           bsign (xor (xor (xor (xor (P1.eval x) (bitVecDot x y)) (bitVecDot y z)) (bitVecDot z w)) (P4.eval w)) *
             finProd (fun i => α i (y i)) * finProd (fun i => β i (z i)))))) := by
     intro α β
     have ht : ∀ c : Fin (w1 * w4),
-        crk4_rank1Weighted4TransferProd P1 P4 α β (pairFin P1.start P4.start) c *
-          bsign (xor (P1.accept (fstFin c)) (P4.accept (sndFin c))) =
+        crk4_rank1Weighted4TransferProd P1 P4 α β (finPairEncode (P1.start, P4.start)) c *
+          bsign (xor (P1.accept ((finPairSplit c).1)) (P4.accept ((finPairSplit c).2))) =
         cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
           cubeSum (fun z : Fin n → Bool => cubeSum (fun w : Fin n → Bool =>
-            if P1.run x = fstFin c ∧ P4.run w = sndFin c then
+            if P1.run x = (finPairSplit c).1 ∧ P4.run w = (finPairSplit c).2 then
               bsign (xor (xor (xor (xor (P1.eval x) (bitVecDot x y)) (bitVecDot y z)) (bitVecDot z w)) (P4.eval w)) *
                 finProd (fun i => α i (y i)) * finProd (fun i => β i (z i))
             else 0)))) := by
       intro c
-      have hc : c = pairFin (fstFin c) (sndFin c) := (pairFin_fstFin_sndFin c).symm
+      have hc : c = finPairEncode (((finPairSplit c).1), ((finPairSplit c).2)) := (finPairEncode_split c).symm
       conv => lhs; rw [hc]
       rw [crk4_rank1Weighted4TransferProd_entry P1 P4 α β, ← hc]
       rw [← cubeSum_mul_right]; congr 1; funext x
       rw [← cubeSum_mul_right]; congr 1; funext y
       rw [← cubeSum_mul_right]; congr 1; funext z
       rw [← cubeSum_mul_right]; congr 1; funext w
-      by_cases h : P1.run x = fstFin c ∧ P4.run w = sndFin c
+      by_cases h : P1.run x = (finPairSplit c).1 ∧ P4.run w = (finPairSplit c).2
       · rcases h with ⟨h1, h4⟩
         simp only [ROBP.run] at h1 h4
         simp only [h1, h4, and_self, ↓reduceIte, ROBP.eval, ROBP.run]
         rw [bsign_xor, bsign_xor, bsign_xor, bsign_xor, bsign_xor, bsign_xor, bsign_xor]
         poly_ring_r
-      · have h' : ¬ (P1.runFrom P1.start x = fstFin c ∧ P4.runFrom P4.start w = sndFin c) := h
+      · have h' : ¬ (P1.runFrom P1.start x = (finPairSplit c).1 ∧ P4.runFrom P4.start w = (finPairSplit c).2) := h
         rw [ite_eq_right h, ite_eq_right h', Int.zero_mul]
     simp only [ht]
     rw [crk4_cubeSum4_finSum_comm]
     congr 1; funext x; congr 1; funext y; congr 1; funext z; congr 1; funext w
-    let c0 := pairFin (P1.run x) (P4.run w)
+    let c0 := finPairEncode ((P1.run x), (P4.run w))
     rw [finSum_eq_single c0 (fun c hc => by
-      have hne : ¬ (P1.run x = fstFin c ∧ P4.run w = sndFin c) := by
-        rintro ⟨h1, h4⟩; apply hc; dsimp only [c0]; rw [h1, h4, pairFin_fstFin_sndFin]
+      have hne : ¬ (P1.run x = (finPairSplit c).1 ∧ P4.run w = (finPairSplit c).2) := by
+        rintro ⟨h1, h4⟩; apply hc; dsimp only [c0]; rw [h1, h4, finPairEncode_split]
       rw [ite_eq_right hne])]
-    dsimp only [c0]; simp only [fstFin_pairFin, sndFin_pairFin, and_self, ↓reduceIte]
+    dsimp only [c0]; simp only [finPairSplit_encode, and_self, ↓reduceIte]
   simp only [hsingle]
   have hmul : ∀ (k2 k3 : Fin (n + 1)),
       (crk4_width2SignCoeff P2 k2 * crk4_width2SignCoeff P3 k3) *
@@ -2235,7 +2141,7 @@ theorem crk4_width2_inner_same_outer_exact_collapse {n w1 w4 : Nat}
     rw [← cubeSum_mul_left]; congr 1; funext w
     have hp2 : finProd (fun i : Fin n => crk4_width2SignFactor P2 k2 (ρ2_inv i) (y i)) =
         finProd (fun j : Fin n => crk4_width2SignFactor P2 k2 j (y (ρ2 j))) := by
-      have h := crk4_finProd_bijection ρ2 ρ2_inv hρ2L hρ2R
+      have h := finProd_bijection ρ2 ρ2_inv hρ2L hρ2R
         (fun i => crk4_width2SignFactor P2 k2 (ρ2_inv i) (y i))
       have hrew : (fun j : Fin n => crk4_width2SignFactor P2 k2 (ρ2_inv (ρ2 j)) (y (ρ2 j))) =
           (fun j => crk4_width2SignFactor P2 k2 j (y (ρ2 j))) :=
@@ -2243,7 +2149,7 @@ theorem crk4_width2_inner_same_outer_exact_collapse {n w1 w4 : Nat}
       rw [hrew] at h; exact h.symm
     have hp3 : finProd (fun i : Fin n => crk4_width2SignFactor P3 k3 (ρ3_inv i) (z i)) =
         finProd (fun j : Fin n => crk4_width2SignFactor P3 k3 j (z (ρ3 j))) := by
-      have h := crk4_finProd_bijection ρ3 ρ3_inv hρ3L hρ3R
+      have h := finProd_bijection ρ3 ρ3_inv hρ3L hρ3R
         (fun i => crk4_width2SignFactor P3 k3 (ρ3_inv i) (z i))
       have hrew : (fun j : Fin n => crk4_width2SignFactor P3 k3 (ρ3_inv (ρ3 j)) (z (ρ3 j))) =
           (fun j => crk4_width2SignFactor P3 k3 j (z (ρ3 j))) :=
@@ -2574,7 +2480,7 @@ theorem crk4_iqp_amplitude_eq_4forr_exact (m : Nat)
     robpk_fourForrSum (bentMatchingROBP m).eval f2 f3 (bentMatchingROBP m).eval =
       ((2 ^ (4 * m) : Nat) : Int) * boolWalshInt (fun u => xor (g2 u) (g3 u)) a ∧
     robpk_fourForrAmplitude (bentMatchingROBP m).eval f2 f3 (bentMatchingROBP m).eval =
-      npow halfQ m * intCast (boolWalshInt (fun u => xor (g2 u) (g3 u)) a) := by
+      npow DyadicQ.half m * intCast (boolWalshInt (fun u => xor (g2 u) (g3 u)) a) := by
   intro f2 f3
   have hred := robpk_4forr_bent_reduction m f2 f3
   have hdec := crk4_even_odd_2forr_decoupling m (fun u => xor (g2 u) (bitVecDot a u)) g3
@@ -2592,13 +2498,13 @@ theorem crk4_iqp_amplitude_eq_4forr_exact (m : Nat)
   unfold robpk_fourForrAmplitude
   rw [hint, intCast_mul]
   have h5m : 5 * (2 * m) = (4 * m + 4 * m) + (m + m) := by omega
-  rw [h5m, npow_add, npow_add, npow_add, invSqrt2Q_npow_sq, invSqrt2Q_npow_sq]
-  calc (npow halfQ (4 * m) * npow halfQ m) *
+  rw [h5m, npow_add, npow_add, npow_add, DyadicQ.invSqrt2_npow_sq, DyadicQ.invSqrt2_npow_sq]
+  calc (npow DyadicQ.half (4 * m) * npow DyadicQ.half m) *
         (intCast ((2 ^ (4 * m) : Nat) : Int) * intCast (boolWalshInt (fun u => xor (g2 u) (g3 u)) a))
-      = (intCast ((2 ^ (4 * m) : Nat) : Int) * npow halfQ (4 * m)) *
-        (npow halfQ m * intCast (boolWalshInt (fun u => xor (g2 u) (g3 u)) a)) := by poly_ring_r
-    _ = npow halfQ m * intCast (boolWalshInt (fun u => xor (g2 u) (g3 u)) a) := by
-        rw [(show (CommRingOps.intCast ((2 ^ (4 * m) : Nat) : Int) : DyadicQ) * npow halfQ (4 * m) = 1 from DyadicQ.two_pow_mul_half_pow (4 * m)), one_mul]
+      = (intCast ((2 ^ (4 * m) : Nat) : Int) * npow DyadicQ.half (4 * m)) *
+        (npow DyadicQ.half m * intCast (boolWalshInt (fun u => xor (g2 u) (g3 u)) a)) := by poly_ring_r
+    _ = npow DyadicQ.half m * intCast (boolWalshInt (fun u => xor (g2 u) (g3 u)) a) := by
+        rw [(show (CommRingOps.intCast ((2 ^ (4 * m) : Nat) : Int) : DyadicQ) * npow DyadicQ.half (4 * m) = 1 from DyadicQ.two_pow_mul_half_pow (4 * m)), one_mul]
 
 -- Width-4 disjoint CCZ (+ linear shift) ROBP and scale-1 bipartite degree-3 IQP theorem
 
@@ -2740,7 +2646,7 @@ theorem crk4_bipartite_iqp_eq_width4_4forr (r : Nat)
     let C2 : (Fin (3 * r) → Bool) → Bool := fun u => crk4_disjointCCZFn r (fun j => u (τ2 j))
     let C3 : (Fin (3 * r) → Bool) → Bool := fun u => crk4_disjointCCZFn r (fun j => u (τ3 j))
     robpk_fourForrAmplitude (bentMatchingROBP (3 * r)).eval f2 f3 (bentMatchingROBP (3 * r)).eval =
-      npow halfQ (3 * r) * intCast (boolWalshInt (fun u => xor (C2 u) (C3 u)) a) := by
+      npow DyadicQ.half (3 * r) * intCast (boolWalshInt (fun u => xor (C2 u) (C3 u)) a) := by
   intro P2 P3 f2 f3 C2 C3
   have hf2 : f2 = fun y => xor (C2 (crk4_evenBits y)) (bitVecDot a (crk4_evenBits y)) := by
     funext y
@@ -2762,227 +2668,7 @@ theorem crk4_bipartite_iqp_eq_width4_4forr (r : Nat)
   rw [hf2, hf3]
   exact (crk4_iqp_amplitude_eq_4forr_exact (3 * r) C2 C3 a).2
 
--- Width-3 Inner #SAT / #P Cliff: Read-Once CNF (width 3) x Copy Blocks (width 3)
-
-/-- Explicit width-3 ROBP computing an arbitrary read-once CNF specified by clause-start
-    markers `isClauseStart : Fin m → Bool` (coordinate `0` always starts the first clause)
-    and literal polarities `neg : Fin m → Bool`.
-    States: `0` = failed prior clause, `1` = current clause unsatisfied, `2` = current clause satisfied. -/
-def crk4_readOnceCNFROBP3 {m : Nat} (isClauseStart neg : Fin m → Bool) : ROBP m 3 where
-  start := ⟨2, by decide⟩
-  step i b s :=
-    let lit := xor (neg i) b
-    if i.val = 0 || isClauseStart i then
-      if s.val = 2 then (if lit then ⟨2, by decide⟩ else ⟨1, by decide⟩)
-      else ⟨0, by decide⟩
-    else
-      if s.val = 0 then ⟨0, by decide⟩
-      else if s.val = 1 then (if lit then ⟨2, by decide⟩ else ⟨1, by decide⟩)
-      else ⟨2, by decide⟩
-  accept s := decide (s.val = 2)
-
-/-- Exact semantic characterization of `crk4_readOnceCNFROBP3`: accepts `u` iff every
-    maximal clause interval `[a, b]` (starting at `a = 0` or `isClauseStart a = true`, with
-    `isClauseStart = false` on `(a, b]`, ending at `b + 1 = m` or `isClauseStart (b + 1) = true`)
-    contains at least one satisfied literal `xor (neg j) (u j) = true`. -/
-theorem crk4_readOnceCNFROBP3_eval {m : Nat} (isClauseStart neg u : Fin m → Bool) :
-    (crk4_readOnceCNFROBP3 isClauseStart neg).eval u = true ↔
-      ∀ (a b : Fin m),
-        (a.val = 0 ∨ isClauseStart a = true) →
-        a.val ≤ b.val →
-        (∀ t : Fin m, a.val < t.val → t.val ≤ b.val → isClauseStart t = false) →
-        (b.val + 1 = m ∨ ∃ h : b.val + 1 < m, isClauseStart ⟨b.val + 1, h⟩ = true) →
-        ∃ j : Fin m, a.val ≤ j.val ∧ j.val ≤ b.val ∧ xor (neg j) (u j) = true := by
-  let Q := crk4_readOnceCNFROBP3 isClauseStart neg
-  let isStart : Fin m → Prop := fun a => a.val = 0 ∨ isClauseStart a = true
-  let noStartBetween : Nat → Nat → Prop := fun lo hi =>
-    ∀ t : Fin m, lo < t.val → t.val ≤ hi → isClauseStart t = false
-  let closedSat : Nat → Prop := fun k =>
-    ∀ (a b : Fin m) (hbm : b.val + 1 < m), isStart a → a.val ≤ b.val → b.val + 1 < k →
-      noStartBetween a.val b.val →
-      isClauseStart ⟨b.val + 1, hbm⟩ = true →
-      ∃ j : Fin m, a.val ≤ j.val ∧ j.val ≤ b.val ∧ xor (neg j) (u j) = true
-  let tailSat : Nat → Prop := fun k =>
-    ∀ (a : Fin m), isStart a → a.val < k →
-      noStartBetween a.val (k - 1) →
-      ∃ j : Fin m, a.val ≤ j.val ∧ j.val < k ∧ xor (neg j) (u j) = true
-  have hinv : ∀ (k : Nat) (hk : k ≤ m),
-      ((crk4_runPrefix Q u k hk).val ≠ 0 ↔ closedSat k) ∧
-      ((crk4_runPrefix Q u k hk).val = 2 ↔ closedSat k ∧ tailSat k) := by
-    intro k; induction k with
-    | zero =>
-        intro hk
-        have h0 : crk4_runPrefix Q u 0 hk = ⟨2, by decide⟩ := rfl
-        rw [h0]
-        refine ⟨⟨fun _ a b _ _ _ hb => by omega, fun _ => by decide⟩,
-                ⟨fun _ => ⟨fun a b _ _ _ hb => by omega, fun a _ ha => by omega⟩, fun _ => rfl⟩⟩
-    | succ k ih =>
-        intro hk
-        obtain ⟨ih_ne0, ih_eq2⟩ := ih (by omega)
-        let prev := crk4_runPrefix Q u k (by omega)
-        let cur := crk4_runPrefix Q u (k + 1) hk
-        change (cur.val ≠ 0 ↔ closedSat (k + 1)) ∧ (cur.val = 2 ↔ closedSat (k + 1) ∧ tailSat (k + 1))
-        have hstep : cur = Q.step ⟨k, by omega⟩ (u ⟨k, by omega⟩) prev := rfl
-        have hprev_lt : prev.val < 3 := prev.isLt
-        by_cases hst : k = 0 ∨ isClauseStart ⟨k, by omega⟩ = true
-        · have hcond : (decide (k = 0) || isClauseStart ⟨k, by omega⟩) = true := by
-            rcases hst with rfl | hs
-            · simp
-            · simp [hs]
-          have hclosed_succ : closedSat (k + 1) ↔ closedSat k ∧ tailSat k := by
-            constructor
-            · intro hcs
-              refine ⟨fun a b hbm ha hab hb => hcs a b hbm ha hab (by omega), fun a ha hak hns => ?_⟩
-              rcases hst with rfl | hsk
-              · omega
-              · have hsk' : isClauseStart ⟨(⟨k - 1, by omega⟩ : Fin m).val + 1, by dsimp only; omega⟩ = true := by
-                  have heq : (⟨(⟨k - 1, by omega⟩ : Fin m).val + 1, by dsimp only; omega⟩ : Fin m) = ⟨k, by omega⟩ :=
-                    Fin.ext (by dsimp only; omega)
-                  rw [heq]; exact hsk
-                obtain ⟨j, hj1, hj2, hjs⟩ := hcs a ⟨k - 1, by omega⟩ (by dsimp only; omega) ha
-                  (by dsimp only; omega) (by dsimp only; omega) hns hsk'
-                exact ⟨j, hj1, by dsimp only at hj2; omega, hjs⟩
-            · rintro ⟨hck, htk⟩ a b hbm ha hab hb hns hbs
-              by_cases hblt : b.val + 1 < k
-              · exact hck a b hbm ha hab hblt hns hbs
-              · have hbk : b.val = k - 1 := by omega
-                have hns' : noStartBetween a.val (k - 1) := by rw [← hbk]; exact hns
-                obtain ⟨j, hj1, hj2, hjs⟩ := htk a ha (by omega) hns'
-                exact ⟨j, hj1, by omega, hjs⟩
-          have htail_succ : tailSat (k + 1) ↔ xor (neg ⟨k, by omega⟩) (u ⟨k, by omega⟩) = true := by
-            constructor
-            · intro hts
-              obtain ⟨j, hj1, hj2, hjs⟩ := hts ⟨k, by omega⟩ hst (by dsimp only; omega)
-                (fun t ht1 ht2 => by dsimp only at ht1; omega)
-              have hjk : j = ⟨k, by omega⟩ := Fin.ext (by dsimp only at hj1 ⊢; omega)
-              rwa [← hjk]
-            · intro hlit a ha hak hns
-              by_cases hak_eq : a.val = k
-              · exact ⟨⟨k, by omega⟩, by dsimp only; omega, by dsimp only; omega, hlit⟩
-              · have hst_k : isClauseStart ⟨k, by omega⟩ = true := by
-                  rcases hst with rfl | hsk
-                  · omega
-                  · exact hsk
-                have hf := hns ⟨k, by omega⟩ (by dsimp only; omega) (by dsimp only; omega)
-                rw [hst_k] at hf; cases hf
-          have hcur_eq : cur = if prev.val = 2 then
-              (if xor (neg ⟨k, by omega⟩) (u ⟨k, by omega⟩) then ⟨2, by decide⟩ else ⟨1, by decide⟩)
-              else ⟨0, by decide⟩ := by
-            rw [hstep]; dsimp only [Q, crk4_readOnceCNFROBP3]; simp [hcond]
-          rw [hclosed_succ, htail_succ]
-          by_cases hp2 : prev.val = 2
-          · have hck_tk := ih_eq2.mp hp2
-            cases hlit : xor (neg ⟨k, by omega⟩) (u ⟨k, by omega⟩)
-            · have hc1 : cur = ⟨1, by decide⟩ := by rw [hcur_eq]; simp [hp2, hlit]
-              rw [hc1]
-              exact ⟨⟨fun _ => hck_tk, fun _ => by decide⟩,
-                     ⟨fun h => (by cases h), fun h => (by cases h.2)⟩⟩
-            · have hc2 : cur = ⟨2, by decide⟩ := by rw [hcur_eq]; simp [hp2, hlit]
-              rw [hc2]
-              exact ⟨⟨fun _ => hck_tk, fun _ => by decide⟩,
-                     ⟨fun _ => ⟨hck_tk, rfl⟩, fun _ => rfl⟩⟩
-          · have hc0 : cur = ⟨0, by decide⟩ := by rw [hcur_eq]; simp [hp2]
-            rw [hc0]
-            exact ⟨⟨fun h => absurd rfl h, fun h => absurd (ih_eq2.mpr h) hp2⟩,
-                   ⟨fun h => (by cases h), fun h => absurd (ih_eq2.mpr h.1) hp2⟩⟩
-        · have hk_pos : 0 < k := by omega
-          have hsk_f : isClauseStart ⟨k, by omega⟩ = false := by
-            cases h : isClauseStart ⟨k, by omega⟩
-            · rfl
-            · exfalso; exact hst (Or.inr h)
-          have hcond : (decide (k = 0) || isClauseStart ⟨k, by omega⟩) = false := by
-            have hkne : k ≠ 0 := by omega
-            simp [hkne, hsk_f]
-          have hclosed_succ : closedSat (k + 1) ↔ closedSat k := by
-            constructor
-            · intro hcs a b hbm ha hab hb; exact hcs a b hbm ha hab (by omega)
-            · intro hck a b hbm ha hab hb hns hbs
-              by_cases hblt : b.val + 1 < k
-              · exact hck a b hbm ha hab hblt hns hbs
-              · have heq : (⟨b.val + 1, hbm⟩ : Fin m) = ⟨k, by omega⟩ := Fin.ext (by dsimp only; omega)
-                rw [heq, hsk_f] at hbs; cases hbs
-          have htail_succ : tailSat (k + 1) ↔ tailSat k ∨ xor (neg ⟨k, by omega⟩) (u ⟨k, by omega⟩) = true := by
-            constructor
-            · intro hts
-              by_cases hlit : xor (neg ⟨k, by omega⟩) (u ⟨k, by omega⟩) = true
-              · exact Or.inr hlit
-              · left; intro a ha hak hns
-                have hns' : noStartBetween a.val k := by
-                  intro t ht1 ht2
-                  by_cases htk : t.val < k
-                  · exact hns t ht1 (by omega)
-                  · have heq : t = ⟨k, by omega⟩ := Fin.ext (by dsimp only; omega)
-                    rw [heq]; exact hsk_f
-                obtain ⟨j, hj1, hj2, hjs⟩ := hts a ha (by omega) hns'
-                by_cases hjk : j.val < k
-                · exact ⟨j, hj1, hjk, hjs⟩
-                · have heq : j = ⟨k, by omega⟩ := Fin.ext (by dsimp only; omega)
-                  rw [heq] at hjs; exact absurd hjs hlit
-            · intro hor a ha hak hns
-              have hak_lt : a.val < k := by
-                by_cases heq : a.val = k
-                · exfalso
-                  have ha_eq : a = ⟨k, by omega⟩ := Fin.ext heq
-                  rw [ha_eq] at ha
-                  rcases ha with h0 | hs
-                  · dsimp only at h0; omega
-                  · rw [hsk_f] at hs; cases hs
-                · omega
-              rcases hor with htk | hlit
-              · have hns' : noStartBetween a.val (k - 1) := fun t ht1 ht2 => hns t ht1 (by omega)
-                obtain ⟨j, hj1, hj2, hjs⟩ := htk a ha hak_lt hns'
-                exact ⟨j, hj1, by omega, hjs⟩
-              · exact ⟨⟨k, by omega⟩, by dsimp only; omega, by dsimp only; omega, hlit⟩
-          have hcur_eq : cur =
-              if prev.val = 0 then ⟨0, by decide⟩
-              else if prev.val = 1 then
-                (if xor (neg ⟨k, by omega⟩) (u ⟨k, by omega⟩) then ⟨2, by decide⟩ else ⟨1, by decide⟩)
-              else ⟨2, by decide⟩ := by
-            rw [hstep]; dsimp only [Q, crk4_readOnceCNFROBP3]; simp [hcond]
-          rw [hclosed_succ, htail_succ]
-          by_cases hp0 : prev.val = 0
-          · have hc0 : cur = ⟨0, by decide⟩ := by rw [hcur_eq]; simp [hp0]
-            rw [hc0]
-            exact ⟨⟨fun h => absurd rfl h, fun hck => absurd hp0 (ih_ne0.mpr hck)⟩,
-                   ⟨fun h => (by cases h), fun h => absurd hp0 (ih_ne0.mpr h.1)⟩⟩
-          · have hck := ih_ne0.mp hp0
-            by_cases hp1 : prev.val = 1
-            · have hntk : ¬ tailSat k := fun htk => by
-                have hp2 := ih_eq2.mpr ⟨hck, htk⟩; omega
-              cases hlit : xor (neg ⟨k, by omega⟩) (u ⟨k, by omega⟩)
-              · have hc1 : cur = ⟨1, by decide⟩ := by rw [hcur_eq]; simp [hp1, hlit]
-                rw [hc1]
-                exact ⟨⟨fun _ => hck, fun _ => by decide⟩,
-                       ⟨fun h => (by cases h),
-                        fun h => Or.elim h.2 (fun htk => absurd htk hntk) (fun hl => by cases hl)⟩⟩
-              · have hc2 : cur = ⟨2, by decide⟩ := by rw [hcur_eq]; simp [hp1, hlit]
-                rw [hc2]
-                exact ⟨⟨fun _ => hck, fun _ => by decide⟩,
-                       ⟨fun _ => ⟨hck, Or.inr rfl⟩, fun _ => rfl⟩⟩
-            · have hp2 : prev.val = 2 := by omega
-              have htk := (ih_eq2.mp hp2).2
-              have hc2 : cur = ⟨2, by decide⟩ := by rw [hcur_eq]; simp [hp0, hp1]
-              rw [hc2]
-              exact ⟨⟨fun _ => hck, fun _ => by decide⟩,
-                     ⟨fun _ => ⟨hck, Or.inl htk⟩, fun _ => rfl⟩⟩
-  unfold ROBP.eval
-  rw [← crk4_runPrefix_eq_run Q u]
-  have hacc : ∀ s : Fin 3, Q.accept s = true ↔ s.val = 2 := by
-    intro s; dsimp only [Q, crk4_readOnceCNFROBP3]; simp
-  rw [hacc, (hinv m (Nat.le_refl m)).2]
-  constructor
-  · rintro ⟨hcm, htm⟩ a b ha hab hns hbend
-    rcases hbend with hlast | ⟨hlt, hbs⟩
-    · have hbm : b.val = m - 1 := by omega
-      have hns' : noStartBetween a.val (m - 1) := by rw [← hbm]; exact hns
-      obtain ⟨j, hj1, hj2, hjs⟩ := htm a ha a.isLt hns'
-      exact ⟨j, hj1, by omega, hjs⟩
-    · exact hcm a b hlt ha hab hlt hns hbs
-  · intro hall
-    refine ⟨fun a b hbm ha hab hlt hns hbs => hall a b ha hab hns (Or.inr ⟨hbm, hbs⟩),
-            fun a ha ham hns => ?_⟩
-    obtain ⟨j, hj1, hj2, hjs⟩ := hall a ⟨m - 1, by omega⟩ ha (by dsimp only; omega) hns (Or.inl (by dsimp only; omega))
-    exact ⟨j, hj1, by dsimp only at hj2; omega, hjs⟩
+-- Width-3 Inner #SAT / #P Cliff: Unified Read-Once CNF (width 3) x Copy Blocks (width 3)
 
 /-- Explicit width-3 ROBP computing the `COPY` conjunction of disjoint equality blocks marked
     by `isBlockStart : Fin m → Bool` (coordinate `0` always starts the first block).
@@ -3153,11 +2839,11 @@ private theorem crk4_findMinFin_none {D : Nat} (p : Fin D → Bool) :
           · simp [hp] at h
 
 /-- **Width-3 Inner `#SAT` / `#P` Reduction inside `4`-Forrelation (`crk4_width3_inner_4forr_sat_identity`)**:
-    for ANY CNF read-once layout `(isClauseStart, neg)` on `m` literal occurrences over `v`
+    for ANY CNF read-once layout `(negOf, isClauseEnd)` on `m` literal occurrences over `v`
     variables (`varOf : Fin m → Fin v`, every variable occurring at least once) and ANY wire
     bijection `(π_var, π_var_inv)` grouping each variable's occurrences into a contiguous block
     marked by `isBlockStart`:
-    - `P2 := crk4_liftEvenROBP (crk4_readOnceCNFROBP3 isClauseStart neg)` has width `3`,
+    - `P2 := crk4_liftEvenROBP (readOnceCNFROBP3 negOf isClauseEnd)` has width `3`,
     - `P3 := crk4_liftOddROBP (crk4_copyBlocksROBP3 isBlockStart)` has width `3`,
     and the exact integer `4`-Forrelation sum satisfies
     `S_4(b_m, P2, P3 ∘ liftPairPerm π_var, b_m) = 2^{4m} * (2^m - 2 * #g2 - 2 * #g3 + 4 * #SAT)`,
@@ -3167,16 +2853,16 @@ private theorem crk4_findMinFin_none {D : Nat} (p : Fin D → Bool) :
 theorem crk4_width3_inner_4forr_sat_identity {v m : Nat}
     (varOf : Fin m → Fin v)
     (hocc : ∀ j : Fin v, ∃ e : Fin m, varOf e = j)
-    (isClauseStart neg isBlockStart : Fin m → Bool)
+    (negOf isClauseEnd isBlockStart : Fin m → Bool)
     (π_var π_var_inv : Fin m → Fin m)
     (_hπL : ∀ i, π_var_inv (π_var i) = i) (hπR : ∀ i, π_var (π_var_inv i) = i)
     (hAdj : ∀ (k : Fin m) (h0 : 0 < k.val), isBlockStart k = false →
       varOf (π_var k) = varOf (π_var ⟨k.val - 1, by omega⟩))
     (hFiber : ∀ (e1 e2 k : Fin m), varOf e1 = varOf e2 →
       (π_var_inv e1).val < k.val → k.val ≤ (π_var_inv e2).val → isBlockStart k = false) :
-    let g2 : (Fin m → Bool) → Bool := (crk4_readOnceCNFROBP3 isClauseStart neg).eval
+    let g2 : (Fin m → Bool) → Bool := (readOnceCNFROBP3 negOf isClauseEnd).eval
     let g3 : (Fin m → Bool) → Bool := robpk_permEval (crk4_copyBlocksROBP3 isBlockStart) π_var
-    let f2 : (Fin (2 * m) → Bool) → Bool := (crk4_liftEvenROBP (crk4_readOnceCNFROBP3 isClauseStart neg)).eval
+    let f2 : (Fin (2 * m) → Bool) → Bool := (crk4_liftEvenROBP (readOnceCNFROBP3 negOf isClauseEnd)).eval
     let f3 : (Fin (2 * m) → Bool) → Bool :=
       robpk_permEval (crk4_liftOddROBP (crk4_copyBlocksROBP3 isBlockStart)) (crk4_liftPairPerm π_var)
     let cntG2 : Int := cubeSum (fun u : Fin m → Bool => if g2 u then (1 : Int) else 0)

@@ -12,15 +12,16 @@
 //! 6. Exact `O(N 2^{2 sqrt(N)})` 2D brickwall slice-contraction solver verified against FWHT at
 //!    `k = 4` (`N = 16`) and executed at `k = 6` (`N = 36`, Clifford and non-Clifford cubic).
 
+use pvp_core_rs::common::bsign;
 use pvp_core_rs::crossed_robp_k4::{
     brute_force_sharp_sat, build_width3_cnf_copy_pair, compile_band_permuted_robp,
-    deterministic_perm, estimate_4forr_three_perm_bpp, eval_robp_slice,
-    exact_4forr_2d_brickwall_slice, exact_4forr_same_order_f64, exact_4forr_same_order_i256,
-    exact_right_half_table_fwht, lift_even_robp, lift_odd_robp, right_paired_half_amp_i128,
-    right_paired_half_amp_i256, robp_accept_count_i128, robp_disjoint_ccz_shifted_width4,
-    robp_order_bandwidth, run_three_perm_vs_crossed_contrast,
+    deterministic_perm, estimate_4forr_three_perm_bpp, exact_4forr_2d_brickwall_slice,
+    exact_4forr_same_order_f64, exact_4forr_same_order_i256, exact_right_half_table_fwht,
+    lift_even_robp, lift_odd_robp, right_paired_half_amp_i128, right_paired_half_amp_i256,
+    robp_accept_count_i128, robp_disjoint_ccz_shifted_width4, robp_order_bandwidth,
+    run_three_perm_vs_crossed_contrast,
 };
-use pvp_core_rs::robp_forr::{Robp, bsign};
+use pvp_core_rs::robp_forr::Robp;
 use pvp_core_rs::robp_kforr_bpp::{
     exact_4forr_fwht, robp_brickwall_bent, robp_brickwall_vertical_paths, robp_disjoint_ccz,
     robp_mod3_global, robp_mod4_e2, robp_permuted_bent_matching, robp_spiked_subspace_bent,
@@ -101,7 +102,7 @@ fn test_three_perm_4forr_bpp_vs_fwht_and_large_n() {
         );
         let est = estimate_4forr_three_perm_bpp(
             &f1,
-            |y| eval_robp_slice(&f2, y),
+            |y| f2.eval_slice(y),
             &f3,
             &f4,
             11,
@@ -160,7 +161,7 @@ fn test_three_perm_4forr_bpp_vs_fwht_and_large_n() {
     let f4_ref = f4.clone();
     let est48 = estimate_4forr_three_perm_bpp(
         &f1,
-        move |y| eval_robp_slice(&f1_ref, y) ^ eval_robp_slice(&f4_ref, y) ^ (y[0] & y[1]),
+        move |y| f1_ref.eval_slice(y) ^ f4_ref.eval_slice(y) ^ (y[0] & y[1]),
         &f3_zero,
         &f4,
         11,
@@ -180,7 +181,7 @@ fn test_three_perm_4forr_bpp_vs_fwht_and_large_n() {
     let f2_mod3 = robp_mod3_global(n, deterministic_perm(n, 0x48_2222)).unwrap();
     let est48_ccz = estimate_4forr_three_perm_bpp(
         &f1,
-        |y| eval_robp_slice(&f2_mod3, y),
+        |y| f2_mod3.eval_slice(y),
         &f3_ccz,
         &f4,
         9,

@@ -1,7 +1,7 @@
 //! Spectral, Exhaustive Subset, Multi-Round Sequential Contraction, and
 //! End-to-End LMT00 Phase-Kickback Catalytic Tests for Prime-Dimension Kloosterman Scramblers.
 
-use pvp_core_rs::extremal_forr_crypt::SplitMix64;
+use pvp_core_rs::common::{KloostermanUnitary, PhaseModulation, SplitMix64};
 use pvp_core_rs::prime_kloosterman_qsvt::{
     adversarial_chain_bad_set, adversarial_dense_chain_bad_set, build_alternating_family,
     dense_chain_op_norm_and_vec, exhaustive_gf32_2planes, exhaustive_global_max_subset_chain,
@@ -9,8 +9,7 @@ use pvp_core_rs::prime_kloosterman_qsvt::{
     multiplicative_subgroup_mask, parallel_pure_shift_residual_norm,
     sequential_chain_op_norm_and_vec, simulate_phase_kickback_cascade_epr,
     simulate_phase_kickback_cascade_pure, unconstrained_residual_op_norm_and_vec,
-    verify_prime_field_inversion, ConcreteLmt00Instance, PhaseModulation,
-    PrimeKloostermanUnitary,
+    verify_prime_field_inversion, ConcreteLmt00Instance,
 };
 use pvp_core_rs::psap_kloosterman_frontier::{
     build_affine_subspace_mask, subfield_annihilator_mask,
@@ -33,19 +32,19 @@ fn test_prime_fields_and_unitary_orthogonality() {
         let dim = 1usize << p;
         let full = p <= 7;
         let weil_exact = (1.0 + 2.0 * (dim as f64).sqrt()) / (dim as f64);
-        let u_pure = PrimeKloostermanUnitary::build(p, PhaseModulation::PureTrace { alpha: 1 });
+        let u_pure = KloostermanUnitary::build(p, PhaseModulation::PureTrace { alpha: 1 });
         let u_sb =
-            PrimeKloostermanUnitary::build(p, PhaseModulation::SemiBent { alpha: 1, rot: 0 });
-        let u_cub = PrimeKloostermanUnitary::build(
+            KloostermanUnitary::build(p, PhaseModulation::SemiBent { alpha: 1, rot: 0 });
+        let u_cub = KloostermanUnitary::build(
             p,
             PhaseModulation::CubicTrace { alpha: 1, beta: 2 },
         );
-        let u_d3 = PrimeKloostermanUnitary::build(
+        let u_d3 = KloostermanUnitary::build(
             p,
             PhaseModulation::Deg3Trace { alpha: 1, beta: 2 },
         );
         let u_sbc =
-            PrimeKloostermanUnitary::build(p, PhaseModulation::SemiBentCubic { alpha: 1, rot: 0 });
+            KloostermanUnitary::build(p, PhaseModulation::SemiBentCubic { alpha: 1, rot: 0 });
 
         // Orthogonality check on deterministic test vector.
         let mut rng = SplitMix64::new(0x1337_0000 + p as u64);
@@ -97,13 +96,13 @@ fn test_p5_exhaustive_global_worst_case_subsets() {
     let p = 5usize;
     let dim = 32usize;
 
-    let u_cliff_h = PrimeKloostermanUnitary::build(p, PhaseModulation::CliffordHadamard);
-    let u_cliff_hi = PrimeKloostermanUnitary::build(p, PhaseModulation::CliffordHadamardTensorI);
-    let u_pure = PrimeKloostermanUnitary::build(p, PhaseModulation::PureTrace { alpha: 1 });
-    let u_sb0 = PrimeKloostermanUnitary::build(p, PhaseModulation::SemiBent { alpha: 0, rot: 0 });
-    let u_sb1 = PrimeKloostermanUnitary::build(p, PhaseModulation::SemiBent { alpha: 1, rot: 0 });
-    let u_cub = PrimeKloostermanUnitary::build(p, PhaseModulation::CubicTrace { alpha: 1, beta: 0 });
-    let u_d3 = PrimeKloostermanUnitary::build(p, PhaseModulation::Deg3Trace { alpha: 1, beta: 0 });
+    let u_cliff_h = KloostermanUnitary::build(p, PhaseModulation::CliffordHadamard);
+    let u_cliff_hi = KloostermanUnitary::build(p, PhaseModulation::CliffordHadamardTensorI);
+    let u_pure = KloostermanUnitary::build(p, PhaseModulation::PureTrace { alpha: 1 });
+    let u_sb0 = KloostermanUnitary::build(p, PhaseModulation::SemiBent { alpha: 0, rot: 0 });
+    let u_sb1 = KloostermanUnitary::build(p, PhaseModulation::SemiBent { alpha: 1, rot: 0 });
+    let u_cub = KloostermanUnitary::build(p, PhaseModulation::CubicTrace { alpha: 1, beta: 0 });
+    let u_d3 = KloostermanUnitary::build(p, PhaseModulation::Deg3Trace { alpha: 1, beta: 0 });
 
     let d_cliff_h = u_cliff_h.to_dense();
     let d_cliff_hi = u_cliff_hi.to_dense();
@@ -221,8 +220,8 @@ fn test_prime_scaling_adversarial_sequential_decay() {
         let dim = 1usize << p;
         let fam_sb = build_alternating_family(p, "semibent");
         let fam_cub = build_alternating_family(p, "cubic");
-        let refs_sb: Vec<&PrimeKloostermanUnitary> = fam_sb.iter().collect();
-        let refs_cub: Vec<&PrimeKloostermanUnitary> = fam_cub.iter().collect();
+        let refs_sb: Vec<&KloostermanUnitary> = fam_sb.iter().collect();
+        let refs_cub: Vec<&KloostermanUnitary> = fam_cub.iter().collect();
 
         let denoms: &[usize] = match p {
             5 => &[8],
@@ -301,7 +300,7 @@ fn test_lmt00_heavy_tail_end_to_end_phase_kickback_cascade() {
         };
 
         for &m in round_schedule {
-            let chain: Vec<&PrimeKloostermanUnitary> =
+            let chain: Vec<&KloostermanUnitary> =
                 (0..m).map(|j| &fam[j % p]).collect();
 
             // Exact worst-case initial catalyst state `v_worst = argmax ||R_m |psi>||_2`.
@@ -385,8 +384,8 @@ fn test_structured_obstructions_haar_and_cancellation_contrast() {
         .collect();
     let trap_subspace = build_affine_subspace_mask(7, t0 as u64, &basis_diff);
     let par_norm = parallel_pure_shift_residual_norm(&pure7[0..5], &trap_subspace);
-    let cum_pure_refs: Vec<&PrimeKloostermanUnitary> = pure7[0..5].iter().collect();
-    let cum_sb_refs: Vec<&PrimeKloostermanUnitary> = sb7[0..5].iter().collect();
+    let cum_pure_refs: Vec<&KloostermanUnitary> = pure7[0..5].iter().collect();
+    let cum_sb_refs: Vec<&KloostermanUnitary> = sb7[0..5].iter().collect();
     let (cum_pure_norm, _) = sequential_chain_op_norm_and_vec(&cum_pure_refs, &trap_subspace, 28);
     let (cum_sb_norm, _) = sequential_chain_op_norm_and_vec(&cum_sb_refs, &trap_subspace, 28);
     println!(
@@ -408,9 +407,9 @@ fn test_structured_obstructions_haar_and_cancellation_contrast() {
     let pure11 = build_alternating_family(11, "pure");
     let sb11 = build_alternating_family(11, "semibent");
     let cub11 = build_alternating_family(11, "cubic");
-    let refs_p11: Vec<&PrimeKloostermanUnitary> = pure11.iter().collect();
-    let refs_sb11: Vec<&PrimeKloostermanUnitary> = sb11.iter().collect();
-    let refs_c11: Vec<&PrimeKloostermanUnitary> = cub11.iter().collect();
+    let refs_p11: Vec<&KloostermanUnitary> = pure11.iter().collect();
+    let refs_sb11: Vec<&KloostermanUnitary> = sb11.iter().collect();
+    let refs_c11: Vec<&KloostermanUnitary> = cub11.iter().collect();
 
     for (label, mask) in [("H_89+{0} (|B|=90, d=0.044)", &h89), ("H_23+{0} (|B|=24, d=0.012)", &h23)] {
         let s1_pure = sequential_chain_op_norm_and_vec(&refs_p11[0..1], mask, 24).0;
@@ -433,8 +432,8 @@ fn test_structured_obstructions_haar_and_cancellation_contrast() {
         let dim = 1usize << p;
         let k = dim / den;
         let sb_fam = build_alternating_family(p, "semibent");
-        let rep_refs: Vec<&PrimeKloostermanUnitary> = vec![&sb_fam[0]; p];
-        let alt_refs: Vec<&PrimeKloostermanUnitary> = sb_fam.iter().collect();
+        let rep_refs: Vec<&KloostermanUnitary> = vec![&sb_fam[0]; p];
+        let alt_refs: Vec<&KloostermanUnitary> = sb_fam.iter().collect();
         let (_, rep_raw) = adversarial_chain_bad_set(&rep_refs, k, 6, 12, 16, 0x8000 + p as u64 + den as u64);
         let (_, alt_raw) = adversarial_chain_bad_set(&alt_refs, k, 6, 12, 16, 0x9000 + p as u64 + den as u64);
 
@@ -473,7 +472,7 @@ fn test_structured_obstructions_haar_and_cancellation_contrast() {
         ("SemiBent(0,0)", PhaseModulation::SemiBent { alpha: 0, rot: 0 }),
         ("Cubic(1,0)", PhaseModulation::CubicTrace { alpha: 1, beta: 0 }),
     ] {
-        let u = PrimeKloostermanUnitary::build(5, kind);
+        let u = KloostermanUnitary::build(5, kind);
         let mat = u.to_dense();
         let mut g: i64 = 0;
         let mut max_int: i64 = 0;

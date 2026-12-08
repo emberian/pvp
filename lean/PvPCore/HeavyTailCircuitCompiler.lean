@@ -8,15 +8,15 @@
   permutation semantics, `Syntax.RealizesCatalytic` contracts, and entangled reference-tensor
   (`evalCircuitMat c ⊗ I_{dR}`) exactness:
 
-  - Part 1: Classical Toffoli-only circuit semantics (`isClassicalToffoliGate`,
-            `isToffoliOnlyCircuit`, `evalCircuitMat_perm_of_basisAction`,
+  - Part 1: Classical Toffoli-only circuit semantics (`IsClassicalGate`,
+            `IsClassicalCircuit`, `evalCircuitMat_of_isClassicalCircuit`,
             `evalCircuitMat_reverse_inv`, `applyCircuitTensor_eq_applyBijectionTensor`),
             Barenco clean-ancilla Multi-Controlled NOT (`mcxClean`,
             `mcxClean_action_on_zero_scratch`, `mcxClean_length_le`), reversible LUT XOR
             (`compileLutXor`), register swap (`compileSwapReg`), and local bijection compiler.
   - Part 2: Zero-garbage involutive `LMT00` oblivious catalytic-tape step compiler
             (`obliviousReadWindow`, `obliviousXorCatBit`, `compileObliviousInvolution`,
-            `compileObliviousCatStep`, `compileLocalPortRotation`, `compileLMTPhi`,
+            `compileLocalPortRotation`, `compileLMTPhi`,
             `compileObliviousInvolution_exact_action`,
             `compileObliviousInvolution_gate_count_poly`).
   - Part 3: Gate-level 4-case collision-free stall bijection (`compileStallStep`),
@@ -25,7 +25,7 @@
             clean `O(k^2)` controlled modular increment (`compileControlledModInc`),
             Symmetric Shift-Counter Circuit (`compileShiftCounterCircuit`), and end-to-end
             `Syntax.RealizesCatalytic` + entangled EPR theorems
-            (`compiled_rclp_evalCircuitMat_exact`, `compiled_rclp_realizesCatalytic`,
+            (`compiled_rclp_evalCircuitMat_exact`,
             `compiled_cl_poly_realizesCatalytic`, `compiled_hsg_derandomizes_cl_to_equ_cl`).
 -/
 
@@ -40,179 +40,6 @@ open CommRingOps
 
 section ClassicalToffoliSemantics
 
-/-- Boolean predicate selecting strictly classical reversible gates `{pauliX, cnot, toffoli}`. -/
-def isClassicalToffoliGate {n : Nat} : GateCode n → Bool
-  | .pauliX _ => true
-  | .cnot _ _ _ => true
-  | .toffoli _ _ _ _ _ _ => true
-  | .hadamard _ => false
-  | .pauliZ _ => false
-
-/-- Proposition asserting every gate in `c : CircuitCode n` lies in `{pauliX, cnot, toffoli}`. -/
-def isToffoliOnlyCircuit {n : Nat} (c : CircuitCode n) : Prop :=
-  ∀ g ∈ c, isClassicalToffoliGate g = true
-
-theorem isToffoliOnlyCircuit_nil {n : Nat} : isToffoliOnlyCircuit ([] : CircuitCode n) :=
-  fun _ h => nomatch h
-
-theorem isToffoliOnlyCircuit_cons {n : Nat} {g : GateCode n} {gs : CircuitCode n}
-    (hg : isClassicalToffoliGate g = true) (hgs : isToffoliOnlyCircuit gs) :
-    isToffoliOnlyCircuit (g :: gs) := by
-  intro g' hmem; rcases List.mem_cons.mp hmem with rfl | htl
-  · exact hg
-  · exact hgs g' htl
-
-theorem isToffoliOnlyCircuit_append {n : Nat} {c1 c2 : CircuitCode n}
-    (h1 : isToffoliOnlyCircuit c1) (h2 : isToffoliOnlyCircuit c2) :
-    isToffoliOnlyCircuit (c1 ++ c2) := by
-  intro g hmem; rcases List.mem_append.mp hmem with hm1 | hm2
-  · exact h1 g hm1
-  · exact h2 g hm2
-
-theorem isToffoliOnlyCircuit_reverse {n : Nat} {c : CircuitCode n}
-    (hc : isToffoliOnlyCircuit c) : isToffoliOnlyCircuit c.reverse :=
-  fun g hmem => hc g (List.mem_reverse.mp hmem)
-
-theorem isToffoliOnlyCircuit_flatMap {α : Type} {n : Nat} {l : List α} {f : α → CircuitCode n}
-    (hf : ∀ a ∈ l, isToffoliOnlyCircuit (f a)) :
-    isToffoliOnlyCircuit (l.flatMap f) := by
-  intro g hmem; obtain ⟨a, ha, hg⟩ := List.mem_flatMap.mp hmem; exact hf a ha g hg
-
-theorem isToffoliOnlyCircuit_mapReg {k n : Nat} (r : QReg k n) {c : CircuitCode k}
-    (hc : isToffoliOnlyCircuit c) : isToffoliOnlyCircuit (c.mapReg r) := by
-  intro g hmem; obtain ⟨g0, hg0, rfl⟩ := List.mem_map.mp hmem
-  have h0 := hc g0 hg0; cases g0 <;> simp [GateCode.mapReg, isClassicalToffoliGate] at h0 ⊢
-
-theorem isClassicalToffoliGate_not_hadamard {n : Nat} {g : GateCode n}
-    (hg : isClassicalToffoliGate g = true) : g.isHadamard = false := by
-  cases g <;> simp [isClassicalToffoliGate, GateCode.isHadamard] at hg ⊢
-
-theorem hadamardCount_eq_zero_of_toffoliOnly {n : Nat} {c : CircuitCode n}
-    (hc : isToffoliOnlyCircuit c) : hadamardCount c = 0 := by
-  induction c with
-  | nil => rfl
-  | cons g gs ih =>
-      simp [hadamardCount, isClassicalToffoliGate_not_hadamard (hc g List.mem_cons_self),
-        ih (fun g' h => hc g' (List.mem_cons_of_mem g h))]
-
-/-- Computational-basis bit-vector action of a single `{X, CNOT, Toffoli}` gate. -/
-def toffoliGateAction {n : Nat} : GateCode n → (Fin n → Bool) → (Fin n → Bool)
-  | .pauliX q, x => flipBit x q
-  | .cnot c t _, x => cnotBits c t x
-  | .toffoli c1 c2 t _ _ _, x => toffoliBits c1 c2 t x
-  | .hadamard _, x => x
-  | .pauliZ _, x => x
-
-/-- Sequential computational-basis action of a circuit (`g₀` acts first, matching `evalCircuitMat`). -/
-def toffoliCircuitAction {n : Nat} : CircuitCode n → (Fin n → Bool) → (Fin n → Bool)
-  | [], x => x
-  | g :: gs, x => toffoliCircuitAction gs (toffoliGateAction g x)
-
-theorem toffoliGateAction_involutive {n : Nat} (g : GateCode n) (x : Fin n → Bool) :
-    toffoliGateAction g (toffoliGateAction g x) = x := by
-  cases g with
-  | pauliX q => exact flipBit_flipBit x q
-  | cnot c t hne => exact cnotBits_involutive c t hne x
-  | toffoli c1 c2 t _ h1t h2t => exact toffoliBits_involutive c1 c2 t h1t h2t x
-  | hadamard _ => rfl
-  | pauliZ _ => rfl
-
-theorem toffoliCircuitAction_append {n : Nat} (c1 c2 : CircuitCode n) (x : Fin n → Bool) :
-    toffoliCircuitAction (c1 ++ c2) x = toffoliCircuitAction c2 (toffoliCircuitAction c1 x) := by
-  induction c1 generalizing x with
-  | nil => rfl
-  | cons g gs ih => simp only [List.cons_append, toffoliCircuitAction, ih]
-
-theorem toffoliCircuitAction_reverse_left {n : Nat} (c : CircuitCode n) (x : Fin n → Bool) :
-    toffoliCircuitAction c.reverse (toffoliCircuitAction c x) = x := by
-  induction c generalizing x with
-  | nil => rfl
-  | cons g gs ih =>
-      simp only [List.reverse_cons, toffoliCircuitAction_append, toffoliCircuitAction]
-      rw [ih, toffoliGateAction_involutive]
-
-theorem toffoliCircuitAction_reverse_right {n : Nat} (c : CircuitCode n) (x : Fin n → Bool) :
-    toffoliCircuitAction c (toffoliCircuitAction c.reverse x) = x := by
-  have h := toffoliCircuitAction_reverse_left c.reverse x
-  rwa [List.reverse_reverse] at h
-
-/-- Reverse-circuit clean-bijection inversion principle: if a circuit `c` maps every clean-encoded
-    state `encode a` to `encode (f a)` for a bijection `(f, fInv)`, then `c.reverse` automatically
-    maps every `encode b` to `encode (fInv b)` with zero scratch garbage. -/
-theorem toffoliCircuitAction_reverse_of_clean_bijection {α : Type} {n : Nat}
-    (c : CircuitCode n) (encode : α → (Fin n → Bool)) (f fInv : α → α)
-    (hright : ∀ b, f (fInv b) = b)
-    (hact : ∀ a, toffoliCircuitAction c (encode a) = encode (f a))
-    (b : α) :
-    toffoliCircuitAction c.reverse (encode b) = encode (fInv b) := by
-  calc toffoliCircuitAction c.reverse (encode b)
-      = toffoliCircuitAction c.reverse (encode (f (fInv b))) := by rw [hright]
-    _ = toffoliCircuitAction c.reverse (toffoliCircuitAction c (encode (fInv b))) := by rw [hact]
-    _ = encode (fInv b) := toffoliCircuitAction_reverse_left c (encode (fInv b))
-
-/-- Exact `{0, 1}` single-gate matrix semantics for any gate in `{pauliX, cnot, toffoli}`. -/
-theorem evalGateMat_of_toffoliGate {n : Nat} {g : GateCode n}
-    (hg : isClassicalToffoliGate g = true) :
-    evalGateMat g =
-      intCastMat (involIntMat (fun idx => basisIndex (toffoliGateAction g (basisBits idx)))) := by
-  have hh : g.isHadamard = false := isClassicalToffoliGate_not_hadamard hg
-  have h1 : ∀ M : Mat (2 ^ n) (2 ^ n) DyadicQ, matScale (1 : DyadicQ) M = M :=
-    fun _ => funext (fun _ => funext (fun _ => one_mul _))
-  cases g with
-  | pauliX q =>
-      simp only [evalGateMat, hh, Bool.false_eq_true, ↓reduceIte, h1, gateIntMat, toffoliGateAction]
-      rfl
-  | cnot c t _ =>
-      simp only [evalGateMat, hh, Bool.false_eq_true, ↓reduceIte, h1, gateIntMat, toffoliGateAction]
-  | toffoli c1 c2 t _ _ _ =>
-      simp only [evalGateMat, hh, Bool.false_eq_true, ↓reduceIte, h1, gateIntMat, toffoliGateAction]
-  | hadamard _ => cases hg
-  | pauliZ _ => cases hg
-
-/-- **Exact Permutation Matrix Theorem (`evalCircuitMat_perm_of_basisAction`)**:
-    Every `{pauliX, cnot, toffoli}` circuit `c : CircuitCode n` evaluates under
-    `Syntax.evalCircuitMat` to the exact `{0, 1}` permutation matrix of `toffoliCircuitAction c`. -/
-theorem evalCircuitMat_perm_of_basisAction {n : Nat} {c : CircuitCode n}
-    (hc : isToffoliOnlyCircuit c) (y x : Fin (2 ^ n)) :
-    evalCircuitMat c y x =
-      if y = basisIndex (toffoliCircuitAction c (basisBits x)) then 1 else 0 := by
-  induction c generalizing x with
-  | nil => simp only [evalCircuitMat, toffoliCircuitAction, basisIndex_basisBits, matId]
-  | cons g gs ih =>
-      have hg : isClassicalToffoliGate g = true := hc g List.mem_cons_self
-      have hgs : isToffoliOnlyCircuit gs := fun g' h => hc g' (List.mem_cons_of_mem g h)
-      simp only [evalCircuitMat, evalGateMat_of_toffoliGate hg, matMul, intCastMat, involIntMat,
-        toffoliCircuitAction]
-      let nextIdx := basisIndex (toffoliGateAction g (basisBits x))
-      rw [finSum_congr (g := fun l =>
-          if l = nextIdx then evalCircuitMat gs y nextIdx else 0) (fun l => by
-        by_cases hl : l = nextIdx
-        · subst hl; dsimp only [nextIdx]; simp only [↓reduceIte, intCast_one, mul_one]
-        · have hl' : l ≠ basisIndex (toffoliGateAction g (basisBits x)) := hl
-          simp only [hl, hl', ↓reduceIte, intCast_zero, mul_zero])]
-      rw [finSum_single nextIdx, ih hgs nextIdx]
-      have harg : basisIndex (toffoliCircuitAction gs (basisBits nextIdx)) =
-          basisIndex (toffoliCircuitAction gs (toffoliGateAction g (basisBits x))) := by
-        dsimp only [nextIdx]; rw [basisBits_basisIndex]
-      by_cases hy : y = basisIndex (toffoliCircuitAction gs (toffoliGateAction g (basisBits x)))
-      · simp [harg, hy]
-      · simp [harg, hy]
-
-/-- **Exact Reverse-Circuit Inverse Permutation Theorem (`evalCircuitMat_reverse_inv`)**:
-    For any `{pauliX, cnot, toffoli}` circuit `c`, `c.reverse` evaluates to the exact inverse
-    permutation matrix of `c` and satisfies both `U† U = I` and `U U† = I`. -/
-theorem evalCircuitMat_reverse_inv {n : Nat} {c : CircuitCode n}
-    (hc : isToffoliOnlyCircuit c) :
-    (∀ y x : Fin (2 ^ n),
-      evalCircuitMat c.reverse y x =
-        if x = basisIndex (toffoliCircuitAction c (basisBits y)) then 1 else 0) ∧
-    matMul (evalCircuitMat c.reverse) (evalCircuitMat c) = matId (2 ^ n) ∧
-    matMul (evalCircuitMat c) (evalCircuitMat c.reverse) = matId (2 ^ n) := by
-  refine ⟨fun y x => ?_, ?_, ?_⟩
-  · rw [evalCircuitMat_reverse_eq_transpose, transpose, evalCircuitMat_perm_of_basisAction hc x y]
-  · rw [evalCircuitMat_reverse_eq_transpose]; exact (evalCircuitMat_orthogonal c).1
-  · rw [evalCircuitMat_reverse_eq_transpose]; exact (evalCircuitMat_orthogonal c).2
-
 /-- Action of `(evalCircuitMat c ⊗ I_{Rdim})` on an arbitrary entangled amplitude tensor
     `psi : Fin (2 ^ n) × Fin Rdim → DyadicQ`. -/
 def applyCircuitTensor {n Rdim : Nat} (c : CircuitCode n)
@@ -220,30 +47,30 @@ def applyCircuitTensor {n Rdim : Nat} (c : CircuitCode n)
   fun (y, r) => finSum (fun x : Fin (2 ^ n) => evalCircuitMat c y x * psi (x, r))
 
 /-- For any `{X, CNOT, Toffoli}` circuit `c`, `(evalCircuitMat c ⊗ I_{Rdim})` equals
-    `HeavyTailQCL.applyBijectionTensor` along `toffoliCircuitAction c.reverse`. -/
+    `HeavyTailQCL.applyBijectionTensor` along `evalClassicalCircuitBits c.reverse`. -/
 theorem applyCircuitTensor_eq_applyBijectionTensor {n Rdim : Nat} {c : CircuitCode n}
-    (hc : isToffoliOnlyCircuit c) (psi : Fin (2 ^ n) × Fin Rdim → DyadicQ) :
+    (hc : IsClassicalCircuit c) (psi : Fin (2 ^ n) × Fin Rdim → DyadicQ) :
     applyCircuitTensor c psi =
-      applyBijectionTensor (fun y => basisIndex (toffoliCircuitAction c.reverse (basisBits y))) psi := by
+      applyBijectionTensor (fun y => basisIndex (evalClassicalCircuitBits c.reverse (basisBits y))) psi := by
   funext ⟨y, r⟩
   simp only [applyCircuitTensor, applyBijectionTensor]
-  let x0 : Fin (2 ^ n) := basisIndex (toffoliCircuitAction c.reverse (basisBits y))
+  let x0 : Fin (2 ^ n) := basisIndex (evalClassicalCircuitBits c.reverse (basisBits y))
   have hiff : ∀ x : Fin (2 ^ n),
-      y = basisIndex (toffoliCircuitAction c (basisBits x)) ↔ x = x0 := by
+      y = basisIndex (evalClassicalCircuitBits c (basisBits x)) ↔ x = x0 := by
     intro x; constructor
     · intro hy
       have hb := congrArg basisBits hy; rw [basisBits_basisIndex] at hb
-      have hrev := congrArg (toffoliCircuitAction c.reverse) hb
-      rw [toffoliCircuitAction_reverse_left] at hrev
+      have hrev := congrArg (evalClassicalCircuitBits c.reverse) hb
+      rw [evalClassicalCircuitBits_reverse_left] at hrev
       calc x = basisIndex (basisBits x) := (basisIndex_basisBits x).symm
         _ = x0 := congrArg basisIndex hrev.symm
     · intro hx; subst hx; dsimp only [x0]
-      rw [basisBits_basisIndex, toffoliCircuitAction_reverse_right, basisIndex_basisBits]
+      rw [basisBits_basisIndex, evalClassicalCircuitBits_reverse_right, basisIndex_basisBits]
   rw [finSum_congr (g := fun x : Fin (2 ^ n) => if x = x0 then psi (x0, r) else 0) (fun x => by
-    rw [evalCircuitMat_perm_of_basisAction hc y x]
+    rw [evalCircuitMat_of_isClassicalCircuit hc y x]
     by_cases hx : x = x0
     · have hy := (hiff x).mpr hx; subst hx; simp [hy, one_mul]
-    · have hy : y ≠ basisIndex (toffoliCircuitAction c (basisBits x)) := fun h => hx ((hiff x).mp h)
+    · have hy : y ≠ basisIndex (evalClassicalCircuitBits c (basisBits x)) := fun h => hx ((hiff x).mp h)
       simp [hx, hy, zero_mul])]
   exact finSum_single x0 (psi (x0, r))
 
@@ -266,8 +93,8 @@ theorem boolXorMat_entry (b : Bool) (y x : Fin (2 ^ 1)) :
           basisIndex (fun _ : Fin 1 => xor (basisBits x 0) true) := by
         apply congrArg basisIndex; funext i
         have hi : i = 0 := Fin.ext (by omega); subst hi; simp [flipBit]
-      have hgate := evalGateMat_of_toffoliGate (g := .pauliX (0 : Fin 1)) rfl
-      simp only [boolXorMat, ↓reduceIte, hgate, intCastMat, involIntMat, toffoliGateAction, harg]
+      have hgate := evalGateMat_of_isClassicalGate (g := .pauliX (0 : Fin 1)) rfl
+      simp only [boolXorMat, ↓reduceIte, hgate, intCastMat, involIntMat, evalClassicalGateBits, harg]
       by_cases hy : y = basisIndex (fun _ : Fin 1 => !(basisBits x 0))
       · simp [hy, intCast_one]
       · simp [hy, intCast_zero]
@@ -280,16 +107,16 @@ def mkCnot {n : Nat} (c t : Fin n) : CircuitCode n :=
 def mkToffoli {n : Nat} (c1 c2 t : Fin n) : CircuitCode n :=
   if h : c1 ≠ c2 ∧ c1 ≠ t ∧ c2 ≠ t then [.toffoli c1 c2 t h.1 h.2.1 h.2.2] else []
 
-theorem mkCnot_toffoliOnly {n : Nat} (c t : Fin n) : isToffoliOnlyCircuit (mkCnot c t) := by
+theorem mkCnot_toffoliOnly {n : Nat} (c t : Fin n) : IsClassicalCircuit (mkCnot c t) := by
   unfold mkCnot; split
-  · exact isToffoliOnlyCircuit_cons rfl isToffoliOnlyCircuit_nil
-  · exact isToffoliOnlyCircuit_nil
+  · exact IsClassicalCircuit_cons rfl IsClassicalCircuit_nil
+  · exact IsClassicalCircuit_nil
 
 theorem mkToffoli_toffoliOnly {n : Nat} (c1 c2 t : Fin n) :
-    isToffoliOnlyCircuit (mkToffoli c1 c2 t) := by
+    IsClassicalCircuit (mkToffoli c1 c2 t) := by
   unfold mkToffoli; split
-  · exact isToffoliOnlyCircuit_cons rfl isToffoliOnlyCircuit_nil
-  · exact isToffoliOnlyCircuit_nil
+  · exact IsClassicalCircuit_cons rfl IsClassicalCircuit_nil
+  · exact IsClassicalCircuit_nil
 
 theorem mkCnot_length_le {n : Nat} (c t : Fin n) : (mkCnot c t).length ≤ 1 := by
   unfold mkCnot; split <;> simp
@@ -298,14 +125,14 @@ theorem mkToffoli_length_le {n : Nat} (c1 c2 t : Fin n) : (mkToffoli c1 c2 t).le
   unfold mkToffoli; split <;> simp
 
 theorem mkCnot_action {n : Nat} {c t : Fin n} (hne : c ≠ t) (x : Fin n → Bool) :
-    toffoliCircuitAction (mkCnot c t) x = cnotBits c t x := by
-  simp [mkCnot, hne, toffoliCircuitAction, toffoliGateAction]
+    evalClassicalCircuitBits (mkCnot c t) x = cnotBits c t x := by
+  simp [mkCnot, hne, evalClassicalCircuitBits, evalClassicalGateBits]
 
 theorem mkToffoli_action {n : Nat} {c1 c2 t : Fin n}
     (h12 : c1 ≠ c2) (h1t : c1 ≠ t) (h2t : c2 ≠ t) (x : Fin n → Bool) :
-    toffoliCircuitAction (mkToffoli c1 c2 t) x = toffoliBits c1 c2 t x := by
+    evalClassicalCircuitBits (mkToffoli c1 c2 t) x = toffoliBits c1 c2 t x := by
   have h : c1 ≠ c2 ∧ c1 ≠ t ∧ c2 ≠ t := ⟨h12, h1t, h2t⟩
-  simp [mkToffoli, h, toffoliCircuitAction, toffoliGateAction]
+  simp [mkToffoli, h, evalClassicalCircuitBits, evalClassicalGateBits]
 
 /-- Repeat a circuit `k` times sequentially (`c ++ c ++ ... ++ c`). -/
 def repeatCircuit {n : Nat} : Nat → CircuitCode n → CircuitCode n
@@ -313,10 +140,10 @@ def repeatCircuit {n : Nat} : Nat → CircuitCode n → CircuitCode n
   | k + 1, c => c ++ repeatCircuit k c
 
 theorem repeatCircuit_toffoliOnly {n : Nat} (k : Nat) {c : CircuitCode n}
-    (hc : isToffoliOnlyCircuit c) : isToffoliOnlyCircuit (repeatCircuit k c) := by
+    (hc : IsClassicalCircuit c) : IsClassicalCircuit (repeatCircuit k c) := by
   induction k with
-  | zero => exact isToffoliOnlyCircuit_nil
-  | succ k ih => exact isToffoliOnlyCircuit_append hc ih
+  | zero => exact IsClassicalCircuit_nil
+  | succ k ih => exact IsClassicalCircuit_append hc ih
 
 theorem repeatCircuit_length {n : Nat} (k : Nat) (c : CircuitCode n) :
     (repeatCircuit k c).length = k * c.length := by
@@ -325,10 +152,10 @@ theorem repeatCircuit_length {n : Nat} (k : Nat) (c : CircuitCode n) :
   | succ k ih => simp only [repeatCircuit, List.length_append, ih, Nat.succ_mul]; omega
 
 theorem repeatCircuit_action {n : Nat} (k : Nat) (c : CircuitCode n) (x : Fin n → Bool) :
-    toffoliCircuitAction (repeatCircuit k c) x = htIter (toffoliCircuitAction c) k x := by
+    evalClassicalCircuitBits (repeatCircuit k c) x = htIter (evalClassicalCircuitBits c) k x := by
   induction k generalizing x with
   | zero => rfl
-  | succ k ih => simp only [repeatCircuit, toffoliCircuitAction_append, ih, htIter_succ_inside]
+  | succ k ih => simp only [repeatCircuit, evalClassicalCircuitBits_append, ih, htIter_succ_inside]
 
 /-- Master dispatch theorem for `List.flatMap` reversible lookup sweeps. -/
 theorem flatMap_dispatch_action {α : Type} [DecidableEq α] {n : Nat}
@@ -338,16 +165,16 @@ theorem flatMap_dispatch_action {α : Type} [DecidableEq α] {n : Nat}
     (key : (Fin n → Bool) → α)
     (update : α → (Fin n → Bool) → (Fin n → Bool))
     (hmatch : ∀ a ∈ L, ∀ x, Inv x → key x = a →
-      toffoliCircuitAction (body a) x = update a x ∧ Inv (update a x) ∧ key (update a x) = a)
-    (hmiss : ∀ a ∈ L, ∀ x, Inv x → key x ≠ a → toffoliCircuitAction (body a) x = x)
+      evalClassicalCircuitBits (body a) x = update a x ∧ Inv (update a x) ∧ key (update a x) = a)
+    (hmiss : ∀ a ∈ L, ∀ x, Inv x → key x ≠ a → evalClassicalCircuitBits (body a) x = x)
     (x : Fin n → Bool) (hInv : Inv x) :
-    toffoliCircuitAction (L.flatMap body) x =
+    evalClassicalCircuitBits (L.flatMap body) x =
       if key x ∈ L then update (key x) x else x := by
   induction L generalizing x with
-  | nil => simp [toffoliCircuitAction]
+  | nil => simp [evalClassicalCircuitBits]
   | cons a tl ih =>
       have hnd_cons := List.nodup_cons.mp hnd
-      simp only [List.flatMap_cons, toffoliCircuitAction_append]
+      simp only [List.flatMap_cons, evalClassicalCircuitBits_append]
       by_cases hka : key x = a
       · obtain ⟨hact, hInv', hkey'⟩ := hmatch a List.mem_cons_self x hInv hka
         rw [hact]
@@ -370,10 +197,6 @@ theorem flatMap_dispatch_action {α : Type} [DecidableEq α] {n : Nat}
 
 /-! #### Barenco Clean-Ancilla Multi-Controlled NOT (`mcxClean`) -/
 
-/-- Constructive single-wire `QReg 1 n` wrapper. -/
-def qreg1 {n : Nat} (w : Fin n) : QReg 1 n :=
-  ⟨fun _ => w, fun i j _ => Fin.ext (by omega)⟩
-
 /-- Positive-controlled Barenco V-chain MCX flipping `target` iff all wires in `ctrls` are `true`,
     using `ctrls.length - 2` clean `|0⟩` wires from `scratch` and uncomputing every scratch wire
     back to `false`. -/
@@ -386,15 +209,15 @@ def mcxPosWires {n : Nat} : List (Fin n) → List (Fin n) → Fin n → CircuitC
   | _ :: _ :: _ :: _, [], _ => []
 
 theorem mcxPosWires_toffoliOnly {n : Nat} :
-    ∀ (cs sc : List (Fin n)) (t : Fin n), isToffoliOnlyCircuit (mcxPosWires cs sc t)
-  | [], _, t => by unfold mcxPosWires; exact isToffoliOnlyCircuit_cons rfl isToffoliOnlyCircuit_nil
+    ∀ (cs sc : List (Fin n)) (t : Fin n), IsClassicalCircuit (mcxPosWires cs sc t)
+  | [], _, t => by unfold mcxPosWires; exact IsClassicalCircuit_cons rfl IsClassicalCircuit_nil
   | [c0], _, t => by unfold mcxPosWires; exact mkCnot_toffoliOnly c0 t
   | [c0, c1], _, t => by unfold mcxPosWires; exact mkToffoli_toffoliOnly c0 c1 t
-  | _ :: _ :: _ :: _, [], _ => by unfold mcxPosWires; exact isToffoliOnlyCircuit_nil
+  | _ :: _ :: _ :: _, [], _ => by unfold mcxPosWires; exact IsClassicalCircuit_nil
   | c0 :: c1 :: c2 :: rest, s0 :: srest, t => by
       unfold mcxPosWires
-      exact isToffoliOnlyCircuit_append
-        (isToffoliOnlyCircuit_append (mkToffoli_toffoliOnly c0 c1 s0)
+      exact IsClassicalCircuit_append
+        (IsClassicalCircuit_append (mkToffoli_toffoliOnly c0 c1 s0)
           (mcxPosWires_toffoliOnly (s0 :: c2 :: rest) srest t))
         (mkToffoli_toffoliOnly c0 c1 s0)
 
@@ -433,9 +256,9 @@ theorem mcxPosWires_action_on_zero_scratch {n : Nat} :
       cs.length ≤ sc.length + 2 →
       (cs ++ sc ++ [t]).Nodup →
       (∀ s ∈ sc, x s = false) →
-      toffoliCircuitAction (mcxPosWires cs sc t) x =
+      evalClassicalCircuitBits (mcxPosWires cs sc t) x =
         if cs.all x then flipBit x t else x
-  | [], _, t, x, _, _, _ => by simp [mcxPosWires, toffoliCircuitAction, toffoliGateAction]
+  | [], _, t, x, _, _, _ => by simp [mcxPosWires, evalClassicalCircuitBits, evalClassicalGateBits]
   | [c0], sc, t, x, _, hnd, _ => by
       have hct : c0 ≠ t := by
         have h1 := List.nodup_cons.mp (by simpa using hnd : (c0 :: (sc ++ [t])).Nodup)
@@ -501,8 +324,8 @@ theorem mcxPosWires_action_on_zero_scratch {n : Nat} :
         exact hcongr hs0_not_rest
       have hall_eq : (s0 :: c2 :: rest).all x1 = (c0 :: c1 :: c2 :: rest).all x := by
         simp only [List.all_cons, hx1_s0, hall_rest, Bool.and_assoc]
-      simp only [mcxPosWires, toffoliCircuitAction_append, mkToffoli_action h01 h0s h1s]
-      change toffoliBits c0 c1 s0 (toffoliCircuitAction (mcxPosWires (s0 :: c2 :: rest) srest t) x1) = _
+      simp only [mcxPosWires, evalClassicalCircuitBits_append, mkToffoli_action h01 h0s h1s]
+      change toffoliBits c0 c1 s0 (evalClassicalCircuitBits (mcxPosWires (s0 :: c2 :: rest) srest t) x1) = _
       rw [hih, hall_eq]
       funext w
       cases hall : (c0 :: c1 :: c2 :: rest).all x with
@@ -533,10 +356,10 @@ def polarityMaskWires {n : Nat} : List (Fin n × Bool) → CircuitCode n
   | (w, b) :: rest => if b then polarityMaskWires rest else .pauliX w :: polarityMaskWires rest
 
 theorem polarityMaskWires_toffoliOnly {n : Nat} :
-    ∀ ctrls : List (Fin n × Bool), isToffoliOnlyCircuit (polarityMaskWires ctrls)
-  | [] => isToffoliOnlyCircuit_nil
+    ∀ ctrls : List (Fin n × Bool), IsClassicalCircuit (polarityMaskWires ctrls)
+  | [] => IsClassicalCircuit_nil
   | (_, true) :: rest => polarityMaskWires_toffoliOnly rest
-  | (_, false) :: rest => isToffoliOnlyCircuit_cons rfl (polarityMaskWires_toffoliOnly rest)
+  | (_, false) :: rest => IsClassicalCircuit_cons rfl (polarityMaskWires_toffoliOnly rest)
 
 theorem polarityMaskWires_length_le {n : Nat} :
     ∀ ctrls : List (Fin n × Bool), (polarityMaskWires ctrls).length ≤ ctrls.length
@@ -624,9 +447,9 @@ theorem polarityMaskWires_action {n : Nat} :
     ∀ (ctrls : List (Fin n × Bool)),
       (ctrls.map Prod.fst).Nodup →
       ∀ (x : Fin n → Bool) (u : Fin n),
-        toffoliCircuitAction (polarityMaskWires ctrls) x u =
+        evalClassicalCircuitBits (polarityMaskWires ctrls) x u =
           if hasNegCtrlBool u ctrls then !(x u) else x u
-  | [], _, x, u => by simp [polarityMaskWires, toffoliCircuitAction, hasNegCtrlBool]
+  | [], _, x, u => by simp [polarityMaskWires, evalClassicalCircuitBits, hasNegCtrlBool]
   | (w, true) :: rest, hnd, x, u => by
       have hnd_c := List.nodup_cons.mp hnd
       simp only [polarityMaskWires, ↓reduceIte, hasNegCtrlBool, Bool.not_true, Bool.false_or]
@@ -635,8 +458,8 @@ theorem polarityMaskWires_action {n : Nat} :
       · simp only [huw, ↓reduceIte]; exact polarityMaskWires_action rest hnd_c.2 x u
   | (w, false) :: rest, hnd, x, u => by
       have hnd_c := List.nodup_cons.mp hnd
-      simp only [polarityMaskWires, Bool.false_eq_true, ↓reduceIte, toffoliCircuitAction,
-        toffoliGateAction, hasNegCtrlBool, Bool.not_false, Bool.true_or]
+      simp only [polarityMaskWires, Bool.false_eq_true, ↓reduceIte, evalClassicalCircuitBits,
+        evalClassicalGateBits, hasNegCtrlBool, Bool.not_false, Bool.true_or]
       rw [polarityMaskWires_action rest hnd_c.2 (flipBit x w) u]
       by_cases huw : u = w
       · subst huw
@@ -654,11 +477,11 @@ def mcxCleanWires {n : Nat} (ctrls : List (Fin n × Bool)) (scratch : List (Fin 
 
 theorem mcxCleanWires_toffoliOnly {n : Nat}
     (ctrls : List (Fin n × Bool)) (scratch : List (Fin n)) (target : Fin n) :
-    isToffoliOnlyCircuit (mcxCleanWires ctrls scratch target) :=
-  isToffoliOnlyCircuit_append
-    (isToffoliOnlyCircuit_append (polarityMaskWires_toffoliOnly ctrls)
+    IsClassicalCircuit (mcxCleanWires ctrls scratch target) :=
+  IsClassicalCircuit_append
+    (IsClassicalCircuit_append (polarityMaskWires_toffoliOnly ctrls)
       (mcxPosWires_toffoliOnly (ctrls.map Prod.fst) scratch target))
-    (isToffoliOnlyCircuit_reverse (polarityMaskWires_toffoliOnly ctrls))
+    (IsClassicalCircuit_reverse (polarityMaskWires_toffoliOnly ctrls))
 
 theorem mcxCleanWires_length_le_4k1 {n : Nat}
     (ctrls : List (Fin n × Bool)) (scratch : List (Fin n)) (target : Fin n) :
@@ -678,14 +501,14 @@ theorem mcxCleanWires_action_on_zero_scratch {n : Nat}
     (hlen : ctrls.length ≤ scratch.length + 2)
     (hnd : (ctrls.map Prod.fst ++ scratch ++ [target]).Nodup)
     (hzero : ∀ s ∈ scratch, x s = false) :
-    toffoliCircuitAction (mcxCleanWires ctrls scratch target) x =
+    evalClassicalCircuitBits (mcxCleanWires ctrls scratch target) x =
       if ctrlsMatchWires ctrls x then flipBit x target else x := by
   have hnd_split := List.nodup_append.mp (by simpa [List.append_assoc] using hnd :
     (ctrls.map Prod.fst ++ (scratch ++ [target])).Nodup)
   have hnd_cs : (ctrls.map Prod.fst).Nodup := hnd_split.1
   have hdisj : ∀ w ∈ ctrls.map Prod.fst, ∀ v ∈ scratch ++ [target], w ≠ v := hnd_split.2.2
   let mask := polarityMaskWires ctrls
-  let x1 := toffoliCircuitAction mask x
+  let x1 := evalClassicalCircuitBits mask x
   have hx1_outside : ∀ v ∈ scratch ++ [target], x1 v = x v := fun v hv => by
     dsimp only [x1, mask]; rw [polarityMaskWires_action ctrls hnd_cs x v]
     have hnot : ¬ ((v, false) ∈ ctrls) := fun hm =>
@@ -720,27 +543,27 @@ theorem mcxCleanWires_action_on_zero_scratch {n : Nat}
           rw [hw_eq, ihl (fun p hp => hsub p (List.mem_cons_of_mem _ hp))]
     exact haux (fun _ h => h)
   have hlen' : (ctrls.map Prod.fst).length ≤ scratch.length + 2 := by rw [List.length_map]; exact hlen
-  simp only [mcxCleanWires, toffoliCircuitAction_append]
-  change toffoliCircuitAction mask.reverse
-    (toffoliCircuitAction (mcxPosWires (ctrls.map Prod.fst) scratch target) x1) = _
+  simp only [mcxCleanWires, evalClassicalCircuitBits_append]
+  change evalClassicalCircuitBits mask.reverse
+    (evalClassicalCircuitBits (mcxPosWires (ctrls.map Prod.fst) scratch target) x1) = _
   rw [mcxPosWires_action_on_zero_scratch (ctrls.map Prod.fst) scratch target x1 hlen' hnd hx1_zero,
     hall_eq]
   cases ctrlsMatchWires ctrls x with
   | false =>
       simp only [Bool.false_eq_true, ↓reduceIte]
-      exact toffoliCircuitAction_reverse_left mask x
+      exact evalClassicalCircuitBits_reverse_left mask x
   | true =>
       simp only [↓reduceIte]
       have hcomm : ∀ (m : CircuitCode n) (z : Fin n → Bool),
           (∀ g ∈ m, ∃ q, g = .pauliX q ∧ q ≠ target) →
-          toffoliCircuitAction m (flipBit z target) =
-            flipBit (toffoliCircuitAction m z) target := by
+          evalClassicalCircuitBits m (flipBit z target) =
+            flipBit (evalClassicalCircuitBits m z) target := by
         intro m; induction m with
         | nil => intro _ _; rfl
         | cons g gs ihm =>
             intro z hpx
             obtain ⟨q, rfl, hqt⟩ := hpx g List.mem_cons_self
-            simp only [toffoliCircuitAction, toffoliGateAction]
+            simp only [evalClassicalCircuitBits, evalClassicalGateBits]
             have hswap : flipBit (flipBit z target) q =
                 flipBit (flipBit z q) target := by
               funext u; unfold flipBit
@@ -754,7 +577,7 @@ theorem mcxCleanWires_action_on_zero_scratch {n : Nat}
       rw [hcomm mask.reverse x1 (fun g hg => by
         obtain ⟨q, hq, hqmem⟩ := mem_polarityMaskWires ctrls g (List.mem_reverse.mp hg)
         exact ⟨q, hq, hdisj q hqmem target (List.mem_append_right scratch List.mem_cons_self)⟩)]
-      rw [toffoliCircuitAction_reverse_left mask x]
+      rw [evalClassicalCircuitBits_reverse_left mask x]
 
 /-- **Barenco Clean-Ancilla Multi-Controlled NOT (`mcxClean`)** over `QReg 1 n` registers:
     flips `target` controlled on arbitrary active-high/active-low pattern `ctrls` using
@@ -767,7 +590,7 @@ def mcxClean {n : Nat} (ctrls : List (QReg 1 n × Bool)) (scratch : List (QReg 1
 
 theorem mcxClean_toffoliOnly {n : Nat} (ctrls : List (QReg 1 n × Bool))
     (scratch : List (QReg 1 n)) (target : QReg 1 n) :
-    isToffoliOnlyCircuit (mcxClean ctrls scratch target) :=
+    IsClassicalCircuit (mcxClean ctrls scratch target) :=
   mcxCleanWires_toffoliOnly _ _ _
 
 /-- Linear elementary gate-count bound: `(mcxClean ctrls scratch target).length ≤ 6 * k + 2`. -/
@@ -786,7 +609,7 @@ theorem mcxClean_action_on_zero_scratch {n : Nat}
     (hlen : ctrls.length ≤ scratch.length + 1)
     (hnd : (ctrls.map (fun rb => rb.1.wires 0) ++ scratch.map (fun r => r.wires 0) ++ [target.wires 0]).Nodup)
     (hzero : ∀ r ∈ scratch, x (r.wires 0) = false) :
-    toffoliCircuitAction (mcxClean ctrls scratch target) x =
+    evalClassicalCircuitBits (mcxClean ctrls scratch target) x =
       if ctrls.all (fun rb => x (rb.1.wires 0) == rb.2) then flipBit x (target.wires 0) else x := by
   have hlen' : (ctrls.map (fun rb => (rb.1.wires 0, rb.2))).length ≤
       (scratch.map (fun r => r.wires 0)).length + 2 := by simp only [List.length_map]; omega
@@ -944,10 +767,10 @@ def compileControlledXorMask {m n : Nat} (flag : Fin n) (outReg : Fin m → Fin 
 
 theorem compileControlledXorMask_toffoliOnly {m n : Nat} (flag : Fin n)
     (outReg : Fin m → Fin n) (val : Fin m → Bool) :
-    isToffoliOnlyCircuit (compileControlledXorMask flag outReg val) :=
-  isToffoliOnlyCircuit_flatMap (fun j _ => by
+    IsClassicalCircuit (compileControlledXorMask flag outReg val) :=
+  IsClassicalCircuit_flatMap (fun j _ => by
     cases val j
-    · exact isToffoliOnlyCircuit_nil
+    · exact IsClassicalCircuit_nil
     · exact mkCnot_toffoliOnly flag (outReg j))
 
 theorem compileControlledXorMask_length_le {m n : Nat} (flag : Fin n)
@@ -965,19 +788,19 @@ private theorem cnot_flatMap_action {m n : Nat} (flag : Fin n) (outReg : Fin m �
     (val : Fin m → Bool) (hinj : Function.Injective outReg)
     (hdisj : ∀ j : Fin m, flag ≠ outReg j) :
     ∀ (L : List (Fin m)), L.Nodup → ∀ (x : Fin n → Bool) (w : Fin n),
-      toffoliCircuitAction (L.flatMap (fun j => if val j then mkCnot flag (outReg j) else [])) x w =
+      evalClassicalCircuitBits (L.flatMap (fun j => if val j then mkCnot flag (outReg j) else [])) x w =
         if x flag then
           match findRegIndex outReg w with
           | some j => if memFinBool j L then xor (x w) (val j) else x w
           | none => x w
         else x w
   | [], _, x, w => by
-      simp only [List.flatMap_nil, toffoliCircuitAction, memFinBool]
+      simp only [List.flatMap_nil, evalClassicalCircuitBits, memFinBool]
       cases x flag <;> (try rfl); cases findRegIndex outReg w <;> simp
   | j :: js, hnd, x, w => by
       have hnd_c := List.nodup_cons.mp hnd
-      simp only [List.flatMap_cons, toffoliCircuitAction_append]
-      let x1 := toffoliCircuitAction (if val j then mkCnot flag (outReg j) else []) x
+      simp only [List.flatMap_cons, evalClassicalCircuitBits_append]
+      let x1 := evalClassicalCircuitBits (if val j then mkCnot flag (outReg j) else []) x
       have hx1_flag : x1 flag = x flag := by
         dsimp only [x1]
         cases val j with
@@ -990,7 +813,7 @@ private theorem cnot_flatMap_action {m n : Nat} (flag : Fin n) (outReg : Fin m �
         intro u; dsimp only [x1]
         cases val j with
         | false =>
-            simp only [Bool.false_eq_true, ↓reduceIte, toffoliCircuitAction, Bool.bne_false]
+            simp only [Bool.false_eq_true, ↓reduceIte, evalClassicalCircuitBits, Bool.bne_false]
             by_cases hu : u = outReg j <;> cases x flag <;> simp [hu]
         | true =>
             simp only [↓reduceIte, mkCnot_action (hdisj j), cnotBits]
@@ -1019,7 +842,7 @@ theorem compileControlledXorMask_action {m n : Nat} (flag : Fin n) (outReg : Fin
     (val : Fin m → Bool) (x : Fin n → Bool)
     (hinj : Function.Injective outReg)
     (hdisj : ∀ j : Fin m, flag ≠ outReg j) :
-    toffoliCircuitAction (compileControlledXorMask flag outReg val) x =
+    evalClassicalCircuitBits (compileControlledXorMask flag outReg val) x =
       if x flag then xorRegBits outReg val x else x := by
   funext w; unfold compileControlledXorMask
   rw [cnot_flatMap_action flag outReg val hinj hdisj (List.finRange m) (List.nodup_finRange m) x w]
@@ -1036,11 +859,11 @@ def compileXorConst {m n : Nat} (outReg : Fin m → Fin n) (val : Fin m → Bool
   (List.finRange m).flatMap (fun j => if val j then [GateCode.pauliX (outReg j)] else [])
 
 theorem compileXorConst_toffoliOnly {m n : Nat} (outReg : Fin m → Fin n) (val : Fin m → Bool) :
-    isToffoliOnlyCircuit (compileXorConst outReg val) :=
-  isToffoliOnlyCircuit_flatMap (fun j _ => by
+    IsClassicalCircuit (compileXorConst outReg val) :=
+  IsClassicalCircuit_flatMap (fun j _ => by
     cases val j
-    · exact isToffoliOnlyCircuit_nil
-    · exact isToffoliOnlyCircuit_cons rfl isToffoliOnlyCircuit_nil)
+    · exact IsClassicalCircuit_nil
+    · exact IsClassicalCircuit_cons rfl IsClassicalCircuit_nil)
 
 theorem compileXorConst_length_le {m n : Nat} (outReg : Fin m → Fin n) (val : Fin m → Bool) :
     (compileXorConst outReg val).length ≤ m := by
@@ -1052,25 +875,25 @@ theorem compileXorConst_length_le {m n : Nat} (outReg : Fin m → Fin n) (val : 
 private theorem pauliX_flatMap_action {m n : Nat} (outReg : Fin m → Fin n)
     (val : Fin m → Bool) (hinj : Function.Injective outReg) :
     ∀ (L : List (Fin m)), L.Nodup → ∀ (x : Fin n → Bool) (w : Fin n),
-      toffoliCircuitAction (L.flatMap (fun j => if val j then [GateCode.pauliX (outReg j)] else [])) x w =
+      evalClassicalCircuitBits (L.flatMap (fun j => if val j then [GateCode.pauliX (outReg j)] else [])) x w =
         match findRegIndex outReg w with
         | some j => if memFinBool j L then xor (x w) (val j) else x w
         | none => x w
   | [], _, x, w => by
-      simp only [List.flatMap_nil, toffoliCircuitAction, memFinBool]
+      simp only [List.flatMap_nil, evalClassicalCircuitBits, memFinBool]
       cases findRegIndex outReg w <;> simp
   | j :: js, hnd, x, w => by
       have hnd_c := List.nodup_cons.mp hnd
-      simp only [List.flatMap_cons, toffoliCircuitAction_append]
-      let x1 := toffoliCircuitAction (if val j then [GateCode.pauliX (outReg j)] else []) x
+      simp only [List.flatMap_cons, evalClassicalCircuitBits_append]
+      let x1 := evalClassicalCircuitBits (if val j then [GateCode.pauliX (outReg j)] else []) x
       have hx1_w : ∀ u, x1 u = if u = outReg j then xor (x u) (val j) else x u := by
         intro u; dsimp only [x1]
         cases val j with
         | false =>
-            simp only [Bool.false_eq_true, ↓reduceIte, toffoliCircuitAction, Bool.bne_false]
+            simp only [Bool.false_eq_true, ↓reduceIte, evalClassicalCircuitBits, Bool.bne_false]
             by_cases hu : u = outReg j <;> simp [hu]
         | true =>
-            simp only [↓reduceIte, toffoliCircuitAction, toffoliGateAction, flipBit]
+            simp only [↓reduceIte, evalClassicalCircuitBits, evalClassicalGateBits, flipBit]
             by_cases hu : u = outReg j <;> simp [hu]
       rw [pauliX_flatMap_action outReg val hinj js hnd_c.2 x1 w]
       cases hfind : findRegIndex outReg w with
@@ -1088,7 +911,7 @@ private theorem pauliX_flatMap_action {m n : Nat} (outReg : Fin m → Fin n)
 
 theorem compileXorConst_action {m n : Nat} (outReg : Fin m → Fin n) (val : Fin m → Bool)
     (hinj : Function.Injective outReg) (x : Fin n → Bool) :
-    toffoliCircuitAction (compileXorConst outReg val) x = xorRegBits outReg val x := by
+    evalClassicalCircuitBits (compileXorConst outReg val) x = xorRegBits outReg val x := by
   funext w; unfold compileXorConst
   rw [pauliX_flatMap_action outReg val hinj (List.finRange m) (List.nodup_finRange m) x w]
   unfold xorRegBits
@@ -1101,9 +924,9 @@ def compileSwapWire {n : Nat} (a b : Fin n) : CircuitCode n :=
   mkCnot a b ++ mkCnot b a ++ mkCnot a b
 
 theorem compileSwapWire_toffoliOnly {n : Nat} (a b : Fin n) :
-    isToffoliOnlyCircuit (compileSwapWire a b) :=
-  isToffoliOnlyCircuit_append
-    (isToffoliOnlyCircuit_append (mkCnot_toffoliOnly a b) (mkCnot_toffoliOnly b a))
+    IsClassicalCircuit (compileSwapWire a b) :=
+  IsClassicalCircuit_append
+    (IsClassicalCircuit_append (mkCnot_toffoliOnly a b) (mkCnot_toffoliOnly b a))
     (mkCnot_toffoliOnly a b)
 
 theorem compileSwapWire_length_le {n : Nat} (a b : Fin n) : (compileSwapWire a b).length ≤ 3 := by
@@ -1111,9 +934,9 @@ theorem compileSwapWire_length_le {n : Nat} (a b : Fin n) : (compileSwapWire a b
   have h1 := mkCnot_length_le a b; have h2 := mkCnot_length_le b a; omega
 
 theorem compileSwapWire_action {n : Nat} {a b : Fin n} (hne : a ≠ b) (x : Fin n → Bool) :
-    toffoliCircuitAction (compileSwapWire a b) x =
+    evalClassicalCircuitBits (compileSwapWire a b) x =
       fun w => if w = a then x b else if w = b then x a else x w := by
-  simp only [compileSwapWire, toffoliCircuitAction_append, mkCnot_action hne, mkCnot_action hne.symm]
+  simp only [compileSwapWire, evalClassicalCircuitBits_append, mkCnot_action hne, mkCnot_action hne.symm]
   funext w
   by_cases hwa : w = a
   · subst hwa; cases ha : x w <;> cases hb : x b <;> simp [cnotBits, flipBit, ha, hb, hne]
@@ -1126,8 +949,8 @@ def compileSwapReg {m n : Nat} (r1 r2 : Fin m → Fin n) : CircuitCode n :=
   (List.finRange m).flatMap (fun j => compileSwapWire (r1 j) (r2 j))
 
 theorem compileSwapReg_toffoliOnly {m n : Nat} (r1 r2 : Fin m → Fin n) :
-    isToffoliOnlyCircuit (compileSwapReg r1 r2) :=
-  isToffoliOnlyCircuit_flatMap (fun j _ => compileSwapWire_toffoliOnly (r1 j) (r2 j))
+    IsClassicalCircuit (compileSwapReg r1 r2) :=
+  IsClassicalCircuit_flatMap (fun j _ => compileSwapWire_toffoliOnly (r1 j) (r2 j))
 
 theorem compileSwapReg_length_le {m n : Nat} (r1 r2 : Fin m → Fin n) :
     (compileSwapReg r1 r2).length ≤ 3 * m := by
@@ -1139,7 +962,7 @@ private theorem swap_flatMap_action {m n : Nat} (r1 r2 : Fin m → Fin n)
     (h1 : Function.Injective r1) (h2 : Function.Injective r2)
     (hdisj : ∀ i j : Fin m, r1 i ≠ r2 j) :
     ∀ (L : List (Fin m)), L.Nodup → ∀ (x : Fin n → Bool) (w : Fin n),
-      toffoliCircuitAction (L.flatMap (fun j => compileSwapWire (r1 j) (r2 j))) x w =
+      evalClassicalCircuitBits (L.flatMap (fun j => compileSwapWire (r1 j) (r2 j))) x w =
         match findRegIndex r1 w with
         | some j => if memFinBool j L then x (r2 j) else x w
         | none =>
@@ -1147,11 +970,11 @@ private theorem swap_flatMap_action {m n : Nat} (r1 r2 : Fin m → Fin n)
             | some j => if memFinBool j L then x (r1 j) else x w
             | none => x w
   | [], _, x, w => by
-      simp only [List.flatMap_nil, toffoliCircuitAction, memFinBool]
+      simp only [List.flatMap_nil, evalClassicalCircuitBits, memFinBool]
       cases findRegIndex r1 w <;> cases findRegIndex r2 w <;> simp
   | j :: js, hnd, x, w => by
       have hnd_c := List.nodup_cons.mp hnd
-      simp only [List.flatMap_cons, toffoliCircuitAction_append,
+      simp only [List.flatMap_cons, evalClassicalCircuitBits_append,
         compileSwapWire_action (hdisj j j)]
       let x1 : Fin n → Bool := fun u => if u = r1 j then x (r2 j) else if u = r2 j then x (r1 j) else x u
       rw [swap_flatMap_action r1 r2 h1 h2 hdisj js hnd_c.2 x1 w]
@@ -1185,7 +1008,7 @@ private theorem swap_flatMap_action {m n : Nat} (r1 r2 : Fin m → Fin n)
 theorem compileSwapReg_action {m n : Nat} (r1 r2 : Fin m → Fin n)
     (h1 : Function.Injective r1) (h2 : Function.Injective r2)
     (hdisj : ∀ i j : Fin m, r1 i ≠ r2 j) (x : Fin n → Bool) :
-    toffoliCircuitAction (compileSwapReg r1 r2) x =
+    evalClassicalCircuitBits (compileSwapReg r1 r2) x =
       setRegBits r1 (reindexBits r2 x) (setRegBits r2 (reindexBits r1 x) x) := by
   funext w; unfold compileSwapReg
   rw [swap_flatMap_action r1 r2 h1 h2 hdisj (List.finRange m) (List.nodup_finRange m) x w]
@@ -1212,10 +1035,10 @@ def compileLutXor {k m n : Nat} (inReg : Fin k → Fin n) (outReg : Fin m → Fi
 
 theorem compileLutXor_toffoliOnly {k m n : Nat} (inReg : Fin k → Fin n) (outReg : Fin m → Fin n)
     (flag : Fin n) (scratch : List (Fin n)) (F : (Fin k → Bool) → (Fin m → Bool)) :
-    isToffoliOnlyCircuit (compileLutXor inReg outReg flag scratch F) :=
-  isToffoliOnlyCircuit_flatMap (fun _ _ =>
-    isToffoliOnlyCircuit_append
-      (isToffoliOnlyCircuit_append (mcxCleanWires_toffoliOnly _ _ _)
+    IsClassicalCircuit (compileLutXor inReg outReg flag scratch F) :=
+  IsClassicalCircuit_flatMap (fun _ _ =>
+    IsClassicalCircuit_append
+      (IsClassicalCircuit_append (mcxCleanWires_toffoliOnly _ _ _)
         (compileControlledXorMask_toffoliOnly _ _ _))
       (mcxCleanWires_toffoliOnly _ _ _))
 
@@ -1247,7 +1070,7 @@ theorem compileLutXor_action {k m n : Nat} (inReg : Fin k → Fin n) (outReg : F
     (hdisj_sc_out : ∀ s ∈ scratch, ∀ j : Fin m, outReg j ≠ s)
     (hflag0 : x flag = false)
     (hzero : ∀ s ∈ scratch, x s = false) :
-    toffoliCircuitAction (compileLutXor inReg outReg flag scratch F) x =
+    evalClassicalCircuitBits (compileLutXor inReg outReg flag scratch F) x =
       xorRegBits outReg (F (reindexBits inReg x)) x := by
   let Inv : (Fin n → Bool) → Prop := fun z => z flag = false ∧ ∀ s ∈ scratch, z s = false
   let key : (Fin n → Bool) → Fin (2 ^ k) := fun z => basisIndex (reindexBits inReg z)
@@ -1272,7 +1095,7 @@ theorem compileLutXor_action {k m n : Nat} (inReg : Fin k → Fin n) (outReg : F
       have hread : reindexBits inReg z = basisBits idx := by
         rw [← hkey]; exact (basisBits_basisIndex _).symm
       dsimp only [body]
-      simp only [toffoliCircuitAction_append]
+      simp only [evalClassicalCircuitBits_append]
       rw [mcxCleanWires_action_on_zero_scratch _ _ _ z (hbody_len _) (hbody_nd _) hz.2,
         ctrlsMatchWires_regMatchPattern, decide_eq_true hread]
       simp only [↓reduceIte]
@@ -1310,7 +1133,7 @@ theorem compileLutXor_action {k m n : Nat} (inReg : Fin k → Fin n) (outReg : F
       have hne_read : reindexBits inReg z ≠ basisBits idx := fun heq =>
         hkey (by dsimp only [key]; rw [heq, basisIndex_basisBits])
       dsimp only [body]
-      simp only [toffoliCircuitAction_append]
+      simp only [evalClassicalCircuitBits_append]
       rw [mcxCleanWires_action_on_zero_scratch _ _ _ z (hbody_len _) (hbody_nd _) hz.2,
         ctrlsMatchWires_regMatchPattern, decide_eq_false hne_read]
       simp only [Bool.false_eq_true, ↓reduceIte]
@@ -1321,7 +1144,7 @@ theorem compileLutXor_action {k m n : Nat} (inReg : Fin k → Fin n) (outReg : F
       simp only [Bool.false_eq_true, ↓reduceIte])
     x ⟨hflag0, hzero⟩
   unfold compileLutXor
-  change toffoliCircuitAction ((List.finRange (2 ^ k)).flatMap body) x = _
+  change evalClassicalCircuitBits ((List.finRange (2 ^ k)).flatMap body) x = _
   rw [hstep]
   simp only [List.mem_finRange, ↓reduceIte, key, basisBits_basisIndex]
 
@@ -1339,9 +1162,9 @@ def compileLocalBijection {k n : Nat} (reg tmpReg : Fin k → Fin n)
 theorem compileLocalBijection_toffoliOnly {k n : Nat} (reg tmpReg : Fin k → Fin n)
     (flag : Fin n) (scratch : List (Fin n))
     (f fInv : (Fin k → Bool) → (Fin k → Bool)) :
-    isToffoliOnlyCircuit (compileLocalBijection reg tmpReg flag scratch f fInv) :=
-  isToffoliOnlyCircuit_append
-    (isToffoliOnlyCircuit_append (compileLutXor_toffoliOnly _ _ _ _ _)
+    IsClassicalCircuit (compileLocalBijection reg tmpReg flag scratch f fInv) :=
+  IsClassicalCircuit_append
+    (IsClassicalCircuit_append (compileLutXor_toffoliOnly _ _ _ _ _)
       (compileSwapReg_toffoliOnly _ _))
     (compileLutXor_toffoliOnly _ _ _ _ _)
 
@@ -1372,7 +1195,7 @@ theorem compileLocalBijection_action {k n : Nat} (reg tmpReg : Fin k → Fin n)
     (htmp0 : ∀ j : Fin k, x (tmpReg j) = false)
     (hflag0 : x flag = false)
     (hzero : ∀ s ∈ scratch, x s = false) :
-    toffoliCircuitAction (compileLocalBijection reg tmpReg flag scratch f fInv) x =
+    evalClassicalCircuitBits (compileLocalBijection reg tmpReg flag scratch f fInv) x =
       setRegBits reg (f (reindexBits reg x)) x := by
   have hflag_ne_reg : ∀ i : Fin k, reg i ≠ flag := fun i heq =>
     (List.nodup_append.mp hnd_in).2.2 (reg i) (List.mem_append_left scratch (by simp [regWireList]))
@@ -1380,7 +1203,7 @@ theorem compileLocalBijection_action {k n : Nat} (reg tmpReg : Fin k → Fin n)
   have hsc_ne_reg : ∀ s ∈ scratch, ∀ i : Fin k, reg i ≠ s := fun s hs i heq =>
     (List.nodup_append.mp (List.nodup_append.mp hnd_in).1).2.2 (reg i) (by simp [regWireList]) s hs heq
   unfold compileLocalBijection
-  simp only [toffoliCircuitAction_append]
+  simp only [evalClassicalCircuitBits_append]
   rw [compileLutXor_action reg tmpReg flag scratch f x hlen hnd_in htmp_inj
     hdisj_reg_tmp hdisj_flag_tmp hdisj_sc_tmp hflag0 hzero,
     xorRegBits_eq_setRegBits_of_zero _ x htmp0,
@@ -1440,8 +1263,8 @@ def consReg {k n : Nat} (w : Fin n) (r : Fin k → Fin n) : Fin (k + 1) → Fin 
 
 theorem readRegBits_concatReg {k1 k2 n : Nat} (r1 : Fin k1 → Fin n) (r2 : Fin k2 → Fin n)
     (x : Fin n → Bool) :
-    reindexBits (concatReg r1 r2) x = joinBits (reindexBits r1 x) (reindexBits r2 x) := by
-  funext i; unfold reindexBits concatReg joinBits
+    reindexBits (concatReg r1 r2) x = appendVec (reindexBits r1 x) (reindexBits r2 x) := by
+  funext i; unfold reindexBits concatReg appendVec
   by_cases h : i.val < k1 <;> simp [h]
 
 theorem readRegBits_consReg {k n : Nat} (w : Fin n) (r : Fin k → Fin n) (x : Fin n → Bool) :
@@ -1498,7 +1321,7 @@ theorem concatReg_injective {k1 k2 n : Nat} {r1 : Fin k1 → Fin n} {r2 : Fin k2
 theorem xorRegBits_concatReg {k1 k2 n : Nat} {r1 : Fin k1 → Fin n} {r2 : Fin k2 → Fin n}
     (h1 : Function.Injective r1) (h2 : Function.Injective r2)
     (hdisj : ∀ i j, r1 i ≠ r2 j) (v1 : Fin k1 → Bool) (v2 : Fin k2 → Bool) (x : Fin n → Bool) :
-    xorRegBits (concatReg r1 r2) (joinBits v1 v2) x =
+    xorRegBits (concatReg r1 r2) (appendVec v1 v2) x =
       xorRegBits r2 v2 (xorRegBits r1 v1 x) := by
   have h12 := concatReg_injective h1 h2 hdisj
   funext w
@@ -1507,7 +1330,7 @@ theorem xorRegBits_concatReg {k1 k2 n : Nat} {r1 : Fin k1 → Fin n} {r2 : Fin k
     have hcat : concatReg r1 r2 (Fin.castAdd k2 i) = r1 i := by simp [concatReg, i.isLt]
     rw [← hcat, xorRegBits_apply h12, hcat,
       xorRegBits_outside _ _ (fun j => (hdisj i j).symm), xorRegBits_apply h1]
-    simp [joinBits, i.isLt]
+    simp [appendVec, i.isLt]
   · by_cases hm2 : ∃ j : Fin k2, r2 j = w
     · obtain ⟨j, rfl⟩ := hm2
       have hcat : concatReg r1 r2 (Fin.natAdd k1 j) = r2 j := by
@@ -1515,7 +1338,7 @@ theorem xorRegBits_concatReg {k1 k2 n : Nat} {r1 : Fin k1 → Fin n} {r2 : Fin k
         congr 1; ext; dsimp only; omega
       rw [← hcat, xorRegBits_apply h12, hcat, xorRegBits_apply h2,
         xorRegBits_outside _ _ (fun i => hdisj i j)]
-      simp only [joinBits, Fin.val_natAdd, show ¬ (k1 + j.val < k1) by omega, ↓reduceDIte]
+      simp only [appendVec, Fin.val_natAdd, show ¬ (k1 + j.val < k1) by omega, ↓reduceDIte]
       congr 2; ext; dsimp only; omega
     · have hne1 : ∀ i : Fin k1, r1 i ≠ w := fun i h => hm1 ⟨i, h⟩
       have hne2 : ∀ j : Fin k2, r2 j ≠ w := fun j h => hm2 ⟨j, h⟩
@@ -1619,11 +1442,11 @@ def obliviousReadBit {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
 theorem obliviousReadBit_toffoliOnly {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     (addrReg : Fin hBits → Fin n) (catReg : Fin c → Fin n)
     (idxMap : Fin c → Option (Fin c)) (dst : Fin n) (scratch : List (Fin n)) :
-    isToffoliOnlyCircuit (obliviousReadBit hc addrReg catReg idxMap dst scratch) := by
-  apply isToffoliOnlyCircuit_flatMap
+    IsClassicalCircuit (obliviousReadBit hc addrReg catReg idxMap dst scratch) := by
+  apply IsClassicalCircuit_flatMap
   intro i _
   cases idxMap i with
-  | none => exact isToffoliOnlyCircuit_nil
+  | none => exact IsClassicalCircuit_nil
   | some j => exact mcxCleanWires_toffoliOnly _ _ _
 
 theorem obliviousReadBit_length_le {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
@@ -1662,7 +1485,7 @@ theorem obliviousReadBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     (hdisj_cat_sc : ∀ j : Fin c, ∀ s ∈ scratch, catReg j ≠ s)
     (hdisj_cat_dst : ∀ j : Fin c, catReg j ≠ dst)
     (hzero : ∀ s ∈ scratch, x s = false) :
-    toffoliCircuitAction (obliviousReadBit hc addrReg catReg idxMap dst scratch) x =
+    evalClassicalCircuitBits (obliviousReadBit hc addrReg catReg idxMap dst scratch) x =
       let h := (basisIndex (reindexBits addrReg x)).val
       if hh : h < c then
         match idxMap ⟨h, hh⟩ with
@@ -1682,7 +1505,7 @@ theorem obliviousReadBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
         mcxCleanWires ((catReg j, true) :: regMatchPattern addrReg pat) scratch dst
   have hbody_step : ∀ (i : Fin c) (z : Fin n → Bool),
       (∀ s ∈ scratch, z s = false) →
-      toffoliCircuitAction (body i) z =
+      evalClassicalCircuitBits (body i) z =
         if (basisIndex (reindexBits addrReg z)).val = i.val then
           match idxMap i with
           | some j => if z (catReg j) then flipBit z dst else z
@@ -1691,7 +1514,7 @@ theorem obliviousReadBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     intro i z hz
     dsimp only [body]
     cases hm : idxMap i with
-    | none => simp [toffoliCircuitAction]
+    | none => simp [evalClassicalCircuitBits]
     | some j =>
         let idxH : Fin (2 ^ hBits) := ⟨i.val, Nat.lt_of_lt_of_le i.isLt hc⟩
         let ctrls := (catReg j, true) :: regMatchPattern addrReg (basisBits idxH)
@@ -1728,7 +1551,7 @@ theorem obliviousReadBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
   let L : List (Fin c) := List.finRange c
   have hdisp : ∀ (M : List (Fin c)), M.Nodup → ∀ (z : Fin n → Bool),
       (∀ s ∈ scratch, z s = false) →
-      toffoliCircuitAction (M.flatMap body) z =
+      evalClassicalCircuitBits (M.flatMap body) z =
         let h := (basisIndex (reindexBits addrReg z)).val
         if hh : h < c then
           if memFinBool (⟨h, hh⟩ : Fin c) M then
@@ -1739,11 +1562,11 @@ theorem obliviousReadBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
         else z := by
     intro M hndM
     induction M with
-    | nil => intro z _; simp [toffoliCircuitAction, memFinBool]
+    | nil => intro z _; simp [evalClassicalCircuitBits, memFinBool]
     | cons a tl ih =>
         intro z hz
         have hnc := List.nodup_cons.mp hndM
-        simp only [List.flatMap_cons, toffoliCircuitAction_append, hbody_step a z hz]
+        simp only [List.flatMap_cons, evalClassicalCircuitBits_append, hbody_step a z hz]
         by_cases ha : (basisIndex (reindexBits addrReg z)).val = a.val
         · simp only [ha, ↓reduceIte]
           have hha : (basisIndex (reindexBits addrReg z)).val < c := ha ▸ a.isLt
@@ -1771,7 +1594,7 @@ theorem obliviousReadBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
             simp only [hh, ↓reduceDIte, memFinBool, hne, ↓reduceIte]
           · simp only [hh, ↓reduceDIte]
   unfold obliviousReadBit
-  change toffoliCircuitAction (L.flatMap body) x = _
+  change evalClassicalCircuitBits (L.flatMap body) x = _
   rw [hdisp L (List.nodup_finRange c) x hzero]
   dsimp only
   by_cases hh : (basisIndex (reindexBits addrReg x)).val < c
@@ -1790,9 +1613,9 @@ def obliviousReadWindow {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
 theorem obliviousReadWindow_toffoliOnly {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     (addrReg : Fin hBits → Fin n) (catReg : Fin c → Fin n)
     (winReg : Fin 3 → Fin n) (scratch : List (Fin n)) :
-    isToffoliOnlyCircuit (obliviousReadWindow hc addrReg catReg winReg scratch) :=
-  isToffoliOnlyCircuit_append
-    (isToffoliOnlyCircuit_append (obliviousReadBit_toffoliOnly hc _ _ _ _ _)
+    IsClassicalCircuit (obliviousReadWindow hc addrReg catReg winReg scratch) :=
+  IsClassicalCircuit_append
+    (IsClassicalCircuit_append (obliviousReadBit_toffoliOnly hc _ _ _ _ _)
       (obliviousReadBit_toffoliOnly hc _ _ _ _ _))
     (obliviousReadBit_toffoliOnly hc _ _ _ _ _)
 
@@ -1822,7 +1645,7 @@ theorem obliviousReadWindow_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     (hdisj_cat_sc : ∀ j : Fin c, ∀ s ∈ scratch, catReg j ≠ s)
     (hdisj_cat_win : ∀ j : Fin c, ∀ k : Fin 3, catReg j ≠ winReg k)
     (hzero : ∀ s ∈ scratch, x s = false) :
-    toffoliCircuitAction (obliviousReadWindow hc addrReg catReg winReg scratch) x =
+    evalClassicalCircuitBits (obliviousReadWindow hc addrReg catReg winReg scratch) x =
       xorRegBits winReg (readWindow3 (reindexBits addrReg x) (reindexBits catReg x)) x := by
   have hnd_dst : ∀ k : Fin 3, (regWireList addrReg ++ scratch ++ [winReg k]).Nodup := fun k => by
     rw [List.nodup_append]
@@ -1843,7 +1666,7 @@ theorem obliviousReadWindow_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     · cases b <;> simp [reindexBits, flipBit, hdisj_cat_win j k]
     · cases b <;> simp [flipBit, (hdisj_win_sc k s hs).symm]
   unfold obliviousReadWindow
-  simp only [toffoliCircuitAction_append]
+  simp only [evalClassicalCircuitBits_append]
   -- Bit 0
   rw [obliviousReadBit_action hc addrReg catReg (leftNeighborIdx c) (winReg 0) scratch x
     hlen (hnd_dst 0) hdisj_cat_addr hdisj_cat_sc (fun j => hdisj_cat_win j 0) hzero]
@@ -1956,8 +1779,8 @@ def obliviousXorCatBit {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
 theorem obliviousXorCatBit_toffoliOnly {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     (flipAddrReg : Fin hBits → Fin n) (flipBitWire : Fin n)
     (catReg : Fin c → Fin n) (scratch : List (Fin n)) :
-    isToffoliOnlyCircuit (obliviousXorCatBit hc flipAddrReg flipBitWire catReg scratch) :=
-  isToffoliOnlyCircuit_flatMap (fun _ _ => mcxCleanWires_toffoliOnly _ _ _)
+    IsClassicalCircuit (obliviousXorCatBit hc flipAddrReg flipBitWire catReg scratch) :=
+  IsClassicalCircuit_flatMap (fun _ _ => mcxCleanWires_toffoliOnly _ _ _)
 
 theorem obliviousXorCatBit_length_le {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     (flipAddrReg : Fin hBits → Fin n) (flipBitWire : Fin n)
@@ -1987,7 +1810,7 @@ theorem obliviousXorCatBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     (hdisj_cat_fb : ∀ j : Fin c, catReg j ≠ flipBitWire)
     (hdisj_cat_sc : ∀ j : Fin c, ∀ s ∈ scratch, catReg j ≠ s)
     (hzero : ∀ s ∈ scratch, x s = false) :
-    toffoliCircuitAction (obliviousXorCatBit hc flipAddrReg flipBitWire catReg scratch) x =
+    evalClassicalCircuitBits (obliviousXorCatBit hc flipAddrReg flipBitWire catReg scratch) x =
       setRegBits catReg
         (applyFlipBit (reindexBits catReg x) (reindexBits flipAddrReg x) (x flipBitWire)) x := by
   let body : Fin c → CircuitCode n := fun i =>
@@ -1995,7 +1818,7 @@ theorem obliviousXorCatBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     mcxCleanWires ((flipBitWire, true) :: regMatchPattern flipAddrReg pat) scratch (catReg i)
   have hbody_step : ∀ (i : Fin c) (z : Fin n → Bool),
       (∀ s ∈ scratch, z s = false) →
-      toffoliCircuitAction (body i) z =
+      evalClassicalCircuitBits (body i) z =
         if z flipBitWire && decide ((basisIndex (reindexBits flipAddrReg z)).val = i.val) then
           flipBit z (catReg i)
         else z := by
@@ -2032,7 +1855,7 @@ theorem obliviousXorCatBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     · rw [decide_eq_false (fun h => hi (heq_iff.mp h)), decide_eq_false hi]
   have hdisp : ∀ (M : List (Fin c)), M.Nodup → ∀ (z : Fin n → Bool),
       (∀ s ∈ scratch, z s = false) →
-      toffoliCircuitAction (M.flatMap body) z =
+      evalClassicalCircuitBits (M.flatMap body) z =
         if z flipBitWire then
           let h := (basisIndex (reindexBits flipAddrReg z)).val
           if hh : h < c then
@@ -2041,11 +1864,11 @@ theorem obliviousXorCatBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
         else z := by
     intro M hndM
     induction M with
-    | nil => intro z _; simp [toffoliCircuitAction, memFinBool]
+    | nil => intro z _; simp [evalClassicalCircuitBits, memFinBool]
     | cons a tl ih =>
         intro z hz
         have hnc := List.nodup_cons.mp hndM
-        simp only [List.flatMap_cons, toffoliCircuitAction_append, hbody_step a z hz]
+        simp only [List.flatMap_cons, evalClassicalCircuitBits_append, hbody_step a z hz]
         cases hfb : z flipBitWire with
         | false =>
             simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte]
@@ -2075,7 +1898,7 @@ theorem obliviousXorCatBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
                 simp only [hh, ↓reduceDIte, memFinBool, hne, ↓reduceIte]
               · simp only [hh, ↓reduceDIte]
   unfold obliviousXorCatBit
-  change toffoliCircuitAction ((List.finRange c).flatMap body) x = _
+  change evalClassicalCircuitBits ((List.finRange c).flatMap body) x = _
   rw [hdisp (List.finRange c) (List.nodup_finRange c) x hzero]
   funext w
   unfold applyFlipBit
@@ -2173,7 +1996,7 @@ def ObliviousStepRegs.ScratchZero {N s hBits c : Nat} (R : ObliviousStepRegs N s
 /-- Pack `(cfg', flipAddr, flipBit)` into a single `(s + hBits + 1)`-bit vector. -/
 def packLocalStepOut {s hBits : Nat}
     (res : (Fin s → Bool) × (Fin hBits → Bool) × Bool) : Fin (s + hBits + 1) → Bool :=
-  joinBits (joinBits res.1 res.2.1) (fun _ : Fin 1 => res.2.2)
+  appendVec (appendVec res.1 res.2.1) (fun _ : Fin 1 => res.2.2)
 
 /-- Unpack `(cfg, win)` from a single `(s + 3)`-bit vector and apply `localStep`. -/
 def packLocalStep {s hBits : Nat}
@@ -2198,35 +2021,35 @@ def packControlledLocalStep {s hBits : Nat}
 theorem packLocalStep_joinBits {s hBits : Nat}
     (localStep : (Fin s → Bool) → (Fin 3 → Bool) → (Fin s → Bool) × (Fin hBits → Bool) × Bool)
     (cfg : Fin s → Bool) (win : Fin 3 → Bool) :
-    packLocalStep localStep (joinBits cfg win) = packLocalStepOut (localStep cfg win) := by
+    packLocalStep localStep (appendVec cfg win) = packLocalStepOut (localStep cfg win) := by
   unfold packLocalStep
-  have h1 : (fun i : Fin s => joinBits cfg win (Fin.castAdd 3 i)) = cfg :=
-    funext (fun i => by simp [joinBits, i.isLt])
-  have h2 : (fun k : Fin 3 => joinBits cfg win (Fin.natAdd s k)) = win :=
+  have h1 : (fun i : Fin s => appendVec cfg win (Fin.castAdd 3 i)) = cfg :=
+    funext (fun i => by simp [appendVec, i.isLt])
+  have h2 : (fun k : Fin 3 => appendVec cfg win (Fin.natAdd s k)) = win :=
     funext (fun k => by
-      simp only [joinBits, Fin.val_natAdd, show ¬ (s + k.val < s) by omega, ↓reduceDIte]
+      simp only [appendVec, Fin.val_natAdd, show ¬ (s + k.val < s) by omega, ↓reduceDIte]
       congr 1; ext; dsimp only; omega)
   rw [h1, h2]
 
 theorem packControlledLocalStep_cases {s hBits : Nat}
     (localStep : (Fin s → Bool) → (Fin 3 → Bool) → (Fin s → Bool) × (Fin hBits → Bool) × Bool)
     (en : Bool) (cfg : Fin s → Bool) (win : Fin 3 → Bool) :
-    packControlledLocalStep localStep (Fin.cases en (joinBits cfg win)) =
+    packControlledLocalStep localStep (Fin.cases en (appendVec cfg win)) =
       if en then packLocalStepOut (localStep cfg win)
       else packLocalStepOut (cfg, fun _ => false, false) := by
   unfold packControlledLocalStep
-  have h1 : (fun i : Fin s => (Fin.cases en (joinBits cfg win) : Fin (s + 3 + 1) → Bool) (Fin.castAdd 3 i).succ) = cfg :=
-    funext (fun i => by simp [joinBits, i.isLt])
-  have h2 : (fun k : Fin 3 => (Fin.cases en (joinBits cfg win) : Fin (s + 3 + 1) → Bool) (Fin.natAdd s k).succ) = win :=
+  have h1 : (fun i : Fin s => (Fin.cases en (appendVec cfg win) : Fin (s + 3 + 1) → Bool) (Fin.castAdd 3 i).succ) = cfg :=
+    funext (fun i => by simp [appendVec, i.isLt])
+  have h2 : (fun k : Fin 3 => (Fin.cases en (appendVec cfg win) : Fin (s + 3 + 1) → Bool) (Fin.natAdd s k).succ) = win :=
     funext (fun k => by
-      simp only [Fin.cases_succ, joinBits, Fin.val_natAdd, show ¬ (s + k.val < s) by omega, ↓reduceDIte]
+      simp only [Fin.cases_succ, appendVec, Fin.val_natAdd, show ¬ (s + k.val < s) by omega, ↓reduceDIte]
       congr 1; ext; dsimp only; omega)
   simp only [Fin.cases_zero]
   change (if en then packLocalStepOut (localStep
-      (fun i : Fin s => (Fin.cases en (joinBits cfg win) : Fin (s + 3 + 1) → Bool) (Fin.castAdd 3 i).succ)
-      (fun k : Fin 3 => (Fin.cases en (joinBits cfg win) : Fin (s + 3 + 1) → Bool) (Fin.natAdd s k).succ))
+      (fun i : Fin s => (Fin.cases en (appendVec cfg win) : Fin (s + 3 + 1) → Bool) (Fin.castAdd 3 i).succ)
+      (fun k : Fin 3 => (Fin.cases en (appendVec cfg win) : Fin (s + 3 + 1) → Bool) (Fin.natAdd s k).succ))
     else packLocalStepOut (
-      (fun i : Fin s => (Fin.cases en (joinBits cfg win) : Fin (s + 3 + 1) → Bool) (Fin.castAdd 3 i).succ),
+      (fun i : Fin s => (Fin.cases en (appendVec cfg win) : Fin (s + 3 + 1) → Bool) (Fin.castAdd 3 i).succ),
       fun _ => false, false)) = _
   rw [h1, h2]
 
@@ -2262,15 +2085,15 @@ def compileObliviousInvolution {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
 
 theorem compileObliviousInvolution_toffoliOnly {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
     (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c) :
-    isToffoliOnlyCircuit (compileObliviousInvolution hc R inv) := by
+    IsClassicalCircuit (compileObliviousInvolution hc R inv) := by
   unfold compileObliviousInvolution
-  exact isToffoliOnlyCircuit_append
-    (isToffoliOnlyCircuit_append
-      (isToffoliOnlyCircuit_append
-        (isToffoliOnlyCircuit_append
-          (isToffoliOnlyCircuit_append
-            (isToffoliOnlyCircuit_append
-              (isToffoliOnlyCircuit_append
+  exact IsClassicalCircuit_append
+    (IsClassicalCircuit_append
+      (IsClassicalCircuit_append
+        (IsClassicalCircuit_append
+          (IsClassicalCircuit_append
+            (IsClassicalCircuit_append
+              (IsClassicalCircuit_append
                 (obliviousReadWindow_toffoliOnly hc _ _ _ _)
                 (compileLutXor_toffoliOnly _ _ _ _ _))
               (obliviousReadWindow_toffoliOnly hc _ _ _ _))
@@ -2354,17 +2177,120 @@ private theorem nodup_split_blocks {α : Type} {A B C D E F G : List α}
     fun x hx y hy => h6.2.2 x (by simp [hx]) y hy,
     fun x hx y hy => h6.2.2 x (by simp [hx]) y hy⟩
 
-/-- **Exact Zero-Garbage Action Theorem (`compileObliviousInvolution_exact_action`)**:
-    Starting from any state `x` with clean scratch wires `R.ScratchZero x`,
-    `compileObliviousInvolution` updates `(cfg, cat)` to `evalLocalCatInvolution inv (cfg, cat)`
-    and restores every clean scratch wire back to `false` while leaving all external wires untouched. -/
-theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
-    (R : ObliviousStepRegs N s hBits c) (hV : R.Valid)
-    (inv : LocalCatInvolution s hBits c) (x : Fin N → Bool) (hZ : R.ScratchZero x) :
-    let st' := evalLocalCatInvolution inv (reindexBits R.cfg x, reindexBits R.cat x)
-    toffoliCircuitAction (compileObliviousInvolution hc R inv) x =
-      setRegBits R.cfg st'.1 (setRegBits R.cat st'.2 x) := by
-  obtain ⟨hndAll, hscS, hscH⟩ := hV
+private theorem obliviousStepRegs_base_in_valid {N s hBits c : Nat}
+    (R : ObliviousStepRegs N s hBits c) (hV : R.Valid) :
+    (regWireList (concatReg R.cfg R.win) ++ R.mcxScratch ++ [R.lutFlag]).Nodup ∧
+    (regWireList (concatReg R.cfgNext R.win) ++ R.mcxScratch ++ [R.lutFlag]).Nodup ∧
+    (∀ i j, concatReg (concatReg R.cfgNext R.flipAddr) (fun _ : Fin 1 => R.flipBit) j ≠
+      concatReg R.cfg R.win i) ∧
+    (∀ i j, concatReg (concatReg R.cfg R.flipAddr) (fun _ : Fin 1 => R.flipBit) j ≠
+      concatReg R.cfgNext R.win i) := by
+  have hB := nodup_split_blocks (A := regWireList R.cfg) (B := regWireList R.cat)
+    (C := regWireList R.win) (D := regWireList R.cfgNext) (E := regWireList R.flipAddr)
+    (F := [R.flipBit, R.lutFlag]) (G := R.mcxScratch) hV.1
+  obtain ⟨hndCfg, _, hndWin, hndNext, _, _, hndSc,
+    _, hCfgWin, hCfgNext, hCfgFA, hCfgF, hCfgSc,
+    _, _, _, _, _,
+    hWinNext, hWinFA, hWinF, hWinSc,
+    hNextFA, hNextF, hNextSc,
+    _, _, hFSc⟩ := hB
+  have mCfg : ∀ i, R.cfg i ∈ regWireList R.cfg := fun i => by simp [regWireList]
+  have mWin : ∀ k, R.win k ∈ regWireList R.win := fun k => by simp [regWireList]
+  have mNext : ∀ i, R.cfgNext i ∈ regWireList R.cfgNext := fun i => by simp [regWireList]
+  have mFA : ∀ j, R.flipAddr j ∈ regWireList R.flipAddr := fun j => by simp [regWireList]
+  have mFB : R.flipBit ∈ ([R.flipBit, R.lutFlag] : List (Fin N)) := by simp
+  have mLF : R.lutFlag ∈ ([R.flipBit, R.lutFlag] : List (Fin N)) := by simp
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [regWireList_concatReg, List.nodup_append]
+    refine ⟨List.nodup_append.mpr ⟨List.nodup_append.mpr ⟨hndCfg, hndWin, hCfgWin⟩, hndSc,
+      fun a ha b hb => by rcases List.mem_append.mp ha with h | h; exact hCfgSc a h b hb; exact hWinSc a h b hb⟩,
+      nodup_single _, fun a ha b hb => by
+        simp only [List.mem_singleton] at hb; subst hb
+        rcases List.mem_append.mp ha with ha1 | haS
+        · rcases List.mem_append.mp ha1 with h | h; exact hCfgF a h _ mLF; exact hWinF a h _ mLF
+        · exact (hFSc _ mLF a haS).symm⟩
+  · rw [regWireList_concatReg, List.nodup_append]
+    refine ⟨List.nodup_append.mpr ⟨List.nodup_append.mpr ⟨hndNext, hndWin, fun a ha b hb => (hWinNext b hb a ha).symm⟩, hndSc,
+      fun a ha b hb => by rcases List.mem_append.mp ha with h | h; exact hNextSc a h b hb; exact hWinSc a h b hb⟩,
+      nodup_single _, fun a ha b hb => by
+        simp only [List.mem_singleton] at hb; subst hb
+        rcases List.mem_append.mp ha with ha1 | haS
+        · rcases List.mem_append.mp ha1 with h | h; exact hNextF a h _ mLF; exact hWinF a h _ mLF
+        · exact (hFSc _ mLF a haS).symm⟩
+  · intro i j
+    unfold concatReg; split
+    · split <;> split
+      · exact (hCfgNext _ (mCfg _) _ (mNext _)).symm
+      · exact (hWinNext _ (mWin _) _ (mNext _)).symm
+      · exact (hCfgFA _ (mCfg _) _ (mFA _)).symm
+      · exact (hWinFA _ (mWin _) _ (mFA _)).symm
+    · split
+      · exact (hCfgF _ (mCfg _) _ mFB).symm
+      · exact (hWinF _ (mWin _) _ mFB).symm
+  · intro i j
+    unfold concatReg; split
+    · split <;> split
+      · exact hCfgNext _ (mCfg _) _ (mNext _)
+      · exact hCfgWin _ (mCfg _) _ (mWin _)
+      · exact (hNextFA _ (mNext _) _ (mFA _)).symm
+      · exact (hWinFA _ (mWin _) _ (mFA _)).symm
+    · split
+      · exact (hNextF _ (mNext _) _ mFB).symm
+      · exact (hWinF _ (mWin _) _ mFB).symm
+
+/-- Shared 8-step zero-garbage action core unifying uncontrolled and controlled oblivious
+    involution compilation. -/
+private theorem compileObliviousInvolutionCore_exact_action {N s hBits c inLen : Nat}
+    (hc : c ≤ 2 ^ hBits) (R : ObliviousStepRegs N s hBits c) (hV : R.Valid)
+    (inv : LocalCatInvolution s hBits c)
+    (in1 in2 : Fin inLen → Fin N)
+    (F : (Fin inLen → Bool) → (Fin (s + hBits + 1) → Bool))
+    (doStep : Bool)
+    (hscIn : inLen ≤ R.mcxScratch.length + 2)
+    (hndIn1 : (regWireList in1 ++ R.mcxScratch ++ [R.lutFlag]).Nodup)
+    (hndIn2 : (regWireList in2 ++ R.mcxScratch ++ [R.lutFlag]).Nodup)
+    (hOut1_ne_in1 : ∀ i j,
+      concatReg (concatReg R.cfgNext R.flipAddr) (fun _ : Fin 1 => R.flipBit) j ≠ in1 i)
+    (hOut2_ne_in2 : ∀ i j,
+      concatReg (concatReg R.cfg R.flipAddr) (fun _ : Fin 1 => R.flipBit) j ≠ in2 i)
+    (x : Fin N → Bool) (hZ : R.ScratchZero x)
+    (hF1 : ∀ x1 : Fin N → Bool,
+      reindexBits R.cfg x1 = reindexBits R.cfg x →
+      reindexBits R.win x1 =
+        readWindow3 (fun j => reindexBits R.cfg x (inv.headReg.wires j)) (reindexBits R.cat x) →
+      (∀ w, w ∉ R.allWires → x1 w = x w) →
+      F (reindexBits in1 x1) =
+        packLocalStepOut (if doStep then
+          inv.localStep (reindexBits R.cfg x)
+            (readWindow3 (fun j => reindexBits R.cfg x (inv.headReg.wires j)) (reindexBits R.cat x))
+        else (reindexBits R.cfg x, fun _ => false, false)))
+    (hF2 :
+      let cfg0 := reindexBits R.cfg x
+      let tau0 := reindexBits R.cat x
+      let win0 := readWindow3 (fun j => cfg0 (inv.headReg.wires j)) tau0
+      let res := if doStep then inv.localStep cfg0 win0 else (cfg0, fun _ => false, false)
+      let tau1 := applyFlipBit tau0 res.2.1 res.2.2
+      let win1 := readWindow3 (fun j => res.1 (inv.headReg.wires j)) tau1
+      ∀ x5 : Fin N → Bool,
+        reindexBits R.cfgNext x5 = res.1 →
+        reindexBits R.win x5 = win1 →
+        (∀ w, w ∉ R.allWires → x5 w = x w) →
+        F (reindexBits in2 x5) = packLocalStepOut (cfg0, res.2.1, res.2.2)) :
+    let headCfg : Fin hBits → Fin N := fun j => R.cfg (inv.headReg.wires j)
+    let headNext : Fin hBits → Fin N := fun j => R.cfgNext (inv.headReg.wires j)
+    let read1 := obliviousReadWindow hc headCfg R.cat R.win R.mcxScratch
+    let read2 := obliviousReadWindow hc headNext R.cat R.win R.mcxScratch
+    let out1 := concatReg (concatReg R.cfgNext R.flipAddr) (fun _ : Fin 1 => R.flipBit)
+    let out2 := concatReg (concatReg R.cfg R.flipAddr) (fun _ : Fin 1 => R.flipBit)
+    let st' := if doStep then evalLocalCatInvolution inv (reindexBits R.cfg x, reindexBits R.cat x)
+               else (reindexBits R.cfg x, reindexBits R.cat x)
+    evalClassicalCircuitBits
+      (read1 ++ compileLutXor in1 out1 R.lutFlag R.mcxScratch F ++ read1 ++
+       obliviousXorCatBit hc R.flipAddr R.flipBit R.cat R.mcxScratch ++
+       read2 ++ compileLutXor in2 out2 R.lutFlag R.mcxScratch F ++ read2 ++
+       compileSwapReg R.cfg R.cfgNext) x =
+    setRegBits R.cfg st'.1 (setRegBits R.cat st'.2 x) := by
+  obtain ⟨hndAll, _, hscH⟩ := hV
   have hB := nodup_split_blocks (A := regWireList R.cfg) (B := regWireList R.cat)
     (C := regWireList R.win) (D := regWireList R.cfgNext) (E := regWireList R.flipAddr)
     (F := [R.flipBit, R.lutFlag]) (G := R.mcxScratch) hndAll
@@ -2390,89 +2316,51 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
   have mLF : R.lutFlag ∈ ([R.flipBit, R.lutFlag] : List (Fin N)) := by simp
   let headCfg : Fin hBits → Fin N := fun j => R.cfg (inv.headReg.wires j)
   let headNext : Fin hBits → Fin N := fun j => R.cfgNext (inv.headReg.wires j)
-  have hHeadCfgInj : Function.Injective headCfg := fun a b h => inv.headReg.inj a b (hCfgInj h)
-  have hHeadNextInj : Function.Injective headNext := fun a b h => inv.headReg.inj a b (hNextInj h)
   have hndHeadCfgSc : (regWireList headCfg ++ R.mcxScratch).Nodup :=
-    List.nodup_append.mpr ⟨regWireList_nodup_of_inj hHeadCfgInj, hndSc, fun a ha b hb => by
-      obtain ⟨j, _, rfl⟩ := List.mem_map.mp ha; exact hCfgSc _ (mCfg _) b hb⟩
+    List.nodup_append.mpr ⟨regWireList_nodup_of_inj (fun a b h => inv.headReg.inj a b (hCfgInj h)), hndSc,
+      fun a ha b hb => by obtain ⟨j, _, rfl⟩ := List.mem_map.mp ha; exact hCfgSc _ (mCfg _) b hb⟩
   have hndHeadNextSc : (regWireList headNext ++ R.mcxScratch).Nodup :=
-    List.nodup_append.mpr ⟨regWireList_nodup_of_inj hHeadNextInj, hndSc, fun a ha b hb => by
-      obtain ⟨j, _, rfl⟩ := List.mem_map.mp ha; exact hNextSc _ (mNext _) b hb⟩
-  -- Abbreviations for semantic values
+    List.nodup_append.mpr ⟨regWireList_nodup_of_inj (fun a b h => inv.headReg.inj a b (hNextInj h)), hndSc,
+      fun a ha b hb => by obtain ⟨j, _, rfl⟩ := List.mem_map.mp ha; exact hNextSc _ (mNext _) b hb⟩
   let cfg0 := reindexBits R.cfg x
   let tau0 := reindexBits R.cat x
   let win0 := readWindow3 (fun j => cfg0 (inv.headReg.wires j)) tau0
-  let res := inv.localStep cfg0 win0
+  let res : (Fin s → Bool) × (Fin hBits → Bool) × Bool :=
+    if doStep then inv.localStep cfg0 win0 else (cfg0, fun _ => false, false)
   let cfg1 := res.1
   let fa1 := res.2.1
   let fb1 := res.2.2
   let tau1 := applyFlipBit tau0 fa1 fb1
   let win1 := readWindow3 (fun j => cfg1 (inv.headReg.wires j)) tau1
-  have hinv_loc : inv.localStep cfg1 win1 = (cfg0, fa1, fb1) := inv.involution_local cfg0 tau0
-  -- Convenience `out1`, `out2` injectivity & `in1`, `in2` `Nodup`
+  have hst_eq : (cfg1, tau1) =
+      (if doStep then evalLocalCatInvolution inv (cfg0, tau0) else (cfg0, tau0)) := by
+    cases doStep with
+    | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte, cfg1, tau1, res, fa1, fb1, applyFlipBit]
+    | true =>
+        simp only [↓reduceIte, cfg1, tau1, res, fa1, fb1, evalLocalCatInvolution]; rfl
   let fbReg : Fin 1 → Fin N := fun _ => R.flipBit
   have hFBRegInj : Function.Injective fbReg := fun a b _ => Fin.ext (by omega)
   let out1 := concatReg (concatReg R.cfgNext R.flipAddr) fbReg
   let out2 := concatReg (concatReg R.cfg R.flipAddr) fbReg
-  have hNextFA_disj : ∀ i j, R.cfgNext i ≠ R.flipAddr j := fun i j => hNextFA _ (mNext i) _ (mFA j)
-  have hCfgFA_disj : ∀ i j, R.cfg i ≠ R.flipAddr j := fun i j => hCfgFA _ (mCfg i) _ (mFA j)
   have hOut1Inj : Function.Injective out1 :=
-    concatReg_injective (concatReg_injective hNextInj hFAInj hNextFA_disj) hFBRegInj
-      (fun a _ => by
+    concatReg_injective (concatReg_injective hNextInj hFAInj (fun i j => hNextFA _ (mNext i) _ (mFA j)))
+      hFBRegInj (fun a _ => by
         dsimp only [concatReg]; split
         · exact hNextF _ (mNext _) _ mFB
         · exact hFAF _ (mFA _) _ mFB)
   have hOut2Inj : Function.Injective out2 :=
-    concatReg_injective (concatReg_injective hCfgInj hFAInj hCfgFA_disj) hFBRegInj
-      (fun a _ => by
+    concatReg_injective (concatReg_injective hCfgInj hFAInj (fun i j => hCfgFA _ (mCfg i) _ (mFA j)))
+      hFBRegInj (fun a _ => by
         dsimp only [concatReg]; split
         · exact hCfgF _ (mCfg _) _ mFB
         · exact hFAF _ (mFA _) _ mFB)
-  have hndIn1 : (regWireList (concatReg R.cfg R.win) ++ R.mcxScratch ++ [R.lutFlag]).Nodup := by
-    rw [regWireList_concatReg, List.nodup_append]
-    refine ⟨List.nodup_append.mpr ⟨List.nodup_append.mpr ⟨hndCfg, hndWin, hCfgWin⟩, hndSc,
-      fun a ha b hb => by rcases List.mem_append.mp ha with h | h; exact hCfgSc a h b hb; exact hWinSc a h b hb⟩,
-      nodup_single _, fun a ha b hb => by
-        simp only [List.mem_singleton] at hb; subst hb
-        rcases List.mem_append.mp ha with ha1 | haS
-        · rcases List.mem_append.mp ha1 with h | h; exact hCfgF a h _ mLF; exact hWinF a h _ mLF
-        · exact (hFSc _ mLF a haS).symm⟩
-  have hndIn2 : (regWireList (concatReg R.cfgNext R.win) ++ R.mcxScratch ++ [R.lutFlag]).Nodup := by
-    rw [regWireList_concatReg, List.nodup_append]
-    refine ⟨List.nodup_append.mpr ⟨List.nodup_append.mpr ⟨hndNext, hndWin, fun a ha b hb => (hWinNext b hb a ha).symm⟩, hndSc,
-      fun a ha b hb => by rcases List.mem_append.mp ha with h | h; exact hNextSc a h b hb; exact hWinSc a h b hb⟩,
-      nodup_single _, fun a ha b hb => by
-        simp only [List.mem_singleton] at hb; subst hb
-        rcases List.mem_append.mp ha with ha1 | haS
-        · rcases List.mem_append.mp ha1 with h | h; exact hNextF a h _ mLF; exact hWinF a h _ mLF
-        · exact (hFSc _ mLF a haS).symm⟩
   have hndFBCtrl : (R.flipBit :: regWireList R.flipAddr ++ R.mcxScratch).Nodup := by
     rw [List.cons_append, List.nodup_cons]
     refine ⟨fun hm => ?_, List.nodup_append.mpr ⟨hndFA, hndSc, hFASc⟩⟩
     rcases List.mem_append.mp hm with h1 | h2
     · exact hFAF _ h1 _ mFB rfl
     · exact hFSc _ mFB _ h2 rfl
-  -- Disjointness helpers for `out1` and `out2`
-  have hOut1_ne_in1 : ∀ i j, out1 j ≠ concatReg R.cfg R.win i := fun i j => by
-    unfold out1 concatReg; split
-    · split <;> split
-      · exact (hCfgNext _ (mCfg _) _ (mNext _)).symm
-      · exact (hWinNext _ (mWin _) _ (mNext _)).symm
-      · exact (hCfgFA _ (mCfg _) _ (mFA _)).symm
-      · exact (hWinFA _ (mWin _) _ (mFA _)).symm
-    · split
-      · exact (hCfgF _ (mCfg _) _ mFB).symm
-      · exact (hWinF _ (mWin _) _ mFB).symm
-  have hOut2_ne_in2 : ∀ i j, out2 j ≠ concatReg R.cfgNext R.win i := fun i j => by
-    unfold out2 concatReg; split
-    · split <;> split
-      · exact hCfgNext _ (mCfg _) _ (mNext _)
-      · exact hCfgWin _ (mCfg _) _ (mWin _)
-      · exact (hNextFA _ (mNext _) _ (mFA _)).symm
-      · exact (hWinFA _ (mWin _) _ (mFA _)).symm
-    · split
-      · exact (hNextF _ (mNext _) _ mFB).symm
-      · exact (hWinF _ (mWin _) _ mFB).symm
   have hOut1_ne_lf : ∀ j, R.lutFlag ≠ out1 j := fun j => by
     unfold out1 concatReg; split <;> (try split)
     · exact (hNextF _ (mNext _) _ mLF).symm
@@ -2495,8 +2383,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     · exact hFSc _ mFB s0 hs0
   -- Execute all 8 steps.
   dsimp only
-  unfold compileObliviousInvolution
-  simp only [toffoliCircuitAction_append]
+  simp only [evalClassicalCircuitBits_append]
   -- Step 1: read `win0`
   rw [obliviousReadWindow_action hc headCfg R.cat R.win R.mcxScratch x hscH hndHeadCfgSc hWinInj
     (fun k i => (hCfgWin _ (mCfg _) _ (mWin k)).symm)
@@ -2512,14 +2399,13 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     dsimp only [x1]; rw [setRegBits_outside _ _ (fun k => hWinF _ (mWin k) _ mLF), hZ.2.2.2.2.1]
   have hx1_sc : ∀ s0 ∈ R.mcxScratch, x1 s0 = false := fun s0 hs0 => by
     dsimp only [x1]; rw [setRegBits_outside _ _ (fun k => hWinSc _ (mWin k) s0 hs0), hZ.2.2.2.2.2 s0 hs0]
-  rw [compileLutXor_action (concatReg R.cfg R.win) out1 R.lutFlag R.mcxScratch
-    (packLocalStep inv.localStep) x1 hscS hndIn1 hOut1Inj hOut1_ne_in1 hOut1_ne_lf hOut1_ne_sc hx1_lf hx1_sc]
-  have hx1_in1 : reindexBits (concatReg R.cfg R.win) x1 = joinBits cfg0 win0 := by
-    rw [readRegBits_concatReg]
-    congr 1
-    · exact readRegBits_setRegBits_disjoint (fun i k => (hCfgWin _ (mCfg i) _ (mWin k)).symm) win0 x
-    · exact readRegBits_setRegBits hWinInj win0 x
-  rw [hx1_in1, packLocalStep_joinBits]
+  rw [compileLutXor_action in1 out1 R.lutFlag R.mcxScratch F x1 hscIn hndIn1 hOut1Inj
+    hOut1_ne_in1 hOut1_ne_lf hOut1_ne_sc hx1_lf hx1_sc]
+  have hx1_ext : ∀ w, w ∉ R.allWires → x1 w = x w := fun w hw =>
+    setRegBits_outside _ _ (fun k h => hw (by simp [ObliviousStepRegs.allWires, h ▸ mWin k]))
+  rw [hF1 x1
+    (readRegBits_setRegBits_disjoint (fun i k => (hCfgWin _ (mCfg i) _ (mWin k)).symm) win0 x)
+    (readRegBits_setRegBits hWinInj win0 x) hx1_ext]
   have hx1_out1_zero : ∀ j, x1 (out1 j) = false := fun j => by
     dsimp only [x1, out1, concatReg]; split
     · split
@@ -2580,7 +2466,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
         show s + j.val < s + hBits by omega, show ¬ (s + j.val < s) by omega, ↓reduceDIte]
       congr 1; ext; dsimp only; omega
     rw [← hidx, setRegBits_apply hOut1Inj]
-    simp only [packLocalStepOut, joinBits, Fin.val_castAdd, Fin.val_natAdd,
+    simp only [packLocalStepOut, appendVec, Fin.val_castAdd, Fin.val_natAdd,
       show s + j.val < s + hBits by omega, show ¬ (s + j.val < s) by omega, ↓reduceDIte]
     exact congrArg res.2.1 (Fin.ext (by dsimp only; omega))
   have hx3_fb : x3 R.flipBit = fb1 := by
@@ -2590,7 +2476,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
       simp only [out1, concatReg, Fin.val_natAdd, Fin.val_zero,
         show ¬ (s + hBits + 0 < s + hBits) by omega, ↓reduceDIte]; rfl
     rw [← hidx, setRegBits_apply hOut1Inj]
-    simp only [packLocalStepOut, joinBits, Fin.val_natAdd, Fin.val_zero,
+    simp only [packLocalStepOut, appendVec, Fin.val_natAdd, Fin.val_zero,
       show ¬ (s + hBits + 0 < s + hBits) by omega, ↓reduceDIte]; rfl
   rw [hx3_cat, hx3_fa, hx3_fb]
   let x4 := setRegBits R.cat tau1 x3
@@ -2610,7 +2496,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     have hidx : out1 (Fin.castAdd 1 (Fin.castAdd hBits i)) = R.cfgNext i := by
       simp [out1, concatReg, i.isLt, show i.val < s + hBits by omega]
     rw [← hidx, setRegBits_apply hOut1Inj]
-    simp [packLocalStepOut, joinBits, i.isLt, show i.val < s + hBits by omega]; rfl
+    simp [packLocalStepOut, appendVec, i.isLt, show i.val < s + hBits by omega]; rfl
   have hx4_headNext : reindexBits headNext x4 = fun j => cfg1 (inv.headReg.wires j) :=
     funext (fun j => congrFun hx4_next (inv.headReg.wires j))
   have hx4_cat : reindexBits R.cat x4 = tau1 := readRegBits_setRegBits hCatInj tau1 x3
@@ -2620,7 +2506,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
   rw [hx4_headNext, hx4_cat, show readWindow3 (fun j => cfg1 (inv.headReg.wires j)) tau1 = win1 from rfl,
     xorRegBits_eq_setRegBits_of_zero win1 x4 hx4_win0]
   let x5 := setRegBits R.win win1 x4
-  -- Step 6: erase `(cfg, flipAddr, flipBit)` using `inv.involution_local`.
+  -- Step 6: erase `(cfg, flipAddr, flipBit)`
   have hx5_lf : x5 R.lutFlag = false := by
     dsimp only [x5, x4, x3, x2]
     rw [setRegBits_outside _ _ (fun k => hWinF _ (mWin k) _ mLF),
@@ -2629,16 +2515,24 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
       setRegBits_outside _ _ (fun l => (hOut1_ne_lf l).symm), hx1_lf]
   have hx5_sc : ∀ s0 ∈ R.mcxScratch, x5 s0 = false := fun s0 hs0 => by
     dsimp only [x5]; rw [setRegBits_outside _ _ (fun k => hWinSc _ (mWin k) s0 hs0), hx4_sc s0 hs0]
-  rw [compileLutXor_action (concatReg R.cfgNext R.win) out2 R.lutFlag R.mcxScratch
-    (packLocalStep inv.localStep) x5 hscS hndIn2 hOut2Inj hOut2_ne_in2 hOut2_ne_lf hOut2_ne_sc hx5_lf hx5_sc]
-  have hx5_in2 : reindexBits (concatReg R.cfgNext R.win) x5 = joinBits cfg1 win1 := by
-    rw [readRegBits_concatReg]
-    congr 1
-    · rw [readRegBits_setRegBits_disjoint (fun i k => hWinNext _ (mWin k) _ (mNext i)), hx4_next]
-    · exact readRegBits_setRegBits hWinInj win1 x4
-  rw [hx5_in2, packLocalStep_joinBits, hinv_loc]
+  rw [compileLutXor_action in2 out2 R.lutFlag R.mcxScratch F x5 hscIn hndIn2 hOut2Inj
+    hOut2_ne_in2 hOut2_ne_lf hOut2_ne_sc hx5_lf hx5_sc]
+  have hx5_ext : ∀ w, w ∉ R.allWires → x5 w = x w := fun w hw => by
+    dsimp only [x5, x4, x3, x2]
+    rw [setRegBits_outside _ _ (fun k h => hw (by simp [ObliviousStepRegs.allWires, h ▸ mWin k])),
+      setRegBits_outside _ _ (fun j h => hw (by simp [ObliviousStepRegs.allWires, h ▸ mCat j])),
+      setRegBits_outside _ _ (fun k h => hw (by simp [ObliviousStepRegs.allWires, h ▸ mWin k])),
+      setRegBits_outside _ _ (fun l h => hw (by
+        rw [← h]; unfold out1 concatReg; split <;> (try split)
+        · simp [ObliviousStepRegs.allWires, mNext]
+        · simp [ObliviousStepRegs.allWires, mFA]
+        · simp [ObliviousStepRegs.allWires, fbReg])),
+      hx1_ext w hw]
+  rw [hF2 x5
+    (by rw [readRegBits_setRegBits_disjoint (fun i k => hWinNext _ (mWin k) _ (mNext i)), hx4_next])
+    (readRegBits_setRegBits hWinInj win1 x4) hx5_ext]
   have hx5_out2_eq : ∀ j, x5 (out2 j) = packLocalStepOut (cfg0, fa1, fb1) j := fun j => by
-    dsimp only [out2, concatReg, packLocalStepOut, joinBits]
+    dsimp only [out2, concatReg, packLocalStepOut, appendVec]
     by_cases h1 : j.val < s + hBits
     · simp only [h1, ↓reduceDIte]
       by_cases h2 : j.val < s
@@ -2709,548 +2603,6 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     have hidx : out2 (Fin.castAdd 1 (Fin.castAdd hBits i)) = R.cfg i := by
       simp [out2, concatReg, i.isLt, show i.val < s + hBits by omega]
     rw [← hidx, setRegBits_apply hOut2Inj]
-  rw [hx7_next, hx7_cfg]
-  -- Wire-by-wire equality with `setRegBits R.cfg cfg1 (setRegBits R.cat tau1 x)`.
-  funext w
-  by_cases hmw : ∃ i : Fin s, R.cfg i = w
-  · obtain ⟨i, rfl⟩ := hmw
-    rw [setRegBits_apply hCfgInj, setRegBits_apply hCfgInj]; rfl
-  · have hneCfg : ∀ i, R.cfg i ≠ w := fun i h => hmw ⟨i, h⟩
-    rw [setRegBits_outside _ _ hneCfg, setRegBits_outside _ _ hneCfg]
-    by_cases hmn : ∃ i : Fin s, R.cfgNext i = w
-    · obtain ⟨i, rfl⟩ := hmn
-      rw [setRegBits_apply hNextInj, setRegBits_outside _ _ (fun j => hCatNext _ (mCat j) _ (mNext i)),
-        hZ.2.1 i]
-    · have hneNext : ∀ i, R.cfgNext i ≠ w := fun i h => hmn ⟨i, h⟩
-      rw [setRegBits_outside _ _ hneNext]
-      by_cases hmc : ∃ j : Fin c, R.cat j = w
-      · obtain ⟨j, rfl⟩ := hmc
-        rw [setRegBits_apply hCatInj, setRegBits_outside _ _ (fun k => (hCatWin _ (mCat j) _ (mWin k)).symm)]
-        exact congrFun hx6_cat j
-      · have hneCat : ∀ j, R.cat j ≠ w := fun j h => hmc ⟨j, h⟩
-        rw [setRegBits_outside _ _ hneCat]
-        by_cases hmwin : ∃ k : Fin 3, R.win k = w
-        · obtain ⟨k, rfl⟩ := hmwin
-          rw [setRegBits_apply hWinInj, hZ.1 k]
-        · have hneWin : ∀ k, R.win k ≠ w := fun k h => hmwin ⟨k, h⟩
-          rw [setRegBits_outside _ _ hneWin]
-          dsimp only [x6]
-          by_cases hmfa : ∃ j : Fin hBits, R.flipAddr j = w
-          · obtain ⟨j, rfl⟩ := hmfa
-            have hidx : out2 (Fin.castAdd 1 (Fin.natAdd s j)) = R.flipAddr j := by
-              simp only [out2, concatReg, Fin.val_castAdd, Fin.val_natAdd,
-                show s + j.val < s + hBits by omega, show ¬ (s + j.val < s) by omega, ↓reduceDIte]
-              congr 1; ext; dsimp only; omega
-            rw [← hidx, setRegBits_apply hOut2Inj, hidx, hZ.2.2.1 j]
-          · have hneFA : ∀ j, R.flipAddr j ≠ w := fun j h => hmfa ⟨j, h⟩
-            by_cases hmfb : w = R.flipBit
-            · subst hmfb
-              have hidx : out2 (Fin.natAdd (s + hBits) (0 : Fin 1)) = R.flipBit := by
-                simp only [out2, concatReg, Fin.val_natAdd, Fin.val_zero,
-                  show ¬ (s + hBits + 0 < s + hBits) by omega, ↓reduceDIte]; rfl
-              rw [← hidx, setRegBits_apply hOut2Inj, hidx, hZ.2.2.2.1]
-            · have hneOut2 : ∀ l, out2 l ≠ w := fun l => by
-                unfold out2 concatReg; split
-                · split; exact hneCfg _; exact hneFA _
-                · exact Ne.symm hmfb
-              have hneOut1 : ∀ l, out1 l ≠ w := fun l => by
-                unfold out1 concatReg; split
-                · split; exact hneNext _; exact hneFA _
-                · exact Ne.symm hmfb
-              dsimp only [x5, x4, x3, x2, x1]
-              rw [setRegBits_outside _ _ hneOut2, setRegBits_outside _ _ hneWin,
-                setRegBits_outside _ _ hneCat, setRegBits_outside _ _ hneWin,
-                setRegBits_outside _ _ hneOut1, setRegBits_outside _ _ hneWin]
-
-/-- **Controlled Oblivious Involution Compiler (`compileControlledObliviousInvolution`)**:
-    Applies `evalLocalCatInvolution inv` iff `en = true` (leaving `(cfg, cat)` unchanged when
-    `en = false`), restoring all clean scratch wires to `false`, in
-    `≤ 13 * c * (4 * hBits + 5) + 32 * 2^s * (9 * s + hBits + 35) + 3 * s` gates. -/
-def compileControlledObliviousInvolution {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
-    (en : Fin N) (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c) :
-    CircuitCode N :=
-  let headCfg : Fin hBits → Fin N := fun j => R.cfg (inv.headReg.wires j)
-  let headNext : Fin hBits → Fin N := fun j => R.cfgNext (inv.headReg.wires j)
-  let read1 := obliviousReadWindow hc headCfg R.cat R.win R.mcxScratch
-  let read2 := obliviousReadWindow hc headNext R.cat R.win R.mcxScratch
-  let in1 := consReg en (concatReg R.cfg R.win)
-  let in2 := consReg en (concatReg R.cfgNext R.win)
-  let out1 := concatReg (concatReg R.cfgNext R.flipAddr) (fun _ : Fin 1 => R.flipBit)
-  let out2 := concatReg (concatReg R.cfg R.flipAddr) (fun _ : Fin 1 => R.flipBit)
-  let F := packControlledLocalStep inv.localStep
-  read1 ++
-  compileLutXor in1 out1 R.lutFlag R.mcxScratch F ++
-  read1 ++
-  obliviousXorCatBit hc R.flipAddr R.flipBit R.cat R.mcxScratch ++
-  read2 ++
-  compileLutXor in2 out2 R.lutFlag R.mcxScratch F ++
-  read2 ++
-  compileSwapReg R.cfg R.cfgNext
-
-theorem compileControlledObliviousInvolution_toffoliOnly {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
-    (en : Fin N) (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c) :
-    isToffoliOnlyCircuit (compileControlledObliviousInvolution hc en R inv) := by
-  unfold compileControlledObliviousInvolution
-  exact isToffoliOnlyCircuit_append
-    (isToffoliOnlyCircuit_append
-      (isToffoliOnlyCircuit_append
-        (isToffoliOnlyCircuit_append
-          (isToffoliOnlyCircuit_append
-            (isToffoliOnlyCircuit_append
-              (isToffoliOnlyCircuit_append
-                (obliviousReadWindow_toffoliOnly hc _ _ _ _)
-                (compileLutXor_toffoliOnly _ _ _ _ _))
-              (obliviousReadWindow_toffoliOnly hc _ _ _ _))
-            (obliviousXorCatBit_toffoliOnly hc _ _ _ _))
-          (obliviousReadWindow_toffoliOnly hc _ _ _ _))
-        (compileLutXor_toffoliOnly _ _ _ _ _))
-      (obliviousReadWindow_toffoliOnly hc _ _ _ _))
-    (compileSwapReg_toffoliOnly _ _)
-
-theorem compileControlledObliviousInvolution_length_le {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
-    (en : Fin N) (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c) :
-    (compileControlledObliviousInvolution hc en R inv).length ≤
-      13 * c * (4 * hBits + 5) + 32 * 2 ^ s * (9 * s + hBits + 35) + 3 * s := by
-  unfold compileControlledObliviousInvolution
-  simp only [List.length_append]
-  have hr1 := obliviousReadWindow_length_le hc (fun j => R.cfg (inv.headReg.wires j)) R.cat R.win R.mcxScratch
-  have hr2 := obliviousReadWindow_length_le hc (fun j => R.cfgNext (inv.headReg.wires j)) R.cat R.win R.mcxScratch
-  have hl1 := compileLutXor_length_le (consReg en (concatReg R.cfg R.win))
-    (concatReg (concatReg R.cfgNext R.flipAddr) (fun _ : Fin 1 => R.flipBit))
-    R.lutFlag R.mcxScratch (packControlledLocalStep inv.localStep)
-  have hl2 := compileLutXor_length_le (consReg en (concatReg R.cfgNext R.win))
-    (concatReg (concatReg R.cfg R.flipAddr) (fun _ : Fin 1 => R.flipBit))
-    R.lutFlag R.mcxScratch (packControlledLocalStep inv.localStep)
-  have hx := obliviousXorCatBit_length_le hc R.flipAddr R.flipBit R.cat R.mcxScratch
-  have hs := compileSwapReg_length_le R.cfg R.cfgNext
-  have hpow : 2 ^ (s + 3 + 1) = 16 * 2 ^ s := by
-    rw [Nat.pow_succ, Nat.pow_add]; change 2 ^ s * 8 * 2 = 16 * 2 ^ s; omega
-  have hcoef : 8 * (s + 3 + 1) + (s + hBits + 1) + 2 = 9 * s + hBits + 35 := by omega
-  rw [hpow, hcoef] at hl1 hl2
-  have h13 : 3 * c * (4 * hBits + 5) + 3 * c * (4 * hBits + 5) + c * (4 * hBits + 5) +
-      3 * c * (4 * hBits + 5) + 3 * c * (4 * hBits + 5) = 13 * c * (4 * hBits + 5) := by
-    rw [Nat.mul_assoc 3 c, Nat.mul_assoc 13 c]; omega
-  have h32 : 16 * 2 ^ s * (9 * s + hBits + 35) + 16 * 2 ^ s * (9 * s + hBits + 35) =
-      32 * 2 ^ s * (9 * s + hBits + 35) := by
-    rw [Nat.mul_assoc 16, Nat.mul_assoc 32]; omega
-  omega
-
-theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
-    (en : Fin N) (R : ObliviousStepRegs N s hBits c) (hV : R.Valid)
-    (hen_notin : en ∉ R.allWires) (hscEn : s + 4 ≤ R.mcxScratch.length + 2)
-    (inv : LocalCatInvolution s hBits c) (x : Fin N → Bool) (hZ : R.ScratchZero x) :
-    let st' := if x en then evalLocalCatInvolution inv (reindexBits R.cfg x, reindexBits R.cat x)
-               else (reindexBits R.cfg x, reindexBits R.cat x)
-    toffoliCircuitAction (compileControlledObliviousInvolution hc en R inv) x =
-      setRegBits R.cfg st'.1 (setRegBits R.cat st'.2 x) := by
-  obtain ⟨hndAll, _, hscH⟩ := hV
-  have hB := nodup_split_blocks (A := regWireList R.cfg) (B := regWireList R.cat)
-    (C := regWireList R.win) (D := regWireList R.cfgNext) (E := regWireList R.flipAddr)
-    (F := [R.flipBit, R.lutFlag]) (G := R.mcxScratch) hndAll
-  obtain ⟨hndCfg, hndCat, hndWin, hndNext, hndFA, hndF, hndSc,
-    hCfgCat, hCfgWin, hCfgNext, hCfgFA, hCfgF, hCfgSc,
-    hCatWin, hCatNext, hCatFA, hCatF, hCatSc,
-    hWinNext, hWinFA, hWinF, hWinSc,
-    hNextFA, hNextF, hNextSc,
-    hFAF, hFASc, hFSc⟩ := hB
-  have hCfgInj : Function.Injective R.cfg := nodup_regWireList_inj hndCfg
-  have hCatInj : Function.Injective R.cat := nodup_regWireList_inj hndCat
-  have hWinInj : Function.Injective R.win := nodup_regWireList_inj hndWin
-  have hNextInj : Function.Injective R.cfgNext := nodup_regWireList_inj hndNext
-  have hFAInj : Function.Injective R.flipAddr := nodup_regWireList_inj hndFA
-  have hFB_ne_LF : R.flipBit ≠ R.lutFlag := by
-    have h := List.nodup_cons.mp hndF; intro heq; exact h.1 (by simp [heq])
-  have mCfg : ∀ i, R.cfg i ∈ regWireList R.cfg := fun i => by simp [regWireList]
-  have mCat : ∀ j, R.cat j ∈ regWireList R.cat := fun j => by simp [regWireList]
-  have mWin : ∀ k, R.win k ∈ regWireList R.win := fun k => by simp [regWireList]
-  have mNext : ∀ i, R.cfgNext i ∈ regWireList R.cfgNext := fun i => by simp [regWireList]
-  have mFA : ∀ j, R.flipAddr j ∈ regWireList R.flipAddr := fun j => by simp [regWireList]
-  have mFB : R.flipBit ∈ ([R.flipBit, R.lutFlag] : List (Fin N)) := by simp
-  have mLF : R.lutFlag ∈ ([R.flipBit, R.lutFlag] : List (Fin N)) := by simp
-  -- `en` is disjoint from every single wire in `R`
-  have hEn_ne : ∀ w ∈ R.allWires, en ≠ w := fun w hw h => hen_notin (h ▸ hw)
-  have hEnCfg : ∀ i, en ≠ R.cfg i := fun i => hEn_ne _ (by simp [ObliviousStepRegs.allWires, mCfg i])
-  have hEnCat : ∀ j, en ≠ R.cat j := fun j => hEn_ne _ (by simp [ObliviousStepRegs.allWires, mCat j])
-  have hEnWin : ∀ k, en ≠ R.win k := fun k => hEn_ne _ (by simp [ObliviousStepRegs.allWires, mWin k])
-  have hEnNext : ∀ i, en ≠ R.cfgNext i := fun i => hEn_ne _ (by simp [ObliviousStepRegs.allWires, mNext i])
-  have hEnFA : ∀ j, en ≠ R.flipAddr j := fun j => hEn_ne _ (by simp [ObliviousStepRegs.allWires, mFA j])
-  have hEnFB : en ≠ R.flipBit := hEn_ne _ (by simp [ObliviousStepRegs.allWires])
-  have hEnLF : en ≠ R.lutFlag := hEn_ne _ (by simp [ObliviousStepRegs.allWires])
-  have hEnSc : ∀ s0 ∈ R.mcxScratch, en ≠ s0 := fun s0 hs0 => hEn_ne s0 (by simp [ObliviousStepRegs.allWires, hs0])
-  let headCfg : Fin hBits → Fin N := fun j => R.cfg (inv.headReg.wires j)
-  let headNext : Fin hBits → Fin N := fun j => R.cfgNext (inv.headReg.wires j)
-  have hndHeadCfgSc : (regWireList headCfg ++ R.mcxScratch).Nodup :=
-    List.nodup_append.mpr ⟨regWireList_nodup_of_inj (fun a b h => inv.headReg.inj a b (hCfgInj h)), hndSc,
-      fun a ha b hb => by obtain ⟨j, _, rfl⟩ := List.mem_map.mp ha; exact hCfgSc _ (mCfg _) b hb⟩
-  have hndHeadNextSc : (regWireList headNext ++ R.mcxScratch).Nodup :=
-    List.nodup_append.mpr ⟨regWireList_nodup_of_inj (fun a b h => inv.headReg.inj a b (hNextInj h)), hndSc,
-      fun a ha b hb => by obtain ⟨j, _, rfl⟩ := List.mem_map.mp ha; exact hNextSc _ (mNext _) b hb⟩
-  let cfg0 := reindexBits R.cfg x
-  let tau0 := reindexBits R.cat x
-  let win0 := readWindow3 (fun j => cfg0 (inv.headReg.wires j)) tau0
-  let res : (Fin s → Bool) × (Fin hBits → Bool) × Bool :=
-    if x en then inv.localStep cfg0 win0 else (cfg0, fun _ => false, false)
-  let cfg1 := res.1
-  let fa1 := res.2.1
-  let fb1 := res.2.2
-  let tau1 := applyFlipBit tau0 fa1 fb1
-  let win1 := readWindow3 (fun j => cfg1 (inv.headReg.wires j)) tau1
-  have hinv_ctrl :
-      (if x en then packLocalStepOut (inv.localStep cfg1 win1)
-       else packLocalStepOut (cfg1, fun _ => false, false)) =
-      packLocalStepOut (cfg0, fa1, fb1) := by
-    cases hen : x en with
-    | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte, res, hen, cfg1, fa1, fb1]
-    | true =>
-        simp only [↓reduceIte, res, hen, cfg1, fa1, fb1, tau1, win1]
-        rw [inv.involution_local cfg0 tau0]
-  have hst_eq : (cfg1, tau1) =
-      (if x en then evalLocalCatInvolution inv (cfg0, tau0) else (cfg0, tau0)) := by
-    cases hen : x en with
-    | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte, cfg1, tau1, res, hen, fa1, fb1, applyFlipBit]
-    | true =>
-        simp only [↓reduceIte, cfg1, tau1, res, hen, fa1, fb1, evalLocalCatInvolution]; rfl
-  let fbReg : Fin 1 → Fin N := fun _ => R.flipBit
-  have hFBRegInj : Function.Injective fbReg := fun a b _ => Fin.ext (by omega)
-  let out1 := concatReg (concatReg R.cfgNext R.flipAddr) fbReg
-  let out2 := concatReg (concatReg R.cfg R.flipAddr) fbReg
-  have hOut1Inj : Function.Injective out1 :=
-    concatReg_injective (concatReg_injective hNextInj hFAInj (fun i j => hNextFA _ (mNext i) _ (mFA j)))
-      hFBRegInj (fun a _ => by
-        dsimp only [concatReg]; split
-        · exact hNextF _ (mNext _) _ mFB
-        · exact hFAF _ (mFA _) _ mFB)
-  have hOut2Inj : Function.Injective out2 :=
-    concatReg_injective (concatReg_injective hCfgInj hFAInj (fun i j => hCfgFA _ (mCfg i) _ (mFA j)))
-      hFBRegInj (fun a _ => by
-        dsimp only [concatReg]; split
-        · exact hCfgF _ (mCfg _) _ mFB
-        · exact hFAF _ (mFA _) _ mFB)
-  have hndIn1 : (regWireList (consReg en (concatReg R.cfg R.win)) ++ R.mcxScratch ++ [R.lutFlag]).Nodup := by
-    rw [regWireList_consReg, regWireList_concatReg, List.cons_append, List.cons_append, List.nodup_cons]
-    refine ⟨fun hm => ?_, ?_⟩
-    · simp only [List.mem_append, List.mem_singleton] at hm
-      rcases hm with ((h | h) | h) | h
-      · obtain ⟨i, _, hi⟩ := List.mem_map.mp h; exact hEnCfg i hi.symm
-      · obtain ⟨k, _, hk⟩ := List.mem_map.mp h; exact hEnWin k hk.symm
-      · exact hEnSc en h rfl
-      · exact hEnLF h
-    · rw [List.nodup_append]
-      refine ⟨List.nodup_append.mpr ⟨List.nodup_append.mpr ⟨hndCfg, hndWin, hCfgWin⟩, hndSc,
-        fun a ha b hb => by rcases List.mem_append.mp ha with h | h; exact hCfgSc a h b hb; exact hWinSc a h b hb⟩,
-        nodup_single _, fun a ha b hb => by
-          simp only [List.mem_singleton] at hb; subst hb
-          rcases List.mem_append.mp ha with ha1 | haS
-          · rcases List.mem_append.mp ha1 with h | h; exact hCfgF a h _ mLF; exact hWinF a h _ mLF
-          · exact (hFSc _ mLF a haS).symm⟩
-  have hndIn2 : (regWireList (consReg en (concatReg R.cfgNext R.win)) ++ R.mcxScratch ++ [R.lutFlag]).Nodup := by
-    rw [regWireList_consReg, regWireList_concatReg, List.cons_append, List.cons_append, List.nodup_cons]
-    refine ⟨fun hm => ?_, ?_⟩
-    · simp only [List.mem_append, List.mem_singleton] at hm
-      rcases hm with ((h | h) | h) | h
-      · obtain ⟨i, _, hi⟩ := List.mem_map.mp h; exact hEnNext i hi.symm
-      · obtain ⟨k, _, hk⟩ := List.mem_map.mp h; exact hEnWin k hk.symm
-      · exact hEnSc en h rfl
-      · exact hEnLF h
-    · rw [List.nodup_append]
-      refine ⟨List.nodup_append.mpr ⟨List.nodup_append.mpr ⟨hndNext, hndWin, fun a ha b hb => (hWinNext b hb a ha).symm⟩, hndSc,
-        fun a ha b hb => by rcases List.mem_append.mp ha with h | h; exact hNextSc a h b hb; exact hWinSc a h b hb⟩,
-        nodup_single _, fun a ha b hb => by
-          simp only [List.mem_singleton] at hb; subst hb
-          rcases List.mem_append.mp ha with ha1 | haS
-          · rcases List.mem_append.mp ha1 with h | h; exact hNextF a h _ mLF; exact hWinF a h _ mLF
-          · exact (hFSc _ mLF a haS).symm⟩
-  have hndFBCtrl : (R.flipBit :: regWireList R.flipAddr ++ R.mcxScratch).Nodup := by
-    rw [List.cons_append, List.nodup_cons]
-    refine ⟨fun hm => ?_, List.nodup_append.mpr ⟨hndFA, hndSc, hFASc⟩⟩
-    rcases List.mem_append.mp hm with h1 | h2
-    · exact hFAF _ h1 _ mFB rfl
-    · exact hFSc _ mFB _ h2 rfl
-  have hOut1_ne_in1 : ∀ i j, out1 j ≠ consReg en (concatReg R.cfg R.win) i := fun i j => by
-    refine Fin.cases ?_ (fun i' => ?_) i
-    · unfold consReg out1 concatReg; simp only [Fin.cases_zero]; split <;> (try split)
-      · exact (hEnNext _).symm
-      · exact (hEnFA _).symm
-      · exact hEnFB.symm
-    · simp only [consReg, Fin.cases_succ]; unfold out1 concatReg; split
-      · split <;> split
-        · exact (hCfgNext _ (mCfg _) _ (mNext _)).symm
-        · exact (hWinNext _ (mWin _) _ (mNext _)).symm
-        · exact (hCfgFA _ (mCfg _) _ (mFA _)).symm
-        · exact (hWinFA _ (mWin _) _ (mFA _)).symm
-      · split
-        · exact (hCfgF _ (mCfg _) _ mFB).symm
-        · exact (hWinF _ (mWin _) _ mFB).symm
-  have hOut2_ne_in2 : ∀ i j, out2 j ≠ consReg en (concatReg R.cfgNext R.win) i := fun i j => by
-    refine Fin.cases ?_ (fun i' => ?_) i
-    · unfold consReg out2 concatReg; simp only [Fin.cases_zero]; split <;> (try split)
-      · exact (hEnCfg _).symm
-      · exact (hEnFA _).symm
-      · exact hEnFB.symm
-    · simp only [consReg, Fin.cases_succ]; unfold out2 concatReg; split
-      · split <;> split
-        · exact hCfgNext _ (mCfg _) _ (mNext _)
-        · exact hCfgWin _ (mCfg _) _ (mWin _)
-        · exact (hNextFA _ (mNext _) _ (mFA _)).symm
-        · exact (hWinFA _ (mWin _) _ (mFA _)).symm
-      · split
-        · exact (hNextF _ (mNext _) _ mFB).symm
-        · exact (hWinF _ (mWin _) _ mFB).symm
-  have hOut1_ne_lf : ∀ j, R.lutFlag ≠ out1 j := fun j => by
-    unfold out1 concatReg; split <;> (try split)
-    · exact (hNextF _ (mNext _) _ mLF).symm
-    · exact (hFAF _ (mFA _) _ mLF).symm
-    · exact hFB_ne_LF.symm
-  have hOut2_ne_lf : ∀ j, R.lutFlag ≠ out2 j := fun j => by
-    unfold out2 concatReg; split <;> (try split)
-    · exact (hCfgF _ (mCfg _) _ mLF).symm
-    · exact (hFAF _ (mFA _) _ mLF).symm
-    · exact hFB_ne_LF.symm
-  have hOut1_ne_sc : ∀ s0 ∈ R.mcxScratch, ∀ j, out1 j ≠ s0 := fun s0 hs0 j => by
-    unfold out1 concatReg; split <;> (try split)
-    · exact hNextSc _ (mNext _) s0 hs0
-    · exact hFASc _ (mFA _) s0 hs0
-    · exact hFSc _ mFB s0 hs0
-  have hOut2_ne_sc : ∀ s0 ∈ R.mcxScratch, ∀ j, out2 j ≠ s0 := fun s0 hs0 j => by
-    unfold out2 concatReg; split <;> (try split)
-    · exact hCfgSc _ (mCfg _) s0 hs0
-    · exact hFASc _ (mFA _) s0 hs0
-    · exact hFSc _ mFB s0 hs0
-  dsimp only
-  unfold compileControlledObliviousInvolution
-  simp only [toffoliCircuitAction_append]
-  -- Step 1
-  rw [obliviousReadWindow_action hc headCfg R.cat R.win R.mcxScratch x hscH hndHeadCfgSc hWinInj
-    (fun k i => (hCfgWin _ (mCfg _) _ (mWin k)).symm)
-    (fun k s0 hs0 => hWinSc _ (mWin k) s0 hs0)
-    (fun j i => (hCfgCat _ (mCfg _) _ (mCat j)).symm)
-    (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0)
-    (fun j k => hCatWin _ (mCat j) _ (mWin k)) hZ.2.2.2.2.2]
-  have hwin0_eq : readWindow3 (reindexBits headCfg x) (reindexBits R.cat x) = win0 := rfl
-  rw [hwin0_eq, xorRegBits_eq_setRegBits_of_zero win0 x hZ.1]
-  let x1 := setRegBits R.win win0 x
-  -- Step 2
-  have hx1_lf : x1 R.lutFlag = false := by
-    dsimp only [x1]; rw [setRegBits_outside _ _ (fun k => hWinF _ (mWin k) _ mLF), hZ.2.2.2.2.1]
-  have hx1_sc : ∀ s0 ∈ R.mcxScratch, x1 s0 = false := fun s0 hs0 => by
-    dsimp only [x1]; rw [setRegBits_outside _ _ (fun k => hWinSc _ (mWin k) s0 hs0), hZ.2.2.2.2.2 s0 hs0]
-  rw [compileLutXor_action (consReg en (concatReg R.cfg R.win)) out1 R.lutFlag R.mcxScratch
-    (packControlledLocalStep inv.localStep) x1 hscEn hndIn1 hOut1Inj hOut1_ne_in1 hOut1_ne_lf hOut1_ne_sc hx1_lf hx1_sc]
-  have hx1_en : x1 en = x en := setRegBits_outside _ _ (fun k => (hEnWin k).symm)
-  have hx1_in1 : reindexBits (consReg en (concatReg R.cfg R.win)) x1 =
-      Fin.cases (x en) (joinBits cfg0 win0) := by
-    rw [readRegBits_consReg, hx1_en, readRegBits_concatReg]
-    congr 1
-    rw [readRegBits_setRegBits_disjoint (fun i k => (hCfgWin _ (mCfg i) _ (mWin k)).symm) win0 x,
-      readRegBits_setRegBits hWinInj win0 x]
-  rw [hx1_in1, packControlledLocalStep_cases]
-  have hres_pack :
-      (if x en then packLocalStepOut (inv.localStep cfg0 win0)
-       else packLocalStepOut (cfg0, fun _ => false, false)) = packLocalStepOut res := by
-    cases hen : x en <;> simp [res, hen]
-  rw [hres_pack]
-  have hx1_out1_zero : ∀ j, x1 (out1 j) = false := fun j => by
-    dsimp only [x1, out1, concatReg]; split
-    · split
-      · rw [setRegBits_outside _ _ (fun k => hWinNext _ (mWin k) _ (mNext _))]; exact hZ.2.1 _
-      · rw [setRegBits_outside _ _ (fun k => hWinFA _ (mWin k) _ (mFA _))]; exact hZ.2.2.1 _
-    · rw [setRegBits_outside _ _ (fun k => hWinF _ (mWin k) _ mFB)]; exact hZ.2.2.2.1
-  rw [xorRegBits_eq_setRegBits_of_zero _ x1 hx1_out1_zero]
-  let x2 := setRegBits out1 (packLocalStepOut res) x1
-  -- Step 3
-  have hx2_sc : ∀ s0 ∈ R.mcxScratch, x2 s0 = false := fun s0 hs0 => by
-    dsimp only [x2]; rw [setRegBits_outside _ _ (fun j => hOut1_ne_sc s0 hs0 j), hx1_sc s0 hs0]
-  rw [obliviousReadWindow_action hc headCfg R.cat R.win R.mcxScratch x2 hscH hndHeadCfgSc hWinInj
-    (fun k i => (hCfgWin _ (mCfg _) _ (mWin k)).symm)
-    (fun k s0 hs0 => hWinSc _ (mWin k) s0 hs0)
-    (fun j i => (hCfgCat _ (mCfg _) _ (mCat j)).symm)
-    (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0)
-    (fun j k => hCatWin _ (mCat j) _ (mWin k)) hx2_sc]
-  have hx2_head : reindexBits headCfg x2 = fun j => cfg0 (inv.headReg.wires j) := by
-    funext j; dsimp only [reindexBits, headCfg, x2, x1]
-    rw [setRegBits_outside _ _ (fun l => by
-          unfold out1 concatReg; split
-          · split; exact (hCfgNext _ (mCfg _) _ (mNext _)).symm; exact (hCfgFA _ (mCfg _) _ (mFA _)).symm
-          · exact (hCfgF _ (mCfg _) _ mFB).symm),
-      setRegBits_outside _ _ (fun k => (hCfgWin _ (mCfg _) _ (mWin k)).symm)]
-    rfl
-  have hx2_cat : reindexBits R.cat x2 = tau0 := by
-    funext j; dsimp only [reindexBits, x2, x1]
-    rw [setRegBits_outside _ _ (fun l => by
-          unfold out1 concatReg; split
-          · split; exact (hCatNext _ (mCat j) _ (mNext _)).symm; exact (hCatFA _ (mCat j) _ (mFA _)).symm
-          · exact (hCatF _ (mCat j) _ mFB).symm),
-      setRegBits_outside _ _ (fun k => (hCatWin _ (mCat j) _ (mWin k)).symm)]
-    rfl
-  have hx2_win : ∀ k : Fin 3, x2 (R.win k) = win0 k := fun k => by
-    dsimp only [x2, x1]
-    rw [setRegBits_outside _ _ (fun l => by
-          unfold out1 concatReg; split
-          · split; exact (hWinNext _ (mWin k) _ (mNext _)).symm; exact (hWinFA _ (mWin k) _ (mFA _)).symm
-          · exact (hWinF _ (mWin k) _ mFB).symm),
-      setRegBits_apply hWinInj]
-  rw [hx2_head, hx2_cat, show readWindow3 (fun j => cfg0 (inv.headReg.wires j)) tau0 = win0 from rfl,
-    xorRegBits_eq_zero_of_eq win0 x2 hx2_win]
-  let x3 := setRegBits R.win (fun _ => false) x2
-  -- Step 4
-  have hx3_sc : ∀ s0 ∈ R.mcxScratch, x3 s0 = false := fun s0 hs0 => by
-    dsimp only [x3]; rw [setRegBits_outside _ _ (fun k => hWinSc _ (mWin k) s0 hs0), hx2_sc s0 hs0]
-  rw [obliviousXorCatBit_action hc R.flipAddr R.flipBit R.cat R.mcxScratch x3 hscH hndFBCtrl hCatInj
-    (fun j k => hCatFA _ (mCat j) _ (mFA k))
-    (fun j => hCatF _ (mCat j) _ mFB)
-    (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0) hx3_sc]
-  have hx3_cat : reindexBits R.cat x3 = tau0 := by
-    rw [readRegBits_setRegBits_disjoint (fun j k => (hCatWin _ (mCat j) _ (mWin k)).symm), hx2_cat]
-  have hx3_fa : reindexBits R.flipAddr x3 = fa1 := by
-    funext j; dsimp only [reindexBits, x3, x2]
-    rw [setRegBits_outside _ _ (fun k => hWinFA _ (mWin k) _ (mFA j))]
-    have hidx : out1 (Fin.castAdd 1 (Fin.natAdd s j)) = R.flipAddr j := by
-      simp only [out1, concatReg, Fin.val_castAdd, Fin.val_natAdd,
-        show s + j.val < s + hBits by omega, show ¬ (s + j.val < s) by omega, ↓reduceDIte]
-      congr 1; ext; dsimp only; omega
-    rw [← hidx, setRegBits_apply hOut1Inj]
-    simp only [packLocalStepOut, joinBits, Fin.val_castAdd, Fin.val_natAdd,
-      show s + j.val < s + hBits by omega, show ¬ (s + j.val < s) by omega, ↓reduceDIte]
-    exact congrArg res.2.1 (Fin.ext (by dsimp only; omega))
-  have hx3_fb : x3 R.flipBit = fb1 := by
-    dsimp only [x3, x2]
-    rw [setRegBits_outside _ _ (fun k => hWinF _ (mWin k) _ mFB)]
-    have hidx : out1 (Fin.natAdd (s + hBits) (0 : Fin 1)) = R.flipBit := by
-      simp only [out1, concatReg, Fin.val_natAdd, Fin.val_zero,
-        show ¬ (s + hBits + 0 < s + hBits) by omega, ↓reduceDIte]; rfl
-    rw [← hidx, setRegBits_apply hOut1Inj]
-    simp only [packLocalStepOut, joinBits, Fin.val_natAdd, Fin.val_zero,
-      show ¬ (s + hBits + 0 < s + hBits) by omega, ↓reduceDIte]; rfl
-  rw [hx3_cat, hx3_fa, hx3_fb]
-  let x4 := setRegBits R.cat tau1 x3
-  -- Step 5
-  have hx4_sc : ∀ s0 ∈ R.mcxScratch, x4 s0 = false := fun s0 hs0 => by
-    dsimp only [x4]; rw [setRegBits_outside _ _ (fun j => hCatSc _ (mCat j) s0 hs0), hx3_sc s0 hs0]
-  rw [obliviousReadWindow_action hc headNext R.cat R.win R.mcxScratch x4 hscH hndHeadNextSc hWinInj
-    (fun k i => hWinNext _ (mWin k) _ (mNext _))
-    (fun k s0 hs0 => hWinSc _ (mWin k) s0 hs0)
-    (fun j i => hCatNext _ (mCat j) _ (mNext _))
-    (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0)
-    (fun j k => hCatWin _ (mCat j) _ (mWin k)) hx4_sc]
-  have hx4_next : reindexBits R.cfgNext x4 = cfg1 := by
-    funext i; dsimp only [reindexBits, x4, x3, x2]
-    rw [setRegBits_outside _ _ (fun j => hCatNext _ (mCat j) _ (mNext i)),
-      setRegBits_outside _ _ (fun k => hWinNext _ (mWin k) _ (mNext i))]
-    have hidx : out1 (Fin.castAdd 1 (Fin.castAdd hBits i)) = R.cfgNext i := by
-      simp [out1, concatReg, i.isLt, show i.val < s + hBits by omega]
-    rw [← hidx, setRegBits_apply hOut1Inj]
-    simp [packLocalStepOut, joinBits, i.isLt, show i.val < s + hBits by omega]; rfl
-  have hx4_headNext : reindexBits headNext x4 = fun j => cfg1 (inv.headReg.wires j) :=
-    funext (fun j => congrFun hx4_next (inv.headReg.wires j))
-  have hx4_cat : reindexBits R.cat x4 = tau1 := readRegBits_setRegBits hCatInj tau1 x3
-  have hx4_win0 : ∀ k : Fin 3, x4 (R.win k) = false := fun k => by
-    dsimp only [x4, x3]
-    rw [setRegBits_outside _ _ (fun j => hCatWin _ (mCat j) _ (mWin k)), setRegBits_apply hWinInj]
-  rw [hx4_headNext, hx4_cat, show readWindow3 (fun j => cfg1 (inv.headReg.wires j)) tau1 = win1 from rfl,
-    xorRegBits_eq_setRegBits_of_zero win1 x4 hx4_win0]
-  let x5 := setRegBits R.win win1 x4
-  -- Step 6
-  have hx5_lf : x5 R.lutFlag = false := by
-    dsimp only [x5, x4, x3, x2]
-    rw [setRegBits_outside _ _ (fun k => hWinF _ (mWin k) _ mLF),
-      setRegBits_outside _ _ (fun j => hCatF _ (mCat j) _ mLF),
-      setRegBits_outside _ _ (fun k => hWinF _ (mWin k) _ mLF),
-      setRegBits_outside _ _ (fun l => (hOut1_ne_lf l).symm), hx1_lf]
-  have hx5_sc : ∀ s0 ∈ R.mcxScratch, x5 s0 = false := fun s0 hs0 => by
-    dsimp only [x5]; rw [setRegBits_outside _ _ (fun k => hWinSc _ (mWin k) s0 hs0), hx4_sc s0 hs0]
-  rw [compileLutXor_action (consReg en (concatReg R.cfgNext R.win)) out2 R.lutFlag R.mcxScratch
-    (packControlledLocalStep inv.localStep) x5 hscEn hndIn2 hOut2Inj hOut2_ne_in2 hOut2_ne_lf hOut2_ne_sc hx5_lf hx5_sc]
-  have hx5_en : x5 en = x en := by
-    dsimp only [x5, x4, x3, x2]
-    rw [setRegBits_outside _ _ (fun k => (hEnWin k).symm),
-      setRegBits_outside _ _ (fun j => (hEnCat j).symm),
-      setRegBits_outside _ _ (fun k => (hEnWin k).symm),
-      setRegBits_outside _ _ (fun l => by
-        unfold out1 concatReg; split <;> (try split)
-        · exact (hEnNext _).symm
-        · exact (hEnFA _).symm
-        · exact hEnFB.symm), hx1_en]
-  have hx5_in2 : reindexBits (consReg en (concatReg R.cfgNext R.win)) x5 =
-      Fin.cases (x en) (joinBits cfg1 win1) := by
-    rw [readRegBits_consReg, hx5_en, readRegBits_concatReg]
-    congr 1
-    rw [readRegBits_setRegBits_disjoint (fun i k => hWinNext _ (mWin k) _ (mNext i)), hx4_next,
-      readRegBits_setRegBits hWinInj win1 x4]
-  rw [hx5_in2, packControlledLocalStep_cases, hinv_ctrl]
-  have hx5_out2_eq : ∀ j, x5 (out2 j) = packLocalStepOut (cfg0, fa1, fb1) j := fun j => by
-    dsimp only [out2, concatReg, packLocalStepOut, joinBits]
-    by_cases h1 : j.val < s + hBits
-    · simp only [h1, ↓reduceDIte]
-      by_cases h2 : j.val < s
-      · simp only [h2, ↓reduceDIte, x5, x4, x3, x2, x1]
-        rw [setRegBits_outside _ _ (fun k => (hCfgWin _ (mCfg _) _ (mWin k)).symm),
-          setRegBits_outside _ _ (fun l => (hCfgCat _ (mCfg _) _ (mCat l)).symm),
-          setRegBits_outside _ _ (fun k => (hCfgWin _ (mCfg _) _ (mWin k)).symm),
-          setRegBits_outside _ _ (fun l => by
-            unfold out1 concatReg; split
-            · split; exact (hCfgNext _ (mCfg _) _ (mNext _)).symm; exact (hCfgFA _ (mCfg _) _ (mFA _)).symm
-            · exact (hCfgF _ (mCfg _) _ mFB).symm),
-          setRegBits_outside _ _ (fun k => (hCfgWin _ (mCfg _) _ (mWin k)).symm)]
-        rfl
-      · simp only [h2, ↓reduceDIte, x5, x4]
-        rw [setRegBits_outside _ _ (fun k => hWinFA _ (mWin k) _ (mFA _)),
-          setRegBits_outside _ _ (fun l => hCatFA _ (mCat l) _ (mFA _))]
-        exact congrFun hx3_fa ⟨j.val - s, by omega⟩
-    · simp only [h1, ↓reduceDIte, x5, x4]
-      rw [setRegBits_outside _ _ (fun k => hWinF _ (mWin k) _ mFB),
-        setRegBits_outside _ _ (fun l => hCatF _ (mCat l) _ mFB)]
-      exact hx3_fb
-  rw [xorRegBits_eq_zero_of_eq _ x5 hx5_out2_eq]
-  let x6 := setRegBits out2 (fun _ => false) x5
-  -- Step 7
-  have hx6_sc : ∀ s0 ∈ R.mcxScratch, x6 s0 = false := fun s0 hs0 => by
-    dsimp only [x6]; rw [setRegBits_outside _ _ (fun j => hOut2_ne_sc s0 hs0 j), hx5_sc s0 hs0]
-  rw [obliviousReadWindow_action hc headNext R.cat R.win R.mcxScratch x6 hscH hndHeadNextSc hWinInj
-    (fun k i => hWinNext _ (mWin k) _ (mNext _))
-    (fun k s0 hs0 => hWinSc _ (mWin k) s0 hs0)
-    (fun j i => hCatNext _ (mCat j) _ (mNext _))
-    (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0)
-    (fun j k => hCatWin _ (mCat j) _ (mWin k)) hx6_sc]
-  have hx6_next : reindexBits R.cfgNext x6 = cfg1 := by
-    funext i; dsimp only [reindexBits, x6, x5]
-    rw [setRegBits_outside _ _ (fun l => by
-          unfold out2 concatReg; split
-          · split; exact hCfgNext _ (mCfg _) _ (mNext i); exact (hNextFA _ (mNext i) _ (mFA _)).symm
-          · exact (hNextF _ (mNext i) _ mFB).symm),
-      setRegBits_outside _ _ (fun k => hWinNext _ (mWin k) _ (mNext i))]
-    exact congrFun hx4_next i
-  have hx6_headNext : reindexBits headNext x6 = fun j => cfg1 (inv.headReg.wires j) :=
-    funext (fun j => congrFun hx6_next (inv.headReg.wires j))
-  have hx6_cat : reindexBits R.cat x6 = tau1 := by
-    funext j; dsimp only [reindexBits, x6, x5]
-    rw [setRegBits_outside _ _ (fun l => by
-          unfold out2 concatReg; split
-          · split; exact (hCfgCat _ (mCfg _) _ (mCat j)); exact (hCatFA _ (mCat j) _ (mFA _)).symm
-          · exact (hCatF _ (mCat j) _ mFB).symm),
-      setRegBits_outside _ _ (fun k => (hCatWin _ (mCat j) _ (mWin k)).symm)]
-    exact congrFun hx4_cat j
-  have hx6_win : ∀ k : Fin 3, x6 (R.win k) = win1 k := fun k => by
-    dsimp only [x6, x5]
-    rw [setRegBits_outside _ _ (fun l => by
-          unfold out2 concatReg; split
-          · split; exact hCfgWin _ (mCfg _) _ (mWin k); exact (hWinFA _ (mWin k) _ (mFA _)).symm
-          · exact (hWinF _ (mWin k) _ mFB).symm),
-      setRegBits_apply hWinInj]
-  rw [hx6_headNext, hx6_cat, show readWindow3 (fun j => cfg1 (inv.headReg.wires j)) tau1 = win1 from rfl,
-    xorRegBits_eq_zero_of_eq win1 x6 hx6_win]
-  let x7 := setRegBits R.win (fun _ => false) x6
-  -- Step 8
-  rw [compileSwapReg_action R.cfg R.cfgNext hCfgInj hNextInj (fun i j => hCfgNext _ (mCfg i) _ (mNext j))]
-  have hx7_next : reindexBits R.cfgNext x7 = cfg1 := by
-    rw [readRegBits_setRegBits_disjoint (fun i k => hWinNext _ (mWin k) _ (mNext i)), hx6_next]
-  have hx7_cfg : reindexBits R.cfg x7 = fun _ => false := by
-    funext i; dsimp only [reindexBits, x7, x6]
-    rw [setRegBits_outside _ _ (fun k => (hCfgWin _ (mCfg i) _ (mWin k)).symm)]
-    have hidx : out2 (Fin.castAdd 1 (Fin.castAdd hBits i)) = R.cfg i := by
-      simp [out2, concatReg, i.isLt, show i.val < s + hBits by omega]
-    rw [← hidx, setRegBits_apply hOut2Inj]
   rw [hx7_next, hx7_cfg, ← hst_eq]
   funext w
   by_cases hmw : ∃ i : Fin s, R.cfg i = w
@@ -3300,6 +2652,150 @@ theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (h
                 setRegBits_outside _ _ hneCat, setRegBits_outside _ _ hneWin,
                 setRegBits_outside _ _ hneOut1, setRegBits_outside _ _ hneWin]
 
+/-- **Exact Zero-Garbage Action Theorem (`compileObliviousInvolution_exact_action`)**:
+    Starting from any state `x` with clean scratch wires `R.ScratchZero x`,
+    `compileObliviousInvolution` updates `(cfg, cat)` to `evalLocalCatInvolution inv (cfg, cat)`
+    and restores every clean scratch wire back to `false` while leaving all external wires untouched. -/
+theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
+    (R : ObliviousStepRegs N s hBits c) (hV : R.Valid)
+    (inv : LocalCatInvolution s hBits c) (x : Fin N → Bool) (hZ : R.ScratchZero x) :
+    let st' := evalLocalCatInvolution inv (reindexBits R.cfg x, reindexBits R.cat x)
+    evalClassicalCircuitBits (compileObliviousInvolution hc R inv) x =
+      setRegBits R.cfg st'.1 (setRegBits R.cat st'.2 x) := by
+  obtain ⟨hndIn1, hndIn2, hOut1_ne_in1, hOut2_ne_in2⟩ := obliviousStepRegs_base_in_valid R hV
+  exact compileObliviousInvolutionCore_exact_action hc R hV inv
+    (concatReg R.cfg R.win) (concatReg R.cfgNext R.win) (packLocalStep inv.localStep) true
+    hV.2.1 hndIn1 hndIn2 hOut1_ne_in1 hOut2_ne_in2 x hZ
+    (fun x1 hcfg hwin _ => by rw [readRegBits_concatReg, hcfg, hwin, packLocalStep_joinBits]; rfl)
+    (fun x5 hnext hwin _ => by
+      rw [readRegBits_concatReg, hnext, hwin, packLocalStep_joinBits]
+      simp only [↓reduceIte, inv.involution_local])
+
+/-- **Controlled Oblivious Involution Compiler (`compileControlledObliviousInvolution`)**:
+    Applies `evalLocalCatInvolution inv` iff `en = true` (leaving `(cfg, cat)` unchanged when
+    `en = false`), restoring all clean scratch wires to `false`, in
+    `≤ 13 * c * (4 * hBits + 5) + 32 * 2^s * (9 * s + hBits + 35) + 3 * s` gates. -/
+def compileControlledObliviousInvolution {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
+    (en : Fin N) (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c) :
+    CircuitCode N :=
+  let headCfg : Fin hBits → Fin N := fun j => R.cfg (inv.headReg.wires j)
+  let headNext : Fin hBits → Fin N := fun j => R.cfgNext (inv.headReg.wires j)
+  let read1 := obliviousReadWindow hc headCfg R.cat R.win R.mcxScratch
+  let read2 := obliviousReadWindow hc headNext R.cat R.win R.mcxScratch
+  let in1 := consReg en (concatReg R.cfg R.win)
+  let in2 := consReg en (concatReg R.cfgNext R.win)
+  let out1 := concatReg (concatReg R.cfgNext R.flipAddr) (fun _ : Fin 1 => R.flipBit)
+  let out2 := concatReg (concatReg R.cfg R.flipAddr) (fun _ : Fin 1 => R.flipBit)
+  let F := packControlledLocalStep inv.localStep
+  read1 ++
+  compileLutXor in1 out1 R.lutFlag R.mcxScratch F ++
+  read1 ++
+  obliviousXorCatBit hc R.flipAddr R.flipBit R.cat R.mcxScratch ++
+  read2 ++
+  compileLutXor in2 out2 R.lutFlag R.mcxScratch F ++
+  read2 ++
+  compileSwapReg R.cfg R.cfgNext
+
+theorem compileControlledObliviousInvolution_toffoliOnly {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
+    (en : Fin N) (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c) :
+    IsClassicalCircuit (compileControlledObliviousInvolution hc en R inv) := by
+  unfold compileControlledObliviousInvolution
+  exact IsClassicalCircuit_append
+    (IsClassicalCircuit_append
+      (IsClassicalCircuit_append
+        (IsClassicalCircuit_append
+          (IsClassicalCircuit_append
+            (IsClassicalCircuit_append
+              (IsClassicalCircuit_append
+                (obliviousReadWindow_toffoliOnly hc _ _ _ _)
+                (compileLutXor_toffoliOnly _ _ _ _ _))
+              (obliviousReadWindow_toffoliOnly hc _ _ _ _))
+            (obliviousXorCatBit_toffoliOnly hc _ _ _ _))
+          (obliviousReadWindow_toffoliOnly hc _ _ _ _))
+        (compileLutXor_toffoliOnly _ _ _ _ _))
+      (obliviousReadWindow_toffoliOnly hc _ _ _ _))
+    (compileSwapReg_toffoliOnly _ _)
+
+theorem compileControlledObliviousInvolution_length_le {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
+    (en : Fin N) (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c) :
+    (compileControlledObliviousInvolution hc en R inv).length ≤
+      13 * c * (4 * hBits + 5) + 32 * 2 ^ s * (9 * s + hBits + 35) + 3 * s := by
+  unfold compileControlledObliviousInvolution
+  simp only [List.length_append]
+  have hr1 := obliviousReadWindow_length_le hc (fun j => R.cfg (inv.headReg.wires j)) R.cat R.win R.mcxScratch
+  have hr2 := obliviousReadWindow_length_le hc (fun j => R.cfgNext (inv.headReg.wires j)) R.cat R.win R.mcxScratch
+  have hl1 := compileLutXor_length_le (consReg en (concatReg R.cfg R.win))
+    (concatReg (concatReg R.cfgNext R.flipAddr) (fun _ : Fin 1 => R.flipBit))
+    R.lutFlag R.mcxScratch (packControlledLocalStep inv.localStep)
+  have hl2 := compileLutXor_length_le (consReg en (concatReg R.cfgNext R.win))
+    (concatReg (concatReg R.cfg R.flipAddr) (fun _ : Fin 1 => R.flipBit))
+    R.lutFlag R.mcxScratch (packControlledLocalStep inv.localStep)
+  have hx := obliviousXorCatBit_length_le hc R.flipAddr R.flipBit R.cat R.mcxScratch
+  have hs := compileSwapReg_length_le R.cfg R.cfgNext
+  have hpow : 2 ^ (s + 3 + 1) = 16 * 2 ^ s := by
+    rw [Nat.pow_succ, Nat.pow_add]; change 2 ^ s * 8 * 2 = 16 * 2 ^ s; omega
+  have hcoef : 8 * (s + 3 + 1) + (s + hBits + 1) + 2 = 9 * s + hBits + 35 := by omega
+  rw [hpow, hcoef] at hl1 hl2
+  have h13 : 3 * c * (4 * hBits + 5) + 3 * c * (4 * hBits + 5) + c * (4 * hBits + 5) +
+      3 * c * (4 * hBits + 5) + 3 * c * (4 * hBits + 5) = 13 * c * (4 * hBits + 5) := by
+    rw [Nat.mul_assoc 3 c, Nat.mul_assoc 13 c]; omega
+  have h32 : 16 * 2 ^ s * (9 * s + hBits + 35) + 16 * 2 ^ s * (9 * s + hBits + 35) =
+      32 * 2 ^ s * (9 * s + hBits + 35) := by
+    rw [Nat.mul_assoc 16, Nat.mul_assoc 32]; omega
+  omega
+
+theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
+    (en : Fin N) (R : ObliviousStepRegs N s hBits c) (hV : R.Valid)
+    (hen_notin : en ∉ R.allWires) (hscEn : s + 4 ≤ R.mcxScratch.length + 2)
+    (inv : LocalCatInvolution s hBits c) (x : Fin N → Bool) (hZ : R.ScratchZero x) :
+    let st' := if x en then evalLocalCatInvolution inv (reindexBits R.cfg x, reindexBits R.cat x)
+               else (reindexBits R.cfg x, reindexBits R.cat x)
+    evalClassicalCircuitBits (compileControlledObliviousInvolution hc en R inv) x =
+      setRegBits R.cfg st'.1 (setRegBits R.cat st'.2 x) := by
+  obtain ⟨hndIn1_base, hndIn2_base, hOut1_base, hOut2_base⟩ := obliviousStepRegs_base_in_valid R hV
+  have hEn_ne : ∀ w ∈ R.allWires, w ≠ en := fun w hw h => hen_notin (h ▸ hw)
+  have hndCons : ∀ {k : Nat} (reg : Fin k → Fin N),
+      (∀ i, reg i ∈ R.allWires) →
+      (regWireList reg ++ R.mcxScratch ++ [R.lutFlag]).Nodup →
+      (regWireList (consReg en reg) ++ R.mcxScratch ++ [R.lutFlag]).Nodup := by
+    intro k reg hmem hnd
+    rw [regWireList_consReg, List.cons_append, List.cons_append, List.nodup_cons]
+    refine ⟨fun hm => ?_, hnd⟩
+    simp only [List.mem_append, List.mem_singleton] at hm
+    rcases hm with (h | h) | h
+    · obtain ⟨i, _, hi⟩ := List.mem_map.mp h; exact hen_notin (hi ▸ hmem i)
+    · exact hen_notin (by simp [ObliviousStepRegs.allWires, h])
+    · exact hen_notin (by subst h; simp [ObliviousStepRegs.allWires])
+  have hOutCons : ∀ {k m : Nat} (out : Fin m → Fin N) (reg : Fin k → Fin N),
+      (∀ j, out j ∈ R.allWires) → (∀ i j, out j ≠ reg i) →
+      ∀ i j, out j ≠ consReg en reg i := by
+    intro k m out reg hmem hne i j
+    refine Fin.cases ?_ (fun i' => hne i' j) i
+    exact hEn_ne _ (hmem j)
+  have hmemCfgWin : ∀ i, concatReg R.cfg R.win i ∈ R.allWires := fun i => by
+    unfold concatReg; split <;> simp [ObliviousStepRegs.allWires, regWireList]
+  have hmemNextWin : ∀ i, concatReg R.cfgNext R.win i ∈ R.allWires := fun i => by
+    unfold concatReg; split <;> simp [ObliviousStepRegs.allWires, regWireList]
+  have hmemOut1 : ∀ j, concatReg (concatReg R.cfgNext R.flipAddr) (fun _ : Fin 1 => R.flipBit) j ∈ R.allWires :=
+    fun j => by unfold concatReg; split <;> (try split) <;> simp [ObliviousStepRegs.allWires, regWireList]
+  have hmemOut2 : ∀ j, concatReg (concatReg R.cfg R.flipAddr) (fun _ : Fin 1 => R.flipBit) j ∈ R.allWires :=
+    fun j => by unfold concatReg; split <;> (try split) <;> simp [ObliviousStepRegs.allWires, regWireList]
+  exact compileObliviousInvolutionCore_exact_action hc R hV inv
+    (consReg en (concatReg R.cfg R.win)) (consReg en (concatReg R.cfgNext R.win))
+    (packControlledLocalStep inv.localStep) (x en) hscEn
+    (hndCons _ hmemCfgWin hndIn1_base) (hndCons _ hmemNextWin hndIn2_base)
+    (hOutCons _ _ hmemOut1 hOut1_base) (hOutCons _ _ hmemOut2 hOut2_base) x hZ
+    (fun x1 hcfg hwin hExt => by
+      rw [readRegBits_consReg, hExt en hen_notin, readRegBits_concatReg, hcfg, hwin,
+        packControlledLocalStep_cases]
+      cases x en <;> simp)
+    (fun x5 hnext hwin hExt => by
+      rw [readRegBits_consReg, hExt en hen_notin, readRegBits_concatReg, hnext, hwin,
+        packControlledLocalStep_cases]
+      cases x en with
+      | false => simp
+      | true => simp [inv.involution_local])
+
 /-! #### Local Port Rotation `ρ` (`compileLocalPortRotation`) & Full `LMT00` Step (`compileLMTPhi`) -/
 
 /-- Local port rotation `ρ` acting strictly on the `s`-qubit clean register (touching zero
@@ -3310,7 +2806,7 @@ def compileLocalPortRotation {N s hBits c : Nat} (R : ObliviousStepRegs N s hBit
 
 theorem compileLocalPortRotation_toffoliOnly {N s hBits c : Nat} (R : ObliviousStepRegs N s hBits c)
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) :
-    isToffoliOnlyCircuit (compileLocalPortRotation R rho rhoInv) :=
+    IsClassicalCircuit (compileLocalPortRotation R rho rhoInv) :=
   compileLocalBijection_toffoliOnly _ _ _ _ _ _
 
 theorem compileLocalPortRotation_length_le {N s hBits c : Nat} (R : ObliviousStepRegs N s hBits c)
@@ -3322,7 +2818,7 @@ theorem compileLocalPortRotation_exact_action {N s hBits c : Nat}
     (R : ObliviousStepRegs N s hBits c) (hV : R.Valid)
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) (hleft : ∀ a, rhoInv (rho a) = a)
     (x : Fin N → Bool) (hZ : R.ScratchZero x) :
-    toffoliCircuitAction (compileLocalPortRotation R rho rhoInv) x =
+    evalClassicalCircuitBits (compileLocalPortRotation R rho rhoInv) x =
       setRegBits R.cfg (rho (reindexBits R.cfg x)) x := by
   obtain ⟨hndAll, hscS, _⟩ := hV
   have hB := nodup_split_blocks (A := regWireList R.cfg) (B := regWireList R.cat)
@@ -3368,9 +2864,9 @@ def compileControlledLocalPortRotation {N s hBits c : Nat} (en : Fin N)
 theorem compileControlledLocalPortRotation_toffoliOnly {N s hBits c : Nat} (en : Fin N)
     (R : ObliviousStepRegs N s hBits c)
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) :
-    isToffoliOnlyCircuit (compileControlledLocalPortRotation en R rho rhoInv) :=
-  isToffoliOnlyCircuit_append
-    (isToffoliOnlyCircuit_append (compileLutXor_toffoliOnly _ _ _ _ _)
+    IsClassicalCircuit (compileControlledLocalPortRotation en R rho rhoInv) :=
+  IsClassicalCircuit_append
+    (IsClassicalCircuit_append (compileLutXor_toffoliOnly _ _ _ _ _)
       (compileSwapReg_toffoliOnly _ _))
     (compileLutXor_toffoliOnly _ _ _ _ _)
 
@@ -3397,7 +2893,7 @@ theorem compileControlledLocalPortRotation_exact_action {N s hBits c : Nat} (en 
     (R : ObliviousStepRegs N s hBits c) (hV : R.Valid) (hen_notin : en ∉ R.allWires)
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) (hleft : ∀ a, rhoInv (rho a) = a)
     (x : Fin N → Bool) (hZ : R.ScratchZero x) :
-    toffoliCircuitAction (compileControlledLocalPortRotation en R rho rhoInv) x =
+    evalClassicalCircuitBits (compileControlledLocalPortRotation en R rho rhoInv) x =
       setRegBits R.cfg (if x en then rho (reindexBits R.cfg x) else reindexBits R.cfg x) x := by
   obtain ⟨hndAll, hscS, _⟩ := hV
   have hB := nodup_split_blocks (A := regWireList R.cfg) (B := regWireList R.cat)
@@ -3435,7 +2931,7 @@ theorem compileControlledLocalPortRotation_exact_action {N s hBits c : Nat} (en 
   have hDisjLFOut : ∀ j : Fin s, R.lutFlag ≠ R.cfgNext j := fun j => (hNextF _ (mNext j) _ mLF).symm
   have hDisjScOut : ∀ s0 ∈ R.mcxScratch, ∀ j : Fin s, R.cfgNext j ≠ s0 := fun s0 hs0 j => hNextSc _ (mNext j) s0 hs0
   unfold compileControlledLocalPortRotation
-  simp only [toffoliCircuitAction_append]
+  simp only [evalClassicalCircuitBits_append]
   rw [compileLutXor_action (consReg en R.cfg) R.cfgNext R.lutFlag R.mcxScratch _ x (by omega)
     hndIn hNextInj hDisjInOut hDisjLFOut hDisjScOut hZ.2.2.2.2.1 hZ.2.2.2.2.2]
   have hread1 : (if reindexBits (consReg en R.cfg) x 0 then rho (fun i => reindexBits (consReg en R.cfg) x i.succ)
@@ -3493,19 +2989,13 @@ theorem compileControlledLocalPortRotation_exact_action {N s hBits c : Nat} (en 
       rw [setRegBits_outside _ _ hnn, setRegBits_outside _ _ hnr,
         setRegBits_outside _ _ hnn, setRegBits_outside _ _ hnn, setRegBits_outside _ _ hnr]
 
-/-- **Compiled `LMT00` Oblivious Catalytic-Tape Step (`compileLMTPhi` / `compileObliviousCatStep`)**:
+/-- **Compiled `LMT00` Oblivious Catalytic-Tape Step (`compileLMTPhi`)**:
     Composes `compileObliviousInvolution` (`α`) followed by `compileLocalPortRotation` (`ρ`),
     computing `Φ = ρ ∘ α` with zero garbage in `O(S * s + c * hBits)` `{X, CNOT, Toffoli}` gates. -/
 def compileLMTPhi {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
     (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c)
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) : CircuitCode N :=
   compileObliviousInvolution hc R inv ++ compileLocalPortRotation R rho rhoInv
-
-/-- Alias `compileObliviousCatStep` for `compileLMTPhi`. -/
-abbrev compileObliviousCatStep {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
-    (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c)
-    (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) : CircuitCode N :=
-  compileLMTPhi hc R inv rho rhoInv
 
 /-- Semantic `LMT00` step `Φ = (ρ × id) ∘ α` on `(Fin s → Bool) × (Fin c → Bool)`. -/
 def evalObliviousLMTPhi {s hBits c : Nat} (inv : LocalCatInvolution s hBits c)
@@ -3537,8 +3027,8 @@ theorem evalObliviousLMTPhi_right_inv {s hBits c : Nat} (inv : LocalCatInvolutio
 theorem compileLMTPhi_toffoliOnly {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
     (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c)
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) :
-    isToffoliOnlyCircuit (compileLMTPhi hc R inv rho rhoInv) :=
-  isToffoliOnlyCircuit_append (compileObliviousInvolution_toffoliOnly hc R inv)
+    IsClassicalCircuit (compileLMTPhi hc R inv rho rhoInv) :=
+  IsClassicalCircuit_append (compileObliviousInvolution_toffoliOnly hc R inv)
     (compileLocalPortRotation_toffoliOnly R rho rhoInv)
 
 theorem compileLMTPhi_gate_count_poly {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
@@ -3558,7 +3048,7 @@ theorem compileLMTPhi_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) (hleft : ∀ a, rhoInv (rho a) = a)
     (x : Fin N → Bool) (hZ : R.ScratchZero x) :
     let st' := evalObliviousLMTPhi inv rho (reindexBits R.cfg x, reindexBits R.cat x)
-    toffoliCircuitAction (compileLMTPhi hc R inv rho rhoInv) x =
+    evalClassicalCircuitBits (compileLMTPhi hc R inv rho rhoInv) x =
       setRegBits R.cfg st'.1 (setRegBits R.cat st'.2 x) := by
   have hB := nodup_split_blocks (A := regWireList R.cfg) (B := regWireList R.cat)
     (C := regWireList R.win) (D := regWireList R.cfgNext) (E := regWireList R.flipAddr)
@@ -3574,7 +3064,7 @@ theorem compileLMTPhi_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
   have mFA : ∀ j, R.flipAddr j ∈ regWireList R.flipAddr := fun j => by simp [regWireList]
   have mFB : R.flipBit ∈ ([R.flipBit, R.lutFlag] : List (Fin N)) := by simp
   have mLF : R.lutFlag ∈ ([R.flipBit, R.lutFlag] : List (Fin N)) := by simp
-  unfold compileLMTPhi; simp only [toffoliCircuitAction_append]
+  unfold compileLMTPhi; simp only [evalClassicalCircuitBits_append]
   rw [compileObliviousInvolution_exact_action hc R hV inv x hZ]
   let st1 := evalLocalCatInvolution inv (reindexBits R.cfg x, reindexBits R.cat x)
   let x1 := setRegBits R.cfg st1.1 (setRegBits R.cat st1.2 x)
@@ -3617,8 +3107,8 @@ def compileControlledLMTPhi {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
 theorem compileControlledLMTPhi_toffoliOnly {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
     (en : Fin N) (R : ObliviousStepRegs N s hBits c) (inv : LocalCatInvolution s hBits c)
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) :
-    isToffoliOnlyCircuit (compileControlledLMTPhi hc en R inv rho rhoInv) :=
-  isToffoliOnlyCircuit_append (compileControlledObliviousInvolution_toffoliOnly hc en R inv)
+    IsClassicalCircuit (compileControlledLMTPhi hc en R inv rho rhoInv) :=
+  IsClassicalCircuit_append (compileControlledObliviousInvolution_toffoliOnly hc en R inv)
     (compileControlledLocalPortRotation_toffoliOnly en R rho rhoInv)
 
 theorem compileControlledLMTPhi_length_le {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
@@ -3640,7 +3130,7 @@ theorem compileControlledLMTPhi_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^
     (x : Fin N → Bool) (hZ : R.ScratchZero x) :
     let st' := if x en then evalObliviousLMTPhi inv rho (reindexBits R.cfg x, reindexBits R.cat x)
                else (reindexBits R.cfg x, reindexBits R.cat x)
-    toffoliCircuitAction (compileControlledLMTPhi hc en R inv rho rhoInv) x =
+    evalClassicalCircuitBits (compileControlledLMTPhi hc en R inv rho rhoInv) x =
       setRegBits R.cfg st'.1 (setRegBits R.cat st'.2 x) := by
   have hB := nodup_split_blocks (A := regWireList R.cfg) (B := regWireList R.cat)
     (C := regWireList R.win) (D := regWireList R.cfgNext) (E := regWireList R.flipAddr)
@@ -3659,7 +3149,7 @@ theorem compileControlledLMTPhi_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^
   have hEn_ne : ∀ w ∈ R.allWires, en ≠ w := fun w hw h => hen_notin (h ▸ hw)
   have hEnCfg : ∀ i, en ≠ R.cfg i := fun i => hEn_ne _ (by simp [ObliviousStepRegs.allWires, mCfg i])
   have hEnCat : ∀ j, en ≠ R.cat j := fun j => hEn_ne _ (by simp [ObliviousStepRegs.allWires, mCat j])
-  unfold compileControlledLMTPhi; simp only [toffoliCircuitAction_append]
+  unfold compileControlledLMTPhi; simp only [evalClassicalCircuitBits_append]
   rw [compileControlledObliviousInvolution_exact_action hc en R hV hen_notin hscEn inv x hZ]
   let st1 := if x en then evalLocalCatInvolution inv (reindexBits R.cfg x, reindexBits R.cat x)
              else (reindexBits R.cfg x, reindexBits R.cat x)
@@ -3780,10 +3270,10 @@ def compileControlledBinInc {n : Nat} : {k : Nat} → Fin n → (Fin k → Fin n
 
 theorem compileControlledBinInc_toffoliOnly {n : Nat} :
     ∀ {k : Nat} (en : Fin n) (reg : Fin k → Fin n) (scratch : List (Fin n)),
-      isToffoliOnlyCircuit (compileControlledBinInc en reg scratch)
-  | 0, _, _, _ => isToffoliOnlyCircuit_nil
+      IsClassicalCircuit (compileControlledBinInc en reg scratch)
+  | 0, _, _, _ => IsClassicalCircuit_nil
   | _ + 1, en, reg, scratch =>
-      isToffoliOnlyCircuit_append (mcxCleanWires_toffoliOnly _ _ _)
+      IsClassicalCircuit_append (mcxCleanWires_toffoliOnly _ _ _)
         (compileControlledBinInc_toffoliOnly en (fun i => reg i.succ) scratch)
 
 theorem compileControlledBinInc_length_le {n : Nat} :
@@ -3824,10 +3314,10 @@ theorem compileControlledBinInc_action {n : Nat} :
       k + 1 ≤ scratch.length + 2 →
       (en :: regWireList reg ++ scratch).Nodup →
       (∀ s ∈ scratch, x s = false) →
-      toffoliCircuitAction (compileControlledBinInc en reg scratch) x =
+      evalClassicalCircuitBits (compileControlledBinInc en reg scratch) x =
         if x en then setRegBits reg (basisBits (binIncFin (basisIndex (reindexBits reg x)))) x else x
   | 0, en, reg, _, x, _, _, _ => by
-      simp only [compileControlledBinInc, toffoliCircuitAction]
+      simp only [compileControlledBinInc, evalClassicalCircuitBits]
       cases x en with
       | false => rfl
       | true =>
@@ -3871,7 +3361,7 @@ theorem compileControlledBinInc_action {n : Nat} :
       have hlo_match : ctrlsMatchWires loCtrls x = (x en && (List.finRange k).all (fun i => x (reg i.succ))) := by
         unfold ctrlsMatchWires; simp only [loCtrls, List.all_cons, beq_true, List.all_map]
         rfl
-      simp only [compileControlledBinInc, toffoliCircuitAction_append]
+      simp only [compileControlledBinInc, evalClassicalCircuitBits_append]
       rw [mcxCleanWires_action_on_zero_scratch loCtrls scratch (reg 0) x hlo_len hlo_nd hzero, hlo_match]
       let allLo := (List.finRange k).all (fun i : Fin k => x (reg i.succ))
       let x1 := if x en && allLo then flipBit x (reg 0) else x
@@ -3969,7 +3459,7 @@ theorem compileControlledBinInc_action {n : Nat} :
     Given `M` with `M + 1 < 2^k`, increments `cntReg` modulo `M + 1` (`HeavyTailQCL.modInc`) iff
     `en = true`, restoring `wrapFlag` and all `scratch` wires to `false`, in
     `≤ 4 * k^2 + 14 * k + 10` elementary `{X, CNOT, Toffoli}` gates. -/
-def compileControlledInc {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
+private def compileControlledIncLt {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
     (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n)) :
     CircuitCode n :=
   let patM1 := basisBits (⟨M + 1, hM⟩ : Fin (2 ^ k))
@@ -3979,20 +3469,20 @@ def compileControlledInc {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
   compileControlledXorMask wrapFlag cntReg patM1 ++
   mcxCleanWires ((en, true) :: regMatchPattern cntReg pat0) scratch wrapFlag
 
-theorem compileControlledInc_toffoliOnly {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
+private theorem compileControlledIncLt_toffoliOnly {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
     (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n)) :
-    isToffoliOnlyCircuit (compileControlledInc M hM en cntReg wrapFlag scratch) :=
-  isToffoliOnlyCircuit_append
-    (isToffoliOnlyCircuit_append
-      (isToffoliOnlyCircuit_append (compileControlledBinInc_toffoliOnly en cntReg scratch)
+    IsClassicalCircuit (compileControlledIncLt M hM en cntReg wrapFlag scratch) :=
+  IsClassicalCircuit_append
+    (IsClassicalCircuit_append
+      (IsClassicalCircuit_append (compileControlledBinInc_toffoliOnly en cntReg scratch)
         (mcxCleanWires_toffoliOnly _ _ _))
       (compileControlledXorMask_toffoliOnly _ _ _))
     (mcxCleanWires_toffoliOnly _ _ _)
 
-theorem compileControlledInc_length_le {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
+private theorem compileControlledIncLt_length_le {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
     (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n)) :
-    (compileControlledInc M hM en cntReg wrapFlag scratch).length ≤ 4 * k * k + 14 * k + 10 := by
-  unfold compileControlledInc; simp only [List.length_append]
+    (compileControlledIncLt M hM en cntReg wrapFlag scratch).length ≤ 4 * k * k + 14 * k + 10 := by
+  unfold compileControlledIncLt; simp only [List.length_append]
   have h1 := compileControlledBinInc_length_le en cntReg scratch
   have h2 := mcxCleanWires_length_le_4k1
     ((en, true) :: regMatchPattern cntReg (basisBits (⟨M + 1, hM⟩ : Fin (2 ^ k)))) scratch wrapFlag
@@ -4002,9 +3492,9 @@ theorem compileControlledInc_length_le {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k
   simp only [List.length_cons, regMatchPattern_length] at h2 h4
   omega
 
-/-- Exact zero-garbage action of `compileControlledInc`: for any counter value `cnt ≤ M`,
+/-- Exact zero-garbage action of `compileControlledIncLt`: for any counter value `cnt ≤ M`,
     updates `cntReg` to `modInc cnt` iff `x en = true`, restoring `wrapFlag = false` and `scratch = 0`. -/
-theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
+private theorem compileControlledIncLt_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
     (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n))
     (x : Fin n → Bool) (cnt : Fin (M + 1))
     (hcnt : reindexBits cntReg x = basisBits (⟨cnt.val, by omega⟩ : Fin (2 ^ k)))
@@ -4012,7 +3502,7 @@ theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
     (hnd : (en :: regWireList cntReg ++ scratch ++ [wrapFlag]).Nodup)
     (hwf0 : x wrapFlag = false)
     (hzero : ∀ s ∈ scratch, x s = false) :
-    toffoliCircuitAction (compileControlledInc M hM en cntReg wrapFlag scratch) x =
+    evalClassicalCircuitBits (compileControlledIncLt M hM en cntReg wrapFlag scratch) x =
       if x en then
         setRegBits cntReg (basisBits (⟨(modInc cnt).val, by have := (modInc cnt).isLt; omega⟩ : Fin (2 ^ k))) x
       else x := by
@@ -4045,8 +3535,8 @@ theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
     simp only [List.length_cons, regMatchPattern_length]; exact hlen
   let patM1 := basisBits (⟨M + 1, hM⟩ : Fin (2 ^ k))
   let pat0 := basisBits (zeroBasis k)
-  unfold compileControlledInc
-  simp only [toffoliCircuitAction_append]
+  unfold compileControlledIncLt
+  simp only [evalClassicalCircuitBits_append]
   rw [compileControlledBinInc_action en cntReg scratch x hlen hnd_bin hzero]
   cases hen : x en with
   | false =>
@@ -4156,39 +3646,39 @@ theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
 
 /-! #### Width relaxation `M + 1 ≤ 2^k` for the controlled modular increment
 
-`compileControlledInc` first increments the register in binary and then detects the transient
+`compileControlledIncLt` first increments the register in binary and then detects the transient
 value `M + 1` (pattern `patM1`) to reset it to `0`. That transient sentinel must be a distinct
-register value, which is exactly why `compileControlledInc` needs `M + 1 < 2^k`. At the boundary
+register value, which is exactly why `compileControlledIncLt` needs `M + 1 < 2^k`. At the boundary
 `M + 1 = 2^k` no sentinel is needed: binary increment modulo `2^k` already IS increment modulo
-`M + 1`. `compileControlledIncLe` uses `compileControlledInc` strictly below the boundary and the
+`M + 1`. `compileControlledInc` uses `compileControlledIncLt` strictly below the boundary and the
 bare `compileControlledBinInc` at it, so `M + 1 ≤ 2^k` (values `0..M` fit) suffices. -/
 
 /-- Controlled modular increment modulo `M + 1` under the tight width `M + 1 ≤ 2^k`. -/
-def compileControlledIncLe {k n : Nat} (M : Nat) (_hM : M + 1 ≤ 2 ^ k)
+def compileControlledInc {k n : Nat} (M : Nat) (_hM : M + 1 ≤ 2 ^ k)
     (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n)) :
     CircuitCode n :=
-  if h : M + 1 < 2 ^ k then compileControlledInc M h en cntReg wrapFlag scratch
+  if h : M + 1 < 2 ^ k then compileControlledIncLt M h en cntReg wrapFlag scratch
   else compileControlledBinInc en cntReg scratch
 
-theorem compileControlledIncLe_toffoliOnly {k n : Nat} (M : Nat) (hM : M + 1 ≤ 2 ^ k)
+theorem compileControlledInc_toffoliOnly {k n : Nat} (M : Nat) (hM : M + 1 ≤ 2 ^ k)
     (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n)) :
-    isToffoliOnlyCircuit (compileControlledIncLe M hM en cntReg wrapFlag scratch) := by
-  unfold compileControlledIncLe
+    IsClassicalCircuit (compileControlledInc M hM en cntReg wrapFlag scratch) := by
+  unfold compileControlledInc
   split
-  · exact compileControlledInc_toffoliOnly _ _ _ _ _ _
+  · exact compileControlledIncLt_toffoliOnly _ _ _ _ _ _
   · exact compileControlledBinInc_toffoliOnly _ _ _
 
-theorem compileControlledIncLe_length_le {k n : Nat} (M : Nat) (hM : M + 1 ≤ 2 ^ k)
+theorem compileControlledInc_length_le {k n : Nat} (M : Nat) (hM : M + 1 ≤ 2 ^ k)
     (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n)) :
-    (compileControlledIncLe M hM en cntReg wrapFlag scratch).length ≤ 4 * k * k + 14 * k + 10 := by
-  unfold compileControlledIncLe
+    (compileControlledInc M hM en cntReg wrapFlag scratch).length ≤ 4 * k * k + 14 * k + 10 := by
+  unfold compileControlledInc
   split
-  · exact compileControlledInc_length_le _ _ _ _ _ _
+  · exact compileControlledIncLt_length_le _ _ _ _ _ _
   · have := compileControlledBinInc_length_le en cntReg scratch; omega
 
-/-- Exact zero-garbage action of `compileControlledIncLe`, identical to
-    `compileControlledInc_action` but under `M + 1 ≤ 2^k`. -/
-theorem compileControlledIncLe_action {k n : Nat} (M : Nat) (hM : M + 1 ≤ 2 ^ k)
+/-- Exact zero-garbage action of `compileControlledInc`, identical to
+    `compileControlledIncLt_action` but under `M + 1 ≤ 2^k`. -/
+theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 ≤ 2 ^ k)
     (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n))
     (x : Fin n → Bool) (cnt : Fin (M + 1))
     (hcnt : reindexBits cntReg x = basisBits (⟨cnt.val, by omega⟩ : Fin (2 ^ k)))
@@ -4196,14 +3686,14 @@ theorem compileControlledIncLe_action {k n : Nat} (M : Nat) (hM : M + 1 ≤ 2 ^ 
     (hnd : (en :: regWireList cntReg ++ scratch ++ [wrapFlag]).Nodup)
     (hwf0 : x wrapFlag = false)
     (hzero : ∀ s ∈ scratch, x s = false) :
-    toffoliCircuitAction (compileControlledIncLe M hM en cntReg wrapFlag scratch) x =
+    evalClassicalCircuitBits (compileControlledInc M hM en cntReg wrapFlag scratch) x =
       if x en then
         setRegBits cntReg (basisBits (⟨(modInc cnt).val, by have := (modInc cnt).isLt; omega⟩ : Fin (2 ^ k))) x
       else x := by
-  unfold compileControlledIncLe
+  unfold compileControlledInc
   by_cases h : M + 1 < 2 ^ k
   · simp only [h, ↓reduceDIte]
-    exact compileControlledInc_action M h en cntReg wrapFlag scratch x cnt hcnt hlen hnd hwf0 hzero
+    exact compileControlledIncLt_action M h en cntReg wrapFlag scratch x cnt hcnt hlen hnd hwf0 hzero
   · simp only [h, ↓reduceDIte]
     have hEq : 2 ^ k = M + 1 := by omega
     rw [compileControlledBinInc_action en cntReg scratch x hlen (List.nodup_append.mp hnd).1 hzero,
@@ -4445,7 +3935,7 @@ theorem encodeHTState_zero_eq_packCatIdx (s hBits c kStall kShift : Nat)
   funext w
   unfold encodeHTState packCatIdx packCleanIdx
   rw [basisBits_basisIndex]
-  unfold joinBits
+  unfold appendVec
   by_cases hcat : w.val < 1 + htCleanWidth s hBits kStall kShift
   · simp only [hcat, ↓reduceDIte, basisBits_basisIndex, basisBits_zeroBasis]
     by_cases h0 : w.val = 0
@@ -4472,15 +3962,15 @@ theorem encodeHTState_zero_eq_packCatIdx (s hBits c kStall kShift : Nat)
     satisfies `Syntax.RealizesCatalytic (boolXorMat f_x) (evalCircuitMat circ)`. -/
 theorem realizesCatalytic_of_encodeHTState {s hBits c kStall kShift : Nat}
     (circ : CircuitCode (htTotalWires s hBits c kStall kShift))
-    (htof : isToffoliOnlyCircuit circ) (f_x : Bool)
+    (htof : IsClassicalCircuit circ) (f_x : Bool)
     (hact : ∀ (b : Bool) (tau : Fin (2 ^ c)),
-      toffoliCircuitAction circ
+      evalClassicalCircuitBits circ
         (encodeHTState s hBits c kStall kShift b (fun _ => false) (zeroBasis kStall) (zeroBasis kShift) (basisBits tau)) =
       encodeHTState s hBits c kStall kShift (xor b f_x) (fun _ => false) (zeroBasis kStall) (zeroBasis kShift) (basisBits tau)) :
     RealizesCatalytic (k := 1) (a := htCleanWidth s hBits kStall kShift) (c := c)
       (boolXorMat f_x) (evalCircuitMat circ) := by
   intro y x α τ' τ
-  rw [evalCircuitMat_perm_of_basisAction htof, boolXorMat_entry]
+  rw [evalCircuitMat_of_isClassicalCircuit htof, boolXorMat_entry]
   have hx_eq : basisIndex (fun _ : Fin 1 => basisBits x 0) = x := by
     have hf : (fun _ : Fin 1 => basisBits x 0) = basisBits x :=
       funext (fun i => by have hi : i = 0 := Fin.ext (by omega); rw [hi])
@@ -4926,11 +4416,11 @@ theorem ObliviousCatMachine.iter_phiIdx_comm {s hBits c : Nat} (M : ObliviousCat
       rw [htIter_succ, htIter_succ, iter_phiIdx_comm M u tau k]
       simp only [phiIdx, basisBits_basisIndex]
 
-/-- **Gate-Level 4-Case Collision-Free Stall Bijection Compiler (`compileStallStepLe`)**:
+/-- **Gate-Level 4-Case Collision-Free Stall Bijection Compiler (`compileStallStep`)**:
     Implements the exact two-phase factorization
       `S_x = C-Φ_{[stallCnt = 0]} ∘ C-INC_{atRoot → stallCnt mod (T_cut + 1)}`
     in `O(2^s * s + c * hBits + kStall^2)` elementary `{X, CNOT, Toffoli}` gates with zero garbage. -/
-def compileStallStepLe {s hBits c kStall kShift : Nat}
+def compileStallStep {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
     CircuitCode (htTotalWires s hBits c kStall kShift) :=
   let cfg := htCfgReg s hBits c kStall kShift
@@ -4943,23 +4433,23 @@ def compileStallStepLe {s hBits c kStall kShift : Nat}
   let computeAtRoot := compileLutXor cfg enReg lf sc (fun b _ => M.atRootClean b)
   let checkZero := mcxCleanWires (regMatchPattern stall (fun _ => false)) sc en
   computeAtRoot ++
-  compileControlledIncLe T_cut hT en stall wf sc ++
+  compileControlledInc T_cut hT en stall wf sc ++
   computeAtRoot ++
   checkZero ++
   compileControlledLMTPhi M.hc en (htStepRegs s hBits c kStall kShift) M.inv M.rho M.rhoInv ++
   checkZero
 
-theorem compileStallStepLe_toffoliOnly {s hBits c kStall kShift : Nat}
+theorem compileStallStep_toffoliOnly {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
-    isToffoliOnlyCircuit (compileStallStepLe (kShift := kShift) M T_cut hT) := by
-  unfold compileStallStepLe
-  exact isToffoliOnlyCircuit_append
-    (isToffoliOnlyCircuit_append
-      (isToffoliOnlyCircuit_append
-        (isToffoliOnlyCircuit_append
-          (isToffoliOnlyCircuit_append
+    IsClassicalCircuit (compileStallStep (kShift := kShift) M T_cut hT) := by
+  unfold compileStallStep
+  exact IsClassicalCircuit_append
+    (IsClassicalCircuit_append
+      (IsClassicalCircuit_append
+        (IsClassicalCircuit_append
+          (IsClassicalCircuit_append
             (compileLutXor_toffoliOnly _ _ _ _ _)
-            (compileControlledIncLe_toffoliOnly T_cut hT _ _ _ _))
+            (compileControlledInc_toffoliOnly T_cut hT _ _ _ _))
           (compileLutXor_toffoliOnly _ _ _ _ _))
         (mcxCleanWires_toffoliOnly _ _ _))
       (compileControlledLMTPhi_toffoliOnly M.hc _ _ _ _ _))
@@ -4971,17 +4461,17 @@ def stallStepGateBound (s hBits c kStall : Nat) : Nat :=
   4 * 2 ^ s * (9 * s + 10) + 2 * (2 ^ s * (8 * s + 3)) + 6 * s +
   4 * kStall * kStall + 22 * kStall + 12
 
-theorem compileStallStepLe_length_le {s hBits c kStall kShift : Nat}
+theorem compileStallStep_length_le {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
-    (compileStallStepLe (kShift := kShift) M T_cut hT).length ≤
+    (compileStallStep (kShift := kShift) M T_cut hT).length ≤
       stallStepGateBound s hBits c kStall := by
-  unfold compileStallStepLe stallStepGateBound
+  unfold compileStallStep stallStepGateBound
   simp only [List.length_append]
   have h1 := compileLutXor_length_le (htCfgReg s hBits c kStall kShift)
     (fun _ : Fin 1 => htEnFlagWire s hBits c kStall kShift)
     (htLutFlagWire s hBits c kStall kShift) (htMcxScratch s hBits c kStall kShift)
     (fun b _ => M.atRootClean b)
-  have h2 := compileControlledIncLe_length_le T_cut hT
+  have h2 := compileControlledInc_length_le T_cut hT
     (htEnFlagWire s hBits c kStall kShift) (htStallReg s hBits c kStall kShift)
     (htWrapFlagWire s hBits c kStall kShift) (htMcxScratch s hBits c kStall kShift)
   have h3 := mcxCleanWires_length_le_4k1
@@ -4994,7 +4484,7 @@ theorem compileStallStepLe_length_le {s hBits c kStall kShift : Nat}
   rw [hc1] at h1
   omega
 
-/-- Auxiliary `Nodup` lemmas for `compileStallStepLe` and `compileShiftCounterCircuit`. -/
+/-- Auxiliary `Nodup` lemmas for `compileStallStep` and `compileShiftCounterCircuit`. -/
 private theorem htNodup_cfg_sc_lf (s hBits c kStall kShift : Nat) :
     (regWireList (htCfgReg s hBits c kStall kShift) ++ htMcxScratch s hBits c kStall kShift ++
       [htLutFlagWire s hBits c kStall kShift]).Nodup := by
@@ -5014,10 +4504,14 @@ private theorem htNodup_cfg_sc_lf (s hBits c kStall kShift : Nat) :
       · have := (mem_regWireList_sliceFin _ _).mp h1; omega
       · have := (mem_regWireList_sliceFin _ _).mp h2; omega⟩
 
-private theorem htNodup_en_stall_sc_wf (s hBits c kStall kShift : Nat) :
-    (htEnFlagWire s hBits c kStall kShift :: regWireList (htStallReg s hBits c kStall kShift) ++
+private theorem htNodup_en_slice_sc_wf (s hBits c kStall kShift base len : Nat)
+    (hle : base + len ≤ 1 + s + kStall + kShift) :
+    (htEnFlagWire s hBits c kStall kShift ::
+      regWireList (sliceFin (htTotalWires s hBits c kStall kShift) base len
+        (by unfold htTotalWires htCleanWidth; omega)) ++
       htMcxScratch s hBits c kStall kShift ++ [htWrapFlagWire s hBits c kStall kShift]).Nodup := by
-  have hndSt := regWireList_nodup_of_inj (htStallReg_inj s hBits c kStall kShift)
+  have hndReg := regWireList_nodup_of_inj (sliceFin_inj (N := htTotalWires s hBits c kStall kShift)
+    (base := base) (len := len) (by unfold htTotalWires htCleanWidth; omega))
   have hndSc := regWireList_nodup_of_inj (sliceFin_inj (N := htTotalWires s hBits c kStall kShift)
     (base := 1 + s + kStall + kShift + 3 + s + hBits + 4) (len := s + hBits + kStall + kShift + 4)
     (by unfold htTotalWires htCleanWidth; omega))
@@ -5031,7 +4525,7 @@ private theorem htNodup_en_stall_sc_wf (s hBits c kStall kShift : Nat) :
       · have := (mem_regWireList_sliceFin _ _).mp h1; omega
       · have := (mem_regWireList_sliceFin _ _).mp h2; omega⟩
   rw [List.cons_append, List.nodup_cons]
-  refine ⟨fun hm => ?_, List.nodup_append.mpr ⟨hndSt, hndSc, fun a ha b hb heq => by
+  refine ⟨fun hm => ?_, List.nodup_append.mpr ⟨hndReg, hndSc, fun a ha b hb heq => by
       have := (mem_regWireList_sliceFin _ a).mp ha
       have := (mem_regWireList_sliceFin _ b).mp hb
       subst heq; omega⟩⟩
@@ -5040,42 +4534,16 @@ private theorem htNodup_en_stall_sc_wf (s hBits c kStall kShift : Nat) :
   · have := (mem_regWireList_sliceFin _ _).mp h1; omega
   · have := (mem_regWireList_sliceFin _ _).mp h2; omega
 
-private theorem htNodup_en_shift_sc_wf (s hBits c kStall kShift : Nat) :
-    (htEnFlagWire s hBits c kStall kShift :: regWireList (htShiftReg s hBits c kStall kShift) ++
-      htMcxScratch s hBits c kStall kShift ++ [htWrapFlagWire s hBits c kStall kShift]).Nodup := by
-  have hndSh := regWireList_nodup_of_inj (htShiftReg_inj s hBits c kStall kShift)
-  have hndSc := regWireList_nodup_of_inj (sliceFin_inj (N := htTotalWires s hBits c kStall kShift)
-    (base := 1 + s + kStall + kShift + 3 + s + hBits + 4) (len := s + hBits + kStall + kShift + 4)
-    (by unfold htTotalWires htCleanWidth; omega))
-  rw [List.nodup_append]
-  refine ⟨?_, nodup_single _, fun a ha b hb heq => by
-      simp only [List.mem_singleton] at hb; subst hb; subst heq
-      have hwf : (htWrapFlagWire s hBits c kStall kShift).val = 1 + s + kStall + kShift + 3 + s + hBits + 3 := rfl
-      simp only [List.cons_append, List.mem_cons, List.mem_append] at ha
-      rcases ha with h0 | h1 | h2
-      · have := congrArg Fin.val h0; simp [htWrapFlagWire, htEnFlagWire] at this
-      · have := (mem_regWireList_sliceFin _ _).mp h1; omega
-      · have := (mem_regWireList_sliceFin _ _).mp h2; omega⟩
-  rw [List.cons_append, List.nodup_cons]
-  refine ⟨fun hm => ?_, List.nodup_append.mpr ⟨hndSh, hndSc, fun a ha b hb heq => by
-      have := (mem_regWireList_sliceFin _ a).mp ha
-      have := (mem_regWireList_sliceFin _ b).mp hb
-      subst heq; omega⟩⟩
-  have hen : (htEnFlagWire s hBits c kStall kShift).val = 1 + s + kStall + kShift + 3 + s + hBits + 2 := rfl
-  rcases List.mem_append.mp hm with h1 | h2
-  · have := (mem_regWireList_sliceFin _ _).mp h1; omega
-  · have := (mem_regWireList_sliceFin _ _).mp h2; omega
-
-/-- **Exact 4-Case Stall Bijection Semantics (`compileStallStepLe_exact_action`)**:
-    For every state with `cnt ≤ T_cut`, `compileStallStepLe` executes the EXACT 4-case
+/-- **Exact 4-Case Stall Bijection Semantics (`compileStallStep_exact_action`)**:
+    For every state with `cnt ≤ T_cut`, `compileStallStep` executes the EXACT 4-case
     `HeavyTailQCL.stallStep` bijection on `((cfg, tau), cnt)` with zero garbage on all clean
     scratch wires. -/
-theorem compileStallStepLe_exact_action {s hBits c kStall kShift : Nat}
+theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall)
     (out : Bool) (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1))
     (sh : Fin (2 ^ kShift)) (tau : Fin c → Bool) :
     let next := stallStep M.phiBits M.atRootBits T_cut ((cfg, tau), cnt)
-    toffoliCircuitAction (compileStallStepLe (kShift := kShift) M T_cut hT)
+    evalClassicalCircuitBits (compileStallStep (kShift := kShift) M T_cut hT)
       (encodeHTState s hBits c kStall kShift out cfg ⟨cnt.val, by have := cnt.isLt; omega⟩ sh tau) =
     encodeHTState s hBits c kStall kShift out next.1.1
       ⟨next.2.val, by have := next.2.isLt; omega⟩ sh next.1.2 := by
@@ -5118,8 +4586,8 @@ theorem compileStallStepLe_exact_action {s hBits c kStall kShift : Nat}
   have hx0_en : x0 en = false := encodeHTState_enFlag _ _ _ _ _ _ _ _ _ _
   have hx0_wf : x0 wf = false := encodeHTState_wrapFlag _ _ _ _ _ _ _ _ _ _
   dsimp only
-  unfold compileStallStepLe
-  simp only [toffoliCircuitAction_append]
+  unfold compileStallStep
+  simp only [evalClassicalCircuitBits_append]
   -- Phase A, Step 1: `en ← atRootClean cfg`
   rw [compileLutXor_action cfgR enReg lf sc (fun b _ => M.atRootClean b) x0
     (by rw [htMcxScratch_length]; omega) (htNodup_cfg_sc_lf _ _ _ _ _)
@@ -5141,8 +4609,9 @@ theorem compileStallStepLe_exact_action {s hBits c kStall kShift : Nat}
     rw [xorRegBits_outside _ _ (fun j => hDisjScEn s0 hs0 j)]
     exact hx0Z.2.2.2.2.2 s0 hs0
   -- Phase A, Step 2: `compileControlledInc` on `stall` controlled on `en`
-  rw [compileControlledIncLe_action T_cut hT en stallR wf sc x1 cnt hx1_stall
-    (by rw [htMcxScratch_length]; omega) (htNodup_en_stall_sc_wf _ _ _ _ _) hx1_wf hx1_sc, hx1_en]
+  rw [compileControlledInc_action T_cut hT en stallR wf sc x1 cnt hx1_stall
+    (by rw [htMcxScratch_length]; omega) (htNodup_en_slice_sc_wf _ _ _ _ _ (1 + s) kStall (by omega))
+    hx1_wf hx1_sc, hx1_en]
   let cnt1 : Fin (T_cut + 1) := if M.atRootClean cfg then modInc cnt else cnt
   let x2_base := encodeHTState s hBits c kStall kShift out cfg ⟨cnt1.val, by have := cnt1.isLt; omega⟩ sh tau
   have hx2_eq :
@@ -5280,7 +4749,7 @@ theorem compileStallStepLe_exact_action {s hBits c kStall kShift : Nat}
             · have hneCat : ∀ j, htCatReg s hBits c kStall kShift j ≠ w := fun j h => hmcat ⟨j, h⟩
               rw [setRegBits_outside _ _ hneCat, setRegBits_outside _ _ hneCat]
               simp [flipBit, hwe, x2_base]
-  change toffoliCircuitAction _ (setRegBits (htStepRegs s hBits c kStall kShift).cfg st'.1
+  change evalClassicalCircuitBits _ (setRegBits (htStepRegs s hBits c kStall kShift).cfg st'.1
       (setRegBits (htStepRegs s hBits c kStall kShift).cat st'.2 x3)) = _
   rw [hx4_eq]
   -- Phase B, Step 6: uncompute `en ← 0`.
@@ -5338,38 +4807,38 @@ theorem compileStallStepLe_exact_action {s hBits c kStall kShift : Nat}
   rw [hst1, hst2, hcnt_eq]
 
 /-- `T_cut`-fold iterated stall walk `U_{x, T_cut} = S_x^{T_cut}`. -/
-def compileStallWalkLe {s hBits c kStall kShift : Nat}
+def compileStallWalk {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
     CircuitCode (htTotalWires s hBits c kStall kShift) :=
-  repeatCircuit T_cut (compileStallStepLe M T_cut hT)
+  repeatCircuit T_cut (compileStallStep M T_cut hT)
 
-theorem compileStallWalkLe_toffoliOnly {s hBits c kStall kShift : Nat}
+theorem compileStallWalk_toffoliOnly {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
-    isToffoliOnlyCircuit (compileStallWalkLe (kShift := kShift) M T_cut hT) :=
-  repeatCircuit_toffoliOnly T_cut (compileStallStepLe_toffoliOnly M T_cut hT)
+    IsClassicalCircuit (compileStallWalk (kShift := kShift) M T_cut hT) :=
+  repeatCircuit_toffoliOnly T_cut (compileStallStep_toffoliOnly M T_cut hT)
 
-theorem compileStallWalkLe_length_le {s hBits c kStall kShift : Nat}
+theorem compileStallWalk_length_le {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
-    (compileStallWalkLe (kShift := kShift) M T_cut hT).length ≤
+    (compileStallWalk (kShift := kShift) M T_cut hT).length ≤
       T_cut * stallStepGateBound s hBits c kStall := by
-  unfold compileStallWalkLe
+  unfold compileStallWalk
   rw [repeatCircuit_length]
-  exact Nat.mul_le_mul_left T_cut (compileStallStepLe_length_le M T_cut hT)
+  exact Nat.mul_le_mul_left T_cut (compileStallStep_length_le M T_cut hT)
 
-theorem compileStallWalkLe_exact_action {s hBits c kStall kShift : Nat}
+theorem compileStallWalk_exact_action {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall)
     (out : Bool) (sh : Fin (2 ^ kShift))
     (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1)) (tau : Fin c → Bool) :
     let res := htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut ((cfg, tau), cnt)
-    toffoliCircuitAction (compileStallWalkLe (kShift := kShift) M T_cut hT)
+    evalClassicalCircuitBits (compileStallWalk (kShift := kShift) M T_cut hT)
       (encodeHTState s hBits c kStall kShift out cfg ⟨cnt.val, by have := cnt.isLt; omega⟩ sh tau) =
     encodeHTState s hBits c kStall kShift out res.1.1
       ⟨res.2.val, by have := res.2.isLt; omega⟩ sh res.1.2 := by
-  unfold compileStallWalkLe
+  unfold compileStallWalk
   rw [repeatCircuit_action]
   have hiter : ∀ (t : Nat) (st : ((Fin s → Bool) × (Fin c → Bool)) × Fin (T_cut + 1)),
       let res := htIter (stallStep M.phiBits M.atRootBits T_cut) t st
-      htIter (toffoliCircuitAction (compileStallStepLe (kShift := kShift) M T_cut hT)) t
+      htIter (evalClassicalCircuitBits (compileStallStep (kShift := kShift) M T_cut hT)) t
         (encodeHTState s hBits c kStall kShift out st.1.1 ⟨st.2.val, by have := st.2.isLt; omega⟩ sh st.1.2) =
       encodeHTState s hBits c kStall kShift out res.1.1
         ⟨res.2.val, by have := res.2.isLt; omega⟩ sh res.1.2 := by
@@ -5381,33 +4850,33 @@ theorem compileStallWalkLe_exact_action {s hBits c kStall kShift : Nat}
         dsimp only
         rw [htIter_succ, ih st]
         let r0 := htIter (stallStep M.phiBits M.atRootBits T_cut) t st
-        exact compileStallStepLe_exact_action M T_cut hT out r0.1.1 r0.2 sh r0.1.2
+        exact compileStallStep_exact_action M T_cut hT out r0.1.1 r0.2 sh r0.1.2
   exact hiter T_cut ((cfg, tau), cnt)
 
-theorem compileStallWalkLe_reverse_exact_action {s hBits c kStall kShift : Nat}
+theorem compileStallWalk_reverse_exact_action {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall)
     (out : Bool) (sh : Fin (2 ^ kShift))
     (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1)) (tau : Fin c → Bool) :
     let res := htIter (stallStepInv M.phiInvBits M.atRootBits T_cut) T_cut ((cfg, tau), cnt)
-    toffoliCircuitAction (compileStallWalkLe (kShift := kShift) M T_cut hT).reverse
+    evalClassicalCircuitBits (compileStallWalk (kShift := kShift) M T_cut hT).reverse
       (encodeHTState s hBits c kStall kShift out cfg ⟨cnt.val, by have := cnt.isLt; omega⟩ sh tau) =
     encodeHTState s hBits c kStall kShift out res.1.1
       ⟨res.2.val, by have := res.2.isLt; omega⟩ sh res.1.2 := by
   let enc : (((Fin s → Bool) × (Fin c → Bool)) × Fin (T_cut + 1)) →
       (Fin (htTotalWires s hBits c kStall kShift) → Bool) := fun st =>
     encodeHTState s hBits c kStall kShift out st.1.1 ⟨st.2.val, by have := st.2.isLt; omega⟩ sh st.1.2
-  exact toffoliCircuitAction_reverse_of_clean_bijection
-    (compileStallWalkLe M T_cut hT) enc
+  exact evalClassicalCircuitBits_reverse_of_clean_bijection
+    (compileStallWalk M T_cut hT) enc
     (htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut)
     (htIter (stallStepInv M.phiInvBits M.atRootBits T_cut) T_cut)
     (htIter_right_inv _ _ (stallStep_right_inv M.phiBits M.phiInvBits M.phiBits_right_inv M.atRootBits T_cut) T_cut)
-    (fun ⟨⟨cfg0, tau0⟩, cnt0⟩ => compileStallWalkLe_exact_action M T_cut hT out sh cfg0 cnt0 tau0)
+    (fun ⟨⟨cfg0, tau0⟩, cnt0⟩ => compileStallWalk_exact_action M T_cut hT out sh cfg0 cnt0 tau0)
     ((cfg, tau), cnt)
 
-/-- **Gate-Level Truncated Bennett Probe Compiler (`compileBennettProbeLe`)**:
+/-- **Gate-Level Truncated Bennett Probe Compiler (`compileBennettProbe`)**:
     `prepClean0 ++ S_x^{T_cut} ++ CCNOT_{atRoot ∧ ans → out} ++ (S_x^{T_cut})† ++ prepClean0†`
     in `≤ 2 * T_cut * stallStepGateBound + 2^s * (8*s + 3) + 2*s` `{X, CNOT, Toffoli}` gates. -/
-def compileBennettProbeLe {s hBits c kStall kShift : Nat}
+def compileBennettProbe {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
     (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
     CircuitCode (htTotalWires s hBits c kStall kShift) :=
@@ -5416,46 +4885,46 @@ def compileBennettProbeLe {s hBits c kStall kShift : Nat}
   let lf := htLutFlagWire s hBits c kStall kShift
   let sc := htMcxScratch s hBits c kStall kShift
   let prep := compileXorConst cfg clean0
-  let walk := compileStallWalkLe (kShift := kShift) M T_cut hT
+  let walk := compileStallWalk (kShift := kShift) M T_cut hT
   let readout := compileLutXor cfg outR lf sc (fun b _ => M.atRootClean b && M.ansClean b)
   prep ++ walk ++ readout ++ walk.reverse ++ prep.reverse
 
-theorem compileBennettProbeLe_toffoliOnly {s hBits c kStall kShift : Nat}
+theorem compileBennettProbe_toffoliOnly {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
     (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
-    isToffoliOnlyCircuit (compileBennettProbeLe (kShift := kShift) M clean0 T_cut hT) := by
-  unfold compileBennettProbeLe
-  exact isToffoliOnlyCircuit_append
-    (isToffoliOnlyCircuit_append
-      (isToffoliOnlyCircuit_append
-        (isToffoliOnlyCircuit_append (compileXorConst_toffoliOnly _ _)
-          (compileStallWalkLe_toffoliOnly M T_cut hT))
+    IsClassicalCircuit (compileBennettProbe (kShift := kShift) M clean0 T_cut hT) := by
+  unfold compileBennettProbe
+  exact IsClassicalCircuit_append
+    (IsClassicalCircuit_append
+      (IsClassicalCircuit_append
+        (IsClassicalCircuit_append (compileXorConst_toffoliOnly _ _)
+          (compileStallWalk_toffoliOnly M T_cut hT))
         (compileLutXor_toffoliOnly _ _ _ _ _))
-      (isToffoliOnlyCircuit_reverse (compileStallWalkLe_toffoliOnly M T_cut hT)))
-    (isToffoliOnlyCircuit_reverse (compileXorConst_toffoliOnly _ _))
+      (IsClassicalCircuit_reverse (compileStallWalk_toffoliOnly M T_cut hT)))
+    (IsClassicalCircuit_reverse (compileXorConst_toffoliOnly _ _))
 
-theorem compileBennettProbeLe_length_le {s hBits c kStall kShift : Nat}
+theorem compileBennettProbe_length_le {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
     (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall) :
-    (compileBennettProbeLe (kShift := kShift) M clean0 T_cut hT).length ≤
+    (compileBennettProbe (kShift := kShift) M clean0 T_cut hT).length ≤
       2 * (T_cut * stallStepGateBound s hBits c kStall) + 2 ^ s * (8 * s + 3) + 2 * s := by
-  unfold compileBennettProbeLe
+  unfold compileBennettProbe
   simp only [List.length_append, List.length_reverse]
   have hp := compileXorConst_length_le (htCfgReg s hBits c kStall kShift) clean0
-  have hw := compileStallWalkLe_length_le (kShift := kShift) M T_cut hT
+  have hw := compileStallWalk_length_le (kShift := kShift) M T_cut hT
   have hr := compileLutXor_length_le (htCfgReg s hBits c kStall kShift)
     (htOutReg s hBits c kStall kShift) (htLutFlagWire s hBits c kStall kShift)
     (htMcxScratch s hBits c kStall kShift) (fun b _ => M.atRootClean b && M.ansClean b)
   have hc1 : 8 * s + 1 + 2 = 8 * s + 3 := by omega
   rw [hc1] at hr; omega
 
-theorem compileBennettProbeLe_exact_action {s hBits c kStall kShift : Nat}
+theorem compileBennettProbe_exact_action {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
     (T_cut : Nat) (hT : T_cut + 1 ≤ 2 ^ kStall)
     (out : Bool) (sh : Fin (2 ^ kShift)) (tau : Fin c → Bool) :
     let dMid := (htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut
       ((clean0, tau), ⟨0, Nat.zero_lt_succ T_cut⟩)).1
-    toffoliCircuitAction (compileBennettProbeLe (kShift := kShift) M clean0 T_cut hT)
+    evalClassicalCircuitBits (compileBennettProbe (kShift := kShift) M clean0 T_cut hT)
       (encodeHTState s hBits c kStall kShift out (fun _ => false) (zeroBasis kStall) sh tau) =
     encodeHTState s hBits c kStall kShift (xor out (M.atRootBits dMid && M.ansBits dMid))
       (fun _ => false) (zeroBasis kStall) sh tau := by
@@ -5470,15 +4939,15 @@ theorem compileBennettProbeLe_exact_action {s hBits c kStall kShift : Nat}
     have hm := (mem_regWireList_sliceFin _ s0).mp hs0
     have := congrArg Fin.val h; simp [htOutReg, sliceFin] at this; omega
   dsimp only
-  unfold compileBennettProbeLe
-  simp only [toffoliCircuitAction_append]
+  unfold compileBennettProbe
+  simp only [evalClassicalCircuitBits_append]
   -- Step 1: `prepClean0`
   rw [compileXorConst_action _ clean0 hCfgInj, xorRegBits_cfg_encodeHTState]
   have h0xor : (fun i : Fin s => xor false (clean0 i)) = clean0 := funext (fun i => Bool.false_bne _)
   rw [h0xor]
   -- Step 2: `walk`
   have hz_eq : zeroBasis kStall = ⟨(⟨0, Nat.zero_lt_succ T_cut⟩ : Fin (T_cut + 1)).val, by omega⟩ := rfl
-  rw [hz_eq, compileStallWalkLe_exact_action M T_cut hT out sh clean0 ⟨0, Nat.zero_lt_succ T_cut⟩ tau]
+  rw [hz_eq, compileStallWalk_exact_action M T_cut hT out sh clean0 ⟨0, Nat.zero_lt_succ T_cut⟩ tau]
   let res := htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut ((clean0, tau), ⟨0, Nat.zero_lt_succ T_cut⟩)
   have hresZ := encodeHTState_scratchZero s hBits c kStall kShift out res.1.1
     ⟨res.2.val, by have := res.2.isLt; omega⟩ sh res.1.2
@@ -5487,7 +4956,7 @@ theorem compileBennettProbeLe_exact_action {s hBits c kStall kShift : Nat}
     (htNodup_cfg_sc_lf _ _ _ _ _) hOutInj hDisjCfgOut hDisjLfOut hDisjScOut hresZ.2.2.2.2.1 hresZ.2.2.2.2.2]
   rw [encodeHTState_cfg, xorRegBits_out_encodeHTState]
   -- Step 4: `walk.reverse`
-  rw [compileStallWalkLe_reverse_exact_action M T_cut hT (xor out (M.atRootClean res.1.1 && M.ansClean res.1.1))
+  rw [compileStallWalk_reverse_exact_action M T_cut hT (xor out (M.atRootClean res.1.1 && M.ansClean res.1.1))
     sh res.1.1 res.2 res.1.2]
   have hback : htIter (stallStepInv M.phiInvBits M.atRootBits T_cut) T_cut res =
       ((clean0, tau), ⟨0, Nat.zero_lt_succ T_cut⟩) :=
@@ -5500,7 +4969,7 @@ theorem compileBennettProbeLe_exact_action {s hBits c kStall kShift : Nat}
       zeroBasis kStall := Fin.ext (congrArg (fun p => p.2.val) hback)
   rw [hb1, hb2, hbc]
   -- Step 5: `prepClean0.reverse`
-  have hprep_rev := toffoliCircuitAction_reverse_of_clean_bijection
+  have hprep_rev := evalClassicalCircuitBits_reverse_of_clean_bijection
     (compileXorConst (htCfgReg s hBits c kStall kShift) clean0)
     (fun cfg => encodeHTState s hBits c kStall kShift
       (xor out (M.atRootClean res.1.1 && M.ansClean res.1.1)) cfg (zeroBasis kStall) sh tau)
@@ -5513,16 +4982,16 @@ theorem compileBennettProbeLe_exact_action {s hBits c kStall kShift : Nat}
     funext (fun i => by cases clean0 i <;> rfl)
   rw [hself]; rfl
 
-/-- **Flagship Theorem (`compiled_rclp_evalCircuitMat_exact_le` & `compiled_rclp_realizesCatalytic`)**:
+/-- **Flagship Theorem (`compiled_rclp_evalCircuitMat_exact`)**:
     For any oblivious catalytic machine `M` halting from `(clean0, τ)` within `T_max` steps with
     output `f_x` on every catalyst `τ ∈ Fin (2^c)` (e.g. any `RCLP` machine), the compiled
-    elementary `{X, CNOT, Toffoli}` circuit `compileBennettProbeLe M clean0 T_max hT`:
+    elementary `{X, CNOT, Toffoli}` circuit `compileBennettProbe M clean0 T_max hT`:
     1. Contains strictly `{pauliX, cnot, toffoli}` gates (`hadamardCount = 0`).
     2. Obeys the explicit closed-form polynomial gate-count bound.
     3. Satisfies `Syntax.RealizesCatalytic (boolXorMat f_x) (evalCircuitMat circ)`.
     4. Acts on every entangled catalyst+reference state `|b0⟩ |0^a⟩ |Ψ⟩_{CR}` via
        `(evalCircuitMat circ ⊗ I_{dR})` as `|b0 ⊕ f_x⟩ |0^a⟩ |Ψ⟩_{CR}` with exact `0` error. -/
-theorem compiled_rclp_evalCircuitMat_exact_le {s hBits c kStall Rdim : Nat}
+theorem compiled_rclp_evalCircuitMat_exact {s hBits c kStall Rdim : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin (2 ^ s))
     (T_max : Nat) (hT : T_max + 1 ≤ 2 ^ kStall) (f_x : Bool)
     (tHit : Fin (2 ^ c) → Nat)
@@ -5532,8 +5001,8 @@ theorem compiled_rclp_evalCircuitMat_exact_le {s hBits c kStall Rdim : Nat}
       M.ansClean (basisBits (htIter M.phiIdx (tHit tau) (clean0, tau)).1) = f_x)
     (hfirst : ∀ tau j, j < tHit tau →
       M.atRootClean (basisBits (htIter M.phiIdx j (clean0, tau)).1) = false) :
-    let circ := compileBennettProbeLe (kShift := 0) M (basisBits clean0) T_max hT
-    isToffoliOnlyCircuit circ ∧
+    let circ := compileBennettProbe (kShift := 0) M (basisBits clean0) T_max hT
+    IsClassicalCircuit circ ∧
     hadamardCount circ = 0 ∧
     circ.length ≤ 2 * (T_max * stallStepGateBound s hBits c kStall) + 2 ^ s * (8 * s + 3) + 2 * s ∧
     RealizesCatalytic (k := 1) (a := htCleanWidth s hBits kStall 0) (c := c)
@@ -5542,12 +5011,12 @@ theorem compiled_rclp_evalCircuitMat_exact_le {s hBits c kStall Rdim : Nat}
       applyCircuitTensor circ (initCompiledEPR b0 psiCR) =
         initCompiledEPR (xor b0 f_x) psiCR := by
   intro circ
-  have htof := compileBennettProbeLe_toffoliOnly (kShift := 0) M (basisBits clean0) T_max hT
+  have htof := compileBennettProbe_toffoliOnly (kShift := 0) M (basisBits clean0) T_max hT
   have hreal : RealizesCatalytic (k := 1) (a := htCleanWidth s hBits kStall 0) (c := c)
       (boolXorMat f_x) (evalCircuitMat circ) := by
     apply realizesCatalytic_of_encodeHTState circ htof f_x
     intro b tau
-    rw [compileBennettProbeLe_exact_action M (basisBits clean0) T_max hT b (zeroBasis 0) (basisBits tau)]
+    rw [compileBennettProbe_exact_action M (basisBits clean0) T_max hT b (zeroBasis 0) (basisBits tau)]
     have hfast := stallStep_pow_Tcut_fast M.phiBits M.atRootBits T_max (basisBits clean0, basisBits tau)
       (hTle tau)
       (by rw [M.iter_phiIdx_comm]; exact (hhit tau).1)
@@ -5555,151 +5024,10 @@ theorem compiled_rclp_evalCircuitMat_exact_le {s hBits c kStall Rdim : Nat}
     rw [hfast, M.iter_phiIdx_comm]
     simp only [ObliviousCatMachine.atRootBits, ObliviousCatMachine.ansBits, (hhit tau).1, (hhit tau).2,
       Bool.true_and]
-  exact ⟨htof, hadamardCount_eq_zero_of_toffoliOnly htof,
-    compileBennettProbeLe_length_le M (basisBits clean0) T_max hT,
+  exact ⟨htof, hadamardCount_eq_zero_of_isClassical htof,
+    compileBennettProbe_length_le M (basisBits clean0) T_max hT,
     hreal,
     fun b0 psiCR => applyCircuitTensor_of_realizesCatalytic circ f_x hreal b0 psiCR⟩
-
-/-! #### Strict-width interfaces
-
-The stall chain above is stated under the tight width `T + 1 ≤ 2^kStall` (counter values
-`0..T` fit; see `compileControlledIncLe`). The original strict-width names below are the
-`T + 1 < 2^kStall` specializations, with unchanged circuits on that range. -/
-
-/-- Strict-width form of `compileStallStepLe` (`T + 1 < 2^kStall`). -/
-def compileStallStep {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    CircuitCode (htTotalWires s hBits c kStall kShift) :=
-  compileStallStepLe M T_cut (Nat.le_of_lt hT)
-
-theorem compileStallStep_toffoliOnly {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    isToffoliOnlyCircuit (compileStallStep (kShift := kShift) M T_cut hT) :=
-  compileStallStepLe_toffoliOnly (kShift := kShift) M T_cut (Nat.le_of_lt hT)
-
-theorem compileStallStep_length_le {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    (compileStallStep (kShift := kShift) M T_cut hT).length ≤
-      stallStepGateBound s hBits c kStall :=
-  compileStallStepLe_length_le (kShift := kShift) M T_cut (Nat.le_of_lt hT)
-
-theorem compileStallStep_exact_action {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
-    (out : Bool) (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1))
-    (sh : Fin (2 ^ kShift)) (tau : Fin c → Bool) :
-    let next := stallStep M.phiBits M.atRootBits T_cut ((cfg, tau), cnt)
-    toffoliCircuitAction (compileStallStep (kShift := kShift) M T_cut hT)
-      (encodeHTState s hBits c kStall kShift out cfg ⟨cnt.val, by have := cnt.isLt; omega⟩ sh tau) =
-    encodeHTState s hBits c kStall kShift out next.1.1
-      ⟨next.2.val, by have := next.2.isLt; omega⟩ sh next.1.2 :=
-  compileStallStepLe_exact_action (kShift := kShift) M T_cut (Nat.le_of_lt hT) out cfg cnt sh tau
-
-/-- Strict-width form of `compileStallWalkLe` (`T + 1 < 2^kStall`). -/
-def compileStallWalk {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    CircuitCode (htTotalWires s hBits c kStall kShift) :=
-  compileStallWalkLe M T_cut (Nat.le_of_lt hT)
-
-theorem compileStallWalk_toffoliOnly {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    isToffoliOnlyCircuit (compileStallWalk (kShift := kShift) M T_cut hT) :=
-  compileStallWalkLe_toffoliOnly (kShift := kShift) M T_cut (Nat.le_of_lt hT)
-
-theorem compileStallWalk_length_le {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    (compileStallWalk (kShift := kShift) M T_cut hT).length ≤
-      T_cut * stallStepGateBound s hBits c kStall :=
-  compileStallWalkLe_length_le (kShift := kShift) M T_cut (Nat.le_of_lt hT)
-
-theorem compileStallWalk_exact_action {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
-    (out : Bool) (sh : Fin (2 ^ kShift))
-    (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1)) (tau : Fin c → Bool) :
-    let res := htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut ((cfg, tau), cnt)
-    toffoliCircuitAction (compileStallWalk (kShift := kShift) M T_cut hT)
-      (encodeHTState s hBits c kStall kShift out cfg ⟨cnt.val, by have := cnt.isLt; omega⟩ sh tau) =
-    encodeHTState s hBits c kStall kShift out res.1.1
-      ⟨res.2.val, by have := res.2.isLt; omega⟩ sh res.1.2 :=
-  compileStallWalkLe_exact_action (kShift := kShift) M T_cut (Nat.le_of_lt hT) out sh cfg cnt tau
-
-theorem compileStallWalk_reverse_exact_action {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
-    (out : Bool) (sh : Fin (2 ^ kShift))
-    (cfg : Fin s → Bool) (cnt : Fin (T_cut + 1)) (tau : Fin c → Bool) :
-    let res := htIter (stallStepInv M.phiInvBits M.atRootBits T_cut) T_cut ((cfg, tau), cnt)
-    toffoliCircuitAction (compileStallWalk (kShift := kShift) M T_cut hT).reverse
-      (encodeHTState s hBits c kStall kShift out cfg ⟨cnt.val, by have := cnt.isLt; omega⟩ sh tau) =
-    encodeHTState s hBits c kStall kShift out res.1.1
-      ⟨res.2.val, by have := res.2.isLt; omega⟩ sh res.1.2 :=
-  compileStallWalkLe_reverse_exact_action (kShift := kShift) M T_cut (Nat.le_of_lt hT) out sh cfg cnt tau
-
-/-- Strict-width form of `compileBennettProbeLe` (`T + 1 < 2^kStall`). -/
-def compileBennettProbe {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
-    (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    CircuitCode (htTotalWires s hBits c kStall kShift) :=
-  compileBennettProbeLe M clean0 T_cut (Nat.le_of_lt hT)
-
-theorem compileBennettProbe_toffoliOnly {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
-    (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    isToffoliOnlyCircuit (compileBennettProbe (kShift := kShift) M clean0 T_cut hT) :=
-  compileBennettProbeLe_toffoliOnly (kShift := kShift) M clean0 T_cut (Nat.le_of_lt hT)
-
-theorem compileBennettProbe_length_le {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
-    (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall) :
-    (compileBennettProbe (kShift := kShift) M clean0 T_cut hT).length ≤
-      2 * (T_cut * stallStepGateBound s hBits c kStall) + 2 ^ s * (8 * s + 3) + 2 * s :=
-  compileBennettProbeLe_length_le (kShift := kShift) M clean0 T_cut (Nat.le_of_lt hT)
-
-theorem compileBennettProbe_exact_action {s hBits c kStall kShift : Nat}
-    (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
-    (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
-    (out : Bool) (sh : Fin (2 ^ kShift)) (tau : Fin c → Bool) :
-    let dMid := (htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut
-      ((clean0, tau), ⟨0, Nat.zero_lt_succ T_cut⟩)).1
-    toffoliCircuitAction (compileBennettProbe (kShift := kShift) M clean0 T_cut hT)
-      (encodeHTState s hBits c kStall kShift out (fun _ => false) (zeroBasis kStall) sh tau) =
-    encodeHTState s hBits c kStall kShift (xor out (M.atRootBits dMid && M.ansBits dMid))
-      (fun _ => false) (zeroBasis kStall) sh tau :=
-  compileBennettProbeLe_exact_action (kShift := kShift) M clean0 T_cut (Nat.le_of_lt hT) out sh tau
-
-theorem compiled_rclp_evalCircuitMat_exact {s hBits c kStall Rdim : Nat}
-    (M : ObliviousCatMachine s hBits c) (clean0 : Fin (2 ^ s))
-    (T_max : Nat) (hT : T_max + 1 < 2 ^ kStall) (f_x : Bool)
-    (tHit : Fin (2 ^ c) → Nat)
-    (hTle : ∀ tau, tHit tau ≤ T_max)
-    (hhit : ∀ tau,
-      M.atRootClean (basisBits (htIter M.phiIdx (tHit tau) (clean0, tau)).1) = true ∧
-      M.ansClean (basisBits (htIter M.phiIdx (tHit tau) (clean0, tau)).1) = f_x)
-    (hfirst : ∀ tau j, j < tHit tau →
-      M.atRootClean (basisBits (htIter M.phiIdx j (clean0, tau)).1) = false) :
-    let circ := compileBennettProbe (kShift := 0) M (basisBits clean0) T_max hT
-    isToffoliOnlyCircuit circ ∧
-    hadamardCount circ = 0 ∧
-    circ.length ≤ 2 * (T_max * stallStepGateBound s hBits c kStall) + 2 ^ s * (8 * s + 3) + 2 * s ∧
-    RealizesCatalytic (k := 1) (a := htCleanWidth s hBits kStall 0) (c := c)
-      (boolXorMat f_x) (evalCircuitMat circ) ∧
-    ∀ (b0 : Bool) (psiCR : Fin (2 ^ c) → Fin Rdim → DyadicQ),
-      applyCircuitTensor circ (initCompiledEPR b0 psiCR) =
-        initCompiledEPR (xor b0 f_x) psiCR :=
-  compiled_rclp_evalCircuitMat_exact_le M clean0 T_max (Nat.le_of_lt hT) f_x tHit hTle hhit hfirst
-
-/-- Direct alias `compiled_rclp_realizesCatalytic` extracting the `Syntax.RealizesCatalytic` contract. -/
-theorem compiled_rclp_realizesCatalytic {s hBits c kStall : Nat}
-    (M : ObliviousCatMachine s hBits c) (clean0 : Fin (2 ^ s))
-    (T_max : Nat) (hT : T_max + 1 < 2 ^ kStall) (f_x : Bool)
-    (tHit : Fin (2 ^ c) → Nat)
-    (hTle : ∀ tau, tHit tau ≤ T_max)
-    (hhit : ∀ tau,
-      M.atRootClean (basisBits (htIter M.phiIdx (tHit tau) (clean0, tau)).1) = true ∧
-      M.ansClean (basisBits (htIter M.phiIdx (tHit tau) (clean0, tau)).1) = f_x)
-    (hfirst : ∀ tau j, j < tHit tau →
-      M.atRootClean (basisBits (htIter M.phiIdx j (clean0, tau)).1) = false) :
-    RealizesCatalytic (k := 1) (a := htCleanWidth s hBits kStall 0) (c := c)
-      (boolXorMat f_x) (evalCircuitMat (compileBennettProbe (kShift := 0) M (basisBits clean0) T_max hT)) :=
-  (compiled_rclp_evalCircuitMat_exact (Rdim := 1) M clean0 T_max hT f_x tHit hTle hhit hfirst).2.2.2.1
 
 /-! #### Pauli-X Shift Conjugation (`compileXorShift`) & Symmetric Shift-Counter Circuit (`compileShiftCounterCircuit`) -/
 
@@ -5709,7 +5037,7 @@ def compileXorShift {s hBits c kStall kShift : Nat} (r : Fin c → Bool) :
   compileXorConst (htCatReg s hBits c kStall kShift) r
 
 theorem compileXorShift_toffoliOnly {s hBits c kStall kShift : Nat} (r : Fin c → Bool) :
-    isToffoliOnlyCircuit (compileXorShift (s := s) (hBits := hBits) (kStall := kStall) (kShift := kShift) r) :=
+    IsClassicalCircuit (compileXorShift (s := s) (hBits := hBits) (kStall := kStall) (kShift := kShift) r) :=
   compileXorConst_toffoliOnly _ r
 
 theorem compileXorShift_length_le {s hBits c kStall kShift : Nat} (r : Fin c → Bool) :
@@ -5731,32 +5059,32 @@ def compileShiftedProbeInc {s hBits c kStall kShift : Nat}
   let enReg : Fin 1 → Fin (htTotalWires s hBits c kStall kShift) := fun _ => en
   let xShift := compileXorShift (s := s) (hBits := hBits) (kStall := kStall) (kShift := kShift) r
   let prep := compileXorConst cfg clean0
-  let walk := compileStallWalk (kShift := kShift) M T_cut hT
+  let walk := compileStallWalk (kShift := kShift) M T_cut (Nat.le_of_lt hT)
   let computeHit := compileLutXor cfg enReg lf sc (fun b _ => M.atRootClean b && M.ansClean b)
   xShift ++ prep ++ walk ++ computeHit ++
-  compileControlledInc M_cnt hM en shift wf sc ++
+  compileControlledInc M_cnt (Nat.le_of_lt hM) en shift wf sc ++
   computeHit ++ walk.reverse ++ prep.reverse ++ xShift
 
 theorem compileShiftedProbeInc_toffoliOnly {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
     (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
     (M_cnt : Nat) (hM : M_cnt + 1 < 2 ^ kShift) (r : Fin c → Bool) :
-    isToffoliOnlyCircuit (compileShiftedProbeInc M clean0 T_cut hT M_cnt hM r) := by
+    IsClassicalCircuit (compileShiftedProbeInc M clean0 T_cut hT M_cnt hM r) := by
   unfold compileShiftedProbeInc
-  exact isToffoliOnlyCircuit_append
-    (isToffoliOnlyCircuit_append
-      (isToffoliOnlyCircuit_append
-        (isToffoliOnlyCircuit_append
-          (isToffoliOnlyCircuit_append
-            (isToffoliOnlyCircuit_append
-              (isToffoliOnlyCircuit_append
-                (isToffoliOnlyCircuit_append (compileXorShift_toffoliOnly r) (compileXorConst_toffoliOnly _ _))
-                (compileStallWalk_toffoliOnly M T_cut hT))
+  exact IsClassicalCircuit_append
+    (IsClassicalCircuit_append
+      (IsClassicalCircuit_append
+        (IsClassicalCircuit_append
+          (IsClassicalCircuit_append
+            (IsClassicalCircuit_append
+              (IsClassicalCircuit_append
+                (IsClassicalCircuit_append (compileXorShift_toffoliOnly r) (compileXorConst_toffoliOnly _ _))
+                (compileStallWalk_toffoliOnly M T_cut (Nat.le_of_lt hT)))
               (compileLutXor_toffoliOnly _ _ _ _ _))
-            (compileControlledInc_toffoliOnly M_cnt hM _ _ _ _))
+            (compileControlledInc_toffoliOnly M_cnt (Nat.le_of_lt hM) _ _ _ _))
           (compileLutXor_toffoliOnly _ _ _ _ _))
-        (isToffoliOnlyCircuit_reverse (compileStallWalk_toffoliOnly M T_cut hT)))
-      (isToffoliOnlyCircuit_reverse (compileXorConst_toffoliOnly _ _)))
+        (IsClassicalCircuit_reverse (compileStallWalk_toffoliOnly M T_cut (Nat.le_of_lt hT))))
+      (IsClassicalCircuit_reverse (compileXorConst_toffoliOnly _ _)))
     (compileXorShift_toffoliOnly r)
 
 /-- Closed-form polynomial gate-count bound for one shifted-probe increment. -/
@@ -5774,12 +5102,12 @@ theorem compileShiftedProbeInc_length_le {s hBits c kStall kShift : Nat}
   simp only [List.length_append, List.length_reverse]
   have hx := compileXorShift_length_le (s := s) (hBits := hBits) (kStall := kStall) (kShift := kShift) r
   have hp := compileXorConst_length_le (htCfgReg s hBits c kStall kShift) clean0
-  have hw := compileStallWalk_length_le (kShift := kShift) M T_cut hT
+  have hw := compileStallWalk_length_le (kShift := kShift) M T_cut (Nat.le_of_lt hT)
   have hl := compileLutXor_length_le (htCfgReg s hBits c kStall kShift)
     (fun _ : Fin 1 => htEnFlagWire s hBits c kStall kShift)
     (htLutFlagWire s hBits c kStall kShift) (htMcxScratch s hBits c kStall kShift)
     (fun b _ => M.atRootClean b && M.ansClean b)
-  have hi := compileControlledInc_length_le M_cnt hM
+  have hi := compileControlledInc_length_le M_cnt (Nat.le_of_lt hM)
     (htEnFlagWire s hBits c kStall kShift) (htShiftReg s hBits c kStall kShift)
     (htWrapFlagWire s hBits c kStall kShift) (htMcxScratch s hBits c kStall kShift)
   have hc1 : 8 * s + 1 + 2 = 8 * s + 3 := by omega
@@ -5793,7 +5121,7 @@ theorem compileShiftedProbeInc_exact_action {s hBits c kStall kShift : Nat}
     let dMid := (htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut
       ((clean0, basisBits (htFinXor tau r)), ⟨0, Nat.zero_lt_succ T_cut⟩)).1
     let cnt' : Fin (M_cnt + 1) := if M.atRootBits dMid && M.ansBits dMid then modInc cnt else cnt
-    toffoliCircuitAction (compileShiftedProbeInc M clean0 T_cut hT M_cnt hM (basisBits r))
+    evalClassicalCircuitBits (compileShiftedProbeInc M clean0 T_cut hT M_cnt hM (basisBits r))
       (encodeHTState s hBits c kStall kShift out (fun _ => false) (zeroBasis kStall)
         ⟨cnt.val, by have := cnt.isLt; omega⟩ (basisBits tau)) =
     encodeHTState s hBits c kStall kShift out (fun _ => false) (zeroBasis kStall)
@@ -5817,7 +5145,7 @@ theorem compileShiftedProbeInc_exact_action {s hBits c kStall kShift : Nat}
     have := congrArg Fin.val h; simp [htShiftReg, en, htEnFlagWire, sliceFin] at this; omega
   dsimp only
   unfold compileShiftedProbeInc compileXorShift
-  simp only [toffoliCircuitAction_append]
+  simp only [evalClassicalCircuitBits_append]
   -- 1. `X(r)`
   rw [compileXorConst_action (htCatReg s hBits c kStall kShift) (basisBits r) hCatInj
     (encodeHTState s hBits c kStall kShift out (fun _ => false) (zeroBasis kStall)
@@ -5829,7 +5157,7 @@ theorem compileShiftedProbeInc_exact_action {s hBits c kStall kShift : Nat}
   rw [h0xor]
   -- 3. `walk`
   have hz_eq : zeroBasis kStall = ⟨(⟨0, Nat.zero_lt_succ T_cut⟩ : Fin (T_cut + 1)).val, by omega⟩ := rfl
-  rw [hz_eq, compileStallWalk_exact_action M T_cut hT out ⟨cnt.val, by have := cnt.isLt; omega⟩
+  rw [hz_eq, compileStallWalk_exact_action M T_cut (Nat.le_of_lt hT) out ⟨cnt.val, by have := cnt.isLt; omega⟩
     clean0 ⟨0, Nat.zero_lt_succ T_cut⟩ (basisBits (htFinXor tau r))]
   let res := htIter (stallStep M.phiBits M.atRootBits T_cut) T_cut
     ((clean0, basisBits (htFinXor tau r)), ⟨0, Nat.zero_lt_succ T_cut⟩)
@@ -5863,8 +5191,9 @@ theorem compileShiftedProbeInc_exact_action {s hBits c kStall kShift : Nat}
     rw [xorRegBits_outside _ _ (fun j => hDisjScEn s0 hs0 j)]
     exact hxMidZ.2.2.2.2.2 s0 hs0
   -- 5. `compileControlledInc` on `shiftCnt`
-  rw [compileControlledInc_action M_cnt hM en (htShiftReg s hBits c kStall kShift) wf sc x1 cnt hx1_shift
-    (by rw [htMcxScratch_length]; omega) (htNodup_en_shift_sc_wf _ _ _ _ _) hx1_wf hx1_sc, hx1_en]
+  rw [compileControlledInc_action M_cnt (Nat.le_of_lt hM) en (htShiftReg s hBits c kStall kShift) wf sc x1 cnt hx1_shift
+    (by rw [htMcxScratch_length]; omega)
+    (htNodup_en_slice_sc_wf _ _ _ _ _ (1 + s + kStall) kShift (by omega)) hx1_wf hx1_sc, hx1_en]
   let xMid2 := encodeHTState s hBits c kStall kShift out res.1.1
     ⟨res.2.val, by have := res.2.isLt; omega⟩ ⟨cnt'.val, by have := cnt'.isLt; omega⟩ res.1.2
   have hx2_eq :
@@ -5912,7 +5241,7 @@ theorem compileShiftedProbeInc_exact_action {s hBits c kStall kShift : Nat}
     hEnInj hDisjCfgEn hDisjLfEn hDisjScEn hx2_lf hx2_sc]
   rw [readRegBits_xorRegBits_disjoint hDisjCfgEn, encodeHTState_cfg, xorRegBits_involutive]
   -- 7. `walk.reverse`
-  rw [compileStallWalk_reverse_exact_action M T_cut hT out ⟨cnt'.val, by have := cnt'.isLt; omega⟩
+  rw [compileStallWalk_reverse_exact_action M T_cut (Nat.le_of_lt hT) out ⟨cnt'.val, by have := cnt'.isLt; omega⟩
     res.1.1 res.2 res.1.2]
   have hback : htIter (stallStepInv M.phiInvBits M.atRootBits T_cut) T_cut res =
       ((clean0, basisBits (htFinXor tau r)), ⟨0, Nat.zero_lt_succ T_cut⟩) :=
@@ -5925,7 +5254,7 @@ theorem compileShiftedProbeInc_exact_action {s hBits c kStall kShift : Nat}
       zeroBasis kStall := Fin.ext (congrArg (fun p => p.2.val) hback)
   rw [hb1, hb2, hbc]
   -- 8. `prepClean0.reverse`
-  have hprep_rev := toffoliCircuitAction_reverse_of_clean_bijection
+  have hprep_rev := evalClassicalCircuitBits_reverse_of_clean_bijection
     (compileXorConst (htCfgReg s hBits c kStall kShift) clean0)
     (fun cfg => encodeHTState s hBits c kStall kShift out cfg (zeroBasis kStall)
       ⟨cnt'.val, by have := cnt'.isLt; omega⟩ (basisBits (htFinXor tau r)))
@@ -5974,14 +5303,14 @@ theorem compileShiftCounterCircuit_toffoliOnly {s hBits c kStall kShift : Nat}
     (M : ObliviousCatMachine s hBits c) (clean0 : Fin s → Bool)
     (T_cut : Nat) (hT : T_cut + 1 < 2 ^ kStall)
     (M_cnt : Nat) (hM : M_cnt + 1 < 2 ^ kShift) (rs : List (Fin (2 ^ c))) :
-    isToffoliOnlyCircuit (compileShiftCounterCircuit M clean0 T_cut hT M_cnt hM rs) := by
-  have hfwd : isToffoliOnlyCircuit (compileShiftSweepFwd M clean0 T_cut hT M_cnt hM rs) :=
-    isToffoliOnlyCircuit_flatMap (fun r _ => compileShiftedProbeInc_toffoliOnly M clean0 T_cut hT M_cnt hM (basisBits r))
-  have hro : isToffoliOnlyCircuit (compileReadoutNonZeroCnt s hBits c kStall kShift) :=
-    isToffoliOnlyCircuit_append (isToffoliOnlyCircuit_cons rfl isToffoliOnlyCircuit_nil)
+    IsClassicalCircuit (compileShiftCounterCircuit M clean0 T_cut hT M_cnt hM rs) := by
+  have hfwd : IsClassicalCircuit (compileShiftSweepFwd M clean0 T_cut hT M_cnt hM rs) :=
+    IsClassicalCircuit_flatMap (fun r _ => compileShiftedProbeInc_toffoliOnly M clean0 T_cut hT M_cnt hM (basisBits r))
+  have hro : IsClassicalCircuit (compileReadoutNonZeroCnt s hBits c kStall kShift) :=
+    IsClassicalCircuit_append (IsClassicalCircuit_cons rfl IsClassicalCircuit_nil)
       (mcxCleanWires_toffoliOnly _ _ _)
-  exact isToffoliOnlyCircuit_append (isToffoliOnlyCircuit_append hfwd hro)
-    (isToffoliOnlyCircuit_reverse hfwd)
+  exact IsClassicalCircuit_append (IsClassicalCircuit_append hfwd hro)
+    (IsClassicalCircuit_reverse hfwd)
 
 /-- **Deliverable 3(2) (`compileShiftCounterCircuit_length_le`)**:
     Explicit closed-form polynomial gate-count bound
@@ -6015,16 +5344,16 @@ private theorem compileShiftSweepFwd_exact_action {s hBits c kStall kShift : Nat
       let cntOut := (shiftSweepFwd (T_cut := T_cut) (M := M_cnt) M.phiIdx M.phiInvIdx
         (fun p => M.atRootClean (basisBits p.1)) (fun p => M.ansClean (basisBits p.1))
         rs (cnt, ((clean0, tau), ⟨0, Nat.zero_lt_succ T_cut⟩))).1
-      toffoliCircuitAction (compileShiftSweepFwd M (basisBits clean0) T_cut hT M_cnt hM rs)
+      evalClassicalCircuitBits (compileShiftSweepFwd M (basisBits clean0) T_cut hT M_cnt hM rs)
         (encodeHTState s hBits c kStall kShift out (fun _ => false) (zeroBasis kStall)
           ⟨cnt.val, by have := cnt.isLt; omega⟩ (basisBits tau)) =
       encodeHTState s hBits c kStall kShift out (fun _ => false) (zeroBasis kStall)
         ⟨cntOut.val, by have := cntOut.isLt; omega⟩ (basisBits tau)
-  | [], cnt => by simp [compileShiftSweepFwd, shiftSweepFwd, toffoliCircuitAction]
+  | [], cnt => by simp [compileShiftSweepFwd, shiftSweepFwd, evalClassicalCircuitBits]
   | r :: rs, cnt => by
       dsimp only
       unfold compileShiftSweepFwd
-      rw [List.flatMap_cons, toffoliCircuitAction_append]
+      rw [List.flatMap_cons, evalClassicalCircuitBits_append]
       rw [compileShiftedProbeInc_exact_action M (basisBits clean0) T_cut hT M_cnt hM r out cnt tau]
       -- Show the `stallStep` walk on bit-vectors agrees with `HeavyTailQCL.stallStep` on `Fin (2^s) × Fin (2^c)`.
       have hstep_comm : ∀ (p : (Fin (2 ^ s) × Fin (2 ^ c)) × Fin (T_cut + 1)),
@@ -6118,7 +5447,7 @@ theorem compiled_shiftCounter_realizesCatalytic {s hBits c kStall kShift Rdim : 
     (rs : List (Fin (2 ^ c))) (hlen : rs.length ≤ M_cnt)
     (hhit : ∀ tau : Fin (2 ^ c), ∃ r ∈ rs, inBad (htFinXor tau r) = false) :
     let circ := compileShiftCounterCircuit M (basisBits clean0) T_cut hT M_cnt hM rs
-    isToffoliOnlyCircuit circ ∧
+    IsClassicalCircuit circ ∧
     hadamardCount circ = 0 ∧
     circ.length ≤ 2 * (rs.length * shiftedProbeGateBound s hBits c kStall kShift T_cut) + 4 * kShift + 2 ∧
     RealizesCatalytic (k := 1) (a := htCleanWidth s hBits kStall kShift) (c := c)
@@ -6152,7 +5481,7 @@ theorem compiled_shiftCounter_realizesCatalytic {s hBits c kStall kShift Rdim : 
     intro b tau
     dsimp only [circ]
     unfold compileShiftCounterCircuit
-    simp only [toffoliCircuitAction_append]
+    simp only [evalClassicalCircuitBits_append]
     -- 1. Forward shift sweep `W_fwd`
     have hz_sh : zeroBasis kShift = ⟨(⟨0, Nat.zero_lt_succ M_cnt⟩ : Fin (M_cnt + 1)).val, by omega⟩ := rfl
     rw [hz_sh, compileShiftSweepFwd_exact_action M clean0 T_cut hT M_cnt hM b tau rs ⟨0, Nat.zero_lt_succ M_cnt⟩]
@@ -6177,7 +5506,7 @@ theorem compiled_shiftCounter_realizesCatalytic {s hBits c kStall kShift Rdim : 
           exact decide_eq_true (Nat.ne_of_gt hpos)
     -- 2. Non-zero counter readout flipping `outWire` iff `cntOut ≠ 0` (= `f_x`).
     unfold compileReadoutNonZeroCnt
-    simp only [toffoliCircuitAction_append, toffoliCircuitAction, toffoliGateAction]
+    simp only [evalClassicalCircuitBits_append, evalClassicalCircuitBits, evalClassicalGateBits]
     have htog_out : ∀ o, flipBit
         (encodeHTState s hBits c kStall kShift o (fun _ => false) (zeroBasis kStall)
           ⟨cntOut.val, by have := cntOut.isLt; omega⟩ (basisBits tau))
@@ -6220,7 +5549,7 @@ theorem compiled_shiftCounter_realizesCatalytic {s hBits c kStall kShift Rdim : 
         rw [decide_eq_false (fun h => hc0 (hzero_iff.mp h))]; simp [hfx]
     rw [hro_eq]
     -- 3. Reverse shift sweep `W_fwd†` uncomputes `cntOut` back to `0`.
-    have hfwd_rev := toffoliCircuitAction_reverse_of_clean_bijection
+    have hfwd_rev := evalClassicalCircuitBits_reverse_of_clean_bijection
       (compileShiftSweepFwd M (basisBits clean0) T_cut hT M_cnt hM rs)
       (fun cnt : Fin (M_cnt + 1) =>
         encodeHTState s hBits c kStall kShift (xor b f_x) (fun _ => false) (zeroBasis kStall)
@@ -6285,7 +5614,7 @@ theorem compiled_shiftCounter_realizesCatalytic {s hBits c kStall kShift Rdim : 
       rw [hpair] at hleft
       exact congrArg Prod.fst hleft
     rw [hcnt_back, ← hz_sh]
-  exact ⟨htof, hadamardCount_eq_zero_of_toffoliOnly htof,
+  exact ⟨htof, hadamardCount_eq_zero_of_isClassical htof,
     compileShiftCounterCircuit_length_le M (basisBits clean0) T_cut hT M_cnt hM rs,
     hreal,
     fun b0 psiCR => applyCircuitTensor_of_realizesCatalytic circ f_x hreal b0 psiCR⟩
@@ -6307,7 +5636,7 @@ theorem compiled_cl_poly_realizesCatalytic {n s hBits c kStall kShift Rdim : Nat
     (M : Fin (2 ^ n) → ObliviousCatMachine s hBits c)
     (clean0 : Fin (2 ^ s)) (f : Fin (2 ^ n) → Bool)
     (tHit : Fin (2 ^ n) → Fin (2 ^ c) → Nat)
-    (hkac : ∀ x, htFinSumNat (tHit x) ≤ 2 * (2 ^ s * 2 ^ c))
+    (hkac : ∀ x, finSum (tHit x) ≤ 2 * (2 ^ s * 2 ^ c))
     (hhit : ∀ x tau,
       (M x).atRootClean (basisBits (htIter (M x).phiIdx (tHit x tau) (clean0, tau)).1) = true ∧
       (M x).ansClean (basisBits (htIter (M x).phiIdx (tHit x tau) (clean0, tau)).1) = f x)
@@ -6317,7 +5646,7 @@ theorem compiled_cl_poly_realizesCatalytic {n s hBits c kStall kShift Rdim : Nat
       ∀ (x : Fin (2 ^ n)),
         let rs := (List.finRange (n + c + 1)).map shifts
         let circ := compileShiftCounterCircuit (M x) (basisBits clean0) (4 * 2 ^ s) hT (n + c + 1) hM rs
-        isToffoliOnlyCircuit circ ∧
+        IsClassicalCircuit circ ∧
         hadamardCount circ = 0 ∧
         circ.length ≤
           2 * ((n + c + 1) * shiftedProbeGateBound s hBits c kStall kShift (4 * 2 ^ s)) + 4 * kShift + 2 ∧
@@ -6328,18 +5657,18 @@ theorem compiled_cl_poly_realizesCatalytic {n s hBits c kStall kShift Rdim : Nat
             initCompiledEPR (xor b0 (f x)) psiCR := by
   let S := 2 ^ s
   let B : Fin (2 ^ n) → Fin (2 ^ c) → Bool := fun x tau => decide (4 * S < tHit x tau)
-  have hbal : ∀ x, 2 * htCountFin (B x) ≤ 2 ^ c := fun x => by
-    have hle_cnt : htCountFin (B x) ≤ htCountFin (fun tau => decide (4 * S ≤ tHit x tau)) := by
-      unfold htCountFin; apply htFinSumNat_le; intro tau
+  have hbal : ∀ x, 2 * finCount (B x) ≤ 2 ^ c := fun x => by
+    have hle_cnt : finCount (B x) ≤ finCount (fun tau => decide (4 * S ≤ tHit x tau)) := by
+      unfold finCount; apply finSum_nat_le; intro tau
       by_cases h : 4 * S < tHit x tau
       · simp [B, h, Nat.le_of_lt h]
       · simp [B, h]
     have hm := htMarkov_count_le (tHit x) (2 * (S * 2 ^ c)) (4 * S) (hkac x)
     have h2S : 0 < 2 * S := by have := Nat.two_pow_pos s; omega
-    have hre : (2 * S) * (2 * htCountFin (B x)) ≤ (2 * S) * 2 ^ c := by
-      calc (2 * S) * (2 * htCountFin (B x))
-          = (4 * S) * htCountFin (B x) := by ac_rfl
-        _ ≤ (4 * S) * htCountFin (fun tau => decide (4 * S ≤ tHit x tau)) :=
+    have hre : (2 * S) * (2 * finCount (B x)) ≤ (2 * S) * 2 ^ c := by
+      calc (2 * S) * (2 * finCount (B x))
+          = (4 * S) * finCount (B x) := by ac_rfl
+        _ ≤ (4 * S) * finCount (fun tau => decide (4 * S ≤ tHit x tau)) :=
             Nat.mul_le_mul_left (4 * S) hle_cnt
         _ ≤ 2 * (S * 2 ^ c) := hm
         _ = (2 * S) * 2 ^ c := by ac_rfl
@@ -6380,7 +5709,7 @@ theorem compiled_hsg_derandomizes_cl_to_equ_cl {s hBits c kStall kShift M_cnt Rd
     (M : ObliviousCatMachine s hBits c)
     (clean0 : Fin (2 ^ s)) (f_x : Bool)
     (tHit : Fin (2 ^ c) → Nat)
-    (hkac : htFinSumNat tHit ≤ 2 * (2 ^ s * 2 ^ c))
+    (hkac : finSum tHit ≤ 2 * (2 ^ s * 2 ^ c))
     (hhit : ∀ tau,
       M.atRootClean (basisBits (htIter M.phiIdx (tHit tau) (clean0, tau)).1) = true ∧
       M.ansClean (basisBits (htIter M.phiIdx (tHit tau) (clean0, tau)).1) = f_x)
@@ -6390,7 +5719,7 @@ theorem compiled_hsg_derandomizes_cl_to_equ_cl {s hBits c kStall kShift M_cnt Rd
       admissible (fun r : Fin (2 ^ c) => !(decide (8 * 2 ^ s < tHit (htFinXor tau r))))) :
     let rs := (List.finRange M_cnt).map H.gen
     let circ := compileShiftCounterCircuit M (basisBits clean0) (8 * 2 ^ s) hT M_cnt hM rs
-    isToffoliOnlyCircuit circ ∧
+    IsClassicalCircuit circ ∧
     hadamardCount circ = 0 ∧
     circ.length ≤
       2 * (M_cnt * shiftedProbeGateBound s hBits c kStall kShift (8 * 2 ^ s)) + 4 * kShift + 2 ∧
@@ -6401,18 +5730,18 @@ theorem compiled_hsg_derandomizes_cl_to_equ_cl {s hBits c kStall kShift M_cnt Rd
         initCompiledEPR (xor b0 f_x) psiCR := by
   let S := 2 ^ s
   let inBad : Fin (2 ^ c) → Bool := fun tau => decide (8 * S < tHit tau)
-  have hbad_quarter : 4 * htCountFin inBad ≤ 2 ^ c := by
-    have hle_cnt : htCountFin inBad ≤ htCountFin (fun tau => decide (8 * S ≤ tHit tau)) := by
-      unfold htCountFin; apply htFinSumNat_le; intro tau
+  have hbad_quarter : 4 * finCount inBad ≤ 2 ^ c := by
+    have hle_cnt : finCount inBad ≤ finCount (fun tau => decide (8 * S ≤ tHit tau)) := by
+      unfold finCount; apply finSum_nat_le; intro tau
       by_cases h : 8 * S < tHit tau
       · simp [inBad, h, Nat.le_of_lt h]
       · simp [inBad, h]
     have hm := htMarkov_count_le tHit (2 * (S * 2 ^ c)) (8 * S) hkac
     have h2S : 0 < 2 * S := by have := Nat.two_pow_pos s; omega
-    have hre : (2 * S) * (4 * htCountFin inBad) ≤ (2 * S) * 2 ^ c := by
-      calc (2 * S) * (4 * htCountFin inBad)
-          = (8 * S) * htCountFin inBad := by ac_rfl
-        _ ≤ (8 * S) * htCountFin (fun tau => decide (8 * S ≤ tHit tau)) :=
+    have hre : (2 * S) * (4 * finCount inBad) ≤ (2 * S) * 2 ^ c := by
+      calc (2 * S) * (4 * finCount inBad)
+          = (8 * S) * finCount inBad := by ac_rfl
+        _ ≤ (8 * S) * finCount (fun tau => decide (8 * S ≤ tHit tau)) :=
             Nat.mul_le_mul_left (8 * S) hle_cnt
         _ ≤ 2 * (S * 2 ^ c) := hm
         _ = (2 * S) * 2 ^ c := by ac_rfl
@@ -6421,20 +5750,20 @@ theorem compiled_hsg_derandomizes_cl_to_equ_cl {s hBits c kStall kShift M_cnt Rd
   have hlen_eq : rs.length = M_cnt := by simp [rs]
   have hhit_rs : ∀ tau : Fin (2 ^ c), ∃ r ∈ rs, inBad (htFinXor tau r) = false := fun tau => by
     let D : Fin (2 ^ c) → Bool := fun r => !(inBad (htFinXor tau r))
-    have hD_add : htCountFin D + htCountFin (fun r => inBad (htFinXor tau r)) = 2 ^ c := by
-      unfold htCountFin; rw [← htFinSumNat_add]
-      calc htFinSumNat (fun r : Fin (2 ^ c) => (if D r then 1 else 0) + (if inBad (htFinXor tau r) then 1 else 0))
-          = htFinSumNat (fun _ : Fin (2 ^ c) => 1) :=
-              htFinSumNat_congr (fun r => by
+    have hD_add : finCount D + finCount (fun r => inBad (htFinXor tau r)) = 2 ^ c := by
+      unfold finCount; rw [← finSum_nat_add]
+      calc finSum (fun r : Fin (2 ^ c) => (if D r then 1 else 0) + (if inBad (htFinXor tau r) then 1 else 0))
+          = finSum (fun _ : Fin (2 ^ c) => 1) :=
+              finSum_nat_congr (fun r => by
                 dsimp only [D]
                 by_cases h : inBad (htFinXor tau r) = true <;> simp [h])
-        _ = 2 ^ c * 1 := htFinSumNat_const (2 ^ c) 1
+        _ = 2 ^ c * 1 := finSum_nat_const (2 ^ c) 1
         _ = 2 ^ c := Nat.mul_one _
-    have hD_shift : htCountFin (fun r => inBad (htFinXor tau r)) = htCountFin inBad :=
-      htFinSumNat_bijection (fun r => htFinXor tau r) (fun r => htFinXor tau r)
+    have hD_shift : finCount (fun r => inBad (htFinXor tau r)) = finCount inBad :=
+      finSum_nat_bijection (fun r => htFinXor tau r) (fun r => htFinXor tau r)
         (htFinXor_involutive_left tau) (htFinXor_involutive_left tau)
         (fun u => if inBad u then 1 else 0)
-    have hD_large : 3 * 2 ^ c ≤ 4 * htCountFin D := by rw [hD_shift] at hD_add; omega
+    have hD_large : 3 * 2 ^ c ≤ 4 * finCount D := by rw [hD_shift] at hD_add; omega
     obtain ⟨j, hj⟩ := H.hits D (hadm tau) hD_large
     exact ⟨H.gen j, List.mem_map.mpr ⟨j, List.mem_finRange j, rfl⟩,
       by simp only [D, Bool.not_eq_true'] at hj; exact hj⟩
@@ -6491,7 +5820,7 @@ theorem compiled_lmt00_cl_poly_realizesCatalytic {n s hBits c kStall kShift S_v 
       ∀ (x : Fin (2 ^ n)),
         let rs := (List.finRange (n + c + 1)).map shifts
         let circ := compileShiftCounterCircuit (M x) (basisBits clean0) (4 * 2 ^ s) hT (n + c + 1) hM rs
-        isToffoliOnlyCircuit circ ∧
+        IsClassicalCircuit circ ∧
         hadamardCount circ = 0 ∧
         circ.length ≤
           2 * ((n + c + 1) * shiftedProbeGateBound s hBits c kStall kShift (4 * 2 ^ s)) + 4 * kShift + 2 ∧
@@ -6504,7 +5833,7 @@ theorem compiled_lmt00_cl_poly_realizesCatalytic {n s hBits c kStall kShift S_v 
     intro x t; induction t with
     | zero => intro _; rfl
     | succ t ih => intro st; rw [htIter_succ, htIter_succ, hsim, ih]
-  have hkac : ∀ x, htFinSumNat (tHit x) ≤ 2 * (2 ^ s * 2 ^ c) := fun x => by
+  have hkac : ∀ x, finSum (tHit x) ≤ 2 * (2 ^ s * 2 ^ c) := fun x => by
     have hk := lmt00_euler_kac_sum_le (G x) (label x) (hconst x)
       (fun tau => toDart x (clean0, tau)) (hvalid0 x) (hlabel0 x) (isRoot x) (tHit x)
       (fun tau => by rw [← hsim_iter, hroot_agree]; exact (hhit x tau).1)
@@ -6522,28 +5851,6 @@ A concrete deterministic machine `next : Config → Option Config` on
 catalyst trees, and both Kac bounds derived from the machine itself. -/
 
 section ConcreteDetCatMachineCompiler
-
-/-- Pair decoding `Fin (S * C) → Fin S × Fin C`, inverse of `htEncodePair`. -/
-def htDecodePair {S C : Nat} (j : Fin (S * C)) : Fin S × Fin C :=
-  have hC : 0 < C := Nat.pos_of_ne_zero (fun h => by have := j.isLt; simp [h] at this)
-  (⟨j.val / C, (Nat.div_lt_iff_lt_mul hC).mpr j.isLt⟩, ⟨j.val % C, Nat.mod_lt _ hC⟩)
-
-theorem htDecodePair_encodePair {S C : Nat} (p : Fin S × Fin C) :
-    htDecodePair (htEncodePair p) = p := by
-  have hC : 0 < C := Nat.lt_of_le_of_lt (Nat.zero_le _) p.2.isLt
-  apply Prod.ext
-  · apply Fin.ext
-    show (p.1.val * C + p.2.val) / C = p.1.val
-    rw [Nat.mul_comm, Nat.mul_add_div hC, Nat.div_eq_of_lt p.2.isLt, Nat.add_zero]
-  · apply Fin.ext
-    show (p.1.val * C + p.2.val) % C = p.2.val
-    rw [Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt p.2.isLt]
-
-theorem htEncodePair_decodePair {S C : Nat} (j : Fin (S * C)) :
-    htEncodePair (htDecodePair j) = j := by
-  apply Fin.ext
-  show j.val / C * C + j.val % C = j.val
-  rw [Nat.mul_comm]; exact Nat.div_add_mod j.val C
 
 /-- **Concrete deterministic halting catalytic configuration machine** on
     `Config := Fin (2 ^ s) × Fin (2 ^ c)` (clean state, catalyst):
@@ -6665,7 +5972,7 @@ theorem trees_disjoint {tau1 tau2 : Fin (2 ^ c)}
 /-- **Unconditional machine-time Kac bound**: for every concrete deterministic halting
     catalytic machine, `∑_tau (runTime tau) ≤ 2^s * 2^c` (trajectories from distinct
     catalysts are disjoint because each halts with its own catalyst restored). -/
-theorem runTime_sum_le : htFinSumNat M.runTime ≤ 2 ^ s * 2 ^ c :=
+theorem runTime_sum_le : finSum M.runTime ≤ 2 ^ s * 2 ^ c :=
   disjoint_trajectory_kac_sum_le M.stepT (fun u => M.next u = none) M.clean0 M.runTime
     (fun tau => (M.runTime_spec tau).2.1)
     (fun tau t ht => (M.runTime_spec tau).2.2.1 t ht)
@@ -6673,21 +5980,21 @@ theorem runTime_sum_le : htFinSumNat M.runTime ≤ 2 ^ s * 2 ^ c :=
 
 /-- **Configuration graph as an `LMTGraph`** with `D_max = 2^s * 2^c`:
     `parent := next`, the children of `u` are the predecessors `v` (`next v = some u`), each
-    sitting at port `htEncodePair v`, so the Euler rotation visits them in canonical `Fin`
+    sitting at port `finPairEncode v`, so the Euler rotation visits them in canonical `Fin`
     order. -/
 def toLMTGraph : LMTGraph (Fin (2 ^ s) × Fin (2 ^ c)) (2 ^ s * 2 ^ c) where
   parent := M.next
-  parentPort u := htEncodePair u
+  parentPort u := finPairEncode u
   childAt u j :=
-    if M.next (htDecodePair j) = some u then some (htDecodePair j) else none
+    if M.next (finPairSplit j) = some u then some (finPairSplit j) else none
   child_matches_parent v j u h := by
-    by_cases hp : M.next (htDecodePair j) = some v
+    by_cases hp : M.next (finPairSplit j) = some v
     · simp only [hp, ↓reduceIte, Option.some.injEq] at h
       subst h
-      exact ⟨hp, htEncodePair_decodePair j⟩
+      exact ⟨hp, finPairEncode_split j⟩
     · simp [hp] at h
   parent_matches_child u v h := by
-    simp [htDecodePair_encodePair, h]
+    simp [finPairSplit_encode, h]
 
 theorem toLMTGraph_parent : M.toLMTGraph.parent = M.next := rfl
 
@@ -6724,7 +6031,7 @@ theorem lmt00_euler_kac_sum_le_of_pos
     (hlabel0 : ∀ tau, label (d0 tau).1 = some tau)
     (h_hit : ∀ tau, isRoot (htIter (lmtPhi G) (tHit tau) (d0 tau)) = true)
     (h_first : ∀ tau k, k < tHit tau → isRoot (htIter (lmtPhi G) k (d0 tau)) = false) :
-    htFinSumNat tHit ≤ 2 * (S * C) := by
+    finSum tHit ≤ 2 * (S * C) := by
   have hvalid_iter : ∀ tau k, 0 < tHit tau →
       lmtValidDart G (htIter (lmtPhi G) k (d0 tau)) = true := by
     intro tau k hpos
@@ -6791,12 +6098,12 @@ theorem concrete_det_cat_machine_kac_and_lmt_graph_of_hits {s c : Nat} (M : Conc
       htIter M.stepT (M.runTime tau) (M.clean0, tau) =
         ((htIter M.stepT (M.runTime tau) (M.clean0, tau)).1, tau) ∧
       M.ansAtRoot (htIter M.stepT (M.runTime tau) (M.clean0, tau)).1 = M.answer tau) ∧
-    htFinSumNat M.runTime ≤ 2 ^ s * 2 ^ c ∧
+    finSum M.runTime ≤ 2 ^ s * 2 ^ c ∧
     (∀ tEuler : Fin (2 ^ c) → Nat,
       (∀ tau, M.isRootDart (htIter (lmtPhi M.toLMTGraph) (tEuler tau) (M.startDart tau)) = true) →
       (∀ tau k, k < tEuler tau →
         M.isRootDart (htIter (lmtPhi M.toLMTGraph) k (M.startDart tau)) = false) →
-      htFinSumNat tEuler ≤ 2 * (2 ^ s * 2 ^ c)) := by
+      finSum tEuler ≤ 2 * (2 ^ s * 2 ^ c)) := by
   refine ⟨rfl, M.treeLabel_const, M.treeLabel_start, fun _ _ h => M.trees_disjoint h,
     lmt00_phi_bijective _, fun tau => ?_, M.runTime_sum_le, ?_⟩
   · obtain ⟨hle, hhalt, _, hroot⟩ := M.runTime_spec tau
@@ -6843,7 +6150,7 @@ theorem concrete_det_cat_machine_compiled_cl_poly {n s s' hBits c kStall kShift 
       ∀ (x : Fin (2 ^ n)),
         let rs := (List.finRange (n + c + 1)).map shifts
         let circ := compileShiftCounterCircuit (M x) (basisBits clean0) (4 * 2 ^ s') hT (n + c + 1) hM rs
-        isToffoliOnlyCircuit circ ∧
+        IsClassicalCircuit circ ∧
         hadamardCount circ = 0 ∧
         circ.length ≤
           2 * ((n + c + 1) * shiftedProbeGateBound s' hBits c kStall kShift (4 * 2 ^ s')) + 4 * kShift + 2 ∧
@@ -6857,7 +6164,7 @@ theorem concrete_det_cat_machine_compiled_cl_poly {n s s' hBits c kStall kShift 
     intro x t; induction t with
     | zero => intro _; rfl
     | succ t ih => intro st; rw [htIter_succ, htIter_succ, hsim, ih]
-  have hkac : ∀ x, htFinSumNat (tHit x) ≤ 2 * (2 ^ s' * 2 ^ c) := fun x => by
+  have hkac : ∀ x, finSum (tHit x) ≤ 2 * (2 ^ s' * 2 ^ c) := fun x => by
     have hk := (concrete_det_cat_machine_kac_and_lmt_graph_of_hits (D x)).2.2.2.2.2.2.2 (tHit x)
       (fun tau => by rw [← hstart, ← hsim_iter, hroot_agree]; exact (hhit x tau).1)
       (fun tau k hk => by rw [← hstart, ← hsim_iter, hroot_agree]; exact hfirst x tau k hk)
@@ -6914,25 +6221,25 @@ theorem validPort_zero (u : Fin (2 ^ s) × Fin (2 ^ c)) :
     lmtValidPort M.toLMTGraph u 0 = (M.next u).isSome := rfl
 
 theorem childAt_encode {u w : Fin (2 ^ s) × Fin (2 ^ c)} (h : M.next u = some w) :
-    M.toLMTGraph.childAt w (htEncodePair u) = some u :=
+    M.toLMTGraph.childAt w (finPairEncode u) = some u :=
   M.toLMTGraph.parent_matches_child u w h
 
 theorem validPort_child {u w : Fin (2 ^ s) × Fin (2 ^ c)} (h : M.next u = some w) :
-    lmtValidPort M.toLMTGraph w (htEncodePair u).succ = true := by
-  show (M.toLMTGraph.childAt w (htEncodePair u)).isSome = true
+    lmtValidPort M.toLMTGraph w (finPairEncode u).succ = true := by
+  show (M.toLMTGraph.childAt w (finPairEncode u)).isSome = true
   rw [M.childAt_encode h]; rfl
 
 /-- One Euler step from the UP dart of `u` lands at the parent of `u`. -/
 theorem phi_up {u w : Fin (2 ^ s) × Fin (2 ^ c)} (h : M.next u = some w) :
     lmtPhi M.toLMTGraph (u, 0) =
-      (w, nextValidPort (lmtValidPort M.toLMTGraph w) (htEncodePair u).succ) := by
+      (w, nextValidPort (lmtValidPort M.toLMTGraph w) (finPairEncode u).succ) := by
   have hp : M.toLMTGraph.parent u = some w := h
   simp only [lmtPhi, lmtAlpha, Fin.cases_zero, hp, lmtRho]
   rfl
 
 /-- One Euler step along the DOWN dart towards child `u` lands at `u`. -/
 theorem phi_down {u w : Fin (2 ^ s) × Fin (2 ^ c)} (h : M.next u = some w) :
-    lmtPhi M.toLMTGraph (w, (htEncodePair u).succ) =
+    lmtPhi M.toLMTGraph (w, (finPairEncode u).succ) =
       (u, nextValidPort (lmtValidPort M.toLMTGraph u) 0) := by
   simp only [lmtPhi, lmtAlpha, Fin.cases_succ, M.childAt_encode h, lmtRho]
 
@@ -6993,7 +6300,7 @@ theorem port_return (w : Fin (2 ^ s) × Fin (2 ^ c)) (hw : M.next w ≠ none)
         | some u =>
           obtain ⟨hpu, hport⟩ := M.toLMTGraph.child_matches_parent w jj u hcj
           have hnu : M.next u = some w := hpu
-          have henc : htEncodePair u = jj := hport
+          have henc : finPairEncode u = jj := hport
           obtain ⟨m, hm⟩ := hR u hnu
           let q := nextValidPort (lmtValidPort M.toLMTGraph w) jj.succ
           have hqv : lmtValidPort M.toLMTGraph w q = true := by
@@ -7051,7 +6358,7 @@ theorem reaches_root :
     | none => exact ⟨0, by simp [isRootDart, htIter_zero, hu]⟩
     | some w =>
       have e1 : htIter (lmtPhi M.toLMTGraph) 1 (u, 0) =
-          (w, nextValidPort (lmtValidPort M.toLMTGraph w) (htEncodePair u).succ) := M.phi_up hu
+          (w, nextValidPort (lmtValidPort M.toLMTGraph w) (finPairEncode u).succ) := M.phi_up hu
       cases hw : M.next w with
       | none => exact ⟨1, by rw [e1]; simp [isRootDart, hw]⟩
       | some w' =>
@@ -7122,7 +6429,7 @@ theorem lmtPhi_first_hit_le {S C D_max : Nat} (G : LMTGraph (Fin S × Fin C) D_m
         · exact absurd hd.symm
             (lmtPhi_orbit_injective_before_hit G d0 isRoot t h_hit h_first hgt k1.isLt)
         · omega)
-  simpa [htFinSumNat] using hs
+  simpa [finSum] using hs
 
 namespace ConcreteDetCatMachine
 
@@ -7172,7 +6479,7 @@ theorem tEuler_spec (tau : Fin (2 ^ c)) :
   exact ⟨hhit, hfirst⟩
 
 /-- **Unconditional Euler-walk Kac bound**: `∑_tau tEuler tau ≤ 2 * (2^s * 2^c)`. -/
-theorem tEuler_sum_le : htFinSumNat M.tEuler ≤ 2 * (2 ^ s * 2 ^ c) :=
+theorem tEuler_sum_le : finSum M.tEuler ≤ 2 * (2 ^ s * 2 ^ c) :=
   lmt00_euler_kac_sum_le_of_pos M.toLMTGraph M.treeLabel M.treeLabel_const
     M.startDart M.isRootDart M.tEuler
     (fun tau hpos => M.startDart_valid (by
@@ -7208,12 +6515,12 @@ theorem concrete_det_cat_machine_kac_and_lmt_graph {s c : Nat} (M : ConcreteDetC
       htIter M.stepT (M.runTime tau) (M.clean0, tau) =
         ((htIter M.stepT (M.runTime tau) (M.clean0, tau)).1, tau) ∧
       M.ansAtRoot (htIter M.stepT (M.runTime tau) (M.clean0, tau)).1 = M.answer tau) ∧
-    htFinSumNat M.runTime ≤ 2 ^ s * 2 ^ c ∧
+    finSum M.runTime ≤ 2 ^ s * 2 ^ c ∧
     (∀ tau,
       M.isRootDart (htIter (lmtPhi M.toLMTGraph) (M.tEuler tau) (M.startDart tau)) = true ∧
       ∀ k, k < M.tEuler tau →
         M.isRootDart (htIter (lmtPhi M.toLMTGraph) k (M.startDart tau)) = false) ∧
-    htFinSumNat M.tEuler ≤ 2 * (2 ^ s * 2 ^ c) := by
+    finSum M.tEuler ≤ 2 * (2 ^ s * 2 ^ c) := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, _⟩ := concrete_det_cat_machine_kac_and_lmt_graph_of_hits M
   exact ⟨h1, h2, h3, h4, h5, h6, h7, M.tEuler_spec, M.tEuler_sum_le⟩
 

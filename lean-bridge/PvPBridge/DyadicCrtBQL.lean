@@ -6,7 +6,7 @@
 -/
 
 import PvPCore.Dyadic
-import PvPBridge.MathlibExports
+import PvPBridge.RingBridge
 import PaperLib.RingTheory.Ideal.ChineseRemainder.PrimorialCrt
 
 open scoped Matrix Function
@@ -21,14 +21,6 @@ structure ZSqrt2 where
   deriving Repr, DecidableEq
 
 namespace ZSqrt2
-
-def zero : ZSqrt2 := ⟨0, 0⟩
-def one : ZSqrt2 := ⟨1, 0⟩
-def ofInt (n : ℤ) : ZSqrt2 := ⟨n, 0⟩
-def sqrt2 : ZSqrt2 := ⟨0, 1⟩
-
-/-- Galois conjugate `a - b * √2` over `ℚ(√2)/ℚ`. -/
-def conj (z : ZSqrt2) : ZSqrt2 := ⟨z.a, -z.b⟩
 
 /-- Algebraic field norm `N(a + b√2) = a² - 2b²`. -/
 def norm (z : ZSqrt2) : ℤ := z.a * z.a - 2 * z.b * z.b
@@ -85,46 +77,11 @@ instance : CommRing ZSqrt2 where
   intCast_negSucc n := by ext <;> simp [Int.negSucc_eq]
   mul_comm x y := by ext <;> simp <;> ring
 
-theorem mul_conj_eq_norm (z : ZSqrt2) : z * z.conj = ⟨z.norm, 0⟩ := by
-  ext <;> simp [conj, norm] <;> ring
-
-theorem norm_mul (x y : ZSqrt2) : (x * y).norm = x.norm * y.norm := by
-  simp only [norm, mul_a, mul_b]
-  ring
-
-theorem sqrt2_sq : sqrt2 * sqrt2 = (2 : ZSqrt2) := by
-  ext <;> rfl
-
 end ZSqrt2
 
 /-- Bridge `PvPCore.DyadicQ` (`ℤ[1/√2]`) into Mathlib's `CommRing` hierarchy. -/
-instance instCommRingDyadicQ : CommRing DyadicQ where
-  add_assoc := CommRingOps.add_assoc
-  zero_add := CommRingOps.zero_add
-  add_zero := CommRingOps.add_zero
-  nsmul := nsmulRec
-  add_comm := CommRingOps.add_comm
-  sub_eq_add_neg := CommRingOps.sub_eq_add_neg
-  zsmul := zsmulRec
-  neg_add_cancel := CommRingOps.neg_add
-  left_distrib := CommRingOps.left_distrib
-  right_distrib := CommRingOps.right_distrib
-  zero_mul := CommRingOps.zero_mul
-  mul_zero := CommRingOps.mul_zero
-  mul_assoc := CommRingOps.mul_assoc
-  one_mul := CommRingOps.one_mul
-  mul_one := CommRingOps.mul_one
-  npow := npowRec
-  natCast n := DyadicQ.mk (Dyadic.ofNat n)
-  natCast_zero := rfl
-  natCast_succ n := by
-    change DyadicQ.mk (Dyadic.ofNat (n + 1)) =
-      DyadicQ.mk (Dyadic.ofNat n) + DyadicQ.mk (Dyadic.ofNat 1)
-    rw [← DyadicQ.mk_add, Dyadic.ofNat_add]
-  intCast z := DyadicQ.mk (Dyadic.ofInt z)
-  intCast_ofNat _ := rfl
-  intCast_negSucc _ := rfl
-  mul_comm := CommRingOps.mul_comm
+instance instCommRingDyadicQ : CommRing DyadicQ :=
+  PvPBridge.commRingOfCommRingOps DyadicQ
 
 end PvPCore
 
@@ -228,31 +185,6 @@ theorem pathProd_zero {T : ℕ} (M : Fin T → Matrix ι ι R) (r : ℕ) :
 theorem pathProd_succ_top {T : ℕ} (M : Fin T → Matrix ι ι R) (r d : ℕ) (h : r + d < T) :
     pathProd M r (d + 1) = M ⟨r + d, h⟩ * pathProd M r d := by
   simp [pathProd, h]
-
-theorem pathProd_succ_bottom {T : ℕ} (M : Fin T → Matrix ι ι R) (r d : ℕ) :
-    pathProd M r (d + 1) =
-      pathProd M (r + 1) d * (if h : r < T then M ⟨r, h⟩ else 1) := by
-  induction d with
-  | zero =>
-    simp [pathProd]
-  | succ d ih =>
-    have hstep1 : pathProd M r (d + 2) =
-        (if h : r + (d + 1) < T then M ⟨r + (d + 1), h⟩ else 1) * pathProd M r (d + 1) := rfl
-    have hstep2 : pathProd M (r + 1) (d + 1) =
-        (if h : (r + 1) + d < T then M ⟨(r + 1) + d, h⟩ else 1) * pathProd M (r + 1) d := rfl
-    have hidx :
-        (if h : r + (d + 1) < T then M ⟨r + (d + 1), h⟩ else 1) =
-          (if h : (r + 1) + d < T then M ⟨(r + 1) + d, h⟩ else 1) := by
-      have heq : r + (d + 1) = (r + 1) + d := by omega
-      by_cases hlt : r + (d + 1) < T
-      · have hlt' : (r + 1) + d < T := heq ▸ hlt
-        simp only [hlt, hlt', ↓reduceDIte]
-        congr 1
-        ext
-        exact heq
-      · have hlt' : ¬ ((r + 1) + d < T) := heq ▸ hlt
-        simp [hlt, hlt']
-    rw [hstep1, ih, hstep2, hidx, Matrix.mul_assoc]
 
 private theorem pathProd_castSucc_prefix {T : ℕ} (M : Fin (T + 1) → Matrix ι ι R) :
     ∀ d : ℕ, d ≤ T → pathProd M 0 d = pathProd (fun t : Fin T => M t.castSucc) 0 d

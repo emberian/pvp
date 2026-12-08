@@ -49,10 +49,6 @@ namespace PvPCore
 
 /-! ### Part 1: Elementary `Bool` (`F_2`) Algebra and `finXor` -/
 
-private theorem and_xor_distrib_l (c a b : Bool) :
-    (c && xor a b) = xor (c && a) (c && b) := by
-  cases c <;> cases a <;> cases b <;> rfl
-
 private theorem and_xor_distrib_r (a b c : Bool) :
     (xor a b && c) = xor (a && c) (b && c) := by
   cases a <;> cases b <;> cases c <;> rfl
@@ -151,12 +147,6 @@ theorem quadratic_affine_on_isotropic_pair {N : Nat} (Q : (Fin N → Bool) → B
     second discrete derivative `B Q` is `F_2`-linear in its first argument (and hence bilinear). -/
 def IsQuadratic {N : Nat} (Q : (Fin N → Bool) → Bool) : Prop :=
   ∀ u1 u2 w : Fin N → Bool, B Q (vecXor u1 u2) w = xor (B Q u1 w) (B Q u2 w)
-
-/-- Lowercase alias matching both naming conventions. -/
-theorem IsQuadratic.B_vecXor_right {N : Nat} {Q : (Fin N → Bool) → Bool} (hQ : IsQuadratic Q)
-    (u w1 w2 : Fin N → Bool) :
-    B Q u (vecXor w1 w2) = xor (B Q u w1) (B Q u w2) := by
-  rw [B_symm Q u (vecXor w1 w2), hQ w1 w2 u, B_symm Q w1 u, B_symm Q w2 u]
 
 theorem IsQuadratic.B_linComb_left {s N : Nat} {Q : (Fin N → Bool) → Bool} (hQ : IsQuadratic Q)
     (c : Fin s → Bool) (v : Fin s → (Fin N → Bool)) (w : Fin N → Bool) :
@@ -571,7 +561,7 @@ private theorem findRowTrue_none : {c : Nat} → (row : Fin c → Bool) →
             refine Fin.lastCases hlf (fun j => ?_) q
             exact findRowTrue_none (fun j : Fin c => row j.castSucc) hm j
 
-private theorem boolParity_swap {n : Nat} (a b : Fin n) (f : Fin n → Bool) :
+private theorem finXor_swap {n : Nat} (a b : Fin n) (f : Fin n → Bool) :
     finXor (fun k : Fin n => f (swapFin a b k)) = finXor f := by
   by_cases hab : a = b
   · subst hab
@@ -694,7 +684,7 @@ theorem findKernelVecF2_spec :
               rw [hcongr]
               exact findKernelVecF2_spec r Bmat j
           unfold bitVecDot
-          rw [← boolParity_swap q0 (Fin.last (r + 1))]
+          rw [← finXor_swap q0 (Fin.last (r + 1))]
           refine (finXor_congr (fun k => ?_)).trans hx1
           dsimp only [A1, x1, y, lastBit, Bmat, σ]
           rw [swapFin_involutive q0 (Fin.last (r + 1)) k]
@@ -705,7 +695,7 @@ def findKernelVecF2Rect {r c : Nat} (h : r < c) (M : Fin r → Fin c → Bool) :
   let z := findKernelVecF2 r (fun i p => M i ⟨p.val, Nat.lt_of_lt_of_le p.isLt h⟩)
   fun q => if hq : q.val < r + 1 then z ⟨q.val, hq⟩ else false
 
-private theorem boolParity_prefix_trim {m c : Nat} (hm : m ≤ c) (f : Fin c → Bool)
+private theorem finXor_prefix_trim {m c : Nat} (hm : m ≤ c) (f : Fin c → Bool)
     (htail : ∀ q : Fin c, m ≤ q.val → f q = false) :
     finXor f = finXor (fun p : Fin m => f ⟨p.val, Nat.lt_of_lt_of_le p.isLt hm⟩) := by
   induction c with
@@ -733,7 +723,7 @@ theorem findKernelVecF2Rect_nonzero {r c : Nat} (h : r < c) (M : Fin r → Fin c
 theorem findKernelVecF2Rect_spec {r c : Nat} (h : r < c) (M : Fin r → Fin c → Bool) (i : Fin r) :
     bitVecDot (M i) (findKernelVecF2Rect h M) = false := by
   unfold bitVecDot
-  rw [boolParity_prefix_trim (m := r + 1) h]
+  rw [finXor_prefix_trim (m := r + 1) h]
   · have hcongr :
         (fun p : Fin (r + 1) =>
           M i ⟨p.val, Nat.lt_of_lt_of_le p.isLt h⟩ &&
@@ -762,7 +752,7 @@ theorem exists_nonzero_kernel_f2 {r c : Nat} (h : r < c) (M : Fin r → Fin c �
 def polarRow {N : Nat} (Q : (Fin N → Bool) → Bool) (u : Fin N → Bool) : Fin N → Bool :=
   fun i => B Q u (stdBasisBool i)
 
-theorem B_eq_dotBool_polarRow {N : Nat} {Q : (Fin N → Bool) → Bool} (hQ : IsQuadratic Q)
+theorem B_eq_bitVecDot_polarRow {N : Nat} {Q : (Fin N → Bool) → Bool} (hQ : IsQuadratic Q)
     (u w : Fin N → Bool) :
     B Q u w = bitVecDot (polarRow Q u) w := by
   conv => lhs; rw [vec_eq_linComb_stdBasisBool w]
@@ -920,7 +910,7 @@ def extendEchelonIsotropic {n N j : Nat}
             Fin.ext hdiv
           rw [hr_eq, ha_eq]
         rw [hMidx] at hspec
-        rw [B_eq_dotBool_polarRow (hQs r)]
+        rw [B_eq_bitVecDot_polarRow (hQs r)]
         exact hspec }
 
 /-- Computably build an `s`-vector echelon common-isotropic tuple whenever every step `j < s`
@@ -1053,19 +1043,6 @@ structure F2FieldMul (m : Nat) where
   mul_zeroVec_right : ∀ a, mul a zeroVec = zeroVec
   left_distrib_vecXor : ∀ a b c, mul a (vecXor b c) = vecXor (mul a b) (mul a c)
   right_distrib_vecXor : ∀ a b c, mul (vecXor a b) c = vecXor (mul a c) (mul b c)
-
-/-- Base field `GF(2)` (`m = 1`) as a concrete `F2FieldMul 1` instance via `Bool.and`. -/
-def f2FieldMul1 : F2FieldMul 1 where
-  mul a b := fun i => a i && b i
-  one := fun _ => true
-  mul_comm a b := by funext i; exact Bool.and_comm (a i) (b i)
-  mul_assoc a b c := by funext i; exact Bool.and_assoc (a i) (b i) (c i)
-  one_mul a := by funext i; exact Bool.true_and (a i)
-  mul_one a := by funext i; exact Bool.and_true (a i)
-  mul_zeroVec_left a := by funext i; exact Bool.false_and (a i)
-  mul_zeroVec_right a := by funext i; exact Bool.and_false (a i)
-  left_distrib_vecXor a b c := by funext i; exact and_xor_distrib_l (a i) (b i) (c i)
-  right_distrib_vecXor a b c := by funext i; exact and_xor_distrib_r (a i) (b i) (c i)
 
 private def vec4OfBits (x0 x1 x2 x3 : Bool) : Fin 4 → Bool
   | ⟨0, _⟩ => x0
@@ -1638,6 +1615,43 @@ theorem reed_solomon_root_factored_pinned_isotropic_subspace {n k m : Nat}
   refine ⟨hpart, hdeg, hinj_Py, hpin, hLin0, hLinXor,
     ⟨v, hvinj, fun c1 c2 hPy => hvinj c1 c2 (hinj_Py _ _ hPy), hviso, hvlin,
      fun t c => hpin (linComb c v) t⟩⟩
+
+/-- Concrete `GF(16)` instantiation (`m = 4`, `n = k + 1`, `k ≥ 1`) of
+    `reed_solomon_root_factored_pinned_isotropic_subspace` using `gf16FieldMul`,
+    producing `4` distinct degree-`< k` Reed–Solomon polynomials over `GF(16)` on which all
+    `k - 1` pinned evaluations vanish and the `2` unpinned quadratic hashes collapse
+    simultaneously to affine linear equations. -/
+theorem reed_solomon_gf16_pinned_isotropic_subspace {k : Nat} (hk : 1 ≤ k)
+    (α_pin : Fin (2 * k - (k + 1)) → (Fin 4 → Bool))
+    (α_rem : Fin (2 * ((k + 1) - k)) → (Fin 4 → Bool))
+    (hashesPin : Fin (2 * k - (k + 1)) → ((Fin 4 → Bool) → Bool))
+    (hashesRem : Fin (2 * ((k + 1) - k)) → ((Fin 4 → Bool) → Bool))
+    (hQuadHashes : ∀ i, IsQuadratic (hashesRem i)) :
+    let Py : (Fin (((k + 1) - k) * 4) → Bool) → List (Fin 4 → Bool) :=
+      f2mRsRootFactoredPoly gf16FieldMul (k + 1) k α_pin
+    let evalRem : Fin (2 * ((k + 1) - k)) → (Fin (((k + 1) - k) * 4) → Bool) → (Fin 4 → Bool) :=
+      fun i y => f2mPolyEval gf16FieldMul (Py y) (α_rem i)
+    let QsRem : Fin (2 * ((k + 1) - k)) → ((Fin (((k + 1) - k) * 4) → Bool) → Bool) :=
+      fun i y => hashesRem i (evalRem i y)
+    (2 * ((k + 1) - k) + (2 * k - (k + 1)) = k + 1) ∧
+    (∀ y, (Py y).length = k) ∧
+    (∀ y1 y2, Py y1 = Py y2 → y1 = y2) ∧
+    (∀ y (t : Fin (2 * k - (k + 1))),
+      f2mPolyEval gf16FieldMul (Py y) (α_pin t) = zeroVec ∧
+      hashesPin t (f2mPolyEval gf16FieldMul (Py y) (α_pin t)) = hashesPin t zeroVec) ∧
+    (∀ i, evalRem i zeroVec = zeroVec) ∧
+    (∀ i u w, evalRem i (vecXor u w) = vecXor (evalRem i u) (evalRem i w)) ∧
+    (∃ v : Fin (2 * ((k + 1) - k)) → (Fin (((k + 1) - k) * 4) → Bool),
+      (∀ c1 c2, linComb c1 v = linComb c2 v → c1 = c2) ∧
+      (∀ c1 c2, Py (linComb c1 v) = Py (linComb c2 v) → c1 = c2) ∧
+      (∀ i j l, j.val < l.val → B (QsRem i) (v j) (v l) = false) ∧
+      (∀ i c, QsRem i (linComb c v) =
+        xor (QsRem i zeroVec) (bitVecDot (isotropicLinMat QsRem v i) c)) ∧
+      (∀ (t : Fin (2 * k - (k + 1))) c,
+        f2mPolyEval gf16FieldMul (Py (linComb c v)) (α_pin t) = zeroVec ∧
+        hashesPin t (f2mPolyEval gf16FieldMul (Py (linComb c v)) (α_pin t)) = hashesPin t zeroVec)) :=
+  reed_solomon_root_factored_pinned_isotropic_subspace gf16FieldMul
+    (by omega) (by omega) (by omega) α_pin α_rem hashesPin hashesRem hQuadHashes
 
 /-! ### Part 4: Degree-`≥ 3` Obstruction — Pairwise `B`-Orthogonality Fails on Cubic Hashes -/
 

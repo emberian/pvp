@@ -18,10 +18,12 @@
 //! GF(2^k) arithmetic from `crate::extremal_forr_crypt` and
 //! `crate::psap_kloosterman_frontier`.
 
+use crate::common::{
+    SplitMix64, fwht, gf2_dot, gf2_invert, gf2_mat_vec, gf2_random_invertible, gf2_transpose,
+    gf2m_mul, gf2m_pow, gf2m_trace,
+};
 use crate::extremal_forr_crypt::{
-    compute_linear_derivative_chain_v2, fwht_in_place, gf2_dot, gf2_invert, gf2_mat_vec,
-    gf2_nullspace, gf2_random_invertible, gf2_transpose, gf2m_mul, gf2m_pow, gf2m_trace, AnfPoly,
-    SplitMix64,
+    AnfPoly, compute_linear_derivative_chain_v2, gf2_nullspace,
 };
 use crate::psap_kloosterman_frontier::{
     compute_lie_center, frobenius_nilradical, gf2_mat_add, gf2_mat_id, gf2_mat_is_zero,
@@ -931,7 +933,7 @@ impl ScrambledKasamiWideInstance {
             w_spec.push(if bit != 0 { -1i128 } else { 1i128 });
         }
 
-        fwht_in_place(&mut w_spec);
+        fwht(&mut w_spec);
         let target = 1i128 << m;
         assert!(
             w_spec.iter().all(|&v| v.abs() == target),
@@ -1633,7 +1635,7 @@ impl ScrambledPayneHyperovalInstance {
             w_spec.push(if bit != 0 { -1i128 } else { 1i128 });
         }
 
-        fwht_in_place(&mut w_spec);
+        fwht(&mut w_spec);
         let target = 1i128 << m;
         assert!(
             w_spec.iter().all(|&v| v.abs() == target),
@@ -1726,7 +1728,7 @@ impl ScrambledDobbertinNihoInstance {
             w_spec.push(if bit != 0 { -1i128 } else { 1i128 });
         }
 
-        fwht_in_place(&mut w_spec);
+        fwht(&mut w_spec);
         let target = 1i128 << m;
         assert!(
             w_spec.iter().all(|&v| v.abs() == target),

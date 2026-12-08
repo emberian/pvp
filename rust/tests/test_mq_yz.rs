@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use pvp_core_rs::dvr_snf::SplitMix64;
+use pvp_core_rs::common::SplitMix64;
 use pvp_core_rs::mq_yz::{
     Gf2m, ReedSolomonGf2m, WhiteBoxYzInstance, solve_yz_common_isotropic,
 };

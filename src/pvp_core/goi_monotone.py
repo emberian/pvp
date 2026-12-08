@@ -28,25 +28,6 @@ from .goi import dqc1_trace_dyadic, exec_goi_dyadic, exec_goi_float
 # =============================================================================
 
 
-def block_dyadic(blocks: Sequence[Sequence[DyadicMat]]) -> DyadicMat:
-    """Assemble an r x c grid of DyadicMat blocks into a single exact DyadicMat."""
-    if not blocks or not blocks[0]:
-        raise ValueError("blocks must be non-empty")
-    k = max(m.k for row in blocks for m in row)
-    a_rows = []
-    b_rows = []
-    for row in blocks:
-        a_row = []
-        b_row = []
-        for m in row:
-            scale = 1 << (k - m.k)
-            a_row.append(m.A * scale)
-            b_row.append(m.B * scale)
-        a_rows.append(a_row)
-        b_rows.append(b_row)
-    return DyadicMat(np.block(a_rows), np.block(b_rows), k)
-
-
 def nilpotency_index(M: DyadicMat, max_steps: int | None = None) -> int | None:
     """Return the smallest k >= 0 with M^k == 0, or None if not nilpotent within max_steps."""
     if M.shape[0] != M.shape[1]:
@@ -162,7 +143,7 @@ def comp_goi_dyadic(
     c12 = v12 @ r_uv @ u12
     c21 = u21 @ r_vu @ v21
     c22 = u22 + (u21 @ v22 @ r_uv @ u12)
-    return block_dyadic([[c11, c12], [c21, c22]])
+    return DyadicMat.from_blocks([[c11, c12], [c21, c22]])
 
 
 def comp_goi_via_exec(
@@ -191,13 +172,13 @@ def comp_goi_via_exec(
 
     m11 = u11.direct_sum(v22)
     m22 = v11.direct_sum(u22)
-    m12 = block_dyadic([[DyadicMat.zeros(d_v, d_w), u12], [v21, DyadicMat.zeros(d_v, d_u)]])
-    m21 = block_dyadic([[DyadicMat.zeros(d_w, d_v), v12], [u21, DyadicMat.zeros(d_u, d_v)]])
-    m_uv = block_dyadic([[m11, m12], [m21, m22]])
+    m12 = DyadicMat.from_blocks([[DyadicMat.zeros(d_v, d_w), u12], [v21, DyadicMat.zeros(d_v, d_u)]])
+    m21 = DyadicMat.from_blocks([[DyadicMat.zeros(d_w, d_v), v12], [u21, DyadicMat.zeros(d_u, d_v)]])
+    m_uv = DyadicMat.from_blocks([[m11, m12], [m21, m22]])
 
     i_v = DyadicMat.eye(d_v)
     z_v = DyadicMat.zeros(d_v, d_v)
-    s_swap = block_dyadic([[z_v, i_v], [i_v, z_v]])
+    s_swap = DyadicMat.from_blocks([[z_v, i_v], [i_v, z_v]])
     return exec_goi_dyadic(m_uv, s_swap, max_steps=max_steps)
 
 
@@ -433,11 +414,7 @@ def z3_prove_signed_subperm_closure(d_int: int, d_ext: int) -> bool:
 
 def hadamard_n(n: int) -> DyadicMat:
     """Exact n-qubit Hadamard transform H^{otimes n} over Z[1/sqrt(2)]."""
-    H = DyadicMat.hadamard()
-    M = DyadicMat.eye(1)
-    for _ in range(n):
-        M = M.kron(H)
-    return M
+    return DyadicMat.hadamard_n(n)
 
 
 def diag_phase_oracle(bits: Sequence[int]) -> DyadicMat:
@@ -497,7 +474,7 @@ def build_1query_forrelation_conduct(n: int) -> DyadicMat:
     V_out = H.kron(In).kron(X @ H) @ ctrl_Hn
     D = V_in.shape[0]
     Z = DyadicMat.zeros(D, D)
-    return block_dyadic([[Z, V_in], [V_out, Z]])
+    return DyadicMat.from_blocks([[Z, V_in], [V_out, Z]])
 
 
 def build_2query_self_forrelation_conduct(n: int) -> DyadicMat:
@@ -516,7 +493,7 @@ def build_2query_self_forrelation_conduct(n: int) -> DyadicMat:
     V2 = Hn.kron(X @ H)
     D = V0.shape[0]
     Z = DyadicMat.zeros(D, D)
-    return block_dyadic([[Z, Z, V0], [V1, Z, Z], [Z, V2, Z]])
+    return DyadicMat.from_blocks([[Z, Z, V0], [V1, Z, Z], [Z, V2, Z]])
 
 
 def build_1query_deutsch_jozsa_conduct(n: int) -> DyadicMat:
@@ -531,7 +508,7 @@ def build_1query_deutsch_jozsa_conduct(n: int) -> DyadicMat:
     V_out = Hn.kron(X @ H)
     D = V_in.shape[0]
     Z = DyadicMat.zeros(D, D)
-    return block_dyadic([[Z, V_in], [V_out, Z]])
+    return DyadicMat.from_blocks([[Z, V_in], [V_out, Z]])
 
 
 def build_unstratified_parity_conduct(n: int) -> DyadicMat:
@@ -705,7 +682,7 @@ def build_reflective_echo_conduct(B: DyadicMat) -> DyadicMat:
         raise ValueError("B must be a square orthogonal DyadicMat")
     Id = DyadicMat.eye(d)
     Zd = DyadicMat.zeros(d, d)
-    return block_dyadic([[Zd, Zd, Id], [B, Zd, Zd], [Zd, Id, Zd]])
+    return DyadicMat.from_blocks([[Zd, Zd, Id], [B, Zd, Zd], [Zd, Id, Zd]])
 
 
 def eval_cj_forward_echo(A: np.ndarray, B: np.ndarray) -> np.ndarray:
@@ -975,7 +952,7 @@ def run_cegis_monotone_search(seed: int = 2026) -> dict[str, MonotoneVerdict]:
         a0 = random_classical_circuit(2, 4, rng)
         a1 = random_classical_circuit(2, 4, rng)
         Z4 = DyadicMat.zeros(4, 4)
-        C_goi = block_dyadic([[Z4, Z4, p0], [p1, Z4, Z4], [Z4, p2, Z4]])
+        C_goi = DyadicMat.from_blocks([[Z4, Z4, p0], [p1, Z4, Z4], [Z4, p2, Z4]])
         Ex_c = exec_goi_dyadic(C_goi, a0.direct_sum(a1))
         classical_suite.append((f"goi_classical_{i}", Ex_c))
 

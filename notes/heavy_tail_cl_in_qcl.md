@@ -5,7 +5,7 @@
 This mechanization formalizes four new complexity theorems resolving the heavy-tail catalytic barrier around `CL` vs. `QCL` / `EQ_U CL` / `QCL_ε` (`BFM+25`, arXiv:2506.16324 §1.4, Footnote 1, & §5.1) across two formal layers:
 
 - **Zero-dependency constructive core (`lean/PvPCore/HeavyTailQCL.lean`, Pillar 26):** 38 theorems audited in `lean/PvPCore/AxiomAudit.lean` — `Classical.choice`-free, **`0` `sorryAx`**, **`0` `Lean.ofReduceBool`**, strictly on `[propext]` / `[propext, Quot.sound]`.
-- **Mathlib / `PaperLib` dual-layer bridge (`lean-bridge/PvPBridge/HeavyTailQCLBridge.lean`, Module 9):** 19 theorems audited in `lean-bridge/PvPBridge/BridgeAudit.lean` — **`0` `sorryAx`**, **`0` `.megatheoremAx`**, **`0` `Lean.ofReduceBool`**, connecting `PvPCore.HeavyTailQCL` to Mathlib `Polynomial.card_roots'` over `ℚ[X]` / `ℝ[X]`, complex Hilbert-space `LinearIsometryEquiv ℂ` unitaries on `EuclideanSpace ℂ`, `PaperLib.Computability.Complexity.Catalytic.Defs`, `PaperLib.Computability.Quantum.CatalystGate`, and `ZMod 2` real density bounds.
+- **Mathlib / `PaperLib` dual-layer bridge (`lean-bridge/PvPBridge/HeavyTailQCLBridge.lean`, Module 9):** 17 theorems audited in `lean-bridge/PvPBridge/BridgeAudit.lean` — **`0` `sorryAx`**, **`0` `.megatheoremAx`**, **`0` `Lean.ofReduceBool`**, connecting `PvPCore.HeavyTailQCL` to Mathlib `Polynomial.card_roots'` over `ℚ[X]` / `ℝ[X]`, complex Hilbert-space `LinearIsometryEquiv ℂ` unitaries on `EuclideanSpace ℂ`, `PaperLib.Computability.Complexity.Catalytic.Defs`, and real symplectic density bounds.
 
 ---
 
@@ -28,7 +28,7 @@ This mechanization formalizes four new complexity theorems resolving the heavy-t
   Proves that the Truncated Bennett Probe `P_x = (I_hit ⊗ U_{x, T_cut}†) · CCNOT_{atRoot, ans → hit} · (I_hit ⊗ U_{x, T_cut})` acts diagonally on every entangled catalyst+reference state `|Ψ⟩_{CR}` over any ring `R`:
   `|b⟩ |0_clean⟩ |τ⟩ |r⟩ ↦ |b ⊕ (f_x ∧ ¬inBad(τ))⟩ |0_clean⟩ |τ⟩ |r⟩`, restoring all clean ancillas and every catalyst branch (including unhalted slow branches `τ ∈ B_x`) with zero phase error.
 - **`PvPCore.variable_halting_rclp_in_equ_cl` & `PvPBridge.complex_hilbert_rclp_in_equ_cl`**:
-  Unconditional uniform `RCLP ⊆ EQ_U CL` for reversible catalytic machines with arbitrary `τ`-dependent halting times `1 ≤ T(τ) ≤ T_max`, certified in `PvPBridge` as a `LinearIsometryEquiv ℂ` unitary on `EuclideanSpace ℂ` with exact `0` `L₂` error (`‖U |0⟩|0_clean⟩|Ψ⟩_{CR} - |f_x⟩|0_clean⟩|Ψ⟩_{CR}‖ = 0`), and unified with `PaperLib`'s transparent register programs (`paperlib_transparent_program_bennett_epr`) and Kitaev's `catalystQubit` (`paperlib_catalyst_vs_heavy_tail_equ_cl`).
+  Unconditional uniform `RCLP ⊆ EQ_U CL` for reversible catalytic machines with arbitrary `τ`-dependent halting times `1 ≤ T(τ) ≤ T_max`, certified in `PvPBridge` as a `LinearIsometryEquiv ℂ` unitary on `EuclideanSpace ℂ` with exact `0` `L₂` error (`‖U |0⟩|0_clean⟩|Ψ⟩_{CR} - |f_x⟩|0_clean⟩|Ψ⟩_{CR}‖ = 0`), and paired with a genuine unitary Bennett-probe lift of any finite-ring `PaperLib` transparent register program computing `f` (`paperlib_transparent_program_bennett_epr`).
 
 ### 3. Constructive Adelman Shift Cover, Symmetric Shift-Counter Unitary, & HSG Lift (`Theorem 1.2`)
 - **`PvPCore.exists_shift_cover_constructive`**:
@@ -49,7 +49,7 @@ This mechanization formalizes four new complexity theorems resolving the heavy-t
   Independent Mathlib certification of `M + 1 ≤ 2 * T` over `ℚ[X]` and `ℝ[X]` directly via `Polynomial.card_roots'`.
 - **`PvPCore.OracleSlice.oPi_involutive`, `PvPCore.cl_oracle_alg_correct_and_restores`, `PvPCore.hadamard_frobenius_half_bound`**:
   Explicit involution oracle slice `O = (O_ans, Π)`, exact restoring `CL^O` algorithm on all `U ⊔ S` tapes via pigeonhole prefix search, and the `H^{⊗4n}` Frobenius beat `4 * |B_n|² ≤ 2^{4n}` for `|B_n| ≤ 2^{n+1}` (`n ≥ 2`).
-- **`PvPCore.htF2_kernel_indep_basis`, `PvPCore.htF2_exists_dual_basis`, `PvPCore.htF2_kernel_count_eq`, `PvPCore.symplectic_lagrangian_double_intersection`, `PvPCore.symplectic_clifford_isotropic_half_support`, `PvPBridge.symplectic_clifford_zmod2_real_density`**:
+- **`PvPCore.htF2_kernel_indep_basis`, `PvPCore.htF2_exists_dual_basis`, `PvPCore.htF2_kernel_count_eq`, `PvPCore.symplectic_lagrangian_double_intersection`, `PvPCore.symplectic_clifford_isotropic_half_support`, `PvPCore.htClifford_stabilizer_unit_retention`, `PvPBridge.symplectic_clifford_real_density`**:
   Constructive `𝔽₂` hyperplane restriction, Gram-Schmidt dual basis, exact kernel cardinality `2^{c-k}`, and full `c`-dimensional Lagrangian extension proving that every symplectic matrix `M ∈ Sp(2c, 𝔽₂)` admits a Lagrangian `L` intersecting both `Z_0` and `M⁻¹(Z_0)` in dimensions `⌊c/2⌋` and `⌈c/2⌉`, with support sizes `|S₁| = 2^{⌈c/2⌉}`, `|S₂| = 2^{⌊c/2⌋}`, and real density `|S₁ ∪ S₂| / 2^c ≤ 2 / 2^{⌊c/2⌋}`.
 
 ---
@@ -58,5 +58,5 @@ This mechanization formalizes four new complexity theorems resolving the heavy-t
 
 | Layer | Build Target | Audited Declarations | Axioms Used | `sorryAx` / Custom Axioms |
 | :--- | :--- | :---: | :--- | :---: |
-| `PvPCore` (`lean/`) | `lake build` (64 jobs) | 38 (Pillar 26) | `[propext]` / `[propext, Quot.sound]` (**0 `Classical.choice`**) | `0` / `0` |
-| `PvPBridge` (`lean-bridge/`) | `lake build` (9943 jobs) | 19 (Module 9) | `[propext]` / `[propext, Classical.choice, Quot.sound]` | `0` / `0` |
+| `PvPCore` (`lean/`) | `lake build` | 38 (Pillar 26) | `[propext]` / `[propext, Quot.sound]` (**0 `Classical.choice`**) | `0` / `0` |
+| `PvPBridge` (`lean-bridge/`) | `lake build` (10,003 jobs) | 17 (Module 9) | `[propext]` / `[propext, Classical.choice, Quot.sound]` | `0` / `0` |

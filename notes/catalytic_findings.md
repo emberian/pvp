@@ -1,5 +1,7 @@
 # Quantum vs. Classical Catalytic Space (`QCL` / `CL` / `DQC1`) & Non-Clifford Tree Merging
 
+> *Historical pre-formalization note:* Exploratory target Lean theorem names in the closing planned-targets section predate the finalized `PvPCore` mechanization; consult `README.md` and `lean/PvPCore/AxiomAudit.lean` for canonical Lean declarations.
+
 All constructions, exact algebraic checks over $\mathbb{Z}[1/\sqrt{2}]$, numerical optimizations, and Z3 SMT proofs referenced below are implemented in `src/pvp_core/catalytic_probe.py` and verified by `tests/test_catalytic_probe.py`.
 
 ---
@@ -193,12 +195,12 @@ Part 1 is the BCKLS (2014) theorem; it is restated here for the promise setting.
 | $T_{120}$ (`Toffoli`, non-restoring) | $+1/2$ ($k=1$) | $+0.500$ | $+0.500$ | $0.000$ | $0$ | $1.000$ |
 | $H_1 T_{120} H_1$ (`Toffoli + 2H`) | $+1/2$ ($k=1$) | $+1.000$ | $+0.333$ | $2.000$ | $2$ | $2.000$ |
 | $\mathrm{Grover}^1$ (`Toffoli + H`) | $+1/2$ ($k=1$) | — | — | $>0$ | $4$ | $2.500$ |
-| $\mathrm{Grover}^2$ (`Toffoli + H`) | $+5/2^3 = 0.625$ (**escapes $S_8$!**) | — | — | $>0$ | $6$ | $2.750$ |
+| $\mathrm{Grover}^2$ (`Toffoli + H`) | $+5/2^3 = 0.625$ (**escapes $S_8$**) | — | — | $>0$ | $6$ | $2.750$ |
 | $\mathrm{Grover}^3$ (`Toffoli + H`) | $+25/2^5 = 0.78125$ | — | — | $>0$ | $8$ | $2.750$ |
 | $\mathrm{Grover}^4$ (`Toffoli + H`) | $+65/2^7 = 0.5078125$ | — | — | $>0$ | $10$ | $2.500$ |
 | $H^{\otimes h}$ ($h = 1,2,3,4$) | $0$ | $0$ | $0$ | $>0$ | $h$ | $2^{h/2}$ |
 
-Notice also a structural parity invariant: every `Toffoli + H` unitary with $h$ Hadamard gates is homogeneous over $\mathbb{Z}[1/\sqrt{2}]$ (all entries in $\mathbb{Z}[1/2]$ for even $h$, or in $\frac{1}{\sqrt{2}}\mathbb{Z}[1/2]$ for odd $h$), so every entry squared and every $\mathrm{dqc1\_trace}(U)$ is always a dyadic rational ($b = 0$ in $(a + b\sqrt{2})/2^k$), while its denominator exponent $k$ grows linearly with depth ($k = 2m - 1$ for $\mathrm{Grover}^m$), breaking out of the fixed-$c$ classical permutation lattice $\frac{1}{2^{c-1}}\mathbb{Z}$!
+Notice also a structural parity invariant: every `Toffoli + H` unitary with $h$ Hadamard gates is homogeneous over $\mathbb{Z}[1/\sqrt{2}]$ (all entries in $\mathbb{Z}[1/2]$ for even $h$, or in $\frac{1}{\sqrt{2}}\mathbb{Z}[1/2]$ for odd $h$), so every entry squared and every $\mathrm{dqc1\_trace}(U)$ is always a dyadic rational ($b = 0$ in $(a + b\sqrt{2})/2^k$), while its denominator exponent $k$ grows linearly with depth ($k = 2m - 1$ for $\mathrm{Grover}^m$), breaking out of the fixed-$c$ classical permutation lattice $\frac{1}{2^{c-1}}\mathbb{Z}$.
 
 ---
 

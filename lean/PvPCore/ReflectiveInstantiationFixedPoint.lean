@@ -4,8 +4,7 @@
   zero `Lean.ofReduceBool`) of:
 
   1. Exact Algebraic Weinberg-Witten (1980) Selection Rule over any commutative ring
-     with `1/2` and `sqrt(2)` (instantiated concretely on `DyadicQ` and `ComplexPair DyadicQ`
-     as well as the quadratic extension `wwr_ZSqrt2 R`):
+     with `1/2` and `sqrt(2)` (instantiated concretely on `DyadicQ` and `ComplexPair DyadicQ`):
      - Exact 45-degree Lorentz rotation `R_45` preserving Minkowski metric `eta = diag(1,-1,-1,-1)`,
        with `det(R_45) = 1`, fixing the opposite brick-wall null pair `p = (E,0,0,E)`,
        `p' = (E,0,0,-E)` whose sum `p + p'` is timelike (`eta(p+p', p+p') = 4 E^2`).
@@ -48,32 +47,31 @@
        `P(x_1, x_2, x_3)` of total degree `< k`, the `2^{k-1}` even-parity and `2^{k-1}` odd-parity
        positive-mass baryons yield identical expectation values, with sharpness at degree `k`.
 
-  4. Holographic Dimension-Preserving Loop `(-1) + (+1) = 0`, Sub-Horizon Reflective
-     Well-Foundedness, & Fivefold `d = 3` Uniqueness:
+  4. Dimensional Bookkeeping, Ordered-Ring Cubic-vs-Quadratic Scaling Inequalities,
+     Radial-Wave Liouville-Darboux Algebra, & Minimal `d = 3` Pinning Subsets:
      - Dimensional-bookkeeping loop `emergentBulkDim (skinDim d) = d` paired with Part 2's
        graviton threshold `ttDim d > 0` (`wwr_holographic_dimension_fixed_point`).
-     - Under 2D surface cooling cap `r_next^3 <= C * R^2` (`R > C >= 1`), `r_next < R` strictly
-       (thermodynamic Breuer/Lawvere non-self-containment), any discrete reflective tower strictly
-       descends and terminates in finitely many levels (halving above `8 C`), instantiated
-       concretely on a 3D cubic lattice ball (`N_bulk(r) = r^3`, `Area(∂B_R) = 6 R^2`, explicit
-       cooling constant `C = 6 * C_cool`, plus unconditional maximal-tower witness
-       `wwr_maximalCubicTower_terminates`), while arbitrarily large 3D sub-volumes embed cleanly
-       inside sufficiently larger radii.
-     - Exact radial wave-equation / Liouville-Darboux algebra over any `CommRingOps R`:
+     - Ordered-ring scaling inequality `r_next^3 <= C * R^2` (`R > C > 0`) forcing `r_next < R`
+       strictly (`wwr_subhorizon_strictly_smaller`, `wwr_no_self_instantiation_at_same_radius`),
+       discrete `Nat` tower termination (halving above `8 C`) instantiated on the recurrence
+       `r^3 <= 6 C_cool R^2` (`wwr_cubic_lattice_ball_tower_terminates`,
+       `wwr_maximalCubicTower_terminates`), and the reverse embedding `r^2 <= R -> r^3 <= C R^2`.
+     - Exact radial derivation (`WwrRadialDeriv`) and Liouville-Darboux algebra over any
+       `CommRingOps R`: derivation-backed Ehrenfest radial stiffness of the effective radial force
+       `V_eff'(r) = k r^{-(d-1)} - (L^2/m) r^{-3}` (`wwr_ehrenfest_circular_orbit_stiffness`),
        fraction-free outgoing spherical-wave transport-plus-tail decomposition
        (`wwr_outgoing_wave_transport_tail_decomp`), Liouville-Darboux centrifugal conjugation
        (`wwr_liouville_darboux_conjugation`), derivation-backed doubled-Euler eigenfunction laws
-       (`WwrRadialDeriv`, `wwr_doubledEuler_second_deriv`, `wwr_halfInt_outgoing_wave_tail_exact`),
+       (`wwr_doubledEuler_second_deriv`, `wwr_halfInt_outgoing_wave_tail_exact`),
        even-dimension integer-Laurent transport obstruction (`wwr_laurent_transport_forces_odd_dim`,
        `wwr_even_dim_no_laurent_transport_free`), and the universal wake coefficient
        `(d - 1)(d - 3)` (`wwr_radialWaveResidual_eq`, `wwr_radialWaveResidual_zero_iff`),
-       selecting `d = 3` uniquely on a non-degenerate angular sphere `S^{d - 1}` (`d >= 2`) in
-       `wwr_sharpHuygensLightcone_iff_d3`.
-     - Fivefold `d = 3` singleton theorem: propagating bulk gravitons (`ttDim d > 0`),
-       UV-renormalizable Yang-Mills (`2 [g_YM] = 3 - d >= 0`, derived from the canonical mass
-       dimensions of the `(d + 1)`-dimensional action `int d^{d+1}x Tr(F F)`), Ehrenfest stable
-       inverse-flux orbits (`4 - d > 0`), the homological Poincare-Peierls window imported from
-       `HomologicalCatalyticWindow` (unbounded Ising surface tension on `T_l^d` together with a
+       selecting `d = 3` uniquely on `d >= 2` in `wwr_sharpHuygensLightcone_iff_d3`.
+     - Explicit minimal `d = 3` pinning subsets (`wwr_fivefold_d3_singleton`) and neighbor
+       separations (`wwr_d3_neighbor_separations`) across propagating bulk gravitons (`ttDim d > 0`),
+       UV-renormalizable Yang-Mills (`2 [g_YM] = 3 - d >= 0`), Ehrenfest stiffness (`4 - d > 0`),
+       the homological Poincare-Peierls window (`HomologicalCatalyticWindow`), and sharp Huygens
+       wake vanishing (`wwr_sharpHuygensLightcone`).
        syndrome-barrier-2 logical path for every cubical `(d, k)` toric code), and distortionless
        Liouville-Darboux sharp Huygens spherical-wave propagation on a non-degenerate sphere
        (`wwr_sharpHuygensLightcone`) hold simultaneously iff `d = 3`, with separation witnesses at
@@ -89,7 +87,7 @@ namespace PvPCore
 
 open CommRingOps
 
-/-! ### Part 0: Algebraic Primitives — `Fin` Eliminators, `wwr_ZSqrt2`, `DyadicQ` Realization, & Matrix Helpers -/
+/-! ### Part 0: Algebraic Primitives — `Fin` Eliminators & Matrix/Vector Helpers -/
 
 section WWRFoundations
 
@@ -117,97 +115,6 @@ theorem wwr_fin4_cases {P : Fin 4 → Prop}
   | 1, _ => exact h1
   | 2, _ => exact h2
   | 3, _ => exact h3
-
-/-- Concrete `1/2` in `DyadicQ`. -/
-def wwr_dyadicQ_inv2 : DyadicQ := DyadicQ.mk Dyadic.half
-
-/-- Concrete `sqrt(2)` in `DyadicQ`. -/
-def wwr_dyadicQ_sqrt2 : DyadicQ := DyadicQ.mk Dyadic.sqrt2
-
-/-- Concrete `1/sqrt(2) = sqrt(2)/2` in `DyadicQ`. -/
-def wwr_dyadicQ_invSqrt2 : DyadicQ := DyadicQ.mk Dyadic.invSqrt2
-
-theorem wwr_dyadicQ_inv2_spec : wwr_dyadicQ_inv2 + wwr_dyadicQ_inv2 = 1 := by
-  apply (DyadicQ.mk_eq_mk_iff _ _).mpr
-  decide
-
-theorem wwr_dyadicQ_two_mul_inv2 : (1 + 1 : DyadicQ) * wwr_dyadicQ_inv2 = 1 := by
-  rw [right_distrib, one_mul, wwr_dyadicQ_inv2_spec]
-
-theorem wwr_dyadicQ_sqrt2_sq : wwr_dyadicQ_sqrt2 * wwr_dyadicQ_sqrt2 = 1 + 1 := by
-  apply (DyadicQ.mk_eq_mk_iff _ _).mpr
-  decide
-
-theorem wwr_dyadicQ_invSqrt2_eq :
-    wwr_dyadicQ_sqrt2 * wwr_dyadicQ_inv2 = wwr_dyadicQ_invSqrt2 := by
-  apply (DyadicQ.mk_eq_mk_iff _ _).mpr
-  decide
-
-/-- The quadratic ring extension `R[sqrt(2)]`, representing `re + sq2 * sqrt(2)`. -/
-structure wwr_ZSqrt2 (R : Type) where
-  re : R
-  sq2 : R
-  deriving Repr, DecidableEq
-
-@[ext] theorem wwr_ZSqrt2.ext {R : Type} {x y : wwr_ZSqrt2 R}
-    (hre : x.re = y.re) (hsq : x.sq2 = y.sq2) : x = y := by
-  cases x; cases y; cases hre; cases hsq; rfl
-
-section ZSqrt2Ring
-
-variable {R : Type} [CommRingOps R]
-
-instance : Zero (wwr_ZSqrt2 R) := ⟨⟨0, 0⟩⟩
-instance : One (wwr_ZSqrt2 R) := ⟨⟨1, 0⟩⟩
-instance : Add (wwr_ZSqrt2 R) := ⟨fun x y => ⟨x.re + y.re, x.sq2 + y.sq2⟩⟩
-instance : Neg (wwr_ZSqrt2 R) := ⟨fun x => ⟨-x.re, -x.sq2⟩⟩
-instance : Sub (wwr_ZSqrt2 R) := ⟨fun x y => ⟨x.re - y.re, x.sq2 - y.sq2⟩⟩
-instance : Mul (wwr_ZSqrt2 R) :=
-  ⟨fun x y => ⟨x.re * y.re + (1 + 1) * x.sq2 * y.sq2, x.re * y.sq2 + x.sq2 * y.re⟩⟩
-
-@[simp] theorem wwr_ZSqrt2_zero_re : (0 : wwr_ZSqrt2 R).re = 0 := rfl
-@[simp] theorem wwr_ZSqrt2_zero_sq2 : (0 : wwr_ZSqrt2 R).sq2 = 0 := rfl
-@[simp] theorem wwr_ZSqrt2_one_re : (1 : wwr_ZSqrt2 R).re = 1 := rfl
-@[simp] theorem wwr_ZSqrt2_one_sq2 : (1 : wwr_ZSqrt2 R).sq2 = 0 := rfl
-@[simp] theorem wwr_ZSqrt2_add_re (x y : wwr_ZSqrt2 R) : (x + y).re = x.re + y.re := rfl
-@[simp] theorem wwr_ZSqrt2_add_sq2 (x y : wwr_ZSqrt2 R) : (x + y).sq2 = x.sq2 + y.sq2 := rfl
-@[simp] theorem wwr_ZSqrt2_neg_re (x : wwr_ZSqrt2 R) : (-x).re = -x.re := rfl
-@[simp] theorem wwr_ZSqrt2_neg_sq2 (x : wwr_ZSqrt2 R) : (-x).sq2 = -x.sq2 := rfl
-@[simp] theorem wwr_ZSqrt2_sub_re (x y : wwr_ZSqrt2 R) : (x - y).re = x.re - y.re := rfl
-@[simp] theorem wwr_ZSqrt2_sub_sq2 (x y : wwr_ZSqrt2 R) : (x - y).sq2 = x.sq2 - y.sq2 := rfl
-@[simp] theorem wwr_ZSqrt2_mul_re (x y : wwr_ZSqrt2 R) :
-    (x * y).re = x.re * y.re + (1 + 1) * x.sq2 * y.sq2 := rfl
-@[simp] theorem wwr_ZSqrt2_mul_sq2 (x y : wwr_ZSqrt2 R) :
-    (x * y).sq2 = x.re * y.sq2 + x.sq2 * y.re := rfl
-
-instance wwr_ZSqrt2_instCommRingOps : CommRingOps (wwr_ZSqrt2 R) where
-  add_comm _ _ := by ext_ring
-  add_assoc _ _ _ := by ext_ring
-  zero_add _ := by ext_ring
-  add_neg _ := by ext_ring
-  sub_eq_add_neg _ _ := by ext_ring
-  mul_comm _ _ := by ext_ring
-  mul_assoc _ _ _ := by ext_ring
-  one_mul _ := by ext_ring
-  left_distrib _ _ _ := by ext_ring
-
-/-- Canonical `sqrt(2)` element inside `wwr_ZSqrt2 R`. -/
-def wwr_ZSqrt2_s2 : wwr_ZSqrt2 R := ⟨0, 1⟩
-
-/-- Canonical ring embedding `R -> wwr_ZSqrt2 R`. -/
-def wwr_ZSqrt2_ofBase (r : R) : wwr_ZSqrt2 R := ⟨r, 0⟩
-
-theorem wwr_ZSqrt2_s2_sq :
-    (wwr_ZSqrt2_s2 (R := R)) * wwr_ZSqrt2_s2 = 1 + 1 := by
-  ext <;> simp [wwr_ZSqrt2_s2] <;> poly_ring_r
-
-theorem wwr_ZSqrt2_inv2_spec {inv2 : R} (h2 : inv2 + inv2 = 1) :
-    wwr_ZSqrt2_ofBase inv2 + wwr_ZSqrt2_ofBase inv2 = (1 : wwr_ZSqrt2 R) := by
-  ext
-  · simpa [wwr_ZSqrt2_ofBase] using h2
-  · simp [wwr_ZSqrt2_ofBase]; poly_ring_r
-
-end ZSqrt2Ring
 
 /-- Vector addition. -/
 def wwr_vecAdd {n : Nat} {R : Type} [Add R] (u v : Fin n → R) : Fin n → R :=
@@ -1115,29 +1022,29 @@ theorem wwr_weinberg_witten_spin3half_stress_tensor_zero {inv2 s2 : R}
     spin-2 / spin-3/2 stress-energy tensors vanish identically. -/
 theorem wwr_weinberg_witten_dyadicQ_master (E : DyadicQ) :
     (wwr_polPlus (R := DyadicQ) ≠ matZero 4 4 ∧
-     wwr_L wwr_dyadicQ_inv2 wwr_dyadicQ_sqrt2
-       (wwr_L wwr_dyadicQ_inv2 wwr_dyadicQ_sqrt2 wwr_polPlus) = matNeg wwr_polPlus) ∧
+     wwr_L DyadicQ.half DyadicQ.sqrt2
+       (wwr_L DyadicQ.half DyadicQ.sqrt2 wwr_polPlus) = matNeg wwr_polPlus) ∧
     (∀ M : Mat 4 4 DyadicQ,
-      wwr_L wwr_dyadicQ_inv2 wwr_dyadicQ_sqrt2 M = matNeg M → M = matZero 4 4) ∧
+      wwr_L DyadicQ.half DyadicQ.sqrt2 M = matNeg M → M = matZero 4 4) ∧
     (∀ J : Fin 4 → DyadicQ,
-      rectMatVec (matMul (wwr_R45 wwr_dyadicQ_inv2 wwr_dyadicQ_sqrt2)
-                         (wwr_R45 wwr_dyadicQ_inv2 wwr_dyadicQ_sqrt2)) J = wwr_vecNeg J →
+      rectMatVec (matMul (wwr_R45 DyadicQ.half DyadicQ.sqrt2)
+                         (wwr_R45 DyadicQ.half DyadicQ.sqrt2)) J = wwr_vecNeg J →
       J = wwr_vecZero 4) ∧
     (wwr_spinHalfCurrent (R := DyadicQ) ≠ wwr_vecZero 4 ∧
-     rectMatVec (wwr_R45 (ComplexPair.ofReal wwr_dyadicQ_inv2)
-                         (ComplexPair.ofReal wwr_dyadicQ_sqrt2))
+     rectMatVec (wwr_R45 (ComplexPair.ofReal DyadicQ.half)
+                         (ComplexPair.ofReal DyadicQ.sqrt2))
                 (wwr_spinHalfCurrent (R := DyadicQ)) =
-       wwr_vecScale (wwr_omega8 wwr_dyadicQ_inv2 wwr_dyadicQ_sqrt2)
+       wwr_vecScale (wwr_omega8 DyadicQ.half DyadicQ.sqrt2)
                     (wwr_spinHalfCurrent (R := DyadicQ))) := by
   have h1 := wwr_emergent_spin1_stress_tensor_permitted
-    wwr_dyadicQ_inv2_spec wwr_dyadicQ_sqrt2_sq DyadicQ.one_ne_zero E
+    DyadicQ.half_add_half DyadicQ.sqrt2_sq_eq_one_add_one DyadicQ.one_ne_zero E
   have hHalf := wwr_spin_half_current_permitted
-    (inv2 := wwr_dyadicQ_inv2) (s2 := wwr_dyadicQ_sqrt2) DyadicQ.one_ne_zero E
+    (inv2 := DyadicQ.half) (s2 := DyadicQ.sqrt2) DyadicQ.one_ne_zero E
   exact ⟨⟨h1.1, h1.2.2.2.2.2.2.2.2.2.2.2.2.1⟩,
          fun M hM => wwr_weinberg_witten_spin2_stress_tensor_zero
-           wwr_dyadicQ_inv2_spec wwr_dyadicQ_sqrt2_sq M hM,
+           DyadicQ.half_add_half DyadicQ.sqrt2_sq_eq_one_add_one M hM,
          fun J hJ => wwr_weinberg_witten_spin1_current_zero
-           wwr_dyadicQ_inv2_spec wwr_dyadicQ_sqrt2_sq J hJ,
+           DyadicQ.half_add_half DyadicQ.sqrt2_sq_eq_one_add_one J hJ,
          ⟨hHalf.1, hHalf.2.1⟩⟩
 
 end WeinbergWitten
@@ -3086,23 +2993,18 @@ end U1MultipoleCancellation
 
 section ReflectiveFixedPoint
 
-/-! #### Part 4A: Holographic Dimension-Preserving Loop `(-1) + (+1) = 0` -/
+/-! #### Part 4A: Dimensional-Bookkeeping Identity `(d - 1) + 1 = d` & Minimal `wwr_ttDim > 0` Threshold -/
 
-/-- Spatial dimension of the holographic boundary skin of a `(d + 1)`-D bulk (`d - 1`). -/
+/-- Boundary dimension index `d - 1` associated with spatial dimension `d`. -/
 def wwr_skinDim (d : Nat) : Nat := d - 1
 
-/-- Spatial dimension of the emergent holographic bulk instantiated by a `(dSkin + 1)`-D skin (`dSkin + 1`). -/
+/-- Bulk dimension index `dSkin + 1` associated with boundary dimension `dSkin`. -/
 def wwr_emergentBulkDim (dSkin : Nat) : Nat := dSkin + 1
 
-/-- **Holographic Dimension-Preserving Fixed Point (`wwr_holographic_dimension_fixed_point`)**:
-    Scope note: mechanizes the algebraic/dimensional-bookkeeping deduction `(-1) + (+1) = 0`
-    (`emergentBulkDim (skinDim d) = d`) composed with Part 2's linearized graviton polarization
-    threshold (`wwr_ttDim_pos_iff`); dynamical AdS/CFT holographic reconstruction is externally
-    supplied rather than derived inside Lean.
-    1. Exact `(-1) + (+1) = 0` loop: for every `d >= 1`, `emergentBulkDim (skinDim d) = d`.
-    2. Minimal gravitational fixed point: `d = 3` (`3+1D` bulk -> `2+1D` skin -> `3+1D` bulk) is the
-       unique minimal spatial dimension where the holographic loop preserves dimension AND supports
-       propagating spin-2 TT gravitons (`wwr_ttDim = 2 > 0`, whereas `d = 1, 2` have `0`). -/
+/-- **Dimensional-Bookkeeping Identity & Minimal `wwr_ttDim > 0` Threshold
+    (`wwr_holographic_dimension_fixed_point`)**:
+    Elementary `Nat` identity `(d - 1) + 1 = d` (`1 ≤ d`) paired with Part 2's linearized graviton
+    polarization count threshold `0 < wwr_ttDim d ↔ 3 ≤ d` (`wwr_ttDim_pos_iff`). -/
 theorem wwr_holographic_dimension_fixed_point :
     (∀ d : Nat, 1 ≤ d → wwr_emergentBulkDim (wwr_skinDim d) = d) ∧
     (wwr_skinDim 3 = 2 ∧ wwr_emergentBulkDim 2 = 3 ∧ wwr_ttDim 3 = 2) ∧
@@ -3115,7 +3017,7 @@ theorem wwr_holographic_dimension_fixed_point :
   rw [heq, wwr_ttDim_pos_iff] at hpos
   exact hpos
 
-/-! #### Part 4B: Sub-Horizon Strict Contraction, Breuer/Lawvere Non-Self-Containment, & Tower Termination -/
+/-! #### Part 4B: Ordered-Ring Cubic-vs-Quadratic Scaling Contraction & Discrete `Nat` Descent -/
 
 section SubHorizonOrderedRing
 
@@ -3148,11 +3050,11 @@ private theorem wwr_le_mul_of_nonneg {a b c d : R}
   exact le_trans h1 h2
 
 private theorem wwr_cube_mono {a b : R} (ha : le 0 a) (hab : le a b) :
-    le (ringPow a 3) (ringPow b 3) := by
+    le (npow a 3) (npow b 3) := by
   have h2 : le (a * a) (b * b) := wwr_le_mul_of_nonneg ha ha hab hab
   have h3 : le (a * a * a) (b * b * b) :=
     wwr_le_mul_of_nonneg (mul_nonneg ha ha) ha h2 hab
-  simpa [ringPow, one_mul] using h3
+  simpa [npow, one_mul] using h3
 
 /-- **Sub-Horizon Strict Contraction (`wwr_subhorizon_strictly_smaller`)**:
     Over ANY `LinearOrderedCommRing R`, under the 2D boundary cooling cap `r_next^3 <= C * R^2`
@@ -3160,32 +3062,32 @@ private theorem wwr_cube_mono {a b : R} (ha : le 0 a) (hab : le a b) :
     `r_next < R` -/
 theorem wwr_subhorizon_strictly_smaller {r_next R_out C : R}
     (_hr : le 0 r_next) (hC : 0 < C) (hCR : C < R_out)
-    (hCap : le (ringPow r_next 3) (C * ringPow R_out 2)) :
+    (hCap : le (npow r_next 3) (C * npow R_out 2)) :
     r_next < R_out := by
   have hRpos : 0 < R_out := lt_trans hC hCR
-  have hR2pos : 0 < ringPow R_out 2 := by
-    simp only [ringPow, one_mul]; exact mul_pos hRpos hRpos
-  have hCR2 : C * ringPow R_out 2 < ringPow R_out 3 := by
+  have hR2pos : 0 < npow R_out 2 := by
+    simp only [npow, one_mul]; exact mul_pos hRpos hRpos
+  have hCR2 : C * npow R_out 2 < npow R_out 3 := by
     have hDiff : 0 < R_out - C := (sub_pos_iff R_out C).mpr hCR
-    have hMul : 0 < (R_out - C) * ringPow R_out 2 := mul_pos hDiff hR2pos
-    have hEq : (R_out - C) * ringPow R_out 2 = ringPow R_out 3 - C * ringPow R_out 2 := by
-      simp only [ringPow, one_mul]; poly_ring_r
+    have hMul : 0 < (R_out - C) * npow R_out 2 := mul_pos hDiff hR2pos
+    have hEq : (R_out - C) * npow R_out 2 = npow R_out 3 - C * npow R_out 2 := by
+      simp only [npow, one_mul]; poly_ring_r
     rw [hEq] at hMul
     exact (sub_pos_iff _ _).mp hMul
   rcases lt_trichotomy r_next R_out with hlt | heq | hgt
   · exact hlt
   · subst heq
     exact absurd (lt_of_le_of_lt hCap hCR2) (lt_irrefl _)
-  · have hCube : le (ringPow R_out 3) (ringPow r_next 3) :=
+  · have hCube : le (npow R_out 3) (npow r_next 3) :=
       wwr_cube_mono (Or.inl hRpos) (Or.inl hgt)
     exact absurd (lt_of_le_of_lt (le_trans hCube hCap) hCR2) (lt_irrefl _)
 
-/-- **Thermodynamic Breuer / Lawvere Non-Self-Containment (`wwr_no_self_instantiation_at_same_radius`)**:
-    No finite radius-`R` system above the cooling threshold (`0 < C < R`) can coherently host an
-    equal-radius copy `r_next = R` under the 2D boundary cooling cap `r_next^3 <= C * R^2`. -/
+/-- **Same-Radius Cubic-vs-Quadratic Contradiction (`wwr_no_self_instantiation_at_same_radius`)**:
+    Elementary ordered-ring corollary of `wwr_subhorizon_strictly_smaller`:
+    when `0 < C < R_out`, `R_out^3 <= C * R_out^2` is impossible. -/
 theorem wwr_no_self_instantiation_at_same_radius {R_out C : R}
     (hC : 0 < C) (hCR : C < R_out) :
-    ¬ le (ringPow R_out 3) (C * ringPow R_out 2) := by
+    ¬ le (npow R_out 3) (C * npow R_out 2) := by
   intro hCap
   have hlt := wwr_subhorizon_strictly_smaller (Or.inl (lt_trans hC hCR)) hC hCR hCap
   exact lt_irrefl R_out hlt
@@ -3194,27 +3096,27 @@ theorem wwr_no_self_instantiation_at_same_radius {R_out C : R}
     Every target 3D sub-volume `r^3` (`r >= 1`) embeds cleanly inside any outer universe of
     radius `R >= r^2` (with `C >= 1`), satisfying both `r^3 <= C * R^2` and (when `r > 1`) `r < R`. -/
 theorem wwr_subholographic_volume_embeds {r R_out C : R}
-    (hr1 : le 1 r) (hC1 : le 1 C) (hEmb : le (ringPow r 2) R_out) :
-    le (ringPow r 3) (C * ringPow R_out 2) := by
+    (hr1 : le 1 r) (hC1 : le 1 C) (hEmb : le (npow r 2) R_out) :
+    le (npow r 3) (C * npow R_out 2) := by
   have hr0 : le 0 r := le_trans (Or.inl zero_lt_one) hr1
   have hC0 : le 0 C := le_trans (Or.inl zero_lt_one) hC1
-  have hr2_nn : le 0 (ringPow r 2) := by
-    simp only [ringPow, one_mul]; exact mul_nonneg hr0 hr0
+  have hr2_nn : le 0 (npow r 2) := by
+    simp only [npow, one_mul]; exact mul_nonneg hr0 hr0
   have hR_nn : le 0 R_out := le_trans hr2_nn hEmb
-  have hr3_le_r4 : le (ringPow r 3) (ringPow r 2 * ringPow r 2) := by
-    have h1 : le (ringPow r 3 * 1) (ringPow r 3 * r) :=
-      wwr_le_mul_of_nonneg (by simp only [ringPow, one_mul]; exact mul_nonneg (mul_nonneg hr0 hr0) hr0)
+  have hr3_le_r4 : le (npow r 3) (npow r 2 * npow r 2) := by
+    have h1 : le (npow r 3 * 1) (npow r 3 * r) :=
+      wwr_le_mul_of_nonneg (by simp only [npow, one_mul]; exact mul_nonneg (mul_nonneg hr0 hr0) hr0)
         (Or.inl zero_lt_one) (le_refl _) hr1
-    have hL : ringPow r 3 * 1 = ringPow r 3 := mul_one _
-    have hR : ringPow r 3 * r = ringPow r 2 * ringPow r 2 := by
-      simp only [ringPow, one_mul]; poly_ring_r
+    have hL : npow r 3 * 1 = npow r 3 := mul_one _
+    have hR : npow r 3 * r = npow r 2 * npow r 2 := by
+      simp only [npow, one_mul]; poly_ring_r
     rwa [hL, hR] at h1
-  have hr4_le_R2 : le (ringPow r 2 * ringPow r 2) (ringPow R_out 2) := by
+  have hr4_le_R2 : le (npow r 2 * npow r 2) (npow R_out 2) := by
     have h := wwr_le_mul_of_nonneg hr2_nn hr2_nn hEmb hEmb
-    simpa [ringPow, one_mul] using h
-  have hR2_le_CR2 : le (ringPow R_out 2) (C * ringPow R_out 2) := by
-    have hR2_nn : le 0 (ringPow R_out 2) := by
-      simp only [ringPow, one_mul]; exact mul_nonneg hR_nn hR_nn
+    simpa [npow, one_mul] using h
+  have hR2_le_CR2 : le (npow R_out 2) (C * npow R_out 2) := by
+    have hR2_nn : le 0 (npow R_out 2) := by
+      simp only [npow, one_mul]; exact mul_nonneg hR_nn hR_nn
     have h := wwr_le_mul_of_nonneg (Or.inl zero_lt_one) hR2_nn hC1 (le_refl _)
     rwa [one_mul] at h
   exact le_trans (le_trans hr3_le_r4 hr4_le_R2) hR2_le_CR2
@@ -3266,14 +3168,10 @@ theorem wwr_nat_subhorizon_halves_above_8C {r R_out C : Nat}
       simpa [Nat.pow_succ, Nat.pow_zero, Nat.one_mul] using h3
     omega
 
-/-- **Constructive Sub-Horizon Reflective Tower Termination (`wwr_subhorizon_reflective_tower_terminates`)**:
-    Scope note: mechanizes the discrete volume-vs-surface termination deduction from the externally
-    supplied 2D surface-cooling recurrence `hStep` (instantiated concretely on the 3D cubic
-    lattice-ball thermodynamic model in `wwr_cubic_lattice_ball_tower_terminates` and
-    `wwr_maximalCubicTower_terminates` below).
-    For ANY cooling constant `C >= 1` and ANY nested reflective instantiation chain `R : Nat -> Nat`
-    satisfying the 2D surface cooling cap `(R (k + 1))^3 <= C * (R k)^2` whenever `R k > C`,
-    the chain strictly descends and terminates in finitely many levels `K <= R 0 - C` with `R K <= C` -/
+/-- **Discrete Cubic-vs-Quadratic Sequence Termination (`wwr_subhorizon_reflective_tower_terminates`)**:
+    Elementary `Nat` well-founded descent: for any constant `C : Nat` and any sequence
+    `R : Nat -> Nat` satisfying `(R (k + 1))^3 <= C * (R k)^2` whenever `C < R k`, the sequence
+    strictly descends and reaches `R K <= C` in at most `R 0 - C` steps. -/
 theorem wwr_subhorizon_reflective_tower_terminates (C : Nat) (R : Nat → Nat)
     (hStep : ∀ k : Nat, C < R k → (R (k + 1)) ^ 3 ≤ C * (R k) ^ 2) :
     ∃ K : Nat, K ≤ R 0 - C ∧ R K ≤ C := by
@@ -3307,31 +3205,27 @@ theorem wwr_no_infinite_subhorizon_tower (C : Nat) (R : Nat → Nat)
   have hgt := (hInf K).1
   omega
 
-/-! ##### Concrete 3D Cubic Lattice-Ball Thermodynamic Model -/
+/-! ##### Discrete `Nat` Cubic-Recurrence Descent Model (`r^3 <= 6 * C_cool * R^2`) -/
 
-/-- Interior qubit demand `N_bulk(r) = r^3` of a discrete 3D cubic lattice ball `[0, r)^3`
-    of integer side length `r`. -/
+/-- Integer cube `r^3` (arithmetic volume scaling proxy). -/
 def wwr_cubicBallBulkQubits (r : Nat) : Nat :=
   r ^ 3
 
-/-- Exact site-count agreement: `wwr_cubicBallBulkQubits r = r * r * r`. -/
+/-- Exact expansion `wwr_cubicBallBulkQubits r = r * r * r`. -/
 theorem wwr_cubicBallBulkQubits_eq_volume (r : Nat) :
     wwr_cubicBallBulkQubits r = r * r * r := by
   unfold wwr_cubicBallBulkQubits
   simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul]
 
-/-- Discrete 2D boundary plaquette area `Area(∂B_R) = 6 * R^2` across the six `R x R` faces
-    of a 3D cubic lattice ball of side length `R`. -/
+/-- Integer face-area factor `6 * R^2`. -/
 def wwr_cubicBallBoundaryArea (R : Nat) : Nat :=
   6 * R ^ 2
 
-/-- Total 2D boundary cooling capacity `C_cool * Area(∂B_R) = C_cool * (6 * R^2)` over a
-    coherence window `1 / η`, where each boundary plaquette stabilizes at most `C_cool` bulk qubits. -/
+/-- Scaled quadratic upper bound `C_cool * (6 * R^2)`. -/
 def wwr_cubicBallCoolingCap (C_cool R : Nat) : Nat :=
   C_cool * wwr_cubicBallBoundaryArea R
 
-/-- Translates the concrete 3D cubic lattice-ball surface-cooling inequality
-    `N_bulk(r) <= C_cool * Area(∂B_R)` into `hStep` with explicit constant `C = 6 * C_cool`. -/
+/-- Rewrites `r^3 <= C_cool * (6 * R^2)` as `r^3 <= (6 * C_cool) * R^2`. -/
 theorem wwr_cubic_lattice_ball_step_bound (C_cool r R : Nat)
     (hCool : wwr_cubicBallBulkQubits r ≤ wwr_cubicBallCoolingCap C_cool R) :
     r ^ 3 ≤ (6 * C_cool) * R ^ 2 := by
@@ -3340,13 +3234,10 @@ theorem wwr_cubic_lattice_ball_step_bound (C_cool r R : Nat)
     rw [← Nat.mul_assoc, Nat.mul_comm C_cool 6]
   rwa [hEq] at hCool
 
-/-- **Concrete 3D Cubic Lattice-Ball Tower Termination (`wwr_cubic_lattice_ball_tower_terminates`)**:
-    Instantiates `wwr_subhorizon_reflective_tower_terminates` on a discrete 3D cubic lattice ball
-    of integer side length `R k` with interior qubit demand `N_bulk(r) = r^3` and 2D boundary
-    cooling capacity `C_cool * Area(∂B_R) = C_cool * (6 * R^2)` over a coherence window `1 / η`.
-    Whenever every nested level above threshold obeys `N_bulk(R (k + 1)) <= C_cool * Area(∂B_{R k})`,
-    `hStep` holds with explicit constant `C = 6 * C_cool`, guaranteeing termination in
-    `K <= R 0 - 6 * C_cool` levels with `R K <= 6 * C_cool`. -/
+/-- **Discrete `r^3 <= 6 C_cool R^2` Descent Termination (`wwr_cubic_lattice_ball_tower_terminates`)**:
+    Instantiates `wwr_subhorizon_reflective_tower_terminates` at `C = 6 * C_cool`: any sequence
+    obeying `(R (k + 1))^3 <= C_cool * (6 * (R k)^2)` whenever `6 * C_cool < R k` reaches
+    `R K <= 6 * C_cool` in at most `R 0 - 6 * C_cool` steps. -/
 theorem wwr_cubic_lattice_ball_tower_terminates (C_cool : Nat) (R : Nat → Nat)
     (hCool : ∀ k : Nat, 6 * C_cool < R k →
       wwr_cubicBallBulkQubits (R (k + 1)) ≤ wwr_cubicBallCoolingCap C_cool (R k)) :
@@ -3368,22 +3259,18 @@ theorem wwr_maxCubeSideAux_cube_le (cap : Nat) : ∀ bound : Nat,
       · simp only [h, ↓reduceIte]
       · simp only [h, ↓reduceIte]; exact wwr_maxCubeSideAux_cube_le cap r
 
-/-- Maximal cooling-admissible inner 3D cubic lattice-ball side length hosted inside an outer
-    cubic ball of side `R` with per-plaquette cooling capacity `C_cool`. -/
+/-- Largest integer `r <= R` satisfying `r^3 <= 6 * C_cool * R^2`. -/
 def wwr_maxHostedCubeSide (C_cool R : Nat) : Nat :=
   wwr_maxCubeSideAux (wwr_cubicBallCoolingCap C_cool R) R
 
-/-- Concrete nested 3D cubic lattice-ball tower starting at side length `R0`, hosting the
-    maximal cooling-admissible inner cubic lattice ball at each level. -/
+/-- Greedy discrete sequence iterating `R ↦ wwr_maxHostedCubeSide C_cool R` from `R0`. -/
 def wwr_maximalCubicTower (C_cool R0 : Nat) : Nat → Nat
   | 0 => R0
   | k + 1 => wwr_maxHostedCubeSide C_cool (wwr_maximalCubicTower C_cool R0 k)
 
-/-- **Unconditional Concrete 3D Cubic Lattice-Ball Witness (`wwr_maximalCubicTower_terminates`)**:
-    For every per-plaquette cooling capacity `C_cool : Nat` and initial side length `R0 : Nat`,
-    `wwr_maximalCubicTower C_cool R0` unconditionally satisfies the 3D cubic lattice-ball
-    boundary-cooling inequality at every level `k` (discharging `hStep` with `C = 6 * C_cool`)
-    and terminates in `K <= R0 - 6 * C_cool` levels with `R K <= 6 * C_cool`. -/
+/-- **Greedy `r^3 <= 6 C_cool R^2` Sequence Termination (`wwr_maximalCubicTower_terminates`)**:
+    For every `C_cool, R0 : Nat`, `wwr_maximalCubicTower C_cool R0` satisfies the step bound at
+    every `k` and terminates in `K <= R0 - 6 * C_cool` steps with `R K <= 6 * C_cool`. -/
 theorem wwr_maximalCubicTower_terminates (C_cool R0 : Nat) :
     (∀ k : Nat, wwr_cubicBallBulkQubits (wwr_maximalCubicTower C_cool R0 (k + 1)) ≤
       wwr_cubicBallCoolingCap C_cool (wwr_maximalCubicTower C_cool R0 k)) ∧
@@ -3481,23 +3368,10 @@ theorem wwr_ymRenormalizable_iff_forall (d : Nat) :
   · intro h; exact h _
 
 /-- Ehrenfest (1917) radial effective-potential second-derivative stiffness factor
-    `r_0^{d+1} V_eff''(r_0) / k = 3 - (d - 1) = 4 - d`. -/
+    `r_0^{d+1} V_eff''(r_0) / k = 3 - (d - 1) = 4 - d` (derived via `WwrRadialDeriv` in
+    `wwr_ehrenfest_circular_orbit_stiffness` below). -/
 def wwr_ehrenfestStiffness (d : Nat) : Int :=
   (4 : Int) - (d : Int)
-
-/-- Exact algebraic derivation of the Ehrenfest radial stiffness identity over any `CommRingOps R`:
-    at circular orbit equilibrium `L2_over_m * r_inv = k`, the radial second derivative
-    `3 * L2_over_m * r_inv - (d - 1) * k` equals `(4 - d) * k`. -/
-theorem wwr_ehrenfest_circular_orbit_stiffness {R : Type} [CommRingOps R]
-    (d : Nat) (hd : 1 ≤ d) (L2_over_m r_inv k : R)
-    (hEquil : L2_over_m * r_inv = k) :
-    natCast 3 * (L2_over_m * r_inv) - natCast (d - 1) * k =
-      intCast (wwr_ehrenfestStiffness d) * k := by
-  rw [hEquil]
-  unfold wwr_ehrenfestStiffness
-  have hInt : (4 : Int) - (d : Int) = ((3 : Nat) : Int) - ((d - 1 : Nat) : Int) := by omega
-  rw [hInt, intCast_sub, intCast_ofNat, intCast_ofNat]
-  poly_ring_r
 
 /-- Criterion (3): Stable inverse-flux bound orbits (`4 - d > 0`, i.e. `d <= 3`). -/
 def wwr_stableKeplerOrbits (d : Nat) : Prop :=
@@ -3671,13 +3545,13 @@ theorem wwr_doubledEuler_eigen_second_deriv {r : R} (dr : WwrRadialDeriv R r)
 
 theorem wwr_doubledEuler_ringPow {r : R} (dr : WwrRadialDeriv R r)
     (x : R) (lam : Int) (hx : wwr_doubledEuler dr x = intCast lam * x) :
-    ∀ n : Nat, wwr_doubledEuler dr (ringPow x n) = intCast ((n : Int) * lam) * ringPow x n
+    ∀ n : Nat, wwr_doubledEuler dr (npow x n) = intCast ((n : Int) * lam) * npow x n
   | 0 => by
-      simp only [ringPow_zero, Int.natCast_zero, intCast_zero, zero_mul]
+      simp only [npow_zero, Int.natCast_zero, intCast_zero, zero_mul]
       unfold wwr_doubledEuler
       rw [wwr_radialDeriv_one, mul_zero]
   | n + 1 => by
-      rw [ringPow_succ, wwr_doubledEuler_mul, wwr_doubledEuler_ringPow dr x lam hx n, hx]
+      rw [npow_succ, wwr_doubledEuler_mul, wwr_doubledEuler_ringPow dr x lam hx n, hx]
       have hCoef : ((n + 1 : Nat) : Int) * lam = (n : Int) * lam + lam := by
         rw [Int.natCast_add, Int.add_mul]
         show (n : Int) * lam + 1 * lam = (n : Int) * lam + lam
@@ -3710,6 +3584,65 @@ theorem wwr_doubledEuler_r_inv {r r_inv : R} (dr : WwrRadialDeriv R r) (hinv : r
       = (natCast 2 * r_inv + wwr_doubledEuler dr r_inv) - natCast 2 * r_inv := by poly_ring_r
     _ = 0 - natCast 2 * r_inv := by rw [hMul]
     _ = -(1 + 1) * r_inv := by rw [h2]; poly_ring_r
+
+private theorem wwr_radialDeriv_r_inv {r r_inv : R} (dr : WwrRadialDeriv R r)
+    (hinv : r * r_inv = 1) : r * dr.D r_inv = -r_inv := by
+  have h0 : dr.D (r * r_inv) = 0 := by rw [hinv]; exact wwr_radialDeriv_one dr
+  rw [dr.D_mul, dr.D_r, one_mul] at h0
+  calc r * dr.D r_inv = (r_inv + r * dr.D r_inv) - r_inv := by poly_ring_r
+    _ = 0 - r_inv := by rw [h0]
+    _ = -r_inv := by poly_ring_r
+
+private theorem wwr_radialDeriv_r_inv_pow {r r_inv : R} (dr : WwrRadialDeriv R r)
+    (hinv : r * r_inv = 1) :
+    ∀ n : Nat, r * dr.D (npow r_inv n) = -(natCast n) * npow r_inv n
+  | 0 => by
+      simp only [npow_zero, natCast_zero, wwr_radialDeriv_one, mul_zero]
+      poly_ring_r
+  | n + 1 => by
+      rw [npow_succ, dr.D_mul, left_distrib, ← mul_assoc, wwr_radialDeriv_r_inv_pow dr hinv n]
+      have hcomm : r * (npow r_inv n * dr.D r_inv) = npow r_inv n * (r * dr.D r_inv) := by poly_ring_r
+      rw [hcomm, wwr_radialDeriv_r_inv dr hinv, natCast_succ]
+      poly_ring_r
+
+/-- **Derivation-Backed Ehrenfest Radial Stiffness Identity (`wwr_ehrenfest_circular_orbit_stiffness`)**:
+    Over any `CommRingOps R` equipped with an algebraic radial derivation `dr : WwrRadialDeriv R r`
+    and `r * r_inv = 1`, let `V_eff'(r) = k * r^{-(d - 1)} - (L^2 / m) * r^{-3}` be the radial
+    derivative of the `d`-dimensional inverse-flux + centrifugal effective potential (`1 ≤ d`,
+    with `dr.D k = 0` and `dr.D L2_over_m = 0`). Differentiating `V_eff'` via `dr.D` gives:
+    1. Off-shell: `r * D(V_eff') = 3 * (L^2 / m) * r^{-3} - (d - 1) * k * r^{-(d - 1)}`.
+    2. At circular-orbit equilibrium (`V_eff' = 0`):
+       `r * D(V_eff') = (4 - d) * k * r^{-(d - 1)} = wwr_ehrenfestStiffness d * k * r^{-(d - 1)}`. -/
+theorem wwr_ehrenfest_circular_orbit_stiffness {r r_inv : R} (dr : WwrRadialDeriv R r)
+    (hinv : r * r_inv = 1) (d : Nat) (hd : 1 ≤ d)
+    (L2_over_m k : R) (hDL : dr.D L2_over_m = 0) (hDk : dr.D k = 0) :
+    let V_eff_prime : R := k * npow r_inv (d - 1) - L2_over_m * npow r_inv 3
+    r * dr.D V_eff_prime =
+      natCast 3 * (L2_over_m * npow r_inv 3) - natCast (d - 1) * (k * npow r_inv (d - 1)) ∧
+    (V_eff_prime = 0 →
+      r * dr.D V_eff_prime = intCast (wwr_ehrenfestStiffness d) * (k * npow r_inv (d - 1))) := by
+  intro V_eff_prime
+  have hDsub : ∀ x y : R, dr.D (x - y) = dr.D x - dr.D y := fun x y => by
+    rw [sub_eq_add_neg, dr.D_add, wwr_radialDeriv_neg, ← sub_eq_add_neg]
+  have hDeriv : r * dr.D V_eff_prime =
+      natCast 3 * (L2_over_m * npow r_inv 3) - natCast (d - 1) * (k * npow r_inv (d - 1)) := by
+    dsimp only [V_eff_prime]
+    rw [hDsub, dr.D_mul, dr.D_mul, hDk, hDL, zero_mul, zero_mul, zero_add, zero_add, mul_sub]
+    have h1 : r * (k * dr.D (npow r_inv (d - 1))) = k * (r * dr.D (npow r_inv (d - 1))) := by poly_ring_r
+    have h2 : r * (L2_over_m * dr.D (npow r_inv 3)) = L2_over_m * (r * dr.D (npow r_inv 3)) := by poly_ring_r
+    rw [h1, h2, wwr_radialDeriv_r_inv_pow dr hinv (d - 1), wwr_radialDeriv_r_inv_pow dr hinv 3]
+    poly_ring_r
+  refine ⟨hDeriv, fun hEquil => ?_⟩
+  have hBal : L2_over_m * npow r_inv 3 = k * npow r_inv (d - 1) := by
+    calc L2_over_m * npow r_inv 3
+        = k * npow r_inv (d - 1) - V_eff_prime := by dsimp only [V_eff_prime]; poly_ring_r
+      _ = k * npow r_inv (d - 1) - 0 := by rw [hEquil]
+      _ = k * npow r_inv (d - 1) := by poly_ring_r
+  rw [hDeriv, hBal]
+  unfold wwr_ehrenfestStiffness
+  have hInt : (4 : Int) - (d : Int) = ((3 : Nat) : Int) - ((d - 1 : Nat) : Int) := by omega
+  rw [hInt, intCast_sub, intCast_ofNat, intCast_ofNat]
+  poly_ring_r
 
 theorem wwr_doubledEuler_sqrt_r {r s : R} (dr : WwrRadialDeriv R r) (hs : s * s = r) :
     wwr_doubledEuler dr s = intCast 1 * s := by
@@ -3785,7 +3718,7 @@ theorem wwr_powerLaw_outgoing_wave_residual
 theorem wwr_halfInt_outgoing_wave_tail_exact
     {r s s_inv : R} (dr : WwrRadialDeriv R r) (hs : s * s = r) (hsinv : s * s_inv = 1)
     (d : Nat) (hd : 1 ≤ d) (F_0 F_1 F_2 : R) :
-    let A := ringPow s_inv (d - 1)
+    let A := npow s_inv (d - 1)
     let A_r := dr.D A
     let A_rr := dr.D A_r
     let u_tt := A * F_2
@@ -3858,7 +3791,7 @@ theorem wwr_even_dim_no_laurent_transport_free (d : Nat) (heven : d % 2 = 0) (m 
     the transport coefficient equals `(d - 1 - 2 m) * r^{-m}`. -/
 theorem wwr_laurent_monomial_transport_coeff
     {r r_inv : R} (dr : WwrRadialDeriv R r) (hinv : r * r_inv = 1) (d m : Nat) :
-    let A := ringPow r_inv m
+    let A := npow r_inv m
     natCast 2 * r * dr.D A + intCast ((d : Int) - 1) * A =
       intCast (((d : Int) - 1) - 2 * (m : Int)) * A := by
   intro A
@@ -3966,46 +3899,57 @@ theorem wwr_graviton_plus_kepler_forces_d3 (d : Nat) :
   · intro h; omega
   · rintro rfl; decide
 
-/-- **Fivefold `d = 3` Singleton Theorem (`wwr_fivefold_d3_singleton`)**:
-    For spatial dimension `d >= 1`, the conjunction of the five criteria
-    1. propagating bulk gravitons (`wwr_ttDim d > 0`),
-    2. UV-renormalizable Yang-Mills coupling (`2 [g_YM] = 3 - d >= 0`),
-    3. Ehrenfest stable inverse-flux bound orbits (`4 - d > 0`),
-    4. the homological Poincare-Peierls window on `T_l^d`, and
-    5. distortionless Liouville-Darboux sharp Huygens spherical-wave lightcone on a non-degenerate
-       angular sphere (`wwr_sharpHuygensLightcone`: `2 <= d` and universal vanishing of the radial
-       d'Alembertian residual `wwr_radialWaveResidual d F_0 F_1 F_2 = 0`)
-    holds if and only if `d = 3`. Criterion 4 enters through `hpw_poincare_peierls_unique_window_2_3`,
-    and criterion 5 enters through `wwr_sharpHuygensLightcone_iff_d3`. -/
+/-- **Minimal `d = 3` Pinning Subsets & Joint Consistency (`wwr_fivefold_d3_singleton`)**:
+    Records the exact independent minimal pinning subsets among the five algebraic dimension
+    criteria (rather than collapsing them into a single 5-way conjunction whose forward implication
+    discards four hypotheses):
+    1. Criterion (5) (`wwr_sharpHuygensLightcone d`) alone pins `d = 3`.
+    2. Criteria (1) + (2) (`wwr_hasPropagatingGravitons d ∧ wwr_ymRenormalizable d`) independently
+       pin `d = 3`.
+    3. Criteria (1) + (3) (`wwr_hasPropagatingGravitons d ∧ wwr_stableKeplerOrbits d`) independently
+       pin `d = 3`.
+    4. Criteria (1) + (4) (`1 ≤ d ∧ wwr_hasPropagatingGravitons d ∧ wwr_poincarePeierlsWindow d`)
+       independently pin `d = 3`.
+    5. All five criteria hold simultaneously at `d = 3`. -/
 theorem wwr_fivefold_d3_singleton (d : Nat) :
-    (1 ≤ d ∧
-     wwr_hasPropagatingGravitons d ∧
-     wwr_ymRenormalizable d ∧
-     wwr_stableKeplerOrbits d ∧
-     wwr_poincarePeierlsWindow d ∧
-     wwr_sharpHuygensLightcone d) ↔ d = 3 := by
-  rw [wwr_sharpHuygensLightcone_iff_d3, wwr_ymRenormalizable_iff]
-  unfold wwr_hasPropagatingGravitons wwr_stableKeplerOrbits wwr_ehrenfestStiffness
-  rw [wwr_ttDim_pos_iff]
-  constructor
-  · rintro ⟨_, _, _, _, _, hHuyg⟩
-    exact hHuyg
-  · rintro rfl
-    exact ⟨by decide, by decide, by decide, by decide,
-      (wwr_poincarePeierlsWindow_iff (by decide)).mpr (Or.inr rfl), rfl⟩
+    (wwr_sharpHuygensLightcone d ↔ d = 3) ∧
+    ((wwr_hasPropagatingGravitons d ∧ wwr_ymRenormalizable d) ↔ d = 3) ∧
+    ((wwr_hasPropagatingGravitons d ∧ wwr_stableKeplerOrbits d) ↔ d = 3) ∧
+    ((1 ≤ d ∧ wwr_hasPropagatingGravitons d ∧ wwr_poincarePeierlsWindow d) ↔ d = 3) ∧
+    (wwr_hasPropagatingGravitons 3 ∧ wwr_ymRenormalizable 3 ∧ wwr_stableKeplerOrbits 3 ∧
+      wwr_poincarePeierlsWindow 3 ∧ wwr_sharpHuygensLightcone 3) := by
+  have h14 : (1 ≤ d ∧ wwr_hasPropagatingGravitons d ∧ wwr_poincarePeierlsWindow d) ↔ d = 3 := by
+    constructor
+    · rintro ⟨hd1, hgrav, hpp⟩
+      unfold wwr_hasPropagatingGravitons at hgrav
+      rw [wwr_ttDim_pos_iff] at hgrav
+      rcases (wwr_poincarePeierlsWindow_iff hd1).mp hpp with rfl | rfl
+      · exact absurd hgrav (by decide)
+      · rfl
+    · rintro rfl
+      exact ⟨by decide, by unfold wwr_hasPropagatingGravitons; rw [wwr_ttDim_pos_iff]; decide,
+        (wwr_poincarePeierlsWindow_iff (by decide)).mpr (Or.inr rfl)⟩
+  refine ⟨wwr_sharpHuygensLightcone_iff_d3 d,
+          wwr_graviton_plus_ym_forces_d3 d,
+          wwr_graviton_plus_kepler_forces_d3 d,
+          h14,
+          ⟨(wwr_graviton_plus_ym_forces_d3 3).mpr rfl |>.1,
+           (wwr_graviton_plus_ym_forces_d3 3).mpr rfl |>.2,
+           (wwr_graviton_plus_kepler_forces_d3 3).mpr rfl |>.2,
+           (wwr_poincarePeierlsWindow_iff (by decide)).mpr (Or.inr rfl),
+           (wwr_sharpHuygensLightcone_iff_d3 3).mpr rfl⟩⟩
 
 /-- Explicit separation witnesses for neighboring spatial dimensions `d = 1, 2, 4, 5`:
     - `d = 1`: YM, Kepler, and 1D wake-free travelling wave hold, while `ttDim 1 = 0` (no gravitons),
-      Peierls fails, and `wwr_sharpHuygensLightcone 1` fails because `S^0` is degenerate (`d < 2`).
+      Peierls fails, and `wwr_sharpHuygensLightcone 1` fails because `d < 2`.
     - `d = 2`: YM, Kepler, & Peierls hold, while `ttDim 2 = 0` (no gravitons) and
       `wwr_sharpHuygensLightcone 2` fails with radial wake residual `-1`.
-    - `d = 4`: `ttDim 4 = 5` (gravitons exist), while YM, Kepler, Peierls, &
+    - `d = 4`: `ttDim 4 = 5` (gravitons exist), while integer-Laurent transport is obstructed for
+      every `m` (`wwr_even_dim_no_laurent_transport_free`), and YM, Kepler, Peierls, &
       `wwr_sharpHuygensLightcone 4` all fail (radial wake residual `+3`).
-    - `d = 5`: `ttDim 5 = 9` (gravitons) and integer-Laurent transport cancellation (`m = 2`) hold,
-      while YM, Kepler, Peierls, and single-envelope `wwr_sharpHuygensLightcone 5` fail (radial
-      wake residual `+8`).
-    The Peierls entries are evaluated through `hpw_poincare_peierls_unique_window_2_3` and the
-    Huygens entries through `wwr_sharpHuygensLightcone_iff_d3` / `wwr_radialWaveResidual`. -/
+    - `d = 5`: `ttDim 5 = 9` (gravitons) and integer-Laurent transport cancellation holds at `m = 2`
+      via `wwr_laurent_transport_forces_odd_dim`, while YM, Kepler, Peierls, and single-envelope
+      `wwr_sharpHuygensLightcone 5` fail (radial wake residual `+8`). -/
 theorem wwr_d3_neighbor_separations :
     (wwr_ymRenormalizable 1 ∧ wwr_stableKeplerOrbits 1 ∧
       (∀ F_0 F_1 F_2 : Int, wwr_radialWaveResidual 1 F_0 F_1 F_2 = 0) ∧
@@ -4015,14 +3959,19 @@ theorem wwr_d3_neighbor_separations :
       ¬ wwr_hasPropagatingGravitons 2 ∧ ¬ wwr_sharpHuygensLightcone 2 ∧
       wwr_radialWaveResidual 2 1 0 0 = -1) ∧
     (wwr_hasPropagatingGravitons 4 ∧ wwr_ttDim 4 = 5 ∧
+      (∀ m : Nat, ((4 : Int) - 1) - 2 * (m : Int) ≠ 0) ∧
       ¬ wwr_ymRenormalizable 4 ∧ ¬ wwr_stableKeplerOrbits 4 ∧
       ¬ wwr_poincarePeierlsWindow 4 ∧ ¬ wwr_sharpHuygensLightcone 4 ∧
       wwr_radialWaveResidual 4 1 0 0 = 3) ∧
     (wwr_hasPropagatingGravitons 5 ∧ wwr_ttDim 5 = 9 ∧
-      ((5 : Int) - 1) - 2 * (2 : Int) = 0 ∧
+      (∃ m : Nat, ((5 : Int) - 1) - 2 * (m : Int) = 0) ∧
       ¬ wwr_ymRenormalizable 5 ∧ ¬ wwr_stableKeplerOrbits 5 ∧
       ¬ wwr_poincarePeierlsWindow 5 ∧ ¬ wwr_sharpHuygensLightcone 5 ∧
       wwr_radialWaveResidual 5 1 0 0 = 8) := by
+  have h4_no_laurent : ∀ m : Nat, ((4 : Int) - 1) - 2 * (m : Int) ≠ 0 :=
+    wwr_even_dim_no_laurent_transport_free 4 rfl
+  have h5_laurent : ∃ m : Nat, ((5 : Int) - 1) - 2 * (m : Int) = 0 :=
+    ⟨2, (wwr_laurent_transport_forces_odd_dim 5 2).mpr rfl⟩
   rw [wwr_poincarePeierlsWindow_iff (by decide : 1 ≤ 1), wwr_poincarePeierlsWindow_iff (by decide : 1 ≤ 2),
     wwr_poincarePeierlsWindow_iff (by decide : 1 ≤ 4), wwr_poincarePeierlsWindow_iff (by decide : 1 ≤ 5),
     wwr_ymRenormalizable_iff, wwr_ymRenormalizable_iff, wwr_ymRenormalizable_iff, wwr_ymRenormalizable_iff,
@@ -4031,7 +3980,9 @@ theorem wwr_d3_neighbor_separations :
     wwr_radialWaveResidual_zero_iff]
   unfold wwr_hasPropagatingGravitons wwr_stableKeplerOrbits
          wwr_ehrenfestStiffness wwr_ttDim wwr_radialWaveResidual
-  decide
+  exact ⟨by decide, by decide,
+    ⟨by decide, by decide, h4_no_laurent, by decide, by decide, by decide, by decide, by decide⟩,
+    ⟨by decide, by decide, h5_laurent, by decide, by decide, by decide, by decide, by decide⟩⟩
 
 end ReflectiveFixedPoint
 

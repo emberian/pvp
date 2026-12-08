@@ -2,6 +2,7 @@ import PvPCore.Algebra
 import PvPCore.Tactics
 import PvPCore.F2
 import PvPCore.FinProd
+import PvPCore.ComplexPair
 import PvPCore.ExactRat
 import PvPCore.Dyadic
 import PvPCore.GoldenTL

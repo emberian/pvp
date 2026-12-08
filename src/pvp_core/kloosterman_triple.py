@@ -28,85 +28,15 @@ from dataclasses import dataclass
 import math
 import numpy as np
 
-
-PRIM_POLYS: dict[int, int] = {
-    4: 0b10011,
-    5: 0b100101,
-    6: 0b1000011,
-    7: 0b10000011,
-    8: 0b100011101,
-    9: 0b1000010001,
-    10: 0b10000001001,
-    11: 0b100000000101,
-    12: 0b1000001010011,
-}
-
-
-def gf2n_mul(a: int, b: int, n: int, poly: int) -> int:
-    res = 0
-    for _ in range(n):
-        if b & 1:
-            res ^= a
-        b >>= 1
-        a <<= 1
-        if a & (1 << n):
-            a ^= poly
-    return res
-
-
-def gf2n_pow(a: int, exp: int, n: int, poly: int) -> int:
-    res = 1
-    base = a
-    e = exp
-    while e > 0:
-        if e & 1:
-            res = gf2n_mul(res, base, n, poly)
-        base = gf2n_mul(base, base, n, poly)
-        e >>= 1
-    return res
-
-
-def gf2n_trace_table(n: int, poly: int) -> np.ndarray:
-    N = 1 << n
-    tr = np.zeros(N, dtype=np.uint8)
-    for u in range(N):
-        acc = 0
-        cur = u
-        for _ in range(n):
-            acc ^= cur & 1
-            cur = gf2n_mul(cur, cur, n, poly)
-        tr[u] = acc
-    return tr
-
-
-def gf2n_trace_matrix(n: int, poly: int) -> np.ndarray:
-    """Invertible n x n symmetric matrix T over GF(2) where T[i, j] = Tr(alpha^{i + j})."""
-    tr = gf2n_trace_table(n, poly)
-    T = np.zeros((n, n), dtype=np.uint8)
-    for i in range(n):
-        for j in range(n):
-            prod = gf2n_mul(1 << i, 1 << j, n, poly)
-            T[i, j] = tr[prod]
-    return T
-
-
-def gf2_mat_inv(M: np.ndarray) -> np.ndarray:
-    n = M.shape[0]
-    aug = np.hstack([M.astype(np.uint8) & 1, np.eye(n, dtype=np.uint8)])
-    for col in range(n):
-        piv = None
-        for row in range(col, n):
-            if aug[row, col]:
-                piv = row
-                break
-        if piv is None:
-            raise ValueError("Singular matrix over GF(2)")
-        if piv != col:
-            aug[[col, piv]] = aug[[piv, col]]
-        for row in range(n):
-            if row != col and aug[row, col]:
-                aug[row] ^= aug[col]
-    return aug[:, n:]
+from .gf2 import (
+    PRIM_POLYS,
+    fwht_inplace,
+    gf2_inv,
+    gf2m_mul,
+    gf2m_pow,
+    gf2m_trace_matrix,
+    gf2m_trace_table,
+)
 
 
 def int_to_bits_lsb(x: int, n: int) -> np.ndarray:
@@ -129,31 +59,17 @@ def elliptic_curve_point_count_char2(a: int, n: int, poly: int, tr: np.ndarray |
     if a == 0:
         raise ValueError("a must be nonzero in GF(2^n)* for smooth ordinary E_a")
     if tr is None:
-        tr = gf2n_trace_table(n, poly)
+        tr = gf2m_trace_table(n, poly)
     N = 1 << n
     # Point at infinity + unique point (0, sqrt(a)) at x = 0 -> 2 points
     count = 2
     for x in range(1, N):
-        x2 = gf2n_mul(x, x, n, poly)
-        x_inv2 = gf2n_pow(x2, N - 2, n, poly)
-        rhs = x ^ gf2n_mul(a, x_inv2, n, poly)
+        x2 = gf2m_mul(x, x, n, poly)
+        x_inv2 = gf2m_pow(x2, N - 2, n, poly)
+        rhs = x ^ gf2m_mul(a, x_inv2, n, poly)
         if tr[rhs] == 0:
             count += 2
     return count
-
-
-def fwht_inplace(v: np.ndarray) -> np.ndarray:
-    out = v.astype(np.float64).copy()
-    n = out.shape[0]
-    step = 1
-    while step < n:
-        for i in range(0, n, step * 2):
-            x = out[i : i + step].copy()
-            y = out[i + step : i + 2 * step].copy()
-            out[i : i + step] = x + y
-            out[i + step : i + 2 * step] = x - y
-        step <<= 1
-    return out
 
 
 @dataclass
@@ -181,13 +97,13 @@ def build_kloosterman_schoof_pair(
     """
     poly = PRIM_POLYS[n]
     N = 1 << n
-    tr = gf2n_trace_table(n, poly)
-    T = gf2n_trace_matrix(n, poly)
-    T_inv = gf2_mat_inv(T)
+    tr = gf2m_trace_table(n, poly)
+    T = gf2m_trace_matrix(n, poly)
+    T_inv = gf2_inv(T)
 
     F_bits = np.zeros(N, dtype=np.uint8)
     for z in range(1, N):
-        inv_z = gf2n_pow(z, N - 2, n, poly)
+        inv_z = gf2m_pow(z, N - 2, n, poly)
         F_bits[z] = tr[inv_z]
     f_pm1 = np.where(F_bits == 1, -1.0, 1.0)
 
@@ -404,10 +320,10 @@ def gf2n_tables(n: int, poly: int | None = None) -> GF2nTables:
     for k in range(N - 1):
         exp[k] = cur
         log[cur] = k
-        cur = gf2n_mul(cur, 2, n, poly)
+        cur = gf2m_mul(cur, 2, n, poly)
     if cur != 1:
         raise ValueError("polynomial is not primitive")
-    return GF2nTables(n=n, poly=poly, exp=exp, log=log, trace=gf2n_trace_table(n, poly))
+    return GF2nTables(n=n, poly=poly, exp=exp, log=log, trace=gf2m_trace_table(n, poly))
 
 
 def elliptic_curve_point_count_fast(a: int, tables: GF2nTables) -> int:
@@ -429,7 +345,7 @@ def elliptic_curve_point_count_fast(a: int, tables: GF2nTables) -> int:
 def standard_to_trace_coordinates(n: int) -> np.ndarray:
     """Map y (standard dot-product basis) -> b with Tr(b z) = z . y, i.e. b = T^{-1} y."""
     poly = PRIM_POLYS[n]
-    T_inv = gf2_mat_inv(gf2n_trace_matrix(n, poly))
+    T_inv = gf2_inv(gf2m_trace_matrix(n, poly))
     N = 1 << n
     out = np.zeros(N, dtype=np.int64)
     for y in range(N):
@@ -441,8 +357,8 @@ def kloosterman_walsh_via_point_counting(b: int, a_coef: int, tables: GF2nTables
     """W_f(b) for f(z) = (-1)^{Tr(a_coef * z^{-1})}, b in trace coordinates, by one point count."""
     if b == 0:
         return 0  # sum_z (-1)^{Tr(a/z)} = 1 + sum_{u != 0} (-1)^{Tr u} = 0
-    ab = gf2n_mul(a_coef, b, tables.n, tables.poly)
-    return elliptic_curve_point_count_fast(gf2n_mul(ab, ab, tables.n, tables.poly), tables) - (1 << tables.n)
+    ab = gf2m_mul(a_coef, b, tables.n, tables.poly)
+    return elliptic_curve_point_count_fast(gf2m_mul(ab, ab, tables.n, tables.poly), tables) - (1 << tables.n)
 
 
 @dataclass

@@ -29,29 +29,17 @@
 //!    on Lagrangian stabilizer sets, simulated `LMT00` heavy-tail bad sets, `O(c)`-element
 //!    multiplier families, and adversarial singular-subspace localization probes.
 
+use crate::common::{
+    KloostermanUnitary, SplitMix64, fwht, fwht_f64_normalized, gf2_dot, gf2_invert, gf2_mat_vec,
+    gf2_random_invertible, gf2_transpose, gf2m_mul, gf2m_pow, gf2m_prim_poly, gf2m_trace, vec_norm,
+};
 use crate::extremal_forr_crypt::{
-    fwht_in_place, gf2_dot, gf2_invert, gf2_mat_vec, gf2_nullspace, gf2_random_invertible,
-    gf2_rank, gf2_solve_linear, gf2_transpose, gf2m_mul, gf2m_pow, gf2m_trace,
-    compute_linear_derivative_chain_v2, AnfPoly, SplitMix64,
+    AnfPoly, compute_linear_derivative_chain_v2, gf2_nullspace, gf2_rank, gf2_solve_linear,
 };
 
 // ============================================================================
-// 0. Primitive Polynomials, Matrix Algebra, and Wide GF(2) Echelon Basis
+// 0. Matrix Algebra and Wide GF(2) Echelon Basis
 // ============================================================================
-
-/// Primitive irreducible polynomial (including bit `1 << deg`) for `GF(2^deg)`.
-pub fn ext_primitive_poly(deg: usize) -> u64 {
-    match deg {
-        3 => 0b1011,            // x^3 + x + 1
-        4 => 0b1_0011,          // x^4 + x + 1
-        5 => 0b10_0101,         // x^5 + x^2 + 1
-        6 => 0b100_0011,        // x^6 + x + 1
-        8 => 0x11d,             // x^8 + x^4 + x^3 + x^2 + 1
-        10 => 0x409,            // x^10 + x^3 + 1
-        12 => 0x1053,           // x^12 + x^6 + x^4 + x + 1
-        _ => panic!("unsupported GF(2^deg) degree {}", deg),
-    }
-}
 
 /// Matrix product `X * Y` over `GF(2)` for `n x n` row-bitmask matrices (`n <= 64`).
 pub fn gf2_mat_mul(x: &[u64], y: &[u64], n: usize) -> Vec<u64> {
@@ -212,7 +200,7 @@ impl ScrambledPsApInstance {
     pub fn generate(m: usize, sigma: u8, rng: &mut SplitMix64) -> Self {
         assert!(m == 4 || m == 5 || m == 6, "supported m in {{4, 5, 6}}");
         let n = 2 * m;
-        let mod_poly = ext_primitive_poly(m);
+        let mod_poly = gf2m_prim_poly(m);
         let field_sz = 1usize << m;
 
         // Sample a balanced nonlinear g : GF(2^m) -> {0, 1} with g(0) = 0.
@@ -340,7 +328,7 @@ impl ScrambledKasamiInstance {
     pub fn generate(n: usize, k: usize, sigma: u8, rng: &mut SplitMix64) -> Self {
         assert!(n == 8 || n == 10 || n == 12);
         let m = n / 2;
-        let mod_poly = ext_primitive_poly(n);
+        let mod_poly = gf2m_prim_poly(n);
         let exponent = (1u64 << (2 * k)) - (1u64 << k) + 1;
         let sz = 1usize << n;
 
@@ -362,7 +350,7 @@ impl ScrambledKasamiInstance {
                     let bit = gf2m_trace(gf2m_mul(cand, xp, n, mod_poly), n, mod_poly);
                     w_test.push(if bit != 0 { -1i128 } else { 1i128 });
                 }
-                fwht_in_place(&mut w_test);
+                fwht(&mut w_test);
                 let target = 1i128 << m;
                 if w_test.iter().all(|&v| v.abs() == target) {
                     break cand;
@@ -391,7 +379,7 @@ impl ScrambledKasamiInstance {
             tt[z] = bit;
             w_spec.push(if bit != 0 { -1i128 } else { 1i128 });
         }
-        fwht_in_place(&mut w_spec);
+        fwht(&mut w_spec);
         let target = 1i128 << m;
         assert!(
             w_spec.iter().all(|&v| v.abs() == target),
@@ -964,247 +952,6 @@ where
 // 3. Frontier C: Kloosterman / Weil Non-Clifford Scrambling (c = 6, 8, 10, 12)
 // ============================================================================
 
-pub use crate::common::fwht_f64_normalized;
-
-/// Non-Clifford Kloosterman unitary specification on `c` qubits (`N = 2^c`).
-#[derive(Clone, Debug)]
-pub struct KloostermanUnitary {
-    pub c: usize,
-    pub dim: usize,
-    pub mod_poly: u64,
-    pub inv_table: Vec<usize>,
-    pub phase_signs: Vec<f64>,
-    pub trace_shift_u: Option<usize>,
-}
-
-impl KloostermanUnitary {
-    /// Builds pure Kloosterman unitary `W_alpha = H^c D_{Tr(alpha x)} U_inv H^c`
-    /// for `alpha in GF(2^c)*`.
-    pub fn pure(c: usize, alpha: u64) -> Self {
-        assert!(c >= 4 && c <= 14);
-        assert!(alpha != 0 && alpha < (1u64 << c));
-        let dim = 1usize << c;
-        let mod_poly = ext_primitive_poly(c);
-        let inv_exp = (1u64 << c) - 2;
-        let mut inv_table = vec![0usize; dim];
-        for x in 1..dim {
-            inv_table[x] = gf2m_pow(x as u64, inv_exp, c, mod_poly) as usize;
-        }
-        let mut phase_signs = vec![1.0f64; dim];
-        for x in 0..dim {
-            if gf2m_trace(gf2m_mul(alpha, x as u64, c, mod_poly), c, mod_poly) != 0 {
-                phase_signs[x] = -1.0;
-            }
-        }
-        let mut t_alpha = 0usize;
-        for bit in 0..c {
-            if gf2m_trace(gf2m_mul(alpha, 1u64 << bit, c, mod_poly), c, mod_poly) != 0 {
-                t_alpha |= 1usize << bit;
-            }
-        }
-        Self {
-            c,
-            dim,
-            mod_poly,
-            inv_table,
-            phase_signs,
-            trace_shift_u: Some(t_alpha),
-        }
-    }
-
-    /// Builds bent-modulated Kloosterman unitary `W_bent = H^c D_q U_inv H^c`
-    /// where `q(x) = <x_lo, x_hi>` is the canonical Maiorana-McFarland quadratic bent form
-    /// on even `c = 2k` qubits (zero unit spikes anywhere in the matrix).
-    pub fn bent_modulated(c: usize, linear_alpha: u64) -> Self {
-        assert!(c >= 4 && c % 2 == 0 && c <= 14);
-        let dim = 1usize << c;
-        let half = c / 2;
-        let half_mask = (1u64 << half) - 1;
-        let mod_poly = ext_primitive_poly(c);
-        let inv_exp = (1u64 << c) - 2;
-        let mut inv_table = vec![0usize; dim];
-        for x in 1..dim {
-            inv_table[x] = gf2m_pow(x as u64, inv_exp, c, mod_poly) as usize;
-        }
-        let mut phase_signs = vec![1.0f64; dim];
-        for x in 0..dim {
-            let xu = x as u64;
-            let q = gf2_dot(xu & half_mask, xu >> half);
-            let lin = if linear_alpha == 0 {
-                0
-            } else {
-                gf2m_trace(gf2m_mul(linear_alpha, xu, c, mod_poly), c, mod_poly)
-            };
-            if (q ^ lin) != 0 {
-                phase_signs[x] = -1.0;
-            }
-        }
-        Self {
-            c,
-            dim,
-            mod_poly,
-            inv_table,
-            phase_signs,
-            trace_shift_u: None,
-        }
-    }
-
-    /// Applies `v -> W v` in `O(c 2^c)` operations.
-    pub fn apply(&self, input: &[f64], out: &mut [f64]) {
-        debug_assert_eq!(input.len(), self.dim);
-        debug_assert_eq!(out.len(), self.dim);
-        let mut tmp = input.to_vec();
-        fwht_f64_normalized(&mut tmp);
-        for x in 0..self.dim {
-            out[x] = self.phase_signs[x] * tmp[self.inv_table[x]];
-        }
-        fwht_f64_normalized(out);
-    }
-
-    /// Applies `v -> W^T v = H^c U_inv D_phi H^c v` in `O(c 2^c)` operations
-    /// (since `U_inv` is an involution and `H^c, D_phi` are real symmetric).
-    pub fn apply_transpose(&self, input: &[f64], out: &mut [f64]) {
-        debug_assert_eq!(input.len(), self.dim);
-        debug_assert_eq!(out.len(), self.dim);
-        let mut tmp = input.to_vec();
-        fwht_f64_normalized(&mut tmp);
-        for x in 0..self.dim {
-            let y = self.inv_table[x];
-            out[x] = self.phase_signs[y] * tmp[y];
-        }
-        fwht_f64_normalized(out);
-    }
-
-    /// Exact maximum entry magnitude across all `2^{2c}` entries (excluding the unique
-    /// spike `(t_alpha, 0)` for pure linear-phase Kloosterman).
-    pub fn max_entry_amplitude(&self) -> (f64, f64) {
-        let mut col_in = vec![0.0f64; self.dim];
-        let mut col_out = vec![0.0f64; self.dim];
-        let mut max_all = 0.0f64;
-        let mut max_off_spike = 0.0f64;
-        for v in 0..self.dim {
-            col_in.fill(0.0);
-            col_in[v] = 1.0;
-            self.apply(&col_in, &mut col_out);
-            for u in 0..self.dim {
-                let a = col_out[u].abs();
-                if a > max_all {
-                    max_all = a;
-                }
-                let is_spike = self.trace_shift_u == Some(u) && v == 0;
-                if !is_spike && a > max_off_spike {
-                    max_off_spike = a;
-                }
-            }
-        }
-        (max_all, max_off_spike)
-    }
-
-    /// Computes exact largest singular value `||Pi_B W Pi_B||_op` and corresponding
-    /// right singular vector `v` (supported on `B`) via matrix-free symmetric Lanczos
-    /// on `A = Pi_B W^T Pi_B W Pi_B` followed by Rayleigh-Ritz refinement.
-    pub fn principal_op_norm_and_vec(&self, mask_b: &[bool], iters: usize) -> (f64, Vec<f64>) {
-        debug_assert_eq!(mask_b.len(), self.dim);
-        let b_indices: Vec<usize> = (0..self.dim).filter(|&i| mask_b[i]).collect();
-        if b_indices.is_empty() {
-            return (0.0, vec![0.0; self.dim]);
-        }
-        let m_steps = iters.min(b_indices.len()).max(1);
-
-        // Deterministic starting vector supported on B with non-uniform entries to avoid
-        // accidental symmetry cancellation.
-        let mut q_prev = vec![0.0f64; self.dim];
-        let mut q_cur = vec![0.0f64; self.dim];
-        let mut rng = SplitMix64::new(0x51a7_c0de_u64 ^ (b_indices.len() as u64));
-        for &idx in &b_indices {
-            let r = ((rng.next_u64() >> 11) as f64) * (1.0 / ((1u64 << 53) as f64)) - 0.5;
-            q_cur[idx] = r + 0.13;
-        }
-        let n0 = vec_norm(&q_cur);
-        for &idx in &b_indices {
-            q_cur[idx] /= n0;
-        }
-
-        let mut basis: Vec<Vec<f64>> = Vec::with_capacity(m_steps);
-        let mut alphas = Vec::with_capacity(m_steps);
-        let mut betas = Vec::with_capacity(m_steps);
-        let mut w_mid = vec![0.0f64; self.dim];
-        let mut w_out = vec![0.0f64; self.dim];
-
-        for step in 0..m_steps {
-            basis.push(q_cur.clone());
-            // Apply A = Pi_B W^T Pi_B W Pi_B to q_cur.
-            self.apply(&q_cur, &mut w_mid);
-            for i in 0..self.dim {
-                if !mask_b[i] {
-                    w_mid[i] = 0.0;
-                }
-            }
-            self.apply_transpose(&w_mid, &mut w_out);
-            for i in 0..self.dim {
-                if !mask_b[i] {
-                    w_out[i] = 0.0;
-                }
-            }
-
-            let alpha: f64 = b_indices.iter().map(|&i| q_cur[i] * w_out[i]).sum();
-            alphas.push(alpha);
-
-            if step > 0 {
-                let beta_prev = betas[step - 1];
-                for &i in &b_indices {
-                    w_out[i] -= alpha * q_cur[i] + beta_prev * q_prev[i];
-                }
-            } else {
-                for &i in &b_indices {
-                    w_out[i] -= alpha * q_cur[i];
-                }
-            }
-
-            // Full reorthogonalization against Lanczos basis (cheap since m_steps <= 40).
-            for q_old in &basis {
-                let dot: f64 = b_indices.iter().map(|&i| q_old[i] * w_out[i]).sum();
-                for &i in &b_indices {
-                    w_out[i] -= dot * q_old[i];
-                }
-            }
-
-            let beta = vec_norm(&w_out);
-            if beta < 1e-13 {
-                break;
-            }
-            betas.push(beta);
-            q_prev = q_cur;
-            q_cur = vec![0.0f64; self.dim];
-            for &i in &b_indices {
-                q_cur[i] = w_out[i] / beta;
-            }
-        }
-
-        // Largest eigenvalue and eigenvector of the symmetric tridiagonal matrix T(alphas, betas).
-        let (max_eig, ritz_coords) = tridiag_max_eigenpair(&alphas, &betas);
-        let mut v_ritz = vec![0.0f64; self.dim];
-        for (coeff, q_k) in ritz_coords.iter().zip(basis.iter()) {
-            for &i in &b_indices {
-                v_ritz[i] += coeff * q_k[i];
-            }
-        }
-        let vn = vec_norm(&v_ritz);
-        if vn > 1e-14 {
-            for &i in &b_indices {
-                v_ritz[i] /= vn;
-            }
-        }
-        (max_eig.max(0.0).sqrt(), v_ritz)
-    }
-
-    pub fn principal_op_norm(&self, mask_b: &[bool]) -> f64 {
-        self.principal_op_norm_and_vec(mask_b, 36).0
-    }
-}
-
-use crate::common::{tridiag_max_eigenpair, vec_norm};
-
 /// Builds an affine subspace mask of dimension `k` in `GF(2)^c` (`base ^ span(basis)`).
 pub fn build_affine_subspace_mask(c: usize, base: u64, basis: &[u64]) -> Vec<bool> {
     let dim = 1usize << c;
@@ -1275,7 +1022,7 @@ pub fn random_lagrangian_subspace_basis(c: usize, rng: &mut SplitMix64) -> Vec<u
 pub fn subfield_annihilator_mask(c: usize) -> Vec<bool> {
     assert!(c % 2 == 0);
     let half = c / 2;
-    let mod_poly = ext_primitive_poly(c);
+    let mod_poly = gf2m_prim_poly(c);
     let sub_exp = ((1u64 << c) - 1) / ((1u64 << half) - 1);
     let g = gf2m_pow(2, sub_exp, c, mod_poly);
     let mut sub_basis = Vec::with_capacity(half);
@@ -1437,8 +1184,8 @@ pub fn run_kloosterman_benchmark(c: usize, check_full_weil: bool) -> Kloosterman
         .collect();
 
     let (pure_max_off_spike, bent_max_all) = if check_full_weil {
-        let (_, off) = pure_family[0].max_entry_amplitude();
-        let (all_b, _) = bent_u.max_entry_amplitude();
+        let (_, off) = pure_family[0].max_entry_amplitude(true);
+        let (all_b, _) = bent_u.max_entry_amplitude(true);
         (off, all_b)
     } else {
         // Exact verification on 32 sampled columns including col 0 and non-zero cols.

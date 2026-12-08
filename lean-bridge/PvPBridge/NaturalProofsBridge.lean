@@ -9,7 +9,7 @@
 -/
 
 import PvPCore.QuantumNaturalProofs
-import PvPBridge.DyadicCrtBQL
+import PvPBridge.RingBridge
 import CslibFrontier.Computability.Circuit.Boolean.NaturalProof
 
 open scoped Matrix BigOperators Finset
@@ -41,10 +41,6 @@ theorem boolPhaseSign_pow4 (b : Bool) :
 theorem boolPhaseSign_xor (a b : Bool) :
     boolPhaseSign (a ^^ b) = boolPhaseSign a * boolPhaseSign b := by
   cases a <;> cases b <;> rfl
-
-theorem boolPhaseSign_injective : Function.Injective boolPhaseSign := by
-  intro a b h
-  cases a <;> cases b <;> first | rfl | cases h
 
 /-- Diagonal phase-oracle matrix `D_f = diag((-1)^{f(x)}) ∈ Matrix (Fin (2^n)) (Fin (2^n)) ℤ`,
     indexed in `Cslib`'s canonical little-endian truth-table order `BitString.equivFin n`. -/
@@ -114,22 +110,6 @@ theorem phaseEmbed_mul_eq_xor {n : ℕ} (f g : BooleanFunction n) :
 
 /-! #### Exact Alignment with `PvPCore.finSum`, `PvPCore.ipr4Sum`, and `PvPCore.deficitM4` -/
 
-/-- Polymorphic bridge between `PvPCore.finSum` and Mathlib's `Finset.univ.sum` (`∑ i : Fin M, _`). -/
-theorem pvp_finSum_eq_univ_sum {R : Type} [AddCommMonoid R] :
-    ∀ {M : ℕ} (g : Fin M → R), PvPCore.finSum g = ∑ i : Fin M, g i
-  | 0, _ => rfl
-  | M + 1, g => by
-      rw [PvPCore.finSum, Fin.sum_univ_castSucc, pvp_finSum_eq_univ_sum]
-
-private theorem pvp_natCast_int (m : ℕ) :
-    (PvPCore.CommRingOps.natCast m : ℤ) = (m : ℤ) := by
-  induction m with
-  | zero => rfl
-  | succ m ih =>
-      rw [PvPCore.CommRingOps.natCast_succ, ih]
-      push_cast
-      rfl
-
 /-- Every classical diagonal phase unitary `D_f` — regardless of the Boolean circuit complexity
     of `f` — lies on the signed-permutation stabilizer vertex `ipr4Sum (D_f) = 2^n`
     (`deficitM4 (D_f) = 0`), explaining why purely entrywise degree-4 magic witnesses are blind
@@ -155,7 +135,7 @@ theorem phaseEmbed_ipr4Sum_and_deficitM4 {n : ℕ} (f : BooleanFunction n) :
     simp
   refine ⟨hipr, ?_⟩
   change (PvPCore.CommRingOps.natCast (2 ^ n) : ℤ) - PvPCore.ipr4Sum (phaseEmbed f) = 0
-  rw [pvp_natCast_int, hipr]
+  rw [pvp_natCast_eq_natCast, hipr]
   simp
 
 end PhaseOracleEmbedding
@@ -170,13 +150,12 @@ def allPhaseOracles (n : ℕ) :
     PvPCore.KeyedFamily (2 ^ 2 ^ n) (Matrix (Fin (2 ^ n)) (Fin (2 ^ n)) ℤ) :=
   fun idx => phaseEmbed ((truthTable n).symm ((BitString.equivFin (2 ^ n)).symm idx))
 
-/-- Exact cardinality bridge: `PvPCore.acceptCount` of `truthTableTest C ∘ diagTruthTable` across
+/-- Exact cardinality bridge: `PvPCore.finCount` of `truthTableTest C ∘ diagTruthTable` across
     `allPhaseOracles n` equals `C.ncard` (matching `Cslib.Circuits.Boolean.card_filter_truthTableTest`). -/
 theorem acceptCount_allPhaseOracles_eq_ncard {n : ℕ} (C : Set (BooleanFunction n)) :
-    PvPCore.acceptCount
-      (fun U => truthTableTest C (diagTruthTable U))
-      (allPhaseOracles n) = C.ncard := by
-  unfold PvPCore.acceptCount allPhaseOracles
+    PvPCore.finCount
+      (fun idx => truthTableTest C (diagTruthTable (allPhaseOracles n idx))) = C.ncard := by
+  unfold PvPCore.finCount allPhaseOracles
   rw [pvp_finSum_eq_univ_sum]
   simp_rw [diagTruthTable_phaseEmbed, Equiv.apply_symm_apply]
   rw [← card_filter_truthTableTest C]
@@ -191,18 +170,17 @@ theorem acceptCount_allPhaseOracles_eq_ncard {n : ℕ} (C : Set (BooleanFunction
     Instantiating `PvPCore.unitary_natural_proofs_barrier` (at exact proximity `ε = 0`, `R = ℤ`) on
     the diagonal phase-oracle ensemble `allPhaseOracles n` and any keyed Boolean family
     `F : Fin K → BooleanFunction n` (`0 < K`) whose members lie outside `C` (`∀ k, F k ∉ C`) yields
-    `acceptCount = 0` on `phaseEmbed ∘ F` and exact cross-multiplied Razborov–Rudich advantage
+    `finCount = 0` on `phaseEmbed ∘ F` and exact cross-multiplied Razborov–Rudich advantage
     `K * C.ncard`. -/
 theorem pvpcore_barrier_on_phase_oracles {n K : ℕ}
     (F : Fin K → BooleanFunction n) (C : Set (BooleanFunction n))
     (hdisj : ∀ k : Fin K, F k ∉ C) :
     let C_phase : PvPCore.KeyedFamily K (Matrix (Fin (2 ^ n)) (Fin (2 ^ n)) ℤ) :=
       fun k => phaseEmbed (F k)
-    PvPCore.acceptCount (fun U => truthTableTest C (diagTruthTable U)) C_phase = 0 ∧
-    ((K : ℤ) * (PvPCore.acceptCount (fun U => truthTableTest C (diagTruthTable U))
-        (allPhaseOracles n) : ℤ) -
+    PvPCore.finCount (fun k => truthTableTest C (diagTruthTable (C_phase k))) = 0 ∧
+    ((K : ℤ) * (PvPCore.finCount (fun i => truthTableTest C (diagTruthTable (allPhaseOracles n i))) : ℤ) -
      ((2 ^ 2 ^ n : ℕ) : ℤ) *
-       (PvPCore.acceptCount (fun U => truthTableTest C (diagTruthTable U)) C_phase : ℤ)).natAbs =
+       (PvPCore.finCount (fun k => truthTableTest C (diagTruthTable (C_phase k))) : ℤ)).natAbs =
       K * C.ncard := by
   intro C_phase
   let P_yes : Matrix (Fin (2 ^ n)) (Fin (2 ^ n)) ℤ → Prop :=

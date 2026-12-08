@@ -98,7 +98,7 @@ $$\left|\mathrm{compileShiftCounterCircuit}\right| = O\!\left(M \cdot T_{\mathrm
   - `compileStallStep_toffoliOnly`, `compileStallStep_length_le`, `compileStallStep_exact_action`
   - `compileStallWalk_exact_action`, `compileStallWalk_reverse_exact_action`
   - `compileBennettProbe_toffoliOnly`, `compileBennettProbe_length_le`, `compileBennettProbe_exact_action`
-  - `compiled_rclp_evalCircuitMat_exact`, `compiled_rclp_realizesCatalytic`
+  - `compiled_rclp_evalCircuitMat_exact` (certifies `{X, CNOT, Toffoli}`, gate bound, `Syntax.RealizesCatalytic`, and exact EPR restoration)
   - `compileXorShift_toffoliOnly`, `compileXorShift_length_le`, `compileShiftedProbeInc_exact_action`
   - `compileShiftCounterCircuit_toffoliOnly`, `compileShiftCounterCircuit_length_le`
   - `compiled_shiftCounter_realizesCatalytic`, `compiled_cl_poly_realizesCatalytic`

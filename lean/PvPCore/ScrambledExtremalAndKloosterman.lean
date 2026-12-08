@@ -71,13 +71,6 @@ theorem sek_matVecF2_comp_transpose {n : Nat}
 theorem sek_int_mul_self_eq_zero {x : Int} (h : x * x = 0) : x = 0 := by
   rcases Int.mul_eq_zero.mp h with hx | hx <;> exact hx
 
-/-- Non-negativity of `cubeSum` for pointwise non-negative integer functions. -/
-theorem sek_cubeSum_nonneg {N : Nat} {f : (Fin N → Bool) → Int}
-    (h : ∀ x, 0 ≤ f x) : 0 ≤ cubeSum f := by
-  have h0 : cubeSum (fun _ : Fin N → Bool => (0 : Int)) = 0 := cubeSum_zero_const
-  rw [← h0]
-  exact cubeSum_le_cubeSum_int h
-
 /-- If a pointwise non-negative integer `cubeSum` vanishes, every summand vanishes. -/
 theorem sek_eq_zero_of_cubeSum_nonneg_eq_zero :
     {N : Nat} → {f : (Fin N → Bool) → Int} →
@@ -87,10 +80,12 @@ theorem sek_eq_zero_of_cubeSum_nonneg_eq_zero :
       rw [hx]; exact hsum
   | n + 1, f, hnn, hsum, x => by
       simp only [cubeSum] at hsum
-      have hnnF : 0 ≤ cubeSum (fun y : Fin n → Bool => f (bsnoc y false)) :=
-        sek_cubeSum_nonneg (fun y => hnn (bsnoc y false))
-      have hnnT : 0 ≤ cubeSum (fun y : Fin n → Bool => f (bsnoc y true)) :=
-        sek_cubeSum_nonneg (fun y => hnn (bsnoc y true))
+      have hnnF : 0 ≤ cubeSum (fun y : Fin n → Bool => f (bsnoc y false)) := by
+        rw [← cubeSum_zero_const (v := n)]
+        exact cubeSum_le_cubeSum_int (fun y => hnn (bsnoc y false))
+      have hnnT : 0 ≤ cubeSum (fun y : Fin n → Bool => f (bsnoc y true)) := by
+        rw [← cubeSum_zero_const (v := n)]
+        exact cubeSum_le_cubeSum_int (fun y => hnn (bsnoc y true))
       have hF : cubeSum (fun y : Fin n → Bool => f (bsnoc y false)) = 0 := by omega
       have hT : cubeSum (fun y : Fin n → Bool => f (bsnoc y true)) = 0 := by omega
       rw [← bsnoc_eta x]
@@ -111,55 +106,6 @@ theorem sek_appendVec_split {m : Nat} (x : Fin (m + m) → Bool) :
   · simp [hk, Fin.castAdd]
   · simp [hk, Fin.natAdd]
     congr 1; ext; dsimp only; omega
-
-/-- Inner product splits additively across `appendVec`. -/
-theorem sek_bitVecDot_appendVec {m : Nat} (u1 u2 v1 v2 : Fin m → Bool) :
-    bitVecDot (appendVec u1 u2) (appendVec v1 v2) =
-      xor (bitVecDot u1 v1) (bitVecDot u2 v2) := by
-  unfold bitVecDot
-  have hsplit : {a b : Nat} → (q : Fin (a + b) → Bool) →
-      finXor q = xor (finXor (fun k : Fin a => q (Fin.castAdd b k)))
-                     (finXor (fun k : Fin b => q (Fin.natAdd a k))) := by
-    intro a b
-    induction b with
-    | zero =>
-        intro q
-        have h0 : finXor (fun k : Fin 0 => q (Fin.natAdd a k)) = false := rfl
-        have h1 : finXor (fun k : Fin a => q (Fin.castAdd 0 k)) = finXor q := rfl
-        rw [h0, h1]
-        cases finXor q <;> rfl
-    | succ b ih =>
-        intro q
-        show xor (finXor (fun k : Fin (a + b) => q k.castSucc)) (q (Fin.last (a + b))) = _
-        rw [ih (fun k => q k.castSucc)]
-        simp only [finXor]
-        have h1 : (fun k : Fin a => q (Fin.castAdd b k).castSucc) =
-            (fun k : Fin a => q (Fin.castAdd (b + 1) k)) := rfl
-        have h2 : (fun k : Fin b => q (Fin.natAdd a k).castSucc) =
-            (fun k : Fin b => q (Fin.natAdd a k.castSucc)) := rfl
-        have h3 : q (Fin.last (a + b)) = q (Fin.natAdd a (Fin.last b)) := rfl
-        rw [h1, h2, h3]
-        cases finXor (fun k : Fin a => q (Fin.castAdd (b + 1) k)) <;>
-        cases finXor (fun k : Fin b => q (Fin.natAdd a k.castSucc)) <;>
-        cases q (Fin.natAdd a (Fin.last b)) <;> rfl
-  rw [hsplit]
-  have hl : (fun k : Fin m => appendVec u1 u2 (Fin.castAdd m k) && appendVec v1 v2 (Fin.castAdd m k)) =
-      (fun k : Fin m => u1 k && v1 k) := by
-    funext k
-    have h1 : appendVec u1 u2 (Fin.castAdd m k) = u1 k := by
-      change splitLeft (appendVec u1 u2) k = u1 k; rw [splitLeft_appendVec]
-    have h2 : appendVec v1 v2 (Fin.castAdd m k) = v1 k := by
-      change splitLeft (appendVec v1 v2) k = v1 k; rw [splitLeft_appendVec]
-    rw [h1, h2]
-  have hr : (fun k : Fin m => appendVec u1 u2 (Fin.natAdd m k) && appendVec v1 v2 (Fin.natAdd m k)) =
-      (fun k : Fin m => u2 k && v2 k) := by
-    funext k
-    have h1 : appendVec u1 u2 (Fin.natAdd m k) = u2 k := by
-      change splitRight (appendVec u1 u2) k = u2 k; rw [splitRight_appendVec]
-    have h2 : appendVec v1 v2 (Fin.natAdd m k) = v2 k := by
-      change splitRight (appendVec v1 v2) k = v2 k; rw [splitRight_appendVec]
-    rw [h1, h2]
-  rw [hl, hr]
 
 /-- Coordinatewise `vecXor` distributes over `appendVec`. -/
 theorem sek_appendVec_xor {m : Nat} (u1 u2 v1 v2 : Fin m → Bool) :
@@ -291,7 +237,7 @@ theorem sek_walsh_on_dual_plane {m : Nat} (F : (Fin (m + m) → Bool) → Bool)
       have hd2 : bitVecDot uv (appendVec l t) =
           xor (bitVecDot l (splitLeft uv)) (bitVecDot (splitRight uv) t) := by
         conv => lhs; rw [← huv]
-        rw [sek_bitVecDot_appendVec, bitVecDot_comm (splitLeft uv) l]
+        rw [bitVecDot_appendVec, bitVecDot_comm (splitLeft uv) l]
       rw [hd2]
     rw [huv, hdot, bsign_xor, bsign_xor, bsign_xor]
     poly_ring_r
@@ -1380,47 +1326,31 @@ theorem sek_xor16_assoc (x y z : Fin 16) :
 theorem sek_xor16_cancel_left (x y : Fin 16) : sek_xor16 x (sek_xor16 x y) = y := by
   rw [← sek_xor16_assoc, sek_xor16_self, sek_xor16_zero_left]
 
-/-- Pairwise distinctness, zero-XOR sum, and membership invariant for 4-element sorting. -/
-def sek_quadInv (p0 p1 p2 p3 a b c d : Fin 16) : Prop :=
-  a ≠ b ∧ a ≠ c ∧ a ≠ d ∧ b ≠ c ∧ b ≠ d ∧ c ≠ d ∧
-  sek_xor16 (sek_xor16 a b) (sek_xor16 c d) = ⟨0, by omega⟩ ∧
-  (∀ z, (z = p0 ∨ z = p1 ∨ z = p2 ∨ z = p3) ↔ (z = a ∨ z = b ∨ z = c ∨ z = d))
+private def sek_all16Aux (p : Fin 16 → Bool) : (k : Nat) → k ≤ 16 → Bool
+  | 0, _ => true
+  | k + 1, hk => p ⟨k, hk⟩ && sek_all16Aux p k (Nat.le_of_lt hk)
 
-private theorem sek_quadInv_swap01 {p0 p1 p2 p3 a b c d : Fin 16}
-    (h : sek_quadInv p0 p1 p2 p3 a b c d) : sek_quadInv p0 p1 p2 p3 b a c d := by
-  obtain ⟨hab, hac, had, hbc, hbd, hcd, hxor, hmem⟩ := h
-  refine ⟨hab.symm, hbc, hbd, hac, had, hcd, ?_, ?_⟩
-  · rw [sek_xor16_comm b a]; exact hxor
-  · intro z; rw [hmem z]
-    constructor <;> (rintro (rfl | rfl | rfl | rfl) <;> simp)
+private theorem sek_all16Aux_spec (p : Fin 16 → Bool) :
+    ∀ (k : Nat) (hk : k ≤ 16), sek_all16Aux p k hk = true →
+      ∀ (i : Fin 16), i.val < k → p i = true
+  | 0, _, _, i, hi => absurd hi (Nat.not_lt_zero _)
+  | k + 1, hk, hall, i, hi => by
+      unfold sek_all16Aux at hall
+      rw [Bool.and_eq_true] at hall
+      by_cases hik : i.val = k
+      · have heq : i = ⟨k, hk⟩ := Fin.ext hik
+        rw [heq]; exact hall.1
+      · exact sek_all16Aux_spec p k (Nat.le_of_lt hk) hall.2 i (by omega)
 
-private theorem sek_quadInv_swap23 {p0 p1 p2 p3 a b c d : Fin 16}
-    (h : sek_quadInv p0 p1 p2 p3 a b c d) : sek_quadInv p0 p1 p2 p3 a b d c := by
-  obtain ⟨hab, hac, had, hbc, hbd, hcd, hxor, hmem⟩ := h
-  refine ⟨hab, had, hac, hbd, hbc, hcd.symm, ?_, ?_⟩
-  · rw [sek_xor16_comm d c]; exact hxor
-  · intro z; rw [hmem z]
-    constructor <;> (rintro (rfl | rfl | rfl | rfl) <;> simp)
+private def sek_all16_3 (p : Fin 16 → Fin 16 → Fin 16 → Bool) : Bool :=
+  sek_all16Aux (fun a => sek_all16Aux (fun u => sek_all16Aux (fun v => p a u v)
+    16 (Nat.le_refl 16)) 16 (Nat.le_refl 16)) 16 (Nat.le_refl 16)
 
-private theorem sek_quadInv_swap12 {p0 p1 p2 p3 a b c d : Fin 16}
-    (h : sek_quadInv p0 p1 p2 p3 a b c d) : sek_quadInv p0 p1 p2 p3 a c b d := by
-  obtain ⟨hab, hac, had, hbc, hbd, hcd, hxor, hmem⟩ := h
-  refine ⟨hac, hab, had, hbc.symm, hcd, hbd, ?_, ?_⟩
-  · have hmid : sek_xor16 (sek_xor16 a c) (sek_xor16 b d) =
-        sek_xor16 (sek_xor16 a b) (sek_xor16 c d) := by
-      rw [sek_xor16_assoc, ← sek_xor16_assoc c b d, sek_xor16_comm c b,
-          sek_xor16_assoc b c d, ← sek_xor16_assoc]
-    rw [hmid]; exact hxor
-  · intro z; rw [hmem z]
-    constructor <;> (rintro (rfl | rfl | rfl | rfl) <;> simp)
-
-private theorem sek_quadInv_swap02 {p0 p1 p2 p3 a b c d : Fin 16}
-    (h : sek_quadInv p0 p1 p2 p3 a b c d) : sek_quadInv p0 p1 p2 p3 c b a d :=
-  sek_quadInv_swap01 (sek_quadInv_swap12 (sek_quadInv_swap01 h))
-
-private theorem sek_quadInv_swap13 {p0 p1 p2 p3 a b c d : Fin 16}
-    (h : sek_quadInv p0 p1 p2 p3 a b c d) : sek_quadInv p0 p1 p2 p3 a d c b :=
-  sek_quadInv_swap23 (sek_quadInv_swap12 (sek_quadInv_swap23 h))
+private theorem sek_of_all16_3 {p : Fin 16 → Fin 16 → Fin 16 → Bool}
+    (h : sek_all16_3 p = true) (a u v : Fin 16) : p a u v = true :=
+  sek_all16Aux_spec _ 16 (Nat.le_refl 16)
+    (sek_all16Aux_spec _ 16 (Nat.le_refl 16)
+      (sek_all16Aux_spec _ 16 (Nat.le_refl 16) h a a.isLt) u u.isLt) v v.isLt
 
 /-- Exact 4-element sorting-network invariant: sorting four pairwise-distinct elements
     `(p0, p1, p2, p3)` of `Fin 16` with `p0 ⊕ p1 ⊕ p2 ⊕ p3 = 0` yields strictly ascending
@@ -1436,202 +1366,27 @@ theorem sek_canonAff2_spec :
       (∀ i : Fin 4, πInv (π i) = i) ∧
       (∀ j : Fin 4, π (πInv j) = j) ∧
       (∀ i : Fin 4, B1 i = B2 (π i)) := by
+  have hb : sek_all16_3 (fun a u v =>
+    decide (u.val = 0) || decide (v.val = 0) || decide (u = v) ||
+    (let (a', u', v') := sek_canonAff2Triple a u v
+     let B1 := sek_aff2Plane a u v
+     let B2 := sek_aff2Plane a' u' v'
+     let π := fun i => sek_findIdx4 B2 (B1 i)
+     let πInv := fun j => sek_findIdx4 B1 (B2 j)
+     sek_isCanonAff2 a' u' v' &&
+     decide (∀ i : Fin 4, πInv (π i) = i) &&
+     decide (∀ j : Fin 4, π (πInv j) = j) &&
+     decide (∀ i : Fin 4, B1 i = B2 (π i)))) = true := by decide
   intro a u v hu hv huv
-  let p0 := a
-  let p1 := sek_xor16 a u
-  let p2 := sek_xor16 a v
-  let p3 := sek_xor16 (sek_xor16 a u) v
-  have hneq_of_xor : ∀ x y : Fin 16, y.val ≠ 0 → x ≠ sek_xor16 x y := by
-    intro x y hy heq
-    have h0 := congrArg (sek_xor16 x) heq
-    rw [sek_xor16_self, sek_xor16_cancel_left] at h0
-    exact hy (congrArg Fin.val h0.symm)
-  have hp01 : p0 ≠ p1 := hneq_of_xor a u hu
-  have hp02 : p0 ≠ p2 := hneq_of_xor a v hv
-  have huv_xor : (sek_xor16 u v).val ≠ 0 := by
-    intro h0
-    have hxy : sek_xor16 u v = ⟨0, by omega⟩ := Fin.ext h0
-    have h1 := congrArg (sek_xor16 u) hxy
-    rw [sek_xor16_cancel_left, sek_xor16_zero_right] at h1
-    exact huv h1.symm
-  have hp03 : p0 ≠ p3 := by
-    dsimp only [p0, p3]; rw [sek_xor16_assoc]; exact hneq_of_xor a (sek_xor16 u v) huv_xor
-  have hp12 : p1 ≠ p2 := by
-    intro heq
-    have h1 := congrArg (sek_xor16 a) heq
-    dsimp only [p1, p2] at h1
-    rw [sek_xor16_cancel_left, sek_xor16_cancel_left] at h1
-    exact huv h1
-  have hp13 : p1 ≠ p3 := hneq_of_xor (sek_xor16 a u) v hv
-  have hp23 : p2 ≠ p3 := by
-    dsimp only [p2, p3]
-    rw [sek_xor16_assoc, sek_xor16_comm u v, ← sek_xor16_assoc]
-    exact hneq_of_xor (sek_xor16 a v) u hu
-  have hxor_all : sek_xor16 (sek_xor16 p0 p1) (sek_xor16 p2 p3) = ⟨0, by omega⟩ := by
-    dsimp only [p0, p1, p2, p3]
-    rw [sek_xor16_cancel_left, sek_xor16_assoc a u v, sek_xor16_comm u v, ← sek_xor16_assoc a v u,
-        sek_xor16_cancel_left, sek_xor16_self]
-  have hinv0 : sek_quadInv p0 p1 p2 p3 p0 p1 p2 p3 :=
-    ⟨hp01, hp02, hp03, hp12, hp13, hp23, hxor_all, fun _ => Iff.rfl⟩
-  -- Follow the 5 sorting-network steps linearly, preserving `sek_quadInv` and order.
-  let swap (x y : Fin 16) : Fin 16 × Fin 16 := if x.val ≤ y.val then (x, y) else (y, x)
-  let s0 := (swap p0 p1).1; let s1 := (swap p0 p1).2
-  let s2 := (swap p2 p3).1; let s3 := (swap p2 p3).2
-  let t0 := (swap s0 s2).1; let t2 := (swap s0 s2).2
-  let t1 := (swap s1 s3).1; let t3 := (swap s1 s3).2
-  let r1 := (swap t1 t2).1; let r2 := (swap t1 t2).2
-  have hinv1 : sek_quadInv p0 p1 p2 p3 s0 s1 p2 p3 ∧ s0.val ≤ s1.val := by
-    dsimp only [s0, s1, swap]
-    by_cases h : p0.val ≤ p1.val
-    · simp only [h, ↓reduceIte]; exact ⟨hinv0, trivial⟩
-    · simp only [h, ↓reduceIte]; exact ⟨sek_quadInv_swap01 hinv0, by omega⟩
-  have hinv2 : sek_quadInv p0 p1 p2 p3 s0 s1 s2 s3 ∧ s0.val ≤ s1.val ∧ s2.val ≤ s3.val := by
-    dsimp only [s2, s3, swap]
-    by_cases h : p2.val ≤ p3.val
-    · simp only [h, ↓reduceIte]; exact ⟨hinv1.1, hinv1.2, trivial⟩
-    · simp only [h, ↓reduceIte]; exact ⟨sek_quadInv_swap23 hinv1.1, hinv1.2, by omega⟩
-  have hinv3 : sek_quadInv p0 p1 p2 p3 t0 s1 t2 s3 ∧
-      t0.val ≤ t2.val ∧ t0.val ≤ s1.val ∧ t0.val ≤ s3.val ∧ t2.val ≤ max s1.val s3.val := by
-    dsimp only [t0, t2, swap]
-    by_cases h : s0.val ≤ s2.val
-    · simp only [h, ↓reduceIte]; exact ⟨hinv2.1, trivial, hinv2.2.1, by omega, by omega⟩
-    · simp only [h, ↓reduceIte]; exact ⟨sek_quadInv_swap02 hinv2.1, by omega, by omega, hinv2.2.2, by omega⟩
-  have hinv4 : sek_quadInv p0 p1 p2 p3 t0 t1 t2 t3 ∧
-      t0.val ≤ t1.val ∧ t0.val ≤ t2.val ∧ t1.val ≤ t3.val ∧ t2.val ≤ t3.val := by
-    dsimp only [t1, t3, swap]
-    by_cases h : s1.val ≤ s3.val
-    · simp only [h, ↓reduceIte]; exact ⟨hinv3.1, hinv3.2.2.1, hinv3.2.1, trivial, by omega⟩
-    · simp only [h, ↓reduceIte]; exact ⟨sek_quadInv_swap13 hinv3.1, hinv3.2.2.2.1, hinv3.2.1, by omega, by omega⟩
-  have hinv5 : sek_quadInv p0 p1 p2 p3 t0 r1 r2 t3 ∧
-      t0.val ≤ r1.val ∧ r1.val ≤ r2.val ∧ r2.val ≤ t3.val := by
-    dsimp only [r1, r2, swap]
-    by_cases h : t1.val ≤ t2.val
-    · simp only [h, ↓reduceIte]; exact ⟨hinv4.1, hinv4.2.1, trivial, hinv4.2.2.2.2⟩
-    · simp only [h, ↓reduceIte]; exact ⟨sek_quadInv_swap12 hinv4.1, hinv4.2.2.1, by omega, hinv4.2.2.2.1⟩
-  obtain ⟨⟨hr01, _hr02, _hr03, hr12, _hr13, hr23, hxor_out, hmem⟩, hle01, hle12, hle23⟩ := hinv5
-  have hlt01 : t0.val < r1.val := by
-    have hne : t0.val ≠ r1.val := fun e => hr01 (Fin.ext e)
-    omega
-  have hlt12 : r1.val < r2.val := by
-    have hne : r1.val ≠ r2.val := fun e => hr12 (Fin.ext e)
-    omega
-  have hlt23 : r2.val < t3.val := by
-    have hne : r2.val ≠ t3.val := fun e => hr23 (Fin.ext e)
-    omega
-  have hb3' : sek_xor16 r1 (sek_xor16 t0 r2) = t3 := by
-    have h0 := congrArg (sek_xor16 (sek_xor16 t0 r1)) hxor_out
-    rw [sek_xor16_cancel_left, sek_xor16_zero_right] at h0
-    have h1 := congrArg (sek_xor16 r2) h0
-    rw [sek_xor16_cancel_left] at h1
-    rw [h1]
-    calc sek_xor16 r1 (sek_xor16 t0 r2)
-        = sek_xor16 (sek_xor16 r1 t0) r2 := (sek_xor16_assoc r1 t0 r2).symm
-      _ = sek_xor16 r2 (sek_xor16 r1 t0) := sek_xor16_comm _ r2
-      _ = sek_xor16 r2 (sek_xor16 t0 r1) := by rw [sek_xor16_comm r1 t0]
-  have hb3 : sek_xor16 (sek_xor16 t0 (sek_xor16 t0 r1)) (sek_xor16 t0 r2) = t3 := by
-    rw [sek_xor16_cancel_left]; exact hb3'
-  have htriple : sek_canonAff2Triple a u v = (t0, sek_xor16 t0 r1, sek_xor16 t0 r2) := rfl
-  rw [htriple]
-  dsimp only
-  have hcan : sek_isCanonAff2 t0 (sek_xor16 t0 r1) (sek_xor16 t0 r2) = true := by
-    unfold sek_isCanonAff2
-    rw [sek_xor16_cancel_left, sek_xor16_cancel_left, hb3']
-    simp only [Bool.and_eq_true, decide_eq_true_eq]
-    exact ⟨⟨hlt01, hlt12⟩, hlt23⟩
-  let B1 := sek_aff2Plane a u v
-  let B2 := sek_aff2Plane t0 (sek_xor16 t0 r1) (sek_xor16 t0 r2)
-  have hB2_0 : B2 0 = t0 := rfl
-  have hB2_1 : B2 1 = r1 := sek_xor16_cancel_left t0 r1
-  have hB2_2 : B2 2 = r2 := sek_xor16_cancel_left t0 r2
-  have hB2_3 : B2 3 = t3 := hb3
-  have hB1_inj : ∀ i j : Fin 4, B1 i = B1 j → i = j := by
-    intro ⟨i, hi⟩ ⟨j, hj⟩ hij
-    match i, j with
-    | 0, 0 | 1, 1 | 2, 2 | 3, 3 => rfl
-    | 0, 1 => exact absurd hij hp01
-    | 1, 0 => exact absurd hij hp01.symm
-    | 0, 2 => exact absurd hij hp02
-    | 2, 0 => exact absurd hij hp02.symm
-    | 0, 3 => exact absurd hij hp03
-    | 3, 0 => exact absurd hij hp03.symm
-    | 1, 2 => exact absurd hij hp12
-    | 2, 1 => exact absurd hij hp12.symm
-    | 1, 3 => exact absurd hij hp13
-    | 3, 1 => exact absurd hij hp13.symm
-    | 2, 3 => exact absurd hij hp23
-    | 3, 2 => exact absurd hij hp23.symm
-  have hB2_inj : ∀ i j : Fin 4, B2 i = B2 j → i = j := by
-    intro ⟨i, hi⟩ ⟨j, hj⟩ hij
-    have hval := congrArg Fin.val hij
-    match i, j with
-    | 0, 0 | 1, 1 | 2, 2 | 3, 3 => rfl
-    | 0, 1 => change (B2 0).val = (B2 1).val at hval; rw [hB2_0, hB2_1] at hval; omega
-    | 1, 0 => change (B2 1).val = (B2 0).val at hval; rw [hB2_0, hB2_1] at hval; omega
-    | 0, 2 => change (B2 0).val = (B2 2).val at hval; rw [hB2_0, hB2_2] at hval; omega
-    | 2, 0 => change (B2 2).val = (B2 0).val at hval; rw [hB2_0, hB2_2] at hval; omega
-    | 0, 3 => change (B2 0).val = (B2 3).val at hval; rw [hB2_0, hB2_3] at hval; omega
-    | 3, 0 => change (B2 3).val = (B2 0).val at hval; rw [hB2_0, hB2_3] at hval; omega
-    | 1, 2 => change (B2 1).val = (B2 2).val at hval; rw [hB2_1, hB2_2] at hval; omega
-    | 2, 1 => change (B2 2).val = (B2 1).val at hval; rw [hB2_1, hB2_2] at hval; omega
-    | 1, 3 => change (B2 1).val = (B2 3).val at hval; rw [hB2_1, hB2_3] at hval; omega
-    | 3, 1 => change (B2 3).val = (B2 1).val at hval; rw [hB2_1, hB2_3] at hval; omega
-    | 2, 3 => change (B2 2).val = (B2 3).val at hval; rw [hB2_2, hB2_3] at hval; omega
-    | 3, 2 => change (B2 3).val = (B2 2).val at hval; rw [hB2_2, hB2_3] at hval; omega
-  have hfind_gen : ∀ (B : Fin 4 → Fin 16) (x : Fin 16),
-      (∃ j : Fin 4, B j = x) → B (sek_findIdx4 B x) = x := by
-    intro B x ⟨⟨j, hj_lt⟩, hj⟩
-    unfold sek_findIdx4
-    by_cases h0 : B 0 = x
-    · simp only [h0, ↓reduceIte]
-    · simp only [h0, ↓reduceIte]
-      by_cases h1 : B 1 = x
-      · simp only [h1, ↓reduceIte]
-      · simp only [h1, ↓reduceIte]
-        by_cases h2 : B 2 = x
-        · simp only [h2, ↓reduceIte]
-        · simp only [h2, ↓reduceIte]
-          match j with
-          | 0 => exact absurd hj h0
-          | 1 => exact absurd hj h1
-          | 2 => exact absurd hj h2
-          | 3 => exact hj
-  have h1to2 : ∀ i : Fin 4, ∃ j : Fin 4, B2 j = B1 i := by
-    intro ⟨i, hi⟩
-    have hm : B1 ⟨i, hi⟩ = p0 ∨ B1 ⟨i, hi⟩ = p1 ∨ B1 ⟨i, hi⟩ = p2 ∨ B1 ⟨i, hi⟩ = p3 := by
-      match i with
-      | 0 => exact Or.inl rfl
-      | 1 => exact Or.inr (Or.inl rfl)
-      | 2 => exact Or.inr (Or.inr (Or.inl rfl))
-      | 3 => exact Or.inr (Or.inr (Or.inr rfl))
-    rcases (hmem (B1 ⟨i, hi⟩)).mp hm with h | h | h | h
-    · exact ⟨0, by rw [hB2_0, h]⟩
-    · exact ⟨1, by rw [hB2_1, h]⟩
-    · exact ⟨2, by rw [hB2_2, h]⟩
-    · exact ⟨3, by rw [hB2_3, h]⟩
-  have h2to1 : ∀ j : Fin 4, ∃ i : Fin 4, B1 i = B2 j := by
-    intro ⟨j, hj⟩
-    have hm : B2 ⟨j, hj⟩ = t0 ∨ B2 ⟨j, hj⟩ = r1 ∨ B2 ⟨j, hj⟩ = r2 ∨ B2 ⟨j, hj⟩ = t3 := by
-      match j with
-      | 0 => exact Or.inl hB2_0
-      | 1 => exact Or.inr (Or.inl hB2_1)
-      | 2 => exact Or.inr (Or.inr (Or.inl hB2_2))
-      | 3 => exact Or.inr (Or.inr (Or.inr hB2_3))
-    rcases (hmem (B2 ⟨j, hj⟩)).mpr hm with h | h | h | h
-    · exact ⟨0, by rw [h]; rfl⟩
-    · exact ⟨1, by rw [h]; rfl⟩
-    · exact ⟨2, by rw [h]; rfl⟩
-    · exact ⟨3, by rw [h]; rfl⟩
-  have hB : ∀ i : Fin 4, B1 i = B2 (sek_findIdx4 B2 (B1 i)) :=
-    fun i => (hfind_gen B2 (B1 i) (h1to2 i)).symm
-  have hBinv : ∀ j : Fin 4, B2 j = B1 (sek_findIdx4 B1 (B2 j)) :=
-    fun j => (hfind_gen B1 (B2 j) (h2to1 j)).symm
-  refine ⟨hcan, ?_, ?_, hB⟩
-  · intro i
-    apply hB1_inj
-    rw [← hBinv (sek_findIdx4 B2 (B1 i)), ← hB i]
-  · intro j
-    apply hB2_inj
-    rw [← hB (sek_findIdx4 B1 (B2 j)), ← hBinv j]
+  have hx := sek_of_all16_3 hb a u v
+  rw [Bool.or_eq_true, Bool.or_eq_true, Bool.or_eq_true] at hx
+  rcases hx with ((h1 | h2) | h3) | hok
+  · exact absurd (of_decide_eq_true h1) hu
+  · exact absurd (of_decide_eq_true h2) hv
+  · exact absurd (of_decide_eq_true h3) huv
+  · dsimp only at hok ⊢
+    rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hok
+    exact ⟨hok.1.1.1, of_decide_eq_true hok.1.1.2, of_decide_eq_true hok.1.2, of_decide_eq_true hok.2⟩
 
 /-- Certified check across all 140 canonical affine 2-planes:
     `105 · I_4 - 8 · (4 W_bent,B)^T (4 W_bent,B)` is strictly positive definite

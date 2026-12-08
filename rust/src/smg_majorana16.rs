@@ -21,7 +21,7 @@
 //!    unbroken spectral gap (`gap > 1.85` on all of `[0, 1]`) and exact vanishing of all
 //!    120 bilinear mass condensates and all 16 single-Majorana expectations at `s = 1`.
 
-pub use crate::common::SplitMix64;
+use crate::common::SplitMix64;
 
 /// Exact square integer matrix (`dim x dim`, row-major).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -718,8 +718,8 @@ pub fn audit_nf4_random_ensemble(samples: usize, seed: u64) -> DegeneracyAudit {
     let u4f = sys.u_t.to_f64();
 
     for _ in 0..samples {
-        let c0 = rng.next_normal();
-        let c4 = rng.next_normal();
+        let c0 = rng.next_gaussian();
+        let c4 = rng.next_gaussian();
         let h = sys.hamiltonian(c0, c4);
         let eig = h.symmetric_eigen();
         let gs_split = (eig.evals[1] - eig.evals[0]).abs();
@@ -770,10 +770,10 @@ pub fn audit_nf6_random_ensemble(samples: usize, seed: u64) -> DegeneracyAudit {
     let j6f = sys.j6.to_f64();
 
     for _ in 0..samples {
-        let c0 = rng.next_normal();
+        let c0 = rng.next_gaussian();
         let mut coeffs = [0.0f64; 15];
         for c in &mut coeffs {
-            *c = rng.next_normal();
+            *c = rng.next_gaussian();
         }
         let h = sys.hamiltonian(c0, &coeffs);
         let eig = h.symmetric_eigen();

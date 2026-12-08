@@ -35,12 +35,12 @@
      - Exact vanishing of all 8 single-Majorana expectations <Omega, gamma_a Omega> = 0 and
        all 28 Hermitian quadratic mass condensates <Omega | i gamma_a gamma_b | Omega> = 0.
 
-  4. Two-octet (16-Majorana / 16-chiral-component) tensor-sum SMG Hamiltonian
+  4. Two-octet (16-Majorana) decoupled tensor-sum Fidkowski-Kitaev Hamiltonian
      H_16 = H_FK ⊗ I_16 + I_16 ⊗ H_FK on Fin (16 * 16) with ground state Omega_16 = Omega ⊗ Omega,
      universal variational spectral gap Delta E = 14 above E_0 = -28, strict 1D uniqueness,
-     exact vanishing of all intra-block and inter-block bilinear condensates, and direct
-     synchronization with SM15 vs. SM16 = SM15 + nu_R^c anomaly cancellation from
-     PvPCore.BaryogenesisTsirelsonFirewall.
+     and exact vanishing of all intra-block and inter-block bilinear condensates
+     (`smg_two_octet_16majorana_gap`), plus a separate arithmetic note comparing the `15` vs. `16`
+     Weyl-component counts from `PvPCore.BaryogenesisTsirelsonFirewall` (`smg_sm15_vs_sm16_weyl_count_arithmetic`).
 -/
 
 import PvPCore.BaryogenesisTsirelsonFirewall
@@ -75,15 +75,6 @@ def smg_conjMat {m n : Nat} (A : Mat m n (ComplexPair R)) : Mat m n (ComplexPair
 def smg_conjVec {n : Nat} (v : Fin n → ComplexPair R) : Fin n → ComplexPair R :=
   fun i => conj (v i)
 
-theorem smg_sign_not (b : Bool) : (signR (!b) : R) = -(signR b) := by
-  cases b <;> simp only [Bool.not_true, Bool.not_false, signR_false, signR_true] <;> poly_ring_r
-
-theorem smg_sign_intCast (b : Bool) : (intCast (signR b : Int) : R) = signR b := by
-  cases b
-  · exact intCast_one
-  · show intCast (-1) = (-1 : R)
-    rw [intCast_neg, intCast_one]
-
 theorem smg_castMat_zero (m n : Nat) :
     (intCastMat (matZero m n) : Mat m n R) = matZero m n :=
   funext (fun _ => funext (fun _ => intCast_zero))
@@ -102,13 +93,6 @@ theorem smg_castMat_neg {m n : Nat} (A : Mat m n Int) :
 
 theorem smg_castMat_transpose {m n : Nat} (A : Mat m n Int) :
     (intCastMat (transpose A) : Mat n m R) = transpose (intCastMat A) := rfl
-
-theorem smg_castMat_kron {mS nS mC nC : Nat} (A : Mat mS nS Int) (B : Mat mC nC Int) :
-    (intCastMat (matKron A B) : Mat (mS * mC) (nS * nC) R) =
-      matKron (intCastMat A) (intCastMat B) := by
-  funext r c
-  simp only [intCastMat, matKron]
-  exact intCast_mul _ _
 
 theorem smg_castMat_projKet {n : Nat} (v : Fin n → Int) :
     (intCastMat (projKet v) : Mat n n R) = projKet (smg_castVec v) := by
@@ -155,11 +139,6 @@ theorem smg_cAdjoint_ofRealMat {m n : Nat} (A : Mat m n R) :
     cAdjoint (smg_ofRealMat A) = smg_ofRealMat (transpose A) := by
   funext i j
   simp only [cAdjoint, smg_ofRealMat, transpose, conj_ofReal]
-
-theorem smg_conjMat_ofRealMat {m n : Nat} (A : Mat m n R) :
-    smg_conjMat (smg_ofRealMat A) = smg_ofRealMat A := by
-  funext i j
-  simp only [smg_conjMat, smg_ofRealMat, conj_ofReal]
 
 theorem smg_cMatVec_ofReal {n : Nat} (A : Mat n n R) (v : Fin n → R) :
     cMatVec (smg_ofRealMat A) (smg_ofRealVec v) = smg_ofRealVec (rectMatVec A v) := by
@@ -257,49 +236,29 @@ theorem smg_matMul_projKet_right {n : Nat} (A : Mat n n R) (u : Fin n → R) :
 
 theorem smg_matKron_add_left {mS nS mC nC : Nat}
     (A B : Mat mS nS R) (C : Mat mC nC R) :
-    matKron (matAdd A B) C = matAdd (matKron A C) (matKron B C) := by
+    rectMatKron (matAdd A B) C = matAdd (rectMatKron A C) (rectMatKron B C) := by
   funext r c
-  simp only [matKron, matAdd]
+  simp only [rectMatKron, matAdd]
   exact right_distrib _ _ _
 
 theorem smg_matKron_add_right {mS nS mC nC : Nat}
     (A : Mat mS nS R) (B C : Mat mC nC R) :
-    matKron A (matAdd B C) = matAdd (matKron A B) (matKron A C) := by
+    rectMatKron A (matAdd B C) = matAdd (rectMatKron A B) (rectMatKron A C) := by
   funext r c
-  simp only [matKron, matAdd]
+  simp only [rectMatKron, matAdd]
   exact left_distrib _ _ _
 
-theorem smg_matKron_sub_left {mS nS mC nC : Nat}
-    (A B : Mat mS nS R) (C : Mat mC nC R) :
-    matKron (matSub A B) C = matSub (matKron A C) (matKron B C) := by
-  funext r c
-  simp only [matKron, matSub]
-  exact sub_mul _ _ _
-
-theorem smg_matKron_sub_right {mS nS mC nC : Nat}
-    (A : Mat mS nS R) (B C : Mat mC nC R) :
-    matKron A (matSub B C) = matSub (matKron A B) (matKron A C) := by
-  funext r c
-  simp only [matKron, matSub]
-  exact mul_sub _ _ _
-
 theorem smg_matKron_zero_left {mS nS mC nC : Nat} (B : Mat mC nC R) :
-    matKron (matZero mS nS) B = matZero (mS * mC) (nS * nC) := by
+    rectMatKron (matZero mS nS) B = matZero (mS * mC) (nS * nC) := by
   funext r col
-  simp only [matKron, matZero]
+  simp only [rectMatKron, matZero]
   exact zero_mul _
-
-theorem smg_matKron_zero_right {mS nS mC nC : Nat} (A : Mat mS nS R) :
-    matKron A (matZero mC nC) = matZero (mS * mC) (nS * nC) := by
-  funext r col
-  simp only [matKron, matZero]
-  exact mul_zero _
 
 theorem smg_btf_quadForm_matKron {dS dC : Nat}
     (A : Mat dS dS R) (B : Mat dC dC R) (u : Fin dS → R) (v : Fin dC → R) :
-    btf_quadForm (matKron A B) (vecKron u v) = btf_quadForm A u * btf_quadForm B v := by
+    btf_quadForm (rectMatKron A B) (rectVecKron u v) = btf_quadForm A u * btf_quadForm B v := by
   unfold btf_quadForm
-  rw [matVec_matKron, ketDot_vecKron]
+  rw [rectMatVec_kron, ringVecDot_rectVecKron]
 
 /-! #### Signed-Permutation Matrices (O(n) Kernel Multiplication) -/
 
@@ -342,7 +301,7 @@ theorem SmgSignedPerm.toMat_negate {n : Nat} (A : SmgSignedPerm n) :
   funext i j
   simp only [SmgSignedPerm.toMat, SmgSignedPerm.negate, matNeg]
   by_cases h : j = A.perm i
-  · simp [h, smg_sign_not]
+  · simp [h, signR_not]
   · simp [h, neg_zero]
 
 theorem SmgSignedPerm.toMat_mul {n : Nat} (A B : SmgSignedPerm n) :
@@ -367,7 +326,7 @@ theorem SmgSignedPerm.toMat_add_zero_of_opposite {n : Nat} {A B : SmgSignedPerm 
   funext i j
   simp only [matAdd, matZero, SmgSignedPerm.toMat, (h i).1, (h i).2]
   by_cases hj : j = B.perm i
-  · simp only [hj, ↓reduceIte, smg_sign_not, neg_add]
+  · simp only [hj, ↓reduceIte, signR_not, neg_add]
   · simp only [hj, ↓reduceIte, add_zero]
 
 theorem SmgSignedPerm.transpose_eq_self_of_invol {n : Nat} {A : SmgSignedPerm n}
@@ -395,7 +354,7 @@ theorem SmgSignedPerm.transpose_eq_neg_of_invol {n : Nat} {A : SmgSignedPerm n}
       have h3 := (hInv j).2
       rw [← h1] at h3
       cases hni : A.neg i <;> cases hnj : A.neg j <;> simp_all
-    rw [hs, smg_sign_not]
+    rw [hs, signR_not]
   · rename_i h1 h2
     exact absurd (by rw [h1, (hInv j).1]) h2
   · rename_i h1 h2
@@ -408,6 +367,16 @@ theorem SmgSignedPerm.matVec_eq {n : Nat} (A : SmgSignedPerm n) (v : Fin n → R
   simp only [rectMatVec, SmgSignedPerm.toMat]
   rw [finSum_eq_single (A.perm i) (fun j hne => by simp [hne, zero_mul])]
   simp
+
+theorem SmgSignedPerm.conjMat_entry {n : Nat} (P : SmgSignedPerm n) (M : Mat n n R) (i j : Fin n) :
+    matMul (P.toMat (R := R)) (matMul M (transpose (P.toMat (R := R)))) i j =
+      signR (P.neg i) * signR (P.neg j) * M (P.perm i) (P.perm j) := by
+  simp only [matMul, transpose, SmgSignedPerm.toMat]
+  rw [finSum_eq_single (P.perm i) (fun l hl => by simp [hl, zero_mul])]
+  simp only [↓reduceIte]
+  rw [finSum_eq_single (P.perm j) (fun k hk => by simp [hk, mul_zero])]
+  simp only [↓reduceIte]
+  poly_ring_r
 
 end SmgHelpers
 
@@ -467,7 +436,7 @@ theorem smg_quadForm_nonneg_of_symm_scaled_idemp {n : Nat} {c : Nat} (hc : 0 < c
       _ = btf_quadForm (matMul A A) v := by rw [hSq]
       _ = btf_quadForm (matMul (transpose A) A) v := by rw [hSym]
       _ = ringVecNormSq (rectMatVec A v) := btf_quadForm_transpose_mul A v
-  apply le_of_mul_le_mul_pos_left_bp (natCast_pos hc)
+  apply le_of_mul_le_mul_left_pos (natCast_pos hc)
   rw [mul_zero, hScaled]
   exact btf_vecNormSq_nonneg _
 
@@ -496,7 +465,7 @@ def smg_E2 : Mat 2 2 Int :=
 
 /-- 3-fold Kronecker product `(A ⊗ B) ⊗ C` as an `8 x 8` integer matrix. -/
 def smg_kron3 (A B C : Mat 2 2 Int) : Mat 8 8 Int :=
-  matKron (matKron A B) C
+  rectMatKron (rectMatKron A B) C
 
 /-- Seven pairwise anticommuting `8 x 8` real skew-symmetric integer matrices (`Cl_{0,7}(Z)`),
     generating the real Bott representation of `Cl_{8,0}(Z) ≅ M_{16}(R)`. -/
@@ -514,14 +483,14 @@ def smg_alpha (k : Fin 7) : Mat 8 8 Int :=
     `gamma_k = E_2 ⊗ alpha_k` (`k = 1..7`) generating `Cl_{8,0}(Z)`. -/
 def smg_gamma (a : Fin 8) : Mat 16 16 Int :=
   match a.val with
-  | 0 => matKron smg_X2 (matId 8)
-  | 1 => matKron smg_E2 (smg_alpha ⟨0, by decide⟩)
-  | 2 => matKron smg_E2 (smg_alpha ⟨1, by decide⟩)
-  | 3 => matKron smg_E2 (smg_alpha ⟨2, by decide⟩)
-  | 4 => matKron smg_E2 (smg_alpha ⟨3, by decide⟩)
-  | 5 => matKron smg_E2 (smg_alpha ⟨4, by decide⟩)
-  | 6 => matKron smg_E2 (smg_alpha ⟨5, by decide⟩)
-  | _ => matKron smg_E2 (smg_alpha ⟨6, by decide⟩)
+  | 0 => rectMatKron smg_X2 (matId 8)
+  | 1 => rectMatKron smg_E2 (smg_alpha ⟨0, by decide⟩)
+  | 2 => rectMatKron smg_E2 (smg_alpha ⟨1, by decide⟩)
+  | 3 => rectMatKron smg_E2 (smg_alpha ⟨2, by decide⟩)
+  | 4 => rectMatKron smg_E2 (smg_alpha ⟨3, by decide⟩)
+  | 5 => rectMatKron smg_E2 (smg_alpha ⟨4, by decide⟩)
+  | 6 => rectMatKron smg_E2 (smg_alpha ⟨5, by decide⟩)
+  | _ => rectMatKron smg_E2 (smg_alpha ⟨6, by decide⟩)
 
 private def smg_alphaXor (k : Fin 7) : Nat :=
   match k.val with
@@ -708,9 +677,9 @@ private theorem smg_fermionParity_eq_signedPerm :
   decide
 
 private theorem smg_Z_kron_I8_eq_signedPerm :
-    matKron smg_Z2 (matId 8) = smg_parityPerm.toMat := by
+    rectMatKron smg_Z2 (matId 8) = smg_parityPerm.toMat := by
   funext i j
-  have h : ∀ i j : Fin 16, matKron smg_Z2 (matId 8) i j = smg_parityPerm.toMat (R := Int) i j := by
+  have h : ∀ i j : Fin 16, rectMatKron smg_Z2 (matId 8) i j = smg_parityPerm.toMat (R := Int) i j := by
     decide
   exact h i j
 
@@ -718,7 +687,7 @@ private theorem smg_Z_kron_I8_eq_signedPerm :
     `P_8 = gamma_0 ... gamma_7` equals `Z_2 ⊗ I_8`, is real symmetric, squares to `I_16`,
     and anticommutes with every Majorana generator `gamma_a`. -/
 theorem smg_fermionParity_eq_Z_kron_I8 :
-    smg_fermionParity = matKron smg_Z2 (matId 8) ∧
+    smg_fermionParity = rectMatKron smg_Z2 (matId 8) ∧
     transpose smg_fermionParity = smg_fermionParity ∧
     matMul smg_fermionParity smg_fermionParity = matId 16 ∧
     (∀ a : Fin 8,
@@ -1085,19 +1054,23 @@ def smg_Y2C : Mat 2 2 (ComplexPair Int) :=
     `X ⊗ I`, `Y ⊗ I`, `Z ⊗ X`, `Z ⊗ Y`. -/
 def smg_nf4_gamma (a : Fin 4) : Mat 4 4 (ComplexPair Int) :=
   match a.val with
-  | 0 => matKron (smg_ofRealMat smg_X2) (matId 2)
-  | 1 => matKron smg_Y2C (matId 2)
-  | 2 => matKron (smg_ofRealMat smg_Z2) (smg_ofRealMat smg_X2)
-  | _ => matKron (smg_ofRealMat smg_Z2) smg_Y2C
+  | 0 => rectMatKron (smg_ofRealMat smg_X2) (matId 2)
+  | 1 => rectMatKron smg_Y2C (matId 2)
+  | 2 => rectMatKron (smg_ofRealMat smg_Z2) (smg_ofRealMat smg_X2)
+  | _ => rectMatKron (smg_ofRealMat smg_Z2) smg_Y2C
 
 /-- Real skew-symmetric unitary part `U_4 = X_2 ⊗ E_2` of `N_f = 4` BDI time-reversal `T = U_4 K`,
     satisfying `U_4^2 = -I_4` (`T^2 = -1` Kramers doublet) and `U_4 conj(gamma_a) U_4^T = gamma_a`. -/
 def smg_nf4_U_T : Mat 4 4 Int :=
-  matKron smg_X2 smg_E2
+  rectMatKron smg_X2 smg_E2
+
+private def smg_nf4_U_TPerm : SmgSignedPerm 4 where
+  perm := fun i => ⟨3 - i.val, by omega⟩
+  neg  := fun i => decide (i.val = 1 ∨ i.val = 3)
 
 /-- Exact 4-Majorana fermion-parity product `Gamma_4 = gamma_0 gamma_1 gamma_2 gamma_3 = -(Z_2 ⊗ Z_2)`. -/
 def smg_nf4_Gamma4 : Mat 4 4 Int :=
-  matNeg (matKron smg_Z2 smg_Z2)
+  matNeg (rectMatKron smg_Z2 smg_Z2)
 
 /-- **`N_f = 4` Clifford, Kramers `T^2 = -I_4`, and Full `M_4(C)` Classification Theorem
     (`smg_nf4_clifford_kramers_and_classification`)**:
@@ -1170,24 +1143,19 @@ theorem smg_nf4_clifford_kramers_and_classification {R : Type} [LinearOrderedCom
         · simp [hm, intCast_one]
         · simp [hm, intCast_neg, intCast_one]
       · simp [h, intCast_zero, ofReal_zero]
-    have hU4val : ∀ i j : Fin 4, U4 i j =
-        match i.val, j.val with
-        | 0, 3 => 1 | 1, 2 => -1 | 2, 1 => 1 | 3, 0 => -1 | _, _ => 0 := by
-      intro ⟨iv, hiv⟩ ⟨jv, hjv⟩
-      have hint : ∀ i j : Fin 4, smg_nf4_U_T i j =
-          match i.val, j.val with
-          | 0, 3 => 1 | 1, 2 => -1 | 2, 1 => 1 | 3, 0 => -1 | _, _ => 0 := by decide
-      simp only [U4, smg_ofRealMat, intCastMat, hint ⟨iv, hiv⟩ ⟨jv, hjv⟩]
-      match iv, hiv, jv, hjv with
-      | 0, _, 3, _ => show ofReal (intCast 1) = (1 : ComplexPair R); rw [intCast_one, ofReal_one]
-      | 1, _, 2, _ => show ofReal (intCast (-1)) = (-1 : ComplexPair R); rw [intCast_neg, intCast_one]; ext <;> simp [ofReal] <;> poly_ring_r
-      | 2, _, 1, _ => show ofReal (intCast 1) = (1 : ComplexPair R); rw [intCast_one, ofReal_one]
-      | 3, _, 0, _ => show ofReal (intCast (-1)) = (-1 : ComplexPair R); rw [intCast_neg, intCast_one]; ext <;> simp [ofReal] <;> poly_ring_r
-      | 0, _, 0, _ | 0, _, 1, _ | 0, _, 2, _
-      | 1, _, 0, _ | 1, _, 1, _ | 1, _, 3, _
-      | 2, _, 0, _ | 2, _, 2, _ | 2, _, 3, _
-      | 3, _, 1, _ | 3, _, 2, _ | 3, _, 3, _ =>
-          show ofReal (intCast 0) = (0 : ComplexPair R); rw [intCast_zero, ofReal_zero]
+    have hU4perm : U4 = smg_nf4_U_TPerm.toMat (R := ComplexPair R) := by
+      have hint : ∀ i j : Fin 4, smg_nf4_U_T i j = smg_nf4_U_TPerm.toMat (R := Int) i j := by decide
+      funext i j
+      simp only [U4, smg_ofRealMat, intCastMat, hint i j, SmgSignedPerm.toMat]
+      by_cases h : j = smg_nf4_U_TPerm.perm i
+      · simp only [h, ↓reduceIte]
+        cases smg_nf4_U_TPerm.neg i <;>
+          simp only [signR_false, signR_true, intCast_one, intCast_neg] <;> ext_ring
+      · simp only [h, ↓reduceIte, intCast_zero, ofReal_zero]
+    have hU4Tperm : smg_ofRealMat (transpose (intCastMat smg_nf4_U_T : Mat 4 4 R)) =
+        transpose (smg_nf4_U_TPerm.toMat (R := ComplexPair R)) := by
+      funext i j
+      exact congrFun (congrFun hU4perm j) i
     have hCZero2 : ∀ z : ComplexPair R, ofReal (natCast 2) * z = 0 → z = 0 := by
       intro z hz
       ext
@@ -1199,6 +1167,12 @@ theorem smg_nf4_clifford_kramers_and_classification {R : Type} [LinearOrderedCom
         simp only [ofReal, mul_im, zero_im] at hi
         rw [zero_mul, add_zero] at hi
         exact smg_eq_zero_of_natCast_mul_eq_zero (k := 2) (by decide) hi
+    have hZeroOfNeg : ∀ z : ComplexPair R, z = -z → z = 0 := by
+      intro z hz
+      apply hCZero2
+      rw [natCast_two_eq_one_add_one, ofReal_add, ofReal_one, right_distrib, one_mul]
+      conv => lhs; rhs; rw [hz]
+      exact add_neg z
     have hParZero : ∀ i j : Fin 4,
         (i.val = 1 ∨ i.val = 2) ≠ (j.val = 1 ∨ j.val = 2) → H i j = 0 := by
       intro i j hne
@@ -1213,23 +1187,13 @@ theorem smg_nf4_clifford_kramers_and_classification {R : Type} [LinearOrderedCom
         rw [finSum_eq_single i (fun l hl => by simp [hG4diag i l, Ne.symm hl, zero_mul])]
         simp [hG4diag i i]
       rw [hL, hR] at hij
-      apply hCZero2
+      apply hZeroOfNeg
       by_cases hi : i.val = 1 ∨ i.val = 2
       · have hj : ¬(j.val = 1 ∨ j.val = 2) := fun h => hne (propext ⟨fun _ => h, fun _ => hi⟩)
         simp only [hi, hj, ↓reduceIte] at hij
-        ext
-        · have hr := congrArg ComplexPair.re hij
-          simp only [ofReal, mul_re, zero_re] at hr ⊢
-          rw [natCast_two_eq_one_add_one]
-          calc (1 + 1) * (H i j).re - 0 * (H i j).im
-              = (1 * (H i j).re - 0 * (H i j).im) - ((H i j).re * -1 - (H i j).im * 0) := by poly_ring_r
-            _ = 0 := by rw [← hr]; poly_ring_r
-        · have him := congrArg ComplexPair.im hij
-          simp only [ofReal, mul_im, zero_im] at him ⊢
-          rw [natCast_two_eq_one_add_one]
-          calc (1 + 1) * (H i j).im + 0 * (H i j).re
-              = (1 * (H i j).im + 0 * (H i j).re) - ((H i j).re * 0 + (H i j).im * -1) := by poly_ring_r
-            _ = 0 := by rw [← him]; poly_ring_r
+        calc H i j = ofReal 1 * H i j := by rw [ofReal_one, one_mul]
+          _ = H i j * ofReal (-1) := hij.symm
+          _ = -(H i j) := by ext_ring
       · have hj : j.val = 1 ∨ j.val = 2 := by
           rcases j with ⟨jv, hjv⟩
           match jv, hjv with
@@ -1238,133 +1202,49 @@ theorem smg_nf4_clifford_kramers_and_classification {R : Type} [LinearOrderedCom
           | 0, _ => exact absurd (propext ⟨fun h => absurd h hi, fun h => by rcases h with h | h <;> cases h⟩) hne
           | 3, _ => exact absurd (propext ⟨fun h => absurd h hi, fun h => by rcases h with h | h <;> cases h⟩) hne
         simp only [hi, hj, ↓reduceIte] at hij
-        ext
-        · have hr := congrArg ComplexPair.re hij
-          simp only [ofReal, mul_re, zero_re] at hr ⊢
-          rw [natCast_two_eq_one_add_one]
-          calc (1 + 1) * (H i j).re - 0 * (H i j).im
-              = ((H i j).re * 1 - (H i j).im * 0) - (-1 * (H i j).re - 0 * (H i j).im) := by poly_ring_r
-            _ = 0 := by rw [hr]; poly_ring_r
-        · have him := congrArg ComplexPair.im hij
-          simp only [ofReal, mul_im, zero_im] at him ⊢
-          rw [natCast_two_eq_one_add_one]
-          calc (1 + 1) * (H i j).im + 0 * (H i j).re
-              = ((H i j).re * 0 + (H i j).im * 1) - (-1 * (H i j).im + 0 * (H i j).re) := by poly_ring_r
-            _ = 0 := by rw [him]; poly_ring_r
+        calc H i j = H i j * ofReal 1 := by rw [ofReal_one, mul_one]
+          _ = ofReal (-1) * H i j := hij
+          _ = -(H i j) := by ext_ring
     have hHermEnt : ∀ i j : Fin 4, conj (H j i) = H i j := fun i j => congrFun (congrFun hHerm i) j
-    have hfin4 : ∀ f : Fin 4 → ComplexPair R,
-        finSum f = ((f ⟨0, by decide⟩ + f ⟨1, by decide⟩) + f ⟨2, by decide⟩) + f ⟨3, by decide⟩ := by
-      intro f; change (((0 + f ⟨0, by decide⟩) + f ⟨1, by decide⟩) + f ⟨2, by decide⟩) + f ⟨3, by decide⟩ = _
-      rw [zero_add]
-    have hU4T : ∀ i j : Fin 4,
-        smg_ofRealMat (transpose (intCastMat smg_nf4_U_T : Mat 4 4 R)) i j =
-          match i.val, j.val with
-          | 0, 3 => -1 | 1, 2 => 1 | 2, 1 => -1 | 3, 0 => 1 | _, _ => 0 := by
-      intro ⟨iv, hiv⟩ ⟨jv, hjv⟩
-      show U4 ⟨jv, hjv⟩ ⟨iv, hiv⟩ = _
-      rw [hU4val ⟨jv, hjv⟩ ⟨iv, hiv⟩]
-      match iv, hiv, jv, hjv with
-      | 0, _, 3, _ | 1, _, 2, _ | 2, _, 1, _ | 3, _, 0, _
-      | 0, _, 0, _ | 0, _, 1, _ | 0, _, 2, _
-      | 1, _, 0, _ | 1, _, 1, _ | 1, _, 3, _
-      | 2, _, 0, _ | 2, _, 2, _ | 2, _, 3, _
-      | 3, _, 1, _ | 3, _, 2, _ | 3, _, 3, _ => rfl
+    have hT_ent : ∀ i j : Fin 4,
+        signR (smg_nf4_U_TPerm.neg i) * signR (smg_nf4_U_TPerm.neg j) *
+          conj (H (smg_nf4_U_TPerm.perm i) (smg_nf4_U_TPerm.perm j)) = H i j := by
+      intro i j
+      have h := congrFun (congrFun hTeven i) j
+      rw [hU4perm, hU4Tperm, SmgSignedPerm.conjMat_entry] at h
+      exact h
     have hT00 : conj (H ⟨3, by decide⟩ ⟨3, by decide⟩) = H ⟨0, by decide⟩ ⟨0, by decide⟩ := by
-      have h := congrFun (congrFun hTeven ⟨0, by decide⟩) ⟨0, by decide⟩
-      simp only [matMul, hfin4, hU4val, hU4T, smg_conjMat] at h
+      have h : (1 : ComplexPair R) * 1 * conj (H ⟨3, by decide⟩ ⟨3, by decide⟩) =
+          H ⟨0, by decide⟩ ⟨0, by decide⟩ := hT_ent ⟨0, by decide⟩ ⟨0, by decide⟩
       calc conj (H ⟨3, by decide⟩ ⟨3, by decide⟩)
-          = ((0 * (((conj (H ⟨0, by decide⟩ ⟨0, by decide⟩) * 0 + conj (H ⟨0, by decide⟩ ⟨1, by decide⟩) * 0) +
-                conj (H ⟨0, by decide⟩ ⟨2, by decide⟩) * 0) + conj (H ⟨0, by decide⟩ ⟨3, by decide⟩) * 1) +
-              0 * (((conj (H ⟨1, by decide⟩ ⟨0, by decide⟩) * 0 + conj (H ⟨1, by decide⟩ ⟨1, by decide⟩) * 0) +
-                conj (H ⟨1, by decide⟩ ⟨2, by decide⟩) * 0) + conj (H ⟨1, by decide⟩ ⟨3, by decide⟩) * 1)) +
-              0 * (((conj (H ⟨2, by decide⟩ ⟨0, by decide⟩) * 0 + conj (H ⟨2, by decide⟩ ⟨1, by decide⟩) * 0) +
-                conj (H ⟨2, by decide⟩ ⟨2, by decide⟩) * 0) + conj (H ⟨2, by decide⟩ ⟨3, by decide⟩) * 1)) +
-              1 * (((conj (H ⟨3, by decide⟩ ⟨0, by decide⟩) * 0 + conj (H ⟨3, by decide⟩ ⟨1, by decide⟩) * 0) +
-                conj (H ⟨3, by decide⟩ ⟨2, by decide⟩) * 0) + conj (H ⟨3, by decide⟩ ⟨3, by decide⟩) * 1) := by poly_ring_r
+          = (1 : ComplexPair R) * 1 * conj (H ⟨3, by decide⟩ ⟨3, by decide⟩) := by poly_ring_r
         _ = H ⟨0, by decide⟩ ⟨0, by decide⟩ := h
     have hT03 : -(conj (H ⟨3, by decide⟩ ⟨0, by decide⟩)) = H ⟨0, by decide⟩ ⟨3, by decide⟩ := by
-      have h := congrFun (congrFun hTeven ⟨0, by decide⟩) ⟨3, by decide⟩
-      simp only [matMul, hfin4, hU4val, hU4T, smg_conjMat] at h
+      have h : (1 : ComplexPair R) * (-1) * conj (H ⟨3, by decide⟩ ⟨0, by decide⟩) =
+          H ⟨0, by decide⟩ ⟨3, by decide⟩ := hT_ent ⟨0, by decide⟩ ⟨3, by decide⟩
       calc -(conj (H ⟨3, by decide⟩ ⟨0, by decide⟩))
-          = ((0 * (((conj (H ⟨0, by decide⟩ ⟨0, by decide⟩) * -1 + conj (H ⟨0, by decide⟩ ⟨1, by decide⟩) * 0) +
-                conj (H ⟨0, by decide⟩ ⟨2, by decide⟩) * 0) + conj (H ⟨0, by decide⟩ ⟨3, by decide⟩) * 0) +
-              0 * (((conj (H ⟨1, by decide⟩ ⟨0, by decide⟩) * -1 + conj (H ⟨1, by decide⟩ ⟨1, by decide⟩) * 0) +
-                conj (H ⟨1, by decide⟩ ⟨2, by decide⟩) * 0) + conj (H ⟨1, by decide⟩ ⟨3, by decide⟩) * 0)) +
-              0 * (((conj (H ⟨2, by decide⟩ ⟨0, by decide⟩) * -1 + conj (H ⟨2, by decide⟩ ⟨1, by decide⟩) * 0) +
-                conj (H ⟨2, by decide⟩ ⟨2, by decide⟩) * 0) + conj (H ⟨2, by decide⟩ ⟨3, by decide⟩) * 0)) +
-              1 * (((conj (H ⟨3, by decide⟩ ⟨0, by decide⟩) * -1 + conj (H ⟨3, by decide⟩ ⟨1, by decide⟩) * 0) +
-                conj (H ⟨3, by decide⟩ ⟨2, by decide⟩) * 0) + conj (H ⟨3, by decide⟩ ⟨3, by decide⟩) * 0) := by poly_ring_r
+          = (1 : ComplexPair R) * (-1) * conj (H ⟨3, by decide⟩ ⟨0, by decide⟩) := by poly_ring_r
         _ = H ⟨0, by decide⟩ ⟨3, by decide⟩ := h
     have hT11 : conj (H ⟨2, by decide⟩ ⟨2, by decide⟩) = H ⟨1, by decide⟩ ⟨1, by decide⟩ := by
-      have h := congrFun (congrFun hTeven ⟨1, by decide⟩) ⟨1, by decide⟩
-      simp only [matMul, hfin4, hU4val, hU4T, smg_conjMat] at h
+      have h : (-1 : ComplexPair R) * (-1) * conj (H ⟨2, by decide⟩ ⟨2, by decide⟩) =
+          H ⟨1, by decide⟩ ⟨1, by decide⟩ := hT_ent ⟨1, by decide⟩ ⟨1, by decide⟩
       calc conj (H ⟨2, by decide⟩ ⟨2, by decide⟩)
-          = ((0 * (((conj (H ⟨0, by decide⟩ ⟨0, by decide⟩) * 0 + conj (H ⟨0, by decide⟩ ⟨1, by decide⟩) * 0) +
-                conj (H ⟨0, by decide⟩ ⟨2, by decide⟩) * -1) + conj (H ⟨0, by decide⟩ ⟨3, by decide⟩) * 0) +
-              0 * (((conj (H ⟨1, by decide⟩ ⟨0, by decide⟩) * 0 + conj (H ⟨1, by decide⟩ ⟨1, by decide⟩) * 0) +
-                conj (H ⟨1, by decide⟩ ⟨2, by decide⟩) * -1) + conj (H ⟨1, by decide⟩ ⟨3, by decide⟩) * 0)) +
-              -1 * (((conj (H ⟨2, by decide⟩ ⟨0, by decide⟩) * 0 + conj (H ⟨2, by decide⟩ ⟨1, by decide⟩) * 0) +
-                conj (H ⟨2, by decide⟩ ⟨2, by decide⟩) * -1) + conj (H ⟨2, by decide⟩ ⟨3, by decide⟩) * 0)) +
-              0 * (((conj (H ⟨3, by decide⟩ ⟨0, by decide⟩) * 0 + conj (H ⟨3, by decide⟩ ⟨1, by decide⟩) * 0) +
-                conj (H ⟨3, by decide⟩ ⟨2, by decide⟩) * -1) + conj (H ⟨3, by decide⟩ ⟨3, by decide⟩) * 0) := by poly_ring_r
+          = (-1 : ComplexPair R) * (-1) * conj (H ⟨2, by decide⟩ ⟨2, by decide⟩) := by poly_ring_r
         _ = H ⟨1, by decide⟩ ⟨1, by decide⟩ := h
     have hT12 : -(conj (H ⟨2, by decide⟩ ⟨1, by decide⟩)) = H ⟨1, by decide⟩ ⟨2, by decide⟩ := by
-      have h := congrFun (congrFun hTeven ⟨1, by decide⟩) ⟨2, by decide⟩
-      simp only [matMul, hfin4, hU4val, hU4T, smg_conjMat] at h
+      have h : (-1 : ComplexPair R) * 1 * conj (H ⟨2, by decide⟩ ⟨1, by decide⟩) =
+          H ⟨1, by decide⟩ ⟨2, by decide⟩ := hT_ent ⟨1, by decide⟩ ⟨2, by decide⟩
       calc -(conj (H ⟨2, by decide⟩ ⟨1, by decide⟩))
-          = ((0 * (((conj (H ⟨0, by decide⟩ ⟨0, by decide⟩) * 0 + conj (H ⟨0, by decide⟩ ⟨1, by decide⟩) * 1) +
-                conj (H ⟨0, by decide⟩ ⟨2, by decide⟩) * 0) + conj (H ⟨0, by decide⟩ ⟨3, by decide⟩) * 0) +
-              0 * (((conj (H ⟨1, by decide⟩ ⟨0, by decide⟩) * 0 + conj (H ⟨1, by decide⟩ ⟨1, by decide⟩) * 1) +
-                conj (H ⟨1, by decide⟩ ⟨2, by decide⟩) * 0) + conj (H ⟨1, by decide⟩ ⟨3, by decide⟩) * 0)) +
-              -1 * (((conj (H ⟨2, by decide⟩ ⟨0, by decide⟩) * 0 + conj (H ⟨2, by decide⟩ ⟨1, by decide⟩) * 1) +
-                conj (H ⟨2, by decide⟩ ⟨2, by decide⟩) * 0) + conj (H ⟨2, by decide⟩ ⟨3, by decide⟩) * 0)) +
-              0 * (((conj (H ⟨3, by decide⟩ ⟨0, by decide⟩) * 0 + conj (H ⟨3, by decide⟩ ⟨1, by decide⟩) * 1) +
-                conj (H ⟨3, by decide⟩ ⟨2, by decide⟩) * 0) + conj (H ⟨3, by decide⟩ ⟨3, by decide⟩) * 0) := by poly_ring_r
+          = (-1 : ComplexPair R) * 1 * conj (H ⟨2, by decide⟩ ⟨1, by decide⟩) := by poly_ring_r
         _ = H ⟨1, by decide⟩ ⟨2, by decide⟩ := h
-    have h03_0 : H ⟨0, by decide⟩ ⟨3, by decide⟩ = 0 := by
-      rw [hHermEnt ⟨0, by decide⟩ ⟨3, by decide⟩] at hT03
-      apply hCZero2
-      ext
-      · have hr := congrArg ComplexPair.re hT03
-        simp only [ofReal, mul_re, neg_re, zero_re] at hr ⊢
-        rw [natCast_two_eq_one_add_one]
-        calc (1 + 1) * (H ⟨0, by decide⟩ ⟨3, by decide⟩).re - 0 * (H ⟨0, by decide⟩ ⟨3, by decide⟩).im
-            = (H ⟨0, by decide⟩ ⟨3, by decide⟩).re + (H ⟨0, by decide⟩ ⟨3, by decide⟩).re := by poly_ring_r
-          _ = (H ⟨0, by decide⟩ ⟨3, by decide⟩).re + -(H ⟨0, by decide⟩ ⟨3, by decide⟩).re := by
-              conv => lhs; rhs; rw [← hr]
-          _ = 0 := add_neg _
-      · have hi := congrArg ComplexPair.im hT03
-        simp only [ofReal, mul_im, neg_im, zero_im] at hi ⊢
-        rw [natCast_two_eq_one_add_one]
-        calc (1 + 1) * (H ⟨0, by decide⟩ ⟨3, by decide⟩).im + 0 * (H ⟨0, by decide⟩ ⟨3, by decide⟩).re
-            = (H ⟨0, by decide⟩ ⟨3, by decide⟩).im + (H ⟨0, by decide⟩ ⟨3, by decide⟩).im := by poly_ring_r
-          _ = (H ⟨0, by decide⟩ ⟨3, by decide⟩).im + -(H ⟨0, by decide⟩ ⟨3, by decide⟩).im := by
-              conv => lhs; rhs; rw [← hi]
-          _ = 0 := add_neg _
+    have h03_0 : H ⟨0, by decide⟩ ⟨3, by decide⟩ = 0 :=
+      hZeroOfNeg _ (by rw [hHermEnt] at hT03; exact hT03.symm)
     have h30_0 : H ⟨3, by decide⟩ ⟨0, by decide⟩ = 0 := by
-      rw [← hHermEnt ⟨3, by decide⟩ ⟨0, by decide⟩, h03_0]; ext <;> simp <;> poly_ring_r
-    have h12_0 : H ⟨1, by decide⟩ ⟨2, by decide⟩ = 0 := by
-      rw [hHermEnt ⟨1, by decide⟩ ⟨2, by decide⟩] at hT12
-      apply hCZero2
-      ext
-      · have hr := congrArg ComplexPair.re hT12
-        simp only [ofReal, mul_re, neg_re, zero_re] at hr ⊢
-        rw [natCast_two_eq_one_add_one]
-        calc (1 + 1) * (H ⟨1, by decide⟩ ⟨2, by decide⟩).re - 0 * (H ⟨1, by decide⟩ ⟨2, by decide⟩).im
-            = (H ⟨1, by decide⟩ ⟨2, by decide⟩).re + (H ⟨1, by decide⟩ ⟨2, by decide⟩).re := by poly_ring_r
-          _ = (H ⟨1, by decide⟩ ⟨2, by decide⟩).re + -(H ⟨1, by decide⟩ ⟨2, by decide⟩).re := by
-              conv => lhs; rhs; rw [← hr]
-          _ = 0 := add_neg _
-      · have hi := congrArg ComplexPair.im hT12
-        simp only [ofReal, mul_im, neg_im, zero_im] at hi ⊢
-        rw [natCast_two_eq_one_add_one]
-        calc (1 + 1) * (H ⟨1, by decide⟩ ⟨2, by decide⟩).im + 0 * (H ⟨1, by decide⟩ ⟨2, by decide⟩).re
-            = (H ⟨1, by decide⟩ ⟨2, by decide⟩).im + (H ⟨1, by decide⟩ ⟨2, by decide⟩).im := by poly_ring_r
-          _ = (H ⟨1, by decide⟩ ⟨2, by decide⟩).im + -(H ⟨1, by decide⟩ ⟨2, by decide⟩).im := by
-              conv => lhs; rhs; rw [← hi]
-          _ = 0 := add_neg _
+      rw [← hHermEnt, h03_0, conj_zero]
+    have h12_0 : H ⟨1, by decide⟩ ⟨2, by decide⟩ = 0 :=
+      hZeroOfNeg _ (by rw [hHermEnt] at hT12; exact hT12.symm)
     have h21_0 : H ⟨2, by decide⟩ ⟨1, by decide⟩ = 0 := by
-      rw [← hHermEnt ⟨2, by decide⟩ ⟨1, by decide⟩, h12_0]; ext <;> simp <;> poly_ring_r
+      rw [← hHermEnt, h12_0, conj_zero]
     have hDiagReal : ∀ k : Fin 4, H k k = ofReal (H k k).re := by
       intro k
       have hk := congrArg ComplexPair.im (hHermEnt k k)
@@ -1423,15 +1303,8 @@ theorem smg_nf4_clifford_kramers_and_classification {R : Type} [LinearOrderedCom
         simp only [matScale, matAdd, matId, hG4diag, hne, ↓reduceIte, hz, mul_zero, add_zero]
     · intro psi E hEig phi
       have hU4Skew : transpose U4 = matNeg U4 := by
-        funext ⟨iv, hiv⟩ ⟨jv, hjv⟩
-        show U4 ⟨jv, hjv⟩ ⟨iv, hiv⟩ = -(U4 ⟨iv, hiv⟩ ⟨jv, hjv⟩)
-        rw [hU4val ⟨jv, hjv⟩ ⟨iv, hiv⟩, hU4val ⟨iv, hiv⟩ ⟨jv, hjv⟩]
-        match iv, hiv, jv, hjv with
-        | 0, _, 3, _ | 1, _, 2, _ | 2, _, 1, _ | 3, _, 0, _
-        | 0, _, 0, _ | 0, _, 1, _ | 0, _, 2, _
-        | 1, _, 0, _ | 1, _, 1, _ | 1, _, 3, _
-        | 2, _, 0, _ | 2, _, 2, _ | 2, _, 3, _
-        | 3, _, 1, _ | 3, _, 2, _ | 3, _, 3, _ => ext <;> simp <;> poly_ring_r
+        rw [hU4perm]
+        exact SmgSignedPerm.transpose_eq_neg_of_invol (by decide)
       have hU4Unitary : IsUnitaryMat U4 := by
         have hadj : cAdjoint U4 = smg_ofRealMat (transpose (intCastMat smg_nf4_U_T : Mat 4 4 R)) :=
           smg_cAdjoint_ofRealMat _
@@ -1457,28 +1330,21 @@ theorem smg_nf4_clifford_kramers_and_classification {R : Type} [LinearOrderedCom
           · subst h; simp only [↓reduceIte, neg_neg, ofReal_one]
           · simp only [h, ↓reduceIte, neg_zero, ofReal_zero]
       refine ⟨?_, ?_, ?_⟩
-      · apply hCZero2
-        have hflip : cInner psi phi = -(cInner psi phi) := by
-          unfold cInner phi cMatVec
-          calc finSum (fun i => conj (psi i) * finSum (fun j => U4 i j * conj (psi j)))
-              = finSum (fun i => finSum (fun j => conj (psi i) * (U4 i j * conj (psi j)))) :=
-                  finSum_congr (fun i => (finSum_mul_left _ _).symm)
-            _ = finSum (fun j => finSum (fun i => conj (psi i) * (U4 i j * conj (psi j)))) :=
-                  finSum_comm _
-            _ = finSum (fun j => finSum (fun i => -(conj (psi j) * (U4 j i * conj (psi i))))) := by
-                  refine finSum_congr (fun j => finSum_congr (fun i => ?_))
-                  have hji : U4 i j = -(U4 j i) := congrFun (congrFun hU4Skew j) i
-                  rw [hji]; poly_ring_r
-            _ = -(finSum (fun j => conj (psi j) * finSum (fun i => U4 j i * conj (psi i)))) := by
-                  rw [← finSum_neg]
-                  refine finSum_congr (fun j => ?_)
-                  rw [← finSum_mul_left, ← finSum_neg]
-        rw [natCast_two_eq_one_add_one]
-        calc ofReal (1 + 1) * cInner psi phi
-            = cInner psi phi + cInner psi phi := by
-                rw [ofReal_add, ofReal_one, right_distrib, one_mul]
-          _ = cInner psi phi + -(cInner psi phi) := by conv => lhs; rhs; rw [hflip]
-          _ = 0 := add_neg _
+      · apply hZeroOfNeg
+        unfold cInner phi cMatVec
+        calc finSum (fun i => conj (psi i) * finSum (fun j => U4 i j * conj (psi j)))
+            = finSum (fun i => finSum (fun j => conj (psi i) * (U4 i j * conj (psi j)))) :=
+                finSum_congr (fun i => (finSum_mul_left _ _).symm)
+          _ = finSum (fun j => finSum (fun i => conj (psi i) * (U4 i j * conj (psi j)))) :=
+                finSum_comm _
+          _ = finSum (fun j => finSum (fun i => -(conj (psi j) * (U4 j i * conj (psi i))))) := by
+                refine finSum_congr (fun j => finSum_congr (fun i => ?_))
+                have hji : U4 i j = -(U4 j i) := congrFun (congrFun hU4Skew j) i
+                rw [hji]; poly_ring_r
+          _ = -(finSum (fun j => conj (psi j) * finSum (fun i => U4 j i * conj (psi i)))) := by
+                rw [← finSum_neg]
+                refine finSum_congr (fun j => ?_)
+                rw [← finSum_mul_left, ← finSum_neg]
       · show cNormSq (cMatVec U4 (smg_conjVec psi)) = cNormSq psi
         rw [cNormSq_cMatVec_of_unitary hU4Unitary, smg_cNormSq_conjVec]
       · have hHU : matMul H U4 = matMul U4 (smg_conjMat H) := by
@@ -1699,17 +1565,13 @@ theorem smg_nf6_clifford_and_J6_properties {R : Type} [LinearOrderedCommRing R] 
     funext r c
     have hrc := congrFun (congrFun hanti r) c
     simp only [matAdd, matZero] at hrc ⊢
-    simp only [matScale, smg_ofRealMat, cImag]
-    ext
-    · simp only [add_re, mul_re, mul_im, ofReal_re, ofReal_im, zero_re]
-      calc (0 * (0 * matMul (smg_alpha ⟨j.val, by omega⟩) (smg_alpha ⟨k.val, by omega⟩) r c - 1 * 0) -
-              1 * (0 * 0 + 1 * matMul (smg_alpha ⟨j.val, by omega⟩) (smg_alpha ⟨k.val, by omega⟩) r c)) +
-           (0 * (0 * matMul (smg_alpha ⟨k.val, by omega⟩) (smg_alpha ⟨j.val, by omega⟩) r c - 1 * 0) -
-              1 * (0 * 0 + 1 * matMul (smg_alpha ⟨k.val, by omega⟩) (smg_alpha ⟨j.val, by omega⟩) r c))
-          = -(matMul (smg_alpha ⟨j.val, by omega⟩) (smg_alpha ⟨k.val, by omega⟩) r c +
-              matMul (smg_alpha ⟨k.val, by omega⟩) (smg_alpha ⟨j.val, by omega⟩) r c) := by poly_ring_r
-        _ = 0 := by rw [hrc]; rfl
-    · simp only [add_im, mul_re, mul_im, ofReal_re, ofReal_im, zero_im]; poly_ring_r
+    simp only [matScale, smg_ofRealMat]
+    calc cImag * (cImag * ofReal (matMul (smg_alpha ⟨j.val, by omega⟩) (smg_alpha ⟨k.val, by omega⟩) r c)) +
+         cImag * (cImag * ofReal (matMul (smg_alpha ⟨k.val, by omega⟩) (smg_alpha ⟨j.val, by omega⟩) r c))
+        = (cImag * cImag) * ofReal (matMul (smg_alpha ⟨j.val, by omega⟩) (smg_alpha ⟨k.val, by omega⟩) r c +
+            matMul (smg_alpha ⟨k.val, by omega⟩) (smg_alpha ⟨j.val, by omega⟩) r c) := by
+          rw [ofReal_add]; poly_ring_r
+      _ = 0 := by rw [hrc, ofReal_zero, mul_zero]
   · intro q
     have hqPerm : smg_nf6_quartics q =
         let (a, b, c, d) := smg_nf6_quads15 q
@@ -2528,7 +2390,7 @@ theorem smg_fkH_unique_gapped_ground_state {R : Type} [LinearOrderedCommRing R] 
   · intro hOrth
     have hnn := hMR_quad ▸ hMR_nn
     rw [hOrth, mul_zero, mul_zero, add_zero] at hnn
-    apply le_of_mul_le_mul_pos_left_bp (natCast_pos (n := 8) (by decide))
+    apply le_of_mul_le_mul_left_pos (natCast_pos (n := 8) (by decide))
     rwa [mul_zero]
   · intro hPar hOrth
     have hHRform : HR = matSub (matAdd (matId 16) PR) (matScale (natCast 2) (projKet OmR)) := by
@@ -2644,20 +2506,20 @@ open CommRingOps ComplexPair LinearOrderedCommRing
 
 /-- Two-octet tensor-sum SMG Hamiltonian `H_16 = H_FK ⊗ I_16 + I_16 ⊗ H_FK` on `Fin (16 * 16)`. -/
 def smg_H16 {R : Type} [CommRingOps R] : Mat (16 * 16) (16 * 16) R :=
-  matAdd (matKron (intCastMat smg_fidkowskiKitaevH) (matId 16))
-         (matKron (matId 16) (intCastMat smg_fidkowskiKitaevH))
+  matAdd (rectMatKron (intCastMat smg_fidkowskiKitaevH) (matId 16))
+         (rectMatKron (matId 16) (intCastMat smg_fidkowskiKitaevH))
 
 /-- Product ground state `Omega_16 = Omega ⊗ Omega` on `Fin (16 * 16)` (`||Omega_16||^2 = 64`). -/
 def smg_Omega16 {R : Type} [CommRingOps R] : Fin (16 * 16) → R :=
-  vecKron (smg_castVec smg_fkGroundState) (smg_castVec smg_fkGroundState)
+  rectVecKron (smg_castVec smg_fkGroundState) (smg_castVec smg_fkGroundState)
 
 /-- First-octet Majorana operator `a_j = gamma_j ⊗ I_16` on `Fin (16 * 16)`. -/
 def smg_majorana16_A {R : Type} [CommRingOps R] (a : Fin 8) : Mat (16 * 16) (16 * 16) R :=
-  matKron (intCastMat (smg_gamma a)) (matId 16)
+  rectMatKron (intCastMat (smg_gamma a)) (matId 16)
 
 /-- Second-octet graded Majorana operator `b_k = P_8 ⊗ gamma_k` on `Fin (16 * 16)`. -/
 def smg_majorana16_B {R : Type} [CommRingOps R] (b : Fin 8) : Mat (16 * 16) (16 * 16) R :=
-  matKron (intCastMat smg_fermionParity) (intCastMat (smg_gamma b))
+  rectMatKron (intCastMat smg_fermionParity) (intCastMat (smg_gamma b))
 
 /-- Exact `Cl_{16,0}` Clifford algebra relations for the 16 graded Majorana operators
     `smg_majorana16_A`, `smg_majorana16_B` on `Fin (16 * 16)` over any `CommRingOps R`. -/
@@ -2678,18 +2540,18 @@ theorem smg_majorana16_clifford_relations {R : Type} [CommRingOps R] :
   · intro a
     refine ⟨?_, ?_⟩
     · unfold smg_majorana16_A
-      rw [transpose_matKron, transpose_matId, (smg_gamma_clifford_relations_ring (R := R)).1 a]
+      rw [rectMatKron_transpose, transpose_matId, (smg_gamma_clifford_relations_ring (R := R)).1 a]
     · unfold smg_majorana16_A
-      rw [matKron_mul, matMul_id_left, (smg_gamma_clifford_relations_ring (R := R)).2.1 a, matKron_id]
+      rw [rectMatKron_mul, matMul_id_left, (smg_gamma_clifford_relations_ring (R := R)).2.1 a, rectMatKron_id]
   · intro b
     refine ⟨?_, ?_⟩
     · unfold smg_majorana16_B
-      rw [transpose_matKron, hP8sym, (smg_gamma_clifford_relations_ring (R := R)).1 b]
+      rw [rectMatKron_transpose, hP8sym, (smg_gamma_clifford_relations_ring (R := R)).1 b]
     · unfold smg_majorana16_B
-      rw [matKron_mul, hP8sq, (smg_gamma_clifford_relations_ring (R := R)).2.1 b, matKron_id]
+      rw [rectMatKron_mul, hP8sq, (smg_gamma_clifford_relations_ring (R := R)).2.1 b, rectMatKron_id]
   · intro a b
     unfold smg_majorana16_A smg_majorana16_B
-    rw [matKron_mul, matKron_mul, matMul_id_left, matMul_id_right, ← smg_matKron_add_left,
+    rw [rectMatKron_mul, rectMatKron_mul, matMul_id_left, matMul_id_right, ← smg_matKron_add_left,
         ← intCastMat_mul, ← intCastMat_mul, ← smg_castMat_add]
     have hanti : matAdd (matMul (smg_gamma a) smg_fermionParity)
                         (matMul smg_fermionParity (smg_gamma a)) = matZero 16 16 := by
@@ -2697,9 +2559,10 @@ theorem smg_majorana16_clifford_relations {R : Type} [CommRingOps R] :
       exact smg_fermionParity_eq_Z_kron_I8.2.2.2 a
     rw [hanti, smg_castMat_zero, smg_matKron_zero_left]
 
-/-- **Two-Octet (`16`-Majorana / `16`-Weyl) Mirror Gapping & `SM16` Synchronization Theorem
-    (`smg_chiral_16mode_mirror_gapping_and_sm16_weld`)**:
-    Over any `LinearOrderedCommRing R`:
+/-- **Two-Octet (`16`-Majorana) Fidkowski-Kitaev Gap & Condensate Theorem
+    (`smg_two_octet_16majorana_gap`)**:
+    Over any `LinearOrderedCommRing R`, for the decoupled two-octet tensor-sum Hamiltonian
+    `H_16 = H_FK ⊗ I_16 + I_16 ⊗ H_FK` on `16` real Majorana modes:
     1. Exact ground state: `H_16 Omega_16 = (-28) * Omega_16` and `||Omega_16||^2 = 64`.
     2. Exact variational spectral gap `Delta E = 14 > 0` above `E_0 = -28` and strict 1D uniqueness:
        for every `Psi : Fin (16 * 16) → R`:
@@ -2708,13 +2571,8 @@ theorem smg_majorana16_clifford_relations {R : Type} [CommRingOps R] :
        - `H_16 Psi = (-28) * Psi -> 64 * Psi = <Omega_16, Psi> * Omega_16`.
     3. Exact vanishing of all intra-block (`A-A`, `B-B`) and inter-block (`A-B`, both ungraded
        `gamma_a ⊗ gamma_b` and graded `a_a * b_b`) bilinear mass condensates on `Omega_16`
-       (both real quadratic forms and Hermitian `i * bilinear` expectations over `ComplexPair R`).
-    4. Synchronized perturbative + non-perturbative `16`-Weyl `SM16` threshold:
-       `SM15` has `15` Weyl fermions (`U(1)_{B-L}^3 = -27 ≠ 0`, `15 % 16 ≠ 0`, `15 % 8 ≠ 0`),
-       whereas extending `SM15` by `btf_smNeutralSinglet q` yields `16` Weyl fermions (`16 % 16 = 0`)
-       and simultaneously cancels `Grav^2(B-L) = 0`, `U(1)_{B-L}^3 = 0`, and `N_Weyl % 16 = 0`
-       iff `q = 3` (`SM16 = SM15 + nu_R^c`). -/
-theorem smg_chiral_16mode_mirror_gapping_and_sm16_weld {R : Type} [LinearOrderedCommRing R] :
+       (both real quadratic forms and Hermitian `i * bilinear` expectations over `ComplexPair R`). -/
+theorem smg_two_octet_16majorana_gap {R : Type} [LinearOrderedCommRing R] :
     (rectMatVec (smg_H16 (R := R)) smg_Omega16 = (fun idx => -(natCast 28) * smg_Omega16 idx) ∧
      ringVecNormSq (smg_Omega16 (R := R)) = natCast 64) ∧
     (∀ Psi : Fin (16 * 16) → R,
@@ -2728,8 +2586,8 @@ theorem smg_chiral_16mode_mirror_gapping_and_sm16_weld {R : Type} [LinearOrdered
         ∀ idx : Fin (16 * 16), natCast 64 * Psi idx = ringVecDot smg_Omega16 Psi * smg_Omega16 idx)) ∧
     ((∀ a b : Fin 8,
         let B_ungr : Mat (16 * 16) (16 * 16) R :=
-          matMul (matKron (intCastMat (smg_gamma a)) (matId 16))
-                 (matKron (matId 16) (intCastMat (smg_gamma b)))
+          matMul (rectMatKron (intCastMat (smg_gamma a)) (matId 16))
+                 (rectMatKron (matId 16) (intCastMat (smg_gamma b)))
         let B_grad : Mat (16 * 16) (16 * 16) R :=
           matMul (smg_majorana16_A a) (smg_majorana16_B b)
         btf_quadForm B_ungr smg_Omega16 = 0 ∧
@@ -2746,19 +2604,7 @@ theorem smg_chiral_16mode_mirror_gapping_and_sm16_weld {R : Type} [LinearOrdered
         cInner (smg_ofRealVec (smg_Omega16 (R := R)))
           (cMatVec (matScale cImag (smg_ofRealMat BA)) (smg_ofRealVec smg_Omega16)) = 0 ∧
         cInner (smg_ofRealVec (smg_Omega16 (R := R)))
-          (cMatVec (matScale cImag (smg_ofRealMat BB)) (smg_ofRealVec smg_Omega16)) = 0)) ∧
-    (btf_weylCount btf_sm15Reps = 15 ∧
-     btf_cubicAnomaly btf_sm15Reps (fun m => m.bl3) = -27 ∧
-     btf_weylCount btf_sm15Reps % 16 ≠ 0 ∧
-     btf_weylCount btf_sm15Reps % 8 ≠ 0 ∧
-     btf_weylCount btf_sm16Reps = 16 ∧
-     btf_weylCount btf_sm16Reps % 16 = 0 ∧
-     ∀ q : Int,
-       let ext := btf_sm15Reps ++ [btf_smNeutralSinglet q]
-       btf_weylCount ext = 16 ∧
-       ((btf_gravAnomaly ext (fun m => m.bl3) = 0 ∧
-         btf_cubicAnomaly ext (fun m => m.bl3) = 0 ∧
-         btf_weylCount ext % 16 = 0) ↔ q = 3)) := by
+          (cMatVec (matScale cImag (smg_ofRealMat BB)) (smg_ofRealVec smg_Omega16)) = 0)) := by
   let HR : Mat 16 16 R := intCastMat smg_fidkowskiKitaevH
   let OmR : Fin 16 → R := smg_castVec smg_fkGroundState
   let MR : Mat 16 16 R := intCastMat smg_fkGapMatrix
@@ -2805,63 +2651,63 @@ theorem smg_chiral_16mode_mirror_gapping_and_sm16_weld {R : Type} [LinearOrdered
   let R16 : Mat (16 * 16) (16 * 16) R :=
     matSub (matScale (natCast 64) (matId (16 * 16))) (projKet (smg_Omega16 (R := R)))
   have h64Id : matScale (natCast 64) (matAdd (smg_H16 (R := R)) (matScale (natCast 28) (matId (16 * 16)))) =
-      matAdd (matAdd (matScale (natCast 8) (matKron MR (matId 16)))
-                     (matScale (natCast 8) (matKron (matId 16) MR)))
-             (matAdd (matScale (natCast 14) (matKron QR QR))
+      matAdd (matAdd (matScale (natCast 8) (rectMatKron MR (matId 16)))
+                     (matScale (natCast 8) (rectMatKron (matId 16) MR)))
+             (matAdd (matScale (natCast 14) (rectMatKron QR QR))
                      (matScale (natCast 14) R16)) := by
-    have hIdSplit : matId (16 * 16) (R := R) = matKron (matId 16) (matId 16) := (matKron_id 16 16).symm
+    have hIdSplit : matId (16 * 16) (R := R) = rectMatKron (matId 16) (matId 16) := (rectMatKron_id 16 16).symm
     have h8I : matScale (natCast 8) (matId 16 (R := R)) = matAdd QR (projKet OmR) := by
       funext i j; simp only [QR, matAdd, matSub, matScale]; poly_ring_r
-    have hProj16 : projKet (smg_Omega16 (R := R)) = matKron (projKet OmR) (projKet OmR) :=
-      (matKron_projKet OmR OmR).symm
+    have hProj16 : projKet (smg_Omega16 (R := R)) = rectMatKron (projKet OmR) (projKet OmR) :=
+      (rectMatKron_projKet OmR OmR).symm
     have hLHS : matScale (natCast 64) (matAdd (smg_H16 (R := R)) (matScale (natCast 28) (matId (16 * 16)))) =
-        matAdd (matKron (matScale (natCast 8) (matAdd HR (matScale (natCast 14) (matId 16))))
+        matAdd (rectMatKron (matScale (natCast 8) (matAdd HR (matScale (natCast 14) (matId 16))))
                         (matScale (natCast 8) (matId 16)))
-               (matKron (matScale (natCast 8) (matId 16))
+               (rectMatKron (matScale (natCast 8) (matId 16))
                         (matScale (natCast 8) (matAdd HR (matScale (natCast 14) (matId 16))))) := by
-      rw [matKron_scale_left, matKron_scale_right, matKron_scale_left, matKron_scale_right,
-          smg_matKron_add_left, smg_matKron_add_right, matKron_scale_left, matKron_scale_right,
-          matKron_id]
+      rw [rectMatKron_scale_left, rectMatKron_scale_right, rectMatKron_scale_left, rectMatKron_scale_right,
+          smg_matKron_add_left, smg_matKron_add_right, rectMatKron_scale_left, rectMatKron_scale_right,
+          rectMatKron_id]
       unfold smg_H16
       funext r c; simp only [matAdd, matScale]; poly_ring_r
     rw [hLHS, h8Shift]
-    have hA : matKron (matAdd MR (matScale (natCast 14) QR)) (matScale (natCast 8) (matId 16)) =
-        matAdd (matScale (natCast 8) (matKron MR (matId 16)))
-               (matScale (natCast 14) (matKron QR (matAdd QR (projKet OmR)))) := by
-      rw [smg_matKron_add_left, matKron_scale_right, matKron_scale_left, h8I]
-    have hB : matKron (matScale (natCast 8) (matId 16)) (matAdd MR (matScale (natCast 14) QR)) =
-        matAdd (matScale (natCast 8) (matKron (matId 16) MR))
-               (matScale (natCast 14) (matKron (matAdd QR (projKet OmR)) QR)) := by
-      rw [smg_matKron_add_right, matKron_scale_left, matKron_scale_right, h8I]
-    have hR16eq : R16 = matAdd (matAdd (matKron QR QR) (matKron QR (projKet OmR)))
-                               (matKron (projKet OmR) QR) := by
+    have hA : rectMatKron (matAdd MR (matScale (natCast 14) QR)) (matScale (natCast 8) (matId 16)) =
+        matAdd (matScale (natCast 8) (rectMatKron MR (matId 16)))
+               (matScale (natCast 14) (rectMatKron QR (matAdd QR (projKet OmR)))) := by
+      rw [smg_matKron_add_left, rectMatKron_scale_right, rectMatKron_scale_left, h8I]
+    have hB : rectMatKron (matScale (natCast 8) (matId 16)) (matAdd MR (matScale (natCast 14) QR)) =
+        matAdd (matScale (natCast 8) (rectMatKron (matId 16) MR))
+               (matScale (natCast 14) (rectMatKron (matAdd QR (projKet OmR)) QR)) := by
+      rw [smg_matKron_add_right, rectMatKron_scale_left, rectMatKron_scale_right, h8I]
+    have hR16eq : R16 = matAdd (matAdd (rectMatKron QR QR) (rectMatKron QR (projKet OmR)))
+                               (rectMatKron (projKet OmR) QR) := by
       have h64 : matScale (natCast 64) (matId (16 * 16) (R := R)) =
-          matKron (matAdd QR (projKet OmR)) (matAdd QR (projKet OmR)) := by
-        rw [← h8I, matKron_scale_left, matKron_scale_right, matKron_id]
+          rectMatKron (matAdd QR (projKet OmR)) (matAdd QR (projKet OmR)) := by
+        rw [← h8I, rectMatKron_scale_left, rectMatKron_scale_right, rectMatKron_id]
         funext r c; simp only [matScale]; poly_ring_r
       simp only [R16, h64, hProj16, smg_matKron_add_left, smg_matKron_add_right]
       funext r c; simp only [matAdd, matSub]; poly_ring_r
     rw [hA, hB, hR16eq, smg_matKron_add_right, smg_matKron_add_left]
     funext r c; simp only [matAdd, matScale]; poly_ring_r
   -- Verify symmetry and scaled idempotence of the four SOS summands
-  have hMI_sym : transpose (matKron MR (matId 16)) = matKron MR (matId 16) := by
-    rw [transpose_matKron, hMR_sym, transpose_matId]
-  have hMI_sq : matMul (matKron MR (matId 16)) (matKron MR (matId 16)) =
-      matScale (natCast 16) (matKron MR (matId 16)) := by
-    rw [matKron_mul, hMR_sq, matMul_id_left, matKron_scale_left]
-  have hIM_sym : transpose (matKron (matId 16) MR) = matKron (matId 16) MR := by
-    rw [transpose_matKron, transpose_matId, hMR_sym]
-  have hIM_sq : matMul (matKron (matId 16) MR) (matKron (matId 16) MR) =
-      matScale (natCast 16) (matKron (matId 16) MR) := by
-    rw [matKron_mul, matMul_id_left, hMR_sq, matKron_scale_right]
-  have hQQ_sym : transpose (matKron QR QR) = matKron QR QR := by
-    rw [transpose_matKron, hQR_sym]
-  have hQQ_sq : matMul (matKron QR QR) (matKron QR QR) = matScale (natCast 64) (matKron QR QR) := by
-    rw [matKron_mul, hQR_sq, matKron_scale_left, matKron_scale_right]
+  have hMI_sym : transpose (rectMatKron MR (matId 16)) = rectMatKron MR (matId 16) := by
+    rw [rectMatKron_transpose, hMR_sym, transpose_matId]
+  have hMI_sq : matMul (rectMatKron MR (matId 16)) (rectMatKron MR (matId 16)) =
+      matScale (natCast 16) (rectMatKron MR (matId 16)) := by
+    rw [rectMatKron_mul, hMR_sq, matMul_id_left, rectMatKron_scale_left]
+  have hIM_sym : transpose (rectMatKron (matId 16) MR) = rectMatKron (matId 16) MR := by
+    rw [rectMatKron_transpose, transpose_matId, hMR_sym]
+  have hIM_sq : matMul (rectMatKron (matId 16) MR) (rectMatKron (matId 16) MR) =
+      matScale (natCast 16) (rectMatKron (matId 16) MR) := by
+    rw [rectMatKron_mul, matMul_id_left, hMR_sq, rectMatKron_scale_right]
+  have hQQ_sym : transpose (rectMatKron QR QR) = rectMatKron QR QR := by
+    rw [rectMatKron_transpose, hQR_sym]
+  have hQQ_sq : matMul (rectMatKron QR QR) (rectMatKron QR QR) = matScale (natCast 64) (rectMatKron QR QR) := by
+    rw [rectMatKron_mul, hQR_sq, rectMatKron_scale_left, rectMatKron_scale_right]
     funext r c; simp only [matScale]; poly_ring_r
   have hOm16Norm : ringVecNormSq (smg_Omega16 (R := R)) = natCast 64 := by
     unfold ringVecNormSq smg_Omega16
-    rw [ketDot_vecKron]
+    rw [ringVecDot_rectVecKron]
     change ringVecNormSq OmR * ringVecNormSq OmR = natCast 64
     rw [hOmNorm]; poly_ring_r
   have hR16_sym : transpose R16 = R16 := by
@@ -2874,30 +2720,30 @@ theorem smg_chiral_16mode_mirror_gapping_and_sm16_weld {R : Type} [LinearOrdered
       matMul_id_left, matMul_id_right, smg_matMul_projKet_projKet, hOm16Norm]
     funext r c; simp only [matSub, matScale]
     generalize (matId (16 * 16) (R := R)) r c = iv; generalize projKet (smg_Omega16 (R := R)) r c = pv; poly_ring_r
-  refine ⟨⟨?_, hOm16Norm⟩, ?_, ⟨?_, ?_⟩, ?_⟩
+  refine ⟨⟨?_, hOm16Norm⟩, ?_, ⟨?_, ?_⟩⟩
   · -- Part 1: H_16 Omega_16 = (-28) * Omega_16
     unfold smg_H16 smg_Omega16
-    rw [rectMatVec_add_left, matVec_matKron, matVec_matKron, rectMatVec_id]
-    change (fun idx => vecKron (rectMatVec HR OmR) OmR idx + vecKron OmR (rectMatVec HR OmR) idx) =
-      (fun idx => -(natCast 28) * vecKron OmR OmR idx)
+    rw [rectMatVec_add_left, rectMatVec_kron, rectMatVec_kron, rectMatVec_id]
+    change (fun idx => rectVecKron (rectMatVec HR OmR) OmR idx + rectVecKron OmR (rectMatVec HR OmR) idx) =
+      (fun idx => -(natCast 28) * rectVecKron OmR OmR idx)
     rw [hHR_Om]
     funext idx
-    simp only [vecKron]
+    simp only [rectVecKron]
     poly_ring_r
   · -- Part 2: Universal variational gap & strict 1D uniqueness
     intro Psi
     have h64Quad : natCast 64 *
         btf_quadForm (matAdd (smg_H16 (R := R)) (matScale (natCast 28) (matId (16 * 16)))) Psi =
-        (natCast 8 * btf_quadForm (matKron MR (matId 16)) Psi +
-         natCast 8 * btf_quadForm (matKron (matId 16) MR) Psi) +
-        (natCast 14 * btf_quadForm (matKron QR QR) Psi +
+        (natCast 8 * btf_quadForm (rectMatKron MR (matId 16)) Psi +
+         natCast 8 * btf_quadForm (rectMatKron (matId 16) MR) Psi) +
+        (natCast 14 * btf_quadForm (rectMatKron QR QR) Psi +
          natCast 14 * btf_quadForm R16 Psi) := by
       rw [← btf_quadForm_scale, h64Id, btf_quadForm_add, btf_quadForm_add, btf_quadForm_add,
           btf_quadForm_scale, btf_quadForm_scale, btf_quadForm_scale, btf_quadForm_scale]
     have hExtraNN : le 0
-        ((natCast 8 * btf_quadForm (matKron MR (matId 16)) Psi +
-          natCast 8 * btf_quadForm (matKron (matId 16) MR) Psi) +
-         natCast 14 * btf_quadForm (matKron QR QR) Psi) :=
+        ((natCast 8 * btf_quadForm (rectMatKron MR (matId 16)) Psi +
+          natCast 8 * btf_quadForm (rectMatKron (matId 16) MR) Psi) +
+         natCast 14 * btf_quadForm (rectMatKron QR QR) Psi) :=
       add_nonneg
         (add_nonneg
           (mul_nonneg (natCast_nonneg 8)
@@ -2914,14 +2760,14 @@ theorem smg_chiral_16mode_mirror_gapping_and_sm16_weld {R : Type} [LinearOrdered
             ringVecDot (smg_Omega16 (R := R)) Psi * ringVecDot smg_Omega16 Psi))
           (natCast 64 * btf_quadForm (matAdd (smg_H16 (R := R)) (matScale (natCast 28) (matId (16 * 16)))) Psi) := by
       rw [← hR16Quad, h64Quad, le_iff_sub_nonneg]
-      have hsub : ((natCast 8 * btf_quadForm (matKron MR (matId 16)) Psi +
-                    natCast 8 * btf_quadForm (matKron (matId 16) MR) Psi) +
-                   (natCast 14 * btf_quadForm (matKron QR QR) Psi +
+      have hsub : ((natCast 8 * btf_quadForm (rectMatKron MR (matId 16)) Psi +
+                    natCast 8 * btf_quadForm (rectMatKron (matId 16) MR) Psi) +
+                   (natCast 14 * btf_quadForm (rectMatKron QR QR) Psi +
                     natCast 14 * btf_quadForm R16 Psi)) -
                   natCast 14 * btf_quadForm R16 Psi =
-                  (natCast 8 * btf_quadForm (matKron MR (matId 16)) Psi +
-                   natCast 8 * btf_quadForm (matKron (matId 16) MR) Psi) +
-                  natCast 14 * btf_quadForm (matKron QR QR) Psi := by poly_ring_r
+                  (natCast 8 * btf_quadForm (rectMatKron MR (matId 16)) Psi +
+                   natCast 8 * btf_quadForm (rectMatKron (matId 16) MR) Psi) +
+                  natCast 14 * btf_quadForm (rectMatKron QR QR) Psi := by poly_ring_r
       rw [hsub]
       exact hExtraNN
     refine ⟨hGapMain, ?_, ?_⟩
@@ -2931,7 +2777,7 @@ theorem smg_chiral_16mode_mirror_gapping_and_sm16_weld {R : Type} [LinearOrdered
       have h2 : natCast 14 * (natCast 64 * ringVecNormSq Psi) =
           natCast 64 * (natCast 14 * ringVecNormSq Psi) := by poly_ring_r
       rw [h2] at h1
-      exact le_of_mul_le_mul_pos_left_bp (natCast_pos (n := 64) (by decide)) h1
+      exact le_of_mul_le_mul_left_pos (natCast_pos (n := 64) (by decide)) h1
     · intro hEig
       have hShift0 : btf_quadForm (matAdd (smg_H16 (R := R)) (matScale (natCast 28) (matId (16 * 16)))) Psi = 0 := by
         unfold btf_quadForm
@@ -2965,11 +2811,11 @@ theorem smg_chiral_16mode_mirror_gapping_and_sm16_weld {R : Type} [LinearOrdered
       exact (sub_eq_zero_iff _ _).mp hi
   · -- Part 3A: Inter-block condensates vanish on Omega_16
     intro a b B_ungr B_grad
-    have hUngrEq : B_ungr = matKron (intCastMat (smg_gamma a)) (intCastMat (smg_gamma b)) := by
-      simp only [B_ungr, matKron_mul, matMul_id_left, matMul_id_right]
+    have hUngrEq : B_ungr = rectMatKron (intCastMat (smg_gamma a)) (intCastMat (smg_gamma b)) := by
+      simp only [B_ungr, rectMatKron_mul, matMul_id_left, matMul_id_right]
     have hGradEq : B_grad =
-        matKron (matMul (intCastMat (smg_gamma a)) PR) (intCastMat (smg_gamma b)) := by
-      simp only [B_grad, smg_majorana16_A, smg_majorana16_B, matKron_mul, matMul_id_left, PR]
+        rectMatKron (matMul (intCastMat (smg_gamma a)) PR) (intCastMat (smg_gamma b)) := by
+      simp only [B_grad, smg_majorana16_A, smg_majorana16_B, rectMatKron_mul, matMul_id_left, PR]
     have hSingleA : btf_quadForm (intCastMat (smg_gamma a) : Mat 16 16 R) OmR = 0 :=
       smg_fkGroundState_zero_single_majorana a
     have hSingleB : btf_quadForm (intCastMat (smg_gamma b) : Mat 16 16 R) OmR = 0 :=
@@ -2997,11 +2843,11 @@ theorem smg_chiral_16mode_mirror_gapping_and_sm16_weld {R : Type} [LinearOrdered
     have hP8sq : matMul PR PR = matId 16 := by
       show matMul (intCastMat smg_fermionParity) (intCastMat smg_fermionParity) = matId 16
       rw [← intCastMat_mul, smg_fermionParity_eq_Z_kron_I8.2.2.1, intCastMat_id]
-    have hBAeq : BA = matKron (intCastMat (matMul (smg_gamma a) (smg_gamma b))) (matId 16) := by
-      simp only [BA, smg_majorana16_A, matKron_mul, matMul_id_left, intCastMat_mul]
-    have hBBeq : BB = matKron (matId 16) (intCastMat (matMul (smg_gamma a) (smg_gamma b))) := by
-      simp only [BB, smg_majorana16_B, matKron_mul, intCastMat_mul]
-      change matKron (matMul PR PR) _ = _
+    have hBAeq : BA = rectMatKron (intCastMat (matMul (smg_gamma a) (smg_gamma b))) (matId 16) := by
+      simp only [BA, smg_majorana16_A, rectMatKron_mul, matMul_id_left, intCastMat_mul]
+    have hBBeq : BB = rectMatKron (matId 16) (intCastMat (matMul (smg_gamma a) (smg_gamma b))) := by
+      simp only [BB, smg_majorana16_B, rectMatKron_mul, intCastMat_mul]
+      change rectMatKron (matMul PR PR) _ = _
       rw [hP8sq]
     have hBil0 : btf_quadForm (intCastMat (matMul (smg_gamma a) (smg_gamma b)) : Mat 16 16 R) OmR = 0 :=
       (smg_fkGroundState_zero_bilinear_condensates (R := R) a b hne).1
@@ -3022,26 +2868,43 @@ theorem smg_chiral_16mode_mirror_gapping_and_sm16_weld {R : Type} [LinearOrdered
     · rw [cMatVec_scale_mat, cInner_scale_right, smg_cMatVec_ofReal, smg_cInner_ofReal]
       change cImag * ofReal (btf_quadForm BB smg_Omega16) = 0
       rw [hBB0, ofReal_zero, mul_zero]
-  · -- Part 4: Synchronized SM15 vs. SM16 = SM15 + nu_R^c anomaly & mod-16 Weyl threshold weld
-    have h15 : btf_weylCount btf_sm15Reps = 15 := btf_sm15_all_hypercharge_anomalies_vanish.1
-    have h16 : btf_weylCount btf_sm16Reps = 16 := btf_sm16_nuR_cancels_all_anomalies.1
-    refine ⟨h15, btf_sm15_bl_grav_and_cubic_anomalous.2.2.1,
-            by rw [h15]; decide, by rw [h15]; decide, h16, by rw [h16]; decide, ?_⟩
-    intro q ext
-    have hWeylExt : btf_weylCount ext = 16 := by
-      unfold ext btf_weylCount
-      rw [btf_repSum_append]
-      change btf_weylCount btf_sm15Reps +
-        btf_repSum [btf_smNeutralSinglet q] (fun m => m.mult) = 16
-      rw [h15]
-      simp [btf_repSum, btf_smNeutralSinglet, BtfWeylMultiplet.mult]
-    have hUniq := btf_unique_singlet_completing_sm16 q
-    refine ⟨hWeylExt, ?_⟩
-    constructor
-    · rintro ⟨hGrav, _, _⟩
-      exact hUniq.2.2.1.mp hGrav
-    · intro hq
-      exact ⟨hUniq.2.2.1.mpr hq, hUniq.2.2.2.1.mpr hq, by rw [hWeylExt]; decide⟩
+
+/-- Separate arithmetic remark comparing the `15` vs. `16 = 2 * 8` Weyl-component counts of
+    `btf_sm15Reps` and `btf_sm16Reps` from `PvPCore.BaryogenesisTsirelsonFirewall`
+    (this is purely an arithmetic divisibility and `B-L` anomaly check, distinct from the
+    0+1D two-octet Majorana Hamiltonian `smg_H16` in `smg_two_octet_16majorana_gap`). -/
+theorem smg_sm15_vs_sm16_weyl_count_arithmetic :
+    btf_weylCount btf_sm15Reps = 15 ∧
+    btf_cubicAnomaly btf_sm15Reps (fun m => m.bl3) = -27 ∧
+    btf_weylCount btf_sm15Reps % 16 ≠ 0 ∧
+    btf_weylCount btf_sm15Reps % 8 ≠ 0 ∧
+    btf_weylCount btf_sm16Reps = 16 ∧
+    btf_weylCount btf_sm16Reps % 16 = 0 ∧
+    ∀ q : Int,
+      let ext := btf_sm15Reps ++ [btf_smNeutralSinglet q]
+      btf_weylCount ext = 16 ∧
+      ((btf_gravAnomaly ext (fun m => m.bl3) = 0 ∧
+        btf_cubicAnomaly ext (fun m => m.bl3) = 0 ∧
+        btf_weylCount ext % 16 = 0) ↔ q = 3) := by
+  have h15 : btf_weylCount btf_sm15Reps = 15 := btf_sm15_all_hypercharge_anomalies_vanish.1
+  have h16 : btf_weylCount btf_sm16Reps = 16 := btf_sm16_nuR_cancels_all_anomalies.1
+  refine ⟨h15, btf_sm15_bl_grav_and_cubic_anomalous.2.2.1,
+          by rw [h15]; decide, by rw [h15]; decide, h16, by rw [h16]; decide, ?_⟩
+  intro q ext
+  have hWeylExt : btf_weylCount ext = 16 := by
+    unfold ext btf_weylCount
+    rw [btf_repSum_append]
+    change btf_weylCount btf_sm15Reps +
+      btf_repSum [btf_smNeutralSinglet q] (fun m => m.mult) = 16
+    rw [h15]
+    simp [btf_repSum, btf_smNeutralSinglet, BtfWeylMultiplet.mult]
+  have hUniq := btf_unique_singlet_completing_sm16 q
+  refine ⟨hWeylExt, ?_⟩
+  constructor
+  · rintro ⟨hGrav, _, _⟩
+    exact hUniq.2.2.1.mp hGrav
+  · intro hq
+    exact ⟨hUniq.2.2.1.mpr hq, hUniq.2.2.2.1.mpr hq, by rw [hWeylExt]; decide⟩
 
 end SmgTwoOctetAndSM16
 

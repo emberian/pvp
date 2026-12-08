@@ -6,49 +6,11 @@
 
 import PvPCore.Dyadic
 import PvPCore.FinGoI
+import PvPCore.FinProd
 
 namespace PvPCore
 
-/-! ### Part 1: Finite Permutations and Permutation Matrices -/
-
-/-- A bijection on `Fin N`. -/
-structure Perm (N : Nat) where
-  toFun : Fin N → Fin N
-  invFun : Fin N → Fin N
-  left_inv : ∀ x : Fin N, invFun (toFun x) = x
-  right_inv : ∀ y : Fin N, toFun (invFun y) = y
-
-namespace Perm
-
-def id (N : Nat) : Perm N where
-  toFun := fun x => x
-  invFun := fun x => x
-  left_inv := fun _ => rfl
-  right_inv := fun _ => rfl
-
-def symm {N : Nat} (P : Perm N) : Perm N where
-  toFun := P.invFun
-  invFun := P.toFun
-  left_inv := P.right_inv
-  right_inv := P.left_inv
-
-def comp {N : Nat} (P Q : Perm N) : Perm N where
-  toFun := fun x => P.toFun (Q.toFun x)
-  invFun := fun y => Q.invFun (P.invFun y)
-  left_inv := fun x => by rw [P.left_inv, Q.left_inv]
-  right_inv := fun y => by rw [Q.right_inv, P.right_inv]
-
-theorem injective {N : Nat} (P : Perm N) {x y : Fin N} (h : P.toFun x = P.toFun y) : x = y := by
-  have := congrArg P.invFun h
-  rwa [P.left_inv, P.left_inv] at this
-
-theorem toFun_eq_iff {N : Nat} (P : Perm N) (x y : Fin N) :
-    P.toFun x = y ↔ x = P.invFun y := by
-  constructor
-  · intro h; subst h; exact (P.left_inv x).symm
-  · intro h; subst h; exact P.right_inv y
-
-end Perm
+/-! ### Part 1: Permutation Matrices -/
 
 /-- Permutation matrix over `Nat`: `(M_P)_{y, x} = 1` iff `P(x) = y`. -/
 def permMatNat {N : Nat} (P : Perm N) : Mat N N Nat :=
@@ -125,51 +87,14 @@ theorem PermProd.injective {S C : Nat} (P : PermProd S C) {p q : Fin S × Fin C}
   have := congrArg P.invFun h
   rwa [P.left_inv, P.left_inv] at this
 
-/-- MSB-clean / LSB-catalytic encoding `Fin S × Fin C → Fin (S * C)`. -/
-def encodePair {S C : Nat} (p : Fin S × Fin C) : Fin (S * C) :=
-  ⟨p.1.val * C + p.2.val, by
-    have h1 : p.1.val + 1 ≤ S := p.1.isLt
-    have h2 : p.2.val < C := p.2.isLt
-    have hmul : (p.1.val + 1) * C ≤ S * C := Nat.mul_le_mul_right C h1
-    rw [Nat.add_mul, Nat.one_mul] at hmul
-    omega⟩
-
-/-- Decoding `Fin (S * C) → Fin S × Fin C` for `C > 0`. -/
-def decodePair {S C : Nat} (hC : 0 < C) (idx : Fin (S * C)) : Fin S × Fin C :=
-  (⟨idx.val / C, (Nat.div_lt_iff_lt_mul hC).mpr idx.isLt⟩,
-   ⟨idx.val % C, Nat.mod_lt idx.val hC⟩)
-
-theorem decodePair_encodePair {S C : Nat} (hC : 0 < C) (p : Fin S × Fin C) :
-    decodePair hC (encodePair p) = p := by
-  rcases p with ⟨⟨b, hb⟩, ⟨t, ht⟩⟩
-  unfold decodePair encodePair
-  ext
-  · dsimp only
-    rw [Nat.mul_comm b C, Nat.mul_add_div hC, Nat.div_eq_of_lt ht, Nat.add_zero]
-  · dsimp only
-    rw [Nat.mul_comm b C, Nat.mul_add_mod, Nat.mod_eq_of_lt ht]
-
-theorem encodePair_decodePair {S C : Nat} (hC : 0 < C) (idx : Fin (S * C)) :
-    encodePair (decodePair hC idx) = idx := by
-  unfold encodePair decodePair
-  ext
-  dsimp only
-  rw [Nat.mul_comm (idx.val / C) C]
-  exact Nat.div_add_mod idx.val C
-
-theorem encodePair_injective {S C : Nat} (hC : 0 < C) {p q : Fin S × Fin C}
-    (h : encodePair p = encodePair q) : p = q := by
-  have := congrArg (decodePair hC) h
-  rwa [decodePair_encodePair hC, decodePair_encodePair hC] at this
-
-/-- Convert `PermProd S C` to a linear `Perm (S * C)` via `encodePair`/`decodePair`. -/
+/-- Convert `PermProd S C` to a linear `Perm (S * C)` via `finPairEncode`/`finPairDecode`. -/
 def PermProd.toPerm {S C : Nat} (hC : 0 < C) (P : PermProd S C) : Perm (S * C) where
-  toFun := fun idx => encodePair (P.toFun (decodePair hC idx))
-  invFun := fun idx => encodePair (P.invFun (decodePair hC idx))
+  toFun := fun idx => finPairEncode (P.toFun (finPairDecode hC idx))
+  invFun := fun idx => finPairEncode (P.invFun (finPairDecode hC idx))
   left_inv := fun idx => by
-    rw [decodePair_encodePair hC, P.left_inv, encodePair_decodePair hC]
+    rw [finPairDecode_encode hC, P.left_inv, finPairEncode_decode hC]
   right_inv := fun idx => by
-    rw [decodePair_encodePair hC, P.right_inv, encodePair_decodePair hC]
+    rw [finPairDecode_encode hC, P.right_inv, finPairEncode_decode hC]
 
 /-- Exact `(S * C) × (S * C)` `Dyadic` permutation matrix of `P : PermProd S C`. -/
 def permMatProd {S C : Nat} (hC : 0 < C) (P : PermProd S C) : Mat (S * C) (S * C) Dyadic :=
@@ -187,7 +112,7 @@ theorem permMatProd_orthogonal {S C : Nat} (hC : 0 < C) (P : PermProd S C) :
 def dqc1AcceptRaw (C : Nat) (U : Mat (2 * C) (2 * C) Dyadic) : Dyadic :=
   finSum (fun tau : Fin C =>
     finSum (fun y : Fin C =>
-      let e := U (encodePair (1, y)) (encodePair (0, tau))
+      let e := U (finPairEncode (1, y)) (finPairEncode (0, tau))
       e * e))
 
 /-- Exact unnormalized DQC1 zero-outcome trace on `|0><0| ⊗ I_C`:
@@ -195,7 +120,7 @@ def dqc1AcceptRaw (C : Nat) (U : Mat (2 * C) (2 * C) Dyadic) : Dyadic :=
 def dqc1ZeroRaw (C : Nat) (U : Mat (2 * C) (2 * C) Dyadic) : Dyadic :=
   finSum (fun tau : Fin C =>
     finSum (fun y : Fin C =>
-      let e := U (encodePair (0, y)) (encodePair (0, tau))
+      let e := U (finPairEncode (0, y)) (finPairEncode (0, tau))
       e * e))
 
 /-- Exact unnormalized DQC1 `Z_0`-expectation trace `Tr((Z_0 ⊗ I_C) U (|0><0| ⊗ I_C) U^T)`. -/
@@ -254,22 +179,22 @@ theorem dqc1AcceptCount_le {C : Nat} (P : PermProd 2 C) : dqc1AcceptCount P ≤ 
 private theorem permMatProd_fiber_sum {C : Nat} (hC : 0 < C) (P : PermProd 2 C)
     (b : Fin 2) (tau : Fin C) :
     finSum (fun y : Fin C =>
-      let e := permMatProd hC P (encodePair (b, y)) (encodePair (0, tau))
+      let e := permMatProd hC P (finPairEncode (b, y)) (finPairEncode (0, tau))
       e * e) =
     Dyadic.ofNat (if (P.toFun (0, tau)).1.val == b.val then 1 else 0) := by
   have hentry : ∀ y : Fin C,
-      let e := permMatProd hC P (encodePair (b, y)) (encodePair (0, tau))
+      let e := permMatProd hC P (finPairEncode (b, y)) (finPairEncode (0, tau))
       e * e = Dyadic.ofNat (if P.toFun (0, tau) = (b, y) then 1 else 0) := by
     intro y
-    simp only [permMatProd, permMat, matOfNat, permMatNat, PermProd.toPerm, decodePair_encodePair hC]
-    have hiff : encodePair (P.toFun (0, tau)) = encodePair (b, y) ↔ P.toFun (0, tau) = (b, y) :=
-      ⟨encodePair_injective hC, congrArg encodePair⟩
+    simp only [permMatProd, permMat, matOfNat, permMatNat, PermProd.toPerm, finPairDecode_encode hC]
+    have hiff : finPairEncode (P.toFun (0, tau)) = finPairEncode (b, y) ↔ P.toFun (0, tau) = (b, y) :=
+      ⟨finPairEncode_injective, congrArg finPairEncode⟩
     by_cases h : P.toFun (0, tau) = (b, y)
     · simp only [h, ↓reduceIte]; rfl
-    · have he : encodePair (P.toFun (0, tau)) ≠ encodePair (b, y) := fun hx => h (hiff.mp hx)
+    · have he : finPairEncode (P.toFun (0, tau)) ≠ finPairEncode (b, y) := fun hx => h (hiff.mp hx)
       simp only [h, he, ↓reduceIte]; rfl
   have hfun : (fun y : Fin C =>
-      let e := permMatProd hC P (encodePair (b, y)) (encodePair (0, tau))
+      let e := permMatProd hC P (finPairEncode (b, y)) (finPairEncode (0, tau))
       e * e) =
       (fun y : Fin C => Dyadic.ofNat (if P.toFun (0, tau) = (b, y) then 1 else 0)) :=
     funext hentry
@@ -308,7 +233,7 @@ theorem dqc1AcceptRaw_permMatProd_eq_card {C : Nat} (hC : 0 < C) (P : PermProd 2
   unfold dqc1AcceptRaw
   have hfun : (fun tau : Fin C =>
       finSum (fun y : Fin C =>
-        let e := permMatProd hC P (encodePair (1, y)) (encodePair (0, tau))
+        let e := permMatProd hC P (finPairEncode (1, y)) (finPairEncode (0, tau))
         e * e)) =
       (fun tau : Fin C => Dyadic.ofNat (if (P.toFun (0, tau)).1.val == 1 then 1 else 0)) := by
     funext tau
@@ -322,7 +247,7 @@ theorem dqc1ZeroRaw_permMatProd_eq {C : Nat} (hC : 0 < C) (P : PermProd 2 C) :
   unfold dqc1ZeroRaw
   have hfun : (fun tau : Fin C =>
       finSum (fun y : Fin C =>
-        let e := permMatProd hC P (encodePair (0, y)) (encodePair (0, tau))
+        let e := permMatProd hC P (finPairEncode (0, y)) (finPairEncode (0, tau))
         e * e)) =
       (fun tau : Fin C => Dyadic.ofNat (if (P.toFun (0, tau)).1.val == 0 then 1 else 0)) := by
     funext tau

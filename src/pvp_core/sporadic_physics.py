@@ -53,6 +53,7 @@ from scipy.linalg import expm
 
 from .kloosterman_triple import TripleIslandProfile, evaluate_triple_island_functional
 from .qlsp_chebyshev import RealPauliSum
+from .quantum_ops import LOCAL_CLIFFORD_FRAME_NAMES, local_clifford_min_branching
 
 # Universal random-matrix adjacent gap-ratio benchmarks (Atas et al. 2013)
 R_POISSON = 2.0 * math.log(2.0) - 1.0  # ~= 0.386294
@@ -1206,39 +1207,19 @@ def single_qubit_clifford_frame_branching(U: np.ndarray) -> FrameBranchingResult
     if (1 << n) != dim:
         raise ValueError(f"Expected 2^n x 2^n matrix, got shape {U.shape}")
 
-    I2 = np.eye(2, dtype=np.complex128)
-    H = np.array([[1.0, 1.0], [1.0, -1.0]], dtype=np.complex128) / math.sqrt(2.0)
-    HSdg = H @ np.diag([1.0, -1j])
-    single_frames = (("I", I2), ("H", H), ("HS^dag", HSdg))
-
     raw_l1 = float(np.max(np.sum(np.abs(U), axis=1)))
     raw_br = 0.0 if abs(raw_l1 - 1.0) < 1e-12 else max(0.0, raw_l1 - 1.0)
 
-    best_l1 = raw_l1
-    best_br = raw_br
-    best_frame = tuple("I" for _ in range(n))
-
-    count = 0
-    for choice in product(single_frames, repeat=n):
-        count += 1
-        F = choice[0][1]
-        for k in range(1, n):
-            F = np.kron(F, choice[k][1])
-        V = F @ U @ F.conj().T
-        l1 = float(np.max(np.sum(np.abs(V), axis=1)))
-        br = 0.0 if abs(l1 - 1.0) < 1e-12 else max(0.0, l1 - 1.0)
-        if br < best_br - 1e-13:
-            best_br = br
-            best_l1 = l1
-            best_frame = tuple(c[0] for c in choice)
+    best_br, best_tup, _ = local_clifford_min_branching(U, mode="conjugate", exact=True)
+    best_frame = tuple(LOCAL_CLIFFORD_FRAME_NAMES[i] for i in best_tup)
 
     return FrameBranchingResult(
         raw_l1_norm=raw_l1,
         raw_branching=raw_br,
-        min_l1_norm=best_l1,
+        min_l1_norm=1.0 + best_br,
         min_branching=best_br,
         best_frame=best_frame,
-        num_frames_checked=count,
+        num_frames_checked=3**n,
     )
 
 

@@ -23,6 +23,9 @@ structure QReg (k n : Nat) where
 
 namespace QReg
 def whole (n : Nat) : QReg n n := ⟨fun i => i, fun _ _ h => h⟩
+/-- Constructive 1-wire register `Fin 1 ↪ Fin n`. -/
+def singleton {n : Nat} (q : Fin n) : QReg 1 n :=
+  ⟨fun _ => q, fun i j _ => by ext; have := i.isLt; have := j.isLt; omega⟩
 def comp {j k n : Nat} (r1 : QReg k n) (r2 : QReg j k) : QReg j n :=
   ⟨fun i => r1.wires (r2.wires i), fun _ _ h => r2.inj _ _ (r1.inj _ _ h)⟩
 def Disjoint {k1 k2 n : Nat} (r1 : QReg k1 n) (r2 : QReg k2 n) : Prop :=
@@ -117,41 +120,6 @@ theorem toggleBasisWire_ne {n : Nat} (q : Fin n) (idx : Fin (2 ^ n)) : toggleBas
   cases h : basisBits idx q <;> rw [h] at hbit <;> cases hbit
 
 /-! ### Section 2: Multi-Qubit `{H, X, Z, CNOT, Toffoli}` Syntax & Exact Orthogonal Semantics -/
-
-namespace DyadicQ
-
-def invSqrt2 : DyadicQ := mk Dyadic.invSqrt2
-def sqrt2 : DyadicQ := mk Dyadic.sqrt2
-instance : Pow DyadicQ Nat := ⟨npow⟩
-
-theorem pow_zero (x : DyadicQ) : x ^ 0 = 1 := rfl
-theorem pow_succ (x : DyadicQ) (k : Nat) : x ^ (k + 1) = (x ^ k) * x := rfl
-theorem sqrt2_mul_invSqrt2 : sqrt2 * invSqrt2 = 1 := Quotient.sound Dyadic.sqrt2_mul_invSqrt2
-theorem sqrt2_sq : sqrt2 * sqrt2 = intCast 2 := Quotient.sound Dyadic.sqrt2_sq
-theorem invSqrt2_sq_mul_two : (invSqrt2 * invSqrt2) * intCast 2 = 1 :=
-  Quotient.sound (by decide :
-    Dyadic.mul (Dyadic.mul Dyadic.invSqrt2 Dyadic.invSqrt2) (Dyadic.ofInt 2) ≈ Dyadic.one)
-theorem two_mul_invSqrt2_eq_sqrt2 : intCast 2 * invSqrt2 = sqrt2 :=
-  Quotient.sound (by decide : Dyadic.mul (Dyadic.ofInt 2) Dyadic.invSqrt2 ≈ Dyadic.sqrt2)
-
-theorem sqrt2_pow_mul_invSqrt2_pow (k : Nat) : (sqrt2 ^ k) * (invSqrt2 ^ k) = 1 := by
-  induction k with
-  | zero => exact one_mul 1
-  | succ k ih =>
-      change ((sqrt2 ^ k) * sqrt2) * ((invSqrt2 ^ k) * invSqrt2) = 1
-      calc ((sqrt2 ^ k) * sqrt2) * ((invSqrt2 ^ k) * invSqrt2)
-          = ((sqrt2 ^ k) * (invSqrt2 ^ k)) * (sqrt2 * invSqrt2) := by poly_ring_r
-        _ = 1 := by rw [ih, sqrt2_mul_invSqrt2, one_mul]
-
-theorem sqrt2_pow_sq (k : Nat) : (sqrt2 ^ k) * (sqrt2 ^ k) = intCast ((2 ^ k : Nat) : Int) := by
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-      rw [pow_succ, Nat.pow_succ, Int.natCast_mul, intCast_mul]
-      have h2 : (intCast ((2 : Nat) : Int) : DyadicQ) = intCast 2 := rfl
-      rw [h2, ← sqrt2_sq, ← ih]; poly_ring_r
-
-end DyadicQ
 
 section RingMatrixHelpers
 variable {R : Type} [CommRingOps R]
@@ -416,36 +384,228 @@ theorem evalCircuitMat_orthogonal {n : Nat} (c : CircuitCode n) :
              by rw [transpose_matMul, matMul_assoc, ← matMul_assoc (evalGateMat g),
                   hgR, matMul_id_left, hR]⟩
 
+/-! ### Section 2b: Classical Reversible `{X, CNOT, Toffoli}` Circuit Semantics -/
+
+/-- Classical reversible Toffoli-family gates (`{X, CNOT, Toffoli}`), excluding `H` and `Z`. -/
+def IsClassicalGate {n : Nat} : GateCode n → Bool
+  | .pauliX _ => true
+  | .cnot _ _ _ => true
+  | .toffoli _ _ _ _ _ _ => true
+  | .hadamard _ => false
+  | .pauliZ _ => false
+
+/-- Decidable Boolean checker: every gate in `c : CircuitCode n` belongs to `{X, CNOT, Toffoli}`. -/
+def isClassicalCircuitBool {n : Nat} : CircuitCode n → Bool
+  | [] => true
+  | g :: gs => IsClassicalGate g && isClassicalCircuitBool gs
+
+/-- Proposition asserting every gate in `c : CircuitCode n` belongs to `{X, CNOT, Toffoli}`. -/
+def IsClassicalCircuit {n : Nat} (c : CircuitCode n) : Prop :=
+  ∀ g ∈ c, IsClassicalGate g = true
+
+theorem isClassicalCircuitBool_eq_true_iff {n : Nat} :
+    ∀ c : CircuitCode n, isClassicalCircuitBool c = true ↔ IsClassicalCircuit c
+  | [] => ⟨(fun _ _ h => nomatch h), fun _ => rfl⟩
+  | g :: gs => by
+      simp only [isClassicalCircuitBool, Bool.and_eq_true, isClassicalCircuitBool_eq_true_iff gs,
+        IsClassicalCircuit]
+      constructor
+      · rintro ⟨hg, hgs⟩ g' hmem
+        rcases List.mem_cons.mp hmem with rfl | htl
+        · exact hg
+        · exact hgs g' htl
+      · intro h
+        exact ⟨h g List.mem_cons_self, fun g' hmem => h g' (List.mem_cons_of_mem g hmem)⟩
+
+instance instDecidableIsClassicalCircuit {n : Nat} (c : CircuitCode n) :
+    Decidable (IsClassicalCircuit c) :=
+  decidable_of_iff (isClassicalCircuitBool c = true) (isClassicalCircuitBool_eq_true_iff c)
+
+theorem IsClassicalCircuit_nil {n : Nat} : IsClassicalCircuit ([] : CircuitCode n) :=
+  fun _ h => nomatch h
+
+theorem IsClassicalCircuit_cons {n : Nat} {g : GateCode n} {gs : CircuitCode n}
+    (hg : IsClassicalGate g = true) (hgs : IsClassicalCircuit gs) :
+    IsClassicalCircuit (g :: gs) := by
+  intro g' hmem
+  rcases List.mem_cons.mp hmem with rfl | htl
+  · exact hg
+  · exact hgs g' htl
+
+theorem IsClassicalCircuit_append {n : Nat} {c1 c2 : CircuitCode n}
+    (h1 : IsClassicalCircuit c1) (h2 : IsClassicalCircuit c2) :
+    IsClassicalCircuit (c1 ++ c2) := by
+  intro g hmem
+  rcases List.mem_append.mp hmem with hm1 | hm2
+  · exact h1 g hm1
+  · exact h2 g hm2
+
+theorem IsClassicalCircuit_reverse {n : Nat} {c : CircuitCode n}
+    (hc : IsClassicalCircuit c) : IsClassicalCircuit c.reverse :=
+  fun g hmem => hc g (List.mem_reverse.mp hmem)
+
+theorem IsClassicalCircuit_flatMap {α : Type} {n : Nat} {l : List α} {f : α → CircuitCode n}
+    (hf : ∀ a ∈ l, IsClassicalCircuit (f a)) :
+    IsClassicalCircuit (l.flatMap f) := by
+  intro g hmem
+  obtain ⟨a, ha, hg⟩ := List.mem_flatMap.mp hmem
+  exact hf a ha g hg
+
+theorem IsClassicalCircuit_mapReg {k n : Nat} (r : QReg k n) {c : CircuitCode k}
+    (hc : IsClassicalCircuit c) : IsClassicalCircuit (c.mapReg r) := by
+  intro g hmem
+  obtain ⟨g0, hg0, rfl⟩ := List.mem_map.mp hmem
+  have h0 := hc g0 hg0
+  cases g0 <;> simp [GateCode.mapReg, IsClassicalGate] at h0 ⊢
+
+theorem IsClassicalGate.not_isHadamard {n : Nat} {g : GateCode n}
+    (hg : IsClassicalGate g = true) : g.isHadamard = false := by
+  cases g <;> simp [IsClassicalGate, GateCode.isHadamard] at hg ⊢
+
+theorem hadamardCount_eq_zero_of_isClassical {n : Nat} {c : CircuitCode n}
+    (hc : IsClassicalCircuit c) : hadamardCount c = 0 := by
+  induction c with
+  | nil => rfl
+  | cons g gs ih =>
+      simp [hadamardCount, IsClassicalGate.not_isHadamard (hc g List.mem_cons_self),
+        ih (fun g' h => hc g' (List.mem_cons_of_mem g h))]
+
+/-- Bit-vector action of a single `{X, CNOT, Toffoli}` gate on `(Fin n → Bool)`. -/
+def evalClassicalGateBits {n : Nat} : GateCode n → (Fin n → Bool) → (Fin n → Bool)
+  | .pauliX q, x => flipBit x q
+  | .cnot c t _, x => cnotBits c t x
+  | .toffoli c1 c2 t _ _ _, x => toffoliBits c1 c2 t x
+  | .hadamard _, x => x
+  | .pauliZ _, x => x
+
+/-- Sequential bit-vector action of `c : CircuitCode n` (`g₀` acts first, matching `evalCircuitMat`). -/
+def evalClassicalCircuitBits {n : Nat} : CircuitCode n → (Fin n → Bool) → (Fin n → Bool)
+  | [], x => x
+  | g :: gs, x => evalClassicalCircuitBits gs (evalClassicalGateBits g x)
+
+theorem evalClassicalGateBits_involutive {n : Nat} (g : GateCode n) (x : Fin n → Bool) :
+    evalClassicalGateBits g (evalClassicalGateBits g x) = x := by
+  cases g with
+  | pauliX q => exact flipBit_flipBit x q
+  | cnot c t hne => exact cnotBits_involutive c t hne x
+  | toffoli c1 c2 t _ h1t h2t => exact toffoliBits_involutive c1 c2 t h1t h2t x
+  | hadamard _ => rfl
+  | pauliZ _ => rfl
+
+theorem evalClassicalCircuitBits_append {n : Nat} (c1 c2 : CircuitCode n) (x : Fin n → Bool) :
+    evalClassicalCircuitBits (c1 ++ c2) x =
+      evalClassicalCircuitBits c2 (evalClassicalCircuitBits c1 x) := by
+  induction c1 generalizing x with
+  | nil => rfl
+  | cons g gs ih => simp only [List.cons_append, evalClassicalCircuitBits, ih]
+
+theorem evalClassicalCircuitBits_reverse_left {n : Nat} (c : CircuitCode n) (x : Fin n → Bool) :
+    evalClassicalCircuitBits c.reverse (evalClassicalCircuitBits c x) = x := by
+  induction c generalizing x with
+  | nil => rfl
+  | cons g gs ih =>
+      simp only [List.reverse_cons, evalClassicalCircuitBits_append, evalClassicalCircuitBits]
+      rw [ih, evalClassicalGateBits_involutive]
+
+theorem evalClassicalCircuitBits_reverse_right {n : Nat} (c : CircuitCode n) (x : Fin n → Bool) :
+    evalClassicalCircuitBits c (evalClassicalCircuitBits c.reverse x) = x := by
+  have h := evalClassicalCircuitBits_reverse_left c.reverse x
+  rwa [List.reverse_reverse] at h
+
+/-- Reverse-circuit clean-bijection inversion principle: if a circuit `c` maps every clean-encoded
+    state `encode a` to `encode (f a)` for a bijection `(f, fInv)`, then `c.reverse` maps every
+    `encode b` to `encode (fInv b)` with zero scratch garbage. -/
+theorem evalClassicalCircuitBits_reverse_of_clean_bijection {α : Type} {n : Nat}
+    (c : CircuitCode n) (encode : α → (Fin n → Bool)) (f fInv : α → α)
+    (hright : ∀ b, f (fInv b) = b)
+    (hact : ∀ a, evalClassicalCircuitBits c (encode a) = encode (f a))
+    (b : α) :
+    evalClassicalCircuitBits c.reverse (encode b) = encode (fInv b) := by
+  calc evalClassicalCircuitBits c.reverse (encode b)
+      = evalClassicalCircuitBits c.reverse (encode (f (fInv b))) := by rw [hright]
+    _ = evalClassicalCircuitBits c.reverse (evalClassicalCircuitBits c (encode (fInv b))) := by
+          rw [hact]
+    _ = encode (fInv b) := evalClassicalCircuitBits_reverse_left c (encode (fInv b))
+
+/-- Exact `{0, 1}` single-gate matrix semantics for any gate in `{pauliX, cnot, toffoli}`. -/
+theorem evalGateMat_of_isClassicalGate {n : Nat} {g : GateCode n}
+    (hg : IsClassicalGate g = true) :
+    evalGateMat g =
+      intCastMat (involIntMat (fun idx => basisIndex (evalClassicalGateBits g (basisBits idx)))) := by
+  have hh : g.isHadamard = false := IsClassicalGate.not_isHadamard hg
+  have h1 : ∀ M : Mat (2 ^ n) (2 ^ n) DyadicQ, matScale (1 : DyadicQ) M = M :=
+    fun _ => funext (fun _ => funext (fun _ => one_mul _))
+  cases g with
+  | pauliX q =>
+      simp only [evalGateMat, hh, Bool.false_eq_true, ↓reduceIte, h1, gateIntMat,
+        evalClassicalGateBits]
+      rfl
+  | cnot c t _ =>
+      simp only [evalGateMat, hh, Bool.false_eq_true, ↓reduceIte, h1, gateIntMat,
+        evalClassicalGateBits]
+  | toffoli c1 c2 t _ _ _ =>
+      simp only [evalGateMat, hh, Bool.false_eq_true, ↓reduceIte, h1, gateIntMat,
+        evalClassicalGateBits]
+  | hadamard _ => cases hg
+  | pauliZ _ => cases hg
+
+/-- Classical reversible circuits evaluate to exact `{0, 1}` basis-permutation matrices in `DyadicQ`. -/
+theorem evalCircuitMat_of_isClassicalCircuit {n : Nat} {c : CircuitCode n}
+    (hc : IsClassicalCircuit c) (y x : Fin (2 ^ n)) :
+    evalCircuitMat c y x =
+      if y = basisIndex (evalClassicalCircuitBits c (basisBits x)) then 1 else 0 := by
+  induction c generalizing x with
+  | nil =>
+      simp only [evalCircuitMat, evalClassicalCircuitBits, basisIndex_basisBits, matId]
+  | cons g gs ih =>
+      have hg : IsClassicalGate g = true := hc g List.mem_cons_self
+      have hgs : IsClassicalCircuit gs := fun g' h => hc g' (List.mem_cons_of_mem g h)
+      simp only [evalCircuitMat, evalGateMat_of_isClassicalGate hg, matMul, intCastMat,
+        involIntMat, evalClassicalCircuitBits]
+      let nextIdx := basisIndex (evalClassicalGateBits g (basisBits x))
+      rw [finSum_congr (g := fun l =>
+          if l = nextIdx then evalCircuitMat gs y nextIdx else 0) (fun l => by
+        by_cases hl : l = nextIdx
+        · subst hl; dsimp only [nextIdx]; simp only [↓reduceIte, intCast_one, mul_one]
+        · have hl' : l ≠ basisIndex (evalClassicalGateBits g (basisBits x)) := hl
+          simp only [hl, hl', ↓reduceIte, intCast_zero, mul_zero])]
+      rw [finSum_single nextIdx, ih hgs nextIdx]
+      have harg : basisIndex (evalClassicalCircuitBits gs (basisBits nextIdx)) =
+          basisIndex (evalClassicalCircuitBits gs (evalClassicalGateBits g (basisBits x))) := by
+        dsimp only [nextIdx]; rw [basisBits_basisIndex]
+      by_cases hy : y = basisIndex (evalClassicalCircuitBits gs (evalClassicalGateBits g (basisBits x)))
+      · simp [harg, hy]
+      · simp [harg, hy]
+
+/-- For any `{pauliX, cnot, toffoli}` circuit `c`, `c.reverse` evaluates to the exact inverse
+    permutation matrix of `c` and satisfies both `Uᵀ U = I` and `U Uᵀ = I`. -/
+theorem evalCircuitMat_reverse_inv {n : Nat} {c : CircuitCode n}
+    (hc : IsClassicalCircuit c) :
+    (∀ y x : Fin (2 ^ n),
+      evalCircuitMat c.reverse y x =
+        if x = basisIndex (evalClassicalCircuitBits c (basisBits y)) then 1 else 0) ∧
+    matMul (evalCircuitMat c.reverse) (evalCircuitMat c) = matId (2 ^ n) ∧
+    matMul (evalCircuitMat c) (evalCircuitMat c.reverse) = matId (2 ^ n) := by
+  refine ⟨fun y x => ?_, ?_, ?_⟩
+  · rw [evalCircuitMat_reverse_eq_transpose, transpose, evalCircuitMat_of_isClassicalCircuit hc x y]
+  · rw [evalCircuitMat_reverse_eq_transpose]; exact (evalCircuitMat_orthogonal c).1
+  · rw [evalCircuitMat_reverse_eq_transpose]; exact (evalCircuitMat_orthogonal c).2
+
 /-! ### Section 3: Clean vs. Catalytic Subroutine Contracts (`RealizesClean` & `RealizesCatalytic`) -/
 
-def joinBits {k a : Nat} (bx : Fin k → Bool) (bα : Fin a → Bool) : Fin (k + a) → Bool :=
-  fun i => if h : i.val < k then bx ⟨i.val, h⟩ else bα ⟨i.val - k, by omega⟩
-private theorem fstBits_joinBits {k a : Nat} (bx : Fin k → Bool) (bα : Fin a → Bool) :
-    splitLeft (joinBits bx bα) = bx := by funext i; simp [splitLeft, joinBits, i.isLt]
-private theorem sndBits_joinBits {k a : Nat} (bx : Fin k → Bool) (bα : Fin a → Bool) :
-    splitRight (joinBits bx bα) = bα := by
-  funext j; simp only [splitRight, joinBits, Fin.val_natAdd, show ¬ (k + j.val < k) by omega, ↓reduceDIte]
-  congr 1; ext; dsimp only; omega
-private theorem joinBits_fst_snd {k a : Nat} (b : Fin (k + a) → Bool) :
-    joinBits (splitLeft b) (splitRight b) = b := by
-  funext i; simp only [joinBits, splitLeft, splitRight]
-  by_cases h : i.val < k <;> simp only [h, ↓reduceDIte]
-  · rfl
-  · congr 1; ext; simp [Fin.natAdd]; omega
-
 def packCleanIdx {k a : Nat} (x : Fin (2 ^ k)) (α : Fin (2 ^ a)) : Fin (2 ^ (k + a)) :=
-  basisIndex (joinBits (basisBits x) (basisBits α))
+  basisIndex (appendVec (basisBits x) (basisBits α))
 def unpackCleanIdx {k a : Nat} (idx : Fin (2 ^ (k + a))) : Fin (2 ^ k) × Fin (2 ^ a) :=
   (basisIndex (splitLeft (basisBits idx)), basisIndex (splitRight (basisBits idx)))
 theorem unpackCleanIdx_packCleanIdx {k a : Nat} (x : Fin (2 ^ k)) (α : Fin (2 ^ a)) :
     unpackCleanIdx (packCleanIdx x α) = (x, α) := by
   unfold unpackCleanIdx packCleanIdx
-  rw [basisBits_basisIndex, fstBits_joinBits, sndBits_joinBits,
+  rw [basisBits_basisIndex, splitLeft_appendVec, splitRight_appendVec,
     basisIndex_basisBits, basisIndex_basisBits]
 theorem packCleanIdx_unpackCleanIdx {k a : Nat} (idx : Fin (2 ^ (k + a))) :
     packCleanIdx (unpackCleanIdx idx).1 (unpackCleanIdx idx).2 = idx := by
   unfold packCleanIdx unpackCleanIdx
-  rw [basisBits_basisIndex, basisBits_basisIndex, joinBits_fst_snd, basisIndex_basisBits]
+  rw [basisBits_basisIndex, basisBits_basisIndex, appendVec_split, basisIndex_basisBits]
 theorem packCleanIdx_injective {k a : Nat} {x1 x2 : Fin (2 ^ k)} {α1 α2 : Fin (2 ^ a)}
     (h : packCleanIdx x1 α1 = packCleanIdx x2 α2) : x1 = x2 ∧ α1 = α2 := by
   have hu := congrArg unpackCleanIdx h; rw [unpackCleanIdx_packCleanIdx, unpackCleanIdx_packCleanIdx] at hu
@@ -487,7 +647,7 @@ private theorem packCatIdx_zero {k a : Nat} (x : Fin (2 ^ k)) (α : Fin (2 ^ a))
     packCatIdx (c := 0) x α τ = packCleanIdx x α := by
   unfold packCatIdx packCleanIdx; apply congrArg basisIndex; funext i
   have hi : i.val < k + a := i.isLt
-  simp only [joinBits, hi, ↓reduceDIte, basisBits_basisIndex]
+  simp only [appendVec, hi, ↓reduceDIte, basisBits_basisIndex]
 
 /-- Zero-catalyst embedding: every clean-ancilla subroutine is catalytic at `c = 0`. -/
 theorem RealizesClean.toCatalytic {k a : Nat} {R : Type} [Zero R]
@@ -834,14 +994,6 @@ theorem evalCircuitMat_4pow_sq_eq_zsqrt2 {n : Nat} (c : CircuitCode n) (x y : Fi
 
 section CofactorAdjugate
 variable {R : Type} [CommRingOps R]
-theorem altSign_add (a b : Nat) : (altSign (a + b) : R) = altSign a * altSign b := by
-  induction b with
-  | zero => simp [altSign, mul_one]
-  | succ b ih => rw [Nat.add_succ, altSign_succ, ih, altSign_succ]; poly_ring_r
-theorem altSign_sq (a : Nat) : (altSign a : R) * altSign a = 1 := by
-  induction a with
-  | zero => exact one_mul 1
-  | succ a ih => rw [altSign_succ, neg_mul_neg, ih]
 theorem matDet_lowerTriangular_unit : {N : Nat} → (L : Mat N N R) →
     (∀ i : Fin N, L i i = 1) → (∀ i j : Fin N, i.val < j.val → L i j = 0) → matDet L = 1
   | 0, _, _, _ => rfl
@@ -856,16 +1008,6 @@ theorem matDet_lowerTriangular_unit : {N : Nat} → (L : Mat N N R) →
           altSign k.succ.val * L 0 k.succ * matDet (eraseRowCol L 0 k.succ)) = 0 :=
         finSum_eq_zero (fun k => by rw [hupper 0 k.succ (Nat.succ_pos k.val), mul_zero, zero_mul])
       rw [herase, htail]; change (1 : R) * 1 * 1 + 0 = 1; poly_ring_r
-private theorem skipIdx_ne_self {n : Nat} (c : Fin (n + 1)) (i : Fin n) : skipIdx c i ≠ c := by
-  unfold skipIdx; intro h; have hv := congrArg Fin.val h
-  by_cases hi : i.val < c.val <;> simp only [hi, ↓reduceIte] at hv <;> omega
-private theorem altSign_dual_neg {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
-    (altSign (skipIdx j q).val * altSign (dualIdx j q).val : R) =
-      -(altSign j.val * altSign q.val) := by
-  unfold skipIdx dualIdx; by_cases h : q.val < j.val <;> simp only [h, ↓reduceIte, ↓reduceDIte]
-  · conv => rhs; rw [show j.val = (j.val - 1) + 1 by omega, altSign_succ]
-    poly_ring_r
-  · rw [altSign_succ]; poly_ring_r
 
 private def swapRow01 {m : Nat} (M : Mat (m + 2) (m + 2) R) : Mat (m + 2) (m + 2) R :=
   Fin.cases (M 1) (Fin.cases (M 0) (fun r => M r.succ.succ))
@@ -1026,37 +1168,21 @@ end CofactorAdjugate
 
 /-! #### Block Matrices, Iterated Matrix Products, & Layered Bi-Diagonal Cramer Reduction -/
 
-def blockIdx {B M : Nat} (b : Fin B) (i : Fin M) : Fin (B * M) := encodePair (b, i)
-def blockCoord {B M : Nat} (idx : Fin (B * M)) : Fin B × Fin M :=
-  decodePair (by cases M with | zero => exact absurd idx.isLt (by simp) | succ m => exact Nat.succ_pos m) idx
-theorem blockCoord_blockIdx {B M : Nat} (b : Fin B) (i : Fin M) :
-    blockCoord (blockIdx b i) = (b, i) :=
-  decodePair_encodePair (by cases M with | zero => exact i.elim0 | succ m => exact Nat.succ_pos m) (b, i)
-theorem blockIdx_blockCoord {B M : Nat} (idx : Fin (B * M)) :
-    blockIdx (blockCoord idx).1 (blockCoord idx).2 = idx :=
-  encodePair_decodePair
-    (by cases M with | zero => exact absurd idx.isLt (by simp) | succ m => exact Nat.succ_pos m) idx
-theorem blockIdx_injective {B M : Nat} {b1 b2 : Fin B} {i1 i2 : Fin M}
-    (h : blockIdx b1 i1 = blockIdx b2 i2) : b1 = b2 ∧ i1 = i2 := by
-  have hu := congrArg blockCoord h; rw [blockCoord_blockIdx, blockCoord_blockIdx] at hu
-  exact ⟨Prod.mk.inj hu |>.1, Prod.mk.inj hu |>.2⟩
 def ofBlocks {B M : Nat} {R : Type} (F : Fin B → Fin B → Mat M M R) : Mat (B * M) (B * M) R :=
-  fun r c => F (blockCoord r).1 (blockCoord c).1 (blockCoord r).2 (blockCoord c).2
-@[simp] theorem ofBlocks_blockIdx {B M : Nat} {R : Type}
+  fun r c => F (finPairSplit r).1 (finPairSplit c).1 (finPairSplit r).2 (finPairSplit c).2
+@[simp] theorem ofBlocks_finPairEncode {B M : Nat} {R : Type}
     (F : Fin B → Fin B → Mat M M R) (a c : Fin B) (i j : Fin M) :
-    ofBlocks F (blockIdx a i) (blockIdx c j) = F a c i j := by simp only [ofBlocks, blockCoord_blockIdx]
+    ofBlocks F (finPairEncode (a, i)) (finPairEncode (c, j)) = F a c i j := by
+  simp only [ofBlocks, finPairSplit_encode]
 
 section BiDiagonalCramer
 variable {R : Type} [CommRingOps R]
-theorem finSum_blockIdx {B M : Nat} (f : Fin (B * M) → R) :
-    finSum f = finSum (fun b : Fin B => finSum (fun i : Fin M => f (blockIdx b i))) :=
-  finSum_prod_equiv blockIdx blockCoord blockCoord_blockIdx blockIdx_blockCoord f
 theorem ofBlocks_mul_entry {B M : Nat} (F H : Fin B → Fin B → Mat M M R)
     (a c : Fin B) (i j : Fin M) :
-    matMul (ofBlocks F) (ofBlocks H) (blockIdx a i) (blockIdx c j) =
+    matMul (ofBlocks F) (ofBlocks H) (finPairEncode (a, i)) (finPairEncode (c, j)) =
       finSum (fun b : Fin B => matMul (F a b) (H b c) i j) := by
-  simp only [matMul]; rw [finSum_blockIdx]
-  exact finSum_congr (fun _ => finSum_congr (fun _ => by rw [ofBlocks_blockIdx, ofBlocks_blockIdx]))
+  simp only [matMul]; rw [finSum_prod_finPairEncode]
+  exact finSum_congr (fun _ => finSum_congr (fun _ => by rw [ofBlocks_finPairEncode, ofBlocks_finPairEncode]))
 
 def rangeProd {T M : Nat} (G : Fin T → Mat M M R) (s : Nat) : (t : Nat) → t ≤ T → Mat M M R
   | 0, _ => matId M
@@ -1098,21 +1224,21 @@ def bidiagInvBlock {T M : Nat} (G : Fin T → Mat M M R) (a b : Fin (T + 1)) : M
 def bidiagInv {T M : Nat} (G : Fin T → Mat M M R) : Mat ((T + 1) * M) ((T + 1) * M) R :=
   ofBlocks (bidiagInvBlock G)
 theorem bidiagInv_bottomLeft_eq_iteratedProd {T M : Nat} (G : Fin T → Mat M M R) (i j : Fin M) :
-    bidiagInv G (blockIdx (Fin.last T) i) (blockIdx ⟨0, Nat.succ_pos T⟩ j) =
+    bidiagInv G (finPairEncode (Fin.last T, i)) (finPairEncode (⟨0, Nat.succ_pos T⟩, j)) =
       fullIteratedProd G i j := by simp [bidiagInv, bidiagInvBlock, fullIteratedProd]
 
 theorem bidiag_det_eq_one {T M : Nat} (G : Fin T → Mat M M R) : matDet (bidiagMat G) = 1 := by
   apply matDet_lowerTriangular_unit
-  · intro idx; rw [← blockIdx_blockCoord idx, bidiagMat, ofBlocks_blockIdx]; simp [bidiagBlock, matId]
+  · intro idx; rw [← finPairEncode_split idx, bidiagMat, ofBlocks_finPairEncode]; simp [bidiagBlock, matId]
   · intro r c hlt
-    have hr := blockIdx_blockCoord r; have hc := blockIdx_blockCoord c
-    have hval_r : r.val = (blockCoord r).1.val * M + (blockCoord r).2.val := by
-      simpa [blockIdx, encodePair] using congrArg Fin.val hr.symm
-    have hval_c : c.val = (blockCoord c).1.val * M + (blockCoord c).2.val := by
-      simpa [blockIdx, encodePair] using congrArg Fin.val hc.symm
-    rw [← hr, ← hc, bidiagMat, ofBlocks_blockIdx]
-    generalize (blockCoord r).1 = a at hval_r ⊢; generalize (blockCoord r).2 = i at hval_r ⊢
-    generalize (blockCoord c).1 = b at hval_c ⊢; generalize (blockCoord c).2 = j at hval_c ⊢
+    have hr := finPairEncode_split r; have hc := finPairEncode_split c
+    have hval_r : r.val = (finPairSplit r).1.val * M + (finPairSplit r).2.val := by
+      simpa [finPairEncode] using congrArg Fin.val hr.symm
+    have hval_c : c.val = (finPairSplit c).1.val * M + (finPairSplit c).2.val := by
+      simpa [finPairEncode] using congrArg Fin.val hc.symm
+    rw [← hr, ← hc, bidiagMat, ofBlocks_finPairEncode]
+    generalize (finPairSplit r).1 = a at hval_r ⊢; generalize (finPairSplit r).2 = i at hval_r ⊢
+    generalize (finPairSplit c).1 = b at hval_c ⊢; generalize (finPairSplit c).2 = j at hval_c ⊢
     have hab : a.val ≤ b.val := Nat.le_of_not_gt (fun hgt => by
       have hgt' : b.val + 1 ≤ a.val := hgt
       have hm := Nat.mul_le_mul_right M hgt'; rw [Nat.add_mul, Nat.one_mul] at hm
@@ -1127,20 +1253,21 @@ theorem bidiag_mul_lowerInverse_eq_id {T M : Nat} (G : Fin T → Mat M M R) :
     matMul (bidiagMat G) (bidiagInv G) = matId ((T + 1) * M) ∧
     matMul (bidiagInv G) (bidiagMat G) = matId ((T + 1) * M) := by
   have hRight : matMul (bidiagInv G) (bidiagMat G) = matId ((T + 1) * M) := by
-    funext r s; rw [← blockIdx_blockCoord r, ← blockIdx_blockCoord s]
-    generalize (blockCoord r).1 = a; generalize (blockCoord r).2 = i
-    generalize (blockCoord s).1 = c; generalize (blockCoord s).2 = j
+    funext r s; rw [← finPairEncode_split r, ← finPairEncode_split s]
+    rcases finPairSplit r with ⟨a, i⟩; rcases finPairSplit s with ⟨c, j⟩
     rw [bidiagMat, bidiagInv, ofBlocks_mul_entry]
-    have hid : matId ((T + 1) * M) (blockIdx a i) (blockIdx c j) =
+    have hid : matId ((T + 1) * M) (finPairEncode (a, i)) (finPairEncode (c, j)) =
         (if a = c then (matId M i j : R) else 0) := by
       simp only [matId]
       by_cases hac : a = c
       · subst hac; simp only [↓reduceIte]
         by_cases hij : i = j
         · subst hij; simp only [↓reduceIte]
-        · have hne : blockIdx a i ≠ blockIdx a j := fun h => hij (blockIdx_injective h).2
+        · have hne : finPairEncode (a, i) ≠ finPairEncode (a, j) :=
+            fun h => hij (finPairEncode_eq_iff.mp h).2
           simp only [hne, hij, ↓reduceIte]
-      · have hne : blockIdx a i ≠ blockIdx c j := fun h => hac (blockIdx_injective h).1
+      · have hne : finPairEncode (a, i) ≠ finPairEncode (c, j) :=
+          fun h => hac (finPairEncode_eq_iff.mp h).1
         simp only [hne, hac, ↓reduceIte]
     rw [hid]
     by_cases hcT : c.val = T
@@ -1191,14 +1318,14 @@ theorem bidiag_cramer_iterated_prod {T m : Nat}
     fullIteratedProd G i j =
       altSign (j.val + (T * (m + 1) + i.val)) *
         matDet (eraseRowCol (bidiagMat G)
-          (blockIdx ⟨0, Nat.succ_pos T⟩ j)
-          (blockIdx (Fin.last T) i)) := by
+          (finPairEncode (⟨0, Nat.succ_pos T⟩, j))
+          (finPairEncode (Fin.last T, i))) := by
   have hinv := cramer_unit_det_entry (bidiag_mul_lowerInverse_eq_id G).2 (bidiag_det_eq_one G)
-    (blockIdx (Fin.last T) i) (blockIdx ⟨0, Nat.succ_pos T⟩ j)
+    (finPairEncode (Fin.last T, i)) (finPairEncode (⟨0, Nat.succ_pos T⟩, j))
   rw [bidiagInv_bottomLeft_eq_iteratedProd] at hinv
-  have hv0 : (blockIdx (M := m + 1) ⟨0, Nat.succ_pos T⟩ j).val = j.val := by simp [blockIdx, encodePair]
-  have hvT : (blockIdx (M := m + 1) (Fin.last T) i).val = T * (m + 1) + i.val := by
-    simp [blockIdx, encodePair]
+  have hv0 : (finPairEncode (n := m + 1) (⟨0, Nat.succ_pos T⟩, j)).val = j.val := by simp [finPairEncode]
+  have hvT : (finPairEncode (n := m + 1) (Fin.last T, i)).val = T * (m + 1) + i.val := by
+    simp [finPairEncode]
   rwa [hv0, hvT] at hinv
 
 end BiDiagonalCramer
@@ -1237,46 +1364,6 @@ theorem relabelSquareMat_iteratedProd {T K N : Nat} {R : Type} [CommRingOps R]
     fullIteratedProd (fun t => relabelSquareMat h (G t)) i j =
       fullIteratedProd G (Fin.cast h i) (Fin.cast h j) := by subst h; rfl
 
-/-- **End-to-End `BQL → Integer Determinant` Cramer Minor Corollary**:
-    Both `Z[√2]` integer components `(A_{x,y}, B_{x,y})` of `2^T • evalCircuitMat c` equal signed
-    single `((T + 1)(2^{n+1}) - 1)`-minors of the integer lower-bidiagonal matrix `bidiagMat G`. -/
-theorem bql_circuit_cramer_minor {n : Nat} (c : CircuitCode n) (x y : Fin (2 ^ n)) :
-    let m := 2 ^ n + 2 ^ n - 1
-    let hm : m + 1 = 2 ^ n + 2 ^ n := by have := Nat.two_pow_pos n; omega
-    let G : Fin c.length → Mat (m + 1) (m + 1) Int :=
-      fun t => relabelSquareMat hm (circuitZSqrt2Blocks c t)
-    let ixA : Fin (m + 1) := Fin.cast hm.symm (Fin.castAdd (2 ^ n) x)
-    let ixB : Fin (m + 1) := Fin.cast hm.symm (Fin.natAdd (2 ^ n) x)
-    let jy  : Fin (m + 1) := Fin.cast hm.symm (Fin.castAdd (2 ^ n) y)
-    (twiceCircuitAB c).1 x y =
-      altSign (jy.val + (c.length * (m + 1) + ixA.val)) *
-        matDet (eraseRowCol (bidiagMat G)
-          (blockIdx ⟨0, Nat.succ_pos c.length⟩ jy)
-          (blockIdx (Fin.last c.length) ixA)) ∧
-    (twiceCircuitAB c).2 x y =
-      altSign (jy.val + (c.length * (m + 1) + ixB.val)) *
-        matDet (eraseRowCol (bidiagMat G)
-          (blockIdx ⟨0, Nat.succ_pos c.length⟩ jy)
-          (blockIdx (Fin.last c.length) ixB)) := by
-  intro m hm G ixA ixB jy
-  have hcast : ∀ u : Fin (2 ^ n + 2 ^ n), Fin.cast hm (Fin.cast hm.symm u) = u :=
-    fun _ => Fin.ext rfl
-  have hA : fullIteratedProd G ixA jy = (twiceCircuitAB c).1 x y := by
-    rw [relabelSquareMat_iteratedProd, hcast, hcast, circuitZSqrt2Blocks_iteratedProd, zsqrt2Block_ul]
-  have hB : fullIteratedProd G ixB jy = (twiceCircuitAB c).2 x y := by
-    rw [relabelSquareMat_iteratedProd, hcast, hcast, circuitZSqrt2Blocks_iteratedProd, zsqrt2Block_ll]
-  constructor
-  · rw [← hA, bidiag_cramer_iterated_prod]
-  · rw [← hB, bidiag_cramer_iterated_prod]
-
-/-! ### Section 7: Readout Acceptance Numerator as a Sum of Squared Cramer Minors
-
-`twiceCircuitAB_disjoint` shows that, for every circuit, one of the two `Z[√2]` component matrices
-of `2^T • evalCircuitMat c` vanishes identically (which one is decided by the parity of the
-Hadamard count). Hence every Born weight is `4^{-T} (A^2 + 2 B^2)` with no irrational cross term,
-and the acceptance probability on a readout wire is `4^{-T}` times an integer that is a sum of
-squared lower-bidiagonal Cramer minors. -/
-
 /-- Inner dimension `m` with `m + 1 = 2^n + 2^n` used by the Cramer bi-diagonal reduction. -/
 abbrev bqlCramerDim (n : Nat) : Nat := 2 ^ n + 2 ^ n - 1
 
@@ -1288,19 +1375,66 @@ def bqlCramerBlocks {n : Nat} (c : CircuitCode n) :
     Fin c.length → Mat (bqlCramerDim n + 1) (bqlCramerDim n + 1) Int :=
   fun t => relabelSquareMat (bqlCramerDim_succ n) (circuitZSqrt2Blocks c t)
 
+/-- Cramer minor matrix computing `A_{x, y}` up to sign: `bidiagMat (bqlCramerBlocks c)` with
+    row `(0, y)` and column `(T, x)` erased. -/
+def bqlMinorMatAAt {n : Nat} (c : CircuitCode n) (x y : Fin (2 ^ n)) :=
+  eraseRowCol (bidiagMat (bqlCramerBlocks c))
+    (finPairEncode (⟨0, Nat.succ_pos c.length⟩, Fin.cast (bqlCramerDim_succ n).symm (Fin.castAdd (2 ^ n) y)))
+    (finPairEncode (Fin.last c.length, Fin.cast (bqlCramerDim_succ n).symm (Fin.castAdd (2 ^ n) x)))
+
+/-- Cramer minor matrix computing `B_{x, y}` up to sign: `bidiagMat (bqlCramerBlocks c)` with
+    row `(0, y)` and column `(T, 2^n + x)` erased. -/
+def bqlMinorMatBAt {n : Nat} (c : CircuitCode n) (x y : Fin (2 ^ n)) :=
+  eraseRowCol (bidiagMat (bqlCramerBlocks c))
+    (finPairEncode (⟨0, Nat.succ_pos c.length⟩, Fin.cast (bqlCramerDim_succ n).symm (Fin.castAdd (2 ^ n) y)))
+    (finPairEncode (Fin.last c.length, Fin.cast (bqlCramerDim_succ n).symm (Fin.natAdd (2 ^ n) x)))
+
 /-- Cramer minor matrix computing `A_{y, 0}` up to sign: `bidiagMat G` with row `(0, 0^n)` and
     column `(T, y)` erased. -/
 def bqlMinorMatA {n : Nat} (c : CircuitCode n) (y : Fin (2 ^ n)) :=
-  eraseRowCol (bidiagMat (bqlCramerBlocks c))
-    (blockIdx ⟨0, Nat.succ_pos c.length⟩ (Fin.cast (bqlCramerDim_succ n).symm (Fin.castAdd (2 ^ n) (zeroBasis n))))
-    (blockIdx (Fin.last c.length) (Fin.cast (bqlCramerDim_succ n).symm (Fin.castAdd (2 ^ n) y)))
+  bqlMinorMatAAt c y (zeroBasis n)
 
 /-- Cramer minor matrix computing `B_{y, 0}` up to sign: `bidiagMat G` with row `(0, 0^n)` and
     column `(T, 2^n + y)` erased. -/
 def bqlMinorMatB {n : Nat} (c : CircuitCode n) (y : Fin (2 ^ n)) :=
-  eraseRowCol (bidiagMat (bqlCramerBlocks c))
-    (blockIdx ⟨0, Nat.succ_pos c.length⟩ (Fin.cast (bqlCramerDim_succ n).symm (Fin.castAdd (2 ^ n) (zeroBasis n))))
-    (blockIdx (Fin.last c.length) (Fin.cast (bqlCramerDim_succ n).symm (Fin.natAdd (2 ^ n) y)))
+  bqlMinorMatBAt c y (zeroBasis n)
+
+/-- **End-to-End `BQL → Integer Determinant` Cramer Minor Corollary**:
+    Both `Z[√2]` integer components `(A_{x,y}, B_{x,y})` of `2^T • evalCircuitMat c` equal signed
+    single `((T + 1)(2^{n+1}) - 1)`-minors of the integer lower-bidiagonal matrix
+    `bidiagMat (bqlCramerBlocks c)`. -/
+theorem bql_circuit_cramer_minor {n : Nat} (c : CircuitCode n) (x y : Fin (2 ^ n)) :
+    let m := bqlCramerDim n
+    let hm := bqlCramerDim_succ n
+    let ixA : Fin (m + 1) := Fin.cast hm.symm (Fin.castAdd (2 ^ n) x)
+    let ixB : Fin (m + 1) := Fin.cast hm.symm (Fin.natAdd (2 ^ n) x)
+    let jy  : Fin (m + 1) := Fin.cast hm.symm (Fin.castAdd (2 ^ n) y)
+    (twiceCircuitAB c).1 x y =
+      altSign (jy.val + (c.length * (m + 1) + ixA.val)) *
+        matDet (bqlMinorMatAAt c x y) ∧
+    (twiceCircuitAB c).2 x y =
+      altSign (jy.val + (c.length * (m + 1) + ixB.val)) *
+        matDet (bqlMinorMatBAt c x y) := by
+  intro m hm ixA ixB jy
+  have hcast : ∀ u : Fin (2 ^ n + 2 ^ n), Fin.cast hm (Fin.cast hm.symm u) = u :=
+    fun _ => Fin.ext rfl
+  have hA : fullIteratedProd (bqlCramerBlocks c) ixA jy = (twiceCircuitAB c).1 x y := by
+    unfold bqlCramerBlocks
+    rw [relabelSquareMat_iteratedProd, hcast, hcast, circuitZSqrt2Blocks_iteratedProd, zsqrt2Block_ul]
+  have hB : fullIteratedProd (bqlCramerBlocks c) ixB jy = (twiceCircuitAB c).2 x y := by
+    unfold bqlCramerBlocks
+    rw [relabelSquareMat_iteratedProd, hcast, hcast, circuitZSqrt2Blocks_iteratedProd, zsqrt2Block_ll]
+  constructor
+  · rw [← hA, bidiag_cramer_iterated_prod]; rfl
+  · rw [← hB, bidiag_cramer_iterated_prod]; rfl
+
+/-! ### Section 7: Readout Acceptance Numerator as a Sum of Squared Cramer Minors
+
+`twiceCircuitAB_disjoint` shows that, for every circuit, one of the two `Z[√2]` component matrices
+of `2^T • evalCircuitMat c` vanishes identically (which one is decided by the parity of the
+Hadamard count). Hence every Born weight is `4^{-T} (A^2 + 2 B^2)` with no irrational cross term,
+and the acceptance probability on a readout wire is `4^{-T}` times an integer that is a sum of
+squared lower-bidiagonal Cramer minors. -/
 
 /-- Unnormalized integer acceptance numerator `∑_{y : y_q = 1} (A_{y,0}^2 + 2 B_{y,0}^2)`. -/
 def bqlAcceptNumerator {n : Nat} (c : CircuitCode n) (q : Fin n) : Int :=
@@ -1316,7 +1450,7 @@ theorem twiceCircuitAB_fst_sq_eq_minorA {n : Nat} (c : CircuitCode n) (y : Fin (
   have h := (bql_circuit_cramer_minor c y (zeroBasis n)).1
   rw [h]
   calc _ = (altSign _ * altSign _ : Int) * (matDet (bqlMinorMatA c y) * matDet (bqlMinorMatA c y)) := by
-          unfold bqlMinorMatA bqlCramerBlocks; poly_ring_r
+          unfold bqlMinorMatA; poly_ring_r
     _ = _ := by rw [altSign_sq, one_mul]
 
 theorem twiceCircuitAB_snd_sq_eq_minorB {n : Nat} (c : CircuitCode n) (y : Fin (2 ^ n)) :
@@ -1325,7 +1459,7 @@ theorem twiceCircuitAB_snd_sq_eq_minorB {n : Nat} (c : CircuitCode n) (y : Fin (
   have h := (bql_circuit_cramer_minor c y (zeroBasis n)).2
   rw [h]
   calc _ = (altSign _ * altSign _ : Int) * (matDet (bqlMinorMatB c y) * matDet (bqlMinorMatB c y)) := by
-          unfold bqlMinorMatB bqlCramerBlocks; poly_ring_r
+          unfold bqlMinorMatB; poly_ring_r
     _ = _ := by rw [altSign_sq, one_mul]
 
 /-- Full output-column mass: `∑_y (A_{y,0}^2 + 2 B_{y,0}^2) = 4^T` (orthogonality of `evalCircuitMat c`). -/
@@ -1392,38 +1526,6 @@ theorem bql_circuit_accept_numerator_eq_cramer_minor_sum_sq {n : Nat} (c : Circu
 
 /-! ### Section 8: Order Transfer for the `2/3` vs `1/3` Promise -/
 
-section PromiseOrder
-open LinearOrderedCommRing
-variable {R : Type} [LinearOrderedCommRing R]
-
-private theorem syn_intCast_nonneg_iff (d : Int) : le (0 : R) (intCast d) ↔ 0 ≤ d := by
-  cases d with
-  | ofNat m => exact ⟨fun _ => Int.natCast_nonneg m, fun _ => natCast_nonneg m⟩
-  | negSucc m =>
-      refine ⟨fun h => ?_, fun h => absurd h (by intro h'; cases h')⟩
-      exfalso
-      have hp : (0 : R) < natCast (m + 1) := natCast_pos (Nat.succ_pos m)
-      have hn : (-(natCast (m + 1)) : R) < 0 := (neg_pos_iff _).mp (by rw [neg_neg]; exact hp)
-      exact lt_irrefl (0 : R) (lt_of_le_of_lt h hn)
-
-private theorem syn_intCast_le_iff (a b : Int) : le (intCast a : R) (intCast b) ↔ a ≤ b := by
-  rw [le_iff_sub_nonneg, ← intCast_sub, syn_intCast_nonneg_iff]; exact Int.sub_nonneg
-
-private theorem syn_le_mul_left_iff {c : R} (hc : 0 < c) (a b : R) : le (c * a) (c * b) ↔ le a b := by
-  rw [le_iff_sub_nonneg (c * a), le_iff_sub_nonneg a, show c * b - c * a = c * (b - a) by poly_ring_r]
-  constructor
-  · intro h
-    rcases lt_trichotomy 0 (b - a) with hlt | heq | hgt
-    · exact Or.inl hlt
-    · exact Or.inr heq
-    · exfalso
-      have hpos : (0 : R) < c * -(b - a) := mul_pos hc ((neg_pos_iff _).mpr hgt)
-      rw [show c * -(b - a) = -(c * (b - a)) by poly_ring_r, neg_pos_iff] at hpos
-      exact lt_irrefl (0 : R) (lt_of_le_of_lt h hpos)
-  · intro h; exact mul_nonneg (Or.inl hc) h
-
-end PromiseOrder
-
 /-- The `PromiseBQL` thresholds `Pr[q = 1] ≥ 2/3` and `Pr[q = 1] ≤ 1/3` are exactly the integer
     thresholds `3 S ≥ 2 · 4^T` and `3 S ≤ 4^T` on the Cramer-minor numerator `S`. -/
 theorem bql_accept_promise_iff_numerator {n : Nat} (c : CircuitCode n) (q : Fin n) :
@@ -1441,27 +1543,24 @@ theorem bql_accept_promise_iff_numerator {n : Nat} (c : CircuitCode n) (q : Fin 
       intCast (3 * bqlAcceptNumerator c q) := by
     rw [intCast_mul, ← hS]; poly_ring_r
   constructor
-  · rw [← syn_le_mul_left_iff hF, h3, ← intCast_mul, syn_intCast_le_iff, Int.mul_comm]
-  · rw [← syn_le_mul_left_iff hF, h3, mul_one, syn_intCast_le_iff]
+  · rw [← le_mul_left_iff hF, h3, ← intCast_mul, intCast_le_iff, Int.mul_comm]
+  · rw [← le_mul_left_iff hF, h3, mul_one, intCast_le_iff]
 
-/-! ### Section 9: Catalytic Modular-Determinant Decision Procedure for `PromiseBQL`
+/-! ### Section 9: Modular-Determinant & CRT Reconstruction of `bqlAcceptNumerator`
 
-A catalytic subroutine computes `det M mod p` into a clean register and returns its catalyst
-untouched. Composing it with the Cramer-minor numerator identity yields a procedure that, for each
-modulus `p`, computes `S mod p` from the residues of the minors alone, reconstructs `S` by CRT
-from moduli whose product exceeds `4^T`, and thresholds `2 S > 4^T`. -/
+Scope note: this section formalizes the algebraic reduction from `bqlAcceptNumerator` to
+modular determinants of `bqlMinorMatA` / `bqlMinorMatB` plus CRT reconstruction over pairwise
+coprime moduli whose product exceeds `4^T`. `CatalyticModDetSubroutine` specifies a functional
+state-threading oracle `(acc, cat) ↦ (matDet M % p, cat)` (no bounded-space `CL` machine or
+space bound is formalized here), and `CRTReconstruction.search` certifies algebraic CRT
+invertibility via bounded search over `k < ∏ ps`. -/
 
-/-- Contract of a catalytic modular-determinant subroutine with catalyst type `Cat`:
-    `(acc, cat) ↦ (det M mod p, cat)`. -/
+/-- Functional oracle contract for a modular-determinant subroutine threading state `Cat`:
+    `(acc, cat) ↦ (matDet M % p, cat)`. -/
 structure CatalyticModDetSubroutine (Cat : Type) where
   run : {N : Nat} → Mat N N Int → Nat → Int × Cat → Int × Cat
   run_spec : ∀ {N : Nat} (M : Mat N N Int) (p : Nat) (acc : Int) (cat : Cat),
     run M p (acc, cat) = (matDet M % (p : Int), cat)
-
-/-- Inhabitant of the contract: Laplace expansion in clean space, catalyst unused. -/
-def CatalyticModDetSubroutine.laplace (Cat : Type) : CatalyticModDetSubroutine Cat where
-  run M p st := (matDet M % (p : Int), st.2)
-  run_spec _ _ _ _ := rfl
 
 /-- CRT reconstruction contract for moduli `ps`: recovers every `S < ∏ ps` from its residues. -/
 structure CRTReconstruction (ps : List Nat) where
@@ -1504,15 +1603,15 @@ private theorem boundedLeast_spec (pred : Nat → Bool) (B : Nat) :
           · have := h2 k hkB hp; omega
           · omega
 
-private theorem syn_coprime_prod (p : Nat) :
+private theorem coprime_list_prod (p : Nat) :
     ∀ l : List Nat, (∀ a ∈ l, Nat.Coprime p a) → Nat.Coprime p l.prod
   | [], _ => Nat.coprime_one_right p
   | a :: l, h => by
       rw [List.prod_cons]
       exact Nat.Coprime.mul_right (h a (List.mem_cons_self ..))
-        (syn_coprime_prod p l (fun b hb => h b (List.mem_cons_of_mem a hb)))
+        (coprime_list_prod p l (fun b hb => h b (List.mem_cons_of_mem a hb)))
 
-private theorem syn_prod_dvd_of_residues_eq :
+private theorem list_prod_dvd_of_residues_eq :
     ∀ ps : List Nat, ps.Pairwise Nat.Coprime → ∀ k S : Nat, k ≤ S →
       ps.map (fun p : Nat => (k : Int) % (p : Int)) = ps.map (fun p : Nat => (S : Int) % (p : Int)) →
       ps.prod ∣ S - k
@@ -1524,11 +1623,11 @@ private theorem syn_prod_dvd_of_residues_eq :
       rw [← Int.natCast_emod, ← Int.natCast_emod] at hhead
       have hmod : S % p = k % p := (Int.ofNat_inj.mp hhead).symm
       rw [List.prod_cons]
-      exact Nat.Coprime.mul_dvd_of_dvd_of_dvd (syn_coprime_prod p ps hcop.1)
+      exact Nat.Coprime.mul_dvd_of_dvd_of_dvd (coprime_list_prod p ps hcop.1)
         (Nat.dvd_of_mod_eq_zero (Nat.sub_mod_eq_zero_of_mod_eq hmod))
-        (syn_prod_dvd_of_residues_eq ps hcop.2 k S hkS htail)
+        (list_prod_dvd_of_residues_eq ps hcop.2 k S hkS htail)
 
-/-- Concrete CRT reconstruction for pairwise coprime moduli by least-witness search below `∏ ps`. -/
+/-- Constructive CRT inversion witness for pairwise coprime moduli by bounded search below `∏ ps`. -/
 def CRTReconstruction.search (ps : List Nat) (hcop : ps.Pairwise Nat.Coprime) : CRTReconstruction ps where
   recon rs := boundedLeast (fun k => decide (ps.map (fun p : Nat => (k : Int) % (p : Int)) = rs)) ps.prod
   recon_spec S hS := by
@@ -1537,11 +1636,11 @@ def CRTReconstruction.search (ps : List Nat) (hcop : ps.Pairwise Nat.Coprime) : 
         ps.map (fun p : Nat => (S : Int) % (p : Int)))) ps.prod
     have hle := h2 S hS (decide_eq_true rfl)
     have hk := of_decide_eq_true (h1 (Nat.lt_of_le_of_lt hle hS))
-    have hdvd := syn_prod_dvd_of_residues_eq ps hcop _ S hle hk
+    have hdvd := list_prod_dvd_of_residues_eq ps hcop _ S hle hk
     have := Nat.eq_zero_of_dvd_of_lt hdvd (by omega)
     omega
 
-private theorem syn_emod_combine (X dA dB p : Int) :
+private theorem emod_sq_combine (X dA dB p : Int) :
     (X % p + (dA % p) * (dA % p) + 2 * ((dB % p) * (dB % p))) % p =
       (X + (dA * dA + 2 * (dB * dB))) % p := by
   rw [Int.emod_def X p, Int.emod_def dA p, Int.emod_def dB p]
@@ -1580,9 +1679,9 @@ theorem catMinorSqSumLoop_spec {Cat : Type} (D : CatalyticModDetSubroutine Cat) 
       cases hw : w (Fin.last N)
       · simp only [Bool.false_eq_true, ↓reduceIte, Int.add_zero]
       · simp only [↓reduceIte, D.run_spec]
-        rw [syn_emod_combine, Int.add_assoc]
+        rw [emod_sq_combine, Int.add_assoc]
 
-/-- All modulus passes, threading the catalyst; returns the residue list. -/
+/-- All modulus passes, threading `Cat`; returns the residue list of `bqlAcceptNumerator`. -/
 def catResidueLoop {Cat : Type} (D : CatalyticModDetSubroutine Cat) {K N : Nat}
     (w : Fin N → Bool) (MA MB : Fin N → Mat K K Int) : List Nat → Cat → List Int × Cat
   | [], cat => ([], cat)
@@ -1602,18 +1701,17 @@ theorem catResidueLoop_spec {Cat : Type} (D : CatalyticModDetSubroutine Cat) {K 
       simp only [catResidueLoop, catMinorSqSumLoop_spec, Int.zero_add]
       rw [catResidueLoop_spec D w MA MB ps cat]; rfl
 
-/-- Catalytic `PromiseBQL` decision procedure: residues of `S` from catalytic minor determinants,
-    CRT reconstruction, and the threshold `2 S > 4^T`. -/
+/-- Modular-determinant + CRT reconstruction of the `bqlAcceptNumerator` threshold `2 S > 4^T`. -/
 def bqlCatalyticModDetDecide {Cat : Type} (D : CatalyticModDetSubroutine Cat) {ps : List Nat}
     (Rc : CRTReconstruction ps) {n : Nat} (c : CircuitCode n) (q : Fin n) (cat : Cat) : Bool × Cat :=
   let out := catResidueLoop D (fun y => basisBits y q) (bqlMinorMatA c) (bqlMinorMatB c) ps cat
   (decide (4 ^ c.length < 2 * Rc.recon out.1), out.2)
 
-/-- **Catalytic mod-det decision of `PromiseBQL`**: for any catalytic modular-determinant
-    subroutine and any CRT reconstruction over moduli with `∏ ps > 4^T`, the composed procedure
-    returns the catalyst unchanged, outputs exactly `[2 S > 4^T]` for the Cramer-minor numerator
-    `S`, accepts every instance with `Pr[q = 1] ≥ 2/3` and rejects every instance with
-    `Pr[q = 1] ≤ 1/3`. -/
+/-- **Modular-determinant + CRT reconstruction of the `PromiseBQL` acceptance threshold**:
+    given any `CatalyticModDetSubroutine` oracle and any `CRTReconstruction` over moduli with
+    `∏ ps > 4^T`, `bqlCatalyticModDetDecide` preserves `cat`, computes
+    `decide (4^T < 2 * bqlAcceptNumerator c q)`, outputs `true` whenever `Pr[q = 1] ≥ 2/3`, and
+    outputs `false` whenever `Pr[q = 1] ≤ 1/3`. -/
 theorem bql_catalytic_mod_det_decides_promise {Cat : Type} (D : CatalyticModDetSubroutine Cat)
     {ps : List Nat} (Rc : CRTReconstruction ps) {n : Nat} (c : CircuitCode n) (q : Fin n)
     (hP : 4 ^ c.length < ps.prod) (cat : Cat) :

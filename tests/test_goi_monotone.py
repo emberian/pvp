@@ -20,7 +20,6 @@ from pvp_core.goi_monotone import (
     bbbv_sibling_parity_upper_bound,
     bennett_compute_copy_uncompute,
     bitflip_oracle,
-    block_dyadic,
     build_1query_deutsch_jozsa_conduct,
     build_1query_forrelation_conduct,
     build_2query_self_forrelation_conduct,
@@ -99,13 +98,13 @@ def test_1_associativity_and_cancellation_obstruction() -> None:
                         B[i, j] = 0
             return DyadicMat(A, B, M.k)
 
-        V = block_dyadic(
+        V = DyadicMat.from_blocks(
             [
                 [strict_mask(d_w, d_w, ranks_w, ranks_w), strict_mask(d_w, d_v, ranks_w, ranks_v)],
                 [strict_mask(d_v, d_w, ranks_v, ranks_w), strict_mask(d_v, d_v, ranks_v, ranks_v)],
             ]
         )
-        U = block_dyadic(
+        U = DyadicMat.from_blocks(
             [
                 [strict_mask(d_v, d_v, ranks_v, ranks_v), _rand_dyadic(d_v, d_u, rng)],
                 [_rand_dyadic(d_u, d_v, rng), _rand_dyadic(d_u, d_u, rng)],

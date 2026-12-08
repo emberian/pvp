@@ -1,7 +1,8 @@
 use std::time::Instant;
 
+use pvp_core_rs::common::SplitMix64;
 use pvp_core_rs::dvr_snf::{
-    DyadicMatrix, SplitMix64, ZSqrt2, bruhat_tits_monotone, dvr_invariant_valuations,
+    DyadicMatrix, ZSqrt2, bruhat_tits_monotone, dvr_invariant_valuations,
     dyadic_m4_to_m3_counterexample, exact_minor_invariant_valuations, hbs_normalized, hbs_total,
     m4_normalized, m4_total, random_causal_dyadic_pair, rational_m3_to_m2_counterexample,
 };

@@ -1,10 +1,11 @@
 /-
   PvPBridge/AdaptiveBQCLBridge.lean
-  End-to-end composed formalization of `BQCL_{EPR,ε} ⊆ DQC_1` (`BFM+25` Open Problem 4) over
-  Mathlib `ℂ` / `ℝ`, closing all four stages into a single acceptance-bias theorem with zero
-  `sorryAx`, zero `Lean.ofReduceBool`, and zero custom axioms:
+  End-to-end composed formalization of `BQCL_{EPR,ε} ⊆ DQC_{O(log n)}` (`BFM+25` Open Problem 4)
+  over Mathlib `ℂ` / `ℝ`, together with the Mathlib complex `Matrix` bridge of `PvPCore`'s
+  Shor–Jordan `DQC_k → DQC_1` trace-padding theorem (`shor_jordan_dqck_trace_eq_avg_dqc1_complex`),
+  with zero `sorryAx`, zero `Lean.ofReduceBool`, and zero custom axioms:
 
-  1. Stage 1 — Exact `DQC_1` Doubled-Catalyst Trace Identity & `ε`-EPR-Catalytic Deviation:
+  1. Stage 1 — Exact `DQC_{O(log n)}` Doubled-Catalyst Trace Identity & `ε`-EPR-Catalytic Deviation:
      - Complex CPTP Kraus channels (`ComplexKrausChannel`), identity, composition, segment
        products, bipartite Liouville superoperators `bipartiteLiouvilleMat`, and the complex
        Universal CPTP Choi–Frobenius bound `‖M_Φ‖_F^2 ≤ (D_s D_c)^2`
@@ -17,9 +18,8 @@
        `DQC` trace lies within `± ε` of `2 p_acc(η) - 1`.
 
   2. Stage 2 — Exact Binomial–Chebyshev Coin Expansion & Complex Unitary Szegedy Walk:
-     - Chebyshev polynomial `chebPoly : ℕ → Polynomial ℝ` bridged identically to both
-       `PvPCore.chebyshevT` (`chebPoly_eval_eq_pvpChebyshevT`) and `cos (j * θ)`
-       (`chebPoly_eval_cos`).
+     - Uses Mathlib's `Polynomial.Chebyshev.T ℝ` and `Polynomial.Chebyshev.T_real_cos`, bridged
+       identically to `PvPCore.chebyshevT` (`chebyshevT_eval_eq_pvpChebyshevT`).
      - Euler-formula proof of the exact Binomial–Chebyshev coin expansion
        (`binomial_chebyshev_coin_expansion`):
        `((1 + cos θ) / 2)^k = (cos (θ / 2))^(2k) = 4^{-k} ∑_{b : Fin (2k) → Bool} cos(|wt(b) - k| θ)
@@ -34,28 +34,34 @@
 
   3. Stage 3 — Complex Matrix SVD, Clock-Block CPTP Inverse, & Exact `D_c^2 = 4^c` Cancellation:
      - Complex matrix SVD `A = U diag(s_i) W†`, `A^{-1} = W diag(s_i^{-1}) U†` constructed for
-       every invertible complex matrix via `Matrix.IsHermitian.spectral_theorem`
-       (`exists_complex_svd_of_invertible`), plus Halmos 1-ancilla-qubit unitary block-encoding
-       (`halmos_unitary_block_encoding_exists`).
-     - Exact `(T + 1)`-clock block lower-bidiagonal Liouville matrix `clockTransitionMat` and
+       every invertible complex matrix via Mathlib's noncomputable spectral theorem
+       (`exists_complex_svd_of_invertible`), plus noncomputable Halmos 1-ancilla-qubit unitary
+       block-encoding existence (`halmos_unitary_block_encoding_exists`).
+     - Exact `(T + 1)`-clock block lower-bidiagonal Liouville matrix `clockTransitionMat`
+       (reusing `DyadicCrtBQL.bqlHistoryMat` / `bqlHistoryInv` / `bqlHistoryMat_mul_inv`) and
        explicit CPTP lower-triangular inverse `clockInvMat` (`clockTransitionMat_mul_inv`,
        `clockInvMat_frob_sq_le`, `clockInvMat_pin_frob_sq_le`).
      - Spectral / SVD truncated-Neumann error decomposition (`truncated_neumann_svd_4c_error_bound`):
        `|E_large| ≤ (√D_s / δ_0) (1 - (δ_0 / α_A)^2)^K` and
        `|E_small| ≤ δ_0 (T + 1) √((T + 2) / 2) D_s^{5/2}` with `D_c^2 = 4^c` canceling identically.
 
-  4. Stage 4 — End-to-End Composed `BQCL_{EPR,ε} ⊆ DQC_1` Acceptance-Bias Theorem:
+  4. Stage 4 — End-to-End Composed `BQCL_{EPR,ε} ⊆ DQC_{O(log n)}` Bias Theorem & Shor–Jordan
+     `DQC_k → DQC_1` Complex Bridge:
      - Explicit `D_c`-independent polynomial parameters `dqcDelta0 T Ds` and
        `dqcWalkK T Ds α_A = 2^m` (`dqcDelta0_inv_poly_bound`, `dqcWalkK_poly_bound`), genuine
-       probability bounds `dqcHadamardAcceptProb_mem_Icc`, and the unified composed theorem
-       `bqcl_epr_eps_in_dqc1_composed_bias_gap` (plus `bqcl_epr_eps_in_dqc1_exists_block_encoding`)
-       certifying `p_0 ≥ 1/2 + α_A / (12 K √D_s)` on YES instances (`p_acc ≥ 2/3`) and
+       probability bounds `dqcHadamardAcceptProb_mem_Icc`, and the unified composed theorems
+       `bqcl_epr_eps_in_dqcLog_composed_bias_gap` (arbitrary block-encoding `U_A`) and
+       `bqcl_epr_eps_in_dqcLog_exists_svd_block_encoding` (noncomputable Halmos/SVD block-encoding
+       existence) certifying `p_0 ≥ 1/2 + α_A / (12 K √D_s)` on YES instances (`p_acc ≥ 2/3`) and
        `p_0 ≤ 1/2 - α_A / (12 K √D_s)` on NO instances (`p_acc ≤ 1/3`) for all `ε < 1/12`.
+     - Complex Mathlib `Matrix` transport of `PvPCore.abqcl_dqck_trace_eq_average_dqc1_pauli_traces`
+       (`shor_jordan_dqck_trace_eq_avg_dqc1_complex`), expressing `k`-clean-qubit traces as the
+       uniform average of `2^k` single-clean-qubit Pauli-weighted traces (`DQC_{O(log n)} → DQC_1`).
 -/
 
 import PvPCore.AdaptiveBQCLCollapse
-import PvPBridge.HeavyTailQCLBridge
-import PvPBridge.QuantumWilliamsBridge
+import PvPBridge.RingBridge
+import PvPBridge.DyadicCrtBQL
 import PaperLib.Analysis.Matrix.SpectralFunction
 
 open scoped Matrix BigOperators Finset ComplexOrder
@@ -68,36 +74,11 @@ open Finset
 
 section AuxLinearAlgebra
 
-private lemma real_cauchy_schwarz_sq {ι : Type*} (s : Finset ι) (a b : ι → ℝ) :
-    (∑ i ∈ s, a i * b i) ^ 2 ≤ (∑ i ∈ s, (a i) ^ 2) * (∑ i ∈ s, (b i) ^ 2) := by
-  have hnonneg : 0 ≤ ∑ i ∈ s, ∑ j ∈ s, (a i * b j - a j * b i) ^ 2 :=
-    Finset.sum_nonneg fun _ _ => Finset.sum_nonneg fun _ _ => sq_nonneg _
-  have hexpand :
-      ∑ i ∈ s, ∑ j ∈ s, (a i * b j - a j * b i) ^ 2 =
-        2 * ((∑ i ∈ s, (a i) ^ 2) * (∑ i ∈ s, (b i) ^ 2) - (∑ i ∈ s, a i * b i) ^ 2) := by
-    have h1 : ∀ i j, (a i * b j - a j * b i) ^ 2 =
-        a i ^ 2 * b j ^ 2 + a j ^ 2 * b i ^ 2 - 2 * (a i * b i) * (a j * b j) := by
-      intro i j; ring
-    have hA : ∑ i ∈ s, ∑ j ∈ s, a i ^ 2 * b j ^ 2 =
-        (∑ i ∈ s, a i ^ 2) * (∑ j ∈ s, b j ^ 2) := by
-      simp_rw [← Finset.mul_sum, ← Finset.sum_mul]
-    have hB : ∑ i ∈ s, ∑ j ∈ s, a j ^ 2 * b i ^ 2 =
-        (∑ j ∈ s, a j ^ 2) * (∑ i ∈ s, b i ^ 2) := by
-      rw [Finset.sum_comm]; simp_rw [← Finset.mul_sum, ← Finset.sum_mul]
-    have hC : ∑ i ∈ s, ∑ j ∈ s, 2 * (a i * b i) * (a j * b j) =
-        2 * ((∑ i ∈ s, a i * b i) * (∑ j ∈ s, a j * b j)) := by
-      simp_rw [← Finset.mul_sum, ← Finset.sum_mul, ← Finset.mul_sum]
-      ring
-    simp_rw [h1, Finset.sum_sub_distrib, Finset.sum_add_distrib]
-    rw [hA, hB, hC, sq]
-    ring
-  linarith
-
 private lemma real_cauchy_schwarz {ι : Type*} (s : Finset ι) (a b : ι → ℝ)
     (_ha : ∀ i ∈ s, 0 ≤ a i) (_hb : ∀ i ∈ s, 0 ≤ b i) :
     ∑ i ∈ s, a i * b i ≤
       Real.sqrt (∑ i ∈ s, (a i) ^ 2) * Real.sqrt (∑ i ∈ s, (b i) ^ 2) := by
-  have h1 := real_cauchy_schwarz_sq s a b
+  have h1 := Finset.sum_mul_sq_le_sq_mul_sq s a b
   have ha_nonneg : 0 ≤ ∑ i ∈ s, (a i) ^ 2 := Finset.sum_nonneg fun _ _ => sq_nonneg _
   rw [← Real.sqrt_mul ha_nonneg]
   exact Real.le_sqrt_of_sq_le h1
@@ -175,24 +156,20 @@ private lemma frobNormSqC_unitary_conj {ι : Type*} [Fintype ι] [DecidableEq ι
       _ = Matrix.trace (Dᴴ * D) := by rw [hU, Matrix.one_mul]
   exact Complex.ofReal_injective hC
 
-private lemma matrix_mul_eq_one_comm {ι : Type*} [Fintype ι] [DecidableEq ι]
-    {A B : Matrix ι ι ℂ} (h : A * B = 1) : B * A = 1 := by
-  have hdet : A.det * B.det = 1 := by rw [← Matrix.det_mul, h, Matrix.det_one]
-  have hdetB : B.det * A.det = 1 := by rw [mul_comm]; exact hdet
-  have hAdj : A.det • B = A.adjugate := by
-    calc A.det • B = (A.det • (1 : Matrix ι ι ℂ)) * B := by rw [Matrix.smul_mul, Matrix.one_mul]
-      _ = (A.adjugate * A) * B := by rw [Matrix.adjugate_mul]
-      _ = A.adjugate * (A * B) := Matrix.mul_assoc _ _ _
-      _ = A.adjugate := by rw [h, Matrix.mul_one]
-  have hBA : A.det • (B * A) = A.det • (1 : Matrix ι ι ℂ) := by
-    calc A.det • (B * A) = (A.det • B) * A := (Matrix.smul_mul _ _ _).symm
-      _ = A.adjugate * A := by rw [hAdj]
-      _ = A.det • (1 : Matrix ι ι ℂ) := Matrix.adjugate_mul A
-  calc B * A = (B.det * A.det) • (B * A) := by rw [hdetB, one_smul]
-    _ = B.det • (A.det • (B * A)) := mul_smul _ _ _
-    _ = B.det • (A.det • (1 : Matrix ι ι ℂ)) := by rw [hBA]
-    _ = (B.det * A.det) • (1 : Matrix ι ι ℂ) := (mul_smul _ _ _).symm
-    _ = 1 := by rw [hdetB, one_smul]
+private def bipartitePairEquiv (Ds Dc : ℕ) :
+    ((Fin Ds × Fin Ds) × (Fin Dc × Fin Dc)) ≃ (Fin Ds × Fin Dc) × (Fin Ds × Fin Dc) where
+  toFun := fun ⟨⟨a1, a2⟩, ⟨i1, i2⟩⟩ => ((a1, i1), (a2, i2))
+  invFun := fun ⟨⟨a1, i1⟩, ⟨a2, i2⟩⟩ => ((a1, a2), (i1, i2))
+  left_inv := fun ⟨⟨_, _⟩, ⟨_, _⟩⟩ => rfl
+  right_inv := fun ⟨⟨_, _⟩, ⟨_, _⟩⟩ => rfl
+
+private def clockAssocEquiv (T Ds Dc : ℕ) :
+    ((Fin (T + 1) × (Fin Ds × Fin Ds)) × (Fin Dc × Fin Dc)) ≃
+      Fin (T + 1) × ((Fin Ds × Fin Ds) × (Fin Dc × Fin Dc)) where
+  toFun := fun ⟨⟨t, p⟩, c⟩ => (t, (p, c))
+  invFun := fun ⟨t, ⟨p, c⟩⟩ => ((t, p), c)
+  left_inv := fun ⟨⟨_, _⟩, _⟩ => rfl
+  right_inv := fun ⟨_, ⟨_, _⟩⟩ => rfl
 
 private lemma frobNormSqC_diagonal {ι : Type*} [Fintype ι] [DecidableEq ι] (d : ι → ℂ) :
     frobNormSqC (Matrix.diagonal d) = ∑ i : ι, ‖d i‖ ^ 2 := by
@@ -334,13 +311,9 @@ theorem bipartiteLiouvilleMat_comp {Ds Dc : ℕ}
         (E2.op β (a1, i1) (p.1.1, p.2.1) * star (E2.op β (a2, i2) (p.1.2, p.2.2))) *
         (E1.op α (p.1.1, p.2.1) (c1, k1) * star (E1.op α (p.1.2, p.2.2) (c2, k2))) := by
     intro β α
-    let e : ((Fin Ds × Fin Ds) × (Fin Dc × Fin Dc)) ≃ (Fin Ds × Fin Dc) × (Fin Ds × Fin Dc) :=
-      { toFun := fun ⟨⟨b1, b2⟩, ⟨j1, j2⟩⟩ => ((b1, j1), (b2, j2))
-        invFun := fun ⟨⟨b1, j1⟩, ⟨b2, j2⟩⟩ => ((b1, b2), (j1, j2))
-        left_inv := fun ⟨⟨_, _⟩, ⟨_, _⟩⟩ => rfl
-        right_inv := fun ⟨⟨_, _⟩, ⟨_, _⟩⟩ => rfl }
+    let e := bipartitePairEquiv Ds Dc
     rw [← Equiv.sum_comp e.symm, Fintype.sum_prod_type]
-    simp only [Matrix.mul_apply, star_sum, star_mul', e, Equiv.symm_mk, Equiv.coe_fn_mk]
+    simp only [Matrix.mul_apply, star_sum, star_mul', e, bipartitePairEquiv, Equiv.symm_mk, Equiv.coe_fn_mk]
     rw [Finset.sum_mul]
     refine Finset.sum_congr rfl fun x1 _ => ?_
     rw [Finset.mul_sum]
@@ -370,11 +343,7 @@ theorem bipartiteLiouvilleMat_comp {Ds Dc : ℕ}
 theorem complex_cptp_liouville_frob_sq_le_dim_sq {Ds Dc : ℕ}
     (E : ComplexKrausChannel (Fin Ds × Fin Dc)) :
     frobNormSqC (bipartiteLiouvilleMat E.op) ≤ ((Ds * Dc : ℕ) : ℝ) ^ 2 := by
-  let e : ((Fin Ds × Fin Ds) × (Fin Dc × Fin Dc)) ≃ (Fin Ds × Fin Dc) × (Fin Ds × Fin Dc) :=
-    { toFun := fun ⟨⟨a1, a2⟩, ⟨i1, i2⟩⟩ => ((a1, i1), (a2, i2))
-      invFun := fun ⟨⟨a1, i1⟩, ⟨a2, i2⟩⟩ => ((a1, a2), (i1, i2))
-      left_inv := fun ⟨⟨_, _⟩, ⟨_, _⟩⟩ => rfl
-      right_inv := fun ⟨⟨_, _⟩, ⟨_, _⟩⟩ => rfl }
+  let e := bipartitePairEquiv Ds Dc
   have hIdentity :
       ((frobNormSqC (bipartiteLiouvilleMat E.op) : ℝ) : ℂ) =
         ∑ α : Fin E.rank, ∑ β : Fin E.rank,
@@ -389,7 +358,7 @@ theorem complex_cptp_liouville_frob_sq_le_dim_sq {Ds Dc : ℕ}
           (E.op α (e p1).2 (e p2).2 * star (E.op β (e p1).2 (e p2).2)) := by
       intro ⟨⟨a1, a2⟩, ⟨i1, i2⟩⟩ ⟨⟨b1, b2⟩, ⟨j1, j2⟩⟩
       rw [← star_mul_self_eq_norm_sq]
-      dsimp only [bipartiteLiouvilleMat, e, Equiv.coe_fn_mk]
+      dsimp only [bipartiteLiouvilleMat, e, bipartitePairEquiv, Equiv.coe_fn_mk]
       rw [star_sum, Finset.sum_mul]
       refine Finset.sum_congr rfl fun α _ => ?_
       rw [Finset.mul_sum]
@@ -1042,58 +1011,31 @@ end Stage1DoubledCatalystTrace
 
 section Stage2BinomialChebyshevWalk
 
-/-- Chebyshev polynomial of the first kind `T_j ∈ ℝ[X]` (`T_0 = 1`, `T_1 = X`,
-    `T_{j+2} = 2 X T_{j+1} - T_j`). -/
-noncomputable def chebPoly : ℕ → Polynomial ℝ
-  | 0 => 1
-  | 1 => Polynomial.X
-  | j + 2 => 2 * Polynomial.X * chebPoly (j + 1) - chebPoly j
+local instance : PvPCore.CommRingOps ℝ := commRingOpsOfCommRing ℝ
 
-local instance : PvPCore.LinearOrderedCommRing ℝ := realLinearOrderedCommRing
-
-/-- Exact bridge from `chebPoly` to `PvPCore.chebyshevT` over `ℝ`. -/
-theorem chebPoly_eval_eq_pvpChebyshevT (x : ℝ) :
-    ∀ j : ℕ, (chebPoly j).eval x = PvPCore.chebyshevT x j := by
-  have hnat2 : (PvPCore.CommRingOps.natCast 2 : ℝ) = 2 := by
-    rw [PvPCore.CommRingOps.natCast_succ, PvPCore.CommRingOps.natCast_succ,
-      PvPCore.CommRingOps.natCast_zero]
-    norm_num
+/-- Exact bridge from Mathlib's `Polynomial.Chebyshev.T ℝ` to `PvPCore.chebyshevT` over `ℝ`. -/
+theorem chebyshevT_eval_eq_pvpChebyshevT (x : ℝ) :
+    ∀ j : ℕ, (Polynomial.Chebyshev.T ℝ (j : ℤ)).eval x = PvPCore.chebyshevT x j := by
+  have hnat2 : (PvPCore.CommRingOps.natCast 2 : ℝ) = 2 := pvp_natCast_eq_natCast 2
   suffices h : ∀ j : ℕ,
-      (chebPoly j).eval x = PvPCore.chebyshevT x j ∧
-      (chebPoly (j + 1)).eval x = PvPCore.chebyshevT x (j + 1) from
+      (Polynomial.Chebyshev.T ℝ (j : ℤ)).eval x = PvPCore.chebyshevT x j ∧
+      (Polynomial.Chebyshev.T ℝ ((j + 1 : ℕ) : ℤ)).eval x = PvPCore.chebyshevT x (j + 1) from
     fun j => (h j).1
   intro j
   induction j with
   | zero =>
-      exact ⟨by simp [chebPoly, PvPCore.chebyshevT], by simp [chebPoly, PvPCore.chebyshevT]⟩
+      exact ⟨by simp [PvPCore.chebyshevT], by simp [PvPCore.chebyshevT]⟩
   | succ k ih =>
       refine ⟨ih.2, ?_⟩
-      change (2 * Polynomial.X * chebPoly (k + 1) - chebPoly k).eval x =
+      have hcast : ((k + 1 + 1 : ℕ) : ℤ) = (k : ℤ) + 2 := by omega
+      have hcast1 : ((k + 1 : ℕ) : ℤ) = (k : ℤ) + 1 := by omega
+      rw [hcast, Polynomial.Chebyshev.T_add_two]
+      change (2 * Polynomial.X * Polynomial.Chebyshev.T ℝ ((k : ℤ) + 1) -
+          Polynomial.Chebyshev.T ℝ (k : ℤ)).eval x =
         PvPCore.CommRingOps.natCast 2 * x * PvPCore.chebyshevT x (k + 1) - PvPCore.chebyshevT x k
+      rw [← hcast1]
       simp only [Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_ofNat,
         Polynomial.eval_X, hnat2, ih.2, ih.1]
-
-/-- Exact trigonometric identity `T_j(cos θ) = cos (j * θ)` for all `j : ℕ` and `θ : ℝ`. -/
-theorem chebPoly_eval_cos (θ : ℝ) :
-    ∀ j : ℕ, (chebPoly j).eval (Real.cos θ) = Real.cos ((j : ℝ) * θ) := by
-  suffices h : ∀ j : ℕ,
-      (chebPoly j).eval (Real.cos θ) = Real.cos ((j : ℝ) * θ) ∧
-      (chebPoly (j + 1)).eval (Real.cos θ) = Real.cos (((j + 1 : ℕ) : ℝ) * θ) from
-    fun j => (h j).1
-  intro j
-  induction j with
-  | zero =>
-      exact ⟨by simp [chebPoly], by simp [chebPoly]⟩
-  | succ k ih =>
-      refine ⟨ih.2, ?_⟩
-      simp only [chebPoly, Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_ofNat,
-        Polynomial.eval_X, ih.2, ih.1]
-      have hadd := Real.cos_add (((k + 1 : ℕ) : ℝ) * θ) θ
-      have hsub := Real.cos_sub (((k + 1 : ℕ) : ℝ) * θ) θ
-      have ha : ((k + 1 : ℕ) : ℝ) * θ + θ = ((k + 2 : ℕ) : ℝ) * θ := by push_cast; ring
-      have hs : ((k + 1 : ℕ) : ℝ) * θ - θ = (k : ℝ) * θ := by push_cast; ring
-      rw [ha] at hadd; rw [hs] at hsub
-      linarith
 
 /-- Hamming weight `#{r | b r = true}` of a bitstring `b : Fin m → Bool`. -/
 def coinWeight {m : ℕ} (b : Fin m → Bool) : ℕ :=
@@ -1186,7 +1128,7 @@ theorem binomial_chebyshev_coin_expansion (k : ℕ) (θ : ℝ) :
       ((4 : ℝ) ^ k)⁻¹ * ∑ b : Fin (2 * k) → Bool, Real.cos ((coinWalkSteps b : ℝ) * θ) ∧
     ((4 : ℝ) ^ k)⁻¹ * ∑ b : Fin (2 * k) → Bool, Real.cos ((coinWalkSteps b : ℝ) * θ) =
       ((4 : ℝ) ^ k)⁻¹ * ∑ b : Fin (2 * k) → Bool,
-        (chebPoly (coinWalkSteps b)).eval (Real.cos θ) := by
+        (Polynomial.Chebyshev.T ℝ (coinWalkSteps b : ℤ)).eval (Real.cos θ) := by
   have h1 : ((1 + Real.cos θ) / 2) ^ k = (Real.cos (θ / 2)) ^ (2 * k) := by
     have hcos : Real.cos θ = 2 * (Real.cos (θ / 2)) ^ 2 - 1 := by
       have h := Real.cos_two_mul (θ / 2)
@@ -1260,9 +1202,10 @@ theorem binomial_chebyshev_coin_expansion (k : ℕ) (θ : ℝ) :
   have h3 :
       ((4 : ℝ) ^ k)⁻¹ * ∑ b : Fin (2 * k) → Bool, Real.cos ((coinWalkSteps b : ℝ) * θ) =
       ((4 : ℝ) ^ k)⁻¹ * ∑ b : Fin (2 * k) → Bool,
-        (chebPoly (coinWalkSteps b)).eval (Real.cos θ) := by
+        (Polynomial.Chebyshev.T ℝ (coinWalkSteps b : ℤ)).eval (Real.cos θ) := by
     congr 1
-    exact Finset.sum_congr rfl fun b _ => (chebPoly_eval_cos θ (coinWalkSteps b)).symm
+    refine Finset.sum_congr rfl fun b _ => ?_
+    exact (Polynomial.Chebyshev.T_real_cos θ (coinWalkSteps b : ℤ)).symm
   exact ⟨h1, h2, h3⟩
 
 /-- Polynomial-level Binomial–Chebyshev coin identity in `ℝ[X]`:
@@ -1271,16 +1214,17 @@ theorem binomial_chebyshev_coin_expansion (k : ℕ) (θ : ℝ) :
 theorem binomial_chebyshev_coin_poly_eq (k : ℕ) :
     ((Polynomial.C (1 / 2 : ℝ) * (1 + Polynomial.X)) ^ k : Polynomial ℝ) =
       Polynomial.C (((4 : ℝ) ^ k)⁻¹) *
-        ∑ b : Fin (2 * k) → Bool, chebPoly (coinWalkSteps b) := by
+        ∑ b : Fin (2 * k) → Bool, Polynomial.Chebyshev.T ℝ (coinWalkSteps b : ℤ) := by
   apply Polynomial.eq_of_infinite_eval_eq
   refine (Set.Icc_infinite (by norm_num : (-1 : ℝ) < 1)).mono ?_
   intro x hx
   change ((Polynomial.C (1 / 2 : ℝ) * (1 + Polynomial.X)) ^ k).eval x =
-    (Polynomial.C (((4 : ℝ) ^ k)⁻¹) * ∑ b : Fin (2 * k) → Bool, chebPoly (coinWalkSteps b)).eval x
+    (Polynomial.C (((4 : ℝ) ^ k)⁻¹) *
+      ∑ b : Fin (2 * k) → Bool, Polynomial.Chebyshev.T ℝ (coinWalkSteps b : ℤ)).eval x
   simp only [Polynomial.eval_pow, Polynomial.eval_mul, Polynomial.eval_C,
     Polynomial.eval_add, Polynomial.eval_one, Polynomial.eval_X]
-  rw [show (∑ b : Fin (2 * k) → Bool, chebPoly (coinWalkSteps b)).eval x =
-      ∑ b : Fin (2 * k) → Bool, (chebPoly (coinWalkSteps b)).eval x from
+  rw [show (∑ b : Fin (2 * k) → Bool, Polynomial.Chebyshev.T ℝ (coinWalkSteps b : ℤ)).eval x =
+      ∑ b : Fin (2 * k) → Bool, (Polynomial.Chebyshev.T ℝ (coinWalkSteps b : ℤ)).eval x from
     map_sum (Polynomial.evalRingHom x) _ _]
   have hcos : Real.cos (Real.arccos x) = x := Real.cos_arccos hx.1 hx.2
   have hexp := binomial_chebyshev_coin_expansion k (Real.arccos x)
@@ -1344,7 +1288,7 @@ theorem uniform_coin_walk_expectation_eq_neumann
     {K : ℕ} (hK : 0 < K) {sTilde : ℝ} (hs_pos : 0 < sTilde) (hs_le : sTilde ≤ 1) :
     ((K : ℝ) * (4 : ℝ) ^ K)⁻¹ *
       ∑ k : Fin K, ∑ b : Fin (2 * K) → Bool,
-        (chebPoly (dqcCoinSteps k b)).eval (1 - 2 * sTilde ^ 2) =
+        (Polynomial.Chebyshev.T ℝ (dqcCoinSteps k b : ℤ)).eval (1 - 2 * sTilde ^ 2) =
     (K : ℝ)⁻¹ * ∑ k : Fin K, (1 - sTilde ^ 2) ^ k.val ∧
     (K : ℝ)⁻¹ * ∑ k : Fin K, (1 - sTilde ^ 2) ^ k.val =
       (1 - (1 - sTilde ^ 2) ^ K) / ((K : ℝ) * sTilde ^ 2) := by
@@ -1355,16 +1299,16 @@ theorem uniform_coin_walk_expectation_eq_neumann
   have h1 :
       ((K : ℝ) * (4 : ℝ) ^ K)⁻¹ *
         ∑ k : Fin K, ∑ b : Fin (2 * K) → Bool,
-          (chebPoly (dqcCoinSteps k b)).eval (1 - 2 * sTilde ^ 2) =
+          (Polynomial.Chebyshev.T ℝ (dqcCoinSteps k b : ℤ)).eval (1 - 2 * sTilde ^ 2) =
       (K : ℝ)⁻¹ * ∑ k : Fin K, (1 - sTilde ^ 2) ^ k.val := by
     rw [mul_inv, mul_assoc, Finset.mul_sum]
     congr 1
     refine Finset.sum_congr rfl fun k _ => ?_
     have hmarg := uniform_prefix_average (M := ℝ) k
-      (fun b' => (chebPoly (coinWalkSteps b')).eval (1 - 2 * sTilde ^ 2))
+      (fun b' => (Polynomial.Chebyshev.T ℝ (coinWalkSteps b' : ℤ)).eval (1 - 2 * sTilde ^ 2))
     simp only [smul_eq_mul] at hmarg
     change ((4 : ℝ) ^ K)⁻¹ * ∑ b : Fin (2 * K) → Bool,
-        (chebPoly (coinWalkSteps (prefixBits k b))).eval (1 - 2 * sTilde ^ 2) = _
+        (Polynomial.Chebyshev.T ℝ (coinWalkSteps (prefixBits k b) : ℤ)).eval (1 - 2 * sTilde ^ 2) = _
     rw [hmarg]
     have hθ := binomial_chebyshev_coin_expansion k.val (Real.arccos (1 - 2 * sTilde ^ 2))
     rw [Real.cos_arccos hs_range.1 hs_range.2] at hθ
@@ -1418,10 +1362,6 @@ private lemma embedAncilla_mul {dA : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
       · have h2 : a2 ≠ a0 := fun e => h ⟨h1.1, e⟩
         simp [h1.1, h1.2, h2]
       · simp [h1]
-
-private lemma embedAncilla_add {dA : ℕ} {ι : Type*} (a0 : Fin dA) (A B : Matrix ι ι ℂ) :
-    embedAncilla a0 (A + B) = embedAncilla a0 A + embedAncilla a0 B := by
-  ext ⟨a1, x⟩ ⟨a2, y⟩; simp only [embedAncilla, Matrix.add_apply]; split_ifs <;> simp
 
 private lemma embedAncilla_sub {dA : ℕ} {ι : Type*} (a0 : Fin dA) (A B : Matrix ι ι ℂ) :
     embedAncilla a0 (A - B) = embedAncilla a0 A - embedAncilla a0 B := by
@@ -1477,7 +1417,7 @@ def szegedyWalkMat {dA : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
 theorem szegedyWalkMat_unitary {dA : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (a0 : Fin dA) (U : Matrix (Fin dA × ι) (Fin dA × ι) ℂ) (hU : Uᴴ * U = 1) :
     (szegedyWalkMat a0 U)ᴴ * szegedyWalkMat a0 U = 1 := by
-  have hU' : U * Uᴴ = 1 := matrix_mul_eq_one_comm hU
+  have hU' : U * Uᴴ = 1 := mul_eq_one_comm.mp hU
   let Pi0 : Matrix (Fin dA × ι) (Fin dA × ι) ℂ := embedAncilla a0 1
   have hPi0_sq : Pi0 * Pi0 = Pi0 := by rw [embedAncilla_mul, Matrix.one_mul]
   have hPi0_herm : Pi0ᴴ = Pi0 := by
@@ -1517,8 +1457,8 @@ theorem complex_szegedy_walk_block_encoding_chebyshev {dA : ℕ} {ι : Type*} [F
     (a0 : Fin dA) (U : Matrix (Fin dA × ι) (Fin dA × ι) ℂ) (Atilde : Matrix ι ι ℂ)
     (hU : Uᴴ * U = 1) (hBlock : ancillaBlock a0 U = Atilde) (j : ℕ) :
     ancillaBlock a0 (szegedyWalkMat a0 U ^ j) =
-      Polynomial.aeval (1 - (2 : ℂ) • (Atilde * Atildeᴴ)) (chebPoly j) := by
-  have hU' : U * Uᴴ = 1 := matrix_mul_eq_one_comm hU
+      Polynomial.aeval (1 - (2 : ℂ) • (Atilde * Atildeᴴ)) (Polynomial.Chebyshev.T ℝ (j : ℤ)) := by
+  have hU' : U * Uᴴ = 1 := mul_eq_one_comm.mp hU
   let Pi0 : Matrix (Fin dA × ι) (Fin dA × ι) ℂ := embedAncilla a0 1
   let Pi1 : Matrix (Fin dA × ι) (Fin dA × ι) ℂ := U * Pi0 * Uᴴ
   let R0 : Matrix (Fin dA × ι) (Fin dA × ι) ℂ := (2 : ℂ) • Pi0 - 1
@@ -1595,8 +1535,9 @@ theorem complex_szegedy_walk_block_encoding_chebyshev {dA : ℕ} {ι : Type*} [F
       _ = (2 : ℂ) • (embedAncilla a0 X * Pi0) := by
           rw [hNegPi0R1Pi0, embedAncilla_mul, Matrix.mul_one]
   suffices hall : ∀ k : ℕ,
-      Pi0 * W ^ k * Pi0 = embedAncilla a0 (Polynomial.aeval X (chebPoly k)) ∧
-      Pi0 * W ^ (k + 1) * Pi0 = embedAncilla a0 (Polynomial.aeval X (chebPoly (k + 1))) by
+      Pi0 * W ^ k * Pi0 = embedAncilla a0 (Polynomial.aeval X (Polynomial.Chebyshev.T ℝ (k : ℤ))) ∧
+      Pi0 * W ^ (k + 1) * Pi0 =
+        embedAncilla a0 (Polynomial.aeval X (Polynomial.Chebyshev.T ℝ ((k + 1 : ℕ) : ℤ))) by
     have hres := (hall j).1
     rw [← hW_eq, proj_mul_proj_eq_embedAncilla] at hres
     ext x y
@@ -1606,9 +1547,9 @@ theorem complex_szegedy_walk_block_encoding_chebyshev {dA : ℕ} {ι : Type*} [F
   induction k with
   | zero =>
       refine ⟨?_, ?_⟩
-      · simp only [pow_zero, Matrix.mul_one, chebPoly, map_one]
+      · simp only [pow_zero, Matrix.mul_one, Nat.cast_zero, Polynomial.Chebyshev.T_zero, map_one]
         exact hPi0_sq
-      · simp only [zero_add, pow_one, chebPoly, Polynomial.aeval_X]
+      · simp only [zero_add, pow_one, Nat.cast_one, Polynomial.Chebyshev.T_one, Polynomial.aeval_X]
         have hPi0W : Pi0 * W = -(Pi0 * R1) := by
           dsimp only [W]; rw [Matrix.mul_neg, ← Matrix.mul_assoc, hPi0_R0]
         rw [hPi0W, Matrix.neg_mul, hNegPi0R1Pi0]
@@ -1619,8 +1560,9 @@ theorem complex_szegedy_walk_block_encoding_chebyshev {dA : ℕ} {ι : Type*} [F
         Matrix.mul_assoc (embedAncilla a0 X) (Pi0 * W ^ (m + 1)) Pi0, ihm.2, ihm.1,
         embedAncilla_mul, ← embedAncilla_smul, ← embedAncilla_sub]
       congr 1
-      change (2 : ℂ) • (X * Polynomial.aeval X (chebPoly (m + 1))) - Polynomial.aeval X (chebPoly m) =
-        Polynomial.aeval X (2 * Polynomial.X * chebPoly (m + 1) - chebPoly m)
+      have hcast2 : ((m + 1 + 1 : ℕ) : ℤ) = (m : ℤ) + 2 := by omega
+      have hcast1 : ((m + 1 : ℕ) : ℤ) = (m : ℤ) + 1 := by omega
+      rw [hcast2, Polynomial.Chebyshev.T_add_two, ← hcast1]
       simp only [map_sub, map_mul, map_ofNat, Polynomial.aeval_X]
       have h2 : (2 : Matrix ι ι ℂ) * X = (2 : ℂ) • X := by
         ext a b; simp [two_mul]
@@ -1659,7 +1601,7 @@ theorem uniform_coin_szegedy_walk_eq_truncated_neumann
   have hwalk : ∀ k : Fin K, ∀ b : Fin (2 * K) → Bool,
       walkBlockOp a0 U (dqcCoinSteps k b) =
         Atildeᴴ * Polynomial.aeval (1 - (2 : ℂ) • (Atilde * Atildeᴴ))
-          (chebPoly (dqcCoinSteps k b)) := fun k b => by
+          (Polynomial.Chebyshev.T ℝ (dqcCoinSteps k b : ℤ)) := fun k b => by
     unfold walkBlockOp
     rw [hBlock_conj, complex_szegedy_walk_block_encoding_chebyshev a0 U Atilde hU hBlock]
   simp_rw [hwalk]
@@ -1668,14 +1610,16 @@ theorem uniform_coin_szegedy_walk_eq_truncated_neumann
   have hStep : ∀ k : Fin K,
       (((4 : ℝ) ^ K)⁻¹) •
         ∑ b : Fin (2 * K) → Bool,
-          Polynomial.aeval (1 - (2 : ℂ) • (Atilde * Atildeᴴ)) (chebPoly (dqcCoinSteps k b)) =
+          Polynomial.aeval (1 - (2 : ℂ) • (Atilde * Atildeᴴ))
+            (Polynomial.Chebyshev.T ℝ (dqcCoinSteps k b : ℤ)) =
       (1 - Atilde * Atildeᴴ) ^ k.val := by
     intro k
     have hmarg := uniform_prefix_average (M := Matrix ι ι ℂ) k
-      (fun b' => Polynomial.aeval (1 - (2 : ℂ) • (Atilde * Atildeᴴ)) (chebPoly (coinWalkSteps b')))
+      (fun b' => Polynomial.aeval (1 - (2 : ℂ) • (Atilde * Atildeᴴ))
+        (Polynomial.Chebyshev.T ℝ (coinWalkSteps b' : ℤ)))
     change (((4 : ℝ) ^ K)⁻¹) • ∑ b : Fin (2 * K) → Bool,
       Polynomial.aeval (1 - (2 : ℂ) • (Atilde * Atildeᴴ))
-        (chebPoly (coinWalkSteps (prefixBits k b))) = _
+        (Polynomial.Chebyshev.T ℝ (coinWalkSteps (prefixBits k b) : ℤ)) = _
     rw [hmarg]
     have hpoly := congrArg (Polynomial.aeval (1 - (2 : ℂ) • (Atilde * Atildeᴴ)))
       (binomial_chebyshev_coin_poly_eq k.val)
@@ -1693,7 +1637,8 @@ theorem uniform_coin_szegedy_walk_eq_truncated_neumann
   have hinner : ∀ k : Fin K,
       (((4 : ℝ) ^ K)⁻¹) •
         ∑ b : Fin (2 * K) → Bool,
-          Atildeᴴ * Polynomial.aeval (1 - (2 : ℂ) • (Atilde * Atildeᴴ)) (chebPoly (dqcCoinSteps k b)) =
+          Atildeᴴ * Polynomial.aeval (1 - (2 : ℂ) • (Atilde * Atildeᴴ))
+            (Polynomial.Chebyshev.T ℝ (dqcCoinSteps k b : ℤ)) =
       Atildeᴴ * (1 - Atilde * Atildeᴴ) ^ k.val := by
     intro k
     rw [← Finset.mul_sum, ← hRealSmul, ← Matrix.mul_smul, hRealSmul, hStep k]
@@ -1731,13 +1676,13 @@ theorem exists_complex_svd_of_invertible {ι : Type*} [Fintype ι] [DecidableEq 
       A = U * Matrix.diagonal (fun i => (s i : ℂ)) * Wᴴ ∧
       Ainv = W * Matrix.diagonal (fun i => ((s i : ℝ) : ℂ)⁻¹) * Uᴴ ∧
       frobNormSqC Ainv = ∑ i : ι, (s i)⁻¹ ^ 2 := by
-  have hInv' : Ainv * A = 1 := matrix_mul_eq_one_comm hInv
+  have hInv' : Ainv * A = 1 := mul_eq_one_comm.mp hInv
   have hH : (A * Aᴴ).IsHermitian := Matrix.isHermitian_mul_conjTranspose_self A
   let U : Matrix ι ι ℂ := (hH.eigenvectorUnitary : Matrix ι ι ℂ)
   have hUhU : Uᴴ * U = 1 := by
     have h := Unitary.coe_star_mul_self hH.eigenvectorUnitary
     rwa [Matrix.star_eq_conjTranspose] at h
-  have hUUh : U * Uᴴ = 1 := matrix_mul_eq_one_comm hUhU
+  have hUUh : U * Uᴴ = 1 := mul_eq_one_comm.mp hUhU
   have hSpecH : A * Aᴴ = U * Matrix.diagonal (fun i => (hH.eigenvalues i : ℂ)) * Uᴴ :=
     isHermitian_spectral_eq hH
   have hDiagH : Uᴴ * (A * Aᴴ) * U = Matrix.diagonal (fun i => (hH.eigenvalues i : ℂ)) := by
@@ -1801,11 +1746,9 @@ theorem exists_complex_svd_of_invertible {ι : Type*} [Fintype ι] [DecidableEq 
   let D : Matrix ι ι ℂ := Matrix.diagonal (fun i => (s i : ℂ))
   let W : Matrix ι ι ℂ := Aᴴ * U * Dinv
   have hDinv_herm : Dinvᴴ = Dinv := by
-    ext i j
-    simp only [Dinv, Matrix.conjTranspose_apply, Matrix.diagonal_apply]
-    by_cases h : j = i
-    · subst h; simp
-    · simp [h, Ne.symm h]
+    rw [show Dinv = Matrix.diagonal (fun i => ((s i)⁻¹ : ℝ) : ι → ℂ) by
+      simp [Dinv, Complex.ofReal_inv]]
+    exact diag_real_conjTranspose (fun i => (s i)⁻¹)
   have hD_mul_Dinv : D * Dinv = 1 := by
     dsimp only [D, Dinv]
     rw [Matrix.diagonal_mul_diagonal]
@@ -1893,8 +1836,8 @@ theorem halmos_unitary_block_encoding_exists {ι : Type*} [Fintype ι] [Decidabl
       U_Aᴴ * U_A = 1 ∧ ancillaBlock (0 : Fin 2) U_A = ((α_A : ℂ)⁻¹) • A := by
   obtain ⟨U, W, s, hUhU, hWhW, hs, hA_svd, _, _⟩ :=
     exists_complex_svd_of_invertible A Ainv hInv hα hOp
-  have hUUh : U * Uᴴ = 1 := matrix_mul_eq_one_comm hUhU
-  have hWWh : W * Wᴴ = 1 := matrix_mul_eq_one_comm hWhW
+  have hUUh : U * Uᴴ = 1 := mul_eq_one_comm.mp hUhU
+  have hWWh : W * Wᴴ = 1 := mul_eq_one_comm.mp hWhW
   let sTilde : ι → ℝ := fun i => s i / α_A
   let c : ι → ℝ := fun i => Real.sqrt (1 - (sTilde i) ^ 2)
   have hsT_le : ∀ i : ι, (sTilde i) ^ 2 ≤ 1 := fun i => by
@@ -2037,7 +1980,7 @@ theorem truncatedNeumannInv_sub_inv_svd {ι : Type*} [Fintype ι] [DecidableEq �
     rw [hAtilde]
     simp only [Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose, diag_real_conjTranspose,
       Matrix.mul_assoc]
-  have hUUh : U * Uᴴ = 1 := matrix_mul_eq_one_comm hU
+  have hUUh : U * Uᴴ = 1 := mul_eq_one_comm.mp hU
   have hAAh : Atilde * Atildeᴴ = U * Matrix.diagonal (fun i => ((sT i ^ 2 : ℝ) : ℂ)) * Uᴴ := by
     rw [hAtildeH, hAtilde]
     calc (U * Matrix.diagonal (fun i => (sT i : ℂ)) * Wᴴ) *
@@ -2133,6 +2076,37 @@ theorem truncatedNeumannInv_sub_inv_svd {ι : Type*} [Fintype ι] [DecidableEq �
     dsimp only [sT]; ring
   · simp [hij]
 
+private lemma unitary_block_parseval {κ : Type*} [Fintype κ] [DecidableEq κ] {Dc : ℕ}
+    {M : Matrix (κ × (Fin Dc × Fin Dc)) (κ × (Fin Dc × Fin Dc)) ℂ} (hM : Mᴴ * M = 1)
+    (v : κ → ℂ) (hv : ∑ p : κ, ‖v p‖ ^ 2 = 1) (c : Fin Dc × Fin Dc) :
+    ∑ i, ‖∑ p : κ, star (v p) * M (p, c) i‖ ^ 2 = 1 := by
+  have hMMh : M * Mᴴ = 1 := mul_eq_one_comm.mp hM
+  let vc : κ × (Fin Dc × Fin Dc) → ℂ := fun ⟨p, c'⟩ => if c' = c then v p else 0
+  have hact : ∀ i, (Mᴴ *ᵥ vc) i = star (∑ p : κ, star (v p) * M (p, c) i) := fun i => by
+    simp only [Matrix.mulVec, dotProduct]
+    rw [Fintype.sum_prod_type]
+    have h1 : ∀ p : κ, ∑ c' : Fin Dc × Fin Dc,
+        Mᴴ i (p, c') * vc (p, c') = star (M (p, c) i) * v p := fun p => by
+      rw [Finset.sum_eq_single c]
+      · simp [vc, Matrix.conjTranspose_apply]
+      · intro c' _ hc'; simp [vc, hc']
+      · intro h; exact absurd (Finset.mem_univ _) h
+    simp_rw [h1]
+    rw [star_sum]
+    exact Finset.sum_congr rfl fun p _ => by simp [star_mul', mul_comm]
+  have hMnorm := unitary_mulVec_norm_sq (U := Mᴴ) (by simpa using hMMh) vc
+  have hlhs : ∑ i, ‖(Mᴴ *ᵥ vc) i‖ ^ 2 = ∑ i, ‖∑ p : κ, star (v p) * M (p, c) i‖ ^ 2 :=
+    Finset.sum_congr rfl fun i _ => by rw [hact i, norm_star]
+  have hrhs : ∑ x, ‖vc x‖ ^ 2 = 1 := by
+    rw [Fintype.sum_prod_type]
+    have h2 : ∀ p : κ, ∑ c' : Fin Dc × Fin Dc, ‖vc (p, c')‖ ^ 2 = ‖v p‖ ^ 2 := fun p => by
+      rw [Finset.sum_eq_single c]
+      · simp [vc]
+      · intro c' _ hc'; simp [vc, hc']
+      · intro h; exact absurd (Finset.mem_univ _) h
+    simp_rw [h2]; exact hv
+  rw [← hlhs, hMnorm, hrhs]
+
 /-- **Stage 3 Main Theorem (`truncated_neumann_svd_4c_error_bound`)**:
     Given the SVD `A = U diag(s_i) W†`, `A^{-1} = W diag(s_i^{-1}) U†` of an invertible matrix on
     `κ × (Fin Dc × Fin Dc)` with `0 < s_i ≤ α_A`, `∑_i s_i^{-2} ≤ ((T+1)(T+2)/2) D_s^2 D_c^2`,
@@ -2226,60 +2200,10 @@ theorem truncated_neumann_svd_4c_error_bound
   have hModeBound : ∀ i, ‖(Uᴴ * (shiftOp (Dc := Dc) vIn vOut)ᴴ * W) i i‖ ≤ αMode i * βMode i := fun i => by
     rw [hModeInner i]
     exact complex_cauchy_schwarz_norm Finset.univ (aCoeff i) (bCoeff i)
-  have hUUh : U * Uᴴ = 1 := matrix_mul_eq_one_comm hU
-  have hWWh : W * Wᴴ = 1 := matrix_mul_eq_one_comm hW
-  have hParsevalU : ∀ c : Fin Dc × Fin Dc, ∑ i, ‖aCoeff i c‖ ^ 2 = 1 := fun c => by
-    let vc : κ × (Fin Dc × Fin Dc) → ℂ := fun ⟨p, c'⟩ => if c' = c then vIn p else 0
-    have hact : ∀ i, (Uᴴ *ᵥ vc) i = star (aCoeff i c) := fun i => by
-      simp only [Matrix.mulVec, dotProduct]
-      rw [Fintype.sum_prod_type]
-      have h1 : ∀ p : κ, ∑ c' : Fin Dc × Fin Dc,
-          Uᴴ i (p, c') * vc (p, c') = star (U (p, c) i) * vIn p := fun p => by
-        rw [Finset.sum_eq_single c]
-        · simp [vc, Matrix.conjTranspose_apply]
-        · intro c' _ hc'; simp [vc, hc']
-        · intro h; exact absurd (Finset.mem_univ _) h
-      simp_rw [h1]
-      dsimp only [aCoeff]; rw [star_sum]
-      exact Finset.sum_congr rfl fun p _ => by simp [star_mul', mul_comm]
-    have hUnorm := unitary_mulVec_norm_sq (U := Uᴴ) (by simpa using hUUh) vc
-    have hlhs : ∑ i, ‖(Uᴴ *ᵥ vc) i‖ ^ 2 = ∑ i, ‖aCoeff i c‖ ^ 2 :=
-      Finset.sum_congr rfl fun i _ => by rw [hact i, norm_star]
-    have hrhs : ∑ x, ‖vc x‖ ^ 2 = 1 := by
-      rw [Fintype.sum_prod_type]
-      have h2 : ∀ p : κ, ∑ c' : Fin Dc × Fin Dc, ‖vc (p, c')‖ ^ 2 = ‖vIn p‖ ^ 2 := fun p => by
-        rw [Finset.sum_eq_single c]
-        · simp [vc]
-        · intro c' _ hc'; simp [vc, hc']
-        · intro h; exact absurd (Finset.mem_univ _) h
-      simp_rw [h2]; exact hvIn
-    rw [← hlhs, hUnorm, hrhs]
-  have hParsevalW : ∀ c : Fin Dc × Fin Dc, ∑ i, ‖bCoeff i c‖ ^ 2 = 1 := fun c => by
-    let vc : κ × (Fin Dc × Fin Dc) → ℂ := fun ⟨p, c'⟩ => if c' = c then vOut p else 0
-    have hact : ∀ i, (Wᴴ *ᵥ vc) i = star (bCoeff i c) := fun i => by
-      simp only [Matrix.mulVec, dotProduct]
-      rw [Fintype.sum_prod_type]
-      have h1 : ∀ p : κ, ∑ c' : Fin Dc × Fin Dc,
-          Wᴴ i (p, c') * vc (p, c') = star (W (p, c) i) * vOut p := fun p => by
-        rw [Finset.sum_eq_single c]
-        · simp [vc, Matrix.conjTranspose_apply]
-        · intro c' _ hc'; simp [vc, hc']
-        · intro h; exact absurd (Finset.mem_univ _) h
-      simp_rw [h1]
-      dsimp only [bCoeff]; rw [star_sum]
-      exact Finset.sum_congr rfl fun p _ => by simp [star_mul', mul_comm]
-    have hWnorm := unitary_mulVec_norm_sq (U := Wᴴ) (by simpa using hWWh) vc
-    have hlhs : ∑ i, ‖(Wᴴ *ᵥ vc) i‖ ^ 2 = ∑ i, ‖bCoeff i c‖ ^ 2 :=
-      Finset.sum_congr rfl fun i _ => by rw [hact i, norm_star]
-    have hrhs : ∑ x, ‖vc x‖ ^ 2 = 1 := by
-      rw [Fintype.sum_prod_type]
-      have h2 : ∀ p : κ, ∑ c' : Fin Dc × Fin Dc, ‖vc (p, c')‖ ^ 2 = ‖vOut p‖ ^ 2 := fun p => by
-        rw [Finset.sum_eq_single c]
-        · simp [vc]
-        · intro c' _ hc'; simp [vc, hc']
-        · intro h; exact absurd (Finset.mem_univ _) h
-      simp_rw [h2]; exact hvOut
-    rw [← hlhs, hWnorm, hrhs]
+  have hParsevalU : ∀ c : Fin Dc × Fin Dc, ∑ i, ‖aCoeff i c‖ ^ 2 = 1 :=
+    unitary_block_parseval hU vIn hvIn
+  have hParsevalW : ∀ c : Fin Dc × Fin Dc, ∑ i, ‖bCoeff i c‖ ^ 2 = 1 :=
+    unitary_block_parseval hW vOut hvOut
   have hSumAlphaSq : ∑ i, (αMode i) ^ 2 = (Dc : ℝ) ^ 2 := by
     have hsq : ∀ i, (αMode i) ^ 2 = ∑ c : Fin Dc × Fin Dc, ‖aCoeff i c‖ ^ 2 := fun i =>
       Real.sq_sqrt (Finset.sum_nonneg fun _ _ => sq_nonneg _)
@@ -2508,16 +2432,31 @@ theorem truncated_neumann_svd_4c_error_bound
 /-! #### `(T + 1)`-Step Block Lower-Bidiagonal Clock Liouville Matrix `A = I - S` & Exact Inverse -/
 
 /-- `(T + 1)`-step block lower-bidiagonal Liouville transition matrix `A = I - S` on
-    `(Fin (T + 1) × (Fin Ds × Fin Ds)) × (Fin Dc × Fin Dc)`. -/
+    `(Fin (T + 1) × (Fin Ds × Fin Ds)) × (Fin Dc × Fin Dc)`, instantiated directly from
+    `DyadicCrtBQL.bqlHistoryMat` via `clockAssocEquiv`. -/
 def clockTransitionMat {T Ds Dc : ℕ}
     (steps : Fin T → ComplexKrausChannel (Fin Ds × Fin Dc)) :
     Matrix ((Fin (T + 1) × (Fin Ds × Fin Ds)) × (Fin Dc × Fin Dc))
            ((Fin (T + 1) × (Fin Ds × Fin Ds)) × (Fin Dc × Fin Dc)) ℂ :=
-  fun ⟨⟨t1, p1⟩, c1⟩ ⟨⟨t2, p2⟩, c2⟩ =>
-    (if t1 = t2 ∧ p1 = p2 ∧ c1 = c2 then (1 : ℂ) else 0) -
-    if h : t1.val = t2.val + 1 then
-      bipartiteLiouvilleMat (steps ⟨t2.val, by omega⟩).op (p1, c1) (p2, c2)
-    else 0
+  (bqlHistoryMat (fun t => bipartiteLiouvilleMat (steps t).op)).reindex
+    (clockAssocEquiv T Ds Dc).symm (clockAssocEquiv T Ds Dc).symm
+
+private lemma clockTransitionMat_apply {T Ds Dc : ℕ}
+    (steps : Fin T → ComplexKrausChannel (Fin Ds × Fin Dc))
+    (t1 t2 : Fin (T + 1)) (p1 p2 : Fin Ds × Fin Ds) (c1 c2 : Fin Dc × Fin Dc) :
+    clockTransitionMat steps ((t1, p1), c1) ((t2, p2), c2) =
+      (if t1 = t2 ∧ p1 = p2 ∧ c1 = c2 then (1 : ℂ) else 0) -
+      if h : t1.val = t2.val + 1 then
+        bipartiteLiouvilleMat (steps ⟨t2.val, by omega⟩).op (p1, c1) (p2, c2)
+      else 0 := by
+  simp only [clockTransitionMat, Matrix.reindex_apply, Matrix.submatrix_apply, clockAssocEquiv,
+    Equiv.symm_symm, Equiv.coe_fn_mk, bqlHistoryMat, ofTimeBlocks, Matrix.of_apply, bqlHistoryBlk]
+  by_cases ht : t1 = t2
+  · subst ht
+    simp [Matrix.one_apply, Prod.mk.injEq]
+  · by_cases hs : t1.val = t2.val + 1
+    · simp [ht, hs]
+    · simp [ht, hs]
 
 /-- Explicit block lower-triangular CPTP inverse `A^{-1}` whose `(t1, t2)` block (`t2 ≤ t1`) is
     the segment CPTP Liouville matrix `M_{t1 ← t2} = M_{E_{t1} ∘ ⋯ ∘ E_{t2+1}}`. -/
@@ -2532,129 +2471,43 @@ def clockInvMat {T Ds Dc : ℕ}
         (p1, c1) (p2, c2)
     else 0
 
-private lemma segmentAux_zero {T : ℕ} {α : Type} [Fintype α] [DecidableEq α]
-    (steps : Fin T → ComplexKrausChannel α) (i : ℕ) (h : i + 0 ≤ T) :
-    ComplexKrausChannel.segmentAux steps i 0 h = ComplexKrausChannel.id α := rfl
+private lemma pathProd_bipartiteLiouvilleMat {T Ds Dc : ℕ}
+    (steps : Fin T → ComplexKrausChannel (Fin Ds × Fin Dc)) (i : ℕ) :
+    ∀ (n : ℕ) (h : i + n ≤ T),
+      pathProd (fun t => bipartiteLiouvilleMat (steps t).op) i n =
+        bipartiteLiouvilleMat (ComplexKrausChannel.segmentAux steps i n h).op
+  | 0, _ => (bipartiteLiouvilleMat_id Ds Dc).symm
+  | n + 1, h => by
+      rw [pathProd_succ_top _ i n (by omega),
+        pathProd_bipartiteLiouvilleMat steps i n (by omega)]
+      exact (bipartiteLiouvilleMat_comp (steps ⟨i + n, by omega⟩)
+        (ComplexKrausChannel.segmentAux steps i n (by omega))).symm
 
-private lemma segmentAux_succ {T : ℕ} {α : Type} [Fintype α] [DecidableEq α]
-    (steps : Fin T → ComplexKrausChannel α) (i n : ℕ) (h : i + (n + 1) ≤ T) :
-    ComplexKrausChannel.segmentAux steps i (n + 1) h =
-      (steps ⟨i + n, by omega⟩).comp (ComplexKrausChannel.segmentAux steps i n (by omega)) := rfl
+private lemma clockInvMat_eq_reindex_bqlHistoryInv {T Ds Dc : ℕ}
+    (steps : Fin T → ComplexKrausChannel (Fin Ds × Fin Dc)) :
+    clockInvMat steps =
+      (bqlHistoryInv (fun t => bipartiteLiouvilleMat (steps t).op)).reindex
+        (clockAssocEquiv T Ds Dc).symm (clockAssocEquiv T Ds Dc).symm := by
+  ext ⟨⟨t1, p1⟩, c1⟩ ⟨⟨t2, p2⟩, c2⟩
+  simp only [clockInvMat, Matrix.reindex_apply, Matrix.submatrix_apply, clockAssocEquiv,
+    Equiv.symm_symm, Equiv.coe_fn_mk, bqlHistoryInv, ofTimeBlocks, Matrix.of_apply,
+    bqlHistoryInvBlk]
+  by_cases h : t2.val ≤ t1.val
+  · simp only [h, ↓reduceDIte, ↓reduceIte]
+    rw [pathProd_bipartiteLiouvilleMat steps t2.val (t1.val - t2.val) (by omega)]
+  · simp [h]
 
-private lemma segmentAux_congr_len {T : ℕ} {α : Type} [Fintype α] [DecidableEq α]
-    (steps : Fin T → ComplexKrausChannel α) (i n1 n2 : ℕ) (hn : n1 = n2)
-    (h1 : i + n1 ≤ T) (h2 : i + n2 ≤ T) :
-    ComplexKrausChannel.segmentAux steps i n1 h1 =
-      ComplexKrausChannel.segmentAux steps i n2 h2 := by
-  subst hn; rfl
-
-/-- Exact matrix inverse identity `A * A^{-1} = 1` for the `(T + 1)`-step clock Liouville matrix. -/
+/-- Exact matrix inverse identity `A * A^{-1} = 1` for the `(T + 1)`-step clock Liouville matrix,
+    discharged directly via `DyadicCrtBQL.bqlHistoryMat_mul_inv`. -/
 theorem clockTransitionMat_mul_inv {T Ds Dc : ℕ}
     (steps : Fin T → ComplexKrausChannel (Fin Ds × Fin Dc)) :
     clockTransitionMat steps * clockInvMat steps = 1 := by
-  ext ⟨⟨t1, p1⟩, c1⟩ ⟨⟨t2, p2⟩, c2⟩
-  rw [Matrix.mul_apply, Fintype.sum_prod_type]
-  rw [Fintype.sum_prod_type (fun tp : Fin (T + 1) × (Fin Ds × Fin Ds) =>
-    ∑ c : Fin Dc × Fin Dc,
-      clockTransitionMat steps ((t1, p1), c1) (tp, c) *
-        clockInvMat steps (tp, c) ((t2, p2), c2))]
-  have hsplit :
-      ∑ t : Fin (T + 1), ∑ p : Fin Ds × Fin Ds, ∑ c : Fin Dc × Fin Dc,
-        clockTransitionMat steps ((t1, p1), c1) ((t, p), c) *
-          clockInvMat steps ((t, p), c) ((t2, p2), c2) =
-      clockInvMat steps ((t1, p1), c1) ((t2, p2), c2) -
-        if ht : 0 < t1.val then
-          ∑ p : Fin Ds × Fin Ds, ∑ c : Fin Dc × Fin Dc,
-            bipartiteLiouvilleMat (steps ⟨t1.val - 1, by omega⟩).op (p1, c1) (p, c) *
-              clockInvMat steps ((⟨t1.val - 1, by omega⟩, p), c) ((t2, p2), c2)
-        else 0 := by
-    simp only [clockTransitionMat, sub_mul, Finset.sum_sub_distrib]
-    congr 1
-    · rw [Finset.sum_eq_single t1]
-      · rw [Finset.sum_eq_single p1]
-        · rw [Finset.sum_eq_single c1]
-          · simp
-          · intro c _ hc; simp [hc.symm]
-          · intro h; exact absurd (Finset.mem_univ _) h
-        · intro p _ hp; exact Finset.sum_eq_zero fun _ _ => by simp [hp.symm]
-        · intro h; exact absurd (Finset.mem_univ _) h
-      · intro t _ ht; exact Finset.sum_eq_zero fun _ _ => Finset.sum_eq_zero fun _ _ => by simp [ht.symm]
-      · intro h; exact absurd (Finset.mem_univ _) h
-    · by_cases ht : 0 < t1.val
-      · simp only [ht, ↓reduceDIte]
-        let tPrev : Fin (T + 1) := ⟨t1.val - 1, by omega⟩
-        rw [Finset.sum_eq_single tPrev]
-        · have heq : t1.val = tPrev.val + 1 := by dsimp [tPrev]; omega
-          refine Finset.sum_congr rfl fun p _ => Finset.sum_congr rfl fun c _ => ?_
-          split_ifs
-          rfl
-        · intro t _ hne
-          have hne' : t1.val ≠ t.val + 1 := fun h => hne (Fin.ext (by dsimp [tPrev]; omega))
-          exact Finset.sum_eq_zero fun _ _ => Finset.sum_eq_zero fun _ _ => by simp [hne']
-        · intro h; exact absurd (Finset.mem_univ _) h
-      · simp only [ht, ↓reduceDIte]
-        exact Finset.sum_eq_zero fun t _ => Finset.sum_eq_zero fun _ _ =>
-          Finset.sum_eq_zero fun _ _ => by
-            have : t1.val ≠ t.val + 1 := by omega
-            simp [this]
-  rw [hsplit]
-  simp only [Matrix.one_apply, Prod.mk.injEq]
-  by_cases ht12 : t2.val < t1.val
-  · have htpos : 0 < t1.val := by omega
-    have hle1 : t2.val ≤ t1.val := by omega
-    have hlePrev : t2.val ≤ t1.val - 1 := by omega
-    have hne : t1 ≠ t2 := fun e => by subst e; omega
-    simp only [htpos, ↓reduceDIte, hne, false_and, ↓reduceIte, clockInvMat, hle1, hlePrev]
-    have hsub_eq : t1.val - t2.val = (t1.val - 1 - t2.val) + 1 := by omega
-    have hseg :
-        bipartiteLiouvilleMat
-          (ComplexKrausChannel.segmentAux steps t2.val (t1.val - t2.val) (by omega)).op =
-        bipartiteLiouvilleMat (steps ⟨t1.val - 1, by omega⟩).op *
-        bipartiteLiouvilleMat
-          (ComplexKrausChannel.segmentAux steps t2.val (t1.val - 1 - t2.val) (by omega)).op := by
-      have hch :
-          ComplexKrausChannel.segmentAux steps t2.val (t1.val - t2.val) (by omega) =
-          ComplexKrausChannel.comp (steps ⟨t2.val + (t1.val - 1 - t2.val), by omega⟩)
-            (ComplexKrausChannel.segmentAux steps t2.val (t1.val - 1 - t2.val) (by omega)) := by
-        rw [segmentAux_congr_len steps t2.val (t1.val - t2.val) ((t1.val - 1 - t2.val) + 1)
-          hsub_eq _ (by omega), segmentAux_succ]
-      rw [hch, bipartiteLiouvilleMat_comp]
-      have hstep : (⟨t2.val + (t1.val - 1 - t2.val), by omega⟩ : Fin T) = ⟨t1.val - 1, by omega⟩ :=
-        Fin.ext (by dsimp; omega)
-      rw [hstep]
-    rw [hseg, Matrix.mul_apply, Fintype.sum_prod_type]
-    exact sub_self _
-  · by_cases heq : t1 = t2
-    · subst heq
-      have hterm2 :
-          (if ht : 0 < t1.val then
-            ∑ p : Fin Ds × Fin Ds, ∑ c : Fin Dc × Fin Dc,
-              bipartiteLiouvilleMat (steps ⟨t1.val - 1, by omega⟩).op (p1, c1) (p, c) *
-                clockInvMat steps ((⟨t1.val - 1, by omega⟩, p), c) ((t1, p2), c2)
-          else 0) = 0 := by
-        split_ifs with ht
-        · exact Finset.sum_eq_zero fun _ _ => Finset.sum_eq_zero fun _ _ => by
-            have : ¬ (t1.val ≤ t1.val - 1) := by omega
-            simp [clockInvMat, this]
-        · rfl
-      rw [hterm2, sub_zero]
-      simp only [clockInvMat, le_refl, ↓reduceDIte, true_and]
-      have h0 : t1.val - t1.val = 0 := Nat.sub_self _
-      have hid :
-          bipartiteLiouvilleMat
-            (ComplexKrausChannel.segmentAux steps t1.val (t1.val - t1.val) (by omega)).op = 1 := by
-        rw [segmentAux_congr_len steps t1.val (t1.val - t1.val) 0 h0 _ (by omega), segmentAux_zero]
-        exact bipartiteLiouvilleMat_id Ds Dc
-      simp only [hid, Matrix.one_apply, Prod.mk.injEq]
-    · have hgt : t1.val < t2.val := by
-        have hne : t1.val ≠ t2.val := fun h => heq (Fin.ext h)
-        omega
-      have h1 : ¬ (t2.val ≤ t1.val) := by omega
-      have h2 : ¬ (t2.val ≤ t1.val - 1) := by omega
-      simp only [heq, false_and, ↓reduceIte, clockInvMat, h1, h2, ↓reduceDIte]
-      split_ifs with ht
-      · simp
-      · simp
+  rw [clockTransitionMat, clockInvMat_eq_reindex_bqlHistoryInv,
+    Matrix.reindex_apply, Matrix.reindex_apply]
+  simp only [Equiv.symm_symm]
+  rw [Matrix.submatrix_mul_equiv _ _ _ (clockAssocEquiv T Ds Dc) _,
+    bqlHistoryMat_mul_inv]
+  exact Matrix.submatrix_one_equiv (clockAssocEquiv T Ds Dc)
 
 /-- Exact `(T, 0)` clock block of `clockInvMat` equals `bipartiteLiouvilleMat (circuit steps)`. -/
 theorem clockInvMat_block_T_0 {T Ds Dc : ℕ}
@@ -2692,13 +2545,7 @@ theorem clockInvMat_frob_sq_le {T Ds Dc : ℕ}
     (steps : Fin T → ComplexKrausChannel (Fin Ds × Fin Dc)) :
     frobNormSqC (clockInvMat steps) ≤
       (((T + 1) * (T + 2) : ℕ) : ℝ) / 2 * (Ds : ℝ) ^ 2 * (Dc : ℝ) ^ 2 := by
-  let eBlock :
-      ((Fin (T + 1) × (Fin Ds × Fin Ds)) × (Fin Dc × Fin Dc)) ≃
-      Fin (T + 1) × ((Fin Ds × Fin Ds) × (Fin Dc × Fin Dc)) :=
-    { toFun := fun ⟨⟨t, p⟩, c⟩ => (t, (p, c))
-      invFun := fun ⟨t, ⟨p, c⟩⟩ => ((t, p), c)
-      left_inv := fun ⟨⟨_, _⟩, _⟩ => rfl
-      right_inv := fun ⟨_, ⟨_, _⟩⟩ => rfl }
+  let eBlock := clockAssocEquiv T Ds Dc
   have hgroup :
       frobNormSqC (clockInvMat steps) =
       ∑ t1 : Fin (T + 1), ∑ t2 : Fin (T + 1),
@@ -2721,8 +2568,8 @@ theorem clockInvMat_frob_sq_le {T Ds Dc : ℕ}
     rw [Finset.sum_comm]
     refine Finset.sum_congr rfl fun t2 _ => ?_
     by_cases h : t2.val ≤ t1.val
-    · simp only [h, ↓reduceDIte, eBlock, Equiv.symm_mk, Equiv.coe_fn_mk, clockInvMat]
-    · simp only [h, ↓reduceDIte, eBlock, Equiv.symm_mk, Equiv.coe_fn_mk, clockInvMat,
+    · simp only [h, ↓reduceDIte, eBlock, clockAssocEquiv, Equiv.symm_mk, Equiv.coe_fn_mk, clockInvMat]
+    · simp only [h, ↓reduceDIte, eBlock, clockAssocEquiv, Equiv.symm_mk, Equiv.coe_fn_mk, clockInvMat,
         norm_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, Finset.sum_const_zero]
   rw [hgroup]
   calc ∑ t1 : Fin (T + 1), ∑ t2 : Fin (T + 1),
@@ -2904,7 +2751,7 @@ theorem clockTransitionMat_op_norm_ge_one {T Ds Dc : ℕ} (hDs : 0 < Ds) (hDc : 
   have hAv_x0 : (clockTransitionMat steps *ᵥ v) x0 = 1 := by
     simp only [Matrix.mulVec, dotProduct, v]
     rw [Finset.sum_eq_single x0]
-    · simp only [↓reduceIte, mul_one, clockTransitionMat, x0, Fin.val_last, and_self]
+    · simp only [↓reduceIte, mul_one, x0, clockTransitionMat_apply, Fin.val_last, and_self]
       simp
     · intro x _ hx; simp [hx]
     · intro h; exact absurd (Finset.mem_univ _) h
@@ -2943,7 +2790,7 @@ theorem clockTransitionMat_op_norm_of_step_bound {T Ds Dc : ℕ}
         ∑ t : Fin (T + 1), ∑ p : Fin Ds × Fin Ds, ∑ c : Fin Dc × Fin Dc,
           clockTransitionMat steps ((t1, p1), c1) ((t, p), c) * v ((t, p), c) =
         v ((t1, p1), c1) - Sv ((t1, p1), c1) := by
-      simp only [clockTransitionMat, sub_mul, Finset.sum_sub_distrib]
+      simp only [clockTransitionMat_apply, sub_mul, Finset.sum_sub_distrib]
       congr 1
       · rw [Finset.sum_eq_single t1]
         · rw [Finset.sum_eq_single p1]
@@ -2977,19 +2824,13 @@ theorem clockTransitionMat_op_norm_of_step_bound {T Ds Dc : ℕ}
               simp [this]
     exact hsub
   have hSv_bound : ∑ x, ‖Sv x‖ ^ 2 ≤ α_step ^ 2 * ∑ x, ‖v x‖ ^ 2 := by
-    let eBlock :
-        ((Fin (T + 1) × (Fin Ds × Fin Ds)) × (Fin Dc × Fin Dc)) ≃
-        Fin (T + 1) × ((Fin Ds × Fin Ds) × (Fin Dc × Fin Dc)) :=
-      { toFun := fun ⟨⟨t, p⟩, c⟩ => (t, (p, c))
-        invFun := fun ⟨t, ⟨p, c⟩⟩ => ((t, p), c)
-        left_inv := fun ⟨⟨_, _⟩, _⟩ => rfl
-        right_inv := fun ⟨_, ⟨_, _⟩⟩ => rfl }
+    let eBlock := clockAssocEquiv T Ds Dc
     rw [← Equiv.sum_comp eBlock.symm, Fintype.sum_prod_type]
     rw [← Equiv.sum_comp eBlock.symm, Fintype.sum_prod_type]
     rw [Fin.sum_univ_succ]
     have hzero : ∑ pc : (Fin Ds × Fin Ds) × (Fin Dc × Fin Dc),
         ‖Sv (eBlock.symm (0, pc))‖ ^ 2 = 0 := by
-      simp [eBlock, Sv]
+      simp [eBlock, clockAssocEquiv, Sv]
     rw [hzero, zero_add]
     calc ∑ t : Fin T, ∑ pc : (Fin Ds × Fin Ds) × (Fin Dc × Fin Dc),
             ‖Sv (eBlock.symm (t.succ, pc))‖ ^ 2
@@ -3003,7 +2844,7 @@ theorem clockTransitionMat_op_norm_of_step_bound {T Ds Dc : ℕ}
               ∑ pc : (Fin Ds × Fin Ds) × (Fin Dc × Fin Dc),
                 ‖(bipartiteLiouvilleMat (steps t).op *ᵥ fun pc => v ((t.castSucc, pc.1), pc.2)) pc‖ ^ 2 := by
             refine Finset.sum_congr rfl fun ⟨p, c⟩ _ => ?_
-            dsimp only [eBlock, Equiv.symm_mk, Equiv.coe_fn_mk, Sv]
+            dsimp only [eBlock, clockAssocEquiv, Equiv.symm_mk, Equiv.coe_fn_mk, Sv]
             simp only [htpos, ↓reduceDIte]
             have hidx : (⟨t.succ.val - 1, by omega⟩ : Fin T) = t := Fin.ext (Nat.add_sub_cancel t.val 1)
             have hcs : (⟨t.succ.val - 1, by omega⟩ : Fin (T + 1)) = t.castSucc :=
@@ -3303,7 +3144,7 @@ theorem dqcHadamardAcceptProb_mem_Icc {T Ds Dc dA K : ℕ}
     (hU : U_Aᴴ * U_A = 1) (acc : Fin Ds → Bool) (s0 : Fin Ds) :
     0 ≤ dqcHadamardAcceptProb hdA U_A acc s0 K ∧
     dqcHadamardAcceptProb hdA U_A acc s0 K ≤ 1 := by
-  have hU' : U_A * U_Aᴴ = 1 := matrix_mul_eq_one_comm hU
+  have hU' : U_A * U_Aᴴ = 1 := mul_eq_one_comm.mp hU
   have hW := szegedyWalkMat_unitary ⟨0, hdA⟩ U_A hU
   let vIn := clockVIn (T := T) s0
   let vOut := clockVOut (T := T) (accObservable acc)
@@ -3424,21 +3265,24 @@ theorem dqcHadamardAcceptProb_mem_Icc {T Ds Dc dA K : ℕ}
   unfold dqcHadamardAcceptProb
   constructor <;> linarith
 
-/-- **Stage 4 Flagship End-to-End Composed Theorem (`bqcl_epr_eps_in_dqc1_composed_bias_gap`)**:
-    Composes Stages 1, 2, and 3 into ONE unified theorem for `BQCL_{EPR,ε} ⊆ DQC_1`:
+/-- **Stage 4 Flagship End-to-End Composed Theorem (`bqcl_epr_eps_in_dqcLog_composed_bias_gap`)**:
+    Composes Stages 1, 2, and 3 into ONE unified `DQC_{O(log n)}` acceptance-bias theorem:
     For any `T`-step CPTP circuit `Φ = E_T ∘ ⋯ ∘ E_1` on `H_s ⊗ H_c` (`D_s > 0`, arbitrary
     `D_c > 0`), any operator-norm bound `α_A > 0` on its `(T + 1)`-step clock transition matrix
     `A = I - S`, any unitary block-encoding `U_A` of `Ã = α_A^{-1} A`, and any target clean
     density matrix `η` (`η† = η`, `Tr η = 1`) with `ε`-EPR-catalytic trace distance
     `‖(Φ ⊗ Id_R)(|s_0⟩⟨s_0| ⊗ |Φ^+⟩⟨Φ^+|) - η ⊗ |Φ^+⟩⟨Φ^+|‖_1 ≤ ε < 1/12`:
     Setting the **explicit `D_c`-independent polynomial parameters** `δ_0 := dqcDelta0 T Ds` and
-    `K := dqcWalkK T Ds α_A = 2^m`, the Binomial–Chebyshev Hadamard-test `DQC` acceptance
-    probability `p_0 := dqcHadamardAcceptProb hdA U_A acc s0 K ∈ [0, 1]` satisfies:
+    `K := dqcWalkK T Ds α_A = 2^m`, the `DQC_{O(log n)}` Binomial–Chebyshev Hadamard-test
+    acceptance probability `p_0 := dqcHadamardAcceptProb hdA U_A acc s0 K ∈ [0, 1]` (clean
+    register of dimension `(T + 1) D_s^2 d_A`, maximally mixed doubled catalyst `D_c^2` and
+    coin qubits; reduced to `DQC_1` via Shor–Jordan trace-padding
+    `shor_jordan_dqck_trace_eq_avg_dqc1_complex`) satisfies:
     1. `0 < δ_0` with `δ_0⁻¹ ≤ 24 (T + 2)^2 D_s^3` and `0 < K` with
        `K ≤ 2 (24 α_A^2 D_s (24 (T + 2)^2 D_s^3)^3 + 1)` (completely independent of `D_c`);
     2. **YES soundness**: if `p_acc(η) ≥ 2/3`, then `p_0 ≥ 1/2 + α_A / (12 K √D_s)`;
     3. **NO soundness**: if `p_acc(η) ≤ 1/3`, then `p_0 ≤ 1/2 - α_A / (12 K √D_s)`. -/
-theorem bqcl_epr_eps_in_dqc1_composed_bias_gap
+theorem bqcl_epr_eps_in_dqcLog_composed_bias_gap
     {T Ds Dc dA : ℕ} (hDs : 0 < Ds) (hDc : 0 < Dc) (hdA : 0 < dA)
     (steps : Fin T → ComplexKrausChannel (Fin Ds × Fin Dc))
     (s0 : Fin Ds) (acc : Fin Ds → Bool)
@@ -3603,13 +3447,17 @@ theorem bqcl_epr_eps_in_dqc1_composed_bias_gap
         -(α_A / (12 * (K : ℝ) * Real.sqrt (Ds : ℝ))) := by ring
     linarith
 
-/-- **Unconditional Existence Corollary (`bqcl_epr_eps_in_dqc1_exists_block_encoding`)**:
-    Combining `halmos_unitary_block_encoding_exists` with `bqcl_epr_eps_in_dqc1_composed_bias_gap`,
+/-- **Noncomputable SVD / Halmos Block-Encoding Existence Corollary
+    (`bqcl_epr_eps_in_dqcLog_exists_svd_block_encoding`)**:
+    Combining Mathlib's noncomputable spectral-theorem / SVD Halmos dilation
+    `halmos_unitary_block_encoding_exists` with `bqcl_epr_eps_in_dqcLog_composed_bias_gap`,
     every `T`-step `ε`-EPR-catalytic CPTP circuit (`ε < 1/12`) with step-wise Liouville norm
-    `≤ α_step` (e.g. `α_step = √2`, `α_A = 1 + √2`) admits an explicit 1-ancilla-qubit (`dA = 2`)
-    unitary block-encoding `U_A` whose `D_c`-independent Binomial–Chebyshev `DQC` walk separates
-    `YES` (`p_acc ≥ 2/3`) from `NO` (`p_acc ≤ 1/3`) by `± α_A / (12 K √D_s)`. -/
-theorem bqcl_epr_eps_in_dqc1_exists_block_encoding
+    `≤ α_step` (e.g. `α_step = √2`, `α_A = 1 + √2`) admits a 1-ancilla-qubit (`dA = 2`)
+    unitary block-encoding `U_A` (constructed noncomputably via SVD, rather than as a poly-size
+    gate compilation) whose `D_c`-independent `DQC_{O(log n)}` Binomial–Chebyshev walk
+    (`dqcHadamardAcceptProb`, with clean register `(T + 1) D_s^2 d_A`) separates `YES`
+    (`p_acc ≥ 2/3`) from `NO` (`p_acc ≤ 1/3`) by `± α_A / (12 K √D_s)`. -/
+theorem bqcl_epr_eps_in_dqcLog_exists_svd_block_encoding
     {T Ds Dc : ℕ} (hDs : 0 < Ds) (hDc : 0 < Dc)
     (steps : Fin T → ComplexKrausChannel (Fin Ds × Fin Dc))
     (s0 : Fin Ds) (acc : Fin Ds → Bool)
@@ -3637,10 +3485,82 @@ theorem bqcl_epr_eps_in_dqc1_exists_block_encoding
   have hOp := clockTransitionMat_op_norm_of_step_bound steps hstep_nn hStep
   obtain ⟨U_A, hU, hBlock⟩ := halmos_unitary_block_encoding_exists
     (clockTransitionMat steps) (clockInvMat steps) (clockTransitionMat_mul_inv steps) hα_pos hOp
-  have hMain := bqcl_epr_eps_in_dqc1_composed_bias_gap hDs hDc (by decide : 0 < 2)
+  have hMain := bqcl_epr_eps_in_dqcLog_composed_bias_gap hDs hDc (by decide : 0 < 2)
     steps s0 acc hα_pos hOp U_A hU hBlock η hη_herm hη_tr hε_lt hEPR
   exact ⟨U_A, hU, hBlock, hMain.2.2.2.2.1, hMain.2.2.2.2.2.1, hMain.2.2.2.2.2.2⟩
 
 end Stage4EndToEndCollapse
+
+/-! ### Stage 5: Complex Mathlib `Matrix` Bridge of Shor–Jordan `DQC_k → DQC_1` Trace Padding -/
+
+section ShorJordanComplexBridge
+
+local instance : PvPCore.CommRingOps ℂ := commRingOpsOfCommRing ℂ
+
+private lemma cubeSum_eq_univ_sum_complex :
+    ∀ {k : ℕ} (f : (Fin k → Bool) → ℂ), PvPCore.cubeSum f = ∑ x : Fin k → Bool, f x
+  | 0, f => by
+      unfold PvPCore.cubeSum
+      rw [Finset.univ_unique, Finset.sum_singleton]
+      exact congrArg f (Subsingleton.elim _ _)
+  | k + 1, f => by
+      unfold PvPCore.cubeSum
+      rw [cubeSum_eq_univ_sum_complex, cubeSum_eq_univ_sum_complex]
+      let e : (Fin (k + 1) → Bool) ≃ (Fin k → Bool) × Bool :=
+        { toFun := fun v => (fun i => v i.castSucc, v (Fin.last k))
+          invFun := fun ⟨x, b⟩ => PvPCore.bsnoc x b
+          left_inv := fun v => by
+            funext i
+            refine Fin.lastCases ?_ (fun j => ?_) i
+            · simp [PvPCore.bsnoc_last]
+            · simp [PvPCore.bsnoc_castSucc]
+          right_inv := fun ⟨x, b⟩ => by
+            apply Prod.ext
+            · funext j; simp [PvPCore.bsnoc_castSucc]
+            · simp [PvPCore.bsnoc_last] }
+      rw [← Equiv.sum_comp e.symm, Fintype.sum_prod_type, Finset.sum_comm]
+      simp only [e, Equiv.symm_mk, Equiv.coe_fn_mk, Fintype.sum_bool]
+      rw [add_comm]
+
+private lemma npow_inv2_complex : ∀ k : ℕ, PvPCore.npow ((2 : ℂ)⁻¹) k = ((2 : ℂ) ^ k)⁻¹
+  | 0 => by simp [PvPCore.npow]
+  | k + 1 => by
+      change PvPCore.npow ((2 : ℂ)⁻¹) k * (2 : ℂ)⁻¹ = ((2 : ℂ) ^ (k + 1))⁻¹
+      rw [npow_inv2_complex k, pow_succ, mul_inv]
+
+/-- **Complex Mathlib `Matrix` Bridge of `PvPCore`'s Shor–Jordan `DQC_k → DQC_1` Trace-Padding
+    Theorem (`shor_jordan_dqck_trace_eq_avg_dqc1_complex`)**:
+    Transports `PvPCore.abqcl_dqck_trace_eq_average_dqc1_pauli_traces` directly into Mathlib
+    `Matrix (Fin (2 ^ k * 2 ^ c)) (Fin (2 ^ k * 2 ^ c)) ℂ`: the `k`-clean-qubit trace
+    `Tr((|0^k⟩⟨0^k| ⊗ I_{2^c}) W)` equals the uniform average
+    `2^{-k} ∑_{mask : Fin k → Bool} Tr((Z_mask ⊗ I_{2^c}) W)` of `2^k` single-clean-qubit
+    Pauli-weighted traces (`DQC_{O(log n)} → DQC_1`). -/
+theorem shor_jordan_dqck_trace_eq_avg_dqc1_complex (k c : ℕ)
+    (W : Matrix (Fin (2 ^ k * 2 ^ c)) (Fin (2 ^ k * 2 ^ c)) ℂ) :
+    Matrix.trace
+        (Matrix.of (PvPCore.rectMatKron (PvPCore.abqcl_zeroProjK (R := ℂ) k)
+          (PvPCore.matId (2 ^ c))) * W) =
+      ((2 : ℂ) ^ k)⁻¹ *
+        ∑ mask : Fin k → Bool,
+          Matrix.trace
+            (Matrix.of (PvPCore.rectMatKron (PvPCore.abqcl_zMask (R := ℂ) k mask)
+              (PvPCore.matId (2 ^ c))) * W) := by
+  have h2 : ((2 : ℂ)⁻¹) + ((2 : ℂ)⁻¹) = 1 := by norm_num
+  have hcore := PvPCore.abqcl_dqck_trace_eq_average_dqc1_pauli_traces ((2 : ℂ)⁻¹) h2 k c
+    (fun i j => W i j)
+  have hmul : ∀ (A B : PvPCore.Mat (2 ^ k * 2 ^ c) (2 ^ k * 2 ^ c) ℂ),
+      Matrix.of (PvPCore.matMul A B) = Matrix.of A * Matrix.of B := fun A B => by
+    ext i j
+    simp only [Matrix.of_apply, Matrix.mul_apply, PvPCore.matMul]
+    exact pvp_finSum_eq_univ_sum (fun l => A i l * B l j)
+  have htr : ∀ (A : PvPCore.Mat (2 ^ k * 2 ^ c) (2 ^ k * 2 ^ c) ℂ),
+      PvPCore.matTrace A = (Matrix.of A).trace := fun A => by
+    unfold PvPCore.matTrace Matrix.trace Matrix.diag
+    simpa using pvp_finSum_eq_univ_sum (fun i => A i i)
+  rw [htr, hmul, npow_inv2_complex, cubeSum_eq_univ_sum_complex] at hcore
+  have hW : Matrix.of (fun i j => W i j) = W := rfl
+  simpa only [htr, hmul, hW] using hcore
+
+end ShorJordanComplexBridge
 
 end PvPBridge

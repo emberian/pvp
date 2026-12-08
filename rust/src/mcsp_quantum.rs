@@ -82,86 +82,52 @@ fn apply_rev_u32<const W: usize>(state: &mut [u32; W], g: RevGate) {
     }
 }
 
-/// Fast dynamically-growing open-addressed hash set for `u64` keys (`u64::MAX` reserved as empty).
-struct FastU64Set {
-    slots: Vec<u64>,
+/// Key trait for open-addressed hash tables with a reserved empty sentinel.
+trait OpenHashKey: Copy + Eq + core::fmt::Debug {
+    const EMPTY: Self;
+    fn hash_key(self) -> usize;
+}
+
+impl OpenHashKey for u64 {
+    const EMPTY: Self = u64::MAX;
+
+    #[inline]
+    fn hash_key(mut self) -> usize {
+        self ^= self >> 30;
+        self = self.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        self ^= self >> 27;
+        self = self.wrapping_mul(0x94d0_49bb_1331_11eb);
+        self ^= self >> 31;
+        self as usize
+    }
+}
+
+impl OpenHashKey for u128 {
+    const EMPTY: Self = u128::MAX;
+
+    #[inline]
+    fn hash_key(self) -> usize {
+        let lo = self as u64;
+        let hi = (self >> 64) as u64;
+        (lo ^ hi.rotate_left(29).wrapping_mul(0x9e37_79b9_7f4a_7c15)).hash_key()
+    }
+}
+
+/// Dynamically growing linear-probing open-addressed hash map `K -> V`
+/// (use `V = ()` for a zero-overhead hash set).
+struct OpenHashMap<K: OpenHashKey, V: Copy + Default> {
+    keys: Vec<K>,
+    vals: Vec<V>,
     mask: usize,
     len: usize,
 }
 
-impl FastU64Set {
+impl<K: OpenHashKey, V: Copy + Default> OpenHashMap<K, V> {
     fn with_capacity_pow2(pow: u32) -> Self {
         let cap = 1usize << pow;
         Self {
-            slots: vec![u64::MAX; cap],
-            mask: cap - 1,
-            len: 0,
-        }
-    }
-
-    #[inline]
-    fn hash(mut x: u64) -> usize {
-        x ^= x >> 30;
-        x = x.wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        x ^= x >> 27;
-        x = x.wrapping_mul(0x94d0_49bb_1331_11eb);
-        x ^= x >> 31;
-        x as usize
-    }
-
-    fn grow(&mut self) {
-        let new_cap = self.slots.len() * 2;
-        let new_mask = new_cap - 1;
-        let mut new_slots = vec![u64::MAX; new_cap];
-        for &k in &self.slots {
-            if k != u64::MAX {
-                let mut idx = Self::hash(k) & new_mask;
-                while new_slots[idx] != u64::MAX {
-                    idx = (idx + 1) & new_mask;
-                }
-                new_slots[idx] = k;
-            }
-        }
-        self.slots = new_slots;
-        self.mask = new_mask;
-    }
-
-    #[inline]
-    fn insert(&mut self, key: u64) -> bool {
-        debug_assert_ne!(key, u64::MAX);
-        if (self.len + 1) * 2 >= self.slots.len() {
-            self.grow();
-        }
-        let mut idx = Self::hash(key) & self.mask;
-        loop {
-            let cur = self.slots[idx];
-            if cur == key {
-                return false;
-            }
-            if cur == u64::MAX {
-                self.slots[idx] = key;
-                self.len += 1;
-                return true;
-            }
-            idx = (idx + 1) & self.mask;
-        }
-    }
-}
-
-/// Fast dynamically-growing open-addressed hash map `u64 -> u8` (`u64::MAX` reserved as empty).
-struct FastU64MapU8 {
-    keys: Vec<u64>,
-    vals: Vec<u8>,
-    mask: usize,
-    len: usize,
-}
-
-impl FastU64MapU8 {
-    fn with_capacity_pow2(pow: u32) -> Self {
-        let cap = 1usize << pow;
-        Self {
-            keys: vec![u64::MAX; cap],
-            vals: vec![0; cap],
+            keys: vec![K::EMPTY; cap],
+            vals: vec![V::default(); cap],
             mask: cap - 1,
             len: 0,
         }
@@ -170,12 +136,12 @@ impl FastU64MapU8 {
     fn grow(&mut self) {
         let new_cap = self.keys.len() * 2;
         let new_mask = new_cap - 1;
-        let mut new_keys = vec![u64::MAX; new_cap];
-        let mut new_vals = vec![0u8; new_cap];
+        let mut new_keys = vec![K::EMPTY; new_cap];
+        let mut new_vals = vec![V::default(); new_cap];
         for (i, &k) in self.keys.iter().enumerate() {
-            if k != u64::MAX {
-                let mut idx = FastU64Set::hash(k) & new_mask;
-                while new_keys[idx] != u64::MAX {
+            if k != K::EMPTY {
+                let mut idx = k.hash_key() & new_mask;
+                while new_keys[idx] != K::EMPTY {
                     idx = (idx + 1) & new_mask;
                 }
                 new_keys[idx] = k;
@@ -188,18 +154,18 @@ impl FastU64MapU8 {
     }
 
     #[inline]
-    fn insert_if_absent(&mut self, key: u64, val: u8) -> bool {
-        debug_assert_ne!(key, u64::MAX);
+    fn insert_if_absent(&mut self, key: K, val: V) -> bool {
+        debug_assert_ne!(key, K::EMPTY);
         if (self.len + 1) * 2 >= self.keys.len() {
             self.grow();
         }
-        let mut idx = FastU64Set::hash(key) & self.mask;
+        let mut idx = key.hash_key() & self.mask;
         loop {
             let cur = self.keys[idx];
             if cur == key {
                 return false;
             }
-            if cur == u64::MAX {
+            if cur == K::EMPTY {
                 self.keys[idx] = key;
                 self.vals[idx] = val;
                 self.len += 1;
@@ -210,14 +176,14 @@ impl FastU64MapU8 {
     }
 
     #[inline]
-    fn get(&self, key: u64) -> Option<u8> {
-        let mut idx = FastU64Set::hash(key) & self.mask;
+    fn get(&self, key: K) -> Option<V> {
+        let mut idx = key.hash_key() & self.mask;
         loop {
             let cur = self.keys[idx];
             if cur == key {
                 return Some(self.vals[idx]);
             }
-            if cur == u64::MAX {
+            if cur == K::EMPTY {
                 return None;
             }
             idx = (idx + 1) & self.mask;
@@ -225,66 +191,10 @@ impl FastU64MapU8 {
     }
 }
 
-/// Fast dynamically-growing open-addressed hash set for `u128` keys (`u128::MAX` reserved as empty).
-struct FastU128Set {
-    slots: Vec<u128>,
-    mask: usize,
-    len: usize,
-}
-
-impl FastU128Set {
-    fn with_capacity_pow2(pow: u32) -> Self {
-        let cap = 1usize << pow;
-        Self {
-            slots: vec![u128::MAX; cap],
-            mask: cap - 1,
-            len: 0,
-        }
-    }
-
+impl<K: OpenHashKey> OpenHashMap<K, ()> {
     #[inline]
-    fn hash(key: u128) -> usize {
-        let lo = key as u64;
-        let hi = (key >> 64) as u64;
-        FastU64Set::hash(lo ^ hi.rotate_left(29).wrapping_mul(0x9e37_79b9_7f4a_7c15))
-    }
-
-    fn grow(&mut self) {
-        let new_cap = self.slots.len() * 2;
-        let new_mask = new_cap - 1;
-        let mut new_slots = vec![u128::MAX; new_cap];
-        for &k in &self.slots {
-            if k != u128::MAX {
-                let mut idx = Self::hash(k) & new_mask;
-                while new_slots[idx] != u128::MAX {
-                    idx = (idx + 1) & new_mask;
-                }
-                new_slots[idx] = k;
-            }
-        }
-        self.slots = new_slots;
-        self.mask = new_mask;
-    }
-
-    #[inline]
-    fn insert(&mut self, key: u128) -> bool {
-        debug_assert_ne!(key, u128::MAX);
-        if (self.len + 1) * 2 >= self.slots.len() {
-            self.grow();
-        }
-        let mut idx = Self::hash(key) & self.mask;
-        loop {
-            let cur = self.slots[idx];
-            if cur == key {
-                return false;
-            }
-            if cur == u128::MAX {
-                self.slots[idx] = key;
-                self.len += 1;
-                return true;
-            }
-            idx = (idx + 1) & self.mask;
-        }
+    fn insert(&mut self, key: K) -> bool {
+        self.insert_if_absent(key, ())
     }
 }
 
@@ -333,17 +243,6 @@ pub fn compose_perm16(p2: u64, p1: u64) -> u64 {
         out |= img << (4 * s);
     }
     out
-}
-
-/// Invert a packed `Perm(16)` `u64` permutation.
-#[inline]
-pub fn invert_perm16(p: u64) -> u64 {
-    let mut inv = 0u64;
-    for s in 0..16usize {
-        let img = ((p >> (4 * s)) & 0xF) as usize;
-        inv |= (s as u64) << (4 * img);
-    }
-    inv
 }
 
 /// Standard `4`-wire bit-flip oracle permutation `|x_0, x_1, x_2, b> -> |x_0, x_1, x_2, b ^ f(x)>`
@@ -410,7 +309,7 @@ pub fn synthesize_n3_all_256() -> N3SynthesisReport {
     output_wire_min_size[0x00] = 0;
     let mut found_out = 1usize;
 
-    let mut visited_out = FastU64Set::with_capacity_pow2(15);
+    let mut visited_out = OpenHashMap::<u64, ()>::with_capacity_pow2(15);
     let canon4 = |mut s: [u8; 4]| -> [u8; 4] {
         // Wire indices `0, 1, 2` are symmetric (`S_3`) for future wire-3 reachability:
         if s[0] > s[1] {
@@ -487,7 +386,7 @@ pub fn synthesize_n3_all_256() -> N3SynthesisReport {
         .collect();
 
     // Build exact BFS ball of radius 4 around `id_perm16` (`Perm(16)`).
-    let mut ball4 = FastU64MapU8::with_capacity_pow2(18);
+    let mut ball4 = OpenHashMap::<u64, u8>::with_capacity_pow2(18);
     ball4.insert_if_absent(id_perm16, 0);
     let mut layers16: Vec<Vec<u64>> = vec![vec![id_perm16]];
     for d in 1..=4u8 {
@@ -737,7 +636,7 @@ pub fn synthesize_n4_65536_up_to_depth_6() -> N4DepthProfile {
     let init = canon_w5_u16(raw_init);
     min_size[0x0000] = 0;
 
-    let mut visited = FastU128Set::with_capacity_pow2(15);
+    let mut visited = OpenHashMap::<u128, ()>::with_capacity_pow2(15);
     visited.insert(pack_w5_u16(&init));
 
     // Depth 1: record all 1-gate wire-4 hits, and seed `frontier` (depth 1) with ONLY the 6
@@ -977,19 +876,6 @@ pub fn mat4_commutator(a: &Mat4Dyadic, b: &Mat4Dyadic) -> Mat4Dyadic {
     mat4_mul(&mat4_mul(&mat4_mul(a, b), &at), &bt)
 }
 
-/// `I_2 (x) X^bit` (query on catalyst wire 1).
-pub fn mat4_id_kron_x(bit: bool) -> Mat4Dyadic {
-    if !bit {
-        return mat4_id();
-    }
-    let mut m = [[DyadicVal::ZERO; 4]; 4];
-    m[0][1] = DyadicVal::ONE;
-    m[1][0] = DyadicVal::ONE;
-    m[2][3] = DyadicVal::ONE;
-    m[3][2] = DyadicVal::ONE;
-    m
-}
-
 /// `X^bit (x) I_2` (clean output flip on wire 0, catalyst wire 1 untouched).
 pub fn mat4_x_kron_id(bit: bool) -> Mat4Dyadic {
     if !bit {
@@ -1127,7 +1013,7 @@ pub fn compare_classical_vs_quantum_catalytic_2wire() -> TwoWireCatalyticReport 
         let v = (idx & 3) as u64;
         init_s4 |= v << (2 * idx);
     }
-    let mut visited_s4 = FastU64Set::with_capacity_pow2(14);
+    let mut visited_s4 = OpenHashMap::<u64, ()>::with_capacity_pow2(14);
     visited_s4.insert(init_s4);
     let mut queue_s4 = vec![init_s4];
     let mut head = 0usize;

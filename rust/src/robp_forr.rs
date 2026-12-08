@@ -28,6 +28,7 @@
 //!    every constant quantization gap `2^{-L}` with `1 - p_i(0) = 2^{-(2m - 1)}` on all `2m` wires
 //!    while `Phi = 1 - 2^{-(2m - 1)}`.
 
+use crate::common::{SplitMix64, bsign, fwht};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Deterministic Read-Once Branching Program (ROBP) of width `width` over `n` Boolean variables
@@ -49,6 +50,30 @@ pub struct Robp {
 }
 
 impl Robp {
+    /// Construct an identity-order ROBP (`order = [0, 1, ..., n - 1]`) from layer transitions.
+    pub fn new_identity(
+        width: usize,
+        start: usize,
+        trans: Vec<Vec<[usize; 2]>>,
+        accept: Vec<bool>,
+    ) -> Self {
+        let n = trans.len();
+        Self {
+            n,
+            width,
+            order: (0..n).collect(),
+            start,
+            trans,
+            accept,
+        }
+    }
+
+    /// Returns `true` iff `self.order == [0, 1, ..., n - 1]`.
+    #[inline]
+    pub fn is_identity_order(&self) -> bool {
+        self.order.iter().enumerate().all(|(i, &v)| i == v)
+    }
+
     /// Validate dimensions, permutation property of `order`, and state indices.
     pub fn validate(&self) -> Result<(), String> {
         if self.width == 0 {
@@ -110,6 +135,18 @@ impl Robp {
         self.accept[s]
     }
 
+    /// Fast-path evaluation on a `u64` bitmask assuming identity variable order (`order[i] == i`).
+    #[inline]
+    pub fn eval_u64_identity(&self, bits: u64) -> bool {
+        debug_assert!(self.is_identity_order());
+        let mut s = self.start;
+        for (layer, table) in self.trans.iter().enumerate() {
+            let b = ((bits >> layer) & 1) as usize;
+            s = table[s][b];
+        }
+        self.accept[s]
+    }
+
     /// Evaluate the ROBP on a Boolean slice of length `n`.
     pub fn eval_slice(&self, bits: &[bool]) -> bool {
         assert_eq!(bits.len(), self.n);
@@ -121,15 +158,151 @@ impl Robp {
         self.accept[s]
     }
 
-    /// Return a new ROBP computing `self ^ c`.
-    pub fn xor_const(&self, c: bool) -> Self {
-        let mut out = self.clone();
-        if c {
-            for a in &mut out.accept {
-                *a = !*a;
+    /// Exact bias sum `sum_{x in {0,1}^n} (-1)^{self(x)}` in `O(n * width)` integer ops.
+    pub fn bias_sum(&self) -> i128 {
+        let mut v = vec![0i128; self.width];
+        v[self.start] = 1;
+        for layer in &self.trans {
+            let mut next = vec![0i128; self.width];
+            for (s, &[t0, t1]) in layer.iter().enumerate() {
+                let val = v[s];
+                if val != 0 {
+                    next[t0] += val;
+                    next[t1] += val;
+                }
+            }
+            v = next;
+        }
+        let mut acc = 0i128;
+        for s in 0..self.width {
+            acc += if self.accept[s] { -v[s] } else { v[s] };
+        }
+        acc
+    }
+
+    /// Evaluates `sum_{x in {0,1}^n} (prod_j var_weights[j][x_j]) * (-1)^{self(x)}` in `O(n * width)` ops.
+    pub fn weighted_sign_sum(&self, var_weights: &[[i128; 2]]) -> i128 {
+        debug_assert_eq!(var_weights.len(), self.n);
+        let mut v = vec![0i128; self.width];
+        v[self.start] = 1;
+        for (layer, &var) in self.order.iter().enumerate() {
+            let w = var_weights[var];
+            let mut next = vec![0i128; self.width];
+            for (s, &[t0, t1]) in self.trans[layer].iter().enumerate() {
+                let val = v[s];
+                if val != 0 {
+                    next[t0] += val * w[0];
+                    next[t1] += val * w[1];
+                }
+            }
+            v = next;
+        }
+        let mut acc = 0i128;
+        for s in 0..self.width {
+            acc += if self.accept[s] { -v[s] } else { v[s] };
+        }
+        acc
+    }
+
+    /// Exact `(-1)^{self(x)}` truth table for small `n <= 22`.
+    pub fn truth_table_pm1(&self) -> Vec<i128> {
+        assert!(self.n <= 22, "brute-force truth table limited to n <= 22");
+        let sz = 1usize << self.n;
+        let mut tt = Vec::with_capacity(sz);
+        if self.is_identity_order() {
+            for x in 0..sz {
+                tt.push(bsign(self.eval_u64_identity(x as u64)));
+            }
+        } else {
+            for x in 0..sz {
+                tt.push(bsign(self.eval_u64(x as u64)));
             }
         }
-        out
+        tt
+    }
+
+    /// Deterministic random ROBP of width `width` on `n` variables with reading order `order`.
+    pub fn random(n: usize, width: usize, order: Vec<usize>, rng: &mut SplitMix64) -> Self {
+        let start = rng.next_usize(width);
+        let mut trans = Vec::with_capacity(n);
+        for _ in 0..n {
+            let mut layer = Vec::with_capacity(width);
+            for _ in 0..width {
+                let t0 = rng.next_usize(width);
+                let t1 = rng.next_usize(width);
+                layer.push([t0, t1]);
+            }
+            trans.push(layer);
+        }
+        let mut accept = Vec::with_capacity(width);
+        for _ in 0..width {
+            accept.push(rng.next_bool());
+        }
+        if width >= 2 && accept.iter().all(|&a| a == accept[0]) {
+            accept[width - 1] = !accept[0];
+        }
+        Self {
+            n,
+            width,
+            order,
+            start,
+            trans,
+            accept,
+        }
+    }
+
+    /// Width-3 ROBP computing a read-once CNF: conjunction of disjoint clauses, where each clause
+    /// is a slice of literal polarities (`false` = positive literal `u_e`, `true` = negated `!u_e`).
+    pub fn read_once_cnf_width3(clauses: &[Vec<bool>], order: Vec<usize>) -> Result<Self, String> {
+        let m: usize = clauses.iter().map(|c| c.len()).sum();
+        if order.len() != m {
+            return Err(format!("order length {} != total literals {}", order.len(), m));
+        }
+        // States: 0 = dead (previous clause failed), 1 = current clause unsat, 2 = current clause sat.
+        let mut trans = Vec::with_capacity(m);
+        let mut has_empty = false;
+        for clause in clauses {
+            if clause.is_empty() {
+                has_empty = true;
+                continue;
+            }
+            let len = clause.len();
+            for (idx, &neg) in clause.iter().enumerate() {
+                let is_last = idx + 1 == len;
+                let mut tbl = vec![[0usize; 2]; 3];
+                for bit in 0..2usize {
+                    let lit_true = (bit == 1) ^ neg;
+                    tbl[0][bit] = 0;
+                    if len == 1 {
+                        let nxt = if lit_true { 2 } else { 0 };
+                        tbl[1][bit] = nxt;
+                        tbl[2][bit] = nxt;
+                    } else if is_last {
+                        tbl[1][bit] = if lit_true { 2 } else { 0 };
+                        tbl[2][bit] = 2;
+                    } else if idx == 0 {
+                        let nxt = if lit_true { 2 } else { 1 };
+                        tbl[1][bit] = nxt;
+                        tbl[2][bit] = nxt;
+                    } else {
+                        tbl[1][bit] = if lit_true { 2 } else { 1 };
+                        tbl[2][bit] = 2;
+                    }
+                }
+                trans.push(tbl);
+            }
+        }
+        let start = if has_empty { 0 } else { 2 };
+        let robp = Self {
+            n: m,
+            width: 3,
+            order,
+            start,
+            trans,
+            accept: vec![false, false, true],
+        };
+        robp.validate()?;
+        Ok(robp)
     }
 
     /// Return a new ROBP reading variables in `new_order` while applying the same layer tables
@@ -170,33 +343,6 @@ impl Robp {
     }
 }
 
-#[inline]
-pub fn bsign(b: bool) -> i128 {
-    if b { -1 } else { 1 }
-}
-
-pub use crate::common::fwht_i128;
-
-/// Exact integer `2`-Forrelation sum `S(f, g) = sum_{x,y} (-1)^{f(x) ^ (x.y) ^ g(y)}` via FWHT.
-pub fn exact_2forr_sum_fwht(
-    n: usize,
-    f: impl Fn(u64) -> bool,
-    g: impl Fn(u64) -> bool,
-) -> i128 {
-    assert!(n <= 24, "FWHT exact oracle is intended for n <= 24");
-    let size = 1usize << n;
-    let mut g_walsh = vec![0i128; size];
-    for y in 0..size {
-        g_walsh[y] = bsign(g(y as u64));
-    }
-    fwht_i128(&mut g_walsh);
-    let mut sum = 0i128;
-    for x in 0..size {
-        sum += bsign(f(x as u64)) * g_walsh[x];
-    }
-    sum
-}
-
 /// Normalized `2`-Forrelation amplitude `Phi(f, g) = S(f, g) / 2^{3n/2}`.
 pub fn sum_to_amplitude_f64(n: usize, sum: i128) -> f64 {
     (sum as f64) / 2.0_f64.powf(1.5 * (n as f64))
@@ -215,11 +361,11 @@ pub fn exact_2forr_statevector_unnorm(
     for y in 0..size {
         buf[y] = bsign(g(y as u64));
     }
-    fwht_i128(&mut buf);
+    fwht(&mut buf);
     for x in 0..size {
         buf[x] *= bsign(f(x as u64));
     }
-    fwht_i128(&mut buf);
+    fwht(&mut buf);
     buf
 }
 
@@ -1003,14 +1149,6 @@ pub enum Mono3 {
 }
 
 impl Mono3 {
-    pub fn arity(self) -> usize {
-        match self {
-            Mono3::Lin(_) => 1,
-            Mono3::Quad(_, _) => 2,
-            Mono3::Cub(_, _, _) => 3,
-        }
-    }
-
     pub fn vars(self) -> Vec<usize> {
         match self {
             Mono3::Lin(a) => vec![a],
@@ -1454,7 +1592,7 @@ fn find_nonzero_component_walsh_query(
         for y in 0..size {
             w[y] = bsign(eval_edge_list_u64(&local_edges, y as u64));
         }
-        fwht_i128(&mut w);
+        fwht(&mut w);
 
         // Build constraint mask on local coordinates that belong to `fixed_vars`.
         let mut fix_mask = 0usize;
@@ -1691,7 +1829,7 @@ pub fn lightcone_solve_2forr(
     let mut exact_signed_phi = None;
     if best_norm_sq > 0 {
         let mut l_walsh = best_slice.clone();
-        fwht_i128(&mut l_walsh);
+        fwht(&mut l_walsh);
         // Sort `x_S` by descending `|L[x_S]|` and take the first query where `W(g, x) != 0`.
         let mut xs_order: Vec<usize> = (0..(1usize << s_len))
             .filter(|&xs| l_walsh[xs] != 0)

@@ -8,8 +8,7 @@ use pvp_core_rs::bent_impostor::{
     haar_unitary_frame_potential, qubit_stabilizer_rising_product,
     sample_and_scan_cubic_bent_discrepancies, sample_masked_cubic_bent_yes_pair,
 };
-use pvp_core_rs::cubic_f2::exact_fwht_forrelation_sum;
-use pvp_core_rs::dvr_snf::SplitMix64;
+use pvp_core_rs::common::{SplitMix64, exact_2forr_sum_from_tt};
 
 #[test]
 fn test_masked_cubic_bent_forrelation_and_exhaustive_m2_m4_walsh() {
@@ -21,7 +20,7 @@ fn test_masked_cubic_bent_forrelation_and_exhaustive_m2_m4_walsh() {
         let exp_sum = 1i128 << (3 * m / 2);
         for c in [0u8, 1u8] {
             let (f, g) = sample_masked_cubic_bent_yes_pair(m, c, &mut rng);
-            assert_eq!(exact_fwht_forrelation_sum(&f, &g), exp_sum);
+            assert_eq!(exact_2forr_sum_from_tt(&f, &g), exp_sum);
             if m == 6 {
                 // Fast Mobius ANF check that deg(f) == 3 and deg(g) == 3
                 for tt in [&f, &g] {

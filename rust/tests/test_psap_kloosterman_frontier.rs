@@ -1,14 +1,13 @@
 use std::cell::Cell;
 
+use pvp_core_rs::common::{KloostermanUnitary, SplitMix64};
 use pvp_core_rs::extremal_forr_crypt::{
     is_in_completed_mm_exact, random_anf_of_degree, GirishServedioInstance, GoldApnCubicInstance,
-    SplitMix64,
 };
 use pvp_core_rs::psap_kloosterman_frontier::{
     compute_ext_deriv_algebra, compute_lie_center, diagnose_bent_instance,
     frob_orbit_probe_vectors, frobenius_semisimple_projection, psap_ext_deriv_attack,
-    run_kloosterman_benchmark,
-    KloostermanUnitary, ScrambledKasamiInstance, ScrambledPsApInstance,
+    run_kloosterman_benchmark, ScrambledKasamiInstance, ScrambledPsApInstance,
 };
 
 #[test]
@@ -237,7 +236,7 @@ fn test_kloosterman_weil_bounds_and_unitarity_c6_c8_c10_c12() {
 
         // Exact full-matrix Weil check for c <= 10 (all 2^{2c} entries).
         if c <= 10 {
-            let (max_all, max_off) = pure.max_entry_amplitude();
+            let (max_all, max_off) = pure.max_entry_amplitude(true);
             assert!(
                 (max_all - 1.0).abs() < 1e-11,
                 "Pure Kloosterman spike (t_alpha, 0) must equal 1.0"
@@ -249,7 +248,7 @@ fn test_kloosterman_weil_bounds_and_unitarity_c6_c8_c10_c12() {
                 max_off,
                 weil
             );
-            let (bent_max, _) = bent.max_entry_amplitude();
+            let (bent_max, _) = bent.max_entry_amplitude(true);
             assert!(
                 bent_max < 0.55,
                 "c={} bent-modulated Kloosterman must eliminate unit spike (got {})",
@@ -351,7 +350,7 @@ fn test_kloosterman_heavy_tail_stabilizer_and_adversarial_benchmarks() {
 
 #[test]
 fn test_psap_frob_spread_transversal_meets_every_member_n10_n12() {
-    use pvp_core_rs::extremal_forr_crypt::gf2_mat_vec;
+    use pvp_core_rs::common::gf2_mat_vec;
     use std::collections::BTreeSet;
     for m in [5usize, 6] {
         let n = 2 * m;

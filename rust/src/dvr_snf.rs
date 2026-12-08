@@ -149,96 +149,80 @@ impl Mul for ZSqrt2 {
 // 2-adic Hensel / Newton Ring Z_2[sqrt(2)] / (2^64) = Z[sqrt(2)] / (pi^128)
 // ============================================================================
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Z2Sqrt2 {
-    a: u64,
-    b: u64,
-}
-
-#[allow(dead_code)]
-impl Z2Sqrt2 {
-    #[inline]
-    fn from_zsqrt2(x: ZSqrt2) -> Self {
-        Self {
-            a: (x.a as i64) as u64,
-            b: (x.b as i64) as u64,
+macro_rules! define_z2_sqrt2_ring {
+    ($name:ident, $uint:ty, $bits:expr, $newton_iters:expr) => {
+        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+        struct $name {
+            a: $uint,
+            b: $uint,
         }
-    }
 
-    #[inline]
-    fn val_sqrt2(self) -> u32 {
-        match (self.a == 0, self.b == 0) {
-            (true, true) => 128,
-            (false, true) => 2 * self.a.trailing_zeros(),
-            (true, false) => 2 * self.b.trailing_zeros() + 1,
-            (false, false) => {
-                let va = 2 * self.a.trailing_zeros();
-                let vb = 2 * self.b.trailing_zeros() + 1;
-                va.min(vb)
+        impl $name {
+            #[inline]
+            fn val_sqrt2(self) -> u32 {
+                match (self.a == 0, self.b == 0) {
+                    (true, true) => 2 * $bits,
+                    (false, true) => 2 * self.a.trailing_zeros(),
+                    (true, false) => 2 * self.b.trailing_zeros() + 1,
+                    (false, false) => {
+                        let va = 2 * self.a.trailing_zeros();
+                        let vb = 2 * self.b.trailing_zeros() + 1;
+                        va.min(vb)
+                    }
+                }
+            }
+
+            #[inline]
+            fn div_sqrt2_pow(self, s: u32) -> Self {
+                let q = s >> 1;
+                let a = if q >= $bits { 0 } else { self.a >> q };
+                let b = if q >= $bits { 0 } else { self.b >> q };
+                if (s & 1) == 1 {
+                    Self { a: b, b: a >> 1 }
+                } else {
+                    Self { a, b }
+                }
+            }
+
+            #[inline]
+            fn mul_mod(self, rhs: Self) -> Self {
+                let a = self
+                    .a
+                    .wrapping_mul(rhs.a)
+                    .wrapping_add((2 as $uint).wrapping_mul(self.b.wrapping_mul(rhs.b)));
+                let b = self
+                    .a
+                    .wrapping_mul(rhs.b)
+                    .wrapping_add(self.b.wrapping_mul(rhs.a));
+                Self { a, b }
+            }
+
+            /// Exact unit inverse in `Z_2[sqrt(2)] / (2^bits)` when `self.a` is odd (`val_sqrt2 == 0`).
+            /// Uses `(a + b*sqrt(2))^{-1} = (a - b*sqrt(2)) * (a^2 - 2*b^2)^{-1} mod 2^bits`,
+            /// where `d = a^2 - 2*b^2` is odd and inverted by quadratic Newton iteration.
+            #[inline]
+            fn inv_unit(self) -> Self {
+                debug_assert!((self.a & 1) == 1, "inv_unit requires odd integer part a");
+                let d = self
+                    .a
+                    .wrapping_mul(self.a)
+                    .wrapping_sub((2 as $uint).wrapping_mul(self.b.wrapping_mul(self.b)));
+                let mut inv = d;
+                for _ in 0..$newton_iters {
+                    inv = inv.wrapping_mul((2 as $uint).wrapping_sub(d.wrapping_mul(inv)));
+                }
+                debug_assert_eq!(d.wrapping_mul(inv), 1);
+                Self {
+                    a: self.a.wrapping_mul(inv),
+                    b: self.b.wrapping_neg().wrapping_mul(inv),
+                }
             }
         }
-    }
-
-    #[inline]
-    fn div_sqrt2_pow(self, s: u32) -> Self {
-        let q = s >> 1;
-        let a = if q >= 64 { 0 } else { self.a >> q };
-        let b = if q >= 64 { 0 } else { self.b >> q };
-        if (s & 1) == 1 {
-            Self { a: b, b: a >> 1 }
-        } else {
-            Self { a, b }
-        }
-    }
-
-    #[inline]
-    fn mul_mod(self, rhs: Self) -> Self {
-        let a = self
-            .a
-            .wrapping_mul(rhs.a)
-            .wrapping_add(2u64.wrapping_mul(self.b.wrapping_mul(rhs.b)));
-        let b = self
-            .a
-            .wrapping_mul(rhs.b)
-            .wrapping_add(self.b.wrapping_mul(rhs.a));
-        Self { a, b }
-    }
-
-    #[inline]
-    fn sub_mod(self, rhs: Self) -> Self {
-        Self {
-            a: self.a.wrapping_sub(rhs.a),
-            b: self.b.wrapping_sub(rhs.b),
-        }
-    }
-
-    /// Exact unit inverse in `Z_2[sqrt(2)] / (2^64)` when `self.a` is odd (`val_sqrt2 == 0`).
-    /// Uses `(a + b*sqrt(2))^{-1} = (a - b*sqrt(2)) * (a^2 - 2*b^2)^{-1} mod 2^64`,
-    /// where `d = a^2 - 2*b^2` is odd and inverted in 5 quadratic Newton steps.
-    #[inline]
-    fn inv_unit(self) -> Self {
-        debug_assert!((self.a & 1) == 1, "inv_unit requires odd integer part a");
-        let d = self
-            .a
-            .wrapping_mul(self.a)
-            .wrapping_sub(2u64.wrapping_mul(self.b.wrapping_mul(self.b)));
-        let mut inv = d; // 3 bits accurate since d^2 == 1 (mod 8)
-        for _ in 0..5 {
-            inv = inv.wrapping_mul(2u64.wrapping_sub(d.wrapping_mul(inv)));
-        }
-        debug_assert_eq!(d.wrapping_mul(inv), 1);
-        Self {
-            a: self.a.wrapping_mul(inv),
-            b: self.b.wrapping_neg().wrapping_mul(inv),
-        }
-    }
+    };
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Z2Sqrt2Wide {
-    a: u128,
-    b: u128,
-}
+define_z2_sqrt2_ring!(Z2Sqrt2, u64, 64u32, 5);
+define_z2_sqrt2_ring!(Z2Sqrt2Wide, u128, 128u32, 6);
 
 impl Z2Sqrt2Wide {
     #[inline]
@@ -250,67 +234,10 @@ impl Z2Sqrt2Wide {
     }
 
     #[inline]
-    fn val_sqrt2(self) -> u32 {
-        match (self.a == 0, self.b == 0) {
-            (true, true) => 256,
-            (false, true) => 2 * self.a.trailing_zeros(),
-            (true, false) => 2 * self.b.trailing_zeros() + 1,
-            (false, false) => {
-                let va = 2 * self.a.trailing_zeros();
-                let vb = 2 * self.b.trailing_zeros() + 1;
-                va.min(vb)
-            }
-        }
-    }
-
-    #[inline]
-    fn div_sqrt2_pow(self, s: u32) -> Self {
-        let q = s >> 1;
-        let a = if q >= 128 { 0 } else { self.a >> q };
-        let b = if q >= 128 { 0 } else { self.b >> q };
-        if (s & 1) == 1 {
-            Self { a: b, b: a >> 1 }
-        } else {
-            Self { a, b }
-        }
-    }
-
-    #[inline]
-    fn mul_mod(self, rhs: Self) -> Self {
-        let a = self
-            .a
-            .wrapping_mul(rhs.a)
-            .wrapping_add(2u128.wrapping_mul(self.b.wrapping_mul(rhs.b)));
-        let b = self
-            .a
-            .wrapping_mul(rhs.b)
-            .wrapping_add(self.b.wrapping_mul(rhs.a));
-        Self { a, b }
-    }
-
-    #[inline]
     fn sub_mod(self, rhs: Self) -> Self {
         Self {
             a: self.a.wrapping_sub(rhs.a),
             b: self.b.wrapping_sub(rhs.b),
-        }
-    }
-
-    #[inline]
-    fn inv_unit(self) -> Self {
-        debug_assert!((self.a & 1) == 1, "inv_unit requires odd integer part a");
-        let d = self
-            .a
-            .wrapping_mul(self.a)
-            .wrapping_sub(2u128.wrapping_mul(self.b.wrapping_mul(self.b)));
-        let mut inv = d;
-        for _ in 0..6 {
-            inv = inv.wrapping_mul(2u128.wrapping_sub(d.wrapping_mul(inv)));
-        }
-        debug_assert_eq!(d.wrapping_mul(inv), 1);
-        Self {
-            a: self.a.wrapping_mul(inv),
-            b: self.b.wrapping_neg().wrapping_mul(inv),
         }
     }
 }
@@ -1327,7 +1254,7 @@ fn build_o3_candidates() -> Vec<DyadicMatrix> {
     pool
 }
 
-pub use crate::common::SplitMix64;
+use crate::common::SplitMix64;
 
 /// Generate a random causal orthogonal dyadic conduct `U = (1 (+) A) S_{0,1} (1 (+) B)` of size `m x m`
 /// (`U[0, 0] == 0`) and its causal FinGoI contraction `V = W + sign * c r^T` of size `(m-1) x (m-1)`.

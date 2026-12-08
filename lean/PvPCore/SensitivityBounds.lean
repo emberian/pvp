@@ -10,10 +10,10 @@
      `walshCoeff (twistDeriv f i) {j} = -2 * walshCoeff f {i, j}`.
   2. The exact ordered-pair double count and Shao's Proposition 5.3 level-2 step: a level-1
      bound on each twisted derivative bounds the level-2 Walsh weight.
-  3. The `OR_N` combinatorial step: a per-edge bound `|p(x ⊕ e_i) - p(x)| ≤ 4 T 2^s / N`
-     (the edge form of the tracial Hölder estimate `|∂_i p| ≤ 2 T 2^s / N`) forces `N ≤ 12 T 2^s`.
-  4. The coordinate projectors `P_i = |i⟩⟨i|_m ⊗ I` on `2^(s+c)` dimensions have trace
-     `2^(s+c-m)`, so the `2^c` catalyst dimension cancels against `ρ₀ = |0^s⟩⟨0^s| ⊗ I / 2^c`.
+  3. Single-edge gap arithmetic step (`edge_gap_lower_bound`): if `3 * f x ≤ D`,
+     `2 * D ≤ 3 * f y` (`D > 0`), and `N * |f y - f x| ≤ B * D`, then `N ≤ 3 * B`.
+  4. Diagonal coordinate projectors `P_i = |i⟩⟨i|_m ⊗ I` on `2^(s+c)` dimensions satisfy
+     `coordProj_trace` (`Tr(P_i) = 2^(s+c-m)`) and `2^m * Tr(P_i) = 2^s * 2^c`.
 -/
 
 import PvPCore.F2
@@ -246,40 +246,31 @@ theorem shao_prop53_level2_bound {N : Nat} (f : BoolCubeFn N) (B : Fin N → Nat
   rw [← walsh_level2_derivative_double_count]
   exact finSum_nat_le hB
 
-/-! ### The `OR_N` trade-off -/
+/-! ### Single-edge gap arithmetic step -/
 
 theorem flipBit_zero {N : Nat} (i : Fin N) : flipBit (fun _ => false) i = stdBasisBool i := by
   funext k
   by_cases h : k = i <;> simp [flipBit, stdBasisBool, h]
 
-/-- Bounded-error `OR_N` space-time trade-off, `N ≤ 12 · T · 2^s`.
-    `f = D · p` is the scaled acceptance polynomial on the cube: `p(0) ≤ 1/3` (`h0`) and
-    `p(e_i) ≥ 2/3` (`h1`). The edge bound `hedge`, `|p(x ⊕ e_i) - p(x)| ≤ 4 T 2^s / N`, is what the
-    `s`-clean-qubit tracial Hölder estimate `|∂_i p| ≤ 2 T 2^s / N` supplies (an edge has length 2
-    in `±1` coordinates). This theorem is the combinatorial step from that estimate to `OR_N`. -/
-theorem boolean_or_sensitivity_tradeoff {N T s : Nat} {D : Int} (f : BoolCubeFn N)
-    (hN : 0 < N) (hD : 0 < D)
-    (h0 : 3 * f (fun _ => false) ≤ D)
-    (h1 : ∀ i : Fin N, 2 * D ≤ 3 * f (stdBasisBool i))
-    (hedge : ∀ (x : Fin N → Bool) (i : Fin N),
-      (N : Int) * ((f (flipBit x i) - f x).natAbs : Int) ≤ 4 * T * 2 ^ s * D) :
-    N ≤ 12 * T * 2 ^ s := by
-  let i0 : Fin N := ⟨0, hN⟩
-  have he := hedge (fun _ => false) i0
-  rw [flipBit_zero] at he
-  have hgap : D ≤ 3 * ((f (stdBasisBool i0) - f (fun _ => false)).natAbs : Int) := by
-    have := Int.le_natAbs (a := f (stdBasisBool i0) - f (fun _ => false))
-    have := h1 i0
+/-- **Single-edge gap lower bound (`edge_gap_lower_bound`)**:
+    Elementary integer arithmetic step from a single pair of inputs `(x, y)` with scaled values
+    `3 * f x ≤ D` and `2 * D ≤ 3 * f y` (`0 < D`) plus an edge-difference bound
+    `N * |f y - f x| ≤ B * D` to `N ≤ 3 * B`. -/
+theorem edge_gap_lower_bound {N B : Nat} {D : Int} (f : BoolCubeFn N)
+    (x y : Fin N → Bool) (hD : 0 < D)
+    (h0 : 3 * f x ≤ D) (h1 : 2 * D ≤ 3 * f y)
+    (hedge : (N : Int) * ((f y - f x).natAbs : Int) ≤ (B : Int) * D) :
+    N ≤ 3 * B := by
+  have hgap : D ≤ 3 * ((f y - f x).natAbs : Int) := by
+    have := Int.le_natAbs (a := f y - f x)
     omega
-  have hNn : (0 : Int) ≤ N := Int.natCast_nonneg N
-  have hmul : (N : Int) * D ≤ ((12 * T * 2 ^ s : Nat) : Int) * D := by
+  have hmul : (N : Int) * D ≤ ((3 * B : Nat) : Int) * D := by
     calc (N : Int) * D
-        ≤ (N : Int) * (3 * ((f (stdBasisBool i0) - f (fun _ => false)).natAbs : Int)) :=
-          Int.mul_le_mul_of_nonneg_left hgap hNn
-      _ = 3 * ((N : Int) * ((f (stdBasisBool i0) - f (fun _ => false)).natAbs : Int)) := by
-          poly_ring_r
-      _ ≤ 3 * (4 * T * 2 ^ s * D) := Int.mul_le_mul_of_nonneg_left he (by decide)
-      _ = ((12 * T * 2 ^ s : Nat) : Int) * D := by push_cast; poly_ring_r
+        ≤ (N : Int) * (3 * ((f y - f x).natAbs : Int)) :=
+          Int.mul_le_mul_of_nonneg_left hgap (Int.natCast_nonneg N)
+      _ = 3 * ((N : Int) * ((f y - f x).natAbs : Int)) := by poly_ring_r
+      _ ≤ 3 * ((B : Int) * D) := Int.mul_le_mul_of_nonneg_left hedge (by decide)
+      _ = ((3 * B : Nat) : Int) * D := by push_cast; poly_ring_r
   exact Int.ofNat_le.mp (Int.le_of_mul_le_mul_right hmul hD)
 
 /-! ### Catalytic oracle projectors -/
@@ -366,8 +357,8 @@ theorem coordProj_sum {n m : Nat} (hm : m ≤ n) (k l : Fin (2 ^ n)) :
       simp [this])]
     simp [coordProj, matId]
   · simp [coordProj, matId, h, finSum_zero]
-/-- The catalyst dimension cancels: `2^m · Tr(P_i) = 2^s · 2^c` for every address `i` of
-    `m ≤ s + c` bits, so `Tr(P_i ρ₀)`-type terms with `‖ρ₀‖_op = 2^{-c}` carry no `2^c` factor. -/
+/-- Trace-projection dimension identity: `2^m * Tr(coordProj (s + c) m i) = 2^s * 2^c`
+    for every `m ≤ s + c` and address `i : Fin (2 ^ m)`. -/
 theorem catalytic_oracle_trace_cancel {s c m : Nat} (hm : m ≤ s + c) (i : Fin (2 ^ m)) :
     2 ^ m * matTrace (coordProj (s + c) m i) = 2 ^ s * 2 ^ c := by
   rw [coordProj_trace hm, ← Int.pow_add, ← Int.pow_add, Nat.add_sub_cancel' hm]

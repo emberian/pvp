@@ -63,8 +63,18 @@ import math
 import numpy as np
 
 from .dyadic import DyadicMat
-from .kloosterman_triple import (
+from .gf2 import (
     PRIM_POLYS,
+    fwht_inplace,
+    gf2_inv,
+    gf2_rank_packed,
+    gf2_rref_and_nullspace_packed,
+    gf2m_mul,
+    gf2m_pow,
+    gf2m_trace_matrix,
+    gf2m_trace_table,
+)
+from .kloosterman_triple import (
     bits_lsb_to_int,
     build_kloosterman_schoof_pair,
     build_majorana_operators,
@@ -73,114 +83,23 @@ from .kloosterman_triple import (
     evaluate_triple_island_functional,
     exact_forrelation_pm1,
     exact_gowers_u3,
-    fwht_inplace,
-    gf2_mat_inv,
-    gf2n_mul,
-    gf2n_pow,
-    gf2n_trace_matrix,
-    gf2n_trace_table,
     int_to_bits_lsb,
 )
+from .quantum_ops import (
+    LOCAL_CLIFFORD_BASIS_NAMES,
+    LOCAL_CLIFFORD_COSET_REPS,
+    kron_all,
+    local_clifford_min_branching,
+)
 
-
-# Primitive polynomials over GF(2) for n = 4..14 (root x = 2 has exact multiplicative order 2^n - 1)
-PRIM_POLYS_EXT: dict[int, int] = {
-    **PRIM_POLYS,
-    13: 0b10000000011011,    # x^13 + x^4 + x^3 + x + 1
-    14: 0b100010001000011,   # x^14 + x^10 + x^6 + x + 1
-}
 
 SATO_TATE_FORRELATION_LIMIT: float = 8.0 / (3.0 * math.pi)  # ~= 0.8488263631567752
 GAUSSIAN_FORRELATION_LIMIT: float = math.sqrt(2.0 / math.pi)  # ~= 0.7978845608028654
 
 
 # =============================================================================
-# Part 1: Fast Bit-Packed GF(2) Linear Algebra & Exact Algebraic Immunity
+# Part 1: Exact Algebraic Immunity (bit-packed GF(2) imported from pvp_core.gf2)
 # =============================================================================
-
-
-def _pack_bool_rows_u64(mat: np.ndarray) -> np.ndarray:
-    """Pack a (R, C) uint8/bool 0-1 matrix into (R, ceil(C/64)) uint64 bit-words."""
-    R, C = mat.shape
-    nwords = (C + 63) // 64
-    padded = np.zeros((R, nwords * 64), dtype=np.uint8)
-    padded[:, :C] = mat & 1
-    bits = padded.reshape(R, nwords, 64).astype(np.uint64)
-    shifts = np.arange(64, dtype=np.uint64)
-    return np.sum(bits << shifts, axis=2)
-
-
-def gf2_rank_packed(mat_bool: np.ndarray) -> int:
-    """Exact rank over GF(2) using uint64 bit-packed row elimination."""
-    R, C = mat_bool.shape
-    if R == 0 or C == 0:
-        return 0
-    words = _pack_bool_rows_u64(mat_bool)
-    rank = 0
-    for c in range(C):
-        w = c >> 6
-        bit = np.uint64(1) << np.uint64(c & 63)
-        col_mask = (words[rank:, w] & bit) != 0
-        if not np.any(col_mask):
-            continue
-        piv = rank + int(np.argmax(col_mask))
-        if piv != rank:
-            words[[rank, piv]] = words[[piv, rank]]
-        below = (words[rank + 1 :, w] & bit) != 0
-        if np.any(below):
-            words[rank + 1 :][below] ^= words[rank]
-        rank += 1
-        if rank == R:
-            break
-    return rank
-
-
-def gf2_rref_and_nullspace_packed(
-    mat_bool: np.ndarray, max_basis: int | None = None
-) -> tuple[int, np.ndarray]:
-    """Compute exact (rank, nullspace_basis) over GF(2) where basis rows v satisfy mat @ v == 0.
-
-    Returns (rank, basis) with basis shape (k, C) uint8 where k = C - rank (or capped at max_basis).
-    """
-    R, C = mat_bool.shape
-    if C == 0:
-        return 0, np.zeros((0, 0), dtype=np.uint8)
-    if R == 0:
-        k = C if max_basis is None else min(C, max_basis)
-        return 0, np.eye(C, dtype=np.uint8)[:k]
-    words = _pack_bool_rows_u64(mat_bool)
-    pivots: list[int] = []
-    rank = 0
-    for c in range(C):
-        w = c >> 6
-        bit = np.uint64(1) << np.uint64(c & 63)
-        col_mask = (words[rank:, w] & bit) != 0
-        if not np.any(col_mask):
-            continue
-        piv = rank + int(np.argmax(col_mask))
-        if piv != rank:
-            words[[rank, piv]] = words[[piv, rank]]
-        all_mask = (words[:, w] & bit) != 0
-        all_mask[rank] = False
-        if np.any(all_mask):
-            words[all_mask] ^= words[rank]
-        pivots.append(c)
-        rank += 1
-        if rank == R:
-            break
-    pivot_set = set(pivots)
-    free_cols = [c for c in range(C) if c not in pivot_set]
-    if max_basis is not None:
-        free_cols = free_cols[:max_basis]
-    basis = np.zeros((len(free_cols), C), dtype=np.uint8)
-    for idx, fc in enumerate(free_cols):
-        basis[idx, fc] = 1
-        fw = fc >> 6
-        fbit = np.uint64(1) << np.uint64(fc & 63)
-        for row_i, pc in enumerate(pivots):
-            if words[row_i, fw] & fbit:
-                basis[idx, pc] = 1
-    return rank, basis
 
 
 def monomials_up_to_degree(n: int, d: int) -> np.ndarray:
@@ -352,9 +271,9 @@ def construct_feng_liao_yang_annihilator(
         q_2(z) = q_1(z) * h_Kloos(z) has degree <= a + b - 2,
     so q(z) = q_1(z) * (1 xor h_Kloos(z)) has degree <= ceil(2*sqrt(n)) - 2 and q * h_Kloos == 0.
     """
-    poly = PRIM_POLYS_EXT[n]
+    poly = PRIM_POLYS[n]
     N = 1 << n
-    tr = gf2n_trace_table(n, poly)
+    tr = gf2m_trace_table(n, poly)
     h_kloos = build_kloosterman_tt(n)
 
     best_pair = min(
@@ -373,14 +292,14 @@ def construct_feng_liao_yang_annihilator(
 
     q1 = np.zeros(N, dtype=np.uint8)
     for z in range(1, N):
-        ze = gf2n_pow(z, exponent_e, n, poly)
-        q1[z] = tr[gf2n_mul(c_coeff, ze, n, poly)]
+        ze = gf2m_pow(z, exponent_e, n, poly)
+        q1[z] = tr[gf2m_mul(c_coeff, ze, n, poly)]
     q_tt = q1 & (1 ^ h_kloos)
     if not np.any(q_tt):
         for c_alt in range(1, N):
             for z in range(1, N):
-                ze = gf2n_pow(z, exponent_e, n, poly)
-                q1[z] = tr[gf2n_mul(c_alt, ze, n, poly)]
+                ze = gf2m_pow(z, exponent_e, n, poly)
+                q1[z] = tr[gf2m_mul(c_alt, ze, n, poly)]
             q_tt = q1 & (1 ^ h_kloos)
             if np.any(q_tt):
                 break
@@ -394,12 +313,12 @@ def construct_feng_liao_yang_annihilator(
 
 def build_kloosterman_tt(n: int) -> np.ndarray:
     """Truth table of bare Kloosterman Boolean function h_Kloos(z) = Tr(z^{2^n - 2})."""
-    poly = PRIM_POLYS_EXT[n]
+    poly = PRIM_POLYS[n]
     N = 1 << n
-    tr = gf2n_trace_table(n, poly)
+    tr = gf2m_trace_table(n, poly)
     tt = np.zeros(N, dtype=np.uint8)
     for z in range(1, N):
-        tt[z] = tr[gf2n_pow(z, N - 2, n, poly)]
+        tt[z] = tr[gf2m_pow(z, N - 2, n, poly)]
     return tt
 
 
@@ -410,20 +329,20 @@ def eval_laurent_poly(
     if z == 0:
         return 0
     N = 1 << n
-    z_inv = gf2n_pow(z, N - 2, n, poly)
-    z_inv2 = gf2n_mul(z_inv, z_inv, n, poly)
-    z2 = gf2n_mul(z, z, n, poly)
+    z_inv = gf2m_pow(z, N - 2, n, poly)
+    z_inv2 = gf2m_mul(z_inv, z_inv, n, poly)
+    z2 = gf2m_mul(z, z, n, poly)
     val = 0
     cur_neg = z_inv
     for a in a_coeffs:
         if a:
-            val ^= gf2n_mul(a, cur_neg, n, poly)
-        cur_neg = gf2n_mul(cur_neg, z_inv2, n, poly)
+            val ^= gf2m_mul(a, cur_neg, n, poly)
+        cur_neg = gf2m_mul(cur_neg, z_inv2, n, poly)
     cur_pos = z
     for c in c_coeffs:
         if c:
-            val ^= gf2n_mul(c, cur_pos, n, poly)
-        cur_pos = gf2n_mul(cur_pos, z2, n, poly)
+            val ^= gf2m_mul(c, cur_pos, n, poly)
+        cur_pos = gf2m_mul(cur_pos, z2, n, poly)
     return val
 
 
@@ -431,9 +350,9 @@ def build_laurent_artin_schreier_tt(
     n: int, a_coeffs: list[int], c_coeffs: list[int]
 ) -> np.ndarray:
     """Truth table of h_L(z) = Tr_{GF(2^n)/GF(2)}(L(z)) with convention L(0) = 0."""
-    poly = PRIM_POLYS_EXT[n]
+    poly = PRIM_POLYS[n]
     N = 1 << n
-    tr = gf2n_trace_table(n, poly)
+    tr = gf2m_trace_table(n, poly)
     tt = np.zeros(N, dtype=np.uint8)
     for z in range(1, N):
         tt[z] = tr[eval_laurent_poly(z, a_coeffs, c_coeffs, n, poly)]
@@ -454,9 +373,9 @@ def artin_schreier_curve_point_count(
     cohomology computes this integer in deterministic O~(g^5 n^3) = poly(n) time.
     """
     if poly is None:
-        poly = PRIM_POLYS_EXT[n]
+        poly = PRIM_POLYS[n]
     if tr is None:
-        tr = gf2n_trace_table(n, poly)
+        tr = gf2m_trace_table(n, poly)
     N = 1 << n
     c_eff = list(c_coeffs) if c_coeffs else [0]
     c_eff[0] ^= b
@@ -494,9 +413,9 @@ def build_laurent_forrelation_pair(
       - b(y) = T^{-1}(y) xor shift_delta
       - g(y) = sgn(W_L(b(y))) = sgn(#C_{L, b(y)}(GF(2^n)) - 2^n)  (when ramified at 0 and inf).
     """
-    poly = PRIM_POLYS_EXT[n]
+    poly = PRIM_POLYS[n]
     N = 1 << n
-    T = gf2n_trace_matrix(n, poly)
+    T = gf2m_trace_matrix(n, poly)
     F_bits = build_laurent_artin_schreier_tt(n, a_coeffs, c_coeffs)
     f_pm1 = np.where(F_bits == 1, -1.0, 1.0)
     f_hat_std = fwht_inplace(f_pm1)
@@ -513,8 +432,8 @@ def build_laurent_forrelation_pair(
 
 def find_balanced_linear_shifts(n: int, tt: np.ndarray, limit: int = 32) -> list[int]:
     """Return linear shifts c_1 in GF(2^n) for which Tr(L(z) + c_1*z) is exactly balanced."""
-    poly = PRIM_POLYS_EXT[n]
-    T_inv = gf2_mat_inv(gf2n_trace_matrix(n, poly))
+    poly = PRIM_POLYS[n]
+    T_inv = gf2_inv(gf2m_trace_matrix(n, poly))
     f = np.where(tt == 1, -1.0, 1.0)
     w = fwht_inplace(f)
     zeros = np.nonzero(np.abs(w) < 0.5)[0]
@@ -565,14 +484,14 @@ def build_carlet_feng_tt(n: int) -> np.ndarray:
     Provably balanced with exact AI == ceil(n/2) for all n >= 1, yet neither f (requires DLOG)
     nor sgn(f_hat) (incomplete character sum) admits a known poly-size white-box circuit.
     """
-    poly = PRIM_POLYS_EXT[n]
+    poly = PRIM_POLYS[n]
     N = 1 << n
     tt = np.zeros(N, dtype=np.uint8)
     tt[0] = 1
     cur = 1
     for _ in range(N // 2 - 1):
         tt[cur] = 1
-        cur = gf2n_mul(cur, 2, n, poly)
+        cur = gf2m_mul(cur, 2, n, poly)
     return tt
 
 
@@ -681,21 +600,6 @@ _SWAP4 = np.array(
 )
 _CZ4 = np.diag([1.0, 1.0, 1.0, -1.0]).astype(np.complex128)
 
-# Exact coset representatives of Mon_1 \ Cl_1 (|Cl_1| = 24, |Mon_1| = 8 => 3 stabilizer bases: Z, X, Y)
-LOCAL_CLIFFORD_COSET_REPS: tuple[np.ndarray, np.ndarray, np.ndarray] = (
-    _I2,                 # 0: Z-eigenbasis
-    _H2,                 # 1: X-eigenbasis
-    _H2 @ _S2.conj().T,  # 2: Y-eigenbasis
-)
-LOCAL_CLIFFORD_BASIS_NAMES: tuple[str, str, str] = ("Z", "X", "Y")
-
-
-def kron_all(mats: list[np.ndarray]) -> np.ndarray:
-    out = mats[0]
-    for m in mats[1:]:
-        out = np.kron(out, m)
-    return out
-
 
 def qubit_perm_matrix(perm: tuple[int, ...]) -> np.ndarray:
     """2^n x 2^n permutation unitary P_perm mapping |b_0 ... b_{n-1}> -> |b_{perm[0]} ... b_{perm[n-1]}>."""
@@ -732,108 +636,6 @@ def build_matchgate_2q(theta_even: float, theta_odd: float) -> np.ndarray:
         ],
         dtype=np.complex128,
     )
-
-
-def local_clifford_min_branching(
-    U: np.ndarray,
-    exact: bool = True,
-    restarts: int = 16,
-    seed: int = 0,
-) -> tuple[float, tuple[int, ...], tuple[int, ...]]:
-    """Minimize || C_L U C_R ||_{inf->inf} - 1 over ALL bilateral local Cliffords Cl_1^{otimes n}.
-
-    Because ||M A||_{inf->inf} == ||A M||_{inf->inf} == ||A||_{inf->inf} for every monomial
-    unitary M in Mon_1^{otimes n}, the global minimum over all 24^{2n} local Clifford pairs
-    reduces EXACTLY to the 3^n x 3^n coset product {I, H, H S^dag}^{otimes n} x {I, H, S H}^{otimes n}.
-
-    When exact=True (recommended for n <= 5), performs exact exhaustive minimization.
-    When exact=False, runs multi-start greedy coordinate descent over single-qubit frames.
-    """
-    U_c = np.asarray(U, dtype=np.complex128)
-    dim = U_c.shape[0]
-    n = dim.bit_length() - 1
-    assert (1 << n) == dim
-
-    if exact:
-        tups = list(itertools.product(range(3), repeat=n))
-        frames = np.array(
-            [kron_all([LOCAL_CLIFFORD_COSET_REPS[i] for i in tup]) for tup in tups],
-            dtype=np.complex128,
-        )
-        LU = np.einsum("aij,jk->aik", frames, U_c)
-        Rd = np.conj(np.transpose(frames, (0, 2, 1)))
-        best = float("inf")
-        best_l = (0,) * n
-        best_r = (0,) * n
-        for li in range(len(frames)):
-            M = np.einsum("ij,bjk->bik", LU[li], Rd)
-            vals = np.max(np.sum(np.abs(M), axis=2), axis=1) - 1.0
-            ri = int(np.argmin(vals))
-            val = float(vals[ri])
-            if val < best:
-                best = val
-                best_l = tups[li]
-                best_r = tups[ri]
-                if best < 1e-12:
-                    return 0.0, best_l, best_r
-        return (0.0 if abs(best) < 1e-12 else best), best_l, best_r
-
-    rng = np.random.default_rng(seed)
-
-    def _eval_pair(tl: list[int], tr: list[int]) -> float:
-        BL = kron_all([LOCAL_CLIFFORD_COSET_REPS[i] for i in tl])
-        BR = kron_all([LOCAL_CLIFFORD_COSET_REPS[i] for i in tr])
-        M = BL @ U_c @ BR.conj().T
-        return float(np.max(np.sum(np.abs(M), axis=1)) - 1.0)
-
-    global_best = float("inf")
-    global_l = (0,) * n
-    global_r = (0,) * n
-    init_seeds: list[tuple[list[int], list[int]]] = [
-        ([0] * n, [0] * n),
-        ([1] * n, [1] * n),
-        ([2] * n, [2] * n),
-    ]
-    for _ in range(max(0, restarts - 3)):
-        init_seeds.append(
-            (rng.integers(0, 3, size=n).tolist(), rng.integers(0, 3, size=n).tolist())
-        )
-    for tl, tr in init_seeds:
-        cur_val = _eval_pair(tl, tr)
-        improved = True
-        while improved:
-            improved = False
-            for q in range(n):
-                orig = tl[q]
-                for cand in (0, 1, 2):
-                    if cand == orig:
-                        continue
-                    tl[q] = cand
-                    v = _eval_pair(tl, tr)
-                    if v + 1e-12 < cur_val:
-                        cur_val = v
-                        orig = cand
-                        improved = True
-                tl[q] = orig
-            for q in range(n):
-                orig = tr[q]
-                for cand in (0, 1, 2):
-                    if cand == orig:
-                        continue
-                    tr[q] = cand
-                    v = _eval_pair(tl, tr)
-                    if v + 1e-12 < cur_val:
-                        cur_val = v
-                        orig = cand
-                        improved = True
-                tr[q] = orig
-        if cur_val < global_best:
-            global_best = cur_val
-            global_l = tuple(tl)
-            global_r = tuple(tr)
-            if global_best < 1e-12:
-                return 0.0, global_l, global_r
-    return (0.0 if abs(global_best) < 1e-12 else global_best), global_l, global_r
 
 
 def build_majorana_graded_basis(n: int) -> dict[int, np.ndarray]:

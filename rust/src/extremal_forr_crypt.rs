@@ -15,72 +15,14 @@
 use std::collections::BTreeSet;
 
 // ============================================================================
-// 0. Deterministic PRNG & GF(2) Bit-Sliced Linear Algebra (n <= 64)
+// 0. GF(2) Bit-Sliced Linear Algebra Adapters (n <= 64)
 // ============================================================================
 
-pub use crate::common::{
-    BitRow, Gf2Echelon, SplitMix64, fwht_i128 as fwht_in_place, gf2m_mul, gf2m_pow,
-    gf2m_prim_poly as primitive_poly, gf2m_trace,
+use crate::common::{
+    BitRow, Gf2Echelon, SplitMix64, fwht, gf2_dot, gf2_invert, gf2_mat_vec,
+    gf2_random_invertible, gf2_transpose, gf2m_mul, gf2m_pow, gf2m_prim_poly,
 };
-
-#[inline]
-pub fn gf2_dot(a: u64, b: u64) -> u8 {
-    ((a & b).count_ones() & 1) as u8
-}
-
-#[inline]
-pub fn gf2_mat_vec(rows: &[u64], x: u64) -> u64 {
-    let mut out = 0u64;
-    for (i, &r) in rows.iter().enumerate() {
-        if gf2_dot(r, x) != 0 {
-            out |= 1u64 << i;
-        }
-    }
-    out
-}
-
-pub fn gf2_transpose(rows: &[u64], cols: usize) -> Vec<u64> {
-    let mut t = vec![0u64; cols];
-    for (r_idx, &row) in rows.iter().enumerate() {
-        let mut m = row;
-        while m != 0 {
-            let c = m.trailing_zeros() as usize;
-            t[c] |= 1u64 << r_idx;
-            m &= m - 1;
-        }
-    }
-    t
-}
-
-pub fn gf2_invert(mat: &[u64]) -> Option<Vec<u64>> {
-    let n = mat.len();
-    let mut a = mat.to_vec();
-    let mut inv: Vec<u64> = (0..n).map(|i| 1u64 << i).collect();
-    for col in 0..n {
-        let bit = 1u64 << col;
-        let pivot = (col..n).find(|&r| (a[r] & bit) != 0)?;
-        a.swap(col, pivot);
-        inv.swap(col, pivot);
-        let prow = a[col];
-        let pinv = inv[col];
-        for r in 0..n {
-            if r != col && (a[r] & bit) != 0 {
-                a[r] ^= prow;
-                inv[r] ^= pinv;
-            }
-        }
-    }
-    Some(inv)
-}
-
-pub fn gf2_random_invertible(n: usize, rng: &mut SplitMix64) -> Vec<u64> {
-    loop {
-        let mat: Vec<u64> = (0..n).map(|_| rng.next_mask(n)).collect();
-        if gf2_invert(&mat).is_some() {
-            return mat;
-        }
-    }
-}
+use crate::robp_forr::Robp;
 
 /// Streaming GF(2) echelon basis in `cols <= 64` dimensions (thin `u64` adapter over `Gf2Echelon<1>`).
 #[derive(Clone, Debug)]
@@ -182,112 +124,6 @@ pub fn gf2_complement_basis(n: usize, subspace_basis: &[u64]) -> Vec<u64> {
 // 1. Width-2 Exact O(N^2 * w_g) CP-Rank Solver & Width-3 ROBP Constructions
 // ============================================================================
 
-/// Fixed-order Read-Once Branching Program (ROBP) on `N = step.len()` Boolean variables.
-/// Layer `i` transitions state `s in 0..width` on bit `b in {0, 1}` to `step[i][b][s]`.
-#[derive(Clone, Debug)]
-pub struct FixedOrderRobp {
-    pub width: usize,
-    pub init: usize,
-    pub step: Vec<[Vec<usize>; 2]>,
-    pub out: Vec<bool>,
-}
-
-pub type Robp = FixedOrderRobp;
-
-impl FixedOrderRobp {
-    pub fn num_vars(&self) -> usize {
-        self.step.len()
-    }
-
-    pub fn eval(&self, x: u64) -> bool {
-        let mut s = self.init;
-        for (i, layer) in self.step.iter().enumerate() {
-            let b = ((x >> i) & 1) as usize;
-            s = layer[b][s];
-        }
-        self.out[s]
-    }
-
-    /// Exact bias sum `sum_{x in {0,1}^N} (-1)^{f(x)}` in `O(N * width)` integer ops.
-    pub fn bias_sum(&self) -> i128 {
-        let mut v = vec![0i128; self.width];
-        v[self.init] = 1;
-        for layer in &self.step {
-            let mut next = vec![0i128; self.width];
-            for s in 0..self.width {
-                let val = v[s];
-                if val != 0 {
-                    next[layer[0][s]] += val;
-                    next[layer[1][s]] += val;
-                }
-            }
-            v = next;
-        }
-        let mut acc = 0i128;
-        for s in 0..self.width {
-            acc += if self.out[s] { -v[s] } else { v[s] };
-        }
-        acc
-    }
-
-    /// Evaluates `sum_{z in {0,1}^N} (prod_k weights[k][z_k]) * (-1)^{self(z)}` in `O(N * width)` ops.
-    pub fn weighted_sign_sum(&self, weights: &[[i128; 2]]) -> i128 {
-        debug_assert_eq!(weights.len(), self.step.len());
-        let mut v = vec![0i128; self.width];
-        v[self.init] = 1;
-        for (layer, w) in self.step.iter().zip(weights.iter()) {
-            let mut next = vec![0i128; self.width];
-            for s in 0..self.width {
-                let val = v[s];
-                if val != 0 {
-                    next[layer[0][s]] += val * w[0];
-                    next[layer[1][s]] += val * w[1];
-                }
-            }
-            v = next;
-        }
-        let mut acc = 0i128;
-        for s in 0..self.width {
-            acc += if self.out[s] { -v[s] } else { v[s] };
-        }
-        acc
-    }
-
-    /// Exact `(-1)^{f(x)}` truth table for small `N`.
-    pub fn truth_table_pm1(&self) -> Vec<i128> {
-        let n = self.num_vars();
-        assert!(n <= 22, "brute-force truth table limited to N <= 22");
-        let sz = 1usize << n;
-        let mut tt = Vec::with_capacity(sz);
-        for x in 0..sz {
-            tt.push(if self.eval(x as u64) { -1 } else { 1 });
-        }
-        tt
-    }
-}
-
-/// Exact brute-force `S(f, g o pi) = sum_{x, y} (-1)^{f(x) + <x, y> + g(y_{pi(0)}, ..., y_{pi(N-1)})}`.
-pub fn exact_forr_sum_fwht(f: &Robp, g: &Robp, perm: &[usize]) -> i128 {
-    let n = f.num_vars();
-    assert_eq!(g.num_vars(), n);
-    assert_eq!(perm.len(), n);
-    let mut f_hat = f.truth_table_pm1();
-    fwht_in_place(&mut f_hat);
-    let sz = 1usize << n;
-    let mut sum = 0i128;
-    for y in 0..sz {
-        let mut z = 0u64;
-        for (k, &idx) in perm.iter().enumerate() {
-            if ((y >> idx) & 1) != 0 {
-                z |= 1u64 << k;
-            }
-        }
-        let g_sign = if g.eval(z) { -1 } else { 1 };
-        sum += f_hat[y] * g_sign;
-    }
-    sum
-}
-
 /// One rank-1 factorized term `coeff * prod_{j=0}^{N-1} factors[j][x_j]` with entries in `{-1, 0, 1}`.
 #[derive(Clone, Debug)]
 pub struct Rank1Term {
@@ -298,29 +134,28 @@ pub struct Rank1Term {
 /// Theorem 1.1: Exact CP-rank `<= N + 1` decomposition of `(-1)^{f(x)}` for any width-2 ROBP `f`.
 pub fn width2_cp_decomp(f: &Robp) -> Vec<Rank1Term> {
     assert_eq!(f.width, 2, "width2_cp_decomp requires width == 2");
-    let n = f.num_vars();
-    let out0: i8 = if f.out[0] { -1 } else { 1 };
-    let out1: i8 = if f.out[1] { -1 } else { 1 };
+    let n = f.n;
+    let out0: i8 = if f.accept[0] { -1 } else { 1 };
+    let out1: i8 = if f.accept[1] { -1 } else { 1 };
     let c_out = (out0 + out1) / 2;
     let m_out = (out0 - out1) / 2;
 
     if m_out == 0 {
-        // Constant function: exact rank 1.
         return vec![Rank1Term {
             coeff: c_out,
             factors: vec![[1, 1]; n],
         }];
     }
 
-    // Per-layer affine recurrence Z_{i+1}(x) = c_i(x_i) + m_i(x_i) * Z_i(x).
+    // Per-layer affine recurrence Z_{i+1}(x) = c_i(x_{order[i]}) + m_i(x_{order[i]}) * Z_i(x).
     let mut c_layer = Vec::with_capacity(n);
     let mut m_layer = Vec::with_capacity(n);
-    for layer in &f.step {
+    for layer in &f.trans {
         let mut c = [0i8; 2];
         let mut m = [0i8; 2];
         for b in 0..2 {
-            let s0: i8 = if layer[b][0] == 0 { 1 } else { -1 };
-            let s1: i8 = if layer[b][1] == 0 { 1 } else { -1 };
+            let s0: i8 = if layer[0][b] == 0 { 1 } else { -1 };
+            let s1: i8 = if layer[1][b] == 0 { 1 } else { -1 };
             c[b] = (s0 + s1) / 2;
             m[b] = (s0 - s1) / 2;
         }
@@ -328,19 +163,23 @@ pub fn width2_cp_decomp(f: &Robp) -> Vec<Rank1Term> {
         m_layer.push(m);
     }
 
-    let z0: i8 = if f.init == 0 { 1 } else { -1 };
+    let z0: i8 = if f.start == 0 { 1 } else { -1 };
     let mut terms = Vec::with_capacity(n + 1);
 
-    // Term 0: no reset — m_out * z0 * prod_{j=0}^{N-1} m_j(x_j).
+    // Term 0: no reset — m_out * z0 * prod_{j=0}^{N-1} m_j(x_{order[j]}).
     let no_reset_zero = m_layer.iter().any(|m| m[0] == 0 && m[1] == 0);
     if !no_reset_zero {
+        let mut factors = vec![[1i8, 1i8]; n];
+        for (j, &var) in f.order.iter().enumerate() {
+            factors[var] = m_layer[j];
+        }
         terms.push(Rank1Term {
             coeff: m_out * z0,
-            factors: m_layer.clone(),
+            factors,
         });
     }
 
-    // Term k+1: last reset at layer k — m_out * c_k(x_k) * prod_{j > k} m_j(x_j).
+    // Term k+1: last reset at layer k — m_out * c_k(x_{order[k]}) * prod_{j > k} m_j(x_{order[j]}).
     for k in 0..n {
         if c_layer[k][0] == 0 && c_layer[k][1] == 0 {
             continue;
@@ -349,8 +188,10 @@ pub fn width2_cp_decomp(f: &Robp) -> Vec<Rank1Term> {
             continue;
         }
         let mut factors = vec![[1i8, 1i8]; n];
-        factors[k] = c_layer[k];
-        factors[(k + 1)..].copy_from_slice(&m_layer[(k + 1)..]);
+        factors[f.order[k]] = c_layer[k];
+        for j in (k + 1)..n {
+            factors[f.order[j]] = m_layer[j];
+        }
         terms.push(Rank1Term {
             coeff: m_out,
             factors,
@@ -360,22 +201,26 @@ pub fn width2_cp_decomp(f: &Robp) -> Vec<Rank1Term> {
     terms
 }
 
-/// Exact `O(N^2 * w_g)` permuted 2-Forrelation solver for `(width-2 ROBP f, width-w_g ROBP g, perm)`.
+/// Exact `O(N^2 * w_g)` permuted 2-Forrelation solver for `(width-2 ROBP f, width-w_g ROBP g, perm)`
+/// computing `S(f, g o perm)`.
 pub fn width2_permuted_forr_exact(f: &Robp, g: &Robp, perm: &[usize]) -> i128 {
-    let n = f.num_vars();
+    let n = f.n;
     assert_eq!(f.width, 2);
-    assert_eq!(g.num_vars(), n);
+    assert_eq!(g.n, n);
     assert_eq!(perm.len(), n);
 
+    let composed_order: Vec<usize> = g.order.iter().map(|&idx| perm[idx]).collect();
+    let g_perm = g
+        .with_order(composed_order)
+        .expect("perm must be a valid variable permutation");
     let terms = width2_cp_decomp(f);
     let mut total = 0i128;
-    let mut weights = vec![[0i128; 2]; n];
+    let mut var_weights = vec![[0i128; 2]; n];
     for term in &terms {
-        for (k, &orig_idx) in perm.iter().enumerate() {
-            let [f0, f1] = term.factors[orig_idx];
-            weights[k] = [(f0 + f1) as i128, (f0 - f1) as i128];
+        for (j, &[f0, f1]) in term.factors.iter().enumerate() {
+            var_weights[j] = [(f0 + f1) as i128, (f0 - f1) as i128];
         }
-        total += (term.coeff as i128) * g.weighted_sign_sum(&weights);
+        total += (term.coeff as i128) * g_perm.weighted_sign_sum(&var_weights);
     }
     total
 }
@@ -383,8 +228,8 @@ pub fn width2_permuted_forr_exact(f: &Robp, g: &Robp, perm: &[usize]) -> i128 {
 /// Theorem 2.1: Deterministic `O(n * w_f)` single-sided solver for Extremal Forrelation
 /// when `f` is any polynomial-width ROBP (in any variable order) and `g(0^n)` is queried once.
 pub fn solve_extremal_forr_robp(f: &Robp, g_at_zero: u8) -> Result<u8, String> {
-    let n = f.num_vars();
-    if n % 2 != 0 {
+    let n = f.n;
+    if !n.is_multiple_of(2) {
         return Err("Extremal Forrelation requires even n = 2m".to_string());
     }
     let m = n / 2;
@@ -401,73 +246,44 @@ pub fn solve_extremal_forr_robp(f: &Robp, g_at_zero: u8) -> Result<u8, String> {
     Ok((g_at_zero & 1) ^ f_dual_0)
 }
 
-/// Builds a width-3 ROBP evaluating a CNF formula whose literal occurrences are read once
-/// (states: `0 = current clause unsat`, `1 = current clause sat`, `2 = dead`).
-/// Returns `(robp, var_of_layer)`.
+/// Builds a width-3 identity-order ROBP evaluating a read-once CNF formula whose clauses store
+/// `(var, is_neg)` literal pairs. Delegates automaton construction to `Robp::read_once_cnf_width3`
+/// and returns `(robp, var_of_layer)`.
 pub fn build_read_once_cnf_robp(clauses: &[Vec<(usize, bool)>]) -> (Robp, Vec<usize>) {
-    let mut step = Vec::new();
     let mut var_of_layer = Vec::new();
+    let mut clause_negs = Vec::with_capacity(clauses.len());
     for clause in clauses {
         assert!(!clause.is_empty(), "empty clause not supported");
-        let last = clause.len() - 1;
-        for (pos, &(var, is_neg)) in clause.iter().enumerate() {
+        let mut negs = Vec::with_capacity(clause.len());
+        for &(var, is_neg) in clause {
             var_of_layer.push(var);
-            let sat_bit = usize::from(!is_neg);
-            let mut t0 = vec![0usize; 3];
-            let mut t1 = vec![0usize; 3];
-            for b in 0..2 {
-                let target = if b == 0 { &mut t0 } else { &mut t1 };
-                let lit_true = b == sat_bit;
-                if pos < last {
-                    target[0] = if lit_true { 1 } else { 0 };
-                    target[1] = 1;
-                    target[2] = 2;
-                } else {
-                    // Clause boundary: fail to dead state 2 if still unsatisfied, else reset to 0.
-                    target[0] = if lit_true { 0 } else { 2 };
-                    target[1] = 0;
-                    target[2] = 2;
-                }
-            }
-            step.push([t0, t1]);
+            negs.push(is_neg);
         }
+        clause_negs.push(negs);
     }
-    let robp = Robp {
-        width: 3,
-        init: 0,
-        step,
-        out: vec![true, true, false],
-    };
+    let m = var_of_layer.len();
+    let robp = Robp::read_once_cnf_width3(&clause_negs, (0..m).collect())
+        .expect("valid read-once CNF ROBP");
     (robp, var_of_layer)
 }
 
-/// Builds a width-3 ROBP accepting iff every contiguous group has even parity
+/// Builds a width-3 identity-order ROBP accepting iff every contiguous group has even parity
 /// (states: `0 = even`, `1 = odd`, `2 = dead`).
 pub fn build_even_parity_groups_robp(group_sizes: &[usize]) -> Robp {
-    let mut step = Vec::new();
+    let mut trans = Vec::new();
     for &sz in group_sizes {
         assert!(sz >= 1, "group size must be >= 1");
         for pos in 0..sz {
             let is_last = pos + 1 == sz;
-            let t0 = if is_last {
-                vec![0, 2, 2]
+            let tbl = if is_last {
+                vec![[0, 2], [2, 0], [2, 2]]
             } else {
-                vec![0, 1, 2]
+                vec![[0, 1], [1, 0], [2, 2]]
             };
-            let t1 = if is_last {
-                vec![2, 0, 2]
-            } else {
-                vec![1, 0, 2]
-            };
-            step.push([t0, t1]);
+            trans.push(tbl);
         }
     }
-    Robp {
-        width: 3,
-        init: 0,
-        step,
-        out: vec![true, false, false],
-    }
+    Robp::new_identity(3, 0, trans, vec![true, false, false])
 }
 
 /// Builds the grouping permutation `pi` mapping contiguous groups of variable occurrences
@@ -949,7 +765,7 @@ impl AnfPoly {
         for x in 0..sz {
             w.push(if self.eval(x as u64) != 0 { -1 } else { 1 });
         }
-        fwht_in_place(&mut w);
+        fwht(&mut w);
         w
     }
 
@@ -1353,7 +1169,7 @@ impl GoldApnCubicInstance {
     pub fn generate(m: usize, sigma: u8, rng: &mut SplitMix64) -> Self {
         assert!(m >= 5 && m % 2 == 1, "Gold APN requires odd m >= 5");
         let n = 2 * m;
-        let mod_poly = primitive_poly(m);
+        let mod_poly = gf2m_prim_poly(m);
         let inv_exp = gold_apn_inv_exp(m);
         let a_mat = gf2_random_invertible(n, rng);
         let a_inv = gf2_invert(&a_mat).expect("invertible");
@@ -1554,7 +1370,7 @@ where
 pub fn build_dillon_ps_ap_n8(scramble_seed: Option<u64>) -> AnfPoly {
     let m = 4usize;
     let n = 8usize;
-    let mod_poly = primitive_poly(m);
+    let mod_poly = gf2m_prim_poly(m);
 
     // Balanced nonlinear g : GF(2^4) -> {0,1} with g(0) = 0 (weight 8, deg 3).
     // g(z) = z_0 z_1 z_2 ^ z_0 z_3 ^ z_1 ^ z_2 (check: g(0) = 0; balanced: when z_1, z_2 vary

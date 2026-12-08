@@ -6,6 +6,8 @@
   and zero custom `.megatheoremAx` axioms.
 -/
 
+import PvPCore.CatalyticMonogamy
+import PvPBridge.RingBridge
 import PvPBridge.DyadicCrtBQL
 import PvPBridge.CatalyticQuantumBridge
 import PvPBridge.BentDesignBridge
@@ -17,6 +19,13 @@ import PvPBridge.WhiteBoxForrelationBridge
 import PvPBridge.HeavyTailQCLBridge
 import PvPBridge.AdaptiveBQCLBridge
 import PvPBridge.FrontierAssuranceBridge
+
+-- Module 0: RingBridge (Shared CommRingOps <-> Mathlib CommRing, finSum, natCast, & CharP 2 bridges)
+#print axioms PvPBridge.commRingOfCommRingOps
+#print axioms PvPBridge.commRingOpsOfCommRing
+#print axioms PvPBridge.pvp_finSum_eq_univ_sum
+#print axioms PvPBridge.pvp_natCast_eq_natCast
+#print axioms PvPBridge.instCharP2OfAddSelfZero
 
 -- Module 1: DyadicCrtBQL (ZSqrt2 / DyadicQ CommRing, regular rep, bi-diagonal Cramer minors, Primorial CRT)
 #print axioms PvPCore.ZSqrt2.instCommRing
@@ -35,9 +44,7 @@ import PvPBridge.FrontierAssuranceBridge
 #print axioms PvPBridge.signed_minor_primorial_crt_exact
 #print axioms PvPBridge.promiseBQL_acceptance_threshold_iff
 
--- Module 2: CatalyticQuantumBridge (BCKLS14 over ZSqrt2, ZSqrt2 -> Z compiler, Hadamard eigenstates & RealEncoding)
-#print axioms PvPBridge.zsqrt2_program_exec_inv_left
-#print axioms PvPBridge.zsqrt2_program_exec_inv_right
+-- Module 2: CatalyticQuantumBridge (BCKLS14 over ZSqrt2, ZSqrt2 -> Z compiler, Hadamard eigenstates & RealEncoding, plus underlying Kitaev & PvPCore commutator theorems audited directly)
 #print axioms PvPBridge.zsqrt2BilinearCommProg_computes
 #print axioms PvPBridge.exec_compileZSqrt2Program
 #print axioms PvPBridge.compileZSqrt2Program_preserves_catalytic_restoration
@@ -45,20 +52,30 @@ import PvPBridge.FrontierAssuranceBridge
 #print axioms PvPBridge.eval_hadamard_antiCatalystQubit
 #print axioms PvPBridge.catalystQubit_spectral_orthogonality
 #print axioms PvPBridge.hadamard_placedGate_realSimulates
-#print axioms PvPBridge.kitaev_eigenstate_vs_pvpcore_commutator_catalysis
+#print axioms PaperLib.Computability.Quantum.eval_controlledGateCodes
+#print axioms PvPCore.chAndTree_correct
+#print axioms PvPCore.chAndTree_restores_catalyst
+#print axioms PvPCore.chOrTree_restores_catalyst
+#print axioms PvPCore.no_s4_classical_2wire_catalytic_and
 
--- Module 3: BentDesignBridge (Universal Bent Hyperplane Law, ZPhi -> R, 2I 5-design Catalan bridge)
+-- Module 3: BentDesignBridge (Universal Bent Hyperplane Law, ZPhi -> R, 2I character-histogram moments & unitary design bridge)
 #print axioms PvPCore.instCommRingZPhi
-#print axioms PvPBridge.dotBool_eq_true_iff_dotProduct_eq_one
+#print axioms PvPBridge.boolEquivZMod2_finXor
+#print axioms PvPBridge.boolEquivZMod2_bitVecDot
+#print axioms PvPBridge.bitVecDot_eq_true_iff_dotProduct_eq_one
+#print axioms PvPBridge.boolFunEquivZMod2_vecXor
 #print axioms PvPBridge.walshHadamardInt_firstDeriv_eq_zero_of_dotProduct_eq_one
 #print axioms PvPBridge.isBentZMod2_iff_forall_ne_zero_walshHadamardInt_firstDeriv_zero
-#print axioms PvPBridge.walshHadamardTransform_boolDirDeriv_eq_zero_of_dotBool
+#print axioms PvPBridge.walshHadamardTransform_boolDirDeriv_eq_zero_of_bitVecDot
 #print axioms PvPBridge.isBentFunction_iff_forall_ne_zero_walshHadamardTransform_boolDirDeriv_zero
 #print axioms PvPBridge.bent_boolDirDeriv_walsh_vanishes_hyperplane_and_zero
-#print axioms PvPBridge.goldenRatioReal_sq
+#print axioms PvPBridge.zphiToReal_phi
+#print axioms PvPBridge.zphiToReal_phiSq
 #print axioms PvPBridge.zphiToReal_injective
-#print axioms PvPBridge.twoI_real_catalan_moments_and_design_bridge
-#print axioms PvPBridge.twoI_ensemble_is_5design_not_6design
+#print axioms PvPBridge.twoICharHistogram_real_moments
+#print axioms PvPBridge.unitaryEnsemble_is_5design_not_6design_of_twoICharHistogram
+#print axioms Matrix.haarFramePotential_le_unitaryFramePotential
+#print axioms Matrix.unitaryFramePotential_eq_haarFramePotential_iff_isUnitaryDesign
 
 -- Module 4: KolmogorovEFIBridge (Levin Kt conservation, GapMKtP oracle pullback, Aaronson-Kuperberg state synthesis, & DyadicQ EFI Matrix bridge)
 #print axioms PvPBridge.exists_levinKtNat_le_length_add_clog_of_computableInPolyTime
@@ -78,7 +95,6 @@ import PvPBridge.FrontierAssuranceBridge
 #print axioms PvPBridge.phaseEmbed_injective
 #print axioms PvPBridge.phaseEmbed_orthogonal
 #print axioms PvPBridge.phaseEmbed_mul_eq_xor
-#print axioms PvPBridge.pvp_finSum_eq_univ_sum
 #print axioms PvPBridge.phaseEmbed_ipr4Sum_and_deficitM4
 #print axioms PvPBridge.acceptCount_allPhaseOracles_eq_ncard
 #print axioms PvPBridge.pvpcore_barrier_on_phase_oracles
@@ -123,31 +139,25 @@ import PvPBridge.FrontierAssuranceBridge
 #print axioms PvPBridge.agg21_cslib_learning_implies_bqe_not_subset_SIZE
 #print axioms PvPBridge.agg21_cslib_universal_bqe_not_subset_PPoly
 
--- Module 8: WhiteBoxForrelationBridge (Cslib.Complexity PromiseProblem / PromiseP completeness of WB-kForr, Gap-CubicPhase, Scaled WB-2Forr, & MQCSP evaluation collapse)
+-- Module 8: WhiteBoxForrelationBridge (Cslib.Complexity PromiseProblem / conditional PromiseP transfers for WB-kForr & Gap-CubicPhase, semantic folded 2-Forrelation, & MQCSP evaluation collapse)
 #print axioms PvPBridge.reduceCircuitToEcho_mapsTo
 #print axioms PvPBridge.reduceCircuitToWBKForr_mapsTo
 #print axioms PvPBridge.reduceCircuitToWBKForr_length_le
 #print axioms PvPBridge.reduceWBKForrToEcho_mapsTo
 #print axioms PvPBridge.reduceCircuitToGapCubic_mapsTo
-#print axioms PvPBridge.reduceCircuitToScaled2Forr_mapsTo
-#print axioms PvPBridge.contragredientMask_preserves_PromiseScaledWB2Forr
-#print axioms PvPBridge.circuitAccept_polyTimeReducible_echoAmp
-#print axioms PvPBridge.circuitAccept_polyTimeReducible_wbKForr
-#print axioms PvPBridge.wbKForr_polyTimeReducible_echoAmp
-#print axioms PvPBridge.circuitAccept_polyTimeReducible_gapCubic
-#print axioms PvPBridge.circuitAccept_polyTimeReducible_scaled2Forr
-#print axioms PvPBridge.wbKForr_in_PromiseP_implies_circuitAccept_in_PromiseP
-#print axioms PvPBridge.circuitAccept_notMem_PromiseP_implies_wbKForr_notMem_PromiseP
-#print axioms PvPBridge.echoAmp_in_PromiseP_implies_wbKForr_in_PromiseP
-#print axioms PvPBridge.gapCubic_in_PromiseP_implies_circuitAccept_in_PromiseP
-#print axioms PvPBridge.scaled2Forr_in_PromiseP_implies_circuitAccept_in_PromiseP
+#print axioms PvPBridge.reduceCircuitToSemanticScaled2Forr_mapsTo
+#print axioms PvPBridge.contragredientMask_preserves_PromiseSemanticScaled2Forr
+#print axioms PvPBridge.wbKForr_in_PromiseP_implies_circuitAccept_of_polyTime
+#print axioms PvPBridge.circuitAccept_notMem_PromiseP_implies_wbKForr_of_polyTime
+#print axioms PvPBridge.echoAmp_in_PromiseP_implies_wbKForr_of_polyTime
+#print axioms PvPBridge.gapCubic_in_PromiseP_implies_circuitAccept_of_polyTime
 #print axioms PvPBridge.bornComputesBool_reduces_to_PromiseCircuitAccept
 #print axioms PvPBridge.wbKForr_decider_evaluates_all_MQCSP
 #print axioms PvPBridge.gapCubic_decider_evaluates_all_MQCSP
-#print axioms PvPBridge.scaled2Forr_decider_evaluates_all_MQCSP
+#print axioms PvPBridge.semanticScaled2Forr_decider_evaluates_all_MQCSP
 #print axioms PvPBridge.promiseP_wbKForr_yields_polyTime_MQCSP_evaluator
 
--- Module 9: HeavyTailQCLBridge (Mathlib Polynomial.card_roots' over Q[X]/R[X], complex EuclideanSpace unitary EPR restoration for RCLP/Shift-Counter, PaperLib catalytic unification, & ZMod 2 symplectic Clifford real density)
+-- Module 9: HeavyTailQCLBridge (Mathlib Polynomial.card_roots' over Q[X]/R[X], complex EuclideanSpace unitary EPR restoration for RCLP/Shift-Counter, genuine PaperLib Program lift, & real symplectic Clifford density)
 #print axioms PvPBridge.htFact_eq_factorial
 #print axioms PvPBridge.htChoose_eq_choose
 #print axioms PvPBridge.fallingNat_eq_descFactorial
@@ -164,11 +174,9 @@ import PvPBridge.FrontierAssuranceBridge
 #print axioms PvPBridge.complex_hilbert_shift_counter_epr
 #print axioms PvPBridge.paperlib_program_stallStep_bijective
 #print axioms PvPBridge.paperlib_transparent_program_bennett_epr
-#print axioms PvPBridge.paperlib_catalyst_vs_heavy_tail_equ_cl
-#print axioms PvPBridge.htF2Dot_eq_zmod2_dotProduct
-#print axioms PvPBridge.symplectic_clifford_zmod2_real_density
+#print axioms PvPBridge.symplectic_clifford_real_density
 
--- Module 10: AdaptiveBQCLBridge (End-to-end BQCL_{EPR,eps} subseteq DQC_1: doubled-catalyst trace, Binomial-Chebyshev Szegedy walk, SVD 4^c-cancellation, & composed acceptance-bias theorem)
+-- Module 10: AdaptiveBQCLBridge (End-to-end BQCL_{EPR,eps} subseteq DQC_{O(log n)} + Shor-Jordan DQC_k -> DQC_1 complex bridge: doubled-catalyst trace, Binomial-Chebyshev Szegedy walk, SVD 4^c-cancellation, & composed acceptance-bias theorems)
 #print axioms PvPBridge.bipartiteLiouvilleMat_id
 #print axioms PvPBridge.bipartiteLiouvilleMat_comp
 #print axioms PvPBridge.complex_cptp_liouville_frob_sq_le_dim_sq
@@ -181,8 +189,7 @@ import PvPBridge.FrontierAssuranceBridge
 #print axioms PvPBridge.obsTensorEPR_accObservable_num_radius_le_one
 #print axioms PvPBridge.trace_obsTensorEPR_ideal
 #print axioms PvPBridge.epr_catalytic_trace_norm_to_bias_error
-#print axioms PvPBridge.chebPoly_eval_eq_pvpChebyshevT
-#print axioms PvPBridge.chebPoly_eval_cos
+#print axioms PvPBridge.chebyshevT_eval_eq_pvpChebyshevT
 #print axioms PvPBridge.dqcCoinSteps_lt
 #print axioms PvPBridge.binomial_chebyshev_coin_expansion
 #print axioms PvPBridge.binomial_chebyshev_coin_poly_eq
@@ -211,22 +218,23 @@ import PvPBridge.FrontierAssuranceBridge
 #print axioms PvPBridge.dqcWalkK_large_mode_error_le
 #print axioms PvPBridge.dqcDelta0_small_mode_error_eq
 #print axioms PvPBridge.dqcHadamardAcceptProb_mem_Icc
-#print axioms PvPBridge.bqcl_epr_eps_in_dqc1_composed_bias_gap
-#print axioms PvPBridge.bqcl_epr_eps_in_dqc1_exists_block_encoding
+#print axioms PvPBridge.bqcl_epr_eps_in_dqcLog_composed_bias_gap
+#print axioms PvPBridge.bqcl_epr_eps_in_dqcLog_exists_svd_block_encoding
+#print axioms PvPBridge.shor_jordan_dqck_trace_eq_avg_dqc1_complex
 
--- Module 11: FrontierAssuranceBridge (robpk_Rat ->+*o Q, DyadicQ/ComplexPair ->+* R/C unitary & Gram-PSD, GF(16)/GF(32) Field & CharP 2, matDet <-> Matrix.det)
-#print axioms PvPCore.instCommRingRobpkRat
+-- Module 11: FrontierAssuranceBridge (ExactRat ->+*o Q, DyadicQ/ComplexPair ->+* R/C unitary & Gram-PSD, FinChar2Field GF(16)/GF(32) Field & CharP 2, matDet <-> Matrix.det)
+#print axioms PvPCore.instCommRingExactRat
 #print axioms PvPCore.instCommRingComplexPairDyadicQ
-#print axioms PvPBridge.robpkRatToRatRingHom
-#print axioms PvPBridge.robpkRatToRat_add
-#print axioms PvPBridge.robpkRatToRat_mul
-#print axioms PvPBridge.robpkRatToRat_neg
-#print axioms PvPBridge.robpkRatToRat_sub
-#print axioms PvPBridge.robpkRatToRat_inv
-#print axioms PvPBridge.robpkRatToRat_injective
-#print axioms PvPBridge.robpkRatToRat_surjective
-#print axioms PvPBridge.robpkRatToRat_lt_iff
-#print axioms PvPBridge.robpkRatToRat_le_iff
+#print axioms PvPBridge.exactRatToRatRingHom
+#print axioms PvPBridge.exactRatToRat_add
+#print axioms PvPBridge.exactRatToRat_mul
+#print axioms PvPBridge.exactRatToRat_neg
+#print axioms PvPBridge.exactRatToRat_sub
+#print axioms PvPBridge.exactRatToRat_inv
+#print axioms PvPBridge.exactRatToRat_injective
+#print axioms PvPBridge.exactRatToRat_surjective
+#print axioms PvPBridge.exactRatToRat_lt_iff
+#print axioms PvPBridge.exactRatToRat_le_iff
 #print axioms PvPBridge.robpk_sequential_sampler_chain_rule_rat
 #print axioms PvPBridge.crk4_three_perm_4forr_chebyshev_bound_rat
 #print axioms PvPBridge.dyadicQToReal
@@ -239,15 +247,13 @@ import PvPBridge.FrontierAssuranceBridge
 #print axioms PvPBridge.complexPairDyadicToComplex_cNormSq
 #print axioms PvPBridge.isUnitaryMat_iff_complex_unitary
 #print axioms PvPBridge.tci_isGramPSD_implies_complex_posSemidef
+#print axioms PvPBridge.instFieldFinChar2Field
+#print axioms PvPBridge.instCharPFinChar2Field
 #print axioms PvPBridge.card_bridgeGF16
-#print axioms PvPBridge.instFieldBridgeGF16
 #print axioms PvPBridge.bridgeGF16_add_self_eq_zero
-#print axioms PvPBridge.instCharPBridgeGF16
 #print axioms PvPBridge.bridgeGF16_frobenius_eq_sq_and_kfj
 #print axioms PvPBridge.card_bridgeGF32
-#print axioms PvPBridge.instFieldBridgeGF32
 #print axioms PvPBridge.bridgeGF32_add_self_eq_zero
-#print axioms PvPBridge.instCharPBridgeGF32
 #print axioms PvPBridge.bridgeGF32_frobenius_eq_sq
 #print axioms PvPBridge.pvPCoreSkipIdx_eq_succAbove
 #print axioms PvPBridge.pvPCoreEraseRowCol_eq_submatrix

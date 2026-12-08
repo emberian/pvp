@@ -141,20 +141,6 @@ impl MetricHypergraph {
         sum
     }
 
-    /// Total 3-site hyperedge cut price (sum of `tri_price3` over non-monochromatic triples).
-    pub fn cut_tri_price(&self, mask: u64) -> i128 {
-        let mut sum = 0i128;
-        for &(u, v, w) in &self.triangles {
-            let su = (mask >> u) & 1;
-            let sv = (mask >> v) & 1;
-            let sw = (mask >> w) & 1;
-            if su != sv || sv != sw {
-                sum += self.tri_price3(u, v, w);
-            }
-        }
-        sum
-    }
-
     /// Verify `triCut_boundary_sandwich` on every registered triangle for bipartition `mask`.
     pub fn verify_tri_boundary_sandwich(&self, mask: u64) -> bool {
         for &(u, v, w) in &self.triangles {

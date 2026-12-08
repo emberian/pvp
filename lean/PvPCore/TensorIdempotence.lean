@@ -15,38 +15,7 @@ namespace PvPCore
 
 open CommRingOps LinearOrderedCommRing
 
-/-! ### Section 0: Constructive Ordered-Ring Helpers & Exact `1/2` Scalar Class -/
-
-section OrderedRingHelpers
-
-variable {R : Type} [LinearOrderedCommRing R]
-
-private theorem locr_add_le_add_left {a b : R} (h : le a b) (c : R) : le (c + a) (c + b) := by
-  rcases h with h | rfl
-  · exact Or.inl (add_lt_add_left h c)
-  · exact le_refl _
-
-private theorem locr_add_le_add_right {a b : R} (h : le a b) (c : R) : le (a + c) (b + c) := by
-  rcases h with h | rfl
-  · exact Or.inl (add_lt_add_right h c)
-  · exact le_refl _
-
-private theorem locr_two_eq (x : R) : intCast 2 * x = x + x := by
-  poly_ring_r
-
-private theorem locr_le_of_two_mul_le {a b : R} (h : le (intCast 2 * a) (intCast 2 * b)) :
-    le a b := by
-  rcases lt_trichotomy a b with hlt | heq | hgt
-  · exact Or.inl hlt
-  · exact Or.inr heq
-  · have h2gt : intCast 2 * b < intCast 2 * a := by
-      rw [locr_two_eq, locr_two_eq]
-      exact lt_trans (add_lt_add_right hgt b) (add_lt_add_left hgt a)
-    rcases h with hlt2 | heq2
-    · exact absurd (lt_trans hlt2 h2gt) (lt_irrefl _)
-    · rw [heq2] at h2gt; exact absurd h2gt (lt_irrefl _)
-
-end OrderedRingHelpers
+/-! ### Section 0: Exact `1/2` Scalar Class -/
 
 /-- Ordered commutative rings admitting an exact `1/2` (`2 * half = 1`), instantiated
     concretely by `DyadicQ = Z[1/sqrt(2)]`. -/
@@ -60,7 +29,8 @@ instance : InvTwo DyadicQ where
 
 theorem InvTwo.half_nonneg {R : Type} [LinearOrderedCommRing R] [InvTwo R] :
     le 0 (InvTwo.half : R) := by
-  apply locr_le_of_two_mul_le
+  have h2pos : (0 : R) < intCast 2 := natCast_pos (by decide)
+  apply le_of_mul_le_mul_left_pos h2pos
   rw [mul_zero, InvTwo.two_mul_half]
   exact Or.inl zero_lt_one
 
@@ -128,33 +98,33 @@ theorem triPrice3_dominates_each_edge (M : SiteMetric V R) (u v w : V) :
     le (intCast 2 * wirePrice M w u) (triPrice3 M u v w) := by
   have huv : le (intCast 2 * wirePrice M u v) (triPrice3 M u v w) := by
     unfold wirePrice triPrice3
-    rw [locr_two_eq, M.dist_symm w u]
+    rw [show (intCast 2 : R) * M.dist u v = M.dist u v + M.dist u v by poly_ring_r, M.dist_symm w u]
     have htri : le (M.dist u v) (M.dist v w + M.dist u w) := by
       rw [M.dist_symm v w, add_comm]
       exact M.dist_triangle u w v
-    have hadd := locr_add_le_add_left htri (M.dist u v)
+    have hadd := add_le_add_ord (le_refl (M.dist u v)) htri
     rwa [← add_assoc] at hadd
   refine ⟨huv, ?_, ?_⟩
   · have hcyc := (triPrice3_symm M u v w).2.2
     rw [hcyc]
     have hvw : le (intCast 2 * wirePrice M v w) (triPrice3 M v w u) := by
       unfold wirePrice triPrice3
-      rw [locr_two_eq, M.dist_symm u v]
+      rw [show (intCast 2 : R) * M.dist v w = M.dist v w + M.dist v w by poly_ring_r, M.dist_symm u v]
       have htri : le (M.dist v w) (M.dist w u + M.dist v u) := by
         rw [M.dist_symm w u, add_comm]
         exact M.dist_triangle v u w
-      have hadd := locr_add_le_add_left htri (M.dist v w)
+      have hadd := add_le_add_ord (le_refl (M.dist v w)) htri
       rwa [← add_assoc] at hadd
     exact hvw
   · have hcyc : triPrice3 M u v w = triPrice3 M w u v := by
       unfold triPrice3; poly_ring_r
     rw [hcyc]
     unfold wirePrice triPrice3
-    rw [locr_two_eq, M.dist_symm v w]
+    rw [show (intCast 2 : R) * M.dist w u = M.dist w u + M.dist w u by poly_ring_r, M.dist_symm v w]
     have htri : le (M.dist w u) (M.dist u v + M.dist w v) := by
       rw [M.dist_symm u v, add_comm]
       exact M.dist_triangle w v u
-    have hadd := locr_add_le_add_left htri (M.dist w u)
+    have hadd := add_le_add_ord (le_refl (M.dist w u)) htri
     rwa [← add_assoc] at hadd
 
 /-- Unscaled half-perimeter identity `2 * triHalfPerim3 = d(u,v) + d(v,w) + d(w,u)` and
@@ -169,10 +139,11 @@ theorem triHalfPerim3_dominates_each_edge [InvTwo R] (M : SiteMetric V R) (u v w
     unfold triHalfPerim3
     rw [← mul_assoc, InvTwo.two_mul_half, one_mul]
   obtain ⟨huv, hvw, hwu⟩ := triPrice3_dominates_each_edge M u v w
+  have h2pos : (0 : R) < intCast 2 := natCast_pos (by decide)
   refine ⟨h2, mul_nonneg InvTwo.half_nonneg (triPrice3_nonneg M u v w), ?_, ?_, ?_⟩
-  · apply locr_le_of_two_mul_le; rwa [h2]
-  · apply locr_le_of_two_mul_le; rwa [h2]
-  · apply locr_le_of_two_mul_le; rwa [h2]
+  · apply le_of_mul_le_mul_left_pos h2pos; rwa [h2]
+  · apply le_of_mul_le_mul_left_pos h2pos; rwa [h2]
+  · apply le_of_mul_le_mul_left_pos h2pos; rwa [h2]
 
 /-- **Steiner Star Universal Lower Bound (`triPrice3_steiner_star_lower_bound`)**:
     Routing a shared 3-terminal gate at any physical hub site `s : V` via wires `(s,u), (s,v), (s,w)`
@@ -231,101 +202,44 @@ theorem triCut_boundary_sandwich (M : SiteMetric V R) (S : V → Bool) (u v w : 
        (intCast 2 * (cutWirePrice M S u v + cutWirePrice M S v w + cutWirePrice M S w u)) ∧
     le (cutWirePrice M S u v + cutWirePrice M S v w + cutWirePrice M S w u)
        (cutTriPrice M S u v w) := by
-  obtain ⟨huv, hvw, hwu⟩ := triPrice3_dominates_each_edge M u v w
+  have hpair : ∀ a b c : R, le 0 a → le a (b + c) →
+      le (a + b + c) (intCast 2 * (b + c)) ∧ le (b + c) (a + b + c) := by
+    intro a b c ha htri
+    constructor
+    · have h := add_le_add_ord htri (le_refl (b + c))
+      rwa [show a + (b + c) = a + b + c by poly_ring_r,
+           show (b + c) + (b + c) = intCast 2 * (b + c) by poly_ring_r] at h
+    · have h := add_le_add_ord ha (le_refl (b + c))
+      rwa [zero_add, show a + (b + c) = a + b + c by poly_ring_r] at h
+  have hUV : le (triPrice3 M u v w) (intCast 2 * (0 + M.dist v w + M.dist w u)) ∧
+      le (0 + M.dist v w + M.dist w u) (triPrice3 M u v w) := by
+    rw [zero_add]; unfold triPrice3
+    exact hpair (M.dist u v) (M.dist v w) (M.dist w u) (M.dist_nonneg u v)
+      (by rw [M.dist_symm v w, M.dist_symm w u, add_comm]; exact M.dist_triangle u w v)
+  have hWU : le (triPrice3 M u v w) (intCast 2 * (M.dist u v + M.dist v w + 0)) ∧
+      le (M.dist u v + M.dist v w + 0) (triPrice3 M u v w) := by
+    rw [add_zero]; unfold triPrice3
+    rw [show M.dist u v + M.dist v w + M.dist w u = M.dist w u + M.dist u v + M.dist v w by poly_ring_r]
+    exact hpair (M.dist w u) (M.dist u v) (M.dist v w) (M.dist_nonneg w u)
+      (by rw [M.dist_symm w u]; exact M.dist_triangle u v w)
+  have hVW : le (triPrice3 M u v w) (intCast 2 * (M.dist u v + 0 + M.dist w u)) ∧
+      le (M.dist u v + 0 + M.dist w u) (triPrice3 M u v w) := by
+    rw [add_zero]; unfold triPrice3
+    rw [show M.dist u v + M.dist v w + M.dist w u = M.dist v w + M.dist u v + M.dist w u by poly_ring_r]
+    exact hpair (M.dist v w) (M.dist u v) (M.dist w u) (M.dist_nonneg v w)
+      (by rw [M.dist_symm u v, M.dist_symm w u]; exact M.dist_triangle v u w)
+  have hZero : le (0 : R) (intCast 2 * (0 + 0 + 0)) ∧ le ((0 : R) + 0 + 0) 0 := by
+    rw [add_zero, add_zero, mul_zero]; exact ⟨le_refl 0, le_refl 0⟩
   unfold cutTriPrice cutWirePrice isTriCut isWireCut wirePrice
-  cases hSu : S u <;> cases hSv : S v <;> cases hSw : S w
-  · change le 0 (intCast 2 * (0 + 0 + 0)) ∧ le (0 + 0 + 0) 0
-    rw [add_zero, add_zero, mul_zero]; exact ⟨le_refl 0, le_refl 0⟩
-  · change le (triPrice3 M u v w) (intCast 2 * (0 + M.dist v w + M.dist w u)) ∧
-           le (0 + M.dist v w + M.dist w u) (triPrice3 M u v w)
-    constructor
-    · unfold triPrice3
-      have htri : le (M.dist u v) (M.dist v w + M.dist w u) := by
-        rw [M.dist_symm v w, M.dist_symm w u, add_comm]; exact M.dist_triangle u w v
-      have hadd := locr_add_le_add_right htri (M.dist v w + M.dist w u)
-      rwa [show (M.dist v w + M.dist w u) + (M.dist v w + M.dist w u) =
-            intCast 2 * (0 + M.dist v w + M.dist w u) by poly_ring_r,
-          show M.dist u v + (M.dist v w + M.dist w u) =
-            M.dist u v + M.dist v w + M.dist w u by poly_ring_r] at hadd
-    · unfold triPrice3
-      rw [zero_add]
-      have h0 := locr_add_le_add_right (M.dist_nonneg u v) (M.dist v w + M.dist w u)
-      rwa [zero_add, ← add_assoc] at h0
-  · change le (triPrice3 M u v w) (intCast 2 * (M.dist u v + M.dist v w + 0)) ∧
-           le (M.dist u v + M.dist v w + 0) (triPrice3 M u v w)
-    constructor
-    · unfold triPrice3
-      have htri : le (M.dist w u) (M.dist u v + M.dist v w) := by
-        rw [M.dist_symm w u]; exact M.dist_triangle u v w
-      have hadd := locr_add_le_add_left htri (M.dist u v + M.dist v w)
-      rwa [show (M.dist u v + M.dist v w) + (M.dist u v + M.dist v w) =
-            intCast 2 * (M.dist u v + M.dist v w + 0) by poly_ring_r] at hadd
-    · unfold triPrice3
-      rw [add_zero]
-      have h0 := locr_add_le_add_left (M.dist_nonneg w u) (M.dist u v + M.dist v w)
-      rwa [add_zero] at h0
-  · change le (triPrice3 M u v w) (intCast 2 * (M.dist u v + 0 + M.dist w u)) ∧
-           le (M.dist u v + 0 + M.dist w u) (triPrice3 M u v w)
-    constructor
-    · unfold triPrice3
-      have htri : le (M.dist v w) (M.dist u v + M.dist w u) := by
-        rw [M.dist_symm u v, M.dist_symm w u]; exact M.dist_triangle v u w
-      have hadd := locr_add_le_add_right htri (M.dist u v + M.dist w u)
-      rwa [show (M.dist u v + M.dist w u) + (M.dist u v + M.dist w u) =
-            intCast 2 * (M.dist u v + 0 + M.dist w u) by poly_ring_r,
-          show M.dist v w + (M.dist u v + M.dist w u) =
-            M.dist u v + M.dist v w + M.dist w u by poly_ring_r] at hadd
-    · unfold triPrice3
-      rw [add_zero]
-      have h0 := locr_add_le_add_right (M.dist_nonneg v w) (M.dist u v + M.dist w u)
-      rwa [zero_add, show M.dist v w + (M.dist u v + M.dist w u) =
-            M.dist u v + M.dist v w + M.dist w u by poly_ring_r] at h0
-  · change le (triPrice3 M u v w) (intCast 2 * (M.dist u v + 0 + M.dist w u)) ∧
-           le (M.dist u v + 0 + M.dist w u) (triPrice3 M u v w)
-    constructor
-    · unfold triPrice3
-      have htri : le (M.dist v w) (M.dist u v + M.dist w u) := by
-        rw [M.dist_symm u v, M.dist_symm w u]; exact M.dist_triangle v u w
-      have hadd := locr_add_le_add_right htri (M.dist u v + M.dist w u)
-      rwa [show (M.dist u v + M.dist w u) + (M.dist u v + M.dist w u) =
-            intCast 2 * (M.dist u v + 0 + M.dist w u) by poly_ring_r,
-          show M.dist v w + (M.dist u v + M.dist w u) =
-            M.dist u v + M.dist v w + M.dist w u by poly_ring_r] at hadd
-    · unfold triPrice3
-      rw [add_zero]
-      have h0 := locr_add_le_add_right (M.dist_nonneg v w) (M.dist u v + M.dist w u)
-      rwa [zero_add, show M.dist v w + (M.dist u v + M.dist w u) =
-            M.dist u v + M.dist v w + M.dist w u by poly_ring_r] at h0
-  · change le (triPrice3 M u v w) (intCast 2 * (M.dist u v + M.dist v w + 0)) ∧
-           le (M.dist u v + M.dist v w + 0) (triPrice3 M u v w)
-    constructor
-    · unfold triPrice3
-      have htri : le (M.dist w u) (M.dist u v + M.dist v w) := by
-        rw [M.dist_symm w u]; exact M.dist_triangle u v w
-      have hadd := locr_add_le_add_left htri (M.dist u v + M.dist v w)
-      rwa [show (M.dist u v + M.dist v w) + (M.dist u v + M.dist v w) =
-            intCast 2 * (M.dist u v + M.dist v w + 0) by poly_ring_r] at hadd
-    · unfold triPrice3
-      rw [add_zero]
-      have h0 := locr_add_le_add_left (M.dist_nonneg w u) (M.dist u v + M.dist v w)
-      rwa [add_zero] at h0
-  · change le (triPrice3 M u v w) (intCast 2 * (0 + M.dist v w + M.dist w u)) ∧
-           le (0 + M.dist v w + M.dist w u) (triPrice3 M u v w)
-    constructor
-    · unfold triPrice3
-      have htri : le (M.dist u v) (M.dist v w + M.dist w u) := by
-        rw [M.dist_symm v w, M.dist_symm w u, add_comm]; exact M.dist_triangle u w v
-      have hadd := locr_add_le_add_right htri (M.dist v w + M.dist w u)
-      rwa [show (M.dist v w + M.dist w u) + (M.dist v w + M.dist w u) =
-            intCast 2 * (0 + M.dist v w + M.dist w u) by poly_ring_r,
-          show M.dist u v + (M.dist v w + M.dist w u) =
-            M.dist u v + M.dist v w + M.dist w u by poly_ring_r] at hadd
-    · unfold triPrice3
-      rw [zero_add]
-      have h0 := locr_add_le_add_right (M.dist_nonneg u v) (M.dist v w + M.dist w u)
-      rwa [zero_add, ← add_assoc] at h0
-  · change le 0 (intCast 2 * (0 + 0 + 0)) ∧ le (0 + 0 + 0) 0
-    rw [add_zero, add_zero, mul_zero]; exact ⟨le_refl 0, le_refl 0⟩
+  cases S u <;> cases S v <;> cases S w
+  · exact hZero
+  · exact hUV
+  · exact hWU
+  · exact hVW
+  · exact hVW
+  · exact hWU
+  · exact hUV
+  · exact hZero
 
 private theorem cutWire_submod_aux (w : R) (hd : le 0 w) (a1 a2 b1 b2 : Bool) :
     le ((if xor (a1 || b1) (a2 || b2) then w else 0) +
@@ -333,7 +247,7 @@ private theorem cutWire_submod_aux (w : R) (hd : le 0 w) (a1 a2 b1 b2 : Bool) :
        ((if xor a1 a2 then w else 0) + (if xor b1 b2 then w else 0)) := by
   have hd2 : le 0 (w + w) := add_nonneg hd hd
   have hd12 : le w (w + w) := by
-    have h0 := locr_add_le_add_left hd w; rwa [add_zero] at h0
+    have h0 := add_le_add_ord (le_refl w) hd; rwa [add_zero] at h0
   cases a1 <;> cases a2 <;> cases b1 <;> cases b2 <;>
     (simp [xor]; try rw [add_zero]; try rw [zero_add]; try rw [add_zero]; try rw [zero_add];
      first | exact le_refl _ | exact hd | exact hd2 | exact hd12)
@@ -349,7 +263,7 @@ private theorem cutWire_xor_aux (w : R) (hd : le 0 w) (a1 a2 b1 b2 : Bool) :
        ((if xor a1 a2 then w else 0) + (if xor b1 b2 then w else 0)) := by
   have hd2 : le 0 (w + w) := add_nonneg hd hd
   have hd12 : le w (w + w) := by
-    have h0 := locr_add_le_add_left hd w; rwa [add_zero] at h0
+    have h0 := add_le_add_ord (le_refl w) hd; rwa [add_zero] at h0
   cases a1 <;> cases a2 <;> cases b1 <;> cases b2 <;>
     (simp [xor, add_zero, zero_add];
      first | exact le_refl _ | exact hd | exact hd2 | exact hd12)
@@ -392,7 +306,7 @@ theorem cutEdgePrice_subadditive {W : Type} {E : Nat}
   · have hsub := cutEdgePrice_submodular M edges A B
     have hnn : le 0 (cutEdgePrice M edges (fun x => A x && B x)) :=
       finSum_nonneg (fun e => cutWirePrice_nonneg M _ (edges e).1 (edges e).2)
-    have hle := locr_add_le_add_left hnn (cutEdgePrice M edges (fun x => A x || B x))
+    have hle := add_le_add_ord (le_refl (cutEdgePrice M edges (fun x => A x || B x))) hnn
     rw [add_zero] at hle
     exact le_trans hle hsub
   · unfold cutEdgePrice
@@ -422,137 +336,6 @@ theorem cutWirePrice_glued_self_eq_zero [DecidableEq V] (M : SiteMetric V R)
 end MetricCutPricing
 
 /-! ### Part 2: 1D Path `O(1)` Cut Width vs. 2D `L × L` Grid `Ω(L)` Isoperimetry -/
-
-/-- Structural `Nat`-valued sum over `Fin n`. -/
-def natFinSum : {n : Nat} → (Fin n → Nat) → Nat
-  | 0, _ => 0
-  | n + 1, f => natFinSum (fun i : Fin n => f i.castSucc) + f (Fin.last n)
-
-/-- Structural Boolean cardinality counter `|{i : Fin n | p i = true}|`. -/
-def finCount : {n : Nat} → (Fin n → Bool) → Nat
-  | 0, _ => 0
-  | n + 1, p => finCount (fun i : Fin n => p i.castSucc) + (if p (Fin.last n) then 1 else 0)
-
-section NatFinCombinatorics
-
-theorem natFinSum_congr {n : Nat} {f g : Fin n → Nat} (h : ∀ i, f i = g i) :
-    natFinSum f = natFinSum g := by
-  rw [funext h]
-
-theorem natFinSum_le {n : Nat} {f g : Fin n → Nat}
-    (h : ∀ i : Fin n, f i ≤ g i) : natFinSum f ≤ natFinSum g := by
-  induction n with
-  | zero => exact Nat.le_refl 0
-  | succ n ih =>
-      exact Nat.add_le_add (ih (fun i : Fin n => h i.castSucc)) (h (Fin.last n))
-
-theorem natFinSum_add : {n : Nat} → (f g : Fin n → Nat) →
-    natFinSum (fun i => f i + g i) = natFinSum f + natFinSum g
-  | 0, _, _ => rfl
-  | n + 1, f, g => by
-      simp only [natFinSum, natFinSum_add (fun i : Fin n => f i.castSucc) (fun i => g i.castSucc)]
-      omega
-
-theorem natFinSum_mul_left (c : Nat) : {n : Nat} → (f : Fin n → Nat) →
-    natFinSum (fun i => c * f i) = c * natFinSum f
-  | 0, _ => (Nat.mul_zero c).symm
-  | n + 1, f => by
-      simp only [natFinSum, natFinSum_mul_left c (fun i : Fin n => f i.castSucc), Nat.mul_add]
-
-theorem natFinSum_const : {n : Nat} → (c : Nat) →
-    natFinSum (fun _ : Fin n => c) = n * c
-  | 0, c => (Nat.zero_mul c).symm
-  | n + 1, c => by
-      simp only [natFinSum, natFinSum_const (n := n) c, Nat.succ_mul]
-
-theorem finCount_eq_natFinSum {n : Nat} (p : Fin n → Bool) :
-    finCount p = natFinSum (fun i : Fin n => if p i then 1 else 0) := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [finCount, natFinSum, ih (fun i : Fin n => p i.castSucc)]
-
-theorem finCount_le_length : {n : Nat} → (p : Fin n → Bool) → finCount p ≤ n
-  | 0, _ => Nat.le_refl 0
-  | n + 1, p => by
-      simp only [finCount]
-      have ih := finCount_le_length (fun i : Fin n => p i.castSucc)
-      cases p (Fin.last n) <;> simp <;> omega
-
-theorem finCount_compl : {n : Nat} → (p : Fin n → Bool) →
-    finCount (fun i => !(p i)) + finCount p = n
-  | 0, _ => rfl
-  | n + 1, p => by
-      simp only [finCount]
-      have ih := finCount_compl (fun i : Fin n => p i.castSucc)
-      have hbit : ∀ b : Bool, (if !b then 1 else 0) + (if b then 1 else 0) = 1 :=
-        fun b => by cases b <;> rfl
-      have hb := hbit (p (Fin.last n))
-      omega
-
-theorem finCount_eq_zero_iff : {n : Nat} → (p : Fin n → Bool) →
-    (finCount p = 0 ↔ ∀ i : Fin n, p i = false)
-  | 0, _ => ⟨fun _ i => i.elim0, fun _ => rfl⟩
-  | n + 1, p => by
-      simp only [finCount]
-      have ih := finCount_eq_zero_iff (fun i : Fin n => p i.castSucc)
-      constructor
-      · intro h0 i
-        refine Fin.lastCases ?_ ?_ i
-        · cases hp : p (Fin.last n)
-          · rfl
-          · simp [hp] at h0
-        · intro j
-          have hj0 : finCount (fun k : Fin n => p k.castSucc) = 0 := by
-            cases p (Fin.last n) <;> simp at h0 <;> omega
-          exact ih.mp hj0 j
-      · intro hall
-        rw [ih.mpr (fun j => hall j.castSucc), hall (Fin.last n)]
-        rfl
-
-theorem exists_true_of_finCount_pos : {n : Nat} → {p : Fin n → Bool} →
-    0 < finCount p → ∃ i : Fin n, p i = true
-  | 0, _, h => absurd h (Nat.lt_irrefl 0)
-  | n + 1, p, h => by
-      simp only [finCount] at h
-      cases hp : p (Fin.last n)
-      · rw [hp] at h
-        simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero] at h
-        obtain ⟨j, hj⟩ := exists_true_of_finCount_pos h
-        exact ⟨j.castSucc, hj⟩
-      · exact ⟨Fin.last n, hp⟩
-
-theorem exists_false_of_finCount_lt : {n : Nat} → {p : Fin n → Bool} →
-    finCount p < n → ∃ i : Fin n, p i = false
-  | 0, _, h => absurd h (Nat.lt_irrefl 0)
-  | n + 1, p, h => by
-      have hc := finCount_compl p
-      have hpos : 0 < finCount (fun i => !(p i)) := by omega
-      obtain ⟨i, hi⟩ := exists_true_of_finCount_pos hpos
-      refine ⟨i, ?_⟩
-      cases hpi : p i with
-      | false => rfl
-      | true => rw [hpi] at hi; exact absurd hi (by decide)
-
-theorem finCount_single {n : Nat} (k : Fin n) :
-    finCount (fun i : Fin n => decide (i = k)) = 1 := by
-  induction n with
-  | zero => exact k.elim0
-  | succ n ih =>
-      simp only [finCount]
-      refine Fin.lastCases ?_ ?_ k
-      · have hz : finCount (fun i : Fin n => decide (i.castSucc = Fin.last n)) = 0 :=
-          (finCount_eq_zero_iff _).mpr (fun i => decide_eq_false (Fin.castSucc_ne_last i))
-        rw [hz]
-        simp
-      · intro j
-        have hlast : Fin.last n ≠ j.castSucc := (Fin.castSucc_ne_last j).symm
-        have hcast : (fun i : Fin n => decide (i.castSucc = j.castSucc)) =
-            (fun i : Fin n => decide (i = j)) :=
-          funext (fun i => by simp [Fin.castSucc_inj])
-        simp only [hlast, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_zero, hcast, ih j]
-
-end NatFinCombinatorics
 
 /-! #### 1D Nearest-Neighbor Chain Graph & Prefix Cut `O(1)` Bound -/
 
@@ -584,10 +367,6 @@ def chain1DMetric (N : Nat) : SiteMetric (Fin N) Int where
           (if j.val ≤ k.val then ((k.val - j.val : Nat) : Int) else ((j.val - k.val : Nat) : Int))
        · simp only [h1, h2, h3, ↓reduceIte] at heq; exact Or.inr heq
        · simp only [h1, h2, h3, ↓reduceIte] at heq; exact Or.inl (by omega))
-
-/-- Nearest-neighbor wires `(i, i + 1)` of the `(M + 1)`-site 1D chain. -/
-def chainEdge {M : Nat} (i : Fin M) : Fin (M + 1) × Fin (M + 1) :=
-  (i.castSucc, i.succ)
 
 /-- Number of nearest-neighbor edges cut by `f : Fin L → Bool` along a 1D line of length `L`. -/
 def lineCutCount : {L : Nat} → (Fin L → Bool) → Nat
@@ -706,7 +485,7 @@ theorem finCount_prefixCut1D : {N : Nat} → {k : Nat} → k < N →
     finCount (prefixCut1D (N := N) k) = k + 1
   | 0, _, hk => absurd hk (Nat.not_lt_zero _)
   | n + 1, k, hk => by
-      simp only [finCount]
+      rw [finCount_succ]
       have hcast : (fun i : Fin n => prefixCut1D (N := n + 1) k i.castSucc) =
           prefixCut1D (N := n) k := rfl
       rw [hcast]
@@ -727,34 +506,10 @@ theorem finCount_prefixCut1D : {N : Nat} → {k : Nat} → k < N →
           unfold prefixCut1D; simp
         rw [hall, hlast]; simp
 
-/-! #### 2D `L × L` Grid, Manhattan `SiteMetric`, & Constructive Edge-Isoperimetric Theorem -/
+/-! #### 2D `L × L` Grid & Constructive Edge-Isoperimetric Theorem -/
 
 /-- Coordinates `(row, col)` of the 2D `L × L` square lattice. -/
 abbrev GridSite (L : Nat) : Type := Fin L × Fin L
-
-/-- 2D `L1` (Manhattan) metric on `GridSite L`, proved a valid `SiteMetric`. -/
-def gridManhattan (L : Nat) : SiteMetric (GridSite L) Int where
-  dist u v := natDistInt u.1.val v.1.val + natDistInt u.2.val v.2.val
-  dist_nonneg u v :=
-    add_nonneg ((chain1DMetric L).dist_nonneg u.1 v.1) ((chain1DMetric L).dist_nonneg u.2 v.2)
-  dist_refl u := by
-    change (chain1DMetric L).dist u.1 u.1 + (chain1DMetric L).dist u.2 u.2 = 0
-    rw [(chain1DMetric L).dist_refl, (chain1DMetric L).dist_refl]; rfl
-  dist_symm u v := by
-    change (chain1DMetric L).dist u.1 v.1 + (chain1DMetric L).dist u.2 v.2 =
-      (chain1DMetric L).dist v.1 u.1 + (chain1DMetric L).dist v.2 u.2
-    rw [(chain1DMetric L).dist_symm u.1 v.1, (chain1DMetric L).dist_symm u.2 v.2]
-  dist_triangle u v w := by
-    have h1 := (chain1DMetric L).dist_triangle u.1 v.1 w.1
-    have h2 := (chain1DMetric L).dist_triangle u.2 v.2 w.2
-    have hsum := add_le_add_ord h1 h2
-    change le ((chain1DMetric L).dist u.1 w.1 + (chain1DMetric L).dist u.2 w.2)
-      (((chain1DMetric L).dist u.1 v.1 + (chain1DMetric L).dist u.2 v.2) +
-       ((chain1DMetric L).dist v.1 w.1 + (chain1DMetric L).dist v.2 w.2))
-    rwa [show ((chain1DMetric L).dist u.1 v.1 + (chain1DMetric L).dist v.1 w.1) +
-              ((chain1DMetric L).dist u.2 v.2 + (chain1DMetric L).dist v.2 w.2) =
-              ((chain1DMetric L).dist u.1 v.1 + (chain1DMetric L).dist u.2 v.2) +
-              ((chain1DMetric L).dist v.1 w.1 + (chain1DMetric L).dist v.2 w.2) by poly_ring_r] at hsum
 
 /-- Complement of a grid subset `S`. -/
 def complGrid {L : Nat} (S : GridSite L → Bool) : GridSite L → Bool :=
@@ -766,7 +521,7 @@ def rowCard {L : Nat} (S : GridSite L → Bool) (r : Fin L) : Nat :=
 
 /-- Total cardinality `|S|` on the `L × L` grid. -/
 def gridCard {L : Nat} (S : GridSite L → Bool) : Nat :=
-  natFinSum (fun r : Fin L => rowCard S r)
+  finSum (fun r : Fin L => rowCard S r)
 
 /-- Horizontal cut edges in row `r`. -/
 def rowHCut {L : Nat} (S : GridSite L → Bool) (r : Fin L) : Nat :=
@@ -778,11 +533,11 @@ def colVCut {L : Nat} (S : GridSite L → Bool) (c : Fin L) : Nat :=
 
 /-- Total horizontal boundary edge count on the `L × L` grid. -/
 def gridHCut {L : Nat} (S : GridSite L → Bool) : Nat :=
-  natFinSum (fun r : Fin L => rowHCut S r)
+  finSum (fun r : Fin L => rowHCut S r)
 
 /-- Total vertical boundary edge count on the `L × L` grid. -/
 def gridVCut {L : Nat} (S : GridSite L → Bool) : Nat :=
-  natFinSum (fun c : Fin L => colVCut S c)
+  finSum (fun c : Fin L => colVCut S c)
 
 /-- Total nearest-neighbor boundary cut count `hCut + vCut` on the `L × L` grid. -/
 def gridCutCount {L : Nat} (S : GridSite L → Bool) : Nat :=
@@ -793,30 +548,30 @@ def isMixedRow {L : Nat} (S : GridSite L → Bool) (r : Fin L) : Bool :=
   decide (0 < rowCard S r) && decide (rowCard S r < L)
 
 theorem rowCard_le {L : Nat} (S : GridSite L → Bool) (r : Fin L) : rowCard S r ≤ L :=
-  finCount_le_length (fun c => S (r, c))
+  finCount_le (fun c => S (r, c))
 
 theorem gridCard_le_sq {L : Nat} (S : GridSite L → Bool) : gridCard S ≤ L * L := by
   unfold gridCard
-  calc natFinSum (fun r : Fin L => rowCard S r)
-      ≤ natFinSum (fun _ : Fin L => L) := natFinSum_le (rowCard_le S)
-    _ = L * L := natFinSum_const L
+  calc finSum (fun r : Fin L => rowCard S r)
+      ≤ finSum (fun _ : Fin L => L) := finSum_nat_le (rowCard_le S)
+    _ = L * L := finSum_nat_const L L
 
 theorem gridCard_compl {L : Nat} (S : GridSite L → Bool) :
     gridCard (complGrid S) = L * L - gridCard S := by
   have hsum : gridCard (complGrid S) + gridCard S = L * L := by
     unfold gridCard
-    rw [← natFinSum_add]
-    calc natFinSum (fun r : Fin L => rowCard (complGrid S) r + rowCard S r)
-        = natFinSum (fun _ : Fin L => L) :=
-            natFinSum_congr (fun r => finCount_compl (fun c => S (r, c)))
-      _ = L * L := natFinSum_const L
+    rw [← finSum_nat_add]
+    calc finSum (fun r : Fin L => rowCard (complGrid S) r + rowCard S r)
+        = finSum (fun _ : Fin L => L) :=
+            finSum_nat_congr (fun r => finCount_compl (fun c => S (r, c)))
+      _ = L * L := finSum_nat_const L L
   omega
 
 theorem gridCutCount_compl {L : Nat} (S : GridSite L → Bool) :
     gridCutCount (complGrid S) = gridCutCount S := by
   unfold gridCutCount gridHCut gridVCut rowHCut colVCut complGrid
-  rw [natFinSum_congr (fun r => lineCutCount_compl (fun c => S (r, c))),
-      natFinSum_congr (fun c => lineCutCount_compl (fun r => S (r, c)))]
+  rw [finSum_nat_congr (fun r => lineCutCount_compl (fun c => S (r, c))),
+      finSum_nat_congr (fun c => lineCutCount_compl (fun r => S (r, c)))]
 
 theorem rowHCut_pos_of_mixed {L : Nat} (S : GridSite L → Bool) (r : Fin L)
     (h0 : 0 < rowCard S r) (hlt : rowCard S r < L) : 1 ≤ rowHCut S r := by
@@ -829,8 +584,8 @@ private theorem gridCard_le_L_mul_hCut_of_no_full_row {L : Nat} (S : GridSite L 
     (hnoFull : ∀ r : Fin L, rowCard S r < L) :
     gridCard S ≤ L * gridHCut S := by
   unfold gridCard gridHCut
-  rw [← natFinSum_mul_left L]
-  apply natFinSum_le
+  rw [← finSum_nat_mul_left L]
+  apply finSum_nat_le
   intro r
   by_cases hpos : 0 < rowCard S r
   · have hcut : 1 ≤ rowHCut S r := rowHCut_pos_of_mixed S r hpos (hnoFull r)
@@ -857,9 +612,9 @@ theorem gridVCut_ge_L_of_full_and_empty_row {L : Nat} (S : GridSite L → Bool)
   have hallFalse : ∀ c : Fin L, S (rEmpty, c) = false :=
     (finCount_eq_zero_iff (fun x : Fin L => S (rEmpty, x))).mp hEmpty
   unfold gridVCut
-  calc L = natFinSum (fun _ : Fin L => 1) := by rw [natFinSum_const, Nat.mul_one]
-    _ ≤ natFinSum (fun c : Fin L => colVCut S c) :=
-        natFinSum_le (fun c => lineCutCount_pos_of_mixed rFull rEmpty (hallTrue c) (hallFalse c))
+  calc L = finSum (fun _ : Fin L => 1) := by rw [finSum_nat_const, Nat.mul_one]
+    _ ≤ finSum (fun c : Fin L => colVCut S c) :=
+        finSum_nat_le (fun c => lineCutCount_pos_of_mixed rFull rEmpty (hallTrue c) (hallFalse c))
 
 /-- **Discrete 2D Grid Edge-Isoperimetric Inequality (`grid2D_isoperimetric_lower_bound`)**:
     Constructively (zero `Classical.choice`) for every `L : Nat` and every subset
@@ -868,7 +623,7 @@ theorem gridVCut_ge_L_of_full_and_empty_row {L : Nat} (S : GridSite L → Bool)
 theorem grid2D_isoperimetric_lower_bound {L : Nat} (S : GridSite L → Bool) :
     Nat.min (gridCard S) (L * L - gridCard S) ≤ L * gridCutCount S := by
   cases L with
-  | zero => simp [gridCard, natFinSum]
+  | zero => simp [gridCard, finSum]
   | succ n =>
       let L' := n + 1
       let fullPred : Fin L' → Bool := fun r => decide (rowCard S r = L')
@@ -957,7 +712,7 @@ theorem grid2D_monochromatic_or_mixed_dichotomy {L : Nat} (S : GridSite L → Bo
               rw [ht] at hf; cases hf
           have hcard0 : gridCard S = 0 := by
             unfold gridCard
-            rw [natFinSum_congr hz, natFinSum_const, Nat.mul_zero]
+            rw [finSum_nat_congr hz, finSum_nat_const, Nat.mul_zero]
           omega
       obtain ⟨r, hr⟩ := exists_true_of_finCount_pos hpos'
       exact ⟨r, decide_eq_true_eq.mp hr⟩
@@ -976,7 +731,7 @@ theorem grid2D_monochromatic_or_mixed_dichotomy {L : Nat} (S : GridSite L → Bo
             · exact hL
           have hcardL : gridCard S = L * L := by
             unfold gridCard
-            rw [natFinSum_congr hallL, natFinSum_const]
+            rw [finSum_nat_congr hallL, finSum_nat_const]
           omega
       obtain ⟨r, hr⟩ := exists_true_of_finCount_pos hpos'
       exact ⟨r, decide_eq_true_eq.mp hr⟩
@@ -986,9 +741,9 @@ theorem grid2D_monochromatic_or_mixed_dichotomy {L : Nat} (S : GridSite L → Bo
     exact ⟨hm, hv, by unfold gridCutCount; omega⟩
   · right
     refine ⟨by omega, ?_⟩
-    rw [finCount_eq_natFinSum]
+    unfold finCount
     unfold gridHCut
-    apply natFinSum_le
+    apply finSum_nat_le
     intro r
     cases hmr : isMixedRow S r
     · exact Nat.zero_le _
@@ -1029,7 +784,7 @@ theorem topHalfGrid_card_and_cut {K : Nat} (hK : 1 ≤ K) :
         simp [hr, hr']
       · have hr' : ¬ (r.val ≤ K - 1) := by omega
         simp [hr, hr']
-    rw [hcongr, natFinSum_mul_left, ← finCount_eq_natFinSum]
+    rw [hcongr, finSum_nat_mul_left]
     change (2 * K) * finCount (prefixCut1D (N := 2 * K) (K - 1)) = 2 * K * K
     rw [finCount_prefixCut1D (by omega), show K - 1 + 1 = K by omega]
   have hhcut : gridHCut (topHalfGrid K) = 0 := by
@@ -1042,7 +797,7 @@ theorem topHalfGrid_card_and_cut {K : Nat} (hK : 1 ≤ K) :
       intro r
       simp only [lineCutCount]
       exact (finCount_eq_zero_iff _).mpr (fun _ => by simp [xor])
-    rw [natFinSum_congr hz, natFinSum_const, Nat.mul_zero]
+    rw [finSum_nat_congr hz, finSum_nat_const, Nat.mul_zero]
   have hvcut : gridVCut (topHalfGrid K) = 2 * K := by
     unfold gridVCut
     have hcol : ∀ c : Fin (2 * K), colVCut (topHalfGrid K) c = 1 := by
@@ -1063,7 +818,7 @@ theorem topHalfGrid_card_and_cut {K : Nat} (hK : 1 ≤ K) :
             rw [heq]
             exact chain1D_prefix_cut_eq_one (by omega)
       exact hfn (2 * K) (by omega) K hK (by omega)
-    rw [natFinSum_congr hcol, natFinSum_const, Nat.mul_one]
+    rw [finSum_nat_congr hcol, finSum_nat_const, Nat.mul_one]
   exact ⟨hcard, by unfold gridCutCount; rw [hhcut, hvcut, Nat.zero_add]⟩
 
 /-- **`grid2D_balanced_cut_lower_bound`**:
@@ -1080,14 +835,14 @@ theorem grid2D_balanced_cut_lower_bound {K : Nat} (hK : 1 ≤ K) :
     (gridCard (topHalfGrid K) = 2 * K * K ∧ gridCutCount (topHalfGrid K) = 2 * K) ∧
     (finCount (prefixCut1D (N := (2 * K) * (2 * K)) (2 * K * K - 1)) = 2 * K * K ∧
      lineCutCount (prefixCut1D (N := (2 * K) * (2 * K)) (2 * K * K - 1)) = 1) := by
+  have h4 : (2 * K) * (2 * K) = 2 * K * K + 2 * K * K := by
+    calc (2 * K) * (2 * K) = 2 * (K * (2 * K)) := Nat.mul_assoc 2 K (2 * K)
+      _ = 2 * (2 * (K * K)) := by rw [Nat.mul_left_comm K 2 K]
+      _ = 2 * (2 * K * K) := by rw [Nat.mul_assoc 2 K K]
+      _ = 2 * K * K + 2 * K * K := Nat.two_mul _
   refine ⟨?_, ?_, topHalfGrid_card_and_cut hK, ?_⟩
   · intro S hcard
     have hiso := grid2D_isoperimetric_lower_bound S
-    have h4 : (2 * K) * (2 * K) = 2 * K * K + 2 * K * K := by
-      calc (2 * K) * (2 * K) = 2 * (K * (2 * K)) := Nat.mul_assoc 2 K (2 * K)
-        _ = 2 * (2 * (K * K)) := by rw [Nat.mul_left_comm K 2 K]
-        _ = 2 * (2 * K * K) := by rw [Nat.mul_assoc 2 K K]
-        _ = 2 * K * K + 2 * K * K := Nat.two_mul _
     have hcomp : (2 * K) * (2 * K) - 2 * K * K = 2 * K * K := by omega
     have hmin_self : Nat.min (2 * K * K) (2 * K * K) = 2 * K * K := by
       simp
@@ -1098,12 +853,7 @@ theorem grid2D_balanced_cut_lower_bound {K : Nat} (hK : 1 ≤ K) :
     rcases grid2D_monochromatic_or_mixed_dichotomy S hpos hlt with ⟨_, _, hge⟩ | ⟨h1, _⟩
     · exact hge
     · omega
-  · have h4 : (2 * K) * (2 * K) = 2 * K * K + 2 * K * K := by
-      calc (2 * K) * (2 * K) = 2 * (K * (2 * K)) := Nat.mul_assoc 2 K (2 * K)
-        _ = 2 * (2 * (K * K)) := by rw [Nat.mul_left_comm K 2 K]
-        _ = 2 * (2 * K * K) := by rw [Nat.mul_assoc 2 K K]
-        _ = 2 * K * K + 2 * K * K := Nat.two_mul _
-    have hkk : 1 ≤ K * K := by simpa using Nat.mul_le_mul hK hK
+  · have hkk : 1 ≤ K * K := by simpa using Nat.mul_le_mul hK hK
     have h2kk : 2 ≤ 2 * K * K := by rw [Nat.mul_assoc]; omega
     constructor
     · rw [finCount_prefixCut1D (by omega), show 2 * K * K - 1 + 1 = 2 * K * K by omega]
@@ -1355,93 +1105,33 @@ theorem polya_3x3_no_hadamard_det_eq_perm {R : Type} [LinearOrderedCommRing R]
     (S : Mat 3 3 R) :
     ¬ (∀ B : Mat 3 3 Bool, matDet (hadamardMul S (boolMat B)) = matPerm (boolMat (R := R) B)) := by
   intro hall
-  let pId : Mat 3 3 Bool := fun i j => decide (i = j)
-  let pC1 : Mat 3 3 Bool := fun i j => decide ((i.val + 1) % 3 = j.val)
-  let pC2 : Mat 3 3 Bool := fun i j => decide ((i.val + 2) % 3 = j.val)
-  let pS01 : Mat 3 3 Bool := fun i j =>
-    decide ((i.val = 0 ∧ j.val = 1) ∨ (i.val = 1 ∧ j.val = 0) ∨ (i.val = 2 ∧ j.val = 2))
-  let pS12 : Mat 3 3 Bool := fun i j =>
-    decide ((i.val = 0 ∧ j.val = 0) ∨ (i.val = 1 ∧ j.val = 2) ∨ (i.val = 2 ∧ j.val = 1))
-  let pS02 : Mat 3 3 Bool := fun i j =>
-    decide ((i.val = 0 ∧ j.val = 2) ∨ (i.val = 1 ∧ j.val = 1) ∨ (i.val = 2 ∧ j.val = 0))
-  have hd_id : matDet (hadamardMul S (boolMat pId)) = S 0 0 * S 1 1 * S 2 2 := by
-    rw [matDet_three]; unfold hadamardMul boolMat pId
-    change (S 0 0 * 1) * ((S 1 1 * 1) * (S 2 2 * 1) - (S 1 2 * 0) * (S 2 1 * 0)) -
-      (S 0 1 * 0) * ((S 1 0 * 0) * (S 2 2 * 1) - (S 1 2 * 0) * (S 2 0 * 0)) +
-      (S 0 2 * 0) * ((S 1 0 * 0) * (S 2 1 * 0) - (S 1 1 * 1) * (S 2 0 * 0)) = _
+  let pMat (c0 c1 c2 : Fin 3) : Mat 3 3 Bool :=
+    fun i j => decide ((i = 0 ∧ j = c0) ∨ (i = 1 ∧ j = c1) ∨ (i = 2 ∧ j = c2))
+  have hperm : ∀ (c0 c1 c2 : Fin 3) (sgn : R),
+      ((c0 = 0 ∧ c1 = 1 ∧ c2 = 2 ∧ sgn = 1) ∨ (c0 = 1 ∧ c1 = 2 ∧ c2 = 0 ∧ sgn = 1) ∨
+       (c0 = 2 ∧ c1 = 0 ∧ c2 = 1 ∧ sgn = 1) ∨ (c0 = 1 ∧ c1 = 0 ∧ c2 = 2 ∧ sgn = -1) ∨
+       (c0 = 0 ∧ c1 = 2 ∧ c2 = 1 ∧ sgn = -1) ∨ (c0 = 2 ∧ c1 = 1 ∧ c2 = 0 ∧ sgn = -1)) →
+      sgn * (S 0 c0 * S 1 c1 * S 2 c2) = 1 := by
+    intro c0 c1 c2 sgn hcase
+    have h := hall (pMat c0 c1 c2)
+    rw [matDet_three, matPerm_three] at h
+    rcases hcase with ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ |
+                      ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ <;>
+    · simp [hadamardMul, boolMat, pMat] at h
+      refine Eq.trans ?_ (h.trans ?_) <;> poly_ring_r
+  have e1 := hperm 0 1 2 1 (Or.inl ⟨rfl, rfl, rfl, rfl⟩)
+  have e2 := hperm 1 2 0 1 (Or.inr (Or.inl ⟨rfl, rfl, rfl, rfl⟩))
+  have e3 := hperm 2 0 1 1 (Or.inr (Or.inr (Or.inl ⟨rfl, rfl, rfl, rfl⟩)))
+  have o1 := hperm 1 0 2 (-1) (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, rfl, rfl, rfl⟩))))
+  have o2 := hperm 0 2 1 (-1) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, rfl, rfl, rfl⟩)))))
+  have o3 := hperm 2 1 0 (-1) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, rfl, rfl, rfl⟩)))))
+  have hsum_id :
+      (1 * (S 0 0 * S 1 1 * S 2 2)) * (1 * (S 0 1 * S 1 2 * S 2 0)) * (1 * (S 0 2 * S 1 0 * S 2 1)) +
+      ((-1) * (S 0 1 * S 1 0 * S 2 2)) * ((-1) * (S 0 0 * S 1 2 * S 2 1)) *
+        ((-1) * (S 0 2 * S 1 1 * S 2 0)) = 0 := by
     poly_ring_r
-  have hp_id : matPerm (boolMat (R := R) pId) = 1 := by
-    rw [matPerm_three]; unfold boolMat pId
-    change (1 : R) * (1 * 1 + 0 * 0) + 0 * (0 * 1 + 0 * 0) + 0 * (0 * 0 + 1 * 0) = 1
-    poly_ring_r
-  have hd_c1 : matDet (hadamardMul S (boolMat pC1)) = S 0 1 * S 1 2 * S 2 0 := by
-    rw [matDet_three]; unfold hadamardMul boolMat pC1
-    change (S 0 0 * 0) * ((S 1 1 * 0) * (S 2 2 * 0) - (S 1 2 * 1) * (S 2 1 * 0)) -
-      (S 0 1 * 1) * ((S 1 0 * 0) * (S 2 2 * 0) - (S 1 2 * 1) * (S 2 0 * 1)) +
-      (S 0 2 * 0) * ((S 1 0 * 0) * (S 2 1 * 0) - (S 1 1 * 0) * (S 2 0 * 1)) = _
-    poly_ring_r
-  have hp_c1 : matPerm (boolMat (R := R) pC1) = 1 := by
-    rw [matPerm_three]; unfold boolMat pC1
-    change (0 : R) * (0 * 0 + 1 * 0) + 1 * (0 * 0 + 1 * 1) + 0 * (0 * 0 + 0 * 1) = 1
-    poly_ring_r
-  have hd_c2 : matDet (hadamardMul S (boolMat pC2)) = S 0 2 * S 1 0 * S 2 1 := by
-    rw [matDet_three]; unfold hadamardMul boolMat pC2
-    change (S 0 0 * 0) * ((S 1 1 * 0) * (S 2 2 * 0) - (S 1 2 * 0) * (S 2 1 * 1)) -
-      (S 0 1 * 0) * ((S 1 0 * 1) * (S 2 2 * 0) - (S 1 2 * 0) * (S 2 0 * 0)) +
-      (S 0 2 * 1) * ((S 1 0 * 1) * (S 2 1 * 1) - (S 1 1 * 0) * (S 2 0 * 0)) = _
-    poly_ring_r
-  have hp_c2 : matPerm (boolMat (R := R) pC2) = 1 := by
-    rw [matPerm_three]; unfold boolMat pC2
-    change (0 : R) * (0 * 0 + 0 * 1) + 0 * (1 * 0 + 0 * 0) + 1 * (1 * 1 + 0 * 0) = 1
-    poly_ring_r
-  have hd_s01 : matDet (hadamardMul S (boolMat pS01)) = -(S 0 1 * S 1 0 * S 2 2) := by
-    rw [matDet_three]; unfold hadamardMul boolMat pS01
-    change (S 0 0 * 0) * ((S 1 1 * 0) * (S 2 2 * 1) - (S 1 2 * 0) * (S 2 1 * 0)) -
-      (S 0 1 * 1) * ((S 1 0 * 1) * (S 2 2 * 1) - (S 1 2 * 0) * (S 2 0 * 0)) +
-      (S 0 2 * 0) * ((S 1 0 * 1) * (S 2 1 * 0) - (S 1 1 * 0) * (S 2 0 * 0)) = _
-    poly_ring_r
-  have hp_s01 : matPerm (boolMat (R := R) pS01) = 1 := by
-    rw [matPerm_three]; unfold boolMat pS01
-    change (0 : R) * (0 * 1 + 0 * 0) + 1 * (1 * 1 + 0 * 0) + 0 * (1 * 0 + 0 * 0) = 1
-    poly_ring_r
-  have hd_s12 : matDet (hadamardMul S (boolMat pS12)) = -(S 0 0 * S 1 2 * S 2 1) := by
-    rw [matDet_three]; unfold hadamardMul boolMat pS12
-    change (S 0 0 * 1) * ((S 1 1 * 0) * (S 2 2 * 0) - (S 1 2 * 1) * (S 2 1 * 1)) -
-      (S 0 1 * 0) * ((S 1 0 * 0) * (S 2 2 * 0) - (S 1 2 * 1) * (S 2 0 * 0)) +
-      (S 0 2 * 0) * ((S 1 0 * 0) * (S 2 1 * 1) - (S 1 1 * 0) * (S 2 0 * 0)) = _
-    poly_ring_r
-  have hp_s12 : matPerm (boolMat (R := R) pS12) = 1 := by
-    rw [matPerm_three]; unfold boolMat pS12
-    change (1 : R) * (0 * 0 + 1 * 1) + 0 * (0 * 0 + 1 * 0) + 0 * (0 * 1 + 0 * 0) = 1
-    poly_ring_r
-  have hd_s02 : matDet (hadamardMul S (boolMat pS02)) = -(S 0 2 * S 1 1 * S 2 0) := by
-    rw [matDet_three]; unfold hadamardMul boolMat pS02
-    change (S 0 0 * 0) * ((S 1 1 * 1) * (S 2 2 * 0) - (S 1 2 * 0) * (S 2 1 * 0)) -
-      (S 0 1 * 0) * ((S 1 0 * 0) * (S 2 2 * 0) - (S 1 2 * 0) * (S 2 0 * 1)) +
-      (S 0 2 * 1) * ((S 1 0 * 0) * (S 2 1 * 0) - (S 1 1 * 1) * (S 2 0 * 1)) = _
-    poly_ring_r
-  have hp_s02 : matPerm (boolMat (R := R) pS02) = 1 := by
-    rw [matPerm_three]; unfold boolMat pS02
-    change (0 : R) * (1 * 0 + 0 * 0) + 0 * (0 * 0 + 0 * 1) + 1 * (0 * 0 + 1 * 1) = 1
-    poly_ring_r
-  have e1 : S 0 0 * S 1 1 * S 2 2 = 1 := hd_id.symm.trans ((hall pId).trans hp_id)
-  have e2 : S 0 1 * S 1 2 * S 2 0 = 1 := hd_c1.symm.trans ((hall pC1).trans hp_c1)
-  have e3 : S 0 2 * S 1 0 * S 2 1 = 1 := hd_c2.symm.trans ((hall pC2).trans hp_c2)
-  have o1 : -(S 0 1 * S 1 0 * S 2 2) = 1 := hd_s01.symm.trans ((hall pS01).trans hp_s01)
-  have o2 : -(S 0 0 * S 1 2 * S 2 1) = 1 := hd_s12.symm.trans ((hall pS12).trans hp_s12)
-  have o3 : -(S 0 2 * S 1 1 * S 2 0) = 1 := hd_s02.symm.trans ((hall pS02).trans hp_s02)
-  have heven : (S 0 0 * S 1 1 * S 2 2) * (S 0 1 * S 1 2 * S 2 0) * (S 0 2 * S 1 0 * S 2 1) = 1 := by
-    rw [e1, e2, e3, mul_one, mul_one]
-  have hodd : (-(S 0 1 * S 1 0 * S 2 2)) * (-(S 0 0 * S 1 2 * S 2 1)) *
-      (-(S 0 2 * S 1 1 * S 2 0)) = 1 := by
-    rw [o1, o2, o3, mul_one, mul_one]
-  have hsum_id : (S 0 0 * S 1 1 * S 2 2) * (S 0 1 * S 1 2 * S 2 0) * (S 0 2 * S 1 0 * S 2 1) +
-      (-(S 0 1 * S 1 0 * S 2 2)) * (-(S 0 0 * S 1 2 * S 2 1)) *
-        (-(S 0 2 * S 1 1 * S 2 0)) = 0 := by
-    poly_ring_r
-  rw [heven, hodd] at hsum_id
-  have h2pos : (0 : R) < (1 : R) + 1 := add_pos zero_lt_one zero_lt_one
-  exact ne_of_lt h2pos hsum_id.symm
+  rw [e1, e2, e3, o1, o2, o3, mul_one, mul_one] at hsum_id
+  exact ne_of_lt (add_pos zero_lt_one zero_lt_one) hsum_id.symm
 
 end OrderedPermSeparation
 
@@ -1464,7 +1154,7 @@ def multiIdxSum {R : Type} [Zero R] [Add R] (d : Nat) :
 def multiIdxCount (d : Nat) : {n : Nat} → ((Fin n → Fin (d + 1)) → Bool) → Nat
   | 0, p => if p (fun i => i.elim0) then 1 else 0
   | n + 1, p =>
-      natFinSum (fun e0 : Fin (d + 1) =>
+      finSum (fun e0 : Fin (d + 1) =>
         multiIdxCount d (fun rest : Fin n → Fin (d + 1) => p (Fin.cases e0 rest)))
 
 /-- Decidable equality test on multi-indices `Fin n → Fin (d + 1)` (zero `Classical.choice`). -/
@@ -1661,11 +1351,6 @@ theorem collapseExp_idem : {d : Nat} → (k : Fin (d + 1)) →
       simp only [collapseExp]
       by_cases hk : k.val = 0 <;> simp [hk]
 
-theorem npow_one (m : Nat) : npow (1 : R) m = 1 := by
-  induction m with
-  | zero => rfl
-  | succ m ih => show npow (1 : R) m * 1 = 1; rw [ih, mul_one]
-
 theorem npow_zero_succ (m : Nat) : npow (0 : R) (m + 1) = 0 :=
   mul_zero _
 
@@ -1684,7 +1369,7 @@ theorem npow_bool_eq_collapseExp {d : Nat} (b : Bool) (k : Fin (d + 1)) :
         rw [hm]
         cases b
         · simp only [Bool.false_eq_true, ↓reduceIte, npow_zero_succ]
-        · simp only [↓reduceIte, npow_one]
+        · simp only [↓reduceIte, npow_one_base]
 
 theorem evalMonomial_collapseMultiExp_boolVal : {n d : Nat} →
     (e : Fin n → Fin (d + 1)) → (b : Fin n → Bool) →
@@ -1929,11 +1614,6 @@ def idempVanishPoly {R : Type} [CommRingOps R] : {n : Nat} → FormalPoly n 2 R
   | 0, _ => 1
   | n + 1, e => idempFactorCoeff (e 0) * idempVanishPoly (fun i : Fin n => e i.succ)
 
-/-- Structural product over `Fin n` in `R` (named distinctly from `MetaCAPP.finProd`). -/
-def ringFinProd {R : Type} [One R] [Mul R] : {n : Nat} → (Fin n → R) → R
-  | 0, _ => 1
-  | n + 1, f => f 0 * ringFinProd (fun i : Fin n => f i.succ)
-
 section IdempVanishProperties
 
 variable {R : Type} [CommRingOps R]
@@ -1941,9 +1621,9 @@ variable {R : Type} [CommRingOps R]
 /-- **Factored Formal Evaluation (`evalFormal_idempVanishPoly_eq_prod`)**:
     `evalFormal idempVanishPoly x = ∏_{i < n} (x_i^2 - x_i)` for every `x : Fin n → R`. -/
 theorem evalFormal_idempVanishPoly_eq_prod : {n : Nat} → (x : Fin n → R) →
-    evalFormal (idempVanishPoly (n := n)) x = ringFinProd (fun i : Fin n => x i * x i - x i)
+    evalFormal (idempVanishPoly (n := n)) x = finProd (fun i : Fin n => x i * x i - x i)
   | 0, _ => by
-      unfold evalFormal multiIdxSum idempVanishPoly evalMonomial ringFinProd
+      unfold evalFormal multiIdxSum idempVanishPoly evalMonomial finProd
       exact mul_one 1
   | n + 1, x => by
       unfold evalFormal
@@ -1969,16 +1649,15 @@ theorem evalFormal_idempVanishPoly_eq_prod : {n : Nat} → (x : Fin n → R) →
         rw [hf0, add_zero]
         change (0 : R) * 1 + (-1 * (1 * x 0) + 1 * (1 * x 0 * x 0)) = x 0 * x 0 - x 0
         poly_ring_r
-      rw [huniv]; rfl
+      rw [huniv, ← finProd_succ_front (fun i => x i * x i - x i)]
 
 /-- Evaluation of `idempVanishPoly` at `x = (2, ..., 2)` equals `2^n` (`(2^2 - 2)^n`). -/
 theorem idempVanishPoly_eval_two_eq_two_pow : {n : Nat} →
     evalFormal (idempVanishPoly (n := n) (R := R)) (fun _ => intCast 2) = natCast (2 ^ n)
   | 0 => by rw [evalFormal_idempVanishPoly_eq_prod]; exact natCast_one.symm
   | n + 1 => by
-      rw [evalFormal_idempVanishPoly_eq_prod]
-      simp only [ringFinProd]
-      have hstep : ringFinProd (fun _ : Fin n => (intCast 2 : R) * intCast 2 - intCast 2) =
+      rw [evalFormal_idempVanishPoly_eq_prod, finProd_succ_front]
+      have hstep : finProd (fun _ : Fin n => (intCast 2 : R) * intCast 2 - intCast 2) =
           natCast (2 ^ n) := by
         rw [← evalFormal_idempVanishPoly_eq_prod (fun _ : Fin n => (intCast 2 : R)),
             idempVanishPoly_eval_two_eq_two_pow]
@@ -1994,8 +1673,7 @@ theorem idempVanishPoly_zero_on_cube_and_multilinearize (n : Nat) :
       evalBoolPoly (idempVanishPoly (n := n + 1) (R := R)) b = 0 := by
     intro b
     unfold evalBoolPoly
-    rw [evalFormal_idempVanishPoly_eq_prod]
-    simp only [ringFinProd]
+    rw [evalFormal_idempVanishPoly_eq_prod, finProd_succ_front]
     have hb0 : boolVal (R := R) b 0 * boolVal b 0 - boolVal b 0 = 0 := by
       unfold boolVal
       cases b 0 <;> simp <;> poly_ring_r
@@ -2019,9 +1697,9 @@ theorem idempVanishPoly_support_card_int : {n : Nat} →
   | 0 => rfl
   | n + 1 => by
       simp only [multiIdxCount]
-      have hsum3 : ∀ g : Fin 3 → Nat, natFinSum g = g 0 + g 1 + g 2 := by
+      have hsum3 : ∀ g : Fin 3 → Nat, finSum g = g 0 + g 1 + g 2 := by
         intro g
-        simp only [natFinSum]
+        simp only [finSum]
         change ((0 + g 0) + g 1) + g 2 = g 0 + g 1 + g 2
         omega
       rw [hsum3]
@@ -2033,8 +1711,8 @@ theorem idempVanishPoly_support_card_int : {n : Nat} →
         | succ k ihk =>
             intro p hp
             simp only [multiIdxCount]
-            rw [natFinSum_congr (fun e0 => ihk _ (fun r => hp (Fin.cases e0 r))),
-                natFinSum_const, Nat.mul_zero]
+            rw [finSum_nat_congr (fun e0 => ihk _ (fun r => hp (Fin.cases e0 r))),
+                finSum_nat_const, Nat.mul_zero]
       have h0 : multiIdxCount 2 (fun rest : Fin n → Fin 3 =>
           decide (idempVanishPoly (R := Int) (Fin.cases 0 rest) ≠ 0)) = 0 :=
         hz0 _ (fun rest => by simp [idempVanishPoly, idempFactorCoeff])

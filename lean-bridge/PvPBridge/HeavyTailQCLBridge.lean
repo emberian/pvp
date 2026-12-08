@@ -8,7 +8,7 @@
   `PaperLib.Computability.Quantum.CatalystGate` on Lean v4.36.0:
 
   1. Mathlib `Polynomial.card_roots'` Oracle Degree Lower Bound (`ℚ[X]` / `ℝ[X]`):
-     - Bridges `PvPCore.htFact`, `PvPCore.htChoose`, `PvPCore.fallingNat` to `Nat.factorial`,
+     - Bridges `PvPCore.htFact`, `PvPCore.natChoose`, `PvPCore.fallingNat` to `Nat.factorial`,
        `Nat.choose`, `Nat.descFactorial`, and proves the exact `ℚ` expectation identity
        `matching_monomial_rat_expectation`.
      - Embeds `PvPCore.UniPoly` into Mathlib `Polynomial R` (`uniPolyToMathlib`) and certifies
@@ -20,29 +20,26 @@
        bijection `(π, π⁻¹)`, proving exact inner-product & norm preservation and exact `0`
        Hilbert-space `L₂` error (`‖U |0⟩|0_clean⟩|Ψ⟩_{CR} - |f_x⟩|0_clean⟩|Ψ⟩_{CR}‖ = 0`) for
        `PvPCore.bennettProbe` (`complex_hilbert_rclp_in_equ_cl`) and
-       `PvPCore.shiftCounterUnitary` (`complex_hilbert_shift_counter_epr`,
-       `complex_hilbert_cl_poly_in_equ_cl_poly`, `complex_hilbert_hsg_derandomizes_cl_to_equ_cl`).
-  3. `PaperLib` Transparent Register Program & Kitaev `catalystQubit` Bridge:
-     - Lifts any finite-state `PaperLib.Computability.Catalytic.Program` into `PvPCore.stallStep`
-       and complex Hilbert-space `bennettProbe` restoration (`paperlib_transparent_program_bennett_epr`).
-     - Unifies Kitaev's eigenstate-specific `PaperLib.Computability.Quantum.catalystQubit`
-       (`controlledGateCodes`) with `HeavyTailQCL`'s basis-universal entangled `EQ_U CL` catalysis
-       (`paperlib_catalyst_vs_heavy_tail_equ_cl`).
-  4. `ZMod 2` Symplectic Clifford Obstruction & Real Sparsity Bound:
-     - Bridges `PvPCore.BitVecF2` / `htF2Dot` to `Fin c → ZMod 2` / `Matrix.dotProduct` and lifts
-       `PvPCore.symplectic_clifford_isotropic_half_support` to the real density inequality
-       `|S₁ ∪ S₂| / 2^c ≤ 2 / 2^{⌊c/2⌋}` (`symplectic_clifford_zmod2_real_density`).
+       `PvPCore.shiftCounterUnitary` (`complex_hilbert_shift_counter_epr`).
+  3. `PaperLib` Transparent Register Program Bridge:
+     - Proves `PvPCore.stallStep (P.exec x)` is a collision-free bijection
+       (`paperlib_program_stallStep_bijective`) and genuinely lifts `P.exec x` / `P.inv.exec x`
+       for any finite-state `PaperLib.Computability.Catalytic.Program` satisfying `P.Computes o f`
+       into a 1-step `PvPCore.bennettProbe` unitary over `EuclideanSpace ℂ` computing
+       `readout (f x)` with exact `0` EPR restoration error (`paperlib_transparent_program_bennett_epr`).
+  4. Real Symplectic Clifford Support-Density Bound:
+     - Lifts `PvPCore.symplectic_clifford_isotropic_half_support` to the real density inequality
+       `|S₁ ∪ S₂| / 2^c ≤ 2 / 2^{⌊c/2⌋}` (`symplectic_clifford_real_density`).
 -/
 
 import PvPCore.HeavyTailQCL
-import PvPBridge.CatalyticQuantumBridge
-import PvPBridge.BentDesignBridge
+import PvPBridge.RingBridge
+import PaperLib.Computability.Complexity.Catalytic.Defs
+import PaperLib.Computability.Quantum.CatalystGate
 
 namespace PvPBridge
 
-open PaperLib.Computability.Catalytic
-open PaperLib.Computability.Quantum
-open Cslib.Quantum Cslib.Quantum.GateCode Finset
+open PaperLib.Computability.Catalytic Finset
 
 /-! ### Part 1: Falling Factorials, Rational Matching Expectation, & `Polynomial.card_roots'` Lower Bound -/
 
@@ -53,12 +50,12 @@ theorem htFact_eq_factorial : ∀ n : ℕ, PvPCore.htFact n = Nat.factorial n
   | 0 => rfl
   | n + 1 => by simp [PvPCore.htFact, Nat.factorial_succ, htFact_eq_factorial n]
 
-/-- `PvPCore.htChoose` agrees identically with Mathlib's `Nat.choose`. -/
-theorem htChoose_eq_choose : ∀ n k : ℕ, PvPCore.htChoose n k = Nat.choose n k
-  | _, 0 => by simp [PvPCore.htChoose_zero_right]
-  | 0, k + 1 => by simp [PvPCore.htChoose]
+/-- `PvPCore.natChoose` agrees identically with Mathlib's `Nat.choose`. -/
+theorem htChoose_eq_choose : ∀ n k : ℕ, PvPCore.natChoose n k = Nat.choose n k
+  | _, 0 => by simp [PvPCore.natChoose_zero_right]
+  | 0, k + 1 => by simp [PvPCore.natChoose]
   | n + 1, k + 1 => by
-      simp [PvPCore.htChoose, Nat.choose_succ_succ, htChoose_eq_choose n k,
+      simp [PvPCore.natChoose, Nat.choose_succ_succ, htChoose_eq_choose n k,
         htChoose_eq_choose n (k + 1)]
 
 /-- `PvPCore.fallingNat` agrees identically with Mathlib's `Nat.descFactorial`. -/
@@ -209,13 +206,8 @@ theorem pvpcore_diffPoly_mathlib_roots_lb
     M + 1 ≤ 2 * T := by
   have hlen := PvPCore.diffPolyFromTerms_length_le N0 M (2 * T) terms hdeg
   have hvan_int := PvPCore.diffPolyFromTerms_vanishes_at_N0 (R := Int) N0 M terms
-  have hnat_int : ∀ n : ℕ, (PvPCore.CommRingOps.natCast n : Int) = (n : Int) := by
-    intro n
-    induction n with
-    | zero => rfl
-    | succ n ih =>
-        rw [PvPCore.CommRingOps.natCast_succ, ih]
-        push_cast; rfl
+  have hnat_int : ∀ n : ℕ, (PvPCore.CommRingOps.natCast n : Int) = (n : Int) :=
+    fun n => pvp_natCast_eq_natCast n
   have hdegQ : (uniPolyToMathlib ((PvPCore.diffPolyFromTerms N0 M terms).map
       (fun z : Int => (z : ℚ)))).natDegree ≤ 2 * T := by
     apply natDegree_uniPolyToMathlib_le
@@ -411,7 +403,7 @@ theorem complex_hilbert_shift_counter_epr
 
 end ComplexHilbertUnitaryBridge
 
-/-! ### Part 3: `PaperLib` Transparent Register Programs & Kitaev `catalystQubit` Unification -/
+/-! ### Part 3: `PaperLib` Transparent Register Programs Lifted to Complex-Hilbert EPR Restoration -/
 
 section PaperLibCatalyticBridge
 
@@ -427,125 +419,105 @@ theorem paperlib_program_stallStep_bijective
 
 /-- **Lifting `PaperLib` Transparent Register Programs to Exact Complex-Hilbert EPR Restoration**:
     Given any finite-state `PaperLib` transparent register program `P : Program R ι ρ`
-    (`Fintype R`, `Fintype ρ`) computing a Boolean predicate `f x` into register `o` (with
-    catalyst index `Fin C` indexing all arbitrary auxiliary register assignments), its 1-step
-    `PvPCore.bennettProbe` unitary over `EuclideanSpace ℂ` computes `f x` into the clean `hit`
-    qubit while restoring every arbitrarily entangled catalyst+reference state `|Ψ⟩_{CR}` with
-    exact `0` norm error. -/
+    (`Fintype R`, `Fintype ρ`) satisfying `P.Computes o f` (transparently adding `f x` into
+    output register `o` while restoring all other registers `{r : ρ // r ≠ o}`), splitting the
+    register state space into clean `(done : Bool, reg_o : R)` and catalytic `Fin C` (indexing
+    `{r : ρ // r ≠ o} → R`) genuinely lifts `P.exec x` and `P.inv.exec x` into a 1-step
+    `PvPCore.bennettProbe` complex Hilbert-space unitary `U` computing `readout (f x)` into the
+    clean `hit` qubit while restoring every arbitrarily entangled catalyst+reference state
+    `|Ψ⟩_{CR}` with exact `0` norm error. -/
 theorem paperlib_transparent_program_bennett_epr
     {R ι ρ : Type} [CommRing R] [Fintype R] [DecidableEq R] [Fintype ρ] [DecidableEq ρ]
-    {C Rdim : ℕ}
-    (P : Program R ι ρ) (x : ι → R)
-    (embed : (ρ → R) → (ρ → R)) (embedInv : (ρ → R) → (ρ → R))
-    (_hleft_emb : ∀ s, embedInv (embed s) = s)
-    (phi : Unit × Fin C → Unit × Fin C) (phiInv : Unit × Fin C → Unit × Fin C)
-    (hleft_phi : ∀ s, phiInv (phi s) = s)
-    (atRoot ans : Unit × Fin C → Bool) (f_x : Bool)
-    (h1 : ∀ tau : Fin C, atRoot ((), tau) = false ∧
-      atRoot (phi ((), tau)) = true ∧ ans (phi ((), tau)) = f_x) :
-    ∃ U : EuclideanSpace ℂ ((Bool × ((Unit × Fin C) × Fin 2)) × Fin Rdim) ≃ₗᵢ[ℂ]
-          EuclideanSpace ℂ ((Bool × ((Unit × Fin C) × Fin 2)) × Fin Rdim),
-      PvPCore.HTBijective (PvPCore.stallStep (P.exec x) (fun _ => true) 1) ∧
+    {Rdim : ℕ}
+    (P : Program R ι ρ) (o : ρ) (f : (ι → R) → R)
+    (hP : P.Computes o f) (x : ι → R) (readout : R → Bool) :
+    let C := Fintype.card ({r : ρ // r ≠ o} → R)
+    ∃ U : EuclideanSpace ℂ ((Bool × (((Bool × R) × Fin C) × Fin 2)) × Fin Rdim) ≃ₗᵢ[ℂ]
+          EuclideanSpace ℂ ((Bool × (((Bool × R) × Fin C) × Fin 2)) × Fin Rdim),
       ∀ psiCR : Fin C → Fin Rdim → ℂ,
-        U (complexProbeState (T_cut := 1) false () psiCR) =
-          complexProbeState (T_cut := 1) f_x () psiCR ∧
-        ‖U (complexProbeState (T_cut := 1) false () psiCR) -
-          complexProbeState (T_cut := 1) f_x () psiCR‖ = 0 := by
+        U (complexProbeState (T_cut := 1) false (false, (0 : R)) psiCR) =
+          complexProbeState (T_cut := 1) (readout (f x)) (false, (0 : R)) psiCR ∧
+        ‖U (complexProbeState (T_cut := 1) false (false, (0 : R)) psiCR) -
+          complexProbeState (T_cut := 1) (readout (f x)) (false, (0 : R)) psiCR‖ = 0 := by
+  intro C
+  let eCat : ({r : ρ // r ≠ o} → R) ≃ Fin C := Fintype.equivFin _
+  let pack : R × Fin C → (ρ → R) := fun ⟨v, idx⟩ r =>
+    if h : r = o then v else eCat.symm idx ⟨r, h⟩
+  let unpack : (ρ → R) → R × Fin C := fun s =>
+    (s o, eCat (fun r => s r.1))
+  have hpack_unpack : ∀ s : ρ → R, pack (unpack s) = s := by
+    intro s
+    funext r
+    dsimp only [pack, unpack]
+    by_cases h : r = o
+    · subst h; simp
+    · simp only [h, ↓reduceDIte, Equiv.symm_apply_apply]
+  have hunpack_pack : ∀ vc : R × Fin C, unpack (pack vc) = vc := by
+    intro ⟨v, idx⟩
+    apply Prod.ext
+    · dsimp only [unpack, pack]; simp
+    · dsimp only [unpack, pack]
+      have hrest : (fun r : {r : ρ // r ≠ o} =>
+          if h : r.1 = o then v else eCat.symm idx ⟨r.1, h⟩) = eCat.symm idx := by
+        funext ⟨r, hr⟩
+        simp only [hr, ↓reduceDIte]
+      rw [hrest, Equiv.apply_symm_apply]
+  let phi : (Bool × R) × Fin C → (Bool × R) × Fin C := fun ⟨⟨done, v⟩, idx⟩ =>
+    let s' := unpack (P.exec x (pack (v, idx)))
+    ((!done, s'.1), s'.2)
+  let phiInv : (Bool × R) × Fin C → (Bool × R) × Fin C := fun ⟨⟨done, v⟩, idx⟩ =>
+    let s' := unpack (P.inv.exec x (pack (v, idx)))
+    ((!done, s'.1), s'.2)
+  have hleft_phi : ∀ s, phiInv (phi s) = s := by
+    intro ⟨⟨done, v⟩, idx⟩
+    have h1 : unpack (P.inv.exec x (pack (unpack (P.exec x (pack (v, idx)))))) = (v, idx) := by
+      rw [hpack_unpack, P.exec_inv_left]
+      exact hunpack_pack (v, idx)
+    show ((!(!done), (unpack (P.inv.exec x (pack (unpack (P.exec x (pack (v, idx))))))).1),
+          (unpack (P.inv.exec x (pack (unpack (P.exec x (pack (v, idx))))))).2) = ((done, v), idx)
+    rw [h1, Bool.not_not]
+  let atRoot : (Bool × R) × Fin C → Bool := fun ⟨⟨done, _⟩, _⟩ => done
+  let ans : (Bool × R) × Fin C → Bool := fun ⟨⟨_, v⟩, _⟩ => readout v
+  have hstep1 : ∀ tau : Fin C,
+      atRoot (phi ((false, (0 : R)), tau)) = true ∧
+      ans (phi ((false, (0 : R)), tau)) = readout (f x) := by
+    intro tau
+    refine ⟨rfl, ?_⟩
+    dsimp only [ans, phi, unpack]
+    rw [hP x (pack (0, tau)), Function.update_self]
+    have hpack0 : pack ((0 : R), tau) o = 0 := by dsimp only [pack]; simp
+    rw [hpack0, zero_add]
   let B := PvPCore.bennettProbe phi phiInv atRoot ans 1
   have hinv : ∀ s, B (B s) = s := PvPCore.bennettProbe_involutive phi phiInv hleft_phi atRoot ans 1
-  refine ⟨bijectionTensorUnitary B B hinv hinv,
-    paperlib_program_stallStep_bijective P x (fun _ => true) 1, fun psiCR => ?_⟩
-  have heq : bijectionTensorUnitary B B hinv hinv (complexProbeState (T_cut := 1) false () psiCR) =
-      complexProbeState (T_cut := 1) f_x () psiCR := by
+  refine ⟨bijectionTensorUnitary B B hinv hinv, fun psiCR => ?_⟩
+  have heq : bijectionTensorUnitary B B hinv hinv
+      (complexProbeState (T_cut := 1) false (false, (0 : R)) psiCR) =
+      complexProbeState (T_cut := 1) (readout (f x)) (false, (0 : R)) psiCR := by
     ext xr
     rw [bijectionTensorUnitary_apply]
-    have hcore := PvPCore.truncated_bennett_probe_exact_epr (Clean := Unit) (C := C)
-      (T_cut := 1) (Rdim := Rdim) (R := ℂ) phi phiInv hleft_phi atRoot ans () f_x (fun _ => false)
-      (fun tau _ => ⟨1, le_rfl, (h1 tau).2.1, (h1 tau).2.2, fun j hj => by
+    have hcore := PvPCore.truncated_bennett_probe_exact_epr (Clean := Bool × R) (C := C)
+      (T_cut := 1) (Rdim := Rdim) (R := ℂ) phi phiInv hleft_phi atRoot ans
+      (false, (0 : R)) (readout (f x)) (fun _ => false)
+      (fun tau _ => ⟨1, le_rfl, (hstep1 tau).1, (hstep1 tau).2, fun j hj => by
         have hj0 : j = 0 := by omega
-        subst hj0; exact (h1 tau).1⟩)
+        subst hj0; rfl⟩)
       (fun _ h => Bool.noConfusion h) false psiCR
     have hx := congrFun hcore xr
     simpa [complexProbeState, PvPCore.initProbeEPR] using hx
   exact ⟨heq, by rw [heq, sub_self, norm_zero]⟩
 
-/-- **Kitaev Eigenstate Catalysis (`PaperLib.Computability.Quantum.CatalystGate`) vs.
-    Basis-Universal Entangled `EQ_U CL` Catalysis (`PvPCore.HeavyTailQCL`)**:
-    1. `PaperLib`'s `controlledGateCodes` catalyzes a single controlled Hadamard gate using the
-       specific `+1`-eigenstate `catalystQubit` (`H |cat⟩ = |cat⟩`).
-    2. `PvPCore.HeavyTailQCL`'s `bennettProbe` (`RCLP ⊆ EQ_U CL`) lifts arbitrary variable-time
-       reversible catalytic machines to a complex Hilbert-space unitary `U ∈ U(ℋ)` restoring
-       **every** arbitrarily entangled catalyst+reference state `|Ψ⟩_{CR}` with exact `0` error. -/
-theorem paperlib_catalyst_vs_heavy_tail_equ_cl
-    (aux : Fin 4 → Bool) (hand : aux 2 = false) (ψ : Qubits 1)
-    {S C T_max Rdim : ℕ}
-    (G : PvPCore.LMTGraph (Fin S × Fin C) 1)
-    (s0 : Fin S) (f_x : Bool) (ans : Fin S × Fin C → Bool)
-    (T : Fin C → ℕ) (path : Fin C → ℕ → Fin S × Fin C)
-    (hpath0 : ∀ tau, path tau 0 = (s0, tau))
-    (hTpos : ∀ tau, 0 < T tau) (hTle : ∀ tau, T tau ≤ T_max)
-    (hstep : ∀ tau k, k < T tau → G.parent (path tau k) = some (path tau (k + 1)))
-    (hroot : ∀ tau, G.parent (path tau (T tau)) = none)
-    (hans : ∀ tau, ans (path tau (T tau)) = f_x) :
-    (‖catalystQubit‖ = 1 ∧
-      Circuit.eval (Circuit.ofCodes 1 [(true, 0, [])]) catalystQubit = catalystQubit ∧
-      let eSim : Fin 1 ↪ Fin 4 := Cslib.Quantum.blockEmb 0 (by omega)
-      let eCat : Fin 1 ↪ Fin 4 := ⟨![3], fun i j _ => Subsingleton.elim i j⟩
-      let lift (φ : Qubits 1) : Qubits 4 :=
-        ∑ b : Fin 1 → Bool, catalystQubit.ofLp b • Cslib.Quantum.embedState eSim (glue eCat b aux) φ
-      Circuit.eval (Circuit.ofCodes 4 (controlledGateCodes 1 2 3 (true, 0, []))) (lift ψ) =
-        if aux 1 then lift (Circuit.eval hadamard1Circuit ψ) else lift ψ) ∧
-    (∃ U : EuclideanSpace ℂ ((Bool × (((Fin S × Fin 2) × Fin C) × Fin (T_max + 1))) × Fin Rdim) ≃ₗᵢ[ℂ]
-           EuclideanSpace ℂ ((Bool × (((Fin S × Fin 2) × Fin C) × Fin (T_max + 1))) × Fin Rdim),
-      ∀ psiCR : Fin C → Fin Rdim → ℂ,
-        ‖U (complexProbeState (T_cut := T_max) false (s0, 0) psiCR) -
-          complexProbeState (T_cut := T_max) f_x (s0, 0) psiCR‖ = 0) := by
-  have hwf : WellFormed 1 (true, 0, []) := ⟨by omega, rfl⟩
-  obtain ⟨U, hU⟩ := complex_hilbert_rclp_in_equ_cl (Rdim := Rdim) G s0 f_x ans T path
-    hpath0 hTpos hTle hstep hroot hans
-  exact ⟨⟨norm_catalystQubit, eval_hadamard_catalystQubit,
-      @eval_controlledGateCodes 1 4 1 2 3 (by omega) (by omega) (by omega) (by omega)
-        (true, 0, []) hwf aux hand ψ⟩,
-    ⟨U, fun psiCR => (hU psiCR).2⟩⟩
-
 end PaperLibCatalyticBridge
 
-/-! ### Part 4: `ZMod 2` Symplectic Clifford Obstruction & Real Sparsity Bound -/
+/-! ### Part 4: Real Symplectic Clifford Support-Density Bound -/
 
-section SymplecticZMod2Bridge
+section SymplecticRealDensityBridge
 
-/-- Convert a Boolean bit into `ZMod 2`. -/
-def htBoolToZMod2 (b : Bool) : ZMod 2 := if b then 1 else 0
-
-theorem htBoolToZMod2_xor (a b : Bool) :
-    htBoolToZMod2 (xor a b) = htBoolToZMod2 a + htBoolToZMod2 b := by
-  cases a <;> cases b <;> decide
-
-theorem htBoolToZMod2_and (a b : Bool) :
-    htBoolToZMod2 (a && b) = htBoolToZMod2 a * htBoolToZMod2 b := by
-  cases a <;> cases b <;> decide
-
-theorem htFinXorSum_toZMod2 : ∀ {n : ℕ} (f : Fin n → Bool),
-    htBoolToZMod2 (PvPCore.htFinXorSum f) = ∑ i : Fin n, htBoolToZMod2 (f i)
-  | 0, _ => rfl
-  | n + 1, f => by
-      simp only [PvPCore.htFinXorSum, htBoolToZMod2_xor, Fin.sum_univ_castSucc]
-      rw [htFinXorSum_toZMod2 (fun i : Fin n => f i.castSucc)]
-
-/-- Exact correspondence between `PvPCore.htF2Dot` and Mathlib's `dotProduct` over `ZMod 2`. -/
-theorem htF2Dot_eq_zmod2_dotProduct {c : ℕ} (u v : PvPCore.BitVecF2 c) :
-    htBoolToZMod2 (PvPCore.htF2Dot u v) =
-      dotProduct (fun i => htBoolToZMod2 (u i)) (fun i => htBoolToZMod2 (v i)) := by
-  unfold PvPCore.htF2Dot dotProduct
-  rw [htFinXorSum_toZMod2]
-  refine Finset.sum_congr rfl (fun i _ => htBoolToZMod2_and (u i) (v i))
-
-/-- **Real Density Formulation of Theorem 1.4(1) (`symplectic_clifford_zmod2_real_density`)**:
+/-- **Real Density Formulation of Symplectic Clifford Support Sparsity (`symplectic_clifford_real_density`)**:
     For every `c : ℕ` and every `c`-qubit Clifford symplectic matrix `M : PvPCore.SympMap c`,
     there exists a `c`-dimensional Lagrangian `L` whose computational-basis and Clifford-rotated
     supports `S₁, S₂` satisfy `|S₁| = 2^{⌈c/2⌉}`, `|S₂| = 2^{⌊c/2⌋}`, and real density
     `|S₁ ∪ S₂| / 2^c ≤ 2 / 2^{⌊c/2⌋}` (exponentially small for all `c`). -/
-theorem symplectic_clifford_zmod2_real_density (c : ℕ) (M : PvPCore.SympMap c) :
+theorem symplectic_clifford_real_density (c : ℕ) (M : PvPCore.SympMap c) :
     ∃ (L : Fin c → PvPCore.SympVec c) (S1 S2 : PvPCore.BitVecF2 c → Bool),
       PvPCore.sympIndep L ∧ PvPCore.sympIsIsotropic L ∧
       PvPCore.countBoolVecs c S1 = 2 ^ (c - c / 2) ∧
@@ -563,6 +535,6 @@ theorem symplectic_clifford_zmod2_real_density (c : ℕ) (M : PvPCore.SympMap c)
   push_cast at hexpR
   linarith
 
-end SymplecticZMod2Bridge
+end SymplecticRealDensityBridge
 
 end PvPBridge

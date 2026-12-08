@@ -12,30 +12,26 @@
 //! 7. 4-pass reversible catalytic `IP_2` streaming trajectory (`N = 4`).
 
 use pvp_core_rs::catalytic_ip2_stream::{
-    BitVec, run_four_pass_catalytic_ip2, run_four_pass_gate_level,
+    pass_cnot_in_place, pass_toffoli_in_place, run_four_pass_catalytic_ip2,
+    run_four_pass_gate_level,
 };
-use pvp_core_rs::crossed_robp_k4::{
-    exact_4forr_same_order_i256, right_paired_half_amp_i128, robp_read_once_cnf_width3,
+use pvp_core_rs::common::{
+    BitVec, KloostermanUnitary, PhaseModulation, eval_semi_bent_odd, exact_2forr_sum_fwht,
+    gf2_invert, gf2m_mul, gf2m_pow, gf2m_prim_poly, gf2m_trace,
 };
+use pvp_core_rs::crossed_robp_k4::{exact_4forr_same_order_i256, right_paired_half_amp_i128};
 use pvp_core_rs::extremal_forr_crypt::{
-    gf2_invert, gf2m_mul, gf2m_pow, gf2m_trace, verify_width3_contraction_exact,
-    width3_tight_3step_witness_trajectory,
+    verify_width3_contraction_exact, width3_tight_3step_witness_trajectory,
 };
 use pvp_core_rs::homological_peierls::CubicalTorusComplex;
 use pvp_core_rs::kasami_jet_crypt::{Jet2Poly, quad_lie_action};
 use pvp_core_rs::mcsp_quantum::{
     RevGate, oracle_perm16_of_tt3, pack_perm16, perm16_is_odd, synthesize_n3_all_256,
 };
-use pvp_core_rs::prime_kloosterman_qsvt::{
-    PhaseModulation, PrimeKloostermanUnitary, eval_semi_bent_odd, prime_field_poly,
-    verify_prime_field_inversion,
-};
-use pvp_core_rs::psap_kloosterman_frontier::{
-    ext_primitive_poly, gf2_mat_add, gf2_mat_id, gf2_mat_mul,
-};
+use pvp_core_rs::prime_kloosterman_qsvt::verify_prime_field_inversion;
+use pvp_core_rs::psap_kloosterman_frontier::{gf2_mat_add, gf2_mat_id, gf2_mat_mul};
 use pvp_core_rs::robp_forr::{
-    build_bent_matching_robp, cutwidth_robp_2forr_sum, exact_2forr_sum_fwht,
-    same_order_robp_2forr_sum,
+    Robp, build_bent_matching_robp, cutwidth_robp_2forr_sum, same_order_robp_2forr_sum,
 };
 use pvp_core_rs::robp_kforr_bpp::{
     RobpFourierSampler, exact_3forr_fwht, exact_4forr_fwht, robp_permuted_bent_matching,
@@ -75,12 +71,10 @@ fn pack_jet4_mask(jet: &Jet2Poly) -> u64 {
 #[test]
 fn test_gva_gf16_gf32_kloosterman_vectors() {
     // Polynomial modulus parity across Rust modules and Lean (sek_gf16 / pks_gf32).
-    let poly16 = ext_primitive_poly(4);
-    let poly32 = prime_field_poly(5);
+    let poly16 = gf2m_prim_poly(4);
+    let poly32 = gf2m_prim_poly(5);
     assert_eq!(poly16, 0x13);
-    assert_eq!(prime_field_poly(4), 0x13);
     assert_eq!(poly32, 37);
-    assert_eq!(ext_primitive_poly(5), 37);
     assert!(verify_prime_field_inversion(4));
     assert!(verify_prime_field_inversion(5));
 
@@ -133,8 +127,8 @@ fn test_gva_gf16_gf32_kloosterman_vectors() {
     assert_eq!(tr32_mask, 0x55aa_55aa);
 
     // Prime-5 Kloosterman matrices 8 * W_base and 8 * W_sb at 6 concrete (u, v) coordinates.
-    let w_base = PrimeKloostermanUnitary::build(5, PhaseModulation::PureTrace { alpha: 0 });
-    let w_sb = PrimeKloostermanUnitary::build(5, PhaseModulation::SemiBent { alpha: 0, rot: 0 });
+    let w_base = KloostermanUnitary::build(5, PhaseModulation::PureTrace { alpha: 0 });
+    let w_sb = KloostermanUnitary::build(5, PhaseModulation::SemiBent { alpha: 0, rot: 0 });
     let dense_base = w_base.to_dense();
     let dense_sb = w_sb.to_dense();
 
@@ -259,7 +253,7 @@ fn test_gva_permuted_robp_convention_vector() {
 #[test]
 fn test_gva_robp_kforr_vectors() {
     let b4 = build_bent_matching_robp(2);
-    let c4 = robp_read_once_cnf_width3(&[vec![false, true], vec![false, false]], vec![0, 1, 2, 3])
+    let c4 = Robp::read_once_cnf_width3(&[vec![false, true], vec![false, false]], vec![0, 1, 2, 3])
         .unwrap();
 
     // Exact Walsh values at masks [0, 3, 5, 15].
@@ -555,19 +549,19 @@ fn test_gva_catalytic_ip2_vectors() {
         let mut acc = false;
 
         // Pass 1 (CNOT stream reading x)
-        tau.pass_cnot_in_place(&x);
+        pass_cnot_in_place(&mut tau, &x);
         assert_eq!((bitvec_to_mask4(&tau), acc), expected_passes[0]);
 
         // Pass 2 (Toffoli stream reading y)
-        tau.pass_toffoli_in_place(&y, &mut acc);
+        pass_toffoli_in_place(&tau, &y, &mut acc);
         assert_eq!((bitvec_to_mask4(&tau), acc), expected_passes[1]);
 
         // Pass 3 (CNOT stream reading x)
-        tau.pass_cnot_in_place(&x);
+        pass_cnot_in_place(&mut tau, &x);
         assert_eq!((bitvec_to_mask4(&tau), acc), expected_passes[2]);
 
         // Pass 4 (Toffoli stream reading y)
-        tau.pass_toffoli_in_place(&y, &mut acc);
+        pass_toffoli_in_place(&tau, &y, &mut acc);
         assert_eq!((bitvec_to_mask4(&tau), acc), expected_passes[3]);
         assert_eq!(bitvec_to_mask4(&tau), tau0_m);
         assert_eq!(acc, expected_ip2);

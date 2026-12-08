@@ -4,12 +4,12 @@
   quantum carriers directly to `Mathlib` on Lean v4.36.0:
 
   1. Exact Rational Carrier Validation (`ExactRat ↪+*o ℚ`):
-     - `PvPCore.instCommRingRobpkRat`: genuine Mathlib `CommRing` instance on `PvPCore.ExactRat`.
-     - `robpkRatToRatRingHom : PvPCore.ExactRat →+* ℚ`: faithful ring homomorphism lifted from
+     - `PvPCore.instCommRingExactRat`: genuine Mathlib `CommRing` instance on `PvPCore.ExactRat`.
+     - `exactRatToRatRingHom : PvPCore.ExactRat →+* ℚ`: faithful ring homomorphism lifted from
        `PvPCore.ExactRatRep`, preserving `0, 1, +, *, -, sub` and multiplicative inversion
-       `exactRatInv` (`robpkRatToRat_inv`), with injectivity (`robpkRatToRat_injective`),
-       surjectivity (`robpkRatToRat_surjective`), and strict / non-strict order equivalence
-       (`robpkRatToRat_lt_iff`, `robpkRatToRat_le_iff`).
+       `exactRatInv` (`exactRatToRat_inv`), with injectivity (`exactRatToRat_injective`),
+       surjectivity (`exactRatToRat_surjective`), and strict / non-strict order equivalence
+       (`exactRatToRat_lt_iff`, `exactRatToRat_le_iff`).
      - Transports `PvPCore.robpk_sequential_sampler_chain_rule` (`robpk_sequential_sampler_chain_rule_rat`)
        and `PvPCore.crk4_three_perm_4forr_chebyshev_bound` (`crk4_three_perm_4forr_chebyshev_bound_rat`)
        into native `ℚ` identities and concentration bounds.
@@ -47,9 +47,8 @@ import PvPCore.CrossedROBPk4Cliff
 import PvPCore.ScrambledExtremalAndKloosterman
 import PvPCore.PrimeKloostermanScrambling
 import PvPCore.KasamiFrobeniusJets
+import PvPBridge.RingBridge
 import PvPBridge.DyadicCrtBQL
-import PvPBridge.NaturalProofsBridge
-import PvPBridge.KolmogorovEFIBridge
 import PaperLib.Analysis.Matrix.SpectralFunction
 
 open scoped Matrix BigOperators Finset ComplexOrder
@@ -58,73 +57,12 @@ namespace PvPCore
 
 /-- Register `PvPCore.ExactRat` as a genuine Mathlib `CommRing`, reusing its constructive
 `CommRingOps` quotient operations. -/
-instance instCommRingRobpkRat : CommRing ExactRat where
-  add_assoc := CommRingOps.add_assoc
-  zero_add := CommRingOps.zero_add
-  add_zero := CommRingOps.add_zero
-  nsmul := nsmulRec
-  add_comm := CommRingOps.add_comm
-  sub_eq_add_neg := CommRingOps.sub_eq_add_neg
-  zsmul := zsmulRec
-  neg_add_cancel := CommRingOps.neg_add
-  left_distrib := CommRingOps.left_distrib
-  right_distrib := CommRingOps.right_distrib
-  zero_mul := CommRingOps.zero_mul
-  mul_zero := CommRingOps.mul_zero
-  mul_assoc := CommRingOps.mul_assoc
-  one_mul := CommRingOps.one_mul
-  mul_one := CommRingOps.mul_one
-  npow := npowRec
-  natCast n := exactRatOfInt (n : ℤ)
-  natCast_zero := rfl
-  natCast_succ n := by
-    change exactRatOfInt ((n : ℤ) + 1) = exactRatOfInt (n : ℤ) + exactRatOfInt 1
-    exact exactRatOfInt_add (n : ℤ) 1
-  intCast z := exactRatOfInt z
-  intCast_ofNat _ := rfl
-  intCast_negSucc n := by
-    change exactRatOfInt (Int.negSucc n) = -(exactRatOfInt ((n + 1 : ℕ) : ℤ))
-    rw [exactRatOfInt_eq_intCast, exactRatOfInt_eq_intCast]
-    rfl
-  mul_comm := CommRingOps.mul_comm
+instance instCommRingExactRat : CommRing ExactRat :=
+  PvPBridge.commRingOfCommRingOps ExactRat
 
 /-- Register `PvPCore.ComplexPair PvPCore.DyadicQ` (`ℤ[1/√2, i]`) as a genuine Mathlib `CommRing`. -/
-instance instCommRingComplexPairDyadicQ : CommRing (ComplexPair DyadicQ) where
-  add_assoc := CommRingOps.add_assoc
-  zero_add := CommRingOps.zero_add
-  add_zero := CommRingOps.add_zero
-  nsmul := nsmulRec
-  add_comm := CommRingOps.add_comm
-  sub_eq_add_neg := CommRingOps.sub_eq_add_neg
-  zsmul := zsmulRec
-  neg_add_cancel := CommRingOps.neg_add
-  left_distrib := CommRingOps.left_distrib
-  right_distrib := CommRingOps.right_distrib
-  zero_mul := CommRingOps.zero_mul
-  mul_zero := CommRingOps.mul_zero
-  mul_assoc := CommRingOps.mul_assoc
-  one_mul := CommRingOps.one_mul
-  mul_one := CommRingOps.mul_one
-  npow := npowRec
-  natCast n := ComplexPair.ofReal (n : DyadicQ)
-  natCast_zero := by
-    apply ComplexPair.ext <;> rfl
-  natCast_succ n := by
-    apply ComplexPair.ext
-    · change (((n + 1 : ℕ) : DyadicQ)) = (n : DyadicQ) + 1
-      exact Nat.cast_succ n
-    · change (0 : DyadicQ) = 0 + 0
-      simp
-  intCast z := ComplexPair.ofReal (z : DyadicQ)
-  intCast_ofNat _ := by
-    apply ComplexPair.ext <;> rfl
-  intCast_negSucc n := by
-    apply ComplexPair.ext
-    · change ((Int.negSucc n : ℤ) : DyadicQ) = -(((n + 1 : ℕ) : DyadicQ))
-      exact Int.cast_negSucc n
-    · change (0 : DyadicQ) = -(0 : DyadicQ)
-      simp
-  mul_comm := CommRingOps.mul_comm
+instance instCommRingComplexPairDyadicQ : CommRing (ComplexPair DyadicQ) :=
+  PvPBridge.commRingOfCommRingOps (ComplexPair DyadicQ)
 
 end PvPCore
 
@@ -135,46 +73,46 @@ namespace PvPBridge
 section RationalCarrierWeld
 
 /-- Raw fraction evaluation `num / den ∈ ℚ` on `PvPCore.ExactRatRep`. -/
-def robpkRatRepToRat (x : PvPCore.ExactRatRep) : ℚ :=
+def exactRatRepToRat (x : PvPCore.ExactRatRep) : ℚ :=
   (x.num : ℚ) / (x.den : ℚ)
 
-theorem robpkRatRepToRat_congr {x y : PvPCore.ExactRatRep} (h : x ≈ y) :
-    robpkRatRepToRat x = robpkRatRepToRat y := by
+theorem exactRatRepToRat_congr {x y : PvPCore.ExactRatRep} (h : x ≈ y) :
+    exactRatRepToRat x = exactRatRepToRat y := by
   have hx : (x.den : ℚ) ≠ 0 := Int.cast_ne_zero.mpr (Int.ne_of_gt x.denPos)
   have hy : (y.den : ℚ) ≠ 0 := Int.cast_ne_zero.mpr (Int.ne_of_gt y.denPos)
-  unfold robpkRatRepToRat
+  unfold exactRatRepToRat
   rw [div_eq_div_iff hx hy]
   exact_mod_cast h
 
 /-- Exact quotient lift `PvPCore.ExactRat → ℚ`. -/
-def robpkRatToRat : PvPCore.ExactRat → ℚ :=
-  Quotient.lift robpkRatRepToRat (fun _ _ h => robpkRatRepToRat_congr h)
+def exactRatToRat : PvPCore.ExactRat → ℚ :=
+  Quotient.lift exactRatRepToRat (fun _ _ h => exactRatRepToRat_congr h)
 
 @[simp]
-theorem robpkRatToRat_mk (x : PvPCore.ExactRatRep) :
-    robpkRatToRat (PvPCore.exactRatMk x) = (x.num : ℚ) / (x.den : ℚ) := rfl
+theorem exactRatToRat_mk (x : PvPCore.ExactRatRep) :
+    exactRatToRat (PvPCore.exactRatMk x) = (x.num : ℚ) / (x.den : ℚ) := rfl
 
-private theorem robpk_ratMk_eq_ratDiv (x : PvPCore.ExactRatRep) :
+private theorem exactRatMk_eq_ratDiv (x : PvPCore.ExactRatRep) :
     PvPCore.exactRatMk x = PvPCore.exactRatDiv x.num x.den (Int.ne_of_gt x.denPos) := by
   unfold PvPCore.exactRatDiv PvPCore.exactRatMk
   simp [x.denPos]
 
-private theorem robpk_ratOfInt_mul_mk (x : PvPCore.ExactRatRep) :
+private theorem exactRatOfInt_mul_mk (x : PvPCore.ExactRatRep) :
     PvPCore.exactRatOfInt x.den * PvPCore.exactRatMk x = PvPCore.exactRatOfInt x.num := by
-  rw [robpk_ratMk_eq_ratDiv x]
+  rw [exactRatMk_eq_ratDiv x]
   exact PvPCore.exactRatDiv_mul_cancel x.num x.den (Int.ne_of_gt x.denPos)
 
-private theorem robpk_ratOfInt_ne_zero_of_pos {d : ℤ} (hd : 0 < d) :
+private theorem exactRatOfInt_ne_zero_of_pos {d : ℤ} (hd : 0 < d) :
     PvPCore.exactRatOfInt d ≠ 0 :=
   (PvPCore.LinearOrderedCommRing.ne_of_lt (PvPCore.exactRatOfInt_pos hd)).symm
 
-private theorem robpk_eq_mk_of_den_mul {q : PvPCore.ExactRat} {n d : ℤ}
+private theorem exactRat_eq_mk_of_den_mul {q : PvPCore.ExactRat} {n d : ℤ}
     (hd : 0 < d) (h : PvPCore.exactRatOfInt d * q = PvPCore.exactRatOfInt n) :
     q = PvPCore.exactRatMk ⟨n, d, hd⟩ := by
   let r : PvPCore.ExactRat := PvPCore.exactRatMk ⟨n, d, hd⟩
   have hr : PvPCore.exactRatOfInt d * r = PvPCore.exactRatOfInt n :=
-    robpk_ratOfInt_mul_mk ⟨n, d, hd⟩
-  have hd_ne : PvPCore.exactRatOfInt d ≠ 0 := robpk_ratOfInt_ne_zero_of_pos hd
+    exactRatOfInt_mul_mk ⟨n, d, hd⟩
+  have hd_ne : PvPCore.exactRatOfInt d ≠ 0 := exactRatOfInt_ne_zero_of_pos hd
   have hinv := PvPCore.exactRat_mul_inv_cancel hd_ne
   calc
     q = 1 * q := (one_mul q).symm
@@ -190,28 +128,28 @@ private theorem robpk_eq_mk_of_den_mul {q : PvPCore.ExactRat} {n d : ℤ}
     _ = r := one_mul r
 
 @[simp]
-theorem robpkRatToRat_ofInt (n : ℤ) :
-    robpkRatToRat (PvPCore.exactRatOfInt n) = (n : ℚ) := by
+theorem exactRatToRat_ofInt (n : ℤ) :
+    exactRatToRat (PvPCore.exactRatOfInt n) = (n : ℚ) := by
   change (n : ℚ) / ((1 : ℤ) : ℚ) = (n : ℚ)
   simp
 
 @[simp]
-theorem robpkRatToRat_zero : robpkRatToRat 0 = 0 := by
-  change robpkRatToRat (PvPCore.exactRatOfInt 0) = 0
+theorem exactRatToRat_zero : exactRatToRat 0 = 0 := by
+  change exactRatToRat (PvPCore.exactRatOfInt 0) = 0
   simp
 
 @[simp]
-theorem robpkRatToRat_one : robpkRatToRat 1 = 1 := by
-  change robpkRatToRat (PvPCore.exactRatOfInt 1) = 1
+theorem exactRatToRat_one : exactRatToRat 1 = 1 := by
+  change exactRatToRat (PvPCore.exactRatOfInt 1) = 1
   simp
 
-theorem robpkRatToRat_add (a b : PvPCore.ExactRat) :
-    robpkRatToRat (a + b) = robpkRatToRat a + robpkRatToRat b := by
+theorem exactRatToRat_add (a b : PvPCore.ExactRat) :
+    exactRatToRat (a + b) = exactRatToRat a + exactRatToRat b := by
   refine Quotient.inductionOn₂ a b fun x y => ?_
-  change robpkRatToRat (PvPCore.exactRatMk x + PvPCore.exactRatMk y) =
-    robpkRatToRat (PvPCore.exactRatMk x) + robpkRatToRat (PvPCore.exactRatMk y)
-  have hx := robpk_ratOfInt_mul_mk x
-  have hy := robpk_ratOfInt_mul_mk y
+  change exactRatToRat (PvPCore.exactRatMk x + PvPCore.exactRatMk y) =
+    exactRatToRat (PvPCore.exactRatMk x) + exactRatToRat (PvPCore.exactRatMk y)
+  have hx := exactRatOfInt_mul_mk x
+  have hy := exactRatOfInt_mul_mk y
   have hden : 0 < x.den * y.den := Int.mul_pos x.denPos y.denPos
   have hmul :
       PvPCore.exactRatOfInt (x.den * y.den) * (PvPCore.exactRatMk x + PvPCore.exactRatMk y) =
@@ -227,20 +165,20 @@ theorem robpkRatToRat_add (a b : PvPCore.ExactRat) :
       _ = PvPCore.exactRatOfInt (x.num * y.den + y.num * x.den) := by
           rw [PvPCore.exactRatOfInt_add, PvPCore.exactRatOfInt_mul, PvPCore.exactRatOfInt_mul]
           ring
-  rw [robpk_eq_mk_of_den_mul hden hmul, robpkRatToRat_mk, robpkRatToRat_mk, robpkRatToRat_mk]
+  rw [exactRat_eq_mk_of_den_mul hden hmul, exactRatToRat_mk, exactRatToRat_mk, exactRatToRat_mk]
   have hxd : (x.den : ℚ) ≠ 0 := Int.cast_ne_zero.mpr (Int.ne_of_gt x.denPos)
   have hyd : (y.den : ℚ) ≠ 0 := Int.cast_ne_zero.mpr (Int.ne_of_gt y.denPos)
   rw [div_add_div _ _ hxd hyd]
   push_cast
   ring
 
-theorem robpkRatToRat_mul (a b : PvPCore.ExactRat) :
-    robpkRatToRat (a * b) = robpkRatToRat a * robpkRatToRat b := by
+theorem exactRatToRat_mul (a b : PvPCore.ExactRat) :
+    exactRatToRat (a * b) = exactRatToRat a * exactRatToRat b := by
   refine Quotient.inductionOn₂ a b fun x y => ?_
-  change robpkRatToRat (PvPCore.exactRatMk x * PvPCore.exactRatMk y) =
-    robpkRatToRat (PvPCore.exactRatMk x) * robpkRatToRat (PvPCore.exactRatMk y)
-  have hx := robpk_ratOfInt_mul_mk x
-  have hy := robpk_ratOfInt_mul_mk y
+  change exactRatToRat (PvPCore.exactRatMk x * PvPCore.exactRatMk y) =
+    exactRatToRat (PvPCore.exactRatMk x) * exactRatToRat (PvPCore.exactRatMk y)
+  have hx := exactRatOfInt_mul_mk x
+  have hy := exactRatOfInt_mul_mk y
   have hden : 0 < x.den * y.den := Int.mul_pos x.denPos y.denPos
   have hmul :
       PvPCore.exactRatOfInt (x.den * y.den) * (PvPCore.exactRatMk x * PvPCore.exactRatMk y) =
@@ -253,32 +191,32 @@ theorem robpkRatToRat_mul (a b : PvPCore.ExactRat) :
           ring
       _ = PvPCore.exactRatOfInt x.num * PvPCore.exactRatOfInt y.num := by rw [hx, hy]
       _ = PvPCore.exactRatOfInt (x.num * y.num) := (PvPCore.exactRatOfInt_mul _ _).symm
-  rw [robpk_eq_mk_of_den_mul hden hmul, robpkRatToRat_mk, robpkRatToRat_mk, robpkRatToRat_mk]
+  rw [exactRat_eq_mk_of_den_mul hden hmul, exactRatToRat_mk, exactRatToRat_mk, exactRatToRat_mk]
   push_cast
   exact (div_mul_div_comm (x.num : ℚ) (x.den : ℚ) (y.num : ℚ) (y.den : ℚ)).symm
 
 /-- Bundled Mathlib ring homomorphism `PvPCore.ExactRat →+* ℚ`. -/
-def robpkRatToRatRingHom : PvPCore.ExactRat →+* ℚ where
-  toFun := robpkRatToRat
-  map_one' := robpkRatToRat_one
-  map_mul' := robpkRatToRat_mul
-  map_zero' := robpkRatToRat_zero
-  map_add' := robpkRatToRat_add
+def exactRatToRatRingHom : PvPCore.ExactRat →+* ℚ where
+  toFun := exactRatToRat
+  map_one' := exactRatToRat_one
+  map_mul' := exactRatToRat_mul
+  map_zero' := exactRatToRat_zero
+  map_add' := exactRatToRat_add
 
 @[simp]
-theorem robpkRatToRatRingHom_apply (q : PvPCore.ExactRat) :
-    robpkRatToRatRingHom q = robpkRatToRat q := rfl
+theorem exactRatToRatRingHom_apply (q : PvPCore.ExactRat) :
+    exactRatToRatRingHom q = exactRatToRat q := rfl
 
-theorem robpkRatToRat_neg (a : PvPCore.ExactRat) :
-    robpkRatToRat (-a) = -robpkRatToRat a :=
-  map_neg robpkRatToRatRingHom a
+theorem exactRatToRat_neg (a : PvPCore.ExactRat) :
+    exactRatToRat (-a) = -exactRatToRat a :=
+  map_neg exactRatToRatRingHom a
 
-theorem robpkRatToRat_sub (a b : PvPCore.ExactRat) :
-    robpkRatToRat (a - b) = robpkRatToRat a - robpkRatToRat b :=
-  map_sub robpkRatToRatRingHom a b
+theorem exactRatToRat_sub (a b : PvPCore.ExactRat) :
+    exactRatToRat (a - b) = exactRatToRat a - exactRatToRat b :=
+  map_sub exactRatToRatRingHom a b
 
-/-- Injectivity of `robpkRatToRatRingHom : PvPCore.ExactRat →+* ℚ`. -/
-theorem robpkRatToRat_injective : Function.Injective robpkRatToRatRingHom := by
+/-- Injectivity of `exactRatToRatRingHom : PvPCore.ExactRat →+* ℚ`. -/
+theorem exactRatToRat_injective : Function.Injective exactRatToRatRingHom := by
   intro a b h
   refine Quotient.inductionOn₂ a b (fun x y hxy => ?_) h
   change (x.num : ℚ) / (x.den : ℚ) = (y.num : ℚ) / (y.den : ℚ) at hxy
@@ -289,36 +227,34 @@ theorem robpkRatToRat_injective : Function.Injective robpkRatToRatRingHom := by
   have hcross : x.num * y.den = y.num * x.den := by exact_mod_cast hcross_q
   exact Quotient.sound hcross
 
-/-- Surjectivity of `robpkRatToRatRingHom : PvPCore.ExactRat →+* ℚ`, showing that
+/-- Surjectivity of `exactRatToRatRingHom : PvPCore.ExactRat →+* ℚ`, showing that
 `PvPCore.ExactRat` is canonically isomorphic as a ring to Mathlib's `ℚ`. -/
-theorem robpkRatToRat_surjective : Function.Surjective robpkRatToRatRingHom := by
+theorem exactRatToRat_surjective : Function.Surjective exactRatToRatRingHom := by
   intro q
   refine ⟨PvPCore.exactRatMk ⟨q.num, (q.den : ℤ), Int.natCast_pos.mpr q.pos⟩, ?_⟩
   change (q.num : ℚ) / ((q.den : ℤ) : ℚ) = q
   simpa using Rat.num_div_den q
 
-/-- Compatibility of `robpkRatToRatRingHom` with `PvPCore.exactRatInv` (including `0⁻¹ = 0`). -/
-theorem robpkRatToRat_inv (q : PvPCore.ExactRat) :
-    robpkRatToRatRingHom (PvPCore.exactRatInv q) = (robpkRatToRatRingHom q)⁻¹ := by
+/-- Compatibility of `exactRatToRatRingHom` with `PvPCore.exactRatInv` (including `0⁻¹ = 0`). -/
+theorem exactRatToRat_inv (q : PvPCore.ExactRat) :
+    exactRatToRatRingHom (PvPCore.exactRatInv q) = (exactRatToRatRingHom q)⁻¹ := by
   by_cases hq : q = 0
   · subst hq
     have h0 : PvPCore.exactRatInv 0 = 0 := by decide
     rw [h0, map_zero, inv_zero]
-  · have hmul := congrArg robpkRatToRatRingHom (PvPCore.exactRat_mul_inv_cancel hq)
+  · have hmul := congrArg exactRatToRatRingHom (PvPCore.exactRat_mul_inv_cancel hq)
     rw [map_mul, map_one] at hmul
-    have hq_rat : robpkRatToRatRingHom q ≠ 0 := fun h0 =>
-      hq (robpkRatToRat_injective (h0.trans (map_zero robpkRatToRatRingHom).symm))
     exact eq_inv_of_mul_eq_one_right hmul
 
 @[simp]
-theorem robpkRatToRat_ratDiv (a b : ℤ) (hb : b ≠ 0) :
-    robpkRatToRatRingHom (PvPCore.exactRatDiv a b hb) = (a : ℚ) / (b : ℚ) := by
-  rw [PvPCore.exactRatDiv_eq_mul_inv, map_mul, robpkRatToRat_inv]
-  change robpkRatToRat (PvPCore.exactRatOfInt a) *
-      (robpkRatToRat (PvPCore.exactRatOfInt b))⁻¹ = (a : ℚ) / (b : ℚ)
-  rw [robpkRatToRat_ofInt, robpkRatToRat_ofInt, div_eq_mul_inv]
+theorem exactRatToRat_ratDiv (a b : ℤ) (hb : b ≠ 0) :
+    exactRatToRatRingHom (PvPCore.exactRatDiv a b hb) = (a : ℚ) / (b : ℚ) := by
+  rw [PvPCore.exactRatDiv_eq_mul_inv, map_mul, exactRatToRat_inv]
+  change exactRatToRat (PvPCore.exactRatOfInt a) *
+      (exactRatToRat (PvPCore.exactRatOfInt b))⁻¹ = (a : ℚ) / (b : ℚ)
+  rw [exactRatToRat_ofInt, exactRatToRat_ofInt, div_eq_mul_inv]
 
-private theorem robpk_ratOfInt_pos_iff (z : ℤ) :
+private theorem exactRatOfInt_pos_iff (z : ℤ) :
     (0 : PvPCore.ExactRat) < PvPCore.exactRatOfInt z ↔ 0 < z := by
   constructor
   · intro hz
@@ -337,8 +273,8 @@ private theorem robpk_ratOfInt_pos_iff (z : ℤ) :
   · exact PvPCore.exactRatOfInt_pos
 
 /-- Exact strict-order preservation and reflection between `PvPCore.ExactRat` and `ℚ`. -/
-theorem robpkRatToRat_lt_iff (a b : PvPCore.ExactRat) :
-    a < b ↔ robpkRatToRatRingHom a < robpkRatToRatRingHom b := by
+theorem exactRatToRat_lt_iff (a b : PvPCore.ExactRat) :
+    a < b ↔ exactRatToRatRingHom a < exactRatToRatRingHom b := by
   refine Quotient.inductionOn₂ a b fun x y => ?_
   change PvPCore.exactRatMk x < PvPCore.exactRatMk y ↔
     (x.num : ℚ) / (x.den : ℚ) < (y.num : ℚ) / (y.den : ℚ)
@@ -353,7 +289,7 @@ theorem robpkRatToRat_lt_iff (a b : PvPCore.ExactRat) :
           rw [PvPCore.exactRatOfInt_mul]
           ring
       _ = PvPCore.exactRatOfInt y.den * PvPCore.exactRatOfInt x.num := by
-          rw [robpk_ratOfInt_mul_mk]
+          rw [exactRatOfInt_mul_mk]
       _ = PvPCore.exactRatOfInt (x.num * y.den) := by
           rw [← PvPCore.exactRatOfInt_mul]
           ring_nf
@@ -365,7 +301,7 @@ theorem robpkRatToRat_lt_iff (a b : PvPCore.ExactRat) :
           rw [PvPCore.exactRatOfInt_mul]
           ring
       _ = PvPCore.exactRatOfInt x.den * PvPCore.exactRatOfInt y.num := by
-          rw [robpk_ratOfInt_mul_mk]
+          rw [exactRatOfInt_mul_mk]
       _ = PvPCore.exactRatOfInt (y.num * x.den) := by
           rw [← PvPCore.exactRatOfInt_mul]
           ring_nf
@@ -375,17 +311,17 @@ theorem robpkRatToRat_lt_iff (a b : PvPCore.ExactRat) :
     constructor
     · intro hlt
       rw [← hL, ← hR]
-      exact PvPCore.mul_lt_mul_of_pos_left_ord hd_rat_pos hlt
+      exact PvPCore.mul_lt_mul_of_pos_left hd_rat_pos hlt
     · intro hlt
       rw [← hL, ← hR] at hlt
       exact PvPCore.lt_of_mul_lt_mul_left_pos hd_rat_pos hlt
   have hsub_eq :
       PvPCore.exactRatOfInt (y.num * x.den) - PvPCore.exactRatOfInt (x.num * y.den) =
         PvPCore.exactRatOfInt (y.num * x.den - x.num * y.den) := by
-    change ((y.num * x.den : ℤ) : PvPCore.ExactRat) - ((x.num * y.den : ℤ) : PvPCore.ExactRat) =
-      ((y.num * x.den - x.num * y.den : ℤ) : PvPCore.ExactRat)
-    exact (Int.cast_sub _ _).symm
-  rw [hmul_iff, ← PvPCore.LinearOrderedCommRing.sub_pos_iff, hsub_eq, robpk_ratOfInt_pos_iff]
+    rw [PvPCore.exactRatOfInt_eq_intCast, PvPCore.exactRatOfInt_eq_intCast,
+      PvPCore.exactRatOfInt_eq_intCast]
+    exact (PvPCore.CommRingOps.intCast_sub _ _).symm
+  rw [hmul_iff, ← PvPCore.LinearOrderedCommRing.sub_pos_iff, hsub_eq, exactRatOfInt_pos_iff]
   have hxd_q : (0 : ℚ) < (x.den : ℚ) := Int.cast_pos.mpr x.denPos
   have hyd_q : (0 : ℚ) < (y.den : ℚ) := Int.cast_pos.mpr y.denPos
   rw [div_lt_div_iff₀ hxd_q hyd_q]
@@ -398,24 +334,24 @@ theorem robpkRatToRat_lt_iff (a b : PvPCore.ExactRat) :
     omega
 
 /-- Exact non-strict order preservation and reflection between `PvPCore.ExactRat` and `ℚ`. -/
-theorem robpkRatToRat_le_iff (a b : PvPCore.ExactRat) :
-    PvPCore.LinearOrderedCommRing.le a b ↔ robpkRatToRatRingHom a ≤ robpkRatToRatRingHom b := by
+theorem exactRatToRat_le_iff (a b : PvPCore.ExactRat) :
+    PvPCore.LinearOrderedCommRing.le a b ↔ exactRatToRatRingHom a ≤ exactRatToRatRingHom b := by
   unfold PvPCore.LinearOrderedCommRing.le
-  rw [le_iff_lt_or_eq, robpkRatToRat_lt_iff, robpkRatToRat_injective.eq_iff]
+  rw [le_iff_lt_or_eq, exactRatToRat_lt_iff, exactRatToRat_injective.eq_iff]
 
-theorem robpkRatToRat_finProd :
+theorem exactRatToRat_finProd :
     ∀ {n : ℕ} (f : Fin n → PvPCore.ExactRat),
-      robpkRatToRatRingHom (PvPCore.robpk_ratFinProd f) =
-        ∏ k : Fin n, robpkRatToRatRingHom (f k)
-  | 0, _ => by simp [PvPCore.robpk_ratFinProd]
+      exactRatToRatRingHom (PvPCore.finProd f) =
+        ∏ k : Fin n, exactRatToRatRingHom (f k)
+  | 0, _ => by simp [PvPCore.finProd]
   | n + 1, f => by
-      simp only [PvPCore.robpk_ratFinProd, map_mul, robpkRatToRat_finProd, Fin.prod_univ_castSucc]
+      simp only [PvPCore.finProd, map_mul, exactRatToRat_finProd, Fin.prod_univ_castSucc]
 
-theorem robpkRatToRat_3forrProb {n : ℕ} (f1 : (Fin n → Bool) → Bool) (y : Fin n → Bool) :
-    robpkRatToRatRingHom (PvPCore.robpk_3forrProb f1 y) =
+theorem exactRatToRat_robpk_3forrProb {n : ℕ} (f1 : (Fin n → Bool) → Bool) (y : Fin n → Bool) :
+    exactRatToRatRingHom (PvPCore.robpk_3forrProb f1 y) =
       (PvPCore.boolWalshInt f1 y : ℚ) ^ 2 / (2 : ℚ) ^ (2 * n) := by
   unfold PvPCore.robpk_3forrProb
-  rw [robpkRatToRat_ratDiv]
+  rw [exactRatToRat_ratDiv]
   push_cast
   rw [sq]
 
@@ -425,10 +361,10 @@ In Mathlib's `ℚ`, the product over `k : Fin n` of the sequential conditional R
 `(boolWalshInt P.eval y : ℚ) ^ 2 / 2 ^ (2 * n)`. -/
 theorem robpk_sequential_sampler_chain_rule_rat {n w : ℕ}
     (P : PvPCore.ROBP n w) (y : Fin n → Bool) :
-    (∏ k : Fin n, robpkRatToRatRingHom (PvPCore.robpk_seqCondBitProb P k.val k.isLt y)) =
+    (∏ k : Fin n, exactRatToRatRingHom (PvPCore.robpk_seqCondBitProb P k.val k.isLt y)) =
       (PvPCore.boolWalshInt P.eval y : ℚ) ^ 2 / (2 : ℚ) ^ (2 * n) := by
-  rw [← robpkRatToRat_finProd, PvPCore.robpk_sequential_sampler_chain_rule,
-      robpkRatToRat_3forrProb]
+  rw [← exactRatToRat_finProd, PvPCore.robpk_sequential_sampler_chain_rule,
+      exactRatToRat_robpk_3forrProb]
 
 /-- **Exact `ℚ` Transport of `PvPCore.crk4_three_perm_4forr_chebyshev_bound`**:
 In Mathlib's `ℚ`, the `B`-sample Chebyshev bad-event probability `badProb` for three-permutation
@@ -445,19 +381,19 @@ theorem crk4_three_perm_4forr_chebyshev_bound_rat {n B : ℕ} (hB : 1 ≤ B)
         (diff * diff)
     let badProb := PvPCore.robpk_batchSum (R := PvPCore.ExactRat) (n := n) (B := B)
       (fun ys => if bad ys then PvPCore.robpk_batchWeight (PvPCore.robpk_3forrProb f1) ys else 0)
-    (B : ℚ) * (robpkRatToRatRingHom ε) ^ 2 * robpkRatToRatRingHom badProb ≤ 1 := by
+    (B : ℚ) * (exactRatToRatRingHom ε) ^ 2 * exactRatToRatRingHom badProb ≤ 1 := by
   intro μ bad badProb
   have hcore := PvPCore.crk4_three_perm_4forr_chebyshev_bound hB f1 f2 f3 f4 ε
-  have hrat := (robpkRatToRat_le_iff _ _).mp hcore
+  have hrat := (exactRatToRat_le_iff _ _).mp hcore
   have hB_eq : (PvPCore.CommRingOps.intCast (B : ℤ) : PvPCore.ExactRat) =
       PvPCore.exactRatOfInt (B : ℤ) := (PvPCore.exactRatOfInt_eq_intCast (B : ℤ)).symm
   have houter :
-      robpkRatToRatRingHom
+      exactRatToRatRingHom
           ((PvPCore.CommRingOps.intCast (B : ℤ) : PvPCore.ExactRat) * (ε * ε) * badProb) =
-        (B : ℚ) * (robpkRatToRatRingHom ε) ^ 2 * robpkRatToRatRingHom badProb := by
+        (B : ℚ) * (exactRatToRatRingHom ε) ^ 2 * exactRatToRatRingHom badProb := by
     rw [map_mul, map_mul, map_mul, ← sq, hB_eq,
-        robpkRatToRatRingHom_apply (PvPCore.exactRatOfInt (B : ℤ)),
-        robpkRatToRat_ofInt, Int.cast_natCast]
+        exactRatToRatRingHom_apply (PvPCore.exactRatOfInt (B : ℤ)),
+        exactRatToRat_ofInt, Int.cast_natCast]
   rwa [houter, map_one] at hrat
 
 end RationalCarrierWeld
@@ -805,137 +741,140 @@ end DyadicAndComplexWeld
 
 section FiniteFieldWelds
 
-/-- Wrapper type around `Fin 16` equipping `PvPCore`'s bit-sliced `F_16 = F_2[t]/(t^4 + t + 1)`
-operations (`sek_xor16`, `sek_gf16_mul`, `sek_gf16_inv`) with Mathlib's `Field` hierarchy. -/
+/-- Minimal characteristic-2 finite-field specification on `Fin N` (`1 < N`), shared by
+`BridgeGF16` (`N = 16`) and `BridgeGF32` (`N = 32`). -/
+structure Char2FinFieldOps (N : ℕ) where
+  hN : 1 < N
+  add : Fin N → Fin N → Fin N
+  mul : Fin N → Fin N → Fin N
+  inv : Fin N → Fin N
+  add_assoc : ∀ a b c, add (add a b) c = add a (add b c)
+  add_comm : ∀ a b, add a b = add b a
+  zero_add : ∀ a, add ⟨0, by omega⟩ a = a
+  add_self : ∀ a, add a a = ⟨0, by omega⟩
+  mul_assoc : ∀ a b c, mul (mul a b) c = mul a (mul b c)
+  mul_comm : ∀ a b, mul a b = mul b a
+  one_mul : ∀ a, mul ⟨1, hN⟩ a = a
+  zero_mul : ∀ a, mul ⟨0, by omega⟩ a = ⟨0, by omega⟩
+  left_distrib : ∀ a b c, mul a (add b c) = add (mul a b) (mul a c)
+  mul_inv : ∀ a, a ≠ ⟨0, by omega⟩ → mul a (inv a) = ⟨1, hN⟩
+  inv_zero : inv ⟨0, by omega⟩ = ⟨0, by omega⟩
+
+/-- Generic Mathlib `Field` / `Fintype` / `CharP _ 2` carrier wrapping `Fin N` with a
+`Char2FinFieldOps N` specification. -/
 @[ext]
-structure BridgeGF16 where
-  val : Fin 16
+structure FinChar2Field {N : ℕ} (ops : Char2FinFieldOps N) where
+  val : Fin N
   deriving DecidableEq, Repr
 
-/-- Canonical equivalence `BridgeGF16 ≃ Fin 16`. -/
-def bridgeGF16EquivFin16 : BridgeGF16 ≃ Fin 16 where
-  toFun := BridgeGF16.val
-  invFun := BridgeGF16.mk
+/-- Canonical equivalence `FinChar2Field ops ≃ Fin N`. -/
+def finChar2FieldEquivFin {N : ℕ} (ops : Char2FinFieldOps N) : FinChar2Field ops ≃ Fin N where
+  toFun := FinChar2Field.val
+  invFun := FinChar2Field.mk
   left_inv _ := rfl
   right_inv _ := rfl
 
-instance : Fintype BridgeGF16 :=
-  Fintype.ofEquiv (Fin 16) bridgeGF16EquivFin16.symm
+instance {N : ℕ} (ops : Char2FinFieldOps N) : Fintype (FinChar2Field ops) :=
+  Fintype.ofEquiv (Fin N) (finChar2FieldEquivFin ops).symm
 
 @[simp]
-theorem card_bridgeGF16 : Fintype.card BridgeGF16 = 16 := by
-  rw [Fintype.card_congr bridgeGF16EquivFin16, Fintype.card_fin]
+theorem card_finChar2Field {N : ℕ} (ops : Char2FinFieldOps N) :
+    Fintype.card (FinChar2Field ops) = N := by
+  rw [Fintype.card_congr (finChar2FieldEquivFin ops), Fintype.card_fin]
 
-instance : Zero BridgeGF16 := ⟨⟨⟨0, by decide⟩⟩⟩
-instance : One BridgeGF16 := ⟨⟨⟨1, by decide⟩⟩⟩
-instance : Add BridgeGF16 := ⟨fun a b => ⟨PvPCore.sek_xor16 a.val b.val⟩⟩
-instance : Neg BridgeGF16 := ⟨fun a => a⟩
-instance : Sub BridgeGF16 := ⟨fun a b => ⟨PvPCore.sek_xor16 a.val b.val⟩⟩
-instance : Mul BridgeGF16 := ⟨fun a b => ⟨PvPCore.sek_gf16_mul a.val b.val⟩⟩
-instance : Inv BridgeGF16 := ⟨fun a => ⟨PvPCore.sek_gf16_inv a.val⟩⟩
+instance {N : ℕ} (ops : Char2FinFieldOps N) : Zero (FinChar2Field ops) := ⟨⟨⟨0, by have := ops.hN; omega⟩⟩⟩
+instance {N : ℕ} (ops : Char2FinFieldOps N) : One (FinChar2Field ops) := ⟨⟨⟨1, ops.hN⟩⟩⟩
+instance {N : ℕ} (ops : Char2FinFieldOps N) : Add (FinChar2Field ops) := ⟨fun a b => ⟨ops.add a.val b.val⟩⟩
+instance {N : ℕ} (ops : Char2FinFieldOps N) : Neg (FinChar2Field ops) := ⟨fun a => a⟩
+instance {N : ℕ} (ops : Char2FinFieldOps N) : Sub (FinChar2Field ops) := ⟨fun a b => ⟨ops.add a.val b.val⟩⟩
+instance {N : ℕ} (ops : Char2FinFieldOps N) : Mul (FinChar2Field ops) := ⟨fun a b => ⟨ops.mul a.val b.val⟩⟩
+instance {N : ℕ} (ops : Char2FinFieldOps N) : Inv (FinChar2Field ops) := ⟨fun a => ⟨ops.inv a.val⟩⟩
 
-private theorem gf16_xor_assoc :
-    ∀ a b c : Fin 16,
-      PvPCore.sek_xor16 (PvPCore.sek_xor16 a b) c =
-        PvPCore.sek_xor16 a (PvPCore.sek_xor16 b c) := by decide +kernel
-
-private theorem gf16_xor_comm :
-    ∀ a b : Fin 16, PvPCore.sek_xor16 a b = PvPCore.sek_xor16 b a := by decide +kernel
-
-private theorem gf16_zero_xor :
-    ∀ a : Fin 16, PvPCore.sek_xor16 ⟨0, by decide⟩ a = a := by decide +kernel
-
-private theorem gf16_xor_zero :
-    ∀ a : Fin 16, PvPCore.sek_xor16 a ⟨0, by decide⟩ = a := by decide +kernel
-
-private theorem gf16_xor_self :
-    ∀ a : Fin 16, PvPCore.sek_xor16 a a = ⟨0, by decide⟩ := by decide +kernel
-
-private theorem gf16_mul_assoc :
-    ∀ a b c : Fin 16,
-      PvPCore.sek_gf16_mul (PvPCore.sek_gf16_mul a b) c =
-        PvPCore.sek_gf16_mul a (PvPCore.sek_gf16_mul b c) := by decide +kernel
-
-private theorem gf16_mul_comm :
-    ∀ a b : Fin 16, PvPCore.sek_gf16_mul a b = PvPCore.sek_gf16_mul b a := by decide +kernel
-
-private theorem gf16_one_mul :
-    ∀ a : Fin 16, PvPCore.sek_gf16_mul ⟨1, by decide⟩ a = a := by decide +kernel
-
-private theorem gf16_mul_one :
-    ∀ a : Fin 16, PvPCore.sek_gf16_mul a ⟨1, by decide⟩ = a := by decide +kernel
-
-private theorem gf16_zero_mul :
-    ∀ a : Fin 16, PvPCore.sek_gf16_mul ⟨0, by decide⟩ a = ⟨0, by decide⟩ := by decide +kernel
-
-private theorem gf16_mul_zero :
-    ∀ a : Fin 16, PvPCore.sek_gf16_mul a ⟨0, by decide⟩ = ⟨0, by decide⟩ := by decide +kernel
-
-private theorem gf16_left_distrib :
-    ∀ a b c : Fin 16,
-      PvPCore.sek_gf16_mul a (PvPCore.sek_xor16 b c) =
-        PvPCore.sek_xor16 (PvPCore.sek_gf16_mul a b) (PvPCore.sek_gf16_mul a c) := by
-  decide +kernel
-
-private theorem gf16_right_distrib :
-    ∀ a b c : Fin 16,
-      PvPCore.sek_gf16_mul (PvPCore.sek_xor16 a b) c =
-        PvPCore.sek_xor16 (PvPCore.sek_gf16_mul a c) (PvPCore.sek_gf16_mul b c) := by
-  decide +kernel
-
-private theorem gf16_mul_inv :
-    ∀ a : Fin 16, a ≠ ⟨0, by decide⟩ →
-      PvPCore.sek_gf16_mul a (PvPCore.sek_gf16_inv a) = ⟨1, by decide⟩ := by
-  decide +kernel
-
-private theorem gf16_inv_zero :
-    PvPCore.sek_gf16_inv ⟨0, by decide⟩ = ⟨0, by decide⟩ := by decide +kernel
-
-instance instCommRingBridgeGF16 : CommRing BridgeGF16 where
-  add_assoc a b c := BridgeGF16.ext (gf16_xor_assoc a.val b.val c.val)
-  zero_add a := BridgeGF16.ext (gf16_zero_xor a.val)
-  add_zero a := BridgeGF16.ext (gf16_xor_zero a.val)
+instance instCommRingFinChar2Field {N : ℕ} (ops : Char2FinFieldOps N) :
+    CommRing (FinChar2Field ops) where
+  add_assoc a b c := FinChar2Field.ext (ops.add_assoc a.val b.val c.val)
+  zero_add a := FinChar2Field.ext (ops.zero_add a.val)
+  add_zero a := FinChar2Field.ext ((ops.add_comm a.val _).trans (ops.zero_add a.val))
   nsmul := nsmulRec
-  add_comm a b := BridgeGF16.ext (gf16_xor_comm a.val b.val)
+  add_comm a b := FinChar2Field.ext (ops.add_comm a.val b.val)
   sub_eq_add_neg _ _ := rfl
   zsmul := zsmulRec
-  neg_add_cancel a := BridgeGF16.ext (gf16_xor_self a.val)
-  left_distrib a b c := BridgeGF16.ext (gf16_left_distrib a.val b.val c.val)
-  right_distrib a b c := BridgeGF16.ext (gf16_right_distrib a.val b.val c.val)
-  zero_mul a := BridgeGF16.ext (gf16_zero_mul a.val)
-  mul_zero a := BridgeGF16.ext (gf16_mul_zero a.val)
-  mul_assoc a b c := BridgeGF16.ext (gf16_mul_assoc a.val b.val c.val)
-  one_mul a := BridgeGF16.ext (gf16_one_mul a.val)
-  mul_one a := BridgeGF16.ext (gf16_mul_one a.val)
+  neg_add_cancel a := FinChar2Field.ext (ops.add_self a.val)
+  left_distrib a b c := FinChar2Field.ext (ops.left_distrib a.val b.val c.val)
+  right_distrib a b c := FinChar2Field.ext (by
+    change ops.mul (ops.add a.val b.val) c.val = ops.add (ops.mul a.val c.val) (ops.mul b.val c.val)
+    rw [ops.mul_comm, ops.left_distrib, ops.mul_comm c.val a.val, ops.mul_comm c.val b.val])
+  zero_mul a := FinChar2Field.ext (ops.zero_mul a.val)
+  mul_zero a := FinChar2Field.ext ((ops.mul_comm a.val _).trans (ops.zero_mul a.val))
+  mul_assoc a b c := FinChar2Field.ext (ops.mul_assoc a.val b.val c.val)
+  one_mul a := FinChar2Field.ext (ops.one_mul a.val)
+  mul_one a := FinChar2Field.ext ((ops.mul_comm a.val _).trans (ops.one_mul a.val))
   npow := npowRec
-  mul_comm a b := BridgeGF16.ext (gf16_mul_comm a.val b.val)
+  mul_comm a b := FinChar2Field.ext (ops.mul_comm a.val b.val)
 
-/-- Genuine Mathlib `Field` instance on `BridgeGF16`. -/
-instance instFieldBridgeGF16 : Field BridgeGF16 where
-  exists_pair_ne := ⟨0, 1, by decide⟩
-  mul_inv_cancel a ha := BridgeGF16.ext (gf16_mul_inv a.val (fun h => ha (BridgeGF16.ext h)))
-  inv_zero := BridgeGF16.ext gf16_inv_zero
+instance instFieldFinChar2Field {N : ℕ} (ops : Char2FinFieldOps N) :
+    Field (FinChar2Field ops) where
+  exists_pair_ne := ⟨0, 1, fun h => by
+    have hv := congrArg (fun x : FinChar2Field ops => x.val.val) h
+    simp at hv⟩
+  mul_inv_cancel a ha :=
+    FinChar2Field.ext (ops.mul_inv a.val (fun h => ha (FinChar2Field.ext h)))
+  inv_zero := FinChar2Field.ext ops.inv_zero
   nnqsmul := _
   qsmul := _
 
-theorem bridgeGF16_add_self_eq_zero (x : BridgeGF16) : x + x = 0 :=
-  BridgeGF16.ext (gf16_xor_self x.val)
+theorem finChar2Field_add_self_eq_zero {N : ℕ} (ops : Char2FinFieldOps N)
+    (x : FinChar2Field ops) : x + x = 0 :=
+  FinChar2Field.ext (ops.add_self x.val)
 
-/-- `BridgeGF16` has prime characteristic `2`. -/
-instance instCharPBridgeGF16 : CharP BridgeGF16 2 where
-  cast_eq_zero_iff n := by
-    have h2 : ((2 : ℕ) : BridgeGF16) = 0 := by
-      have : ((2 : ℕ) : BridgeGF16) = (1 : BridgeGF16) + 1 := Nat.cast_two
-      rw [this, bridgeGF16_add_self_eq_zero]
-    have hdiv : n = 2 * (n / 2) + n % 2 := (Nat.div_add_mod n 2).symm
-    conv_lhs => rw [hdiv]
-    rw [Nat.cast_add, Nat.cast_mul, h2, zero_mul, zero_add]
-    rcases Nat.mod_two_eq_zero_or_one n with hm | hm
-    · rw [hm, Nat.cast_zero]
-      exact ⟨fun _ => Nat.dvd_of_mod_eq_zero hm, fun _ => rfl⟩
-    · rw [hm, Nat.cast_one]
-      exact ⟨fun h10 => absurd h10 one_ne_zero,
-        fun hdvd => absurd (Nat.mod_eq_zero_of_dvd hdvd) (by omega)⟩
+instance instCharPFinChar2Field {N : ℕ} (ops : Char2FinFieldOps N) :
+    CharP (FinChar2Field ops) 2 :=
+  instCharP2OfAddSelfZero one_ne_zero (finChar2Field_add_self_eq_zero ops)
+
+private theorem finXor_mod_eq {k : ℕ} (a b : Fin (2 ^ k)) :
+    (a.val ^^^ b.val) % (2 ^ k) = a.val ^^^ b.val :=
+  Nat.mod_eq_of_lt (Nat.xor_lt_two_pow a.isLt b.isLt)
+
+/-- Bit-sliced `F_16 = F_2[t]/(t^4 + t + 1)` field operations from `PvPCore`. -/
+def gf16FieldOps : Char2FinFieldOps 16 where
+  hN := by decide
+  add := PvPCore.sek_xor16
+  mul := PvPCore.sek_gf16_mul
+  inv := PvPCore.sek_gf16_inv
+  add_assoc a b c := Fin.ext (by
+    change (((a.val ^^^ b.val) % 16) ^^^ c.val) % 16 = (a.val ^^^ ((b.val ^^^ c.val) % 16)) % 16
+    have hab := finXor_mod_eq (k := 4) a b
+    have hbc := finXor_mod_eq (k := 4) b c
+    change (a.val ^^^ b.val) % 16 = a.val ^^^ b.val at hab
+    change (b.val ^^^ c.val) % 16 = b.val ^^^ c.val at hbc
+    rw [hab, hbc, Nat.xor_assoc])
+  add_comm a b := Fin.ext (by
+    change (a.val ^^^ b.val) % 16 = (b.val ^^^ a.val) % 16
+    rw [Nat.xor_comm])
+  zero_add a := Fin.ext (by
+    change (0 ^^^ a.val) % 16 = a.val
+    rw [Nat.zero_xor, Nat.mod_eq_of_lt a.isLt])
+  add_self a := Fin.ext (by
+    change (a.val ^^^ a.val) % 16 = 0
+    simp)
+  mul_assoc := by decide +kernel
+  mul_comm := by decide +kernel
+  one_mul := by decide +kernel
+  zero_mul := by decide +kernel
+  left_distrib := by decide +kernel
+  mul_inv a ha := PvPCore.sek_gf2c_pow_inv_bijection.2.2.2 a (fun hv => ha (Fin.ext hv))
+  inv_zero := by decide +kernel
+
+/-- Bit-sliced `F_16 = F_2[t]/(t^4 + t + 1)` equipped with Mathlib's `Field`, `Fintype`, and
+`CharP _ 2` instances via `FinChar2Field gf16FieldOps`. -/
+abbrev BridgeGF16 := FinChar2Field gf16FieldOps
+
+@[simp]
+theorem card_bridgeGF16 : Fintype.card BridgeGF16 = 16 :=
+  card_finChar2Field gf16FieldOps
+
+theorem bridgeGF16_add_self_eq_zero (x : BridgeGF16) : x + x = 0 :=
+  finChar2Field_add_self_eq_zero gf16FieldOps x
 
 /-- `frobenius BridgeGF16 2` is a `RingHom` executing `x ↦ x^2` and agreeing identically with
 `PvPCore.kfj_gf16Sq`. -/
@@ -947,71 +886,10 @@ theorem bridgeGF16_frobenius_eq_sq_and_kfj (x : BridgeGF16) :
   rw [sq]
   rfl
 
-/-- Wrapper type around `Fin 32` equipping `PvPCore`'s bit-sliced `F_32 = F_2[t]/(t^5 + t^2 + 1)`
-operations (`pks_xor32`, `pks_gf32_mul`, `pks_gf32_inv`) with Mathlib's `Field` hierarchy. -/
-@[ext]
-structure BridgeGF32 where
-  val : Fin 32
-  deriving DecidableEq, Repr
-
-/-- Canonical equivalence `BridgeGF32 ≃ Fin 32`. -/
-def bridgeGF32EquivFin32 : BridgeGF32 ≃ Fin 32 where
-  toFun := BridgeGF32.val
-  invFun := BridgeGF32.mk
-  left_inv _ := rfl
-  right_inv _ := rfl
-
-instance : Fintype BridgeGF32 :=
-  Fintype.ofEquiv (Fin 32) bridgeGF32EquivFin32.symm
-
-@[simp]
-theorem card_bridgeGF32 : Fintype.card BridgeGF32 = 32 := by
-  rw [Fintype.card_congr bridgeGF32EquivFin32, Fintype.card_fin]
-
-instance : Zero BridgeGF32 := ⟨⟨⟨0, by decide⟩⟩⟩
-instance : One BridgeGF32 := ⟨⟨⟨1, by decide⟩⟩⟩
-instance : Add BridgeGF32 := ⟨fun a b => ⟨PvPCore.pks_xor32 a.val b.val⟩⟩
-instance : Neg BridgeGF32 := ⟨fun a => a⟩
-instance : Sub BridgeGF32 := ⟨fun a b => ⟨PvPCore.pks_xor32 a.val b.val⟩⟩
-instance : Mul BridgeGF32 := ⟨fun a b => ⟨PvPCore.pks_gf32_mul a.val b.val⟩⟩
-instance : Inv BridgeGF32 := ⟨fun a => ⟨PvPCore.pks_gf32_inv a.val⟩⟩
-
-private theorem gf32_xor_assoc :
-    ∀ a b c : Fin 32,
-      PvPCore.pks_xor32 (PvPCore.pks_xor32 a b) c =
-        PvPCore.pks_xor32 a (PvPCore.pks_xor32 b c) := by decide +kernel
-
-private theorem gf32_xor_comm :
-    ∀ a b : Fin 32, PvPCore.pks_xor32 a b = PvPCore.pks_xor32 b a := by decide +kernel
-
-private theorem gf32_zero_xor :
-    ∀ a : Fin 32, PvPCore.pks_xor32 ⟨0, by decide⟩ a = a := by decide +kernel
-
-private theorem gf32_xor_zero :
-    ∀ a : Fin 32, PvPCore.pks_xor32 a ⟨0, by decide⟩ = a := by decide +kernel
-
-private theorem gf32_xor_self :
-    ∀ a : Fin 32, PvPCore.pks_xor32 a a = ⟨0, by decide⟩ := by decide +kernel
-
 private theorem gf32_mul_assoc :
     ∀ a b c : Fin 32,
       PvPCore.pks_gf32_mul (PvPCore.pks_gf32_mul a b) c =
         PvPCore.pks_gf32_mul a (PvPCore.pks_gf32_mul b c) := by decide +kernel
-
-private theorem gf32_mul_comm :
-    ∀ a b : Fin 32, PvPCore.pks_gf32_mul a b = PvPCore.pks_gf32_mul b a := by decide +kernel
-
-private theorem gf32_one_mul :
-    ∀ a : Fin 32, PvPCore.pks_gf32_mul ⟨1, by decide⟩ a = a := by decide +kernel
-
-private theorem gf32_mul_one :
-    ∀ a : Fin 32, PvPCore.pks_gf32_mul a ⟨1, by decide⟩ = a := by decide +kernel
-
-private theorem gf32_zero_mul :
-    ∀ a : Fin 32, PvPCore.pks_gf32_mul ⟨0, by decide⟩ a = ⟨0, by decide⟩ := by decide +kernel
-
-private theorem gf32_mul_zero :
-    ∀ a : Fin 32, PvPCore.pks_gf32_mul a ⟨0, by decide⟩ = ⟨0, by decide⟩ := by decide +kernel
 
 private theorem gf32_left_distrib :
     ∀ a b c : Fin 32,
@@ -1019,67 +897,46 @@ private theorem gf32_left_distrib :
         PvPCore.pks_xor32 (PvPCore.pks_gf32_mul a b) (PvPCore.pks_gf32_mul a c) := by
   decide +kernel
 
-private theorem gf32_right_distrib :
-    ∀ a b c : Fin 32,
-      PvPCore.pks_gf32_mul (PvPCore.pks_xor32 a b) c =
-        PvPCore.pks_xor32 (PvPCore.pks_gf32_mul a c) (PvPCore.pks_gf32_mul b c) := by
-  intro a b c
-  rw [gf32_mul_comm, gf32_left_distrib, gf32_mul_comm c a, gf32_mul_comm c b]
+/-- Bit-sliced `F_32 = F_2[t]/(t^5 + t^2 + 1)` field operations from `PvPCore`. -/
+def gf32FieldOps : Char2FinFieldOps 32 where
+  hN := by decide
+  add := PvPCore.pks_xor32
+  mul := PvPCore.pks_gf32_mul
+  inv := PvPCore.pks_gf32_inv
+  add_assoc a b c := Fin.ext (by
+    change (((a.val ^^^ b.val) % 32) ^^^ c.val) % 32 = (a.val ^^^ ((b.val ^^^ c.val) % 32)) % 32
+    have hab := finXor_mod_eq (k := 5) a b
+    have hbc := finXor_mod_eq (k := 5) b c
+    change (a.val ^^^ b.val) % 32 = a.val ^^^ b.val at hab
+    change (b.val ^^^ c.val) % 32 = b.val ^^^ c.val at hbc
+    rw [hab, hbc, Nat.xor_assoc])
+  add_comm a b := Fin.ext (by
+    change (a.val ^^^ b.val) % 32 = (b.val ^^^ a.val) % 32
+    rw [Nat.xor_comm])
+  zero_add a := Fin.ext (by
+    change (0 ^^^ a.val) % 32 = a.val
+    rw [Nat.zero_xor, Nat.mod_eq_of_lt a.isLt])
+  add_self a := Fin.ext (by
+    change (a.val ^^^ a.val) % 32 = 0
+    simp)
+  mul_assoc := gf32_mul_assoc
+  mul_comm := by decide +kernel
+  one_mul := by decide +kernel
+  zero_mul := by decide +kernel
+  left_distrib := gf32_left_distrib
+  mul_inv a ha := PvPCore.pks_gf32_inv_involutive.2.1 a (fun hv => ha (Fin.ext hv))
+  inv_zero := by decide +kernel
 
-private theorem gf32_mul_inv :
-    ∀ a : Fin 32, a ≠ ⟨0, by decide⟩ →
-      PvPCore.pks_gf32_mul a (PvPCore.pks_gf32_inv a) = ⟨1, by decide⟩ := by
-  intro a ha
-  exact PvPCore.pks_gf32_inv_involutive.2.1 a (fun hv => ha (Fin.ext hv))
+/-- Bit-sliced `F_32 = F_2[t]/(t^5 + t^2 + 1)` equipped with Mathlib's `Field`, `Fintype`, and
+`CharP _ 2` instances via `FinChar2Field gf32FieldOps`. -/
+abbrev BridgeGF32 := FinChar2Field gf32FieldOps
 
-private theorem gf32_inv_zero :
-    PvPCore.pks_gf32_inv ⟨0, by decide⟩ = ⟨0, by decide⟩ := by decide +kernel
-
-instance instCommRingBridgeGF32 : CommRing BridgeGF32 where
-  add_assoc a b c := BridgeGF32.ext (gf32_xor_assoc a.val b.val c.val)
-  zero_add a := BridgeGF32.ext (gf32_zero_xor a.val)
-  add_zero a := BridgeGF32.ext (gf32_xor_zero a.val)
-  nsmul := nsmulRec
-  add_comm a b := BridgeGF32.ext (gf32_xor_comm a.val b.val)
-  sub_eq_add_neg _ _ := rfl
-  zsmul := zsmulRec
-  neg_add_cancel a := BridgeGF32.ext (gf32_xor_self a.val)
-  left_distrib a b c := BridgeGF32.ext (gf32_left_distrib a.val b.val c.val)
-  right_distrib a b c := BridgeGF32.ext (gf32_right_distrib a.val b.val c.val)
-  zero_mul a := BridgeGF32.ext (gf32_zero_mul a.val)
-  mul_zero a := BridgeGF32.ext (gf32_mul_zero a.val)
-  mul_assoc a b c := BridgeGF32.ext (gf32_mul_assoc a.val b.val c.val)
-  one_mul a := BridgeGF32.ext (gf32_one_mul a.val)
-  mul_one a := BridgeGF32.ext (gf32_mul_one a.val)
-  npow := npowRec
-  mul_comm a b := BridgeGF32.ext (gf32_mul_comm a.val b.val)
-
-/-- Genuine Mathlib `Field` instance on `BridgeGF32`. -/
-instance instFieldBridgeGF32 : Field BridgeGF32 where
-  exists_pair_ne := ⟨0, 1, by decide⟩
-  mul_inv_cancel a ha := BridgeGF32.ext (gf32_mul_inv a.val (fun h => ha (BridgeGF32.ext h)))
-  inv_zero := BridgeGF32.ext gf32_inv_zero
-  nnqsmul := _
-  qsmul := _
+@[simp]
+theorem card_bridgeGF32 : Fintype.card BridgeGF32 = 32 :=
+  card_finChar2Field gf32FieldOps
 
 theorem bridgeGF32_add_self_eq_zero (x : BridgeGF32) : x + x = 0 :=
-  BridgeGF32.ext (gf32_xor_self x.val)
-
-/-- `BridgeGF32` has prime characteristic `2`. -/
-instance instCharPBridgeGF32 : CharP BridgeGF32 2 where
-  cast_eq_zero_iff n := by
-    have h2 : ((2 : ℕ) : BridgeGF32) = 0 := by
-      have : ((2 : ℕ) : BridgeGF32) = (1 : BridgeGF32) + 1 := Nat.cast_two
-      rw [this, bridgeGF32_add_self_eq_zero]
-    have hdiv : n = 2 * (n / 2) + n % 2 := (Nat.div_add_mod n 2).symm
-    conv_lhs => rw [hdiv]
-    rw [Nat.cast_add, Nat.cast_mul, h2, zero_mul, zero_add]
-    rcases Nat.mod_two_eq_zero_or_one n with hm | hm
-    · rw [hm, Nat.cast_zero]
-      exact ⟨fun _ => Nat.dvd_of_mod_eq_zero hm, fun _ => rfl⟩
-    · rw [hm, Nat.cast_one]
-      exact ⟨fun h10 => absurd h10 one_ne_zero,
-        fun hdvd => absurd (Nat.mod_eq_zero_of_dvd hdvd) (by omega)⟩
+  finChar2Field_add_self_eq_zero gf32FieldOps x
 
 /-- `frobenius BridgeGF32 2` is a `RingHom` executing `x ↦ x^2` on `BridgeGF32`. -/
 theorem bridgeGF32_frobenius_eq_sq (x : BridgeGF32) :
@@ -1156,9 +1013,9 @@ theorem bql_circuit_cramer_minor_mathlibDet {n : ℕ}
     let ixA : Fin (m + 1) := Fin.cast hm.symm (Fin.castAdd (2 ^ n) x)
     let ixB : Fin (m + 1) := Fin.cast hm.symm (Fin.natAdd (2 ^ n) x)
     let jy  : Fin (m + 1) := Fin.cast hm.symm (Fin.castAdd (2 ^ n) y)
-    let row0 := PvPCore.blockIdx ⟨0, Nat.succ_pos c.length⟩ jy
-    let colA := PvPCore.blockIdx (Fin.last c.length) ixA
-    let colB := PvPCore.blockIdx (Fin.last c.length) ixB
+    let row0 := PvPCore.finPairEncode (⟨0, Nat.succ_pos c.length⟩, jy)
+    let colA := PvPCore.finPairEncode (Fin.last c.length, ixA)
+    let colB := PvPCore.finPairEncode (Fin.last c.length, ixB)
     L.det = 1 ∧
     (PvPCore.twiceCircuitAB c).1 x y =
       (-1 : ℤ) ^ (jy.val + (c.length * (m + 1) + ixA.val)) *
@@ -1172,10 +1029,14 @@ theorem bql_circuit_cramer_minor_mathlibDet {n : ℕ}
     exact PvPCore.bidiag_det_eq_one G
   obtain ⟨hA, hB⟩ := PvPCore.bql_circuit_cramer_minor c x y
   refine ⟨hdetL, ?_, ?_⟩
-  · rw [hA, pvPCoreAltSign_int_eq_neg_one_pow, pvPCoreMatDet_eq_mathlibDet,
-        pvPCoreEraseRowCol_eq_submatrix]
-  · rw [hB, pvPCoreAltSign_int_eq_neg_one_pow, pvPCoreMatDet_eq_mathlibDet,
-        pvPCoreEraseRowCol_eq_submatrix]
+  · rw [hA, pvPCoreAltSign_int_eq_neg_one_pow, pvPCoreMatDet_eq_mathlibDet]
+    dsimp only [PvPCore.bqlMinorMatAAt, PvPCore.bqlCramerBlocks, PvPCore.bqlCramerDim]
+    rw [pvPCoreEraseRowCol_eq_submatrix]
+    rfl
+  · rw [hB, pvPCoreAltSign_int_eq_neg_one_pow, pvPCoreMatDet_eq_mathlibDet]
+    dsimp only [PvPCore.bqlMinorMatBAt, PvPCore.bqlCramerBlocks, PvPCore.bqlCramerDim]
+    rw [pvPCoreEraseRowCol_eq_submatrix]
+    rfl
 
 end DeterminantCramerWeld
 

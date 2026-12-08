@@ -2,7 +2,7 @@
   PvPCore/F2.lean
   Canonical `Classical.choice`-free `F_2` parity fold, bit-vector space `F_2^n`,
   `F_2` inner product, `F_2` matrix algebra, hypercube `cubeSum` algebra,
-  Boolean sign/phase helpers, and constructive `intAbs` shared across `PvPCore`.
+  and Boolean sign/phase helpers shared across `PvPCore`.
 -/
 
 import PvPCore.Tactics
@@ -152,6 +152,45 @@ theorem finXor_bijection {n : Nat} (π π_inv : Fin n → Fin n)
         simp [hi, hne]
     rw [heq, finXor_single]
   rw [hdbl1, hdbl2, finXor_comm]
+
+/-- Splitting a `finXor` parity fold over `Fin (n + 1)` at any index `p : Fin (n + 1)`. -/
+theorem finXor_split_at {n : Nat} (p : Fin (n + 1)) (f : Fin (n + 1) → Bool) :
+    finXor f = xor (f p) (finXor (fun j : Fin n => f (skipIdx p j))) := by
+  have h1 : finXor (fun j : Fin n => f (skipIdx p j)) =
+      finXor (fun i : Fin (n + 1) => if i = p then false else f i) := by
+    calc finXor (fun j : Fin n => f (skipIdx p j))
+        = finXor (fun j : Fin n =>
+            finXor (fun i : Fin (n + 1) =>
+              if i = skipIdx p j then f (skipIdx p j) else false)) := by
+            apply finXor_congr; intro j
+            exact (finXor_single (skipIdx p j) (f (skipIdx p j))).symm
+      _ = finXor (fun i : Fin (n + 1) =>
+            finXor (fun j : Fin n =>
+              if i = skipIdx p j then f (skipIdx p j) else false)) :=
+            finXor_comm _
+      _ = finXor (fun i : Fin (n + 1) => if i = p then false else f i) := by
+            apply finXor_congr; intro i
+            by_cases hip : i = p
+            · subst hip
+              simp only [↓reduceIte]
+              exact finXor_eq_false (fun j => ite_eq_right (skipIdx_ne_self i j).symm)
+            · simp only [hip, ↓reduceIte]
+              let j0 := predIdx p i hip
+              rw [finXor_congr (g := fun j : Fin n => if j = j0 then f i else false)
+                (fun j => by
+                  by_cases hj : j = j0
+                  · subst hj
+                    rw [ite_eq_left rfl, ite_eq_left (skipIdx_predIdx p i hip).symm,
+                      skipIdx_predIdx p i hip]
+                  · have hne : i ≠ skipIdx p j := fun heq =>
+                      hj (skipIdx_injective p ((skipIdx_predIdx p i hip).trans heq)).symm
+                    rw [ite_eq_right hne, ite_eq_right hj])]
+              exact finXor_single j0 (f i)
+  rw [h1, ← finXor_single p (f p), ← finXor_xor]
+  apply finXor_congr; intro i
+  by_cases h : i = p
+  · subst h; simp
+  · simp [h]
 
 /-! ### Canonical `F_2^n` Vector Space & Inner Product -/
 
@@ -364,11 +403,6 @@ theorem bitVecDot_matVecF2_transpose {m n : Nat} (A : Mat m n Bool)
   rw [hL, finXor_comm]
   exact finXor_congr (fun j => finXor_and_right (fun i => A i j && u i) (v j))
 
-theorem bitVecDot_matVecF2_right {m n : Nat} (A : Fin m → Fin n → Bool)
-    (u : Fin m → Bool) (v : Fin n → Bool) :
-    bitVecDot u (matVecF2 A v) = bitVecDot (matVecF2 (transposeF2 A) u) v :=
-  bitVecDot_matVecF2_transpose A u v
-
 theorem matVecF2_transpose_dot {m n : Nat} (A : Fin m → Fin n → Bool)
     (x : Fin n → Bool) (y : Fin m → Bool) :
     bitVecDot (matVecF2 A x) y = bitVecDot x (matVecF2 (transposeF2 A) y) := by
@@ -536,13 +570,6 @@ theorem bsign_xor (a b : Bool) : bsign (xor a b) = bsign a * bsign b := by
 
 theorem bsign_mul_self (b : Bool) : bsign b * bsign b = 1 := by
   cases b <;> rfl
-
-/-- Sign encoding `s ↦ +1` (for `0`) or `-1` (for `1`) on `Fin 2`. -/
-def width2Sign (s : Fin 2) : Int :=
-  if s.val = 0 then 1 else -1
-
-/-- High bit (trace / parity coordinate) of a `Fin 4` state (`decide (2 ≤ s.val)`). -/
-def state4Par (s : Fin 4) : Bool := decide (2 ≤ s.val)
 
 /-! ### Polymorphic Hypercube Sum `cubeSum` & Phase Sum -/
 
@@ -795,148 +822,10 @@ theorem phaseSum_const_false :
           phaseSum (fun _ : Fin v → Bool => false) = _
       rw [phaseSum_const_false v, Int.pow_succ]; omega
 
-/-! ### Constructive Integer Absolute Value (`Classical.choice`-Free) -/
-
-/-- Constructive integer absolute value `|z| : Int`. -/
-def intAbs (z : Int) : Int := if 0 ≤ z then z else -z
-
-theorem intAbs_of_nonneg {z : Int} (h : 0 ≤ z) : intAbs z = z :=
-  ite_eq_left h
-
-private theorem intAbs_of_not_nonneg {z : Int} (h : ¬ 0 ≤ z) : intAbs z = -z :=
-  ite_eq_right h
-
-theorem intAbs_of_nonpos {z : Int} (h : z ≤ 0) : intAbs z = -z := by
-  cases Decidable.em (0 ≤ z) with
-  | inl h0 =>
-      rw [intAbs_of_nonneg h0]
-      omega
-  | inr h0 =>
-      exact intAbs_of_not_nonneg h0
-
-theorem intAbs_nonneg (z : Int) : 0 ≤ intAbs z := by
-  cases Decidable.em (0 ≤ z) with
-  | inl h =>
-      rw [intAbs_of_nonneg h]
-      exact h
-  | inr h =>
-      rw [intAbs_of_not_nonneg h]
-      omega
-
-theorem intAbs_zero : intAbs 0 = 0 := rfl
-
-theorem intAbs_neg (z : Int) : intAbs (-z) = intAbs z := by
-  cases Decidable.em (0 ≤ z) with
-  | inl hz =>
-      rw [intAbs_of_nonneg hz, intAbs_of_nonpos (by omega), Int.neg_neg]
-  | inr hz =>
-      rw [intAbs_of_not_nonneg hz, intAbs_of_nonneg (by omega)]
-
-theorem le_intAbs (z : Int) : z ≤ intAbs z := by
-  cases Decidable.em (0 ≤ z) with
-  | inl hz =>
-      rw [intAbs_of_nonneg hz]
-      exact Int.le_refl z
-  | inr hz =>
-      rw [intAbs_of_not_nonneg hz]
-      omega
-
-theorem neg_le_intAbs (z : Int) : -z ≤ intAbs z := by
-  cases Decidable.em (0 ≤ z) with
-  | inl hz =>
-      rw [intAbs_of_nonneg hz]
-      omega
-  | inr hz =>
-      rw [intAbs_of_not_nonneg hz]
-      exact Int.le_refl (-z)
-
-theorem intAbs_le_iff {z b : Int} : intAbs z ≤ b ↔ -b ≤ z ∧ z ≤ b := by
-  cases Decidable.em (0 ≤ z) with
-  | inl hz =>
-      rw [intAbs_of_nonneg hz]
-      exact ⟨fun h => ⟨by omega, h⟩, fun ⟨_, h⟩ => h⟩
-  | inr hz =>
-      rw [intAbs_of_not_nonneg hz]
-      exact ⟨fun h => ⟨by omega, by omega⟩, fun ⟨h, _⟩ => by omega⟩
-
-theorem intAbs_add_le (a b : Int) : intAbs (a + b) ≤ intAbs a + intAbs b := by
-  cases Decidable.em (0 ≤ a) with
-  | inl ha =>
-      cases Decidable.em (0 ≤ b) with
-      | inl hb =>
-          rw [intAbs_of_nonneg ha, intAbs_of_nonneg hb, intAbs_of_nonneg (by omega)]
-          exact Int.le_refl _
-      | inr hb =>
-          rw [intAbs_of_nonneg ha, intAbs_of_not_nonneg hb]
-          cases Decidable.em (0 ≤ a + b) with
-          | inl hab => rw [intAbs_of_nonneg hab]; omega
-          | inr hab => rw [intAbs_of_not_nonneg hab]; omega
-  | inr ha =>
-      cases Decidable.em (0 ≤ b) with
-      | inl hb =>
-          rw [intAbs_of_not_nonneg ha, intAbs_of_nonneg hb]
-          cases Decidable.em (0 ≤ a + b) with
-          | inl hab => rw [intAbs_of_nonneg hab]; omega
-          | inr hab => rw [intAbs_of_not_nonneg hab]; omega
-      | inr hb =>
-          rw [intAbs_of_not_nonneg ha, intAbs_of_not_nonneg hb, intAbs_of_not_nonneg (by omega)]
-          omega
-
-theorem intAbs_sub_le (a b : Int) : intAbs (a - b) ≤ intAbs a + intAbs b := by
-  have h := intAbs_add_le a (-b)
-  rw [Int.sub_eq_add_neg, ← intAbs_neg b]
-  exact h
-
-theorem intAbs_mul (a b : Int) : intAbs (a * b) = intAbs a * intAbs b := by
-  cases Decidable.em (0 ≤ a) with
-  | inl ha =>
-      cases Decidable.em (0 ≤ b) with
-      | inl hb =>
-          rw [intAbs_of_nonneg ha, intAbs_of_nonneg hb,
-              intAbs_of_nonneg (Int.mul_nonneg ha hb)]
-      | inr hb =>
-          have hb' : b ≤ 0 := by omega
-          have hmul : a * b ≤ 0 := by
-            have h0 := Int.mul_nonneg ha (show 0 ≤ -b by omega)
-            rw [Int.mul_neg] at h0; omega
-          rw [intAbs_of_nonneg ha, intAbs_of_nonpos hb',
-              intAbs_of_nonpos hmul, Int.mul_neg]
-  | inr ha =>
-      have ha' : a ≤ 0 := by omega
-      cases Decidable.em (0 ≤ b) with
-      | inl hb =>
-          have hmul : a * b ≤ 0 := by
-            have h0 := Int.mul_nonneg (show 0 ≤ -a by omega) hb
-            rw [Int.neg_mul] at h0; omega
-          rw [intAbs_of_nonpos ha', intAbs_of_nonneg hb,
-              intAbs_of_nonpos hmul, Int.neg_mul]
-      | inr hb =>
-          have hb' : b ≤ 0 := by omega
-          have hmul : 0 ≤ a * b := by
-            have h0 := Int.mul_nonneg (show 0 ≤ -a by omega) (show 0 ≤ -b by omega)
-            rw [Int.neg_mul_neg] at h0; exact h0
-          rw [intAbs_of_nonpos ha', intAbs_of_nonpos hb',
-              intAbs_of_nonneg hmul, Int.neg_mul_neg]
-
-theorem intAbs_sq (z : Int) : intAbs z * intAbs z = z * z := by
-  cases Decidable.em (0 ≤ z) with
-  | inl hz =>
-      rw [intAbs_of_nonneg hz]
-  | inr hz =>
-      rw [intAbs_of_not_nonneg hz]
-      exact Int.neg_mul_neg z z
+/-! ### `intAbs` Bounds on `bsign` and `cubeSum` -/
 
 theorem intAbs_bsign (b : Bool) : intAbs (bsign b) = 1 := by
   cases b <;> rfl
-
-theorem finSum_intAbs_le :
-    {m : Nat} → (f : Fin m → Int) → intAbs (finSum f) ≤ finSum (fun i => intAbs (f i))
-  | 0, _ => Int.le_refl 0
-  | m + 1, f => by
-      simp only [finSum]
-      have htri := intAbs_add_le (finSum (fun i : Fin m => f i.castSucc)) (f (Fin.last m))
-      have hih := finSum_intAbs_le (fun i : Fin m => f i.castSucc)
-      omega
 
 theorem intAbs_cubeSum_le :
     {v : Nat} → (f : (Fin v → Bool) → Int) → intAbs (cubeSum f) ≤ cubeSum (fun x => intAbs (f x))

@@ -1081,6 +1081,94 @@ theorem walshMat_zero_right {R : Type} [CommRingOps R] (n : Nat) (i : Fin (2 ^ n
   unfold walshMat
   rw [decodeBits_zeroIdx, bitVecDot_zero_right, signR_false]
 
+/-- Cube-sum Walsh–Hadamard orthogonality over any `CommRingOps R`:
+    `∑_y (-1)^{x·y} (-1)^{y·z} = 2^n` if `x = z` and `0` otherwise. -/
+theorem walsh_orthogonality_cube {R : Type} [CommRingOps R] :
+    ∀ (n : Nat) (x z : Fin n → Bool),
+      cubeSum (fun y : Fin n → Bool =>
+        (signR (bitVecDot x y) * signR (bitVecDot y z) : R)) =
+      if x = z then natCast (2 ^ n) else 0
+  | 0, x, z => by
+      have hxz : x = z := funext (fun k => k.elim0)
+      subst hxz
+      simp only [cubeSum, ↓reduceIte, Nat.pow_zero, natCast_one]
+      have hd : bitVecDot x (fun k : Fin 0 => k.elim0) = false := rfl
+      rw [bitVecDot_comm (fun k => k.elim0) x, hd, signR_false, one_mul]
+  | n + 1, x, z => by
+      let x' : Fin n → Bool := fun i => x i.castSucc
+      let z' : Fin n → Bool := fun i => z i.castSucc
+      have hx : x = bsnoc x' (x (Fin.last n)) := (bsnoc_eta x).symm
+      have hz : z = bsnoc z' (z (Fin.last n)) := (bsnoc_eta z).symm
+      simp only [cubeSum]
+      have hsplit : ∀ b : Bool,
+          cubeSum (fun y : Fin n → Bool =>
+            (signR (bitVecDot x (bsnoc y b)) * signR (bitVecDot (bsnoc y b) z) : R)) =
+          signR (xor (x (Fin.last n) && b) (b && z (Fin.last n))) *
+            cubeSum (fun y : Fin n → Bool =>
+              (signR (bitVecDot x' y) * signR (bitVecDot y z') : R)) := by
+        intro b
+        rw [← cubeSum_mul_left]
+        congr 1; funext y
+        have hd1 : bitVecDot x (bsnoc y b) = xor (bitVecDot x' y) (x (Fin.last n) && b) := by
+          rw [hx, bitVecDot_bsnoc, bsnoc_last]
+        have hd2 : bitVecDot (bsnoc y b) z = xor (bitVecDot y z') (b && z (Fin.last n)) := by
+          rw [hz, bitVecDot_bsnoc, bsnoc_last]
+        rw [hd1, hd2, signR_xor, signR_xor, signR_xor]
+        poly_ring_r
+      rw [hsplit false, hsplit true, ← right_distrib, walsh_orthogonality_cube n x' z']
+      have hf : (signR (xor (x (Fin.last n) && false) (false && z (Fin.last n))) : R) = 1 := by
+        simp [signR_false]
+      rw [hf]
+      have h2 : (1 : R) + 1 = natCast 2 := by
+        show (1 : R) + 1 = (0 + 1) + 1; rw [zero_add]
+      cases hxl : x (Fin.last n) <;> cases hzl : z (Fin.last n)
+      · have ht : (signR (xor (false && true) (true && false)) : R) = 1 := rfl
+        rw [ht]
+        by_cases hpre : x' = z'
+        · have heq : x = z := by rw [hx, hz, hpre, hxl, hzl]
+          simp only [hpre, heq, ↓reduceIte]
+          rw [Nat.pow_succ, natCast_mul, ← h2, mul_comm]
+        · have hne : x ≠ z := fun h => hpre (funext (fun i => congrFun h i.castSucc))
+          simp only [hpre, hne, ↓reduceIte, mul_zero]
+      · have ht : (signR (xor (false && true) (true && true)) : R) = -1 := rfl
+        have hne : x ≠ z := fun h => by
+          have hl := congrFun h (Fin.last n); rw [hxl, hzl] at hl; exact Bool.noConfusion hl
+        rw [ht, add_neg, zero_mul]
+        simp only [hne, ↓reduceIte]
+      · have ht : (signR (xor (true && true) (true && false)) : R) = -1 := rfl
+        have hne : x ≠ z := fun h => by
+          have hl := congrFun h (Fin.last n); rw [hxl, hzl] at hl; exact Bool.noConfusion hl
+        rw [ht, add_neg, zero_mul]
+        simp only [hne, ↓reduceIte]
+      · have ht : (signR (xor (true && true) (true && true)) : R) = 1 := rfl
+        rw [ht]
+        by_cases hpre : x' = z'
+        · have heq : x = z := by rw [hx, hz, hpre, hxl, hzl]
+          simp only [hpre, heq, ↓reduceIte]
+          rw [Nat.pow_succ, natCast_mul, ← h2, mul_comm]
+        · have hne : x ≠ z := fun h => hpre (funext (fun i => congrFun h i.castSucc))
+          simp only [hpre, hne, ↓reduceIte, mul_zero]
+
+theorem walshMat_symm {R : Type} [CommRingOps R] (n : Nat) :
+    transpose (walshMat n (R := R)) = walshMat n := by
+  funext i j; simp only [transpose, walshMat, bitVecDot_comm]
+
+/-- Exact Walsh–Hadamard orthogonality identity over any `CommRingOps R`:
+    `W_n · W_n = 2^n · I_{2^n}`. -/
+theorem walshMat_mul_self {R : Type} [CommRingOps R] (n : Nat) :
+    matMul (walshMat n (R := R)) (walshMat n (R := R)) =
+      matScale (natCast (2 ^ n)) (matId (2 ^ n)) := by
+  funext i j
+  simp only [matMul, walshMat, matScale, matId]
+  rw [← cubeSum_eq_finSum (fun y => (signR (bitVecDot (decodeBits i) y) *
+        signR (bitVecDot y (decodeBits j)) : R))]
+  rw [walsh_orthogonality_cube n (decodeBits i) (decodeBits j)]
+  by_cases hij : i = j
+  · subst hij; simp [mul_one]
+  · have hne : decodeBits i ≠ decodeBits j := fun h =>
+      hij (by rw [← encodeBits_decodeBits i, ← encodeBits_decodeBits j, h])
+    simp [hij, hne, mul_zero]
+
 theorem matMul_diagPhaseMat_left {R : Type} [CommRingOps R] {n : Nat}
     (f : (Fin n → Bool) → Bool) (M : Mat (2 ^ n) (2 ^ n) R) (i j : Fin (2 ^ n)) :
     matMul (diagPhaseMat f) M i j = signR (f (decodeBits i)) * M i j := by
@@ -1223,29 +1311,12 @@ theorem two_sandwich_walsh_cubic_forrelation {R : Type} [CommRingOps R] {n : Nat
 
 /-! #### Exact Normalized `{H, D}` Sandwich Identities in `DyadicQ = Z[1/√2]` -/
 
-/-- `1/√2` and `1/2` in the exact Giles–Selinger quotient ring `DyadicQ`. -/
-def invSqrt2Q : DyadicQ := DyadicQ.mk Dyadic.invSqrt2
-def halfQ : DyadicQ := DyadicQ.mk Dyadic.half
 /-- `1/(2√2) = (1/√2)^3` in `DyadicQ`. -/
-def invTwoSqrt2Q : DyadicQ := npow invSqrt2Q 3
-
-theorem invSqrt2Q_sq : invSqrt2Q * invSqrt2Q = halfQ :=
-  Quotient.sound Dyadic.invSqrt2_sq
-
-theorem npow_mul_distrib {R : Type} [CommRingOps R] (a b : R) :
-    (n : Nat) → npow (a * b) n = npow a n * npow b n
-  | 0 => (one_mul 1).symm
-  | n + 1 => by
-      simp only [npow]
-      rw [npow_mul_distrib a b n]
-      poly_ring_r
-
-theorem invSqrt2Q_npow_sq (n : Nat) : npow invSqrt2Q n * npow invSqrt2Q n = npow halfQ n := by
-  rw [← npow_mul_distrib, invSqrt2Q_sq]
+def invTwoSqrt2Q : DyadicQ := npow DyadicQ.invSqrt2 3
 
 /-- Normalized `n`-qubit Hadamard matrix `H^{⊗n} = (1/√2)^n W_n` in `DyadicQ`. -/
 def hadamardCubeQ (n : Nat) : Mat (2 ^ n) (2 ^ n) DyadicQ :=
-  matScale (npow invSqrt2Q n) (walshMat n)
+  matScale (npow DyadicQ.invSqrt2 n) (walshMat n)
 
 /-- Normalized `n`-qubit diagonal `±1` phase gate `D_f` in `DyadicQ`. -/
 def diagPhaseQ {n : Nat} (f : (Fin n → Bool) → Bool) : Mat (2 ^ n) (2 ^ n) DyadicQ :=
@@ -1261,18 +1332,18 @@ theorem hadamardCubeQ_one_eq_hadamard2 : hadamardCubeQ 1 = DyadicQ.matMk hadamar
     `(H^{⊗n} · D_f · H^{⊗n})_{0, 0} = (1/2)^n · ∑_{x ∈ F_2^n} (-1)^{f(x)}`. -/
 theorem one_sandwich_path_sum {n : Nat} (f : (Fin n → Bool) → Bool) :
     matMul (matMul (hadamardCubeQ n) (diagPhaseQ f)) (hadamardCubeQ n) (zeroBasis n) (zeroBasis n) =
-      npow halfQ n * CommRingOps.intCast (phaseSum f) := by
+      npow DyadicQ.half n * CommRingOps.intCast (phaseSum f) := by
   unfold hadamardCubeQ diagPhaseQ
   rw [matMul_scale_left, matMul_scale_left, matMul_scale_right]
   dsimp [matScale]
-  rw [one_sandwich_walsh_path_sum, ← mul_assoc, invSqrt2Q_npow_sq]
+  rw [one_sandwich_walsh_path_sum, ← mul_assoc, DyadicQ.invSqrt2_npow_sq]
 
 /-- Explicit 1-qubit (`n = 1`) specialization using `hadamard2`:
     `(H · D_f · H)_{0, 0} = (1/2) ∑_{x ∈ F_2^1} (-1)^{f(x)}`. -/
 theorem one_sandwich_path_sum_1q (f : (Fin 1 → Bool) → Bool) :
     matMul (matMul (DyadicQ.matMk hadamard2) (diagPhaseQ f)) (DyadicQ.matMk hadamard2)
         (zeroBasis 1) (zeroBasis 1) =
-      halfQ * CommRingOps.intCast (phaseSum f) := by
+      DyadicQ.half * CommRingOps.intCast (phaseSum f) := by
   rw [← hadamardCubeQ_one_eq_hadamard2, one_sandwich_path_sum]
   simp only [npow, one_mul]
 
@@ -1281,7 +1352,7 @@ theorem one_sandwich_path_sum_1q (f : (Fin 1 → Bool) → Bool) :
 theorem two_sandwich_cubic_forrelation {n : Nat} (f g : (Fin n → Bool) → Bool) :
     matMul (matMul (matMul (matMul (hadamardCubeQ n) (diagPhaseQ g)) (hadamardCubeQ n))
         (diagPhaseQ f)) (hadamardCubeQ n) (zeroBasis n) (zeroBasis n) =
-      npow invSqrt2Q (3 * n) * CommRingOps.intCast (phaseSum (forrelationPhase f g)) := by
+      npow DyadicQ.invSqrt2 (3 * n) * CommRingOps.intCast (phaseSum (forrelationPhase f g)) := by
   unfold hadamardCubeQ diagPhaseQ
   simp only [matMul_scale_left, matMul_scale_right]
   dsimp [matScale]
@@ -1351,7 +1422,7 @@ theorem gold_cubic_forrelation_unit_amplitude :
     matMul (matMul (matMul (matMul (hadamardCubeQ 6) (diagPhaseQ goldDual6)) (hadamardCubeQ 6))
         (diagPhaseQ goldBent6)) (hadamardCubeQ 6) (zeroBasis 6) (zeroBasis 6) = 1 := by
   rw [two_sandwich_cubic_forrelation, goldBent6_cubic_forrelation_sum, intCast_dyadicQ]
-  have h18 : npow invSqrt2Q 18 = DyadicQ.mk ⟨1, 0, 9⟩ := by
+  have h18 : npow DyadicQ.invSqrt2 18 = DyadicQ.mk ⟨1, 0, 9⟩ := by
     show npow (DyadicQ.mk Dyadic.invSqrt2) 18 = DyadicQ.mk ⟨1, 0, 9⟩
     simp only [npow, ← DyadicQ.mk_one, ← DyadicQ.mk_mul]
     exact Quotient.sound (by decide)

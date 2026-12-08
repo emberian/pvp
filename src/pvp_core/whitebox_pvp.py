@@ -38,108 +38,26 @@ import numpy as np
 import z3
 
 from .dyadic import Dyadic, DyadicMat
+from .gf2 import (
+    PRIM_POLYS,
+    fwht_inplace,
+    gf2_inv,
+    gf2_matmul,
+    gf2_matvec,
+    gf2_nullspace,
+    gf2_rank,
+    gf2_rref,
+    gf2_solve,
+    gf2m_mul,
+    gf2m_trace_matrix,
+)
+from .goi_monotone import forrelation_dyadic
 from .kloosterman_triple import exact_forrelation_pm1
 
 
 # =============================================================================
 # GF(2) Linear Algebra Utilities
 # =============================================================================
-
-
-def gf2_matmul(A: np.ndarray, B: np.ndarray) -> np.ndarray:
-    return (A.astype(np.int64) @ B.astype(np.int64)) & 1
-
-
-def gf2_matvec(A: np.ndarray, v: np.ndarray) -> np.ndarray:
-    return (A.astype(np.int64) @ v.astype(np.int64)) & 1
-
-
-def gf2_rank(M: np.ndarray) -> int:
-    A = (M.copy() & 1).astype(np.uint8)
-    rows, cols = A.shape
-    r = 0
-    for c in range(cols):
-        pivot = -1
-        for i in range(r, rows):
-            if A[i, c]:
-                pivot = i
-                break
-        if pivot == -1:
-            continue
-        if pivot != r:
-            A[[r, pivot]] = A[[pivot, r]]
-        for i in range(rows):
-            if i != r and A[i, c]:
-                A[i] ^= A[r]
-        r += 1
-        if r == rows:
-            break
-    return r
-
-
-def gf2_rref(M: np.ndarray) -> tuple[np.ndarray, list[int]]:
-    A = (M.copy() & 1).astype(np.uint8)
-    rows, cols = A.shape
-    pivots: list[int] = []
-    r = 0
-    for c in range(cols):
-        pivot = -1
-        for i in range(r, rows):
-            if A[i, c]:
-                pivot = i
-                break
-        if pivot == -1:
-            continue
-        if pivot != r:
-            A[[r, pivot]] = A[[pivot, r]]
-        for i in range(rows):
-            if i != r and A[i, c]:
-                A[i] ^= A[r]
-        pivots.append(c)
-        r += 1
-        if r == rows:
-            break
-    return A, pivots
-
-
-def gf2_nullspace(M: np.ndarray) -> np.ndarray:
-    """Return basis rows for {x in F_2^n : M x = 0}."""
-    if M.size == 0:
-        n = M.shape[1]
-        return np.eye(n, dtype=np.uint8)
-    n = M.shape[1]
-    R, pivots = gf2_rref(M)
-    pivot_set = set(pivots)
-    free_cols = [c for c in range(n) if c not in pivot_set]
-    basis = np.zeros((len(free_cols), n), dtype=np.uint8)
-    for idx, fc in enumerate(free_cols):
-        basis[idx, fc] = 1
-        for row_i, pc in enumerate(pivots):
-            if R[row_i, fc]:
-                basis[idx, pc] = 1
-    return basis
-
-
-def gf2_inv(M: np.ndarray) -> np.ndarray:
-    n = M.shape[0]
-    aug = np.hstack([(M & 1).astype(np.uint8), np.eye(n, dtype=np.uint8)])
-    R, pivots = gf2_rref(aug)
-    if len(pivots) < n or pivots[:n] != list(range(n)):
-        raise ValueError("Matrix is not invertible over GF(2)")
-    return R[:, n:].copy()
-
-
-def gf2_solve(A: np.ndarray, b: np.ndarray) -> np.ndarray | None:
-    """Solve A x = b over GF(2). Returns one solution x or None if inconsistent."""
-    m, n = A.shape
-    aug = np.hstack([(A & 1).astype(np.uint8), (b.reshape(-1, 1) & 1).astype(np.uint8)])
-    R, pivots = gf2_rref(aug)
-    if pivots and pivots[-1] == n:
-        return None
-    x = np.zeros(n, dtype=np.uint8)
-    for row_i, pc in enumerate(pivots):
-        x[pc] = R[row_i, n]
-    return x
 
 
 def random_gl_n(n: int, rng: random.Random) -> tuple[np.ndarray, np.ndarray]:
@@ -332,26 +250,10 @@ class BoolCircuit:
 # --- Exact Spectral, ANF, and Gowers Utilities ---
 
 
-def fwht(vec: np.ndarray) -> np.ndarray:
-    """Unnormalized Fast Walsh-Hadamard Transform: out[y] = sum_x vec[x] (-1)^{x . y}."""
-    a = np.array(vec, dtype=np.float64, copy=True)
-    N = a.shape[0]
-    h = 1
-    while h < N:
-        a = a.reshape(-1, 2 * h)
-        left = a[:, :h].copy()
-        right = a[:, h:].copy()
-        a[:, :h] = left + right
-        a[:, h:] = left - right
-        a = a.reshape(N)
-        h <<= 1
-    return a
-
-
 def walsh_spectrum(tt: np.ndarray) -> np.ndarray:
     """Normalized Walsh spectrum f_hat(y) = 2^{-n} sum_x (-1)^{F(x) + x.y}."""
     f = 1.0 - 2.0 * tt.astype(np.float64)
-    return fwht(f) / float(len(tt))
+    return fwht_inplace(f) / float(len(tt))
 
 
 def exact_forrelation(f_tt: np.ndarray, g_tt: np.ndarray) -> float:
@@ -362,17 +264,8 @@ def exact_forrelation(f_tt: np.ndarray, g_tt: np.ndarray) -> float:
 
 
 def dyadic_forrelation(f_tt: np.ndarray, g_tt: np.ndarray) -> Dyadic:
-    """Exact Forrelation via DyadicMat matrix multiplication <0^n|H^n U_g H^n U_f H^n|0^n>."""
-    N = len(f_tt)
-    n = N.bit_length() - 1
-    H1 = DyadicMat.hadamard()
-    Hn = H1
-    for _ in range(n - 1):
-        Hn = Hn.kron(H1)
-    Uf = DyadicMat(np.diag([1 - 2 * int(v) for v in f_tt]).astype(object))
-    Ug = DyadicMat(np.diag([1 - 2 * int(v) for v in g_tt]).astype(object))
-    M = Hn @ Ug @ Hn @ Uf @ Hn
-    return M.entry(0, 0)
+    """Exact Forrelation in Z[1/sqrt(2)] via goi_monotone.forrelation_dyadic."""
+    return forrelation_dyadic(f_tt, g_tt)
 
 
 def fast_anf(tt: np.ndarray) -> np.ndarray:
@@ -401,7 +294,7 @@ def nonlinearity(tt: np.ndarray) -> int:
     """Exact Hamming distance to the nearest affine Boolean function."""
     N = len(tt)
     f = 1.0 - 2.0 * tt.astype(np.float64)
-    max_w = float(np.max(np.abs(fwht(f))))
+    max_w = float(np.max(np.abs(fwht_inplace(f))))
     return int(round((N - max_w) / 2.0))
 
 
@@ -424,7 +317,7 @@ def gowers_u3(tt: np.ndarray, exact_threshold_n: int = 12, num_samples: int = 20
         total = 0.0
         for a in range(N):
             prod = f * f[idx ^ a]
-            spec = fwht(prod) / float(N)
+            spec = fwht_inplace(prod) / float(N)
             total += float(np.sum(spec**4))
         return float((total / float(N)) ** 0.125)
     rng = random.Random(seed)
@@ -433,7 +326,7 @@ def gowers_u3(tt: np.ndarray, exact_threshold_n: int = 12, num_samples: int = 20
     for _ in range(num_samples):
         a = rng.randrange(1, N)
         prod = f * f[idx ^ a]
-        spec = fwht(prod) / float(N)
+        spec = fwht_inplace(prod) / float(N)
         total_nz += float(np.sum(spec**4))
     est = (u2_zero + (N - 1) * (total_nz / num_samples)) / float(N)
     return float(max(est, 0.0) ** 0.125)
@@ -475,55 +368,10 @@ def count_exact_second_deriv_zeros(tt: np.ndarray, max_n_exact: int = 10, sample
 # Section 2: Game 1 Constructors (MM, Dillon PS_ap, Carlet Indirect Sum) & Obfuscators
 # =============================================================================
 
-# Primitive irreducible polynomials over GF(2) for m = 2..8
-GF2M_POLY: dict[int, int] = {
-    2: 0b111,        # x^2 + x + 1
-    3: 0b1011,       # x^3 + x + 1
-    4: 0b10011,      # x^4 + x + 1
-    5: 0b100101,     # x^5 + x^2 + 1
-    6: 0b1000011,    # x^6 + x + 1
-    7: 0b10000011,   # x^7 + x + 1
-    8: 0b100011101,  # x^8 + x^4 + x^3 + x^2 + 1
-}
-
-
-def gf2m_mul_int(a: int, b: int, m: int) -> int:
-    poly = GF2M_POLY[m]
-    res = 0
-    for i in range(m):
-        if (b >> i) & 1:
-            res ^= a << i
-    for bit in range(2 * m - 2, m - 1, -1):
-        if (res >> bit) & 1:
-            res ^= poly << (bit - m)
-    return res
-
-
-def gf2m_trace_matrix(m: int) -> np.ndarray:
-    """Symmetric invertible m x m matrix T over GF(2) with T[i, j] = Tr(alpha^{i+j})."""
-    traces: dict[int, int] = {}
-    for k in range(2 * m):
-        elem = 1
-        for _ in range(k):
-            elem = gf2m_mul_int(elem, 2, m)
-        tr = 0
-        cur = elem
-        for _ in range(m):
-            tr ^= cur
-            cur = gf2m_mul_int(cur, cur, m)
-        assert tr in (0, 1), f"Trace not in F_2: {tr}"
-        traces[k] = tr
-    T = np.zeros((m, m), dtype=np.uint8)
-    for i in range(m):
-        for j in range(m):
-            T[i, j] = traces[i + j]
-    assert gf2_rank(T) == m
-    return T
-
 
 def _add_gf2m_mul_circuit(circ: BoolCircuit, a_wires: Sequence[int], b_wires: Sequence[int], m: int) -> list[int]:
     """Polynomial-size circuit multiplying a, b in F_{2^m} (LSB = wire 0)."""
-    poly = GF2M_POLY[m]
+    poly = PRIM_POLYS[m]
     prods: list[list[int]] = [[] for _ in range(2 * m - 1)]
     for i in range(m):
         for j in range(m):
@@ -543,7 +391,7 @@ def _add_gf2m_square_circuit(circ: BoolCircuit, a_wires: Sequence[int], m: int) 
     """Pure linear (XOR-only) squaring circuit in F_{2^m}: a -> a^2."""
     M = np.zeros((m, m), dtype=np.uint8)
     for col in range(m):
-        sq = gf2m_mul_int(1 << col, 1 << col, m)
+        sq = gf2m_mul(1 << col, 1 << col, m)
         for row in range(m):
             M[row, col] = (sq >> row) & 1
     return circ.add_linear_layer(a_wires, M)
@@ -1052,7 +900,7 @@ def attack_pauli_forrelation(f_tt: np.ndarray, g_tt: np.ndarray, max_weight: int
     total_norm = 0.0
     for i in range(n):
         ei = 1 << (n - 1 - i)
-        dg_spec = fwht(g * g[idx ^ ei]) / float(N)
+        dg_spec = fwht_inplace(g * g[idx ^ ei]) / float(N)
         exp_i = 0.0
         norm_i = 0.0
         for S in low_S:

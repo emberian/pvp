@@ -83,48 +83,9 @@ open CommRingOps
 
 variable {R : Type} [CommRingOps R]
 
-/-- Structural natural-number power `x^n` over any `CommRingOps R`. -/
-def ringPow (x : R) : Nat → R
-  | 0 => 1
-  | n + 1 => ringPow x n * x
-
-@[simp] theorem ringPow_zero (x : R) : ringPow x 0 = 1 := rfl
-theorem ringPow_succ (x : R) (n : Nat) : ringPow x (n + 1) = ringPow x n * x := rfl
-@[simp] theorem ringPow_one (x : R) : ringPow x 1 = x := one_mul x
-
-theorem ringPow_one_base (n : Nat) : ringPow (1 : R) n = 1 := by
-  induction n with | zero => rfl | succ n ih => rw [ringPow_succ, ih, one_mul]
-
-theorem ringPow_add (x : R) (m n : Nat) : ringPow x (m + n) = ringPow x m * ringPow x n := by
-  induction n with
-  | zero => rw [Nat.add_zero, ringPow_zero, mul_one]
-  | succ n ih => rw [← Nat.add_assoc, ringPow_succ, ringPow_succ, ih, mul_assoc]
-
-theorem ringPow_mul (x : R) (m n : Nat) : ringPow x (m * n) = ringPow (ringPow x m) n := by
-  induction n with
-  | zero => rw [Nat.mul_zero, ringPow_zero, ringPow_zero]
-  | succ n ih => rw [Nat.mul_succ, ringPow_add, ih, ringPow_succ]
-
-theorem ringPow_mul_distrib (x y : R) (n : Nat) :
-    ringPow (x * y) n = ringPow x n * ringPow y n := by
-  induction n with
-  | zero => rw [ringPow_zero, ringPow_zero, ringPow_zero, one_mul]
-  | succ n ih => rw [ringPow_succ, ringPow_succ, ringPow_succ, ih]; poly_ring_r
-
-theorem natCast_pow_eq_ringPow (a n : Nat) : (natCast (a ^ n) : R) = ringPow (natCast a) n := by
-  induction n with
-  | zero => exact natCast_one
-  | succ n ih => rw [Nat.pow_succ, natCast_mul, ih, ringPow_succ]
-
-theorem natCast_two_eq_one_add_one : (natCast 2 : R) = 1 + 1 := by
-  show ((0 : R) + 1) + 1 = 1 + 1; rw [zero_add]
-
-theorem natCast_two_mul_inv2 {inv2 : R} (h2 : inv2 + inv2 = 1) : natCast 2 * inv2 = 1 := by
-  rw [natCast_two_eq_one_add_one, right_distrib, one_mul, h2]
-
 theorem twoPow_mul_inv2Pow {inv2 : R} (h2 : inv2 + inv2 = 1) (m : Nat) :
-    (natCast (twoPow m) : R) * ringPow inv2 m = 1 := by
-  rw [twoPow_eq, natCast_pow_eq_ringPow, ← ringPow_mul_distrib, natCast_two_mul_inv2 h2, ringPow_one_base]
+    (natCast (twoPow m) : R) * npow inv2 m = 1 := by
+  rw [twoPow_eq, natCast_pow_eq_npow, ← npow_mul_distrib, natCast_two_mul_inv2 h2, npow_one_base]
 
 theorem natCast_four_mul_inv2_sq {inv2 : R} (h2 : inv2 + inv2 = 1) :
     (natCast 4 : R) * (inv2 * inv2) = 1 := by
@@ -152,12 +113,6 @@ theorem frobNormSq_matCast {m n : Nat} (h : m = n) (A : Mat m m R) :
 theorem matCast_matFinSum {m n k : Nat} (h : m = n) (F : Fin k → Mat m m R) :
     matCast h (matFinSum F) = matFinSum (fun l => matCast h (F l)) := by subst h; rfl
 
-theorem matTrace_matId_bp (n : Nat) : matTrace (matId n (R := R)) = natCast n := by
-  unfold matTrace matId; simp only [↓reduceIte]; exact finSum_one n
-theorem matTrace_transpose_bp {n : Nat} (A : Mat n n R) : matTrace (transpose A) = matTrace A := rfl
-theorem matTrace_matFinSum_bp {n k : Nat} (F : Fin k → Mat n n R) :
-    matTrace (matFinSum F) = finSum (fun l => matTrace (F l)) := finSum_comm _
-
 theorem matMul_matFinSum_right {m k n l : Nat} (A : Mat m k R) (F : Fin l → Mat k n R) :
     matMul A (matFinSum F) = matFinSum (fun t => matMul A (F t)) := by
   funext i j; unfold matMul matFinSum
@@ -167,9 +122,9 @@ theorem matMul_matFinSum_right {m k n l : Nat} (A : Mat m k R) (F : Fin l → Ma
     _ = finSum (fun t => finSum (fun r => A i r * F t r j)) := finSum_comm _
 
 theorem matKron_matFinSum_right {mS nS mC nC l : Nat} (A : Mat mS nS R) (F : Fin l → Mat mC nC R) :
-    matKron A (matFinSum F) = matFinSum (fun t => matKron A (F t)) := by
+    rectMatKron A (matFinSum F) = matFinSum (fun t => rectMatKron A (F t)) := by
   apply mat_prod_ext; intro i t1 j t2
-  simp only [matKron_encodePair, matFinSum]; rw [← finSum_mul_left]
+  simp only [rectMatKron_encode, matFinSum]; rw [← finSum_mul_left]
 
 theorem matId_eq_sum_projKet (n : Nat) :
     matId n (R := R) = matFinSum (fun k : Fin n => projKet (basisVec k)) := by
@@ -198,12 +153,12 @@ theorem frobNormSq_matScale {m n : Nat} (c : R) (A : Mat m n R) :
   exact finSum_congr (fun j => by poly_ring_r)
 
 theorem frobNormSq_matId (n : Nat) : frobNormSq (matId n (R := R)) = natCast n := by
-  rw [frobNormSq_eq_trace_transpose_mul, transpose_matId, matMul_id_left, matTrace_matId_bp]
+  rw [frobNormSq_eq_trace_transpose_mul, transpose_matId, matMul_id_left, matTrace_matId]
 
 theorem frobNormSq_matKron {mS nS mC nC : Nat} (A : Mat mS nS R) (B : Mat mC nC R) :
-    frobNormSq (matKron A B) = frobNormSq A * frobNormSq B := by
+    frobNormSq (rectMatKron A B) = frobNormSq A * frobNormSq B := by
   rw [frobNormSq_eq_trace_transpose_mul, frobNormSq_eq_trace_transpose_mul,
-      frobNormSq_eq_trace_transpose_mul, transpose_matKron, matKron_mul, matTrace_matKron]
+      frobNormSq_eq_trace_transpose_mul, rectMatKron_transpose, rectMatKron_mul, matTrace_rectMatKron]
 
 /-- Orthogonal invariance of the Frobenius norm squared: `‖U A U^T‖_F^2 = ‖A‖_F^2`. -/
 theorem frobNormSq_conj_orthogonal {n : Nat} (U A : Mat n n R)
@@ -236,7 +191,7 @@ theorem frobNormSq_sub_scalar_id {n : Nat} (A : Mat n n R) (c : R) :
       matMul_scale_right, matMul_scale_left, matMul_scale_left, matMul_scale_right,
       matMul_id_right, matMul_id_left, matMul_id_left,
       matTrace_scale, matTrace_scale, matTrace_scale, matTrace_scale,
-      matTrace_transpose_bp, matTrace_matId_bp, ← frobNormSq_eq_trace_transpose_mul,
+      matTrace_transpose, matTrace_matId, ← frobNormSq_eq_trace_transpose_mul,
       natCast_two_eq_one_add_one]
   poly_ring_r
 
@@ -274,105 +229,45 @@ open CommRingOps LinearOrderedCommRing
 
 variable {R : Type} [LinearOrderedCommRing R]
 
-theorem mul_le_mul_of_nonneg_left_bp {a b c : R} (hc : le 0 c) (hab : le a b) :
-    le (c * a) (c * b) := by
-  rw [le_iff_sub_nonneg] at hab ⊢; rw [← mul_sub]; exact mul_nonneg hc hab
-
-theorem mul_lt_mul_of_pos_left_bp {a b c : R} (hc : 0 < c) (hab : a < b) : c * a < c * b := by
-  rw [← sub_pos_iff, ← mul_sub]; exact mul_pos hc ((sub_pos_iff b a).mpr hab)
-
-theorem mul_lt_mul_of_pos_right_bp {a b c : R} (hab : a < b) (hc : 0 < c) : a * c < b * c := by
-  rw [← sub_pos_iff, ← sub_mul]; exact mul_pos ((sub_pos_iff b a).mpr hab) hc
-
-theorem le_of_mul_le_mul_pos_left_bp {a b c : R} (hc : 0 < c) (h : le (c * a) (c * b)) : le a b := by
-  rcases lt_trichotomy a b with hlt | rfl | hgt
-  · exact Or.inl hlt
-  · exact le_refl a
-  · exact absurd (lt_of_le_of_lt h (mul_lt_mul_of_pos_left_bp hc hgt)) (lt_irrefl _)
-
-theorem lt_of_mul_lt_mul_pos_left_bp {a b c : R} (hc : 0 < c) (h : c * a < c * b) : a < b := by
-  rcases lt_trichotomy a b with hlt | rfl | hgt
-  · exact hlt
-  · exact absurd h (lt_irrefl _)
-  · exact absurd (lt_trans h (mul_lt_mul_of_pos_left_bp hc hgt)) (lt_irrefl _)
-
 theorem zero_lt_two_bp : (0 : R) < natCast 2 := natCast_pos (by decide)
 
 theorem nonneg_of_two_mul_nonneg {x : R} (h : le 0 (natCast 2 * x)) : le 0 x :=
-  le_of_mul_le_mul_pos_left_bp zero_lt_two_bp (by rwa [mul_zero])
+  le_of_mul_le_mul_left_pos zero_lt_two_bp (by rwa [mul_zero])
 
 theorem inv2_pos {inv2 : R} (h2 : inv2 + inv2 = 1) : (0 : R) < inv2 := by
   have h1 : (natCast 2 : R) * 0 < natCast 2 * inv2 := by
     rw [mul_zero, natCast_two_mul_inv2 h2]; exact zero_lt_one
-  exact lt_of_mul_lt_mul_pos_left_bp zero_lt_two_bp h1
-
-theorem ringPow_nonneg {x : R} (hx : le 0 x) (n : Nat) : le 0 (ringPow x n) := by
-  induction n with | zero => exact Or.inl zero_lt_one | succ n ih => exact mul_nonneg ih hx
-
-theorem ringPow_pos {x : R} (hx : 0 < x) (n : Nat) : 0 < ringPow x n := by
-  induction n with | zero => exact zero_lt_one | succ n ih => exact mul_pos ih hx
-
-theorem ringPow_le_one {x : R} (hx0 : le 0 x) (hx1 : le x 1) (n : Nat) : le (ringPow x n) 1 := by
-  induction n with
-  | zero => exact le_refl 1
-  | succ n ih =>
-    have hstep := mul_le_mul_of_nonneg_right_ord ih hx0
-    rw [one_mul] at hstep; exact le_trans hstep hx1
-
-theorem ringPow_antitone {x : R} (hx0 : le 0 x) (hx1 : le x 1) {j k : Nat} (hjk : j ≤ k) :
-    le (ringPow x k) (ringPow x j) := by
-  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hjk; rw [ringPow_add]
-  have h1 := mul_le_mul_of_nonneg_left_bp (ringPow_nonneg hx0 j) (ringPow_le_one hx0 hx1 d)
-  rwa [mul_one] at h1
-
-theorem ringPow_mono_nonneg {x y : R} (hx0 : le 0 x) (hxy : le x y) (n : Nat) :
-    le (ringPow x n) (ringPow y n) := by
-  have hy0 : le 0 y := le_trans hx0 hxy
-  induction n with
-  | zero => exact le_refl 1
-  | succ n ih =>
-    exact le_trans (mul_le_mul_of_nonneg_right_ord ih hx0)
-      (mul_le_mul_of_nonneg_left_bp (ringPow_nonneg hy0 n) hxy)
-
-theorem ringPow_lt_pow_of_lt {x y : R} (hx0 : le 0 x) (hxy : x < y) {n : Nat} (hn : 0 < n) :
-    ringPow x n < ringPow y n := by
-  have hy0 : 0 < y := lt_of_le_of_lt hx0 hxy
-  cases n with
-  | zero => exact absurd hn (Nat.lt_irrefl 0)
-  | succ m =>
-    exact lt_of_le_of_lt
-      (mul_le_mul_of_nonneg_right_ord (ringPow_mono_nonneg hx0 (Or.inl hxy) m) hx0)
-      (mul_lt_mul_of_pos_left_bp (ringPow_pos hy0 m) hxy)
+  exact lt_of_mul_lt_mul_left_pos zero_lt_two_bp h1
 
 /-- Constructive Bernoulli decay inequality: for `η ≤ 1`, `(1 - η)^n * (1 + n η) ≤ 1`. -/
 theorem bernoulli_decay_bound {η : R} (hη1 : le η 1) (n : Nat) :
-    le (ringPow (1 - η) n * (1 + natCast n * η)) 1 := by
+    le (npow (1 - η) n * (1 + natCast n * η)) 1 := by
   have h1m : le 0 (1 - η) := (le_iff_sub_nonneg _ _).mp hη1
   induction n with
-  | zero => rw [ringPow_zero, natCast_zero, zero_mul, add_zero, one_mul]; exact le_refl 1
+  | zero => rw [npow_zero, natCast_zero, zero_mul, add_zero, one_mul]; exact le_refl 1
   | succ n ih =>
     have hstep : le ((1 - η) * (1 + natCast (n + 1) * η)) (1 + natCast n * η) := by
       rw [le_iff_sub_nonneg, natCast_succ,
           show (1 + natCast n * η) - (1 - η) * (1 + (natCast n + 1) * η) =
             (natCast n + 1) * (η * η) by poly_ring_r]
       exact mul_nonneg (add_nonneg (natCast_nonneg n) (Or.inl zero_lt_one)) (mul_self_nonneg η)
-    have hmul := mul_le_mul_of_nonneg_left_bp (ringPow_nonneg h1m n) hstep
+    have hmul := mul_le_mul_of_nonneg_left (npow_nonneg h1m n) hstep
     rw [← mul_assoc] at hmul; exact le_trans hmul ih
 
 /-- Matrix Frobenius Cauchy-Schwarz: `(Tr(A^T B))^2 ≤ ‖A‖_F^2 * ‖B‖_F^2`. -/
 theorem matTrace_transpose_mul_sq_le_frob {m n : Nat} (A B : Mat m n R) :
     le (matTrace (matMul (transpose A) B) * matTrace (matMul (transpose A) B))
        (frobNormSq A * frobNormSq B) := by
-  let a : Fin (m * n) → R := fun idx => A (splitIdx idx).1 (splitIdx idx).2
-  let b : Fin (m * n) → R := fun idx => B (splitIdx idx).1 (splitIdx idx).2
+  let a : Fin (m * n) → R := fun idx => A (finPairSplit idx).1 (finPairSplit idx).2
+  let b : Fin (m * n) → R := fun idx => B (finPairSplit idx).1 (finPairSplit idx).2
   have hAB : matTrace (matMul (transpose A) B) = finSum (fun idx => a idx * b idx) := by
-    rw [matTrace_transpose_mul_eq_entrySum, finSum_prod_encodePair]
+    rw [matTrace_transpose_mul_eq_entrySum, finSum_prod_finPairEncode]
     exact finSum_congr (fun i => finSum_congr (fun j => by simp [a, b]))
   have hAA : frobNormSq A = finSum (fun idx => a idx * a idx) := by
-    unfold frobNormSq; rw [finSum_prod_encodePair]
+    unfold frobNormSq; rw [finSum_prod_finPairEncode]
     exact finSum_congr (fun i => finSum_congr (fun j => by simp [a]))
   have hBB : frobNormSq B = finSum (fun idx => b idx * b idx) := by
-    unfold frobNormSq; rw [finSum_prod_encodePair]
+    unfold frobNormSq; rw [finSum_prod_finPairEncode]
     exact finSum_congr (fun i => finSum_congr (fun j => by simp [b]))
   rw [hAB, hAA, hBB]; exact finSum_cauchy_schwarz a b
 
@@ -387,11 +282,11 @@ end OrderedRingAndCauchySchwarz
 
 /-- Extract the `(a, b)` block of size `d × d` from a `(d * 2) × (d * 2)` matrix. -/
 def matBlock2 {R : Type} {d : Nat} (A : Mat (d * 2) (d * 2) R) (a b : Fin 2) : Mat d d R :=
-  fun i j => A (encodePair (i, a)) (encodePair (j, b))
+  fun i j => A (finPairEncode (i, a)) (finPairEncode (j, b))
 
 /-- Assemble four `d × d` blocks into a `(d * 2) × (d * 2)` matrix. -/
 def matOfBlocks2 {R : Type} {d : Nat} (B : Fin 2 → Fin 2 → Mat d d R) : Mat (d * 2) (d * 2) R :=
-  fun r c => B (splitIdx r).2 (splitIdx c).2 (splitIdx r).1 (splitIdx c).1
+  fun r c => B (finPairSplit r).2 (finPairSplit c).2 (finPairSplit r).1 (finPairSplit c).1
 
 @[simp] theorem matBlock2_matOfBlocks2 {R : Type} {d : Nat} (B : Fin 2 → Fin 2 → Mat d d R) (a b : Fin 2) :
     matBlock2 (matOfBlocks2 B) a b = B a b := by funext i j; simp [matBlock2, matOfBlocks2]
@@ -540,24 +435,24 @@ theorem depol1_pauli1 (inv2 η : R) (h2 : inv2 + inv2 = 1) (a : Fin 4) :
 /-- `m`-qubit Pauli string matrix `P_p ∈ {I, X, iY, Z}^{⊗ m}` indexed by `p : Fin (fourPow m)`. -/
 def pauliStrMat : (m : Nat) → Fin (fourPow m) → Mat (twoPow m) (twoPow m) R
   | 0, _ => matId 1
-  | m + 1, p => matKron (pauliStrMat m (splitIdx p).1) (pauli1 (splitIdx p).2)
+  | m + 1, p => rectMatKron (pauliStrMat m (finPairSplit p).1) (pauli1 (finPairSplit p).2)
 
 /-- Hamming weight `w(P)` of an `m`-qubit Pauli string `P` (number of non-identity tensor factors). -/
 def pauliStrWeight : (m : Nat) → Fin (fourPow m) → Nat
   | 0, _ => 0
-  | m + 1, p => pauliStrWeight m (splitIdx p).1 + (if (splitIdx p).2 = 0 then 0 else 1)
+  | m + 1, p => pauliStrWeight m (finPairSplit p).1 + (if (finPairSplit p).2 = 0 then 0 else 1)
 
 theorem splitIdx_zero_fourPow (m : Nat) :
-    splitIdx (0 : Fin (fourPow (m + 1))) = ((0 : Fin (fourPow m)), (0 : Fin 4)) := by
-  have hEnc : encodePair ((0 : Fin (fourPow m)), (0 : Fin 4)) = (0 : Fin (fourPow (m + 1))) := by
+    finPairSplit (0 : Fin (fourPow (m + 1))) = ((0 : Fin (fourPow m)), (0 : Fin 4)) := by
+  have hEnc : finPairEncode ((0 : Fin (fourPow m)), (0 : Fin 4)) = (0 : Fin (fourPow (m + 1))) := by
     apply Fin.ext; change 0 * 4 + 0 = 0; omega
-  rw [← hEnc, splitIdx_encodePair]
+  rw [← hEnc, finPairSplit_encode]
 
 theorem pauliStrMat_zero (m : Nat) : pauliStrMat (R := R) m 0 = matId (twoPow m) := by
   induction m with
   | zero => rfl
   | succ m ih =>
-    unfold pauliStrMat; rw [splitIdx_zero_fourPow, ih]; exact matKron_id (twoPow m) 2
+    unfold pauliStrMat; rw [splitIdx_zero_fourPow, ih]; exact rectMatKron_id (twoPow m) 2
 
 theorem pauliStrWeight_zero (m : Nat) : pauliStrWeight m 0 = 0 := by
   induction m with
@@ -572,13 +467,13 @@ theorem pauliStrWeight_pos_of_ne_zero :
     have hlt : p.val < 1 := p.isLt; have h0 : (0 : Fin (fourPow 0)).val = 0 := rfl; omega
   | m + 1, p, hp => by
     unfold pauliStrWeight
-    by_cases ha : (splitIdx p).2 = 0
-    · have hp1 : (splitIdx p).1 ≠ 0 := by
+    by_cases ha : (finPairSplit p).2 = 0
+    · have hp1 : (finPairSplit p).1 ≠ 0 := by
         intro h1; apply hp
-        rw [← encodePair_splitIdx p, ← encodePair_splitIdx (0 : Fin (fourPow (m + 1))),
+        rw [← finPairEncode_split p, ← finPairEncode_split (0 : Fin (fourPow (m + 1))),
             splitIdx_zero_fourPow]
-        exact congrArg encodePair (Prod.ext h1 ha)
-      have ih := pauliStrWeight_pos_of_ne_zero m (splitIdx p).1 hp1
+        exact congrArg finPairEncode (Prod.ext h1 ha)
+      have ih := pauliStrWeight_pos_of_ne_zero m (finPairSplit p).1 hp1
       omega
     · simp only [ha, ↓reduceIte]; omega
 
@@ -592,24 +487,24 @@ theorem pauliStrMat_orthogonality (m : Nat) (p q : Fin (fourPow m)) :
       apply Fin.ext; have hp1 : p.val < 1 := p.isLt; have hq1 : q.val < 1 := q.isLt; omega
     subst hpq
     simp only [pauliStrMat, ↓reduceIte]
-    rw [transpose_matId, matMul_id_left, matTrace_matId_bp]
+    rw [transpose_matId, matMul_id_left, matTrace_matId]
   | succ m ih =>
     unfold pauliStrMat
-    rw [transpose_matKron, matKron_mul, matTrace_matKron, ih, pauli1_orthogonality]
-    by_cases hp1 : (splitIdx p).1 = (splitIdx q).1
-    · by_cases hp2 : (splitIdx p).2 = (splitIdx q).2
+    rw [rectMatKron_transpose, rectMatKron_mul, matTrace_rectMatKron, ih, pauli1_orthogonality]
+    by_cases hp1 : (finPairSplit p).1 = (finPairSplit q).1
+    · by_cases hp2 : (finPairSplit p).2 = (finPairSplit q).2
       · have hpq : p = q := by
-          rw [← encodePair_splitIdx p, ← encodePair_splitIdx q]
-          exact congrArg encodePair (Prod.ext hp1 hp2)
+          rw [← finPairEncode_split p, ← finPairEncode_split q]
+          exact congrArg finPairEncode (Prod.ext hp1 hp2)
         simp only [hpq, ↓reduceIte, twoPow, natCast_mul]
-      · have hpq : p ≠ q := fun h => hp2 (congrArg (fun x => (splitIdx x).2) h)
+      · have hpq : p ≠ q := fun h => hp2 (congrArg (fun x => (finPairSplit x).2) h)
         simp [hp1, hp2, hpq, mul_zero]
-    · have hpq : p ≠ q := fun h => hp1 (congrArg (fun x => (splitIdx x).1) h)
+    · have hpq : p ≠ q := fun h => hp1 (congrArg (fun x => (finPairSplit x).1) h)
       simp [hp1, hpq, zero_mul]
 
 theorem matBlock2_matKron {d : Nat} (X : Mat d d R) (Y : Mat 2 2 R) (a b : Fin 2) :
-    matBlock2 (matKron X Y) a b = matScale (Y a b) X := by
-  funext i j; simp [matBlock2, matKron_encodePair, matScale, mul_comm]
+    matBlock2 (rectMatKron X Y) a b = matScale (Y a b) X := by
+  funext i j; simp [matBlock2, rectMatKron_encode, matScale, mul_comm]
 
 /-- Exact `m`-qubit tensor-product local 1-qubit depolarizing channel `E_η^{⊗ m}`. -/
 def localDepol (inv2 η : R) : (m : Nat) → Mat (twoPow m) (twoPow m) R → Mat (twoPow m) (twoPow m) R
@@ -628,7 +523,7 @@ theorem localDepol_add (inv2 η : R) :
   | 0, _, _ => rfl
   | m + 1, A, B => by
     apply mat_prod_ext; intro i a j b
-    simp only [localDepol, matOfBlocks2, splitIdx_encodePair, matAdd]
+    simp only [localDepol, matOfBlocks2, finPairSplit_encode, matAdd]
     have hBlk : ∀ u v : Fin 2, localDepol inv2 η m (matBlock2 (matAdd A B) u v) =
         matAdd (localDepol inv2 η m (matBlock2 A u v)) (localDepol inv2 η m (matBlock2 B u v)) :=
       fun u v => localDepol_add inv2 η m (matBlock2 A u v) (matBlock2 B u v)
@@ -643,7 +538,7 @@ theorem localDepol_scale (inv2 η : R) :
   | 0, _, _ => rfl
   | m + 1, c, A => by
     apply mat_prod_ext; intro i a j b
-    simp only [localDepol, matOfBlocks2, splitIdx_encodePair, matScale]
+    simp only [localDepol, matOfBlocks2, finPairSplit_encode, matScale]
     have hBlk : ∀ u v : Fin 2, localDepol inv2 η m (matBlock2 (matScale c A) u v) =
         matScale c (localDepol inv2 η m (matBlock2 A u v)) :=
       fun u v => localDepol_scale inv2 η m c (matBlock2 A u v)
@@ -660,10 +555,10 @@ theorem localDepol_sub (inv2 η : R) (m : Nat) (A B : Mat (twoPow m) (twoPow m) 
 
 theorem localDepol_matKron (inv2 η : R) (m : Nat)
     (X : Mat (twoPow m) (twoPow m) R) (Y : Mat 2 2 R) :
-    localDepol inv2 η (m + 1) (matKron X Y) = matKron (localDepol inv2 η m X) (depol1 inv2 η Y) := by
+    localDepol inv2 η (m + 1) (rectMatKron X Y) = rectMatKron (localDepol inv2 η m X) (depol1 inv2 η Y) := by
   apply mat_prod_ext; intro i a j b
-  simp only [localDepol, matOfBlocks2, splitIdx_encodePair, matBlock2_matKron,
-    localDepol_scale, matKron_encodePair, depol1, matAdd, matScale, matId, matTrace, finSum2_eq]
+  simp only [localDepol, matOfBlocks2, finPairSplit_encode, matBlock2_matKron,
+    localDepol_scale, rectMatKron_encode, depol1, matAdd, matScale, matId, matTrace, finSum2_eq]
   by_cases hab : a = b
   · subst hab; simp only [↓reduceIte, matAdd, matScale]; poly_ring_r
   · simp only [hab, ↓reduceIte, matScale]; poly_ring_r
@@ -674,21 +569,21 @@ theorem localDepol_matKron (inv2 η : R) (m : Nat)
 theorem localDepol_pauliStrMat (inv2 η : R) (h2 : inv2 + inv2 = 1) :
     ∀ (m : Nat) (p : Fin (fourPow m)),
       localDepol inv2 η m (pauliStrMat m p) =
-        matScale (ringPow (1 - η) (pauliStrWeight m p)) (pauliStrMat m p)
-  | 0, p => by simp only [localDepol, pauliStrWeight, ringPow_zero, matScale_one]
+        matScale (npow (1 - η) (pauliStrWeight m p)) (pauliStrMat m p)
+  | 0, p => by simp only [localDepol, pauliStrWeight, npow_zero, matScale_one]
   | m + 1, p => by
     unfold pauliStrMat pauliStrWeight
-    rw [localDepol_matKron, localDepol_pauliStrMat inv2 η h2 m (splitIdx p).1,
-        depol1_pauli1 inv2 η h2 (splitIdx p).2, matKron_scale_left, matKron_scale_right,
+    rw [localDepol_matKron, localDepol_pauliStrMat inv2 η h2 m (finPairSplit p).1,
+        depol1_pauli1 inv2 η h2 (finPairSplit p).2, rectMatKron_scale_left, rectMatKron_scale_right,
         matScale_scale]
-    by_cases ha : (splitIdx p).2 = 0
+    by_cases ha : (finPairSplit p).2 = 0
     · simp only [ha, ↓reduceIte, Nat.add_zero, mul_one]
-    · simp only [ha, ↓reduceIte, ringPow_succ]
+    · simp only [ha, ↓reduceIte, npow_succ]
 
 theorem localDepol_matId (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : Nat) :
     localDepol inv2 η m (matId (twoPow m)) = matId (twoPow m) := by
   rw [← pauliStrMat_zero m, localDepol_pauliStrMat inv2 η h2 m 0, pauliStrWeight_zero,
-      ringPow_zero, matScale_one]
+      npow_zero, matScale_one]
 
 theorem matTrace_localDepol (inv2 η : R) (h2 : inv2 + inv2 = 1) :
     ∀ (m : Nat) (A : Mat (twoPow m) (twoPow m) R),
@@ -697,7 +592,7 @@ theorem matTrace_localDepol (inv2 η : R) (h2 : inv2 + inv2 = 1) :
   | m + 1, A => by
     have hTrBlock : ∀ (M : Mat (twoPow m * 2) (twoPow m * 2) R),
         matTrace M = matTrace (matBlock2 M 0 0) + matTrace (matBlock2 M 1 1) := by
-      intro M; unfold matTrace matBlock2; rw [finSum_prod_encodePair, finSum_comm, finSum2_eq]
+      intro M; unfold matTrace matBlock2; rw [finSum_prod_finPairEncode, finSum_comm, finSum2_eq]
     rw [hTrBlock, hTrBlock A]
     simp only [localDepol, matBlock2_matOfBlocks2, ↓reduceIte,
       matTrace_add, matTrace_scale, matTrace_localDepol inv2 η h2 m]
@@ -723,12 +618,12 @@ theorem localDepol_selfAdjoint (inv2 η : R) :
           (matTrace (matMul (transpose (matBlock2 X 1 0)) (matBlock2 Y 1 0)) +
            matTrace (matMul (transpose (matBlock2 X 1 1)) (matBlock2 Y 1 1))) := by
       intro X Y
-      rw [matTrace_transpose_mul_eq_entrySum, finSum_prod_encodePair,
-          finSum_congr (fun i => finSum_congr (fun a => finSum_prod_encodePair _)),
+      rw [matTrace_transpose_mul_eq_entrySum, finSum_prod_finPairEncode,
+          finSum_congr (fun i => finSum_congr (fun a => finSum_prod_finPairEncode _)),
           finSum_comm (f := fun i a => _)]
       have hSwap : ∀ a : Fin 2,
           finSum (fun i : Fin (twoPow m) => finSum (fun j : Fin (twoPow m) =>
-            finSum (fun b : Fin 2 => X (encodePair (i, a)) (encodePair (j, b)) * Y (encodePair (i, a)) (encodePair (j, b))))) =
+            finSum (fun b : Fin 2 => X (finPairEncode (i, a)) (finPairEncode (j, b)) * Y (finPairEncode (i, a)) (finPairEncode (j, b))))) =
           finSum (fun b : Fin 2 => matTrace (matMul (transpose (matBlock2 X a b)) (matBlock2 Y a b))) := by
         intro a; rw [finSum_congr (fun i => finSum_comm _), finSum_comm]
         refine finSum_congr (fun b => ?_); rw [matTrace_transpose_mul_eq_entrySum]; rfl
@@ -758,21 +653,21 @@ theorem localDepol_selfAdjoint (inv2 η : R) :
 
 /-- Normalized Pauli expansion coefficient `α_P(A) = 2^{-m} Tr(P^T A)`. -/
 def pauliCoeff (inv2 : R) (m : Nat) (A : Mat (twoPow m) (twoPow m) R) (p : Fin (fourPow m)) : R :=
-  ringPow inv2 m * matTrace (matMul (transpose (pauliStrMat m p)) A)
+  npow inv2 m * matTrace (matMul (transpose (pauliStrMat m p)) A)
 
 theorem pauliCoeff_zero (inv2 : R) (m : Nat) (A : Mat (twoPow m) (twoPow m) R) :
-    pauliCoeff inv2 m A 0 = ringPow inv2 m * matTrace A := by
+    pauliCoeff inv2 m A 0 = npow inv2 m * matTrace A := by
   unfold pauliCoeff; rw [pauliStrMat_zero, transpose_matId, matMul_id_left]
 
 /-- Under `E_η^{⊗ m}`, every Pauli coefficient scales by `(1 - η)^{w(P)}`. -/
 theorem pauliCoeff_localDepol (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : Nat)
     (A : Mat (twoPow m) (twoPow m) R) (p : Fin (fourPow m)) :
     pauliCoeff inv2 m (localDepol inv2 η m A) p =
-      ringPow (1 - η) (pauliStrWeight m p) * pauliCoeff inv2 m A p := by
+      npow (1 - η) (pauliStrWeight m p) * pauliCoeff inv2 m A p := by
   unfold pauliCoeff
   rw [← localDepol_selfAdjoint, localDepol_pauliStrMat inv2 η h2 m p]
-  have hTscale : transpose (matScale (ringPow (1 - η) (pauliStrWeight m p)) (pauliStrMat (R := R) m p)) =
-      matScale (ringPow (1 - η) (pauliStrWeight m p)) (transpose (pauliStrMat m p)) := rfl
+  have hTscale : transpose (matScale (npow (1 - η) (pauliStrWeight m p)) (pauliStrMat (R := R) m p)) =
+      matScale (npow (1 - η) (pauliStrWeight m p)) (transpose (pauliStrMat m p)) := rfl
   rw [hTscale, matMul_scale_left, matTrace_scale]; poly_ring_r
 
 /-- Exact `m`-qubit Pauli Parseval Identity: `‖A‖_F^2 = 2^m ∑_{P ∈ {I,X,iY,Z}^m} α_P(A)^2`. -/
@@ -782,7 +677,7 @@ theorem pauli_parseval_frobNormSq (inv2 : R) (h2 : inv2 + inv2 = 1) :
         finSum (fun p : Fin (fourPow m) => pauliCoeff inv2 m A p * pauliCoeff inv2 m A p)
   | 0, A => by
     have hcoeff : pauliCoeff inv2 0 A 0 = A 0 0 := by
-      unfold pauliCoeff; rw [ringPow_zero, one_mul, pauliStrMat_zero, transpose_matId, matMul_id_left]
+      unfold pauliCoeff; rw [npow_zero, one_mul, pauliStrMat_zero, transpose_matId, matMul_id_left]
       change 0 + A 0 0 = A 0 0; rw [zero_add]
     have hsum : finSum (fun p : Fin (fourPow 0) => pauliCoeff inv2 0 A p * pauliCoeff inv2 0 A p) =
         A 0 0 * A 0 0 := by
@@ -797,27 +692,27 @@ theorem pauli_parseval_frobNormSq (inv2 : R) (h2 : inv2 + inv2 = 1) :
     let BI := matScale inv2 (matAdd A00 A11); let BX := matScale inv2 (matAdd A01 A10)
     let BY := matScale inv2 (matSub A01 A10); let BZ := matScale inv2 (matSub A00 A11)
     have hInnerBlock : ∀ (P : Mat (twoPow m) (twoPow m) R) (a : Fin 4),
-        matTrace (matMul (transpose (matKron P (pauli1 a))) A) =
+        matTrace (matMul (transpose (rectMatKron P (pauli1 a))) A) =
           match a.val with
           | 0 => matTrace (matMul (transpose P) (matAdd A00 A11))
           | 1 => matTrace (matMul (transpose P) (matAdd A01 A10))
           | 2 => matTrace (matMul (transpose P) (matSub A01 A10))
           | _ => matTrace (matMul (transpose P) (matSub A00 A11)) := by
       intro P a
-      rw [matTrace_transpose_mul_eq_entrySum, finSum_prod_encodePair,
-          finSum_congr (fun i => finSum_congr (fun u => finSum_prod_encodePair _)),
+      rw [matTrace_transpose_mul_eq_entrySum, finSum_prod_finPairEncode,
+          finSum_congr (fun i => finSum_congr (fun u => finSum_prod_finPairEncode _)),
           finSum_comm (f := fun i u => _)]
       have hSwap : ∀ u : Fin 2,
           finSum (fun i : Fin (twoPow m) => finSum (fun j : Fin (twoPow m) =>
             finSum (fun v : Fin 2 =>
-              matKron P (pauli1 a) (encodePair (i, u)) (encodePair (j, v)) *
-                A (encodePair (i, u)) (encodePair (j, v))))) =
+              rectMatKron P (pauli1 a) (finPairEncode (i, u)) (finPairEncode (j, v)) *
+                A (finPairEncode (i, u)) (finPairEncode (j, v))))) =
           finSum (fun v : Fin 2 => pauli1 a u v * matTrace (matMul (transpose P) (matBlock2 A u v))) := by
         intro u; rw [finSum_congr (fun i => finSum_comm _), finSum_comm]
         refine finSum_congr (fun v => ?_)
         rw [matTrace_transpose_mul_eq_entrySum, ← finSum_mul_left]
         refine finSum_congr (fun i => ?_); rw [← finSum_mul_left]
-        exact finSum_congr (fun j => by simp only [matKron_encodePair, matBlock2]; poly_ring_r)
+        exact finSum_congr (fun j => by simp only [rectMatKron_encode, matBlock2]; poly_ring_r)
       rw [finSum_congr hSwap, finSum2_eq, finSum2_eq, finSum2_eq]
       rcases a with ⟨av, ha⟩
       rcases (show av = 0 ∨ av = 1 ∨ av = 2 ∨ av = 3 by omega) with rfl | rfl | rfl | rfl
@@ -830,14 +725,14 @@ theorem pauli_parseval_frobNormSq (inv2 : R) (h2 : inv2 + inv2 = 1) :
       · simp only [pauli1, pauliZ2R, matMul_sub_right, matTrace_sub]
         change (1 * _ + 0 * _) + (0 * _ + (-1) * _) = _; poly_ring_r
     have hCoeffBlock : ∀ (p' : Fin (fourPow m)) (a : Fin 4),
-        pauliCoeff inv2 (m + 1) A (encodePair (p', a)) =
+        pauliCoeff inv2 (m + 1) A (finPairEncode (p', a)) =
           match a.val with
           | 0 => pauliCoeff inv2 m BI p' | 1 => pauliCoeff inv2 m BX p'
           | 2 => pauliCoeff inv2 m BY p' | _ => pauliCoeff inv2 m BZ p' := by
       intro p' a
-      change ringPow inv2 (m + 1) * matTrace (matMul (transpose (matKron (pauliStrMat m (splitIdx (encodePair (p', a))).1)
-          (pauli1 (splitIdx (encodePair (p', a))).2))) A) = _
-      rw [splitIdx_encodePair, hInnerBlock, ringPow_succ]
+      change npow inv2 (m + 1) * matTrace (matMul (transpose (rectMatKron (pauliStrMat m (finPairSplit (finPairEncode (p', a))).1)
+          (pauli1 (finPairSplit (finPairEncode (p', a))).2))) A) = _
+      rw [finPairSplit_encode, hInnerBlock, npow_succ]
       rcases a with ⟨av, ha⟩
       rcases (show av = 0 ∨ av = 1 ∨ av = 2 ∨ av = 3 by omega) with rfl | rfl | rfl | rfl <;>
         (simp only []; unfold pauliCoeff; dsimp only [BI, BX, BY, BZ];
@@ -848,7 +743,7 @@ theorem pauli_parseval_frobNormSq (inv2 : R) (h2 : inv2 + inv2 = 1) :
           finSum (fun p' : Fin (fourPow m) => pauliCoeff inv2 m BX p' * pauliCoeff inv2 m BX p') +
           finSum (fun p' : Fin (fourPow m) => pauliCoeff inv2 m BY p' * pauliCoeff inv2 m BY p') +
           finSum (fun p' : Fin (fourPow m) => pauliCoeff inv2 m BZ p' * pauliCoeff inv2 m BZ p') := by
-      rw [finSum_prod_encodePair,
+      rw [finSum_prod_finPairEncode,
           finSum_congr (fun p' => finSum_congr (fun a => by rw [hCoeffBlock p' a])),
           finSum_congr (fun p' => finSum4_eq _), finSum_add, finSum_add, finSum_add]
       rfl
@@ -857,11 +752,11 @@ theorem pauli_parseval_frobNormSq (inv2 : R) (h2 : inv2 + inv2 = 1) :
       have hFrobA : frobNormSq A =
           frobNormSq A00 + frobNormSq A01 + frobNormSq A10 + frobNormSq A11 := by
         conv => lhs; unfold frobNormSq
-        rw [finSum_prod_encodePair, finSum_congr (fun i => finSum_congr (fun u => finSum_prod_encodePair _)),
+        rw [finSum_prod_finPairEncode, finSum_congr (fun i => finSum_congr (fun u => finSum_prod_finPairEncode _)),
             finSum_comm (f := fun i u => _)]
         have hSw : ∀ u : Fin 2,
             finSum (fun i : Fin (twoPow m) => finSum (fun j : Fin (twoPow m) =>
-              finSum (fun v : Fin 2 => A (encodePair (i, u)) (encodePair (j, v)) * A (encodePair (i, u)) (encodePair (j, v))))) =
+              finSum (fun v : Fin 2 => A (finPairEncode (i, u)) (finPairEncode (j, v)) * A (finPairEncode (i, u)) (finPairEncode (j, v))))) =
             finSum (fun v : Fin 2 => frobNormSq (matBlock2 A u v)) := by
           intro u; rw [finSum_congr (fun i => finSum_comm _), finSum_comm]; rfl
         rw [finSum_congr hSw, finSum2_eq, finSum2_eq, finSum2_eq]
@@ -904,11 +799,11 @@ theorem frobNormSq_localDepol_pauli_sum (inv2 η : R) (h2 : inv2 + inv2 = 1) (m 
     (A : Mat (twoPow m) (twoPow m) R) :
     frobNormSq (localDepol inv2 η m A) =
       natCast (twoPow m) * finSum (fun p : Fin (fourPow m) =>
-        ringPow (1 - η) (2 * pauliStrWeight m p) * (pauliCoeff inv2 m A p * pauliCoeff inv2 m A p)) := by
+        npow (1 - η) (2 * pauliStrWeight m p) * (pauliCoeff inv2 m A p * pauliCoeff inv2 m A p)) := by
   rw [pauli_parseval_frobNormSq inv2 h2 m (localDepol inv2 η m A)]
   congr 1; refine finSum_congr (fun p => ?_)
   rw [pauliCoeff_localDepol inv2 η h2 m A p,
-      show 2 * pauliStrWeight m p = pauliStrWeight m p + pauliStrWeight m p by omega, ringPow_add]
+      show 2 * pauliStrWeight m p = pauliStrWeight m p + pauliStrWeight m p by omega, npow_add]
   poly_ring_r
 
 end LocalDepolarizingPauli
@@ -931,17 +826,17 @@ theorem local_depol_pauli_frobenius_contraction (inv2 η : R) (h2 : inv2 + inv2 
     le (frobNormSq (localDepol inv2 η m A)) (((1 - η) * (1 - η)) * frobNormSq A) := by
   rw [frobNormSq_localDepol_pauli_sum inv2 η h2 m A, pauli_parseval_frobNormSq inv2 h2 m A]
   rw [mul_left_comm ((1 - η) * (1 - η)) (natCast (twoPow m)), ← finSum_mul_left ((1 - η) * (1 - η))]
-  refine mul_le_mul_of_nonneg_left_bp (natCast_nonneg (R := R) (twoPow m)) (finSum_le_finSum (fun p => ?_))
+  refine mul_le_mul_of_nonneg_left (natCast_nonneg (R := R) (twoPow m)) (finSum_le_finSum (fun p => ?_))
   by_cases hp : p = 0
   · subst hp
     have hc0 : pauliCoeff inv2 m A 0 = 0 := by rw [pauliCoeff_zero, hTr, mul_zero]
     rw [hc0, mul_zero, mul_zero, mul_zero]; exact le_refl 0
   · have hw : 2 ≤ 2 * pauliStrWeight m p := by
       have h1 := pauliStrWeight_pos_of_ne_zero m p hp; omega
-    have hpow : le (ringPow (1 - η) (2 * pauliStrWeight m p)) ((1 - η) * (1 - η)) := by
-      rw [← show ringPow (1 - η) 2 = (1 - η) * (1 - η) by rw [ringPow_succ, ringPow_one]]
-      exact ringPow_antitone h1m0 h1m1 hw
-    exact mul_le_mul_of_nonneg_right_ord hpow (mul_self_nonneg (pauliCoeff inv2 m A p))
+    have hpow : le (npow (1 - η) (2 * pauliStrWeight m p)) ((1 - η) * (1 - η)) := by
+      rw [← show npow (1 - η) 2 = (1 - η) * (1 - η) by rw [npow_succ, npow_one]]
+      exact npow_antitone h1m0 h1m1 hw
+    exact mul_le_mul_of_nonneg_right hpow (mul_self_nonneg (pauliCoeff inv2 m A p))
 
 /-- `T`-round closed-box noisy quantum circuit state: arbitrary joint orthogonal gates `U_t`
     interleaved with local 1-qubit depolarizing noise `E_η^{⊗ m}`. -/
@@ -1006,8 +901,8 @@ theorem noisyCircuitState_maxMixed (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : Nat
     (U : Nat → Mat (twoPow m) (twoPow m) R)
     (hUUT : ∀ t, matMul (U t) (transpose (U t)) = matId (twoPow m)) :
     ∀ T : Nat,
-      noisyCircuitState inv2 η m U (matScale (ringPow inv2 m) (matId (twoPow m))) T =
-        matScale (ringPow inv2 m) (matId (twoPow m))
+      noisyCircuitState inv2 η m U (matScale (npow inv2 m) (matId (twoPow m))) T =
+        matScale (npow inv2 m) (matId (twoPow m))
   | 0 => rfl
   | t + 1 => by
     simp only [noisyCircuitState]
@@ -1023,8 +918,8 @@ theorem noisyCircuitState_traceless_frob_bound (inv2 η : R) (h2 : inv2 + inv2 =
     (Δ0 : Mat (twoPow m) (twoPow m) R) (hTr0 : matTrace Δ0 = 0) :
     ∀ T : Nat,
       le (frobNormSq (noisyCircuitState inv2 η m U Δ0 T))
-         (ringPow (1 - η) (2 * T) * frobNormSq Δ0)
-  | 0 => by simp only [noisyCircuitState, Nat.mul_zero, ringPow_zero, one_mul]; exact le_refl _
+         (npow (1 - η) (2 * T) * frobNormSq Δ0)
+  | 0 => by simp only [noisyCircuitState, Nat.mul_zero, npow_zero, one_mul]; exact le_refl _
   | t + 1 => by
     simp only [noisyCircuitState]
     let Δt := noisyCircuitState inv2 η m U Δ0 t
@@ -1035,10 +930,10 @@ theorem noisyCircuitState_traceless_frob_bound (inv2 η : R) (h2 : inv2 + inv2 =
       (matMul (matMul (U t) Δt) (transpose (U t))) hTrConj
     rw [frobNormSq_conj_orthogonal (U t) Δt (hUTU t)] at hStep
     have ih := noisyCircuitState_traceless_frob_bound inv2 η h2 h1m0 h1m1 m U hUTU Δ0 hTr0 t
-    have hMul := mul_le_mul_of_nonneg_left_bp (mul_self_nonneg (1 - η)) ih
-    have hPowEq : ((1 - η) * (1 - η)) * (ringPow (1 - η) (2 * t) * frobNormSq Δ0) =
-        ringPow (1 - η) (2 * (t + 1)) * frobNormSq Δ0 := by
-      rw [show 2 * (t + 1) = 2 * t + 2 by omega, ringPow_add, ringPow_succ, ringPow_one]; poly_ring_r
+    have hMul := mul_le_mul_of_nonneg_left (mul_self_nonneg (1 - η)) ih
+    have hPowEq : ((1 - η) * (1 - η)) * (npow (1 - η) (2 * t) * frobNormSq Δ0) =
+        npow (1 - η) (2 * (t + 1)) * frobNormSq Δ0 := by
+      rw [show 2 * (t + 1) = 2 * t + 2 by omega, npow_add, npow_succ, npow_one]; poly_ring_r
     rw [hPowEq] at hMul; exact le_trans hStep hMul
 
 /-- **Theorem 1.2 — Exact Catalytic-Dimension `D_C`-Cancellation Under Local 1-Qubit Depolarizing Noise
@@ -1060,25 +955,25 @@ theorem closed_box_noisy_bqcl_dc_cancellation (inv2 η : R) (h2 : inv2 + inv2 = 
     (hPIdem : matMul P_acc P_acc = P_acc)
     (hPBal : matTrace P_acc = natCast (twoPow (s + c)) * inv2) :
     let ρ0 : Mat (twoPow (s + c)) (twoPow (s + c)) R :=
-      matCast (twoPow_add s c).symm (matKron ρS (matScale (ringPow inv2 c) (matId (twoPow c))))
+      matCast (twoPow_add s c).symm (rectMatKron ρS (matScale (npow inv2 c) (matId (twoPow c))))
     let ρT := noisyCircuitState inv2 η (s + c) U ρ0 T
     let prAcc := matTrace (matMul P_acc ρT)
     le (natCast 4 * ((prAcc - inv2) * (prAcc - inv2)))
-       ((natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) := by
+       ((natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) := by
   intro ρ0 ρT prAcc
   rw [← twoPow_eq s]
   let D := twoPow (s + c)
-  let ρmm : Mat D D R := matScale (ringPow inv2 (s + c)) (matId D)
+  let ρmm : Mat D D R := matScale (npow inv2 (s + c)) (matId D)
   let Δ0 : Mat D D R := matSub ρ0 ρmm
   let ΔT : Mat D D R := noisyCircuitState inv2 η (s + c) U Δ0 T
   let M : Mat D D R := matSub P_acc (matScale inv2 (matId D))
-  have h2D : (natCast D : R) * ringPow inv2 (s + c) = 1 := twoPow_mul_inv2Pow h2 (s + c)
-  have h2C : (natCast (twoPow c) : R) * ringPow inv2 c = 1 := twoPow_mul_inv2Pow h2 c
+  have h2D : (natCast D : R) * npow inv2 (s + c) = 1 := twoPow_mul_inv2Pow h2 (s + c)
+  have h2C : (natCast (twoPow c) : R) * npow inv2 c = 1 := twoPow_mul_inv2Pow h2 c
   have hTrρ0 : matTrace ρ0 = 1 := by
-    dsimp only [ρ0]; rw [matTrace_matCast, matTrace_matKron, hTrS, one_mul, matTrace_scale,
-      matTrace_matId_bp, mul_comm, h2C]
+    dsimp only [ρ0]; rw [matTrace_matCast, matTrace_rectMatKron, hTrS, one_mul, matTrace_scale,
+      matTrace_matId, mul_comm, h2C]
   have hTrρmm : matTrace ρmm = 1 := by
-    dsimp only [ρmm]; rw [matTrace_scale, matTrace_matId_bp, mul_comm, h2D]
+    dsimp only [ρmm]; rw [matTrace_scale, matTrace_matId, mul_comm, h2D]
   have hTrΔ0 : matTrace Δ0 = 0 := by dsimp only [Δ0]; rw [matTrace_sub, hTrρ0, hTrρmm, sub_self]
   have hΔT_eq : ΔT = matSub ρT ρmm := by
     dsimp only [ΔT, Δ0, ρT]
@@ -1090,8 +985,8 @@ theorem closed_box_noisy_bqcl_dc_cancellation (inv2 η : R) (h2 : inv2 + inv2 = 
     rw [matMul_sub_left, matTrace_sub, matMul_scale_left, matMul_id_left,
         matTrace_scale, hTrΔT, mul_zero, sub_zero, hΔT_eq, matMul_sub_right, matTrace_sub]
     dsimp only [ρmm, prAcc]; rw [matMul_scale_right, matMul_id_right, matTrace_scale, hPBal]
-    rw [show ringPow inv2 (s + c) * (natCast D * inv2) =
-        (natCast D * ringPow inv2 (s + c)) * inv2 by poly_ring_r, h2D, one_mul]
+    rw [show npow inv2 (s + c) * (natCast D * inv2) =
+        (natCast D * npow inv2 (s + c)) * inv2 by poly_ring_r, h2D, one_mul]
   have hMSymm : transpose M = M := by
     funext i j; dsimp only [M, transpose, matSub, matScale]
     have hPij : P_acc j i = P_acc i j := congrFun (congrFun hPSymm i) j
@@ -1103,50 +998,50 @@ theorem closed_box_noisy_bqcl_dc_cancellation (inv2 η : R) (h2 : inv2 + inv2 = 
       rw [frobNormSq_eq_trace_transpose_mul, hPSymm, hPIdem, hPBal]
     dsimp only [M]; rw [frobNormSq_sub_scalar_id, hFrobP, hPBal, natCast_two_mul_inv2 h2]
     poly_ring_r
-  have hFrobρ0 : le (frobNormSq ρ0) (ringPow inv2 c) := by
+  have hFrobρ0 : le (frobNormSq ρ0) (npow inv2 c) := by
     dsimp only [ρ0]
     rw [frobNormSq_matCast, frobNormSq_matKron, frobNormSq_matScale, frobNormSq_matId,
-        show ringPow inv2 c * ringPow inv2 c * natCast (twoPow c) =
-          (natCast (twoPow c) * ringPow inv2 c) * ringPow inv2 c by poly_ring_r, h2C, one_mul]
-    have hmul := mul_le_mul_of_nonneg_right_ord hPurS (ringPow_nonneg (Or.inl (inv2_pos h2)) c)
+        show npow inv2 c * npow inv2 c * natCast (twoPow c) =
+          (natCast (twoPow c) * npow inv2 c) * npow inv2 c by poly_ring_r, h2C, one_mul]
+    have hmul := mul_le_mul_of_nonneg_right hPurS (npow_nonneg (Or.inl (inv2_pos h2)) c)
     rwa [one_mul] at hmul
-  have hFrobΔ0 : le (frobNormSq Δ0) ((natCast (twoPow s) - 1) * ringPow inv2 (s + c)) := by
+  have hFrobΔ0 : le (frobNormSq Δ0) ((natCast (twoPow s) - 1) * npow inv2 (s + c)) := by
     dsimp only [Δ0, ρmm]; rw [frobNormSq_sub_scalar_id, hTrρ0]
-    have hSq : ringPow inv2 (s + c) * ringPow inv2 (s + c) * natCast D = ringPow inv2 (s + c) := by
-      rw [show ringPow inv2 (s + c) * ringPow inv2 (s + c) * natCast D =
-          (natCast D * ringPow inv2 (s + c)) * ringPow inv2 (s + c) by poly_ring_r, h2D, one_mul]
+    have hSq : npow inv2 (s + c) * npow inv2 (s + c) * natCast D = npow inv2 (s + c) := by
+      rw [show npow inv2 (s + c) * npow inv2 (s + c) * natCast D =
+          (natCast D * npow inv2 (s + c)) * npow inv2 (s + c) by poly_ring_r, h2D, one_mul]
     rw [hSq, natCast_two_eq_one_add_one,
-        show frobNormSq ρ0 - (1 + 1) * ringPow inv2 (s + c) * 1 + ringPow inv2 (s + c) =
-          frobNormSq ρ0 - ringPow inv2 (s + c) by poly_ring_r,
-        ringPow_add, sub_mul, one_mul,
-        show (natCast (twoPow s) : R) * (ringPow inv2 s * ringPow inv2 c) =
-          ((natCast (twoPow s) : R) * ringPow inv2 s) * ringPow inv2 c by poly_ring_r,
+        show frobNormSq ρ0 - (1 + 1) * npow inv2 (s + c) * 1 + npow inv2 (s + c) =
+          frobNormSq ρ0 - npow inv2 (s + c) by poly_ring_r,
+        npow_add, sub_mul, one_mul,
+        show (natCast (twoPow s) : R) * (npow inv2 s * npow inv2 c) =
+          ((natCast (twoPow s) : R) * npow inv2 s) * npow inv2 c by poly_ring_r,
         twoPow_mul_inv2Pow h2 s, one_mul, le_iff_sub_nonneg,
-        show (ringPow inv2 c - ringPow inv2 s * ringPow inv2 c) -
-            (frobNormSq ρ0 - ringPow inv2 s * ringPow inv2 c) =
-          ringPow inv2 c - frobNormSq ρ0 by poly_ring_r]
+        show (npow inv2 c - npow inv2 s * npow inv2 c) -
+            (frobNormSq ρ0 - npow inv2 s * npow inv2 c) =
+          npow inv2 c - frobNormSq ρ0 by poly_ring_r]
     exact (le_iff_sub_nonneg _ _).mp hFrobρ0
   have hCS := matTrace_mul_sq_le_frob_of_symm M ΔT hMSymm
   rw [hBiasEq, hFrobM] at hCS
   have hFrobΔT := le_trans (noisyCircuitState_traceless_frob_bound inv2 η h2 h1m0 h1m1 (s + c) U hUTU Δ0 hTrΔ0 T)
-    (mul_le_mul_of_nonneg_left_bp (ringPow_nonneg h1m0 (2 * T)) hFrobΔ0)
-  have hMul4 := mul_le_mul_of_nonneg_left_bp (natCast_nonneg 4)
-    (le_trans hCS (mul_le_mul_of_nonneg_left_bp (mul_nonneg (mul_self_nonneg inv2) (natCast_nonneg D)) hFrobΔT))
+    (mul_le_mul_of_nonneg_left (npow_nonneg h1m0 (2 * T)) hFrobΔ0)
+  have hMul4 := mul_le_mul_of_nonneg_left (natCast_nonneg 4)
+    (le_trans hCS (mul_le_mul_of_nonneg_left (mul_nonneg (mul_self_nonneg inv2) (natCast_nonneg D)) hFrobΔT))
   have hCancelAll :
       natCast 4 * ((inv2 * inv2) * natCast D *
-        (ringPow (1 - η) (2 * T) * ((natCast (twoPow s) - 1) * ringPow inv2 (s + c)))) =
-      (natCast (twoPow s) - 1) * ringPow (1 - η) (2 * T) := by
+        (npow (1 - η) (2 * T) * ((natCast (twoPow s) - 1) * npow inv2 (s + c)))) =
+      (natCast (twoPow s) - 1) * npow (1 - η) (2 * T) := by
     calc natCast 4 * ((inv2 * inv2) * natCast D *
-            (ringPow (1 - η) (2 * T) * ((natCast (twoPow s) - 1) * ringPow inv2 (s + c))))
-        = (natCast 4 * (inv2 * inv2)) * (natCast D * ringPow inv2 (s + c)) *
-          ((natCast (twoPow s) - 1) * ringPow (1 - η) (2 * T)) := by poly_ring_r
-      _ = (natCast (twoPow s) - 1) * ringPow (1 - η) (2 * T) := by
+            (npow (1 - η) (2 * T) * ((natCast (twoPow s) - 1) * npow inv2 (s + c))))
+        = (natCast 4 * (inv2 * inv2)) * (natCast D * npow inv2 (s + c)) *
+          ((natCast (twoPow s) - 1) * npow (1 - η) (2 * T)) := by poly_ring_r
+      _ = (natCast (twoPow s) - 1) * npow (1 - η) (2 * T) := by
           rw [natCast_four_mul_inv2_sq h2, h2D, one_mul, one_mul]
   rwa [hCancelAll] at hMul4
 
 /-- Concrete balanced measurement projector: measuring the output qubit in `|0⟩` (`I_{2^k} ⊗ |0⟩⟨0|`). -/
 def qubit0AcceptProj (k : Nat) : Mat (twoPow (k + 1)) (twoPow (k + 1)) R :=
-  matKron (matId (twoPow k)) (projKet (basisVec (0 : Fin 2)))
+  rectMatKron (matId (twoPow k)) (projKet (basisVec (0 : Fin 2)))
 
 theorem qubit0AcceptProj_balanced (inv2 : R) (h2 : inv2 + inv2 = 1) (k : Nat) :
     transpose (qubit0AcceptProj (R := R) k) = qubit0AcceptProj k ∧
@@ -1167,10 +1062,10 @@ theorem qubit0AcceptProj_balanced (inv2 : R) (h2 : inv2 + inv2 = 1) (k : Nat) :
   have hP0Tr : matTrace (projKet (basisVec (0 : Fin 2) : Fin 2 → R)) = 1 := by
     change (0 + 1 * 1) + 0 * 0 = 1; poly_ring_r
   refine ⟨?_, ?_, ?_⟩
-  · unfold qubit0AcceptProj; rw [transpose_matKron, transpose_matId, hP0Symm]
-  · unfold qubit0AcceptProj; rw [matKron_mul, matMul_id_left, hP0Idem]
+  · unfold qubit0AcceptProj; rw [rectMatKron_transpose, transpose_matId, hP0Symm]
+  · unfold qubit0AcceptProj; rw [rectMatKron_mul, matMul_id_left, hP0Idem]
   · unfold qubit0AcceptProj
-    rw [matTrace_matKron, matTrace_matId_bp, hP0Tr, mul_one, twoPow, natCast_mul,
+    rw [matTrace_rectMatKron, matTrace_matId, hP0Tr, mul_one, twoPow, natCast_mul,
         mul_assoc, natCast_two_mul_inv2 h2, mul_one]
 
 /-- **Theorem 1.3 — Pure-to-Mixed Convexity Pullback (`universal_pure_catalyst_implies_maximally_mixed`)**:
@@ -1183,34 +1078,34 @@ theorem universal_pure_catalyst_implies_maximally_mixed (inv2 η : R) (h2 : inv2
     let hDim : twoPow s * twoPow c = twoPow (s + c) := (twoPow_add s c).symm
     let prPure : Fin (twoPow c) → R := fun τ =>
       matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-        (matCast hDim (matKron ρS (projKet (basisVec τ)))) T))
+        (matCast hDim (rectMatKron ρS (projKet (basisVec τ)))) T))
     let prMix : R :=
       matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-        (matCast hDim (matKron ρS (matScale (ringPow inv2 c) (matId (twoPow c))))) T))
-    prMix = ringPow inv2 c * finSum prPure ∧
+        (matCast hDim (rectMatKron ρS (matScale (npow inv2 c) (matId (twoPow c))))) T))
+    prMix = npow inv2 c * finSum prPure ∧
     (∀ p_lo : R, (∀ τ : Fin (twoPow c), le p_lo (prPure τ)) → le p_lo prMix) ∧
     (∀ p_hi : R, (∀ τ : Fin (twoPow c), le (prPure τ) p_hi) → le prMix p_hi) := by
   intro hDim prPure prMix
-  have hAvg : prMix = ringPow inv2 c * finSum prPure := by
+  have hAvg : prMix = npow inv2 c * finSum prPure := by
     dsimp only [prMix, prPure]
-    rw [matId_eq_sum_projKet (twoPow c), matKron_scale_right, matKron_matFinSum_right,
+    rw [matId_eq_sum_projKet (twoPow c), rectMatKron_scale_right, matKron_matFinSum_right,
         matCast_matScale, matCast_matFinSum, noisyCircuitState_scale, noisyCircuitState_matFinSum,
-        matMul_scale_right, matMul_matFinSum_right, matTrace_scale, matTrace_matFinSum_bp]
-  have h2C : (natCast (twoPow c) : R) * ringPow inv2 c = 1 := twoPow_mul_inv2Pow h2 c
-  have hInvPos : le 0 (ringPow inv2 c) := ringPow_nonneg (Or.inl (inv2_pos h2)) c
+        matMul_scale_right, matMul_matFinSum_right, matTrace_scale, matTrace_matFinSum]
+  have h2C : (natCast (twoPow c) : R) * npow inv2 c = 1 := twoPow_mul_inv2Pow h2 c
+  have hInvPos : le 0 (npow inv2 c) := npow_nonneg (Or.inl (inv2_pos h2)) c
   refine ⟨hAvg, fun p_lo hlo => ?_, fun p_hi hhi => ?_⟩
   · rw [hAvg]
     have hsum : le (natCast (twoPow c) * p_lo) (finSum prPure) := by
       rw [← finSum_const (twoPow c) p_lo]; exact finSum_le_finSum hlo
-    have hmul := mul_le_mul_of_nonneg_left_bp hInvPos hsum
-    rwa [show ringPow inv2 c * (natCast (twoPow c) * p_lo) =
-        (natCast (twoPow c) * ringPow inv2 c) * p_lo by poly_ring_r, h2C, one_mul] at hmul
+    have hmul := mul_le_mul_of_nonneg_left hInvPos hsum
+    rwa [show npow inv2 c * (natCast (twoPow c) * p_lo) =
+        (natCast (twoPow c) * npow inv2 c) * p_lo by poly_ring_r, h2C, one_mul] at hmul
   · rw [hAvg]
     have hsum : le (finSum prPure) (natCast (twoPow c) * p_hi) := by
       rw [← finSum_const (twoPow c) p_hi]; exact finSum_le_finSum hhi
-    have hmul := mul_le_mul_of_nonneg_left_bp hInvPos hsum
-    rwa [show ringPow inv2 c * (natCast (twoPow c) * p_hi) =
-        (natCast (twoPow c) * ringPow inv2 c) * p_hi by poly_ring_r, h2C, one_mul] at hmul
+    have hmul := mul_le_mul_of_nonneg_left hInvPos hsum
+    rwa [show npow inv2 c * (natCast (twoPow c) * p_hi) =
+        (natCast (twoPow c) * npow inv2 c) * p_hi by poly_ring_r, h2C, one_mul] at hmul
 
 /-- **Theorem 1.4 — Unconditional Closed-Box Noisy `BQCL` Depth Collapse
     (`closed_box_noisy_bqcl_depth_collapse`)**:
@@ -1230,18 +1125,18 @@ theorem closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + inv2 = 1
     (hBoundedErr :
       (∀ τ : Fin (twoPow c), le (natCast 2) (natCast 3 *
         matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-          (matCast (twoPow_add s c).symm (matKron ρS (projKet (basisVec τ)))) T)))) ∨
+          (matCast (twoPow_add s c).symm (rectMatKron ρS (projKet (basisVec τ)))) T)))) ∨
       (∀ τ : Fin (twoPow c), le (natCast 3 *
         matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-          (matCast (twoPow_add s c).symm (matKron ρS (projKet (basisVec τ)))) T))) 1)) :
-    le 1 (natCast 9 * (natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) ∧
+          (matCast (twoPow_add s c).symm (rectMatKron ρS (projKet (basisVec τ)))) T))) 1)) :
+    le 1 (natCast 9 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) ∧
     (∀ B : Nat, le 1 (natCast B * (natCast 2 * η)) → T < B * (s + 4)) := by
   have h1m0 : le 0 (1 - η) := (le_iff_sub_nonneg _ _).mp hη1
   have h1m1 : le (1 - η) 1 := by
     rw [le_iff_sub_nonneg, show 1 - (1 - η) = η by poly_ring_r]; exact hη0
   let hDim : twoPow s * twoPow c = twoPow (s + c) := (twoPow_add s c).symm
   let prMix : R := matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-    (matCast hDim (matKron ρS (matScale (ringPow inv2 c) (matId (twoPow c))))) T))
+    (matCast hDim (rectMatKron ρS (matScale (npow inv2 c) (matId (twoPow c))))) T))
   have h2i : natCast 2 * inv2 = 1 := natCast_two_mul_inv2 h2
   have hPull := universal_pure_catalyst_implies_maximally_mixed inv2 η h2 s c T U ρS P_acc
   have hGapSq : le 1 (natCast 9 * (natCast 4 * ((prMix - inv2) * (prMix - inv2)))) := by
@@ -1258,23 +1153,23 @@ theorem closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + inv2 = 1
         _ = _ := by rw [h6]
     rw [hKey]
     have hSqGe1 : ∀ x : R, le 1 x → le 1 (x * x) := fun x hx => by
-      have h := le_trans (mul_le_mul_of_nonneg_left_bp (Or.inl zero_lt_one) hx)
-        (mul_le_mul_of_nonneg_right_ord hx (le_trans (Or.inl zero_lt_one) hx))
+      have h := le_trans (mul_le_mul_of_nonneg_left (Or.inl zero_lt_one) hx)
+        (mul_le_mul_of_nonneg_right hx (le_trans (Or.inl zero_lt_one) hx))
       rwa [one_mul] at h
     rcases hBoundedErr with hYes | hNo
     · have hMixYes : le (natCast 2) (natCast 3 * prMix) := by
         dsimp only [prMix]; rw [hPull.1]
         have hsum : le (natCast (twoPow c) * natCast 2) (natCast 3 * finSum (fun τ : Fin (twoPow c) =>
             matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-              (matCast hDim (matKron ρS (projKet (basisVec τ)))) T)))) := by
+              (matCast hDim (rectMatKron ρS (projKet (basisVec τ)))) T)))) := by
           rw [← finSum_const (twoPow c) (natCast 2), ← finSum_mul_left]; exact finSum_le_finSum hYes
-        have hmul := mul_le_mul_of_nonneg_left_bp (ringPow_nonneg (Or.inl (inv2_pos h2)) c) hsum
-        rw [show ringPow inv2 c * (natCast (twoPow c) * natCast 2) =
-            (natCast (twoPow c) * ringPow inv2 c) * natCast 2 by poly_ring_r,
+        have hmul := mul_le_mul_of_nonneg_left (npow_nonneg (Or.inl (inv2_pos h2)) c) hsum
+        rw [show npow inv2 c * (natCast (twoPow c) * natCast 2) =
+            (natCast (twoPow c) * npow inv2 c) * natCast 2 by poly_ring_r,
             twoPow_mul_inv2Pow h2 c, one_mul, mul_left_comm] at hmul
         exact hmul
       apply hSqGe1
-      have h4 := mul_le_mul_of_nonneg_left_bp (natCast_nonneg 2) hMixYes
+      have h4 := mul_le_mul_of_nonneg_left (natCast_nonneg 2) hMixYes
       rw [← natCast_mul, le_iff_sub_nonneg] at h4
       rw [le_iff_sub_nonneg, show (natCast 2 * (natCast 3 * prMix) - natCast 3) - 1 =
           natCast 2 * (natCast 3 * prMix) - natCast 4 by
@@ -1284,24 +1179,24 @@ theorem closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + inv2 = 1
         dsimp only [prMix]; rw [hPull.1]
         have hsum : le (natCast 3 * finSum (fun τ : Fin (twoPow c) =>
             matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-              (matCast hDim (matKron ρS (projKet (basisVec τ)))) T)))) (natCast (twoPow c) * 1) := by
+              (matCast hDim (rectMatKron ρS (projKet (basisVec τ)))) T)))) (natCast (twoPow c) * 1) := by
           rw [← finSum_const (twoPow c) 1, ← finSum_mul_left]; exact finSum_le_finSum hNo
-        have hmul := mul_le_mul_of_nonneg_left_bp (ringPow_nonneg (Or.inl (inv2_pos h2)) c) hsum
-        rw [show ringPow inv2 c * (natCast (twoPow c) * 1) =
-            (natCast (twoPow c) * ringPow inv2 c) * 1 by poly_ring_r,
+        have hmul := mul_le_mul_of_nonneg_left (npow_nonneg (Or.inl (inv2_pos h2)) c) hsum
+        rw [show npow inv2 c * (natCast (twoPow c) * 1) =
+            (natCast (twoPow c) * npow inv2 c) * 1 by poly_ring_r,
             twoPow_mul_inv2Pow h2 c, one_mul, mul_left_comm] at hmul
         exact hmul
       rw [show (natCast 2 * (natCast 3 * prMix) - natCast 3) * (natCast 2 * (natCast 3 * prMix) - natCast 3) =
           (natCast 3 - natCast 2 * (natCast 3 * prMix)) * (natCast 3 - natCast 2 * (natCast 3 * prMix)) by poly_ring_r]
       apply hSqGe1
-      have h2le := mul_le_mul_of_nonneg_left_bp (natCast_nonneg 2) hMixNo
+      have h2le := mul_le_mul_of_nonneg_left (natCast_nonneg 2) hMixNo
       rw [mul_one, le_iff_sub_nonneg] at h2le
       rw [le_iff_sub_nonneg, show (natCast 3 - natCast 2 * (natCast 3 * prMix)) - 1 =
           natCast 2 - natCast 2 * (natCast 3 * prMix) by
             change (((0 + 1) + 1) + 1) - _ - 1 = ((0 + 1) + 1) - _; poly_ring_r]
       exact h2le
-  have hGeom : le 1 (natCast 9 * (natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) := by
-    have hMul9 := mul_le_mul_of_nonneg_left_bp (natCast_nonneg (R := R) 9)
+  have hGeom : le 1 (natCast 9 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) := by
+    have hMul9 := mul_le_mul_of_nonneg_left (natCast_nonneg (R := R) 9)
       (closed_box_noisy_bqcl_dc_cancellation inv2 η h2 h1m0 h1m1 s c T U hUTU hUUT
         ρS hTrS hPurS P_acc hPSymm hPIdem hPBal)
     rw [← mul_assoc (natCast 9 : R) (natCast (2 ^ s) - 1)] at hMul9
@@ -1310,20 +1205,20 @@ theorem closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + inv2 = 1
   rcases Nat.lt_or_ge T (B * (s + 4)) with hlt | hge
   · exact hlt
   · exfalso
-    have hHalf : le (natCast 2 * ringPow (1 - η) (2 * B)) 1 := by
+    have hHalf : le (natCast 2 * npow (1 - η) (2 * B)) 1 := by
       have h2le : le (natCast 2) (1 + natCast (2 * B) * η) := by
         rw [natCast_two_eq_one_add_one, natCast_mul,
             show natCast 2 * natCast B * η = natCast B * (natCast 2 * η) by poly_ring_r]
         exact add_le_add_ord (le_refl 1) hB
-      have hStep := mul_le_mul_of_nonneg_left_bp (ringPow_nonneg h1m0 (2 * B)) h2le
-      rw [mul_comm (ringPow (1 - η) (2 * B)) (natCast 2)] at hStep
+      have hStep := mul_le_mul_of_nonneg_left (npow_nonneg h1m0 (2 * B)) h2le
+      rw [mul_comm (npow (1 - η) (2 * B)) (natCast 2)] at hStep
       exact le_trans hStep (bernoulli_decay_bound hη1 (2 * B))
-    have hPowK : le (natCast (2 ^ (s + 4)) * ringPow (1 - η) (2 * (B * (s + 4)))) 1 := by
-      have h := ringPow_le_one (mul_nonneg (natCast_nonneg 2) (ringPow_nonneg h1m0 (2 * B))) hHalf (s + 4)
-      rwa [ringPow_mul_distrib, ← natCast_pow_eq_ringPow, ← ringPow_mul, Nat.mul_assoc] at h
-    have hPowT : le (natCast (2 ^ (s + 4)) * ringPow (1 - η) (2 * T)) 1 :=
-      le_trans (mul_le_mul_of_nonneg_left_bp (natCast_nonneg _)
-        (ringPow_antitone h1m0 h1m1 (Nat.mul_le_mul_left 2 hge))) hPowK
+    have hPowK : le (natCast (2 ^ (s + 4)) * npow (1 - η) (2 * (B * (s + 4)))) 1 := by
+      have h := npow_le_one (mul_nonneg (natCast_nonneg 2) (npow_nonneg h1m0 (2 * B))) hHalf (s + 4)
+      rwa [npow_mul_distrib, ← natCast_pow_eq_npow, ← npow_mul, Nat.mul_assoc] at h
+    have hPowT : le (natCast (2 ^ (s + 4)) * npow (1 - η) (2 * T)) 1 :=
+      le_trans (mul_le_mul_of_nonneg_left (natCast_nonneg _)
+        (npow_antitone h1m0 h1m1 (Nat.mul_le_mul_left 2 hge))) hPowK
     have h9lt16 : (natCast 9 * (natCast (2 ^ s) - 1) : R) < natCast (2 ^ (s + 4)) := by
       have hltNat : 9 * (2 ^ s) < 2 ^ (s + 4) := by
         rw [Nat.pow_add]; have hpos : 0 < 2 ^ s := Nat.pow_pos (by decide); omega
@@ -1338,10 +1233,10 @@ theorem closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + inv2 = 1
         rw [← natCast_one]; exact natCast_le (Nat.pow_pos (by decide))
       exact mul_nonneg (natCast_nonneg 9) ((le_iff_sub_nonneg _ _).mp h1le)
     have hFinal : le (natCast (2 ^ (s + 4)) : R) (natCast 9 * (natCast (2 ^ s) - 1)) := by
-      have hMul := mul_le_mul_of_nonneg_left_bp (natCast_nonneg (2 ^ (s + 4))) hGeom
-      rw [mul_one, show natCast (2 ^ (s + 4)) * (natCast 9 * (natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) =
-          (natCast 9 * (natCast (2 ^ s) - 1)) * (natCast (2 ^ (s + 4)) * ringPow (1 - η) (2 * T)) by poly_ring_r] at hMul
-      have hStep := mul_le_mul_of_nonneg_left_bp hSnn hPowT
+      have hMul := mul_le_mul_of_nonneg_left (natCast_nonneg (2 ^ (s + 4))) hGeom
+      rw [mul_one, show natCast (2 ^ (s + 4)) * (natCast 9 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) =
+          (natCast 9 * (natCast (2 ^ s) - 1)) * (natCast (2 ^ (s + 4)) * npow (1 - η) (2 * T)) by poly_ring_r] at hMul
+      have hStep := mul_le_mul_of_nonneg_left hSnn hPowT
       rw [mul_one] at hStep; exact le_trans hMul hStep
     exact lt_irrefl _ (lt_of_lt_of_le h9lt16 hFinal)
 
@@ -1353,16 +1248,16 @@ theorem closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + inv2 = 1
 theorem open_pump_steady_state_bound {α r : R} (hα0 : le 0 α) (hα1 : α < 1)
     (N : Nat → R) (hStep : ∀ t : Nat, le (N (t + 1)) (α * N t + r)) :
     ∀ t : Nat,
-      le ((1 - α) * N t) ((1 - α) * ringPow α t * N 0 + r * (1 - ringPow α t))
-  | 0 => by rw [ringPow_zero, mul_one, sub_self, mul_zero, add_zero]; exact le_refl _
+      le ((1 - α) * N t) ((1 - α) * npow α t * N 0 + r * (1 - npow α t))
+  | 0 => by rw [npow_zero, mul_one, sub_self, mul_zero, add_zero]; exact le_refl _
   | t + 1 => by
-    have h1 := mul_le_mul_of_nonneg_left_bp (Or.inl ((sub_pos_iff 1 α).mpr hα1)) (hStep t)
+    have h1 := mul_le_mul_of_nonneg_left (Or.inl ((sub_pos_iff 1 α).mpr hα1)) (hStep t)
     have h3 := add_le_add_ord
-      (mul_le_mul_of_nonneg_left_bp hα0 (open_pump_steady_state_bound hα0 hα1 N hStep t))
+      (mul_le_mul_of_nonneg_left hα0 (open_pump_steady_state_bound hα0 hα1 N hStep t))
       (le_refl ((1 - α) * r))
     rw [show (1 - α) * (α * N t + r) = α * ((1 - α) * N t) + (1 - α) * r by poly_ring_r] at h1
-    rw [show α * ((1 - α) * ringPow α t * N 0 + r * (1 - ringPow α t)) + (1 - α) * r =
-        (1 - α) * ringPow α (t + 1) * N 0 + r * (1 - ringPow α (t + 1)) by rw [ringPow_succ]; poly_ring_r] at h3
+    rw [show α * ((1 - α) * npow α t * N 0 + r * (1 - npow α t)) + (1 - α) * r =
+        (1 - α) * npow α (t + 1) * N 0 + r * (1 - npow α (t + 1)) by rw [npow_succ]; poly_ring_r] at h3
     exact le_trans h1 h3
 
 /-- **Theorem 1.6 — Open-Pump Qubit Negentropy Ceiling (`open_pump_negentropy_ceiling`)**:
@@ -1374,8 +1269,8 @@ theorem open_pump_negentropy_ceiling {η r : R} (hη0 : 0 < η) (hη1 : le η 1)
     (N : Nat → R) (hStep : ∀ t : Nat, le (N (t + 1)) (((1 - η) * (1 - η)) * N t + r)) :
     (∀ t : Nat,
       le (η * (natCast 2 - η) * N t)
-         (η * (natCast 2 - η) * ringPow (1 - η) (2 * t) * N 0 +
-          r * (1 - ringPow (1 - η) (2 * t)))) ∧
+         (η * (natCast 2 - η) * npow (1 - η) (2 * t) * N 0 +
+          r * (1 - npow (1 - η) (2 * t)))) ∧
     (le (η * (natCast 2 - η) * N 0) r → ∀ t : Nat, le (η * (natCast 2 - η) * N t) r) := by
   let α := (1 - η) * (1 - η)
   have h1m0 : le 0 (1 - η) := (le_iff_sub_nonneg _ _).mp hη1
@@ -1385,36 +1280,36 @@ theorem open_pump_negentropy_ceiling {η r : R} (hη0 : 0 < η) (hη1 : le η 1)
     rw [le_iff_sub_nonneg, natCast_two_eq_one_add_one,
         show (1 + 1 - η) - 1 = 1 - η by poly_ring_r]; exact h1m0)
   have hα1 : α < 1 := by rw [← sub_pos_iff, h1mα_eq]; exact mul_pos hη0 h2mη_pos
-  have hPowEq : ∀ t : Nat, ringPow α t = ringPow (1 - η) (2 * t) := fun t => by
-    have h2 : α = ringPow (1 - η) 2 := by dsimp only [α]; rw [ringPow_succ, ringPow_one]
-    rw [h2, ← ringPow_mul]
+  have hPowEq : ∀ t : Nat, npow α t = npow (1 - η) (2 * t) := fun t => by
+    have h2 : α = npow (1 - η) 2 := by dsimp only [α]; rw [npow_succ, npow_one]
+    rw [h2, ← npow_mul]
   have hMain : ∀ t : Nat,
       le (η * (natCast 2 - η) * N t)
-         (η * (natCast 2 - η) * ringPow (1 - η) (2 * t) * N 0 +
-          r * (1 - ringPow (1 - η) (2 * t))) := fun t => by
+         (η * (natCast 2 - η) * npow (1 - η) (2 * t) * N 0 +
+          r * (1 - npow (1 - η) (2 * t))) := fun t => by
     have h := open_pump_steady_state_bound (mul_self_nonneg (1 - η)) hα1 N hStep t
     rwa [h1mα_eq, hPowEq t] at h
   refine ⟨hMain, fun hInit t => ?_⟩
-  have h1 : le (η * (natCast 2 - η) * ringPow (1 - η) (2 * t) * N 0)
-               (r * ringPow (1 - η) (2 * t)) := by
-    rw [show η * (natCast 2 - η) * ringPow (1 - η) (2 * t) * N 0 =
-        (η * (natCast 2 - η) * N 0) * ringPow (1 - η) (2 * t) by poly_ring_r]
-    exact mul_le_mul_of_nonneg_right_ord hInit (ringPow_nonneg h1m0 (2 * t))
-  have h2 := add_le_add_ord h1 (le_refl (r * (1 - ringPow (1 - η) (2 * t))))
-  rw [show r * ringPow (1 - η) (2 * t) + r * (1 - ringPow (1 - η) (2 * t)) = r by poly_ring_r] at h2
+  have h1 : le (η * (natCast 2 - η) * npow (1 - η) (2 * t) * N 0)
+               (r * npow (1 - η) (2 * t)) := by
+    rw [show η * (natCast 2 - η) * npow (1 - η) (2 * t) * N 0 =
+        (η * (natCast 2 - η) * N 0) * npow (1 - η) (2 * t) by poly_ring_r]
+    exact mul_le_mul_of_nonneg_right hInit (npow_nonneg h1m0 (2 * t))
+  have h2 := add_le_add_ord h1 (le_refl (r * (1 - npow (1 - η) (2 * t))))
+  rw [show r * npow (1 - η) (2 * t) + r * (1 - npow (1 - η) (2 * t)) = r by poly_ring_r] at h2
   exact le_trans (hMain t) h2
 
 /-- Episodic reset ceiling: injecting `s` clean qubits every `T_run ≥ 1` noisy steps. -/
 theorem open_pump_episodic_ceiling {α s : R} (hα0 : le 0 α) (hα1 : α < 1) {T_run : Nat}
     (hTrun : 0 < T_run) (N : Nat → R)
-    (hStep : ∀ k : Nat, le (N (k + 1)) (ringPow α T_run * N k + s)) (k : Nat) :
-    le ((1 - ringPow α T_run) * N k)
-       ((1 - ringPow α T_run) * ringPow α (T_run * k) * N 0 +
-        s * (1 - ringPow α (T_run * k))) := by
-  have hβ1 : ringPow α T_run < 1 := by
-    rw [← ringPow_one_base T_run]; exact ringPow_lt_pow_of_lt hα0 hα1 hTrun
-  have h := open_pump_steady_state_bound (ringPow_nonneg hα0 T_run) hβ1 N hStep k
-  rwa [← ringPow_mul] at h
+    (hStep : ∀ k : Nat, le (N (k + 1)) (npow α T_run * N k + s)) (k : Nat) :
+    le ((1 - npow α T_run) * N k)
+       ((1 - npow α T_run) * npow α (T_run * k) * N 0 +
+        s * (1 - npow α (T_run * k))) := by
+  have hβ1 : npow α T_run < 1 := by
+    rw [← npow_one_base T_run]; exact npow_lt_pow_of_lt hα0 hα1 hTrun
+  have h := open_pump_steady_state_bound (npow_nonneg hα0 T_run) hβ1 N hStep k
+  rwa [← npow_mul] at h
 
 /-- **Theorem 1.7 — 3+1D Boundary-Cooling Area Law vs. Bulk Volume Law
     (`boundary_cooling_area_law_sub_volume`)**:
@@ -1433,13 +1328,13 @@ theorem boundary_cooling_area_law_sub_volume
     rw [le_iff_sub_nonneg, natCast_two_eq_one_add_one,
         show (1 + 1 - η) - 1 = 1 - η by poly_ring_r]; exact (le_iff_sub_nonneg _ _).mp hη1
   have hηN_le : le (η * N_steady) (η * (natCast 2 - η) * N_steady) := by
-    have h1 := mul_le_mul_of_nonneg_left_bp (Or.inl hη0) h1le2mη
-    rw [mul_one] at h1; exact mul_le_mul_of_nonneg_right_ord h1 hNonnegN
+    have h1 := mul_le_mul_of_nonneg_left (Or.inl hη0) h1le2mη
+    rw [mul_one] at h1; exact mul_le_mul_of_nonneg_right h1 hNonnegN
   have hStrict : C_surf * (R_ball * R_ball) < η * (c_bulk * (R_ball * R_ball * R_ball)) := by
-    have h := mul_lt_mul_of_pos_right_bp hLargeR (mul_pos hR0 hR0)
+    have h := mul_lt_mul_of_pos_right hLargeR (mul_pos hR0 hR0)
     rwa [show (c_bulk * η * R_ball) * (R_ball * R_ball) =
         η * (c_bulk * (R_ball * R_ball * R_ball)) by poly_ring_r] at h
-  exact lt_of_mul_lt_mul_pos_left_bp hη0 (lt_of_le_of_lt (le_trans (le_trans hηN_le hSteady) hAreaRate) hStrict)
+  exact lt_of_mul_lt_mul_left_pos hη0 (lt_of_le_of_lt (le_trans (le_trans hηN_le hSteady) hAreaRate) hStrict)
 
 end LocalDepolContractionAndNoisyBQCL
 
@@ -1464,7 +1359,7 @@ def cPauli1 {R : Type} [CommRingOps R] (a : Fin 4) : Mat 2 2 (ComplexPair R) :=
 def cPauliStrMat {R : Type} [CommRingOps R] :
     (m : Nat) → Fin (fourPow m) → Mat (twoPow m) (twoPow m) (ComplexPair R)
   | 0, _ => matId 1
-  | m + 1, p => matKron (cPauliStrMat m (splitIdx p).1) (cPauli1 (splitIdx p).2)
+  | m + 1, p => rectMatKron (cPauliStrMat m (finPairSplit p).1) (cPauli1 (finPairSplit p).2)
 
 /-- `T`-round closed-box complex-unitary noisy quantum circuit state: arbitrary joint complex
     unitary gates `U_t` (`U_t ( · ) U_t†`) interleaved with local 1-qubit depolarizing noise `E_η^{⊗ m}`. -/
@@ -1543,7 +1438,7 @@ theorem bpCFrobNormSq_matId (n : Nat) :
     cFrobNormSq (matId n : Mat n n (ComplexPair R)) = natCast n := by
   apply ofReal_injective
   rw [← bp_matTrace_cAdjoint_mul_self, cAdjoint_matId, matMul_id_left,
-      matTrace_matId_bp, bp_ofReal_natCast]
+      matTrace_matId, bp_ofReal_natCast]
 
 theorem bpCFrobNormSq_matScale_ofReal {m n : Nat} (c : R) (A : Mat m n (ComplexPair R)) :
     cFrobNormSq (matScale (ofReal c) A) = (c * c) * cFrobNormSq A := by
@@ -1554,10 +1449,10 @@ theorem bpCFrobNormSq_matScale_ofReal {m n : Nat} (c : R) (A : Mat m n (ComplexP
 
 theorem bpCFrobNormSq_matKron {mS nS mC nC : Nat}
     (A : Mat mS nS (ComplexPair R)) (B : Mat mC nC (ComplexPair R)) :
-    cFrobNormSq (matKron A B) = cFrobNormSq A * cFrobNormSq B := by
+    cFrobNormSq (rectMatKron A B) = cFrobNormSq A * cFrobNormSq B := by
   apply ofReal_injective
-  rw [← bp_matTrace_cAdjoint_mul_self, cAdjoint_matKron, matKron_mul,
-      matTrace_matKron, bp_matTrace_cAdjoint_mul_self, bp_matTrace_cAdjoint_mul_self, ← ofReal_mul]
+  rw [← bp_matTrace_cAdjoint_mul_self, cAdjoint_rectMatKron, rectMatKron_mul,
+      matTrace_rectMatKron, bp_matTrace_cAdjoint_mul_self, bp_matTrace_cAdjoint_mul_self, ← ofReal_mul]
 
 /-- Exact complex Frobenius expansion `‖A - α I‖_F^2 = ‖A‖_F^2 - 2 α Re(Tr(A)) + α^2 n`. -/
 theorem bpCFrobNormSq_sub_scalar_id {n : Nat} (A : Mat n n (ComplexPair R)) (α : R) :
@@ -1570,7 +1465,7 @@ theorem bpCFrobNormSq_sub_scalar_id {n : Nat} (A : Mat n n (ComplexPair R)) (α 
       matMul_scale_right, matMul_scale_left, matMul_scale_left, matMul_scale_right,
       matMul_id_right, matMul_id_left, matMul_id_left,
       matTrace_scale, matTrace_scale, matTrace_scale, matTrace_scale,
-      bp_matTrace_cAdjoint_mul_self, matTrace_matId_bp, bp_ofReal_natCast] at hId
+      bp_matTrace_cAdjoint_mul_self, matTrace_matId, bp_ofReal_natCast] at hId
   have hRe := congrArg ComplexPair.re hId
   have hTrAdj : (matTrace (cAdjoint A)).re = (matTrace A).re := by
     unfold matTrace cAdjoint
@@ -1594,7 +1489,7 @@ theorem cPauliStrMat_zero (m : Nat) :
   induction m with
   | zero => rfl
   | succ m ih =>
-    unfold cPauliStrMat; rw [splitIdx_zero_fourPow, ih]; exact matKron_id (twoPow m) 2
+    unfold cPauliStrMat; rw [splitIdx_zero_fourPow, ih]; exact rectMatKron_id (twoPow m) 2
 
 theorem cPauliStrMat_hermitian :
     ∀ (m : Nat) (p : Fin (fourPow m)),
@@ -1602,7 +1497,7 @@ theorem cPauliStrMat_hermitian :
   | 0, _ => cAdjoint_matId 1
   | m + 1, p => by
     unfold cPauliStrMat
-    rw [cAdjoint_matKron, cPauliStrMat_hermitian m (splitIdx p).1, cPauli1_hermitian]
+    rw [cAdjoint_rectMatKron, cPauliStrMat_hermitian m (finPairSplit p).1, cPauli1_hermitian]
 
 theorem cPauli1_orthogonality (a b : Fin 4) :
     matTrace (matMul (cAdjoint (cPauli1 (R := R) a)) (cPauli1 b)) =
@@ -1631,19 +1526,19 @@ theorem cPauliStrMat_orthogonality (m : Nat) (p q : Fin (fourPow m)) :
     have hpq : p = q := by
       apply Fin.ext; have hp1 : p.val < 1 := p.isLt; have hq1 : q.val < 1 := q.isLt; omega
     subst hpq; simp only [cPauliStrMat, ↓reduceIte]
-    rw [cAdjoint_matId, matMul_id_left, matTrace_matId_bp]
+    rw [cAdjoint_matId, matMul_id_left, matTrace_matId]
   | succ m ih =>
     unfold cPauliStrMat
-    rw [cAdjoint_matKron, matKron_mul, matTrace_matKron, ih, cPauli1_orthogonality]
-    by_cases hp1 : (splitIdx p).1 = (splitIdx q).1
-    · by_cases hp2 : (splitIdx p).2 = (splitIdx q).2
+    rw [cAdjoint_rectMatKron, rectMatKron_mul, matTrace_rectMatKron, ih, cPauli1_orthogonality]
+    by_cases hp1 : (finPairSplit p).1 = (finPairSplit q).1
+    · by_cases hp2 : (finPairSplit p).2 = (finPairSplit q).2
       · have hpq : p = q := by
-          rw [← encodePair_splitIdx p, ← encodePair_splitIdx q]
-          exact congrArg encodePair (Prod.ext hp1 hp2)
+          rw [← finPairEncode_split p, ← finPairEncode_split q]
+          exact congrArg finPairEncode (Prod.ext hp1 hp2)
         simp only [hpq, ↓reduceIte, twoPow, natCast_mul]
-      · have hpq : p ≠ q := fun h => hp2 (congrArg (fun x => (splitIdx x).2) h)
+      · have hpq : p ≠ q := fun h => hp2 (congrArg (fun x => (finPairSplit x).2) h)
         simp [hp1, hp2, hpq, mul_zero]
-    · have hpq : p ≠ q := fun h => hp1 (congrArg (fun x => (splitIdx x).1) h)
+    · have hpq : p ≠ q := fun h => hp1 (congrArg (fun x => (finPairSplit x).1) h)
       simp [hp1, hpq, zero_mul]
 
 /-- Denominator-free `m`-qubit complex Pauli Parseval identity over any `CommRingOps R`:
@@ -1669,7 +1564,7 @@ theorem bp_complex_pauli_parseval :
     let DI := matAdd A00 A11; let DX := matAdd A01 A10
     let DY := matSub A01 A10; let DZ := matSub A00 A11
     have hInnerBlock : ∀ (P : Mat (twoPow m) (twoPow m) (ComplexPair R)) (a : Fin 4),
-        matTrace (matMul (matKron P (cPauli1 a)) A) =
+        matTrace (matMul (rectMatKron P (cPauli1 a)) A) =
           match a.val with
           | 0 => matTrace (matMul P DI)
           | 1 => matTrace (matMul P DX)
@@ -1677,20 +1572,20 @@ theorem bp_complex_pauli_parseval :
           | _ => matTrace (matMul P DZ) := by
       intro P a
       conv => lhs; unfold matTrace matMul
-      rw [finSum_prod_encodePair,
-          finSum_congr (fun i => finSum_congr (fun u => finSum_prod_encodePair _)),
+      rw [finSum_prod_finPairEncode,
+          finSum_congr (fun i => finSum_congr (fun u => finSum_prod_finPairEncode _)),
           finSum_comm (f := fun i u => _)]
       have hSwap : ∀ u : Fin 2,
           finSum (fun i : Fin (twoPow m) => finSum (fun j : Fin (twoPow m) =>
             finSum (fun v : Fin 2 =>
-              matKron P (cPauli1 a) (encodePair (i, u)) (encodePair (j, v)) *
-                A (encodePair (j, v)) (encodePair (i, u))))) =
+              rectMatKron P (cPauli1 a) (finPairEncode (i, u)) (finPairEncode (j, v)) *
+                A (finPairEncode (j, v)) (finPairEncode (i, u))))) =
           finSum (fun v : Fin 2 => cPauli1 a u v * matTrace (matMul P (matBlock2 A v u))) := by
         intro u; rw [finSum_congr (fun i => finSum_comm _), finSum_comm]
         refine finSum_congr (fun v => ?_)
         unfold matTrace matMul; rw [← finSum_mul_left]
         refine finSum_congr (fun i => ?_); rw [← finSum_mul_left]
-        exact finSum_congr (fun j => by simp only [matKron_encodePair, matBlock2]; poly_ring_r)
+        exact finSum_congr (fun j => by simp only [rectMatKron_encode, matBlock2]; poly_ring_r)
       rw [finSum_congr hSwap, finSum2_eq, finSum2_eq, finSum2_eq]
       rcases a with ⟨av, ha⟩
       rcases (show av = 0 ∨ av = 1 ∨ av = 2 ∨ av = 3 by omega) with rfl | rfl | rfl | rfl
@@ -1711,16 +1606,16 @@ theorem bp_complex_pauli_parseval :
           (0 * matTrace (matMul P A01) + (-1) * matTrace (matMul P A11)) = _
         poly_ring_r
     have hNormBlock : ∀ (p' : Fin (fourPow m)) (a : Fin 4),
-        normSq (matTrace (matMul (cPauliStrMat (m + 1) (encodePair (p', a))) A)) =
+        normSq (matTrace (matMul (cPauliStrMat (m + 1) (finPairEncode (p', a))) A)) =
           match a.val with
           | 0 => normSq (matTrace (matMul (cPauliStrMat m p') DI))
           | 1 => normSq (matTrace (matMul (cPauliStrMat m p') DX))
           | 2 => normSq (matTrace (matMul (cPauliStrMat m p') DY))
           | _ => normSq (matTrace (matMul (cPauliStrMat m p') DZ)) := by
       intro p' a
-      change normSq (matTrace (matMul (matKron (cPauliStrMat m (splitIdx (encodePair (p', a))).1)
-          (cPauli1 (splitIdx (encodePair (p', a))).2)) A)) = _
-      rw [splitIdx_encodePair, hInnerBlock]
+      change normSq (matTrace (matMul (rectMatKron (cPauliStrMat m (finPairSplit (finPairEncode (p', a))).1)
+          (cPauli1 (finPairSplit (finPairEncode (p', a))).2)) A)) = _
+      rw [finPairSplit_encode, hInnerBlock]
       rcases a with ⟨av, ha⟩
       rcases (show av = 0 ∨ av = 1 ∨ av = 2 ∨ av = 3 by omega) with rfl | rfl | rfl | rfl
       · rfl
@@ -1736,7 +1631,7 @@ theorem bp_complex_pauli_parseval :
             finSum (fun p' : Fin (fourPow m) => normSq (matTrace (matMul (cPauliStrMat m p') DX)))) +
            finSum (fun p' : Fin (fourPow m) => normSq (matTrace (matMul (cPauliStrMat m p') DY)))) +
           finSum (fun p' : Fin (fourPow m) => normSq (matTrace (matMul (cPauliStrMat m p') DZ))) := by
-      rw [finSum_prod_encodePair,
+      rw [finSum_prod_finPairEncode,
           finSum_congr (fun p' => finSum_congr (fun a => hNormBlock p' a)),
           finSum_congr (fun p' => finSum4_eq _), finSum_add, finSum_add, finSum_add]
       rfl
@@ -1746,12 +1641,12 @@ theorem bp_complex_pauli_parseval :
       have hFrobA : cFrobNormSq A =
           (cFrobNormSq A00 + cFrobNormSq A01) + (cFrobNormSq A10 + cFrobNormSq A11) := by
         conv => lhs; unfold cFrobNormSq
-        rw [finSum_prod_encodePair,
-            finSum_congr (fun i => finSum_congr (fun u => finSum_prod_encodePair _)),
+        rw [finSum_prod_finPairEncode,
+            finSum_congr (fun i => finSum_congr (fun u => finSum_prod_finPairEncode _)),
             finSum_comm (f := fun i u => _)]
         have hSw : ∀ u : Fin 2,
             finSum (fun i : Fin (twoPow m) => finSum (fun j : Fin (twoPow m) =>
-              finSum (fun v : Fin 2 => normSq (A (encodePair (i, u)) (encodePair (j, v)))))) =
+              finSum (fun v : Fin 2 => normSq (A (finPairEncode (i, u)) (finPairEncode (j, v)))))) =
             finSum (fun v : Fin 2 => cFrobNormSq (matBlock2 A u v)) := by
           intro u; rw [finSum_congr (fun i => finSum_comm _), finSum_comm]; rfl
         rw [finSum_congr hSw, finSum2_eq, finSum2_eq, finSum2_eq]
@@ -1827,23 +1722,23 @@ private theorem depol1_cPauli1 (inv2 η : R) (h2 : inv2 + inv2 = 1) (a : Fin 4) 
 theorem localDepol_cPauliStrMat (inv2 η : R) (h2 : inv2 + inv2 = 1) :
     ∀ (m : Nat) (p : Fin (fourPow m)),
       localDepol (ofReal inv2) (ofReal η) m (cPauliStrMat m p) =
-        matScale (ofReal (ringPow (1 - η) (pauliStrWeight m p))) (cPauliStrMat m p)
-  | 0, _ => by simp only [localDepol, pauliStrWeight, ringPow_zero, ofReal_one, matScale_one]
+        matScale (ofReal (npow (1 - η) (pauliStrWeight m p))) (cPauliStrMat m p)
+  | 0, _ => by simp only [localDepol, pauliStrWeight, npow_zero, ofReal_one, matScale_one]
   | m + 1, p => by
     unfold cPauliStrMat pauliStrWeight
-    rw [localDepol_matKron, localDepol_cPauliStrMat inv2 η h2 m (splitIdx p).1,
-        depol1_cPauli1 inv2 η h2 (splitIdx p).2, matKron_scale_left, matKron_scale_right,
+    rw [localDepol_matKron, localDepol_cPauliStrMat inv2 η h2 m (finPairSplit p).1,
+        depol1_cPauli1 inv2 η h2 (finPairSplit p).2, rectMatKron_scale_left, rectMatKron_scale_right,
         matScale_scale]
-    by_cases ha : (splitIdx p).2 = 0
+    by_cases ha : (finPairSplit p).2 = 0
     · simp only [ha, ↓reduceIte, Nat.add_zero, mul_one]
-    · simp only [ha, ↓reduceIte, ringPow_succ, ofReal_mul]
+    · simp only [ha, ↓reduceIte, npow_succ, ofReal_mul]
 
 private def bpCPauli1Sign (a : Fin 4) : ComplexPair R :=
   if a.val = 2 then -1 else 1
 
 private def bpCPauliStrSign : (m : Nat) → Fin (fourPow m) → ComplexPair R
   | 0, _ => 1
-  | m + 1, p => bpCPauliStrSign m (splitIdx p).1 * bpCPauli1Sign (splitIdx p).2
+  | m + 1, p => bpCPauliStrSign m (finPairSplit p).1 * bpCPauli1Sign (finPairSplit p).2
 
 private theorem bpCPauliStrSign_sq :
     ∀ (m : Nat) (p : Fin (fourPow m)),
@@ -1851,16 +1746,16 @@ private theorem bpCPauliStrSign_sq :
   | 0, _ => one_mul 1
   | m + 1, p => by
     unfold bpCPauliStrSign
-    have h1 : bpCPauli1Sign (R := R) (splitIdx p).2 * bpCPauli1Sign (splitIdx p).2 = 1 := by
+    have h1 : bpCPauli1Sign (R := R) (finPairSplit p).2 * bpCPauli1Sign (finPairSplit p).2 = 1 := by
       unfold bpCPauli1Sign
-      by_cases h : ((splitIdx p).2).val = 2 <;> simp only [h, ↓reduceIte] <;> poly_ring_r
-    have ih : (bpCPauliStrSign m (splitIdx p).1 : ComplexPair R) * bpCPauliStrSign m (splitIdx p).1 = 1 :=
-      bpCPauliStrSign_sq m (splitIdx p).1
+      by_cases h : ((finPairSplit p).2).val = 2 <;> simp only [h, ↓reduceIte] <;> poly_ring_r
+    have ih : (bpCPauliStrSign m (finPairSplit p).1 : ComplexPair R) * bpCPauliStrSign m (finPairSplit p).1 = 1 :=
+      bpCPauliStrSign_sq m (finPairSplit p).1
     have hAssoc :
-        ((bpCPauliStrSign m (splitIdx p).1 : ComplexPair R) * bpCPauli1Sign (splitIdx p).2) *
-          (bpCPauliStrSign m (splitIdx p).1 * bpCPauli1Sign (splitIdx p).2) =
-        (bpCPauliStrSign m (splitIdx p).1 * bpCPauliStrSign m (splitIdx p).1) *
-          (bpCPauli1Sign (splitIdx p).2 * bpCPauli1Sign (splitIdx p).2) := by
+        ((bpCPauliStrSign m (finPairSplit p).1 : ComplexPair R) * bpCPauli1Sign (finPairSplit p).2) *
+          (bpCPauliStrSign m (finPairSplit p).1 * bpCPauli1Sign (finPairSplit p).2) =
+        (bpCPauliStrSign m (finPairSplit p).1 * bpCPauliStrSign m (finPairSplit p).1) *
+          (bpCPauli1Sign (finPairSplit p).2 * bpCPauli1Sign (finPairSplit p).2) := by
       poly_ring_r
     rw [hAssoc, ih, h1, one_mul]
 
@@ -1872,22 +1767,22 @@ private theorem transpose_cPauliStrMat :
     rw [transpose_matId, matScale_one]
   | m + 1, p => by
     unfold cPauliStrMat bpCPauliStrSign
-    have h1 : transpose (cPauli1 (R := R) (splitIdx p).2) =
-        matScale (bpCPauli1Sign (splitIdx p).2) (cPauli1 (splitIdx p).2) := by
-      rcases h : (splitIdx p).2 with ⟨av, ha⟩
+    have h1 : transpose (cPauli1 (R := R) (finPairSplit p).2) =
+        matScale (bpCPauli1Sign (finPairSplit p).2) (cPauli1 (finPairSplit p).2) := by
+      rcases h : (finPairSplit p).2 with ⟨av, ha⟩
       rcases (show av = 0 ∨ av = 1 ∨ av = 2 ∨ av = 3 by omega) with rfl | rfl | rfl | rfl <;>
         (funext ⟨i, hi⟩ ⟨j, hj⟩;
          rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
          rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;>
          (ext <;> simp [transpose, bpCPauli1Sign, matScale, cPauli1, matId, pauliX2R, bpCPauliY2, pauliZ2R] <;>
           poly_ring_r))
-    rw [transpose_matKron, transpose_cPauliStrMat m (splitIdx p).1, h1,
-        matKron_scale_left, matKron_scale_right, matScale_scale]
+    rw [rectMatKron_transpose, transpose_cPauliStrMat m (finPairSplit p).1, h1,
+        rectMatKron_scale_left, rectMatKron_scale_right, matScale_scale]
 
 theorem matTrace_cPauliStrMat_localDepol (inv2 η : R) (h2 : inv2 + inv2 = 1)
     (m : Nat) (A : Mat (twoPow m) (twoPow m) (ComplexPair R)) (p : Fin (fourPow m)) :
     matTrace (matMul (cPauliStrMat m p) (localDepol (ofReal inv2) (ofReal η) m A)) =
-      ofReal (ringPow (1 - η) (pauliStrWeight m p)) * matTrace (matMul (cPauliStrMat m p) A) := by
+      ofReal (npow (1 - η) (pauliStrWeight m p)) * matTrace (matMul (cPauliStrMat m p) A) := by
   let s := bpCPauliStrSign (R := R) m p
   have hsq : s * s = 1 := bpCPauliStrSign_sq m p
   have hT : transpose (cPauliStrMat (R := R) m p) = matScale s (cPauliStrMat m p) :=
@@ -1896,19 +1791,19 @@ theorem matTrace_cPauliStrMat_localDepol (inv2 η : R) (h2 : inv2 + inv2 = 1)
       matTrace (matMul (transpose (cPauliStrMat m p)) (localDepol (ofReal inv2) (ofReal η) m A)) := by
     rw [hT, matMul_scale_left, matTrace_scale]
   have hR : matTrace (matMul (transpose (localDepol (ofReal inv2) (ofReal η) m (cPauliStrMat m p))) A) =
-      ofReal (ringPow (1 - η) (pauliStrWeight m p)) * (s * matTrace (matMul (cPauliStrMat m p) A)) := by
+      ofReal (npow (1 - η) (pauliStrWeight m p)) * (s * matTrace (matMul (cPauliStrMat m p) A)) := by
     rw [localDepol_cPauliStrMat inv2 η h2 m p]
-    have hTs : transpose (matScale (ofReal (ringPow (1 - η) (pauliStrWeight m p))) (cPauliStrMat m p)) =
-        matScale (ofReal (ringPow (1 - η) (pauliStrWeight m p))) (transpose (cPauliStrMat m p)) := rfl
+    have hTs : transpose (matScale (ofReal (npow (1 - η) (pauliStrWeight m p))) (cPauliStrMat m p)) =
+        matScale (ofReal (npow (1 - η) (pauliStrWeight m p))) (transpose (cPauliStrMat m p)) := rfl
     rw [hTs, hT, matMul_scale_left, matMul_scale_left, matTrace_scale, matTrace_scale]
   calc matTrace (matMul (cPauliStrMat m p) (localDepol (ofReal inv2) (ofReal η) m A))
       = (s * s) * matTrace (matMul (cPauliStrMat m p) (localDepol (ofReal inv2) (ofReal η) m A)) := by
         rw [hsq, one_mul]
     _ = s * (s * matTrace (matMul (cPauliStrMat m p) (localDepol (ofReal inv2) (ofReal η) m A))) := by
         poly_ring_r
-    _ = s * (ofReal (ringPow (1 - η) (pauliStrWeight m p)) * (s * matTrace (matMul (cPauliStrMat m p) A))) := by
+    _ = s * (ofReal (npow (1 - η) (pauliStrWeight m p)) * (s * matTrace (matMul (cPauliStrMat m p) A))) := by
         rw [hL, ← localDepol_selfAdjoint, hR]
-    _ = ofReal (ringPow (1 - η) (pauliStrWeight m p)) * (s * s) * matTrace (matMul (cPauliStrMat m p) A) := by
+    _ = ofReal (npow (1 - η) (pauliStrWeight m p)) * (s * s) * matTrace (matMul (cPauliStrMat m p) A) := by
         poly_ring_r
     _ = _ := by rw [hsq, mul_one]
 
@@ -1975,8 +1870,8 @@ theorem bpCNoisyCircuitState_maxMixed (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : 
     (hU : ∀ t, IsUnitaryMat (U t)) :
     ∀ T : Nat,
       bpCNoisyCircuitState inv2 η m U
-        (matScale (ofReal (ringPow inv2 m)) (matId (twoPow m))) T =
-        matScale (ofReal (ringPow inv2 m)) (matId (twoPow m))
+        (matScale (ofReal (npow inv2 m)) (matId (twoPow m))) T =
+        matScale (ofReal (npow inv2 m)) (matId (twoPow m))
   | 0 => rfl
   | t + 1 => by
     have h2c : (ofReal inv2 : ComplexPair R) + ofReal inv2 = 1 := by
@@ -2001,33 +1896,33 @@ theorem bp_complex_hermitian_trace_mul_sq_le_frob {n : Nat}
     le (((matTrace (matMul M B)).re) * ((matTrace (matMul M B)).re))
        (cFrobNormSq M * cFrobNormSq B) := by
   let a : Fin ((n * n) * 2) → R := fun idx =>
-    let ij := splitIdx (splitIdx idx).1
-    if (splitIdx idx).2 = 0 then (M ij.1 ij.2).re else (M ij.1 ij.2).im
+    let ij := finPairSplit (finPairSplit idx).1
+    if (finPairSplit idx).2 = 0 then (M ij.1 ij.2).re else (M ij.1 ij.2).im
   let b : Fin ((n * n) * 2) → R := fun idx =>
-    let ij := splitIdx (splitIdx idx).1
-    if (splitIdx idx).2 = 0 then (B ij.1 ij.2).re else (B ij.1 ij.2).im
+    let ij := finPairSplit (finPairSplit idx).1
+    if (finPairSplit idx).2 = 0 then (B ij.1 ij.2).re else (B ij.1 ij.2).im
   have hFin2 : ∀ f : Fin 2 → R, finSum f = f 0 + f 1 := fun f => by
     change (0 + f 0) + f 1 = f 0 + f 1; rw [zero_add]
   have hAB : (matTrace (matMul M B)).re = finSum (fun idx => a idx * b idx) := by
     conv => lhs; rw [← hM]
-    rw [bp_re_matTrace_cAdjoint_mul, finSum_prod_encodePair]
+    rw [bp_re_matTrace_cAdjoint_mul, finSum_prod_finPairEncode]
     rw [finSum_congr (fun pq => hFin2 _)]
-    rw [finSum_prod_encodePair]
+    rw [finSum_prod_finPairEncode]
     refine finSum_congr (fun i => finSum_congr (fun j => ?_))
     dsimp only [a, b]
-    simp only [splitIdx_encodePair, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte]
+    simp only [finPairSplit_encode, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte]
   have hAA : cFrobNormSq M = finSum (fun idx => a idx * a idx) := by
     unfold cFrobNormSq
-    rw [finSum_prod_encodePair, finSum_congr (fun pq => hFin2 _), finSum_prod_encodePair]
+    rw [finSum_prod_finPairEncode, finSum_congr (fun pq => hFin2 _), finSum_prod_finPairEncode]
     refine finSum_congr (fun i => finSum_congr (fun j => ?_))
     dsimp only [a, normSq]
-    simp only [splitIdx_encodePair, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte]
+    simp only [finPairSplit_encode, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte]
   have hBB : cFrobNormSq B = finSum (fun idx => b idx * b idx) := by
     unfold cFrobNormSq
-    rw [finSum_prod_encodePair, finSum_congr (fun pq => hFin2 _), finSum_prod_encodePair]
+    rw [finSum_prod_finPairEncode, finSum_congr (fun pq => hFin2 _), finSum_prod_finPairEncode]
     refine finSum_congr (fun i => finSum_congr (fun j => ?_))
     dsimp only [b, normSq]
-    simp only [splitIdx_encodePair, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte]
+    simp only [finPairSplit_encode, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte]
   rw [hAB, hAA, hBB]
   exact finSum_cauchy_schwarz a b
 
@@ -2038,7 +1933,7 @@ theorem bp_complex_localDepol_frobenius_contraction (inv2 η : R) (h2 : inv2 + i
     (A : Mat (twoPow m) (twoPow m) (ComplexPair R)) (hTr : matTrace A = 0) :
     le (cFrobNormSq (localDepol (ofReal inv2) (ofReal η) m A))
        (((1 - η) * (1 - η)) * cFrobNormSq A) := by
-  apply le_of_mul_le_mul_pos_left_bp (natCast_pos (twoPow_pos m))
+  apply le_of_mul_le_mul_left_pos (natCast_pos (twoPow_pos m))
   rw [bp_complex_pauli_parseval m (localDepol (ofReal inv2) (ofReal η) m A),
       mul_left_comm (natCast (twoPow m)) ((1 - η) * (1 - η)),
       bp_complex_pauli_parseval m A, ← finSum_mul_left ((1 - η) * (1 - η))]
@@ -2051,16 +1946,16 @@ theorem bp_complex_localDepol_frobenius_contraction (inv2 η : R) (h2 : inv2 + i
     rw [hn0, mul_zero, mul_zero]; exact le_refl 0
   · have hw : 2 ≤ 2 * pauliStrWeight m p := by
       have h1 := pauliStrWeight_pos_of_ne_zero m p hp; omega
-    have hpowEq : ringPow (1 - η) (pauliStrWeight m p) * ringPow (1 - η) (pauliStrWeight m p) =
-        ringPow (1 - η) (2 * pauliStrWeight m p) := by
-      rw [show 2 * pauliStrWeight m p = pauliStrWeight m p + pauliStrWeight m p by omega, ringPow_add]
+    have hpowEq : npow (1 - η) (pauliStrWeight m p) * npow (1 - η) (pauliStrWeight m p) =
+        npow (1 - η) (2 * pauliStrWeight m p) := by
+      rw [show 2 * pauliStrWeight m p = pauliStrWeight m p + pauliStrWeight m p by omega, npow_add]
     rw [hpowEq]
-    have hpow : le (ringPow (1 - η) (2 * pauliStrWeight m p)) ((1 - η) * (1 - η)) := by
-      rw [← show ringPow (1 - η) 2 = (1 - η) * (1 - η) by rw [ringPow_succ, ringPow_one]]
-      exact ringPow_antitone h1m0 h1m1 hw
+    have hpow : le (npow (1 - η) (2 * pauliStrWeight m p)) ((1 - η) * (1 - η)) := by
+      rw [← show npow (1 - η) 2 = (1 - η) * (1 - η) by rw [npow_succ, npow_one]]
+      exact npow_antitone h1m0 h1m1 hw
     have hNormNN : le 0 (normSq (matTrace (matMul (cPauliStrMat m p) A))) :=
       add_nonneg (mul_self_nonneg _) (mul_self_nonneg _)
-    exact mul_le_mul_of_nonneg_right_ord hpow hNormNN
+    exact mul_le_mul_of_nonneg_right hpow hNormNN
 
 /-- `T`-round complex-unitary Frobenius contraction on any traceless deviation `Δ_0`:
     `‖Δ_T‖_F^2 ≤ (1 - η)^{2T} ‖Δ_0‖_F^2`. -/
@@ -2071,8 +1966,8 @@ theorem bpCNoisyCircuitState_traceless_frob_bound (inv2 η : R) (h2 : inv2 + inv
     (Δ0 : Mat (twoPow m) (twoPow m) (ComplexPair R)) (hTr0 : matTrace Δ0 = 0) :
     ∀ T : Nat,
       le (cFrobNormSq (bpCNoisyCircuitState inv2 η m U Δ0 T))
-         (ringPow (1 - η) (2 * T) * cFrobNormSq Δ0)
-  | 0 => by simp only [bpCNoisyCircuitState, Nat.mul_zero, ringPow_zero, one_mul]; exact le_refl _
+         (npow (1 - η) (2 * T) * cFrobNormSq Δ0)
+  | 0 => by simp only [bpCNoisyCircuitState, Nat.mul_zero, npow_zero, one_mul]; exact le_refl _
   | t + 1 => by
     simp only [bpCNoisyCircuitState]
     let Δt := bpCNoisyCircuitState inv2 η m U Δ0 t
@@ -2083,10 +1978,10 @@ theorem bpCNoisyCircuitState_traceless_frob_bound (inv2 η : R) (h2 : inv2 + inv
       (matMul (matMul (U t) Δt) (cAdjoint (U t))) hTrConj
     rw [bpCFrobNormSq_conj_unitary (U t) Δt (hU t)] at hStep
     have ih := bpCNoisyCircuitState_traceless_frob_bound inv2 η h2 h1m0 h1m1 m U hU Δ0 hTr0 t
-    have hMul := mul_le_mul_of_nonneg_left_bp (mul_self_nonneg (1 - η)) ih
-    have hPowEq : ((1 - η) * (1 - η)) * (ringPow (1 - η) (2 * t) * cFrobNormSq Δ0) =
-        ringPow (1 - η) (2 * (t + 1)) * cFrobNormSq Δ0 := by
-      rw [show 2 * (t + 1) = 2 * t + 2 by omega, ringPow_add, ringPow_succ, ringPow_one]; poly_ring_r
+    have hMul := mul_le_mul_of_nonneg_left (mul_self_nonneg (1 - η)) ih
+    have hPowEq : ((1 - η) * (1 - η)) * (npow (1 - η) (2 * t) * cFrobNormSq Δ0) =
+        npow (1 - η) (2 * (t + 1)) * cFrobNormSq Δ0 := by
+      rw [show 2 * (t + 1) = 2 * t + 2 by omega, npow_add, npow_succ, npow_one]; poly_ring_r
     rw [hPowEq] at hMul; exact le_trans hStep hMul
 
 /-- **Universal Arbitrary-Trace Complex `D_C`-Cancellation
@@ -2108,29 +2003,29 @@ theorem complex_unbalanced_noisy_bqcl_dc_cancellation (inv2 η : R) (h2 : inv2 +
     (hPIdem : matMul P_acc P_acc = P_acc) :
     let ρ0 : Mat (twoPow (s + c)) (twoPow (s + c)) (ComplexPair R) :=
       matCast (twoPow_add s c).symm
-        (matKron ρS (matScale (ofReal (ringPow inv2 c)) (matId (twoPow c))))
+        (rectMatKron ρS (matScale (ofReal (npow inv2 c)) (matId (twoPow c))))
     let ρT := bpCNoisyCircuitState inv2 η (s + c) U ρ0 T
     let prAcc := (matTrace (matMul P_acc ρT)).re
-    let μ := (matTrace P_acc).re * ringPow inv2 (s + c)
+    let μ := (matTrace P_acc).re * npow inv2 (s + c)
     le (natCast 4 * ((prAcc - μ) * (prAcc - μ)))
-       ((natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) := by
+       ((natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) := by
   intro ρ0 ρT prAcc μ
   rw [← twoPow_eq s]
   let D := twoPow (s + c)
-  let invD := ringPow inv2 (s + c)
+  let invD := npow inv2 (s + c)
   let ρmm : Mat D D (ComplexPair R) := matScale (ofReal invD) (matId D)
   let Δ0 : Mat D D (ComplexPair R) := matSub ρ0 ρmm
   let ΔT : Mat D D (ComplexPair R) := bpCNoisyCircuitState inv2 η (s + c) U Δ0 T
   let P0 : Mat D D (ComplexPair R) := matSub P_acc (matScale (ofReal μ) (matId D))
   have h2D : (natCast D : R) * invD = 1 := twoPow_mul_inv2Pow h2 (s + c)
-  have h2C : (natCast (twoPow c) : R) * ringPow inv2 c = 1 := twoPow_mul_inv2Pow h2 c
+  have h2C : (natCast (twoPow c) : R) * npow inv2 c = 1 := twoPow_mul_inv2Pow h2 c
   have hTrρ0 : matTrace ρ0 = 1 := by
     dsimp only [ρ0]
-    rw [matTrace_matCast, matTrace_matKron, hTrS, one_mul, matTrace_scale,
-        matTrace_matId_bp, bp_ofReal_natCast, ← ofReal_mul, mul_comm, h2C, ofReal_one]
+    rw [matTrace_matCast, matTrace_rectMatKron, hTrS, one_mul, matTrace_scale,
+        matTrace_matId, bp_ofReal_natCast, ← ofReal_mul, mul_comm, h2C, ofReal_one]
   have hTrρmm : matTrace ρmm = 1 := by
     dsimp only [ρmm]
-    rw [matTrace_scale, matTrace_matId_bp, bp_ofReal_natCast, ← ofReal_mul,
+    rw [matTrace_scale, matTrace_matId, bp_ofReal_natCast, ← ofReal_mul,
         mul_comm, h2D, ofReal_one]
   have hTrΔ0 : matTrace Δ0 = 0 := by
     dsimp only [Δ0]; rw [matTrace_sub, hTrρ0, hTrρmm, sub_self]
@@ -2177,33 +2072,33 @@ theorem complex_unbalanced_noisy_bqcl_dc_cancellation (inv2 η : R) (h2 : inv2 +
         rw [h4, natCast_two_eq_one_add_one]; poly_ring_r
       rw [hSq]; exact mul_self_nonneg _
     rw [hEqP0]
-    have hInvD_nn : le 0 invD := ringPow_nonneg (Or.inl (inv2_pos h2)) (s + c)
-    have hMul := mul_le_mul_of_nonneg_right_ord hQuadLe hInvD_nn
+    have hInvD_nn : le 0 invD := npow_nonneg (Or.inl (inv2_pos h2)) (s + c)
+    have hMul := mul_le_mul_of_nonneg_right hQuadLe hInvD_nn
     rwa [mul_assoc (natCast D) (natCast D) invD, h2D, mul_one] at hMul
-  have hFrobρ0 : le (cFrobNormSq ρ0) (ringPow inv2 c) := by
+  have hFrobρ0 : le (cFrobNormSq ρ0) (npow inv2 c) := by
     dsimp only [ρ0]
     rw [bpCFrobNormSq_matCast, bpCFrobNormSq_matKron, bpCFrobNormSq_matScale_ofReal,
         bpCFrobNormSq_matId,
-        show ringPow inv2 c * ringPow inv2 c * natCast (twoPow c) =
-          (natCast (twoPow c) * ringPow inv2 c) * ringPow inv2 c by poly_ring_r, h2C, one_mul]
-    have hmul := mul_le_mul_of_nonneg_right_ord hPurS (ringPow_nonneg (Or.inl (inv2_pos h2)) c)
+        show npow inv2 c * npow inv2 c * natCast (twoPow c) =
+          (natCast (twoPow c) * npow inv2 c) * npow inv2 c by poly_ring_r, h2C, one_mul]
+    have hmul := mul_le_mul_of_nonneg_right hPurS (npow_nonneg (Or.inl (inv2_pos h2)) c)
     rwa [one_mul] at hmul
   have hFrobΔ0 : le (cFrobNormSq Δ0) ((natCast (twoPow s) - 1) * invD) := by
     dsimp only [Δ0, ρmm, invD]
     rw [bpCFrobNormSq_sub_scalar_id, hTrρ0, one_re]
-    have hSq : ringPow inv2 (s + c) * ringPow inv2 (s + c) * natCast D = ringPow inv2 (s + c) := by
-      rw [show ringPow inv2 (s + c) * ringPow inv2 (s + c) * natCast D =
-          (natCast D * ringPow inv2 (s + c)) * ringPow inv2 (s + c) by poly_ring_r, h2D, one_mul]
+    have hSq : npow inv2 (s + c) * npow inv2 (s + c) * natCast D = npow inv2 (s + c) := by
+      rw [show npow inv2 (s + c) * npow inv2 (s + c) * natCast D =
+          (natCast D * npow inv2 (s + c)) * npow inv2 (s + c) by poly_ring_r, h2D, one_mul]
     rw [hSq, natCast_two_eq_one_add_one,
-        show cFrobNormSq ρ0 - (1 + 1) * ringPow inv2 (s + c) * 1 + ringPow inv2 (s + c) =
-          cFrobNormSq ρ0 - ringPow inv2 (s + c) by poly_ring_r,
-        ringPow_add, sub_mul, one_mul,
-        show (natCast (twoPow s) : R) * (ringPow inv2 s * ringPow inv2 c) =
-          ((natCast (twoPow s) : R) * ringPow inv2 s) * ringPow inv2 c by poly_ring_r,
+        show cFrobNormSq ρ0 - (1 + 1) * npow inv2 (s + c) * 1 + npow inv2 (s + c) =
+          cFrobNormSq ρ0 - npow inv2 (s + c) by poly_ring_r,
+        npow_add, sub_mul, one_mul,
+        show (natCast (twoPow s) : R) * (npow inv2 s * npow inv2 c) =
+          ((natCast (twoPow s) : R) * npow inv2 s) * npow inv2 c by poly_ring_r,
         twoPow_mul_inv2Pow h2 s, one_mul, le_iff_sub_nonneg,
-        show (ringPow inv2 c - ringPow inv2 s * ringPow inv2 c) -
-            (cFrobNormSq ρ0 - ringPow inv2 s * ringPow inv2 c) =
-          ringPow inv2 c - cFrobNormSq ρ0 by poly_ring_r]
+        show (npow inv2 c - npow inv2 s * npow inv2 c) -
+            (cFrobNormSq ρ0 - npow inv2 s * npow inv2 c) =
+          npow inv2 c - cFrobNormSq ρ0 by poly_ring_r]
     exact (le_iff_sub_nonneg _ _).mp hFrobρ0
   have hCS := bp_complex_hermitian_trace_mul_sq_le_frob P0 ΔT hP0Herm
   rw [hBiasEq] at hCS
@@ -2211,16 +2106,16 @@ theorem complex_unbalanced_noisy_bqcl_dc_cancellation (inv2 η : R) (h2 : inv2 +
     finSum_nonneg (fun _ => finSum_nonneg (fun _ => add_nonneg (mul_self_nonneg _) (mul_self_nonneg _)))
   have hFrobΔT := le_trans
     (bpCNoisyCircuitState_traceless_frob_bound inv2 η h2 h1m0 h1m1 (s + c) U hU Δ0 hTrΔ0 T)
-    (mul_le_mul_of_nonneg_left_bp (ringPow_nonneg h1m0 (2 * T)) hFrobΔ0)
-  have hMul4 := mul_le_mul_of_nonneg_left_bp (natCast_nonneg 4) hCS
+    (mul_le_mul_of_nonneg_left (npow_nonneg h1m0 (2 * T)) hFrobΔ0)
+  have hMul4 := mul_le_mul_of_nonneg_left (natCast_nonneg 4) hCS
   rw [← mul_assoc (natCast 4) (cFrobNormSq P0) (cFrobNormSq ΔT)] at hMul4
-  have hStep1 := le_trans hMul4 (mul_le_mul_of_nonneg_right_ord h4FrobP0_le_D hFrobΔT_nn)
-  have hStep2 := le_trans hStep1 (mul_le_mul_of_nonneg_left_bp (natCast_nonneg D) hFrobΔT)
+  have hStep1 := le_trans hMul4 (mul_le_mul_of_nonneg_right h4FrobP0_le_D hFrobΔT_nn)
+  have hStep2 := le_trans hStep1 (mul_le_mul_of_nonneg_left (natCast_nonneg D) hFrobΔT)
   have hCancel :
-      natCast D * (ringPow (1 - η) (2 * T) * ((natCast (twoPow s) - 1) * invD)) =
-      (natCast (twoPow s) - 1) * ringPow (1 - η) (2 * T) := by
-    calc natCast D * (ringPow (1 - η) (2 * T) * ((natCast (twoPow s) - 1) * invD))
-        = (natCast D * invD) * ((natCast (twoPow s) - 1) * ringPow (1 - η) (2 * T)) := by
+      natCast D * (npow (1 - η) (2 * T) * ((natCast (twoPow s) - 1) * invD)) =
+      (natCast (twoPow s) - 1) * npow (1 - η) (2 * T) := by
+    calc natCast D * (npow (1 - η) (2 * T) * ((natCast (twoPow s) - 1) * invD))
+        = (natCast D * invD) * ((natCast (twoPow s) - 1) * npow (1 - η) (2 * T)) := by
           poly_ring_r
       _ = _ := by rw [h2D, one_mul]
   rwa [hCancel] at hStep2
@@ -2239,17 +2134,17 @@ theorem complex_closed_box_noisy_bqcl_dc_cancellation (inv2 η : R) (h2 : inv2 +
     (hPBal : (matTrace P_acc).re = natCast (twoPow (s + c)) * inv2) :
     let ρ0 : Mat (twoPow (s + c)) (twoPow (s + c)) (ComplexPair R) :=
       matCast (twoPow_add s c).symm
-        (matKron ρS (matScale (ofReal (ringPow inv2 c)) (matId (twoPow c))))
+        (rectMatKron ρS (matScale (ofReal (npow inv2 c)) (matId (twoPow c))))
     let ρT := bpCNoisyCircuitState inv2 η (s + c) U ρ0 T
     let prAcc := (matTrace (matMul P_acc ρT)).re
     le (natCast 4 * ((prAcc - inv2) * (prAcc - inv2)))
-       ((natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) := by
+       ((natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) := by
   have hGen := complex_unbalanced_noisy_bqcl_dc_cancellation inv2 η h2 h1m0 h1m1 s c T
     U hU ρS hTrS hPurS P_acc hPHerm hPIdem
   dsimp only at hGen ⊢
-  have hμ : (matTrace P_acc).re * ringPow inv2 (s + c) = inv2 := by
-    rw [hPBal, show (natCast (twoPow (s + c)) * inv2) * ringPow inv2 (s + c) =
-        (natCast (twoPow (s + c)) * ringPow inv2 (s + c)) * inv2 by poly_ring_r,
+  have hμ : (matTrace P_acc).re * npow inv2 (s + c) = inv2 := by
+    rw [hPBal, show (natCast (twoPow (s + c)) * inv2) * npow inv2 (s + c) =
+        (natCast (twoPow (s + c)) * npow inv2 (s + c)) * inv2 by poly_ring_r,
         twoPow_mul_inv2Pow h2 (s + c), one_mul]
   rwa [hμ] at hGen
 
@@ -2262,36 +2157,36 @@ theorem complex_universal_pure_catalyst_implies_maximally_mixed (inv2 η : R) (h
     let hDim : twoPow s * twoPow c = twoPow (s + c) := (twoPow_add s c).symm
     let prPure : Fin (twoPow c) → R := fun τ =>
       (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U
-        (matCast hDim (matKron ρS (projKet (basisVec τ)))) T))).re
+        (matCast hDim (rectMatKron ρS (projKet (basisVec τ)))) T))).re
     let prMix : R :=
       (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U
-        (matCast hDim (matKron ρS (matScale (ofReal (ringPow inv2 c)) (matId (twoPow c))))) T))).re
-    prMix = ringPow inv2 c * finSum prPure ∧
+        (matCast hDim (rectMatKron ρS (matScale (ofReal (npow inv2 c)) (matId (twoPow c))))) T))).re
+    prMix = npow inv2 c * finSum prPure ∧
     (∀ p_lo : R, (∀ τ : Fin (twoPow c), le p_lo (prPure τ)) → le p_lo prMix) ∧
     (∀ p_hi : R, (∀ τ : Fin (twoPow c), le (prPure τ) p_hi) → le prMix p_hi) := by
   intro hDim prPure prMix
-  have hAvg : prMix = ringPow inv2 c * finSum prPure := by
+  have hAvg : prMix = npow inv2 c * finSum prPure := by
     dsimp only [prMix, prPure]
-    rw [matId_eq_sum_projKet (twoPow c), matKron_scale_right, matKron_matFinSum_right,
+    rw [matId_eq_sum_projKet (twoPow c), rectMatKron_scale_right, matKron_matFinSum_right,
         matCast_matScale, matCast_matFinSum, bpCNoisyCircuitState_scale,
         bpCNoisyCircuitState_matFinSum, matMul_scale_right, matMul_matFinSum_right,
-        matTrace_scale, matTrace_matFinSum_bp]
+        matTrace_scale, matTrace_matFinSum]
     simp only [mul_re, ofReal_re, ofReal_im, re_finSum]; poly_ring_r
-  have h2C : (natCast (twoPow c) : R) * ringPow inv2 c = 1 := twoPow_mul_inv2Pow h2 c
-  have hInvPos : le 0 (ringPow inv2 c) := ringPow_nonneg (Or.inl (inv2_pos h2)) c
+  have h2C : (natCast (twoPow c) : R) * npow inv2 c = 1 := twoPow_mul_inv2Pow h2 c
+  have hInvPos : le 0 (npow inv2 c) := npow_nonneg (Or.inl (inv2_pos h2)) c
   refine ⟨hAvg, fun p_lo hlo => ?_, fun p_hi hhi => ?_⟩
   · rw [hAvg]
     have hsum : le (natCast (twoPow c) * p_lo) (finSum prPure) := by
       rw [← finSum_const (twoPow c) p_lo]; exact finSum_le_finSum hlo
-    have hmul := mul_le_mul_of_nonneg_left_bp hInvPos hsum
-    rwa [show ringPow inv2 c * (natCast (twoPow c) * p_lo) =
-        (natCast (twoPow c) * ringPow inv2 c) * p_lo by poly_ring_r, h2C, one_mul] at hmul
+    have hmul := mul_le_mul_of_nonneg_left hInvPos hsum
+    rwa [show npow inv2 c * (natCast (twoPow c) * p_lo) =
+        (natCast (twoPow c) * npow inv2 c) * p_lo by poly_ring_r, h2C, one_mul] at hmul
   · rw [hAvg]
     have hsum : le (finSum prPure) (natCast (twoPow c) * p_hi) := by
       rw [← finSum_const (twoPow c) p_hi]; exact finSum_le_finSum hhi
-    have hmul := mul_le_mul_of_nonneg_left_bp hInvPos hsum
-    rwa [show ringPow inv2 c * (natCast (twoPow c) * p_hi) =
-        (natCast (twoPow c) * ringPow inv2 c) * p_hi by poly_ring_r, h2C, one_mul] at hmul
+    have hmul := mul_le_mul_of_nonneg_left hInvPos hsum
+    rwa [show npow inv2 c * (natCast (twoPow c) * p_hi) =
+        (natCast (twoPow c) * npow inv2 c) * p_hi by poly_ring_r, h2C, one_mul] at hmul
 
 /-- **Full Complex-Unitary Closed-Box Noisy `BQCL` Depth Collapse
     (`complex_closed_box_noisy_bqcl_depth_collapse`)**:
@@ -2313,18 +2208,18 @@ theorem complex_closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + 
     (hBoundedErr :
       (∀ τ : Fin (twoPow c), le (natCast 2) (natCast 3 *
         (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U
-          (matCast (twoPow_add s c).symm (matKron ρS (projKet (basisVec τ)))) T))).re)) ∨
+          (matCast (twoPow_add s c).symm (rectMatKron ρS (projKet (basisVec τ)))) T))).re)) ∨
       (∀ τ : Fin (twoPow c), le (natCast 3 *
         (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U
-          (matCast (twoPow_add s c).symm (matKron ρS (projKet (basisVec τ)))) T))).re) 1)) :
-    le 1 (natCast 9 * (natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) ∧
+          (matCast (twoPow_add s c).symm (rectMatKron ρS (projKet (basisVec τ)))) T))).re) 1)) :
+    le 1 (natCast 9 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) ∧
     (∀ B : Nat, le 1 (natCast B * (natCast 2 * η)) → T < B * (s + 4)) := by
   have h1m0 : le 0 (1 - η) := (le_iff_sub_nonneg _ _).mp hη1
   have h1m1 : le (1 - η) 1 := by
     rw [le_iff_sub_nonneg, show 1 - (1 - η) = η by poly_ring_r]; exact hη0
   let hDim : twoPow s * twoPow c = twoPow (s + c) := (twoPow_add s c).symm
   let prMix : R := (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U
-    (matCast hDim (matKron ρS (matScale (ofReal (ringPow inv2 c)) (matId (twoPow c))))) T))).re
+    (matCast hDim (rectMatKron ρS (matScale (ofReal (npow inv2 c)) (matId (twoPow c))))) T))).re
   have h2i : natCast 2 * inv2 = 1 := natCast_two_mul_inv2 h2
   have hPull := complex_universal_pure_catalyst_implies_maximally_mixed inv2 η h2 s c T U ρS P_acc
   have hGapSq : le 1 (natCast 9 * (natCast 4 * ((prMix - inv2) * (prMix - inv2)))) := by
@@ -2341,23 +2236,23 @@ theorem complex_closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + 
         _ = _ := by rw [h6]
     rw [hKey]
     have hSqGe1 : ∀ x : R, le 1 x → le 1 (x * x) := fun x hx => by
-      have h := le_trans (mul_le_mul_of_nonneg_left_bp (Or.inl zero_lt_one) hx)
-        (mul_le_mul_of_nonneg_right_ord hx (le_trans (Or.inl zero_lt_one) hx))
+      have h := le_trans (mul_le_mul_of_nonneg_left (Or.inl zero_lt_one) hx)
+        (mul_le_mul_of_nonneg_right hx (le_trans (Or.inl zero_lt_one) hx))
       rwa [one_mul] at h
     rcases hBoundedErr with hYes | hNo
     · have hMixYes : le (natCast 2) (natCast 3 * prMix) := by
         dsimp only [prMix]; rw [hPull.1]
         have hsum : le (natCast (twoPow c) * natCast 2) (natCast 3 * finSum (fun τ : Fin (twoPow c) =>
             (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U
-              (matCast hDim (matKron ρS (projKet (basisVec τ)))) T))).re)) := by
+              (matCast hDim (rectMatKron ρS (projKet (basisVec τ)))) T))).re)) := by
           rw [← finSum_const (twoPow c) (natCast 2), ← finSum_mul_left]; exact finSum_le_finSum hYes
-        have hmul := mul_le_mul_of_nonneg_left_bp (ringPow_nonneg (Or.inl (inv2_pos h2)) c) hsum
-        rw [show ringPow inv2 c * (natCast (twoPow c) * natCast 2) =
-            (natCast (twoPow c) * ringPow inv2 c) * natCast 2 by poly_ring_r,
+        have hmul := mul_le_mul_of_nonneg_left (npow_nonneg (Or.inl (inv2_pos h2)) c) hsum
+        rw [show npow inv2 c * (natCast (twoPow c) * natCast 2) =
+            (natCast (twoPow c) * npow inv2 c) * natCast 2 by poly_ring_r,
             twoPow_mul_inv2Pow h2 c, one_mul, mul_left_comm] at hmul
         exact hmul
       apply hSqGe1
-      have h4 := mul_le_mul_of_nonneg_left_bp (natCast_nonneg 2) hMixYes
+      have h4 := mul_le_mul_of_nonneg_left (natCast_nonneg 2) hMixYes
       rw [← natCast_mul, le_iff_sub_nonneg] at h4
       rw [le_iff_sub_nonneg, show (natCast 2 * (natCast 3 * prMix) - natCast 3) - 1 =
           natCast 2 * (natCast 3 * prMix) - natCast 4 by
@@ -2367,24 +2262,24 @@ theorem complex_closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + 
         dsimp only [prMix]; rw [hPull.1]
         have hsum : le (natCast 3 * finSum (fun τ : Fin (twoPow c) =>
             (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U
-              (matCast hDim (matKron ρS (projKet (basisVec τ)))) T))).re)) (natCast (twoPow c) * 1) := by
+              (matCast hDim (rectMatKron ρS (projKet (basisVec τ)))) T))).re)) (natCast (twoPow c) * 1) := by
           rw [← finSum_const (twoPow c) 1, ← finSum_mul_left]; exact finSum_le_finSum hNo
-        have hmul := mul_le_mul_of_nonneg_left_bp (ringPow_nonneg (Or.inl (inv2_pos h2)) c) hsum
-        rw [show ringPow inv2 c * (natCast (twoPow c) * 1) =
-            (natCast (twoPow c) * ringPow inv2 c) * 1 by poly_ring_r,
+        have hmul := mul_le_mul_of_nonneg_left (npow_nonneg (Or.inl (inv2_pos h2)) c) hsum
+        rw [show npow inv2 c * (natCast (twoPow c) * 1) =
+            (natCast (twoPow c) * npow inv2 c) * 1 by poly_ring_r,
             twoPow_mul_inv2Pow h2 c, one_mul, mul_left_comm] at hmul
         exact hmul
       rw [show (natCast 2 * (natCast 3 * prMix) - natCast 3) * (natCast 2 * (natCast 3 * prMix) - natCast 3) =
           (natCast 3 - natCast 2 * (natCast 3 * prMix)) * (natCast 3 - natCast 2 * (natCast 3 * prMix)) by poly_ring_r]
       apply hSqGe1
-      have h2le := mul_le_mul_of_nonneg_left_bp (natCast_nonneg 2) hMixNo
+      have h2le := mul_le_mul_of_nonneg_left (natCast_nonneg 2) hMixNo
       rw [mul_one, le_iff_sub_nonneg] at h2le
       rw [le_iff_sub_nonneg, show (natCast 3 - natCast 2 * (natCast 3 * prMix)) - 1 =
           natCast 2 - natCast 2 * (natCast 3 * prMix) by
             change (((0 + 1) + 1) + 1) - _ - 1 = ((0 + 1) + 1) - _; poly_ring_r]
       exact h2le
-  have hGeom : le 1 (natCast 9 * (natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) := by
-    have hMul9 := mul_le_mul_of_nonneg_left_bp (natCast_nonneg (R := R) 9)
+  have hGeom : le 1 (natCast 9 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) := by
+    have hMul9 := mul_le_mul_of_nonneg_left (natCast_nonneg (R := R) 9)
       (complex_closed_box_noisy_bqcl_dc_cancellation inv2 η h2 h1m0 h1m1 s c T U hU
         ρS hTrS hPurS P_acc hPHerm hPIdem hPBal)
     rw [← mul_assoc (natCast 9 : R) (natCast (2 ^ s) - 1)] at hMul9
@@ -2393,20 +2288,20 @@ theorem complex_closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + 
   rcases Nat.lt_or_ge T (B * (s + 4)) with hlt | hge
   · exact hlt
   · exfalso
-    have hHalf : le (natCast 2 * ringPow (1 - η) (2 * B)) 1 := by
+    have hHalf : le (natCast 2 * npow (1 - η) (2 * B)) 1 := by
       have h2le : le (natCast 2) (1 + natCast (2 * B) * η) := by
         rw [natCast_two_eq_one_add_one, natCast_mul,
             show natCast 2 * natCast B * η = natCast B * (natCast 2 * η) by poly_ring_r]
         exact add_le_add_ord (le_refl 1) hB
-      have hStep := mul_le_mul_of_nonneg_left_bp (ringPow_nonneg h1m0 (2 * B)) h2le
-      rw [mul_comm (ringPow (1 - η) (2 * B)) (natCast 2)] at hStep
+      have hStep := mul_le_mul_of_nonneg_left (npow_nonneg h1m0 (2 * B)) h2le
+      rw [mul_comm (npow (1 - η) (2 * B)) (natCast 2)] at hStep
       exact le_trans hStep (bernoulli_decay_bound hη1 (2 * B))
-    have hPowK : le (natCast (2 ^ (s + 4)) * ringPow (1 - η) (2 * (B * (s + 4)))) 1 := by
-      have h := ringPow_le_one (mul_nonneg (natCast_nonneg 2) (ringPow_nonneg h1m0 (2 * B))) hHalf (s + 4)
-      rwa [ringPow_mul_distrib, ← natCast_pow_eq_ringPow, ← ringPow_mul, Nat.mul_assoc] at h
-    have hPowT : le (natCast (2 ^ (s + 4)) * ringPow (1 - η) (2 * T)) 1 :=
-      le_trans (mul_le_mul_of_nonneg_left_bp (natCast_nonneg _)
-        (ringPow_antitone h1m0 h1m1 (Nat.mul_le_mul_left 2 hge))) hPowK
+    have hPowK : le (natCast (2 ^ (s + 4)) * npow (1 - η) (2 * (B * (s + 4)))) 1 := by
+      have h := npow_le_one (mul_nonneg (natCast_nonneg 2) (npow_nonneg h1m0 (2 * B))) hHalf (s + 4)
+      rwa [npow_mul_distrib, ← natCast_pow_eq_npow, ← npow_mul, Nat.mul_assoc] at h
+    have hPowT : le (natCast (2 ^ (s + 4)) * npow (1 - η) (2 * T)) 1 :=
+      le_trans (mul_le_mul_of_nonneg_left (natCast_nonneg _)
+        (npow_antitone h1m0 h1m1 (Nat.mul_le_mul_left 2 hge))) hPowK
     have h9lt16 : (natCast 9 * (natCast (2 ^ s) - 1) : R) < natCast (2 ^ (s + 4)) := by
       have hltNat : 9 * (2 ^ s) < 2 ^ (s + 4) := by
         rw [Nat.pow_add]; have hpos : 0 < 2 ^ s := Nat.pow_pos (by decide); omega
@@ -2421,10 +2316,10 @@ theorem complex_closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + 
         rw [← natCast_one]; exact natCast_le (Nat.pow_pos (by decide))
       exact mul_nonneg (natCast_nonneg 9) ((le_iff_sub_nonneg _ _).mp h1le)
     have hFinal : le (natCast (2 ^ (s + 4)) : R) (natCast 9 * (natCast (2 ^ s) - 1)) := by
-      have hMul := mul_le_mul_of_nonneg_left_bp (natCast_nonneg (2 ^ (s + 4))) hGeom
-      rw [mul_one, show natCast (2 ^ (s + 4)) * (natCast 9 * (natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) =
-          (natCast 9 * (natCast (2 ^ s) - 1)) * (natCast (2 ^ (s + 4)) * ringPow (1 - η) (2 * T)) by poly_ring_r] at hMul
-      have hStep := mul_le_mul_of_nonneg_left_bp hSnn hPowT
+      have hMul := mul_le_mul_of_nonneg_left (natCast_nonneg (2 ^ (s + 4))) hGeom
+      rw [mul_one, show natCast (2 ^ (s + 4)) * (natCast 9 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) =
+          (natCast 9 * (natCast (2 ^ s) - 1)) * (natCast (2 ^ (s + 4)) * npow (1 - η) (2 * T)) by poly_ring_r] at hMul
+      have hStep := mul_le_mul_of_nonneg_left hSnn hPowT
       rw [mul_one] at hStep; exact le_trans hMul hStep
     exact lt_irrefl _ (lt_of_lt_of_le h9lt16 hFinal)
 
@@ -2455,22 +2350,22 @@ theorem complex_unbalanced_noisy_bqcl_distinguishability_collapse
     (hPIdem : matMul P_acc P_acc = P_acc)
     (hYesPure : ∀ τ : Fin (twoPow c), le (natCast 2) (natCast 3 *
       (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U_yes
-        (matCast (twoPow_add s c).symm (matKron ρS_yes (projKet (basisVec τ)))) T))).re))
+        (matCast (twoPow_add s c).symm (rectMatKron ρS_yes (projKet (basisVec τ)))) T))).re))
     (hNoPure : ∀ τ : Fin (twoPow c), le (natCast 3 *
       (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U_no
-        (matCast (twoPow_add s c).symm (matKron ρS_no (projKet (basisVec τ)))) T))).re) 1) :
+        (matCast (twoPow_add s c).symm (rectMatKron ρS_no (projKet (basisVec τ)))) T))).re) 1) :
     let hDim : twoPow s * twoPow c = twoPow (s + c) := (twoPow_add s c).symm
-    let σCat := matScale (ofReal (ringPow inv2 c)) (matId (twoPow c))
+    let σCat := matScale (ofReal (npow inv2 c)) (matId (twoPow c))
     let prMixYes : R := (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U_yes
-      (matCast hDim (matKron ρS_yes σCat)) T))).re
+      (matCast hDim (rectMatKron ρS_yes σCat)) T))).re
     let prMixNo : R := (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U_no
-      (matCast hDim (matKron ρS_no σCat)) T))).re
-    let μ : R := (matTrace P_acc).re * ringPow inv2 (s + c)
+      (matCast hDim (rectMatKron ρS_no σCat)) T))).re
+    let μ : R := (matTrace P_acc).re * npow inv2 (s + c)
     le (natCast 4 * ((prMixYes - μ) * (prMixYes - μ)))
-       ((natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) ∧
+       ((natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) ∧
     le (natCast 4 * ((prMixNo - μ) * (prMixNo - μ)))
-       ((natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) ∧
-    le 1 (natCast 18 * (natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) ∧
+       ((natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) ∧
+    le 1 (natCast 18 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) ∧
     (∀ B : Nat, le 1 (natCast B * (natCast 2 * η)) → T < B * (s + 5)) := by
   intro hDim σCat prMixYes prMixNo μ
   have h1m0 : le 0 (1 - η) := (le_iff_sub_nonneg _ _).mp hη1
@@ -2488,22 +2383,22 @@ theorem complex_unbalanced_noisy_bqcl_distinguishability_collapse
     dsimp only [prMixYes, σCat]; rw [hPullYes.1]
     have hsum : le (natCast (twoPow c) * natCast 2) (natCast 3 * finSum (fun τ : Fin (twoPow c) =>
         (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U_yes
-          (matCast hDim (matKron ρS_yes (projKet (basisVec τ)))) T))).re)) := by
+          (matCast hDim (rectMatKron ρS_yes (projKet (basisVec τ)))) T))).re)) := by
       rw [← finSum_const (twoPow c) (natCast 2), ← finSum_mul_left]; exact finSum_le_finSum hYesPure
-    have hmul := mul_le_mul_of_nonneg_left_bp (ringPow_nonneg (Or.inl (inv2_pos h2)) c) hsum
-    rw [show ringPow inv2 c * (natCast (twoPow c) * natCast 2) =
-        (natCast (twoPow c) * ringPow inv2 c) * natCast 2 by poly_ring_r,
+    have hmul := mul_le_mul_of_nonneg_left (npow_nonneg (Or.inl (inv2_pos h2)) c) hsum
+    rw [show npow inv2 c * (natCast (twoPow c) * natCast 2) =
+        (natCast (twoPow c) * npow inv2 c) * natCast 2 by poly_ring_r,
         twoPow_mul_inv2Pow h2 c, one_mul, mul_left_comm] at hmul
     exact hmul
   have hMixNo : le (natCast 3 * prMixNo) 1 := by
     dsimp only [prMixNo, σCat]; rw [hPullNo.1]
     have hsum : le (natCast 3 * finSum (fun τ : Fin (twoPow c) =>
         (matTrace (matMul P_acc (bpCNoisyCircuitState inv2 η (s + c) U_no
-          (matCast hDim (matKron ρS_no (projKet (basisVec τ)))) T))).re)) (natCast (twoPow c) * 1) := by
+          (matCast hDim (rectMatKron ρS_no (projKet (basisVec τ)))) T))).re)) (natCast (twoPow c) * 1) := by
       rw [← finSum_const (twoPow c) 1, ← finSum_mul_left]; exact finSum_le_finSum hNoPure
-    have hmul := mul_le_mul_of_nonneg_left_bp (ringPow_nonneg (Or.inl (inv2_pos h2)) c) hsum
-    rw [show ringPow inv2 c * (natCast (twoPow c) * 1) =
-        (natCast (twoPow c) * ringPow inv2 c) * 1 by poly_ring_r,
+    have hmul := mul_le_mul_of_nonneg_left (npow_nonneg (Or.inl (inv2_pos h2)) c) hsum
+    rw [show npow inv2 c * (natCast (twoPow c) * 1) =
+        (natCast (twoPow c) * npow inv2 c) * 1 by poly_ring_r,
         twoPow_mul_inv2Pow h2 c, one_mul, mul_left_comm] at hmul
     exact hmul
   have hGap1 : le 1 (natCast 3 * (prMixYes - prMixNo)) := by
@@ -2513,8 +2408,8 @@ theorem complex_unbalanced_noisy_bqcl_distinguishability_collapse
         natCast 3 * (prMixYes - prMixNo) - 1 by
           change (_ - ((0 + 1) + 1)) + (1 - _) = _; poly_ring_r] at hSum
   have hGapSq : le 1 (natCast 9 * ((prMixYes - prMixNo) * (prMixYes - prMixNo))) := by
-    have h1 := le_trans (mul_le_mul_of_nonneg_left_bp (Or.inl zero_lt_one) hGap1)
-      (mul_le_mul_of_nonneg_right_ord hGap1 (le_trans (Or.inl zero_lt_one) hGap1))
+    have h1 := le_trans (mul_le_mul_of_nonneg_left (Or.inl zero_lt_one) hGap1)
+      (mul_le_mul_of_nonneg_right hGap1 (le_trans (Or.inl zero_lt_one) hGap1))
     rw [one_mul] at h1
     have h9 : (natCast 3 * (prMixYes - prMixNo)) * (natCast 3 * (prMixYes - prMixNo)) =
         natCast 9 * ((prMixYes - prMixNo) * (prMixYes - prMixNo)) := by
@@ -2540,24 +2435,24 @@ theorem complex_unbalanced_noisy_bqcl_distinguishability_collapse
     exact mul_nonneg (natCast_nonneg 2) (mul_self_nonneg _)
   have h1le2s : le (1 : R) (natCast (2 ^ s)) := by
     rw [← natCast_one]; exact natCast_le (Nat.pow_pos (by decide))
-  have hX_nn : le 0 ((natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) :=
-    mul_nonneg ((le_iff_sub_nonneg _ _).mp h1le2s) (ringPow_nonneg h1m0 (2 * T))
-  have hGeom18 : le 1 (natCast 18 * (natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) := by
+  have hX_nn : le 0 ((natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) :=
+    mul_nonneg ((le_iff_sub_nonneg _ _).mp h1le2s) (npow_nonneg h1m0 (2 * T))
+  have hGeom18 : le 1 (natCast 18 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) := by
     have hSumBounds := add_le_add_ord hBoundYes hBoundNo
     have h2Diff := le_trans hPara hSumBounds
-    have hMul9 := mul_le_mul_of_nonneg_left_bp (natCast_nonneg 9) h2Diff
-    have h2Gap := mul_le_mul_of_nonneg_left_bp (natCast_nonneg 2) hGapSq
+    have hMul9 := mul_le_mul_of_nonneg_left (natCast_nonneg 9) h2Diff
+    have h2Gap := mul_le_mul_of_nonneg_left (natCast_nonneg 2) hGapSq
     rw [mul_one, show natCast 2 * (natCast 9 * ((prMixYes - prMixNo) * (prMixYes - prMixNo))) =
         natCast 9 * (natCast 2 * ((prMixYes - prMixNo) * (prMixYes - prMixNo))) by poly_ring_r] at h2Gap
     have hComb := le_trans h2Gap hMul9
     have hRhs :
-        natCast 9 * (((natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) +
-                     ((natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T))) =
-        natCast 18 * (natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T) := by
+        natCast 9 * (((natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) +
+                     ((natCast (2 ^ s) - 1) * npow (1 - η) (2 * T))) =
+        natCast 18 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T) := by
       have h18 : (natCast 9 : R) * natCast 2 = natCast 18 := by rw [← natCast_mul]
-      calc natCast 9 * (((natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) +
-                        ((natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)))
-          = (natCast 9 * natCast 2) * (natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T) := by
+      calc natCast 9 * (((natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) +
+                        ((natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)))
+          = (natCast 9 * natCast 2) * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T) := by
             rw [natCast_two_eq_one_add_one]; poly_ring_r
         _ = _ := by rw [h18]
     rw [hRhs] at hComb
@@ -2568,20 +2463,20 @@ theorem complex_unbalanced_noisy_bqcl_distinguishability_collapse
   rcases Nat.lt_or_ge T (B * (s + 5)) with hlt | hge
   · exact hlt
   · exfalso
-    have hHalf : le (natCast 2 * ringPow (1 - η) (2 * B)) 1 := by
+    have hHalf : le (natCast 2 * npow (1 - η) (2 * B)) 1 := by
       have h2le : le (natCast 2) (1 + natCast (2 * B) * η) := by
         rw [natCast_two_eq_one_add_one, natCast_mul,
             show natCast 2 * natCast B * η = natCast B * (natCast 2 * η) by poly_ring_r]
         exact add_le_add_ord (le_refl 1) hB
-      have hStep := mul_le_mul_of_nonneg_left_bp (ringPow_nonneg h1m0 (2 * B)) h2le
-      rw [mul_comm (ringPow (1 - η) (2 * B)) (natCast 2)] at hStep
+      have hStep := mul_le_mul_of_nonneg_left (npow_nonneg h1m0 (2 * B)) h2le
+      rw [mul_comm (npow (1 - η) (2 * B)) (natCast 2)] at hStep
       exact le_trans hStep (bernoulli_decay_bound hη1 (2 * B))
-    have hPowK : le (natCast (2 ^ (s + 5)) * ringPow (1 - η) (2 * (B * (s + 5)))) 1 := by
-      have h := ringPow_le_one (mul_nonneg (natCast_nonneg 2) (ringPow_nonneg h1m0 (2 * B))) hHalf (s + 5)
-      rwa [ringPow_mul_distrib, ← natCast_pow_eq_ringPow, ← ringPow_mul, Nat.mul_assoc] at h
-    have hPowT : le (natCast (2 ^ (s + 5)) * ringPow (1 - η) (2 * T)) 1 :=
-      le_trans (mul_le_mul_of_nonneg_left_bp (natCast_nonneg _)
-        (ringPow_antitone h1m0 h1m1 (Nat.mul_le_mul_left 2 hge))) hPowK
+    have hPowK : le (natCast (2 ^ (s + 5)) * npow (1 - η) (2 * (B * (s + 5)))) 1 := by
+      have h := npow_le_one (mul_nonneg (natCast_nonneg 2) (npow_nonneg h1m0 (2 * B))) hHalf (s + 5)
+      rwa [npow_mul_distrib, ← natCast_pow_eq_npow, ← npow_mul, Nat.mul_assoc] at h
+    have hPowT : le (natCast (2 ^ (s + 5)) * npow (1 - η) (2 * T)) 1 :=
+      le_trans (mul_le_mul_of_nonneg_left (natCast_nonneg _)
+        (npow_antitone h1m0 h1m1 (Nat.mul_le_mul_left 2 hge))) hPowK
     have h18lt32 : (natCast 18 * (natCast (2 ^ s) - 1) : R) < natCast (2 ^ (s + 5)) := by
       have hltNat : 18 * (2 ^ s) < 2 ^ (s + 5) := by
         rw [Nat.pow_add]; have hpos : 0 < 2 ^ s := Nat.pow_pos (by decide); omega
@@ -2594,10 +2489,10 @@ theorem complex_unbalanced_noisy_bqcl_distinguishability_collapse
     have hSnn : le 0 (natCast 18 * (natCast (2 ^ s) - 1) : R) :=
       mul_nonneg (natCast_nonneg 18) ((le_iff_sub_nonneg _ _).mp h1le2s)
     have hFinal : le (natCast (2 ^ (s + 5)) : R) (natCast 18 * (natCast (2 ^ s) - 1)) := by
-      have hMul := mul_le_mul_of_nonneg_left_bp (natCast_nonneg (2 ^ (s + 5))) hGeom18
-      rw [mul_one, show natCast (2 ^ (s + 5)) * (natCast 18 * (natCast (2 ^ s) - 1) * ringPow (1 - η) (2 * T)) =
-          (natCast 18 * (natCast (2 ^ s) - 1)) * (natCast (2 ^ (s + 5)) * ringPow (1 - η) (2 * T)) by poly_ring_r] at hMul
-      have hStep := mul_le_mul_of_nonneg_left_bp hSnn hPowT
+      have hMul := mul_le_mul_of_nonneg_left (natCast_nonneg (2 ^ (s + 5))) hGeom18
+      rw [mul_one, show natCast (2 ^ (s + 5)) * (natCast 18 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) =
+          (natCast 18 * (natCast (2 ^ s) - 1)) * (natCast (2 ^ (s + 5)) * npow (1 - η) (2 * T)) by poly_ring_r] at hMul
+      have hStep := mul_le_mul_of_nonneg_left hSnn hPowT
       rw [mul_one] at hStep; exact le_trans hMul hStep
     exact lt_irrefl _ (lt_of_lt_of_le h18lt32 hFinal)
 
@@ -2643,8 +2538,8 @@ private theorem pauliXZ_anticomm_bp :
     (`W (|0⟩⟨0| ⊗ σ_C) W^T = |1⟩⟨1| ⊗ σ_C`), flipping `⟨Z_R⟩` from `+1` to `-1` with zero error
     and zero entanglement. -/
 theorem rung1_global_z2_product_catalysis_flips_parity (inv2 : R) (h2 : inv2 + inv2 = 1) :
-    let W : Mat (2 * 2) (2 * 2) R := matKron pauliX2R pauliX2R
-    let Ztot : Mat (2 * 2) (2 * 2) R := matKron pauliZ2R pauliZ2R
+    let W : Mat (2 * 2) (2 * 2) R := rectMatKron pauliX2R pauliX2R
+    let Ztot : Mat (2 * 2) (2 * 2) R := rectMatKron pauliZ2R pauliZ2R
     let ρR0 : Mat 2 2 R := projKet (basisVec (0 : Fin 2))
     let ρR1 : Mat 2 2 R := projKet (basisVec (1 : Fin 2))
     let σC : Mat 2 2 R := matScale inv2 (matId 2)
@@ -2652,16 +2547,16 @@ theorem rung1_global_z2_product_catalysis_flips_parity (inv2 : R) (h2 : inv2 + i
     matMul W (transpose W) = matId (2 * 2) ∧
     matMul W Ztot = matMul Ztot W ∧
     matTrace ρR0 = 1 ∧ matTrace σC = 1 ∧
-    matMul (matMul W (matKron ρR0 σC)) (transpose W) = matKron ρR1 σC ∧
+    matMul (matMul W (rectMatKron ρR0 σC)) (transpose W) = rectMatKron ρR1 σC ∧
     matTrace (matMul pauliZ2R ρR0) = 1 ∧
     matTrace (matMul pauliZ2R ρR1) = -1 := by
   intro W Ztot ρR0 ρR1 σC
-  have hWT : transpose W = W := by dsimp only [W]; rw [transpose_matKron, pauliX2R_symm_bp]
+  have hWT : transpose W = W := by dsimp only [W]; rw [rectMatKron_transpose, pauliX2R_symm_bp]
   have hWsq : matMul W W = matId (2 * 2) := by
-    dsimp only [W]; rw [matKron_mul, pauliX2R_sq_bp, matKron_id]
+    dsimp only [W]; rw [rectMatKron_mul, pauliX2R_sq_bp, rectMatKron_id]
   have hComm : matMul W Ztot = matMul Ztot W := by
-    dsimp only [W, Ztot]; rw [matKron_mul, matKron_mul, pauliXZ_anticomm_bp]
-    apply mat_prod_ext; intro i a j b; simp only [matKron_encodePair, matNeg]; poly_ring_r
+    dsimp only [W, Ztot]; rw [rectMatKron_mul, rectMatKron_mul, pauliXZ_anticomm_bp]
+    apply mat_prod_ext; intro i a j b; simp only [rectMatKron_encode, matNeg]; poly_ring_r
   have hXρ0 : matMul (matMul (pauliX2R (R := R)) ρR0) pauliX2R = ρR1 := by
     funext ⟨i, hi⟩ ⟨j, hj⟩
     simp only [matMul, pauliX2R, ρR0, ρR1, projKet, outerKet, basisVec, finSum2_eq]
@@ -2676,8 +2571,8 @@ theorem rung1_global_z2_product_catalysis_flips_parity (inv2 : R) (h2 : inv2 + i
     rw [matMul_scale_right, matMul_id_right, matMul_scale_left, pauliX2R_sq_bp]
   refine ⟨by rw [hWT]; exact hWsq, by rw [hWT]; exact hWsq, hComm, ?_, ?_, ?_, ?_, ?_⟩
   · change (0 + 1 * 1) + 0 * 0 = 1; poly_ring_r
-  · dsimp only [σC]; rw [matTrace_scale, matTrace_matId_bp, mul_comm, natCast_two_mul_inv2 h2]
-  · rw [hWT]; dsimp only [W]; rw [matKron_mul, matKron_mul, hXρ0, hXσC]
+  · dsimp only [σC]; rw [matTrace_scale, matTrace_matId, mul_comm, natCast_two_mul_inv2 h2]
+  · rw [hWT]; dsimp only [W]; rw [rectMatKron_mul, rectMatKron_mul, hXρ0, hXσC]
   · change (0 + ((0 + 1 * (1 * 1)) + 0 * (0 * 1))) + ((0 + 0 * (1 * 0)) + (-1) * (0 * 0)) = 1; poly_ring_r
   · change (0 + ((0 + 1 * (0 * 0)) + 0 * (1 * 0))) + ((0 + 0 * (0 * 1)) + (-1) * (1 * 1)) = -1; poly_ring_r
 
@@ -2687,7 +2582,7 @@ def rung2QR : Fin 3 → R := fun i => match i.val with | 0 => -1 | 1 => 0 | _ =>
 /-- Rung 2 catalyst charge `Q_C = diag(0, +1)` on 2 levels. -/
 def rung2QC : Fin 2 → R := fun i => match i.val with | 0 => 0 | _ => 1
 
-/-- Charge-conserving involution on `Fin 3 × Fin 2` (`encodePair` index in `Fin 6`):
+/-- Charge-conserving involution on `Fin 3 × Fin 2` (`finPairEncode` index in `Fin 6`):
     swaps `(0, 1) ↔ (1, 0)` (total charge `0`) and `(1, 1) ↔ (2, 0)` (total charge `+1`),
     fixing `(0, 0)` (`-1`) and `(2, 1)` (`+2`). -/
 def rung2SwapFn (k : Fin (3 * 2)) : Fin (3 * 2) :=
@@ -2722,7 +2617,7 @@ theorem rung2_global_u1_marginal_catalysis_unlocks_second_moment (inv2 : R) (h2 
     let W : Mat (3 * 2) (3 * 2) R := rung2W
     let ρR : Mat 3 3 R := projKet (basisVec (1 : Fin 3))
     let σC : Mat 2 2 R := matScale inv2 (matId 2)
-    let ρ' : Mat (3 * 2) (3 * 2) R := matMul (matMul W (matKron ρR σC)) (transpose W)
+    let ρ' : Mat (3 * 2) (3 * 2) R := matMul (matMul W (rectMatKron ρR σC)) (transpose W)
     let ρ'R : Mat 3 3 R := partialTraceCat ρ'
     let σ'C : Mat 2 2 R := partialTraceSys ρ'
     transpose W = W ∧
@@ -2734,8 +2629,8 @@ theorem rung2_global_u1_marginal_catalysis_unlocks_second_moment (inv2 : R) (h2 
     matTrace (matMul QR ρ'R) = 0 ∧
     matTrace (matMul (matMul QR QR) ρR) = 0 ∧
     matTrace (matMul (matMul QR QR) ρ'R) = 1 ∧
-    ρ' (encodePair (0, 0)) (encodePair (0, 0)) = 0 ∧
-    matKron ρ'R σC (encodePair (0, 0)) (encodePair (0, 0)) = inv2 * inv2 := by
+    ρ' (finPairEncode (0, 0)) (finPairEncode (0, 0)) = 0 ∧
+    rectMatKron ρ'R σC (finPairEncode (0, 0)) (finPairEncode (0, 0)) = inv2 * inv2 := by
   intro QR QC Qtot W ρR σC ρ' ρ'R σ'C
   have hWT : transpose W = W := by
     funext r c; simp only [W, transpose, rung2W]
@@ -2754,37 +2649,37 @@ theorem rung2_global_u1_marginal_catalysis_unlocks_second_moment (inv2 : R) (h2 
     · subst hrc; simp
     · simp [hrc, Ne.symm hrc]
   have hQtotDiag : ∀ a b : Fin (3 * 2), Qtot a b =
-      if a = b then rung2QR (splitIdx a).1 + rung2QC (splitIdx a).2 else 0 := by
+      if a = b then rung2QR (finPairSplit a).1 + rung2QC (finPairSplit a).2 else 0 := by
     intro a b
-    rw [← encodePair_splitIdx a, ← encodePair_splitIdx b]
-    rcases splitIdx a with ⟨ra, ca⟩; rcases splitIdx b with ⟨rb, cb⟩
-    simp only [Qtot, additiveCharge, matAdd, matKron_encodePair, QR, QC, diagMat, matId, splitIdx_encodePair]
+    rw [← finPairEncode_split a, ← finPairEncode_split b]
+    rcases finPairSplit a with ⟨ra, ca⟩; rcases finPairSplit b with ⟨rb, cb⟩
+    simp only [Qtot, additiveCharge, matAdd, rectMatKron_encode, QR, QC, diagMat, matId, finPairSplit_encode]
     by_cases hr : ra = rb
     · subst hr; by_cases hc : ca = cb
       · subst hc; simp [mul_one, one_mul]
-      · simp [hc, show encodePair (ra, ca) ≠ encodePair (ra, cb) from
-          fun h => hc (congrArg Prod.snd (encodePair_inj h)), mul_zero, add_zero]
-    · simp [hr, show encodePair (ra, ca) ≠ encodePair (rb, cb) from
-        fun h => hr (congrArg Prod.fst (encodePair_inj h)), zero_mul, add_zero]
+      · simp [hc, show finPairEncode (ra, ca) ≠ finPairEncode (ra, cb) from
+          fun h => hc (congrArg Prod.snd (finPairEncode_injective h)), mul_zero, add_zero]
+    · simp [hr, show finPairEncode (ra, ca) ≠ finPairEncode (rb, cb) from
+        fun h => hr (congrArg Prod.fst (finPairEncode_injective h)), zero_mul, add_zero]
   have hSwapCharge : ∀ k : Fin (3 * 2),
-      rung2QR (R := R) (splitIdx (rung2SwapFn k)).1 + rung2QC (splitIdx (rung2SwapFn k)).2 =
-        rung2QR (splitIdx k).1 + rung2QC (splitIdx k).2 := by
-    intro k; rw [← encodePair_splitIdx k]
-    rcases splitIdx k with ⟨⟨rv, hrv⟩, ⟨cv, hcv⟩⟩
+      rung2QR (R := R) (finPairSplit (rung2SwapFn k)).1 + rung2QC (finPairSplit (rung2SwapFn k)).2 =
+        rung2QR (finPairSplit k).1 + rung2QC (finPairSplit k).2 := by
+    intro k; rw [← finPairEncode_split k]
+    rcases finPairSplit k with ⟨⟨rv, hrv⟩, ⟨cv, hcv⟩⟩
     rcases (show rv = 0 ∨ rv = 1 ∨ rv = 2 by omega) with rfl | rfl | rfl <;>
       rcases (show cv = 0 ∨ cv = 1 by omega) with rfl | rfl
     · rfl
-    · rw [show rung2SwapFn (encodePair (⟨0, hrv⟩, ⟨1, hcv⟩)) = encodePair ((1 : Fin 3), (0 : Fin 2)) from rfl,
-          splitIdx_encodePair, splitIdx_encodePair]
+    · rw [show rung2SwapFn (finPairEncode (⟨0, hrv⟩, ⟨1, hcv⟩)) = finPairEncode ((1 : Fin 3), (0 : Fin 2)) from rfl,
+          finPairSplit_encode, finPairSplit_encode]
       change (0 : R) + 0 = (-1 : R) + 1; poly_ring_r
-    · rw [show rung2SwapFn (encodePair (⟨1, hrv⟩, ⟨0, hcv⟩)) = encodePair ((0 : Fin 3), (1 : Fin 2)) from rfl,
-          splitIdx_encodePair, splitIdx_encodePair]
+    · rw [show rung2SwapFn (finPairEncode (⟨1, hrv⟩, ⟨0, hcv⟩)) = finPairEncode ((0 : Fin 3), (1 : Fin 2)) from rfl,
+          finPairSplit_encode, finPairSplit_encode]
       change (-1 : R) + 1 = (0 : R) + 0; poly_ring_r
-    · rw [show rung2SwapFn (encodePair (⟨1, hrv⟩, ⟨1, hcv⟩)) = encodePair ((2 : Fin 3), (0 : Fin 2)) from rfl,
-          splitIdx_encodePair, splitIdx_encodePair]
+    · rw [show rung2SwapFn (finPairEncode (⟨1, hrv⟩, ⟨1, hcv⟩)) = finPairEncode ((2 : Fin 3), (0 : Fin 2)) from rfl,
+          finPairSplit_encode, finPairSplit_encode]
       change (1 : R) + 0 = (0 : R) + 1; poly_ring_r
-    · rw [show rung2SwapFn (encodePair (⟨2, hrv⟩, ⟨0, hcv⟩)) = encodePair ((1 : Fin 3), (1 : Fin 2)) from rfl,
-          splitIdx_encodePair, splitIdx_encodePair]
+    · rw [show rung2SwapFn (finPairEncode (⟨2, hrv⟩, ⟨0, hcv⟩)) = finPairEncode ((1 : Fin 3), (1 : Fin 2)) from rfl,
+          finPairSplit_encode, finPairSplit_encode]
       change (0 : R) + 1 = (1 : R) + 0; poly_ring_r
     · rfl
   have hComm : matMul W Qtot = matMul Qtot W := by
@@ -2798,25 +2693,25 @@ theorem rung2_global_u1_marginal_catalysis_unlocks_second_moment (inv2 : R) (h2 
   have hρ'Entry : ∀ r c : Fin (3 * 2),
       ρ' r c = if r = c ∧ (r.val = 1 ∨ r.val = 4) then inv2 else 0 := by
     have hKronVal : ∀ a b : Fin (3 * 2),
-        matKron ρR σC a b = if a = b ∧ (a.val = 2 ∨ a.val = 3) then inv2 else 0 := by
+        rectMatKron ρR σC a b = if a = b ∧ (a.val = 2 ∨ a.val = 3) then inv2 else 0 := by
       intro a b
-      rw [← encodePair_splitIdx a, ← encodePair_splitIdx b, matKron_encodePair]
-      rcases splitIdx a with ⟨ra, ca⟩; rcases splitIdx b with ⟨rb, cb⟩
+      rw [← finPairEncode_split a, ← finPairEncode_split b, rectMatKron_encode]
+      rcases finPairSplit a with ⟨ra, ca⟩; rcases finPairSplit b with ⟨rb, cb⟩
       simp only [ρR, σC, projKet, outerKet, basisVec, matScale, matId]
       by_cases hra : ra = 1
       · subst hra; by_cases hrb : rb = 1
         · subst hrb; by_cases hca : ca = cb
           · subst hca
-            have h23 : (encodePair ((1 : Fin 3), ca)).val = 2 ∨ (encodePair ((1 : Fin 3), ca)).val = 3 := by
+            have h23 : (finPairEncode ((1 : Fin 3), ca)).val = 2 ∨ (finPairEncode ((1 : Fin 3), ca)).val = 3 := by
               change 1 * 2 + ca.val = 2 ∨ 1 * 2 + ca.val = 3; have := ca.isLt; omega
             simp only [↓reduceIte, h23, and_self]; poly_ring_r
-          · have hne : encodePair ((1 : Fin 3), ca) ≠ encodePair ((1 : Fin 3), cb) :=
-              fun h => hca (congrArg Prod.snd (encodePair_inj h))
+          · have hne : finPairEncode ((1 : Fin 3), ca) ≠ finPairEncode ((1 : Fin 3), cb) :=
+              fun h => hca (congrArg Prod.snd (finPairEncode_injective h))
             simp only [hca, hne, ↓reduceIte, false_and]; poly_ring_r
-        · have hne : encodePair ((1 : Fin 3), ca) ≠ encodePair (rb, cb) :=
-            fun h => hrb (congrArg Prod.fst (encodePair_inj h)).symm
+        · have hne : finPairEncode ((1 : Fin 3), ca) ≠ finPairEncode (rb, cb) :=
+            fun h => hrb (congrArg Prod.fst (finPairEncode_injective h)).symm
           simp only [hrb, hne, ↓reduceIte, false_and]; poly_ring_r
-      · have hnot23 : ¬ ((encodePair (ra, ca)).val = 2 ∨ (encodePair (ra, ca)).val = 3) := by
+      · have hnot23 : ¬ ((finPairEncode (ra, ca)).val = 2 ∨ (finPairEncode (ra, ca)).val = 3) := by
           change ¬ (ra.val * 2 + ca.val = 2 ∨ ra.val * 2 + ca.val = 3)
           have hrv : ra.val ≠ 1 := fun h => hra (Fin.ext h)
           have := ca.isLt; omega
@@ -2886,7 +2781,7 @@ theorem rung2_global_u1_marginal_catalysis_unlocks_second_moment (inv2 : R) (h2 
     calc (((-1) * (-1)) * inv2 + (0 * 0) * 0) + (1 * 1) * inv2 = inv2 + inv2 := by poly_ring_r
       _ = 1 := h2
   · rw [hρ'Entry]; rfl
-  · rw [matKron_encodePair, hρ'REntry]
+  · rw [rectMatKron_encode, hρ'REntry]
     change (if (0 : Fin 3) = 0 ∧ (0 = 0 ∨ 0 = 2) then inv2 else 0) * (inv2 * 1) = inv2 * inv2
     simp only [↓reduceIte, true_or, and_self]; poly_ring_r
 
@@ -3071,7 +2966,7 @@ structure U1GaugeSubspace (V E dInt dExt : Nat) where
 /-- Interior charge eigenvalue `Q_R(i, x) = ∑_{v ∈ R} q_v(i, x)` on `H_phys`. -/
 def U1GaugeSubspace.qRVal {V E dInt dExt : Nat} (S : U1GaugeSubspace V E dInt dExt)
     (idx : Fin (dInt * dExt)) : Int :=
-  u1RegionCharge S.inR (S.qCfg (splitIdx idx).1 (splitIdx idx).2)
+  u1RegionCharge S.inR (S.qCfg (finPairSplit idx).1 (finPairSplit idx).2)
 
 /-- Exterior boundary electric flux eigenvalue `Φ_{∂R}(x) = ∑_{e ∈ ∂R} sign_{∂R}(e) E_e(x)`. -/
 def U1GaugeSubspace.phiBdryVal {V E dInt dExt : Nat} (S : U1GaugeSubspace V E dInt dExt)
@@ -3081,9 +2976,9 @@ def U1GaugeSubspace.phiBdryVal {V E dInt dExt : Nat} (S : U1GaugeSubspace V E dI
 /-- On `H_phys`, local Gauss's law forces `Q_R(i, x) = Φ_{∂R}(x)` independently of interior index `i`. -/
 theorem U1GaugeSubspace.qRVal_eq_phiBdryVal {V E dInt dExt : Nat}
     (S : U1GaugeSubspace V E dInt dExt) (i : Fin dInt) (x : Fin dExt) :
-    S.qRVal (encodePair (i, x)) = S.phiBdryVal x := by
+    S.qRVal (finPairEncode (i, x)) = S.phiBdryVal x := by
   unfold U1GaugeSubspace.qRVal U1GaugeSubspace.phiBdryVal
-  rw [splitIdx_encodePair, gauss_law_region_sum_eq_boundary_flux S.graph S.inR _ _ (S.gaussLaw i x)]
+  rw [finPairSplit_encode, gauss_law_region_sum_eq_boundary_flux S.graph S.inR _ _ (S.gaussLaw i x)]
   unfold u1BoundaryFlux
   refine finSum_congr (fun e => ?_)
   by_cases hb : boundarySign S.graph S.inR e = 0
@@ -3106,16 +3001,16 @@ def chargeFnOp {V E dInt dExt : Nat} (S : U1GaugeSubspace V E dInt dExt) (f : In
     `f(Q_R) = I_{dInt} ⊗ f(Φ_{∂R})` identically on `H_phys`. -/
 theorem u1_gauss_charge_op_factors_to_boundary {V E dInt dExt : Nat}
     (S : U1GaugeSubspace V E dInt dExt) (f : Int → R) :
-    chargeFnOp S f = matKron (matId dInt) (diagMat (fun x : Fin dExt => f (S.phiBdryVal x))) := by
+    chargeFnOp S f = rectMatKron (matId dInt) (diagMat (fun x : Fin dExt => f (S.phiBdryVal x))) := by
   apply mat_prod_ext; intro i x j y
-  simp only [chargeFnOp, diagMat, matKron_encodePair, matId]
+  simp only [chargeFnOp, diagMat, rectMatKron_encode, matId]
   by_cases hi : i = j
   · subst hi; by_cases hx : x = y
     · subst hx; simp [S.qRVal_eq_phiBdryVal i x, one_mul]
-    · simp [hx, show encodePair (i, x) ≠ encodePair (i, y) from
-        fun h => hx (congrArg Prod.snd (encodePair_inj h)), mul_zero]
-  · simp [hi, show encodePair (i, x) ≠ encodePair (j, y) from
-      fun h => hi (congrArg Prod.fst (encodePair_inj h)), zero_mul]
+    · simp [hx, show finPairEncode (i, x) ≠ finPairEncode (i, y) from
+        fun h => hx (congrArg Prod.snd (finPairEncode_injective h)), mul_zero]
+  · simp [hi, show finPairEncode (i, x) ≠ finPairEncode (j, y) from
+      fun h => hi (congrArg Prod.fst (finPairEncode_injective h)), zero_mul]
 
 /-- Exact expectation identity on `H_phys`:
     `⟨f(Q_R)⟩_ρ = Tr(f(Φ_{∂R}) · Tr_{R,int}(ρ)) = ∑_x f(Φ_{∂R}(x)) · σ_{x,x}`. -/
@@ -3148,8 +3043,8 @@ theorem rung3_local_gauss_marginal_catalysis_locks_all_moments {V E dInt dExt : 
     let ρ' := matMul (matMul W ρ) (transpose W)
     (∀ f : Int → R, matTrace (matMul (chargeFnOp S f) ρ') = matTrace (matMul (chargeFnOp S f) ρ)) ∧
     (∀ k : Nat,
-      matTrace (matMul (chargeFnOp S (fun q => ringPow (intCast q) k)) ρ') =
-      matTrace (matMul (chargeFnOp S (fun q => ringPow (intCast q) k)) ρ)) ∧
+      matTrace (matMul (chargeFnOp S (fun q => npow (intCast q) k)) ρ') =
+      matTrace (matMul (chargeFnOp S (fun q => npow (intCast q) k)) ρ)) ∧
     (∀ q0 : Int,
       matTrace (matMul (chargeFnOp S (fun q => if q = q0 then 1 else 0)) ρ') =
       matTrace (matMul (chargeFnOp S (fun q => if q = q0 then 1 else 0)) ρ)) := by
@@ -3158,7 +3053,7 @@ theorem rung3_local_gauss_marginal_catalysis_locks_all_moments {V E dInt dExt : 
       matTrace (matMul (chargeFnOp S f) ρ') = matTrace (matMul (chargeFnOp S f) ρ) := fun f => by
     rw [u1_gauss_expectation_eq_boundary_marginal, u1_gauss_expectation_eq_boundary_marginal]
     exact finSum_congr (fun x => by rw [hRestoreDiag x])
-  exact ⟨hAll, fun k => hAll (fun q => ringPow (intCast q) k),
+  exact ⟨hAll, fun k => hAll (fun q => npow (intCast q) k),
     fun q0 => hAll (fun q => if q = q0 then 1 else 0)⟩
 
 /-- Local `Z_2` gauge-invariant subspace on `G : LatticeGraph V E`. -/
@@ -3176,7 +3071,7 @@ structure Z2GaugeSubspace (V E dInt dExt : Nat) where
 /-- Multiplicative `Z_2` parity operator `P_R = ∏_{v ∈ R} Z_v` on `H_phys` (`±1`-valued). -/
 def z2ParityOp {V E dInt dExt : Nat} (S : Z2GaugeSubspace V E dInt dExt) :
     Mat (dInt * dExt) (dInt * dExt) R :=
-  diagMat (fun idx => if bitVecDot S.inR (S.qCfg (splitIdx idx).1 (splitIdx idx).2) then -1 else 1)
+  diagMat (fun idx => if bitVecDot S.inR (S.qCfg (finPairSplit idx).1 (finPairSplit idx).2) then -1 else 1)
 
 /-- **Local `Z_2` Gauss-Law Parity Lock (`rung3_local_z2_gauss_locks_parity`)**:
     Under local `Z_2` Gauss's law, `P_R = I_{dInt} ⊗ diag(±1 of Φ_{∂R}^{(2)})`, so restoring the
@@ -3190,10 +3085,10 @@ theorem rung3_local_z2_gauss_locks_parity {V E dInt dExt : Nat}
     matTrace (matMul (z2ParityOp S) ρ') = matTrace (matMul (z2ParityOp S) ρ) := by
   intro ρ'
   have hFactor : z2ParityOp (R := R) S =
-      matKron (matId dInt) (diagMat (fun x : Fin dExt =>
+      rectMatKron (matId dInt) (diagMat (fun x : Fin dExt =>
         if z2BoundaryFlux S.graph S.inR (S.bdryLink x) then (-1 : R) else 1)) := by
     apply mat_prod_ext; intro i x j y
-    simp only [z2ParityOp, diagMat, matKron_encodePair, matId]
+    simp only [z2ParityOp, diagMat, rectMatKron_encode, matId]
     by_cases hi : i = j
     · subst hi; by_cases hx : x = y
       · subst hx
@@ -3204,10 +3099,10 @@ theorem rung3_local_z2_gauss_locks_parity {V E dInt dExt : Nat}
           · simp
           · simp [S.bdryOnlyExt i x e hb]
         simp [hEq, one_mul]
-      · simp [hx, show encodePair (i, x) ≠ encodePair (i, y) from
-          fun h => hx (congrArg Prod.snd (encodePair_inj h)), mul_zero]
-    · simp [hi, show encodePair (i, x) ≠ encodePair (j, y) from
-        fun h => hi (congrArg Prod.fst (encodePair_inj h)), zero_mul]
+      · simp [hx, show finPairEncode (i, x) ≠ finPairEncode (i, y) from
+          fun h => hx (congrArg Prod.snd (finPairEncode_injective h)), mul_zero]
+    · simp [hi, show finPairEncode (i, x) ≠ finPairEncode (j, y) from
+        fun h => hi (congrArg Prod.fst (finPairEncode_injective h)), zero_mul]
   rw [hFactor, trace_matKron_id_left, trace_matKron_id_left]
   unfold matTrace matMul diagMat
   refine finSum_congr (fun x => ?_)
@@ -3335,7 +3230,7 @@ theorem rung3_local_gauss_tv_data_processing_bound {V E dInt dExt dFlux K : Nat}
   refine le_trans (finSum_absR_le _) ?_
   dsimp only [l1Ext]; rw [← finSum_mul_left]
   exact finSum_le_finSum (fun x => by
-    rw [absR_mul]; exact mul_le_mul_of_nonneg_right_ord (hM x) (absR_nonneg _))
+    rw [absR_mul]; exact mul_le_mul_of_nonneg_right (hM x) (absR_nonneg _))
 
 end Rung3QuantitativeTVBound
 
@@ -3462,8 +3357,8 @@ theorem neutral_dipole_and_wilson_loop_preserve_gauss_and_boundary (q_ext : Int)
     (∀ v : Fin 5, u1GaussAt plaquetteBoundaryGraph q0 fluxLoop v) ∧
     fluxLoop 4 = q_ext ∧
     (∀ σExt : Mat 2 2 DyadicQ,
-      let W_int := matKron uDualH4Q (matId 2)
-      partialTraceSys (matMul (matMul W_int (matKron (projKet dualKet0L) σExt)) (transpose W_int)) = σExt) := by
+      let W_int := rectMatKron uDualH4Q (matId 2)
+      partialTraceSys (matMul (matMul W_int (rectMatKron (projKet dualKet0L) σExt)) (transpose W_int)) = σExt) := by
   intro q0 flux0 qDip fluxDip fluxLoop
   have hG0 : ∀ v : Fin 5, u1GaussAt plaquetteBoundaryGraph q0 flux0 v := by
     intro ⟨vv, hv⟩
@@ -3511,10 +3406,10 @@ theorem neutral_dipole_and_wilson_loop_preserve_gauss_and_boundary (q_ext : Int)
     simp [h4]
   intro W_int
   have hDual := dual_rail_dfs_exact_hadamard
-  have hW_conj : matMul (matMul W_int (matKron (projKet dualKet0L) σExt)) (transpose W_int) =
-      matKron (projKet dualKetPlusL) σExt := by
+  have hW_conj : matMul (matMul W_int (rectMatKron (projKet dualKet0L) σExt)) (transpose W_int) =
+      rectMatKron (projKet dualKetPlusL) σExt := by
     dsimp only [W_int]
-    rw [transpose_matKron, transpose_matId, matKron_mul, matKron_mul,
+    rw [rectMatKron_transpose, transpose_matId, rectMatKron_mul, rectMatKron_mul,
         matMul_id_left, matMul_id_right, conj_projKet, hDual.2.2.2.2.1]
   rw [hW_conj, partialTraceSys_matKron]
   have hTrPlus : matTrace (projKet dualKetPlusL) = 1 := by decide
@@ -3575,18 +3470,18 @@ theorem wilson_line_disturbs_boundary_flux :
     first-moment locked, second-moment unlocked) with `inv2 = DyadicQ.mk Dyadic.half`. -/
 theorem rung1_and_rung2_dyadicQ_witnesses :
     (let inv2 := DyadicQ.mk Dyadic.half
-     let W : Mat (2 * 2) (2 * 2) DyadicQ := matKron pauliX2R pauliX2R
+     let W : Mat (2 * 2) (2 * 2) DyadicQ := rectMatKron pauliX2R pauliX2R
      let ρR0 : Mat 2 2 DyadicQ := projKet (basisVec (0 : Fin 2))
      let ρR1 : Mat 2 2 DyadicQ := projKet (basisVec (1 : Fin 2))
      let σC : Mat 2 2 DyadicQ := matScale inv2 (matId 2)
-     matMul (matMul W (matKron ρR0 σC)) (transpose W) = matKron ρR1 σC ∧
+     matMul (matMul W (rectMatKron ρR0 σC)) (transpose W) = rectMatKron ρR1 σC ∧
      matTrace (matMul pauliZ2R ρR0) = 1 ∧ matTrace (matMul pauliZ2R ρR1) = -1) ∧
     (let inv2 := DyadicQ.mk Dyadic.half
      let QR : Mat 3 3 DyadicQ := diagMat rung2QR
      let W : Mat (3 * 2) (3 * 2) DyadicQ := rung2W
      let ρR : Mat 3 3 DyadicQ := projKet (basisVec (1 : Fin 3))
      let σC : Mat 2 2 DyadicQ := matScale inv2 (matId 2)
-     let ρ' := matMul (matMul W (matKron ρR σC)) (transpose W)
+     let ρ' := matMul (matMul W (rectMatKron ρR σC)) (transpose W)
      partialTraceSys ρ' = σC ∧
      matTrace (matMul QR (partialTraceCat ρ')) = 0 ∧
      matTrace (matMul (matMul QR QR) (partialTraceCat ρ')) = 1) := by
@@ -3602,7 +3497,7 @@ theorem rung1_and_rung2_dyadicQ_witnesses :
 def bpDecodeBase (M : Nat) : (n : Nat) → Fin (M ^ n) → Fin n → Fin M
   | 0, _, k => Fin.elim0 k
   | n + 1, idx, k =>
-    let p := splitIdx (Fin.cast (Nat.pow_succ M n) idx)
+    let p := finPairSplit (Fin.cast (Nat.pow_succ M n) idx)
     if h : k.val < n then bpDecodeBase M n p.1 ⟨k.val, h⟩ else p.2
 
 /-- Base-`M` digit encoder mapping an `n`-digit tuple `f : Fin n → Fin M` to `Fin (M ^ n)`. -/
@@ -3610,7 +3505,7 @@ def bpEncodeBase (M : Nat) : (n : Nat) → (1 ≤ M) → (Fin n → Fin M) → F
   | 0, _, _ => ⟨0, Nat.zero_lt_one⟩
   | n + 1, hM, f =>
     Fin.cast (Nat.pow_succ M n).symm
-      (encodePair (bpEncodeBase M n hM (fun j : Fin n => f j.castSucc), f (Fin.last n)))
+      (finPairEncode (bpEncodeBase M n hM (fun j : Fin n => f j.castSucc), f (Fin.last n)))
 
 theorem bpDecodeBase_encodeBase (M n : Nat) (hM : 1 ≤ M) (f : Fin n → Fin M) :
     bpDecodeBase M n (bpEncodeBase M n hM f) = f := by
@@ -3620,10 +3515,10 @@ theorem bpDecodeBase_encodeBase (M n : Nat) (hM : 1 ≤ M) (f : Fin n → Fin M)
     funext k
     dsimp only [bpDecodeBase, bpEncodeBase]
     have hcast : Fin.cast (Nat.pow_succ M n) (Fin.cast (Nat.pow_succ M n).symm
-        (encodePair (bpEncodeBase M n hM (fun j : Fin n => f j.castSucc), f (Fin.last n)))) =
-        encodePair (bpEncodeBase M n hM (fun j : Fin n => f j.castSucc), f (Fin.last n)) := by
+        (finPairEncode (bpEncodeBase M n hM (fun j : Fin n => f j.castSucc), f (Fin.last n)))) =
+        finPairEncode (bpEncodeBase M n hM (fun j : Fin n => f j.castSucc), f (Fin.last n)) := by
       apply Fin.ext; rfl
-    rw [hcast, splitIdx_encodePair]
+    rw [hcast, finPairSplit_encode]
     by_cases hk : k.val < n
     · simp only [hk, ↓reduceDIte, ih]
       exact congrArg f (Fin.ext rfl)
@@ -3644,33 +3539,29 @@ theorem bpEncodeBase_decodeBase (M n : Nat) (hM : 1 ≤ M) (idx : Fin (M ^ n)) :
     have hcast :
         (fun j : Fin n =>
           if h : j.castSucc.val < n then
-            bpDecodeBase M n (splitIdx cIdx).1 ⟨j.castSucc.val, h⟩
-          else (splitIdx cIdx).2) =
-        bpDecodeBase M n (splitIdx cIdx).1 := by
+            bpDecodeBase M n (finPairSplit cIdx).1 ⟨j.castSucc.val, h⟩
+          else (finPairSplit cIdx).2) =
+        bpDecodeBase M n (finPairSplit cIdx).1 := by
       funext j
       simp only [Fin.val_castSucc, j.isLt, ↓reduceDIte]
     have hlast :
         (if h : (Fin.last n).val < n then
-          bpDecodeBase M n (splitIdx cIdx).1 ⟨(Fin.last n).val, h⟩
-        else (splitIdx cIdx).2) =
-        (splitIdx cIdx).2 := by
+          bpDecodeBase M n (finPairSplit cIdx).1 ⟨(Fin.last n).val, h⟩
+        else (finPairSplit cIdx).2) =
+        (finPairSplit cIdx).2 := by
       simp only [Fin.val_last, Nat.lt_irrefl, ↓reduceDIte]
     change Fin.cast (Nat.pow_succ M n).symm
-      (encodePair (bpEncodeBase M n hM (fun j : Fin n =>
+      (finPairEncode (bpEncodeBase M n hM (fun j : Fin n =>
         if h : j.castSucc.val < n then
-          bpDecodeBase M n (splitIdx cIdx).1 ⟨j.castSucc.val, h⟩
-        else (splitIdx cIdx).2),
+          bpDecodeBase M n (finPairSplit cIdx).1 ⟨j.castSucc.val, h⟩
+        else (finPairSplit cIdx).2),
         if h : (Fin.last n).val < n then
-          bpDecodeBase M n (splitIdx cIdx).1 ⟨(Fin.last n).val, h⟩
-        else (splitIdx cIdx).2)) = idx
+          bpDecodeBase M n (finPairSplit cIdx).1 ⟨(Fin.last n).val, h⟩
+        else (finPairSplit cIdx).2)) = idx
     rw [hcast, ih, hlast]
-    have hpair : ((splitIdx cIdx).1, (splitIdx cIdx).2) = splitIdx cIdx := rfl
-    rw [hpair, encodePair_splitIdx]
+    have hpair : ((finPairSplit cIdx).1, (finPairSplit cIdx).2) = finPairSplit cIdx := rfl
+    rw [hpair, finPairEncode_split]
     apply Fin.ext; rfl
-
-/-- Synonym for discrete `U(1)` net electric flux `∇_v · E` at vertex `v`. -/
-abbrev u1NetFlux {V E : Nat} (G : LatticeGraph V E) (flux : Fin E → Int) (v : Fin V) : Int :=
-  u1Div G flux v
 
 /-- Strictly interior links of region `R`: both endpoints lie inside `R`. -/
 def isStrictIntLink {V E : Nat} (G : LatticeGraph V E) (inR : Fin V → Bool) (e : Fin E) : Bool :=
@@ -3758,7 +3649,7 @@ def kogutSusskindU1Subspace {V E : Nat} (G : LatticeGraph V E) (inR : Fin V → 
       else 0
   { graph := G
     inR := inR
-    qCfg := fun i x v => u1NetFlux G (fluxFn i x) v
+    qCfg := fun i x v => u1Div G (fluxFn i x) v
     fluxCfg := fluxFn
     bdryFlux := bdryFn
     gaussLaw := fun _ _ _ _ => rfl
@@ -3886,7 +3777,7 @@ def plaquetteLoopSwap8 {R : Type} [CommRingOps R] : Mat 8 8 R :=
 
 /-- Joint unitary `W_plaq = W_int8 ⊗ I_4` acting solely on the `dInt = 8` interior factor. -/
 def plaquetteMagneticSwapMat {R : Type} [CommRingOps R] : Mat (8 * 4) (8 * 4) R :=
-  matKron plaquetteLoopSwap8 (matId 4)
+  rectMatKron plaquetteLoopSwap8 (matId 4)
 
 /-- Oriented magnetic circulation sum `E_0 + E_1 + E_2` around the interior 3-cycle `(e0, e1, e2)`. -/
 def plaquetteCirculationVal (i : Fin 8) (x : Fin 4) : Int :=
@@ -3896,49 +3787,49 @@ def plaquetteCirculationVal (i : Fin 8) (x : Fin 4) : Int :=
 
 /-- Diagonal interior plaquette circulation observable on `plaquetteU1Subspace`. -/
 def plaquetteCirculationOp {R : Type} [CommRingOps R] : Mat (8 * 4) (8 * 4) R :=
-  diagMat (fun idx => CommRingOps.intCast (plaquetteCirculationVal (splitIdx idx).1 (splitIdx idx).2))
+  diagMat (fun idx => CommRingOps.intCast (plaquetteCirculationVal (finPairSplit idx).1 (finPairSplit idx).2))
 
 /-- Any orthogonal unitary `U ⊗ I_{dC}` acting purely on the interior factor leaves the full
     exterior/boundary marginal `partialTraceSys` invariant on every joint operator `ρ`. -/
 theorem partialTraceSys_conj_kron_id_right {R : Type} [CommRingOps R] {dS dC : Nat}
     (U : Mat dS dS R) (hU : matMul (transpose U) U = matId dS)
     (ρ : Mat (dS * dC) (dS * dC) R) :
-    partialTraceSys (matMul (matMul (matKron U (matId dC)) ρ)
-      (transpose (matKron U (matId dC)))) = partialTraceSys ρ := by
+    partialTraceSys (matMul (matMul (rectMatKron U (matId dC)) ρ)
+      (transpose (rectMatKron U (matId dC)))) = partialTraceSys ρ := by
   open CommRingOps in
   funext x y
   unfold partialTraceSys
-  rw [transpose_matKron, transpose_matId]
+  rw [rectMatKron_transpose, transpose_matId]
   have hEntry : ∀ i : Fin dS,
-      matMul (matMul (matKron U (matId dC)) ρ) (matKron (transpose U) (matId dC))
-        (encodePair (i, x)) (encodePair (i, y)) =
+      matMul (matMul (rectMatKron U (matId dC)) ρ) (rectMatKron (transpose U) (matId dC))
+        (finPairEncode (i, x)) (finPairEncode (i, y)) =
       finSum (fun a : Fin dS => finSum (fun b : Fin dS =>
-        (U i a * U i b) * ρ (encodePair (a, x)) (encodePair (b, y)))) := by
+        (U i a * U i b) * ρ (finPairEncode (a, x)) (finPairEncode (b, y)))) := by
     intro i
     simp only [matMul]
-    rw [finSum_prod_encodePair]
+    rw [finSum_prod_finPairEncode]
     have hOuter : ∀ b : Fin dS,
         finSum (fun z : Fin dC =>
           finSum (fun l : Fin (dS * dC) =>
-            matKron U (matId dC) (encodePair (i, x)) l * ρ l (encodePair (b, z))) *
-          matKron (transpose U) (matId dC) (encodePair (b, z)) (encodePair (i, y))) =
-        finSum (fun a : Fin dS => (U i a * U i b) * ρ (encodePair (a, x)) (encodePair (b, y))) := by
+            rectMatKron U (matId dC) (finPairEncode (i, x)) l * ρ l (finPairEncode (b, z))) *
+          rectMatKron (transpose U) (matId dC) (finPairEncode (b, z)) (finPairEncode (i, y))) =
+        finSum (fun a : Fin dS => (U i a * U i b) * ρ (finPairEncode (a, x)) (finPairEncode (b, y))) := by
       intro b
       rw [finSum_eq_single y (fun z hne => by
-        simp [matKron_encodePair, matId, hne, mul_zero])]
-      simp only [matKron_encodePair, matId, transpose, ↓reduceIte, mul_one]
-      rw [finSum_prod_encodePair, ← finSum_mul_right]
+        simp [rectMatKron_encode, matId, hne, mul_zero])]
+      simp only [rectMatKron_encode, matId, transpose, ↓reduceIte, mul_one]
+      rw [finSum_prod_finPairEncode, ← finSum_mul_right]
       refine finSum_congr (fun a => ?_)
       rw [finSum_eq_single x (fun w hne => by
-        simp [matKron_encodePair, matId, Ne.symm hne, mul_zero, zero_mul])]
-      simp only [matKron_encodePair, matId, ↓reduceIte, mul_one]; poly_ring_r
+        simp [rectMatKron_encode, matId, Ne.symm hne, mul_zero, zero_mul])]
+      simp only [rectMatKron_encode, matId, ↓reduceIte, mul_one]; poly_ring_r
     rw [finSum_congr hOuter, finSum_comm]
   rw [finSum_congr hEntry, finSum_comm]
   refine finSum_congr (fun a => ?_)
   rw [finSum_comm]
   have hInner : ∀ b : Fin dS,
-      finSum (fun i : Fin dS => (U i a * U i b) * ρ (encodePair (a, x)) (encodePair (b, y))) =
-        matMul (transpose U) U a b * ρ (encodePair (a, x)) (encodePair (b, y)) := by
+      finSum (fun i : Fin dS => (U i a * U i b) * ρ (finPairEncode (a, x)) (finPairEncode (b, y))) =
+        matMul (transpose U) U a b * ρ (finPairEncode (a, x)) (finPairEncode (b, y)) := by
     intro b; rw [finSum_mul_right]; rfl
   rw [finSum_congr hInner, hU]
   rw [finSum_eq_single a (fun b hne => by simp [matId, Ne.symm hne, zero_mul])]
@@ -3967,7 +3858,7 @@ theorem plaquette_magnetic_loop_escapes_rung3_lock {R : Type} [LinearOrderedComm
       (∀ f : Int → R, matTrace (matMul (chargeFnOp plaquetteU1Subspace f) ρ') =
         matTrace (matMul (chargeFnOp plaquetteU1Subspace f) ρ))) ∧
     (∀ x : Fin 4,
-      let ρ0 : Mat (8 * 4) (8 * 4) R := projKet (basisVec (encodePair ((0 : Fin 8), x)))
+      let ρ0 : Mat (8 * 4) (8 * 4) R := projKet (basisVec (finPairEncode ((0 : Fin 8), x)))
       let ρ1 := matMul (matMul W_plaq ρ0) (transpose W_plaq)
       matTrace (matMul plaquetteCirculationOp ρ0) = 0 ∧
       matTrace (matMul plaquetteCirculationOp ρ1) = CommRingOps.natCast 3 ∧
@@ -4016,10 +3907,10 @@ theorem plaquette_magnetic_loop_escapes_rung3_lock {R : Type} [LinearOrderedComm
       simp [hcr, hrc]
   have hWSymm : transpose W_plaq = W_plaq := by
     dsimp only [W_plaq, plaquetteMagneticSwapMat]
-    rw [transpose_matKron, hSwapSymm, transpose_matId]
+    rw [rectMatKron_transpose, hSwapSymm, transpose_matId]
   have hWOrth : matMul (transpose W_plaq) W_plaq = matId (8 * 4) := by
     dsimp only [W_plaq, plaquetteMagneticSwapMat]
-    rw [transpose_matKron, matKron_mul, hSwapOrth, transpose_matId, matMul_id_left, matKron_id]
+    rw [rectMatKron_transpose, rectMatKron_mul, hSwapOrth, transpose_matId, matMul_id_left, rectMatKron_id]
   have hQEq : ∀ (x : Fin 4) (v : Fin 4),
       plaquetteU1Subspace.qCfg 7 x v = plaquetteU1Subspace.qCfg 0 x v := by decide
   have hQVac :
@@ -4036,19 +3927,19 @@ theorem plaquette_magnetic_loop_escapes_rung3_lock {R : Type} [LinearOrderedComm
       (fun y => by rw [hPT])).1
   · intro ρ0 ρ1
     have hStdKron : ∀ (i : Fin 8) (y : Fin 4),
-        (basisVec (encodePair (i, y)) : Fin (8 * 4) → R) = vecKron (basisVec i) (basisVec y) := by
+        (basisVec (finPairEncode (i, y)) : Fin (8 * 4) → R) = rectVecKron (basisVec i) (basisVec y) := by
       intro i y; apply vec_prod_ext; intro a b
-      simp only [basisVec, vecKron_encodePair]
+      simp only [basisVec, rectVecKron_encode]
       by_cases ha : a = i
       · subst ha; by_cases hb : b = y
         · subst hb; simp [one_mul]
-        · simp [hb, show encodePair (a, b) ≠ encodePair (a, y) from
-            fun h => hb (congrArg Prod.snd (encodePair_inj h)), mul_zero]
-      · simp [ha, show encodePair (a, b) ≠ encodePair (i, y) from
-          fun h => ha (congrArg Prod.fst (encodePair_inj h)), zero_mul]
-    have hρ1Eq : ρ1 = projKet (basisVec (encodePair ((7 : Fin 8), x))) := by
+        · simp [hb, show finPairEncode (a, b) ≠ finPairEncode (a, y) from
+            fun h => hb (congrArg Prod.snd (finPairEncode_injective h)), mul_zero]
+      · simp [ha, show finPairEncode (a, b) ≠ finPairEncode (i, y) from
+          fun h => ha (congrArg Prod.fst (finPairEncode_injective h)), zero_mul]
+    have hρ1Eq : ρ1 = projKet (basisVec (finPairEncode ((7 : Fin 8), x))) := by
       dsimp only [ρ1, ρ0, W_plaq, plaquetteMagneticSwapMat]
-      rw [conj_projKet, hStdKron 0 x, matVec_matKron, hSwapVec 0]
+      rw [conj_projKet, hStdKron 0 x, rectMatVec_kron, hSwapVec 0]
       have hIdVec : rectMatVec (matId 4 (R := R)) (basisVec x) = basisVec x := rectMatVec_id (basisVec x)
       rw [hIdVec]; simp only [↓reduceIte, ← hStdKron 7 x]
     have hDiagProj : ∀ (d : Fin (8 * 4) → R) (idx : Fin (8 * 4)),
@@ -4064,22 +3955,20 @@ theorem plaquette_magnetic_loop_escapes_rung3_lock {R : Type} [LinearOrderedComm
       simp [mul_one]
     have hTr0 : matTrace (matMul plaquetteCirculationOp ρ0) = 0 := by
       dsimp only [plaquetteCirculationOp, ρ0]
-      rw [hDiagProj, splitIdx_encodePair, hC0All x]; rfl
+      rw [hDiagProj, finPairSplit_encode, hC0All x]; rfl
     have hTr1 : matTrace (matMul plaquetteCirculationOp ρ1) = natCast 3 := by
       rw [hρ1Eq]; dsimp only [plaquetteCirculationOp]
-      rw [hDiagProj, splitIdx_encodePair, hC7All x]; rfl
+      rw [hDiagProj, finPairSplit_encode, hC7All x]; rfl
     refine ⟨hTr0, hTr1, ?_⟩
     rw [hTr0, hTr1]
     exact (ne_of_lt (natCast_pos (R := R) (by decide : 0 < 3))).symm
 
-/-! ### Part 3: 3+1D Baryonic Rest Mass (`m_B > 0`), Surface Landauer Cooling, & Schwarzschild Horizon Staircase
+/-! ### Part 3: Ordered-Ring Scaling-Exponent & Monotonicity Inequalities
 
-Scope note: Theorems 3.1 through 3.5 and `no_unbounded_baryonic_qubits_in_desitter` mechanize
-exact ordered-ring algebraic and dimensional-scaling deductions from externally supplied physical
-and general-relativistic horizon inequalities (volume packing, 2D Landauer cooling flux, lightcone
-causality `R_ball * T ≤ c * T_phys`, Schwarzschild hoop bound `2 G M < c^2 R_ball`, and de Sitter
-horizon bound `R_ball ≤ R_dS`, `Λ R_dS^2 = 3`). General relativity and spacetime geometry themselves
-are supplied as hypotheses rather than derived inside Lean. -/
+Scope note: Theorems 3.1 through 3.5 and `no_unbounded_baryonic_qubits_in_desitter` are elementary
+ordered-ring power-monotonicity and transitivity lemmas over uninterpreted scalars `n, T, R_ball,
+R_dS, c, G, m_B, M, κ_3, φ_max, ε_L, Λ : R`. Physical interpretations (packing, cooling flux,
+lightcone causality, Schwarzschild hoop bound, de Sitter horizon) are external to Lean. -/
 
 section RelativisticBaryonicBounds
 
@@ -4087,223 +3976,200 @@ open CommRingOps LinearOrderedCommRing
 
 variable {R : Type} [LinearOrderedCommRing R]
 
-/-- **Theorem 3.1 — 3D Spatial Packing Lightcone Cubic Tax (`lightcone_packing_cubic_tax`)**:
-    Algebraic scaling deduction from externally supplied 3D packing (`hPack`) and relativistic
-    lightcone causality (`hCausal`) bounds.
-    If `n` qubits fit in a spatial ball of radius `R_ball ≥ 0` with volume packing density
-    `n ≤ κ_3 * R_ball^3` (`κ_3 ≥ 0`) and each of `T ≥ 0` sequential global rounds respects
-    `R_ball * T ≤ c * T_phys` (`c ≥ 0, T_phys ≥ 0`), then physical wall-clock time obeys the
-    cleared cubic bound (`T_phys = Ω(n^{1/3} T)`):
-      `n * T^3 ≤ κ_3 * c^3 * T_phys^3`. -/
+/-- **Cubic Scaling Inequality (`lightcone_packing_cubic_tax`)**:
+    Elementary ordered-ring monotonicity lemma: from `n ≤ κ_3 * R_ball^3` and
+    `R_ball * T ≤ c * T_phys` (`R_ball, T, κ_3 ≥ 0`), deduces
+    `n * T^3 ≤ κ_3 * c^3 * T_phys^3`. -/
 theorem lightcone_packing_cubic_tax {n T R_ball c κ_3 T_phys : R}
     (hR : le 0 R_ball) (hT : le 0 T) (hκ : le 0 κ_3)
-    (hPack : le n (κ_3 * ringPow R_ball 3))
+    (hPack : le n (κ_3 * npow R_ball 3))
     (hCausal : le (R_ball * T) (c * T_phys)) :
-    le (n * ringPow T 3) (κ_3 * ringPow c 3 * ringPow T_phys 3) := by
+    le (n * npow T 3) (κ_3 * npow c 3 * npow T_phys 3) := by
   have hRT_nn : le 0 (R_ball * T) := mul_nonneg hR hT
-  have hCube : le (ringPow (R_ball * T) 3) (ringPow (c * T_phys) 3) :=
-    ringPow_mono_nonneg hRT_nn hCausal 3
-  rw [ringPow_mul_distrib, ringPow_mul_distrib] at hCube
-  have h1 : le (n * ringPow T 3) ((κ_3 * ringPow R_ball 3) * ringPow T 3) :=
-    mul_le_mul_of_nonneg_right_ord hPack (ringPow_nonneg hT 3)
-  have h2 : le (κ_3 * (ringPow R_ball 3 * ringPow T 3)) (κ_3 * (ringPow c 3 * ringPow T_phys 3)) :=
-    mul_le_mul_of_nonneg_left_bp hκ hCube
-  rw [mul_assoc κ_3 (ringPow R_ball 3) (ringPow T 3)] at h1
-  rw [← mul_assoc κ_3 (ringPow c 3) (ringPow T_phys 3)] at h2
+  have hCube : le (npow (R_ball * T) 3) (npow (c * T_phys) 3) :=
+    npow_mono_nonneg hRT_nn hCausal 3
+  rw [npow_mul_distrib, npow_mul_distrib] at hCube
+  have h1 : le (n * npow T 3) ((κ_3 * npow R_ball 3) * npow T 3) :=
+    mul_le_mul_of_nonneg_right hPack (npow_nonneg hT 3)
+  have h2 : le (κ_3 * (npow R_ball 3 * npow T 3)) (κ_3 * (npow c 3 * npow T_phys 3)) :=
+    mul_le_mul_of_nonneg_left hκ hCube
+  rw [mul_assoc κ_3 (npow R_ball 3) (npow T 3)] at h1
+  rw [← mul_assoc κ_3 (npow c 3) (npow T_phys 3)] at h2
   exact le_trans h1 h2
 
-/-- **Theorem 3.2 — 2D Surface Landauer Cooling Quadratic Tax (`landauer_surface_cooling_quadratic_tax`)**:
-    Algebraic scaling deduction from externally supplied 2D Landauer surface-cooling (`hCool`) and
-    lightcone causality (`hCausal`) bounds.
-    If sustaining `n` active noisy qubits with per-qubit Landauer entropy generation `ε_L` requires
-    exhausting entropy through the 2D boundary surface of a ball of radius `R_ball ≥ 0`
-    (`ε_L * n ≤ φ_max * R_ball^2`, `φ_max ≥ 0`) while obeying `R_ball * T ≤ c * T_phys`, then
-    physical time obeys the cleared quadratic bound (`T_phys = Ω(√n · T)`):
-      `ε_L * n * T^2 ≤ φ_max * c^2 * T_phys^2`. -/
+/-- **Quadratic Scaling Inequality (`landauer_surface_cooling_quadratic_tax`)**:
+    Elementary ordered-ring monotonicity lemma: from `ε_L * n ≤ φ_max * R_ball^2` and
+    `R_ball * T ≤ c * T_phys` (`R_ball, T, φ_max ≥ 0`), deduces
+    `ε_L * n * T^2 ≤ φ_max * c^2 * T_phys^2`. -/
 theorem landauer_surface_cooling_quadratic_tax {n T R_ball c φ_max ε_L T_phys : R}
     (hR : le 0 R_ball) (hT : le 0 T) (hφ : le 0 φ_max)
-    (hCool : le (ε_L * n) (φ_max * ringPow R_ball 2))
+    (hCool : le (ε_L * n) (φ_max * npow R_ball 2))
     (hCausal : le (R_ball * T) (c * T_phys)) :
-    le (ε_L * n * ringPow T 2) (φ_max * ringPow c 2 * ringPow T_phys 2) := by
-  have hSq : le (ringPow (R_ball * T) 2) (ringPow (c * T_phys) 2) :=
-    ringPow_mono_nonneg (mul_nonneg hR hT) hCausal 2
-  rw [ringPow_mul_distrib, ringPow_mul_distrib] at hSq
-  have h1 : le (ε_L * n * ringPow T 2) (φ_max * (ringPow R_ball 2 * ringPow T 2)) := by
-    have := mul_le_mul_of_nonneg_right_ord hCool (ringPow_nonneg hT 2)
-    rwa [mul_assoc φ_max (ringPow R_ball 2) (ringPow T 2)] at this
-  have h2 : le (φ_max * (ringPow R_ball 2 * ringPow T 2)) (φ_max * ringPow c 2 * ringPow T_phys 2) := by
-    have := mul_le_mul_of_nonneg_left_bp hφ hSq
-    rwa [← mul_assoc φ_max (ringPow c 2) (ringPow T_phys 2)] at this
+    le (ε_L * n * npow T 2) (φ_max * npow c 2 * npow T_phys 2) := by
+  have hSq : le (npow (R_ball * T) 2) (npow (c * T_phys) 2) :=
+    npow_mono_nonneg (mul_nonneg hR hT) hCausal 2
+  rw [npow_mul_distrib, npow_mul_distrib] at hSq
+  have h1 : le (ε_L * n * npow T 2) (φ_max * (npow R_ball 2 * npow T 2)) := by
+    have := mul_le_mul_of_nonneg_right hCool (npow_nonneg hT 2)
+    rwa [mul_assoc φ_max (npow R_ball 2) (npow T 2)] at this
+  have h2 : le (φ_max * (npow R_ball 2 * npow T 2)) (φ_max * npow c 2 * npow T_phys 2) := by
+    have := mul_le_mul_of_nonneg_left hφ hSq
+    rwa [← mul_assoc φ_max (npow c 2) (npow T_phys 2)] at this
   exact le_trans h1 h2
 
-/-- **Theorem 3.3 — Schwarzschild / Thorne Hoop Horizon Linear Tax (`schwarzschild_hoop_linear_tax`)**:
-    Algebraic scaling deduction from externally supplied baryonic mass (`hMass`), Schwarzschild
-    no-collapse (`hNoBH`), and lightcone causality (`hCausal`) bounds.
-    When each physical qubit carrier has nonzero baryonic rest mass `m_B > 0` (`M ≥ m_B * n`),
-    avoiding gravitational collapse requires `2 G M < c^2 R_ball` (`G > 0, c > 0`). Combined with
-    `R_ball * T ≤ c * T_phys` (`T > 0`):
-      1. **`2 * G * m_B * n * T < c^3 * T_phys`** (`T_phys = Ω(n · T)` linear tax).
-      2. **Strict dominance over 2D Landauer surface cooling above threshold**: whenever `0 < n`,
-         `0 < φ_max`, `0 ≤ ε_L`, and `ε_L * c^4 < 4 * φ_max * G^2 * m_B^2 * n`, the Schwarzschild
-         tax strictly forces `ε_L * n * T^2 < φ_max * c^2 * T_phys^2`. -/
+/-- **Linear Scaling Inequality & Quadratic Comparison (`schwarzschild_hoop_linear_tax`)**:
+    Elementary ordered-ring monotonicity lemma: from `m_B * n ≤ M`, `2 G M < c^2 R_ball`, and
+    `R_ball * T ≤ c * T_phys` (`c, G, T > 0`), deduces:
+    1. `2 * G * m_B * n * T < c^3 * T_phys`.
+    2. Whenever `0 < φ_max`, `0 < m_B`, `0 < n`, and `ε_L * c^4 < 4 * φ_max * G^2 * m_B^2 * n`,
+       `ε_L * n * T^2 < φ_max * c^2 * T_phys^2`. -/
 theorem schwarzschild_hoop_linear_tax {n T R_ball c G m_B M T_phys : R}
     (hc : 0 < c) (hG : 0 < G) (hT : 0 < T)
     (hMass : le (m_B * n) M)
-    (hNoBH : natCast 2 * G * M < ringPow c 2 * R_ball)
+    (hNoBH : natCast 2 * G * M < npow c 2 * R_ball)
     (hCausal : le (R_ball * T) (c * T_phys)) :
-    natCast 2 * G * m_B * n * T < ringPow c 3 * T_phys ∧
+    natCast 2 * G * m_B * n * T < npow c 3 * T_phys ∧
     (∀ (φ_max ε_L : R), 0 < φ_max → 0 < m_B → 0 < n →
-      ε_L * ringPow c 4 < natCast 4 * φ_max * ringPow G 2 * ringPow m_B 2 * n →
-      ε_L * n * ringPow T 2 < φ_max * ringPow c 2 * ringPow T_phys 2) := by
+      ε_L * npow c 4 < natCast 4 * φ_max * npow G 2 * npow m_B 2 * n →
+      ε_L * n * npow T 2 < φ_max * npow c 2 * npow T_phys 2) := by
   have h2G_pos : 0 < natCast 2 * G := mul_pos zero_lt_two_bp hG
   have hMass2 : le (natCast 2 * G * (m_B * n)) (natCast 2 * G * M) :=
-    mul_le_mul_of_nonneg_left_bp (Or.inl h2G_pos) hMass
-  have hHoriz : natCast 2 * G * m_B * n < ringPow c 2 * R_ball := by
+    mul_le_mul_of_nonneg_left (Or.inl h2G_pos) hMass
+  have hHoriz : natCast 2 * G * m_B * n < npow c 2 * R_ball := by
     have := lt_of_le_of_lt hMass2 hNoBH
     rwa [← mul_assoc (natCast 2 * G) m_B n] at this
-  have hMulT : natCast 2 * G * m_B * n * T < ringPow c 2 * (R_ball * T) := by
-    have := mul_lt_mul_of_pos_right_bp hHoriz hT
-    rwa [mul_assoc (ringPow c 2) R_ball T] at this
-  have hC2_nn : le 0 (ringPow c 2) := ringPow_nonneg (Or.inl hc) 2
-  have hCaus2 : le (ringPow c 2 * (R_ball * T)) (ringPow c 3 * T_phys) := by
-    have := mul_le_mul_of_nonneg_left_bp hC2_nn hCausal
-    rwa [← mul_assoc (ringPow c 2) c T_phys, ← ringPow_succ c 2] at this
-  have hLin : natCast 2 * G * m_B * n * T < ringPow c 3 * T_phys :=
+  have hMulT : natCast 2 * G * m_B * n * T < npow c 2 * (R_ball * T) := by
+    have := mul_lt_mul_of_pos_right hHoriz hT
+    rwa [mul_assoc (npow c 2) R_ball T] at this
+  have hC2_nn : le 0 (npow c 2) := npow_nonneg (Or.inl hc) 2
+  have hCaus2 : le (npow c 2 * (R_ball * T)) (npow c 3 * T_phys) := by
+    have := mul_le_mul_of_nonneg_left hC2_nn hCausal
+    rwa [← mul_assoc (npow c 2) c T_phys, ← npow_succ c 2] at this
+  have hLin : natCast 2 * G * m_B * n * T < npow c 3 * T_phys :=
     lt_of_lt_of_le hMulT hCaus2
   refine ⟨hLin, fun φ_max ε_L hφ hmB hn hThresh => ?_⟩
   have hLHS_pos : 0 < natCast 2 * G * m_B * n * T :=
     mul_pos (mul_pos (mul_pos (mul_pos zero_lt_two_bp hG) hmB) hn) hT
-  have hSq : ringPow (natCast 2 * G * m_B * n * T) 2 < ringPow (ringPow c 3 * T_phys) 2 :=
-    ringPow_lt_pow_of_lt (Or.inl hLHS_pos) hLin (by decide)
-  have hExpandL : φ_max * ringPow (natCast 2 * G * m_B * n * T) 2 =
-      (natCast 4 * φ_max * ringPow G 2 * ringPow m_B 2 * n) * (n * ringPow T 2) := by
+  have hSq : npow (natCast 2 * G * m_B * n * T) 2 < npow (npow c 3 * T_phys) 2 :=
+    npow_lt_pow_of_lt (Or.inl hLHS_pos) hLin (by decide)
+  have hExpandL : φ_max * npow (natCast 2 * G * m_B * n * T) 2 =
+      (natCast 4 * φ_max * npow G 2 * npow m_B 2 * n) * (n * npow T 2) := by
     have h4 : (natCast 4 : R) = natCast 2 * natCast 2 := by rw [← natCast_mul]
-    rw [h4, ringPow_succ, ringPow_one, ringPow_succ, ringPow_one, ringPow_succ, ringPow_one,
-        ringPow_succ, ringPow_one]; poly_ring_r
-  have hExpandR : φ_max * ringPow (ringPow c 3 * T_phys) 2 =
-      ringPow c 4 * (φ_max * ringPow c 2 * ringPow T_phys 2) := by
-    rw [ringPow_mul_distrib, ← ringPow_mul]
-    have h6 : ringPow c (3 * 2) = ringPow c 4 * ringPow c 2 := by rw [← ringPow_add]
+    rw [h4, npow_succ, npow_one, npow_succ, npow_one, npow_succ, npow_one,
+        npow_succ, npow_one]; poly_ring_r
+  have hExpandR : φ_max * npow (npow c 3 * T_phys) 2 =
+      npow c 4 * (φ_max * npow c 2 * npow T_phys 2) := by
+    rw [npow_mul_distrib, ← npow_mul]
+    have h6 : npow c (3 * 2) = npow c 4 * npow c 2 := by rw [← npow_add]
     rw [h6]; poly_ring_r
-  have hNT2_pos : 0 < n * ringPow T 2 := mul_pos hn (ringPow_pos hT 2)
-  have hStep1 : ringPow c 4 * (ε_L * n * ringPow T 2) <
-      (natCast 4 * φ_max * ringPow G 2 * ringPow m_B 2 * n) * (n * ringPow T 2) := by
-    have := mul_lt_mul_of_pos_right_bp hThresh hNT2_pos
-    rwa [show (ε_L * ringPow c 4) * (n * ringPow T 2) =
-        ringPow c 4 * (ε_L * n * ringPow T 2) by poly_ring_r] at this
-  have hStep2 : φ_max * ringPow (natCast 2 * G * m_B * n * T) 2 <
-      φ_max * ringPow (ringPow c 3 * T_phys) 2 := mul_lt_mul_of_pos_left_bp hφ hSq
+  have hNT2_pos : 0 < n * npow T 2 := mul_pos hn (npow_pos hT 2)
+  have hStep1 : npow c 4 * (ε_L * n * npow T 2) <
+      (natCast 4 * φ_max * npow G 2 * npow m_B 2 * n) * (n * npow T 2) := by
+    have := mul_lt_mul_of_pos_right hThresh hNT2_pos
+    rwa [show (ε_L * npow c 4) * (n * npow T 2) =
+        npow c 4 * (ε_L * n * npow T 2) by poly_ring_r] at this
+  have hStep2 : φ_max * npow (natCast 2 * G * m_B * n * T) 2 <
+      φ_max * npow (npow c 3 * T_phys) 2 := mul_lt_mul_of_pos_left hφ hSq
   rw [hExpandL, hExpandR] at hStep2
-  exact lt_of_mul_lt_mul_pos_left_bp (ringPow_pos hc 4) (lt_trans hStep1 hStep2)
+  exact lt_of_mul_lt_mul_left_pos (npow_pos hc 4) (lt_trans hStep1 hStep2)
 
-/-- **Theorem 3.4 — Complete 3-Tier Exponent Staircase Dominance (`baryonic_exponent_staircase_dominance`)**:
-    Ordered-ring dimensional-scaling comparison of the three externally supplied cleared physical
-    lower-bound scales (`Ω(n^{1/3} T)` 3D lightcone packing < `Ω(n^{1/2} T)` 2D Landauer cooling
-    < `Ω(n T)` Schwarzschild hoop) over any `LinearOrderedCommRing R`:
-      1. Above `φ_max^3 < ε_L^3 * κ_3^2 * n`: Landauer `Ω(n^{1/2} T)` strictly dominates Packing `Ω(n^{1/3} T)`.
-      2. Above `ε_L * c^4 < 4 * φ_max * G^2 * m_B^2 * n`: Schwarzschild `Ω(n T)` strictly dominates Landauer `Ω(n^{1/2} T)`.
-      3. Above `c^6 < 8 * G^3 * m_B^3 * κ_3 * n^2`: Schwarzschild `Ω(n T)` strictly dominates Packing `Ω(n^{1/3} T)`. -/
+/-- **Cleared Monomial-Scaling Comparisons (`baryonic_exponent_staircase_dominance`)**:
+    Elementary ordered-ring multiplication-by-positive-monomial comparisons (`n > 0`, `T > 0`)
+    relating cleared exponents `(n T^3)^2`, `(ε_L n T^2)^3`, and `(2 G m_B n T)^2, (2 G m_B n T)^3`. -/
 theorem baryonic_exponent_staircase_dominance {n T c κ_3 φ_max ε_L G m_B : R}
     (hn : 0 < n) (hT : 0 < T) :
-    (ringPow φ_max 3 < ringPow ε_L 3 * ringPow κ_3 2 * n →
-      ringPow φ_max 3 * ringPow (n * ringPow T 3) 2 <
-        ringPow κ_3 2 * ringPow (ε_L * n * ringPow T 2) 3) ∧
-    (ε_L * ringPow c 4 < natCast 4 * φ_max * ringPow G 2 * ringPow m_B 2 * n →
-      ringPow c 4 * (ε_L * n * ringPow T 2) <
-        φ_max * ringPow (natCast 2 * G * m_B * n * T) 2) ∧
-    (ringPow c 6 < natCast 8 * ringPow G 3 * ringPow m_B 3 * κ_3 * ringPow n 2 →
-      ringPow c 6 * (n * ringPow T 3) <
-        κ_3 * ringPow (natCast 2 * G * m_B * n * T) 3) := by
+    (npow φ_max 3 < npow ε_L 3 * npow κ_3 2 * n →
+      npow φ_max 3 * npow (n * npow T 3) 2 <
+        npow κ_3 2 * npow (ε_L * n * npow T 2) 3) ∧
+    (ε_L * npow c 4 < natCast 4 * φ_max * npow G 2 * npow m_B 2 * n →
+      npow c 4 * (ε_L * n * npow T 2) <
+        φ_max * npow (natCast 2 * G * m_B * n * T) 2) ∧
+    (npow c 6 < natCast 8 * npow G 3 * npow m_B 3 * κ_3 * npow n 2 →
+      npow c 6 * (n * npow T 3) <
+        κ_3 * npow (natCast 2 * G * m_B * n * T) 3) := by
   refine ⟨fun h12 => ?_, fun h23 => ?_, fun h13 => ?_⟩
-  · have hPos : 0 < ringPow n 2 * ringPow T 6 := mul_pos (ringPow_pos hn 2) (ringPow_pos hT 6)
-    have hMul := mul_lt_mul_of_pos_right_bp h12 hPos
-    have hL : ringPow φ_max 3 * (ringPow n 2 * ringPow T 6) =
-        ringPow φ_max 3 * ringPow (n * ringPow T 3) 2 := by
-      rw [ringPow_mul_distrib, ← ringPow_mul]
-    have hR : (ringPow ε_L 3 * ringPow κ_3 2 * n) * (ringPow n 2 * ringPow T 6) =
-        ringPow κ_3 2 * ringPow (ε_L * n * ringPow T 2) 3 := by
-      rw [ringPow_mul_distrib, ringPow_mul_distrib, ← ringPow_mul]
-      have hn3 : n * ringPow n 2 = ringPow n 3 := by rw [mul_comm]; rfl
-      calc (ringPow ε_L 3 * ringPow κ_3 2 * n) * (ringPow n 2 * ringPow T 6)
-          = ringPow κ_3 2 * (ringPow ε_L 3 * (n * ringPow n 2) * ringPow T 6) := by poly_ring_r
-        _ = ringPow κ_3 2 * (ringPow ε_L 3 * ringPow n 3 * ringPow T (2 * 3)) := by rw [hn3]
+  · have hPos : 0 < npow n 2 * npow T 6 := mul_pos (npow_pos hn 2) (npow_pos hT 6)
+    have hMul := mul_lt_mul_of_pos_right h12 hPos
+    have hL : npow φ_max 3 * (npow n 2 * npow T 6) =
+        npow φ_max 3 * npow (n * npow T 3) 2 := by
+      rw [npow_mul_distrib, ← npow_mul]
+    have hR : (npow ε_L 3 * npow κ_3 2 * n) * (npow n 2 * npow T 6) =
+        npow κ_3 2 * npow (ε_L * n * npow T 2) 3 := by
+      rw [npow_mul_distrib, npow_mul_distrib, ← npow_mul]
+      have hn3 : n * npow n 2 = npow n 3 := by rw [mul_comm]; rfl
+      calc (npow ε_L 3 * npow κ_3 2 * n) * (npow n 2 * npow T 6)
+          = npow κ_3 2 * (npow ε_L 3 * (n * npow n 2) * npow T 6) := by poly_ring_r
+        _ = npow κ_3 2 * (npow ε_L 3 * npow n 3 * npow T (2 * 3)) := by rw [hn3]
     rwa [hL, hR] at hMul
-  · have hPos : 0 < n * ringPow T 2 := mul_pos hn (ringPow_pos hT 2)
-    have hMul := mul_lt_mul_of_pos_right_bp h23 hPos
-    have hL : (ε_L * ringPow c 4) * (n * ringPow T 2) = ringPow c 4 * (ε_L * n * ringPow T 2) := by
+  · have hPos : 0 < n * npow T 2 := mul_pos hn (npow_pos hT 2)
+    have hMul := mul_lt_mul_of_pos_right h23 hPos
+    have hL : (ε_L * npow c 4) * (n * npow T 2) = npow c 4 * (ε_L * n * npow T 2) := by
       poly_ring_r
-    have hR : (natCast 4 * φ_max * ringPow G 2 * ringPow m_B 2 * n) * (n * ringPow T 2) =
-        φ_max * ringPow (natCast 2 * G * m_B * n * T) 2 := by
+    have hR : (natCast 4 * φ_max * npow G 2 * npow m_B 2 * n) * (n * npow T 2) =
+        φ_max * npow (natCast 2 * G * m_B * n * T) 2 := by
       have h4 : (natCast 4 : R) = natCast 2 * natCast 2 := by rw [← natCast_mul]
-      rw [h4, ringPow_succ, ringPow_one, ringPow_succ, ringPow_one, ringPow_succ, ringPow_one,
-          ringPow_succ, ringPow_one]; poly_ring_r
+      rw [h4, npow_succ, npow_one, npow_succ, npow_one, npow_succ, npow_one,
+          npow_succ, npow_one]; poly_ring_r
     rwa [hL, hR] at hMul
-  · have hPos : 0 < n * ringPow T 3 := mul_pos hn (ringPow_pos hT 3)
-    have hMul := mul_lt_mul_of_pos_right_bp h13 hPos
-    have hR : (natCast 8 * ringPow G 3 * ringPow m_B 3 * κ_3 * ringPow n 2) * (n * ringPow T 3) =
-        κ_3 * ringPow (natCast 2 * G * m_B * n * T) 3 := by
-      have h8 : (natCast 8 : R) = ringPow (natCast 2) 3 := by
-        rw [← natCast_pow_eq_ringPow]
-      have hn3 : ringPow n 2 * n = ringPow n 3 := rfl
-      rw [h8, ringPow_mul_distrib, ringPow_mul_distrib, ringPow_mul_distrib, ringPow_mul_distrib]
-      calc (ringPow (natCast 2) 3 * ringPow G 3 * ringPow m_B 3 * κ_3 * ringPow n 2) * (n * ringPow T 3)
-          = κ_3 * (ringPow (natCast 2) 3 * ringPow G 3 * ringPow m_B 3 * (ringPow n 2 * n) * ringPow T 3) := by poly_ring_r
+  · have hPos : 0 < n * npow T 3 := mul_pos hn (npow_pos hT 3)
+    have hMul := mul_lt_mul_of_pos_right h13 hPos
+    have hR : (natCast 8 * npow G 3 * npow m_B 3 * κ_3 * npow n 2) * (n * npow T 3) =
+        κ_3 * npow (natCast 2 * G * m_B * n * T) 3 := by
+      have h8 : (natCast 8 : R) = npow (natCast 2) 3 := by
+        rw [← natCast_pow_eq_npow]
+      have hn3 : npow n 2 * n = npow n 3 := rfl
+      rw [h8, npow_mul_distrib, npow_mul_distrib, npow_mul_distrib, npow_mul_distrib]
+      calc (npow (natCast 2) 3 * npow G 3 * npow m_B 3 * κ_3 * npow n 2) * (n * npow T 3)
+          = κ_3 * (npow (natCast 2) 3 * npow G 3 * npow m_B 3 * (npow n 2 * n) * npow T 3) := by poly_ring_r
         _ = _ := by rw [hn3]
     rwa [hR] at hMul
 
-/-- **Theorem 3.5 — Finite de Sitter Cosmological Horizon Qubit Ceiling (`desitter_finite_qubit_ceiling`)**:
-    Algebraic deduction from externally supplied baryonic mass (`hMass`), Schwarzschild no-collapse
-    (`hNoBH`), and de Sitter horizon (`hHorizon`, `Λ R_dS^2 = 3`) bounds.
-    Any causally connected baryonic computer (`m_B > 0`, `M ≥ m_B * n`) fitting within the
-    cosmological horizon (`R_ball ≤ R_dS`) without collapsing inside its own Schwarzschild radius
-    (`2 G M < c^2 R_ball`) is strictly capped in total qubit count `n`:
-      1. **`2 * G * m_B * n < c^2 * R_dS`** (finite qubit ceiling — no `n → ∞` limit).
-      2. **Cosmological-constant `Λ > 0` form**: when `Λ * R_dS^2 = 3` and `0 ≤ 2 G m_B n`,
-         **`4 * Λ * G^2 * m_B^2 * n^2 < 3 * c^4`**.
-      3. **Asymptotic refutation**: if `c^2 * R_dS ≤ 2 * G * m_B * n`, no radius `R_ball` exists. -/
+/-- **Upper-Bound Transitivity & Squared Form (`desitter_finite_qubit_ceiling`)**:
+    Elementary ordered-ring transitivity lemma: from `m_B * n ≤ M`, `2 G M < c^2 R_ball`, and
+    `R_ball ≤ R_dS` (`c, G > 0`), deduces `2 * G * m_B * n < c^2 * R_dS` and, when `Λ > 0`,
+    `0 ≤ m_B * n`, and `Λ * R_dS^2 = 3`, its squared form `4 * Λ * G^2 * m_B^2 * n^2 < 3 * c^4`. -/
 theorem desitter_finite_qubit_ceiling {n R_ball R_dS c G m_B M : R}
     (hc : 0 < c) (hG : 0 < G)
     (hMass : le (m_B * n) M)
-    (hNoBH : natCast 2 * G * M < ringPow c 2 * R_ball)
+    (hNoBH : natCast 2 * G * M < npow c 2 * R_ball)
     (hHorizon : le R_ball R_dS) :
-    natCast 2 * G * m_B * n < ringPow c 2 * R_dS ∧
-    (∀ Λ : R, 0 < Λ → le 0 (m_B * n) → Λ * ringPow R_dS 2 = natCast 3 →
-      natCast 4 * Λ * ringPow G 2 * ringPow m_B 2 * ringPow n 2 < natCast 3 * ringPow c 4) := by
+    natCast 2 * G * m_B * n < npow c 2 * R_dS ∧
+    (∀ Λ : R, 0 < Λ → le 0 (m_B * n) → Λ * npow R_dS 2 = natCast 3 →
+      natCast 4 * Λ * npow G 2 * npow m_B 2 * npow n 2 < natCast 3 * npow c 4) := by
   have h2G_pos : 0 < natCast 2 * G := mul_pos zero_lt_two_bp hG
   have hMass2 : le (natCast 2 * G * (m_B * n)) (natCast 2 * G * M) :=
-    mul_le_mul_of_nonneg_left_bp (Or.inl h2G_pos) hMass
-  have hBall : natCast 2 * G * m_B * n < ringPow c 2 * R_ball := by
+    mul_le_mul_of_nonneg_left (Or.inl h2G_pos) hMass
+  have hBall : natCast 2 * G * m_B * n < npow c 2 * R_ball := by
     have := lt_of_le_of_lt hMass2 hNoBH
     rwa [← mul_assoc (natCast 2 * G) m_B n] at this
-  have hCeil : natCast 2 * G * m_B * n < ringPow c 2 * R_dS :=
-    lt_of_lt_of_le hBall (mul_le_mul_of_nonneg_left_bp (ringPow_nonneg (Or.inl hc) 2) hHorizon)
+  have hCeil : natCast 2 * G * m_B * n < npow c 2 * R_dS :=
+    lt_of_lt_of_le hBall (mul_le_mul_of_nonneg_left (npow_nonneg (Or.inl hc) 2) hHorizon)
   refine ⟨hCeil, fun Λ hΛ hmn hLambdaEq => ?_⟩
   have hLHS_nn : le 0 (natCast 2 * G * m_B * n) := by
     rw [mul_assoc (natCast 2 * G) m_B n]
     exact mul_nonneg (Or.inl h2G_pos) hmn
-  have hSq : ringPow (natCast 2 * G * m_B * n) 2 < ringPow (ringPow c 2 * R_dS) 2 :=
-    ringPow_lt_pow_of_lt hLHS_nn hCeil (by decide)
-  have hMulΛ := mul_lt_mul_of_pos_left_bp hΛ hSq
-  have hL : Λ * ringPow (natCast 2 * G * m_B * n) 2 =
-      natCast 4 * Λ * ringPow G 2 * ringPow m_B 2 * ringPow n 2 := by
+  have hSq : npow (natCast 2 * G * m_B * n) 2 < npow (npow c 2 * R_dS) 2 :=
+    npow_lt_pow_of_lt hLHS_nn hCeil (by decide)
+  have hMulΛ := mul_lt_mul_of_pos_left hΛ hSq
+  have hL : Λ * npow (natCast 2 * G * m_B * n) 2 =
+      natCast 4 * Λ * npow G 2 * npow m_B 2 * npow n 2 := by
     have h4 : (natCast 4 : R) = natCast 2 * natCast 2 := by rw [← natCast_mul]
-    rw [h4, ringPow_succ, ringPow_one, ringPow_succ, ringPow_one, ringPow_succ, ringPow_one,
-        ringPow_succ, ringPow_one]; poly_ring_r
-  have hR : Λ * ringPow (ringPow c 2 * R_dS) 2 = natCast 3 * ringPow c 4 := by
-    rw [ringPow_mul_distrib, ← ringPow_mul]
-    calc Λ * (ringPow c (2 * 2) * ringPow R_dS 2)
-        = (Λ * ringPow R_dS 2) * ringPow c 4 := by poly_ring_r
-      _ = natCast 3 * ringPow c 4 := by rw [hLambdaEq]
+    rw [h4, npow_succ, npow_one, npow_succ, npow_one, npow_succ, npow_one,
+        npow_succ, npow_one]; poly_ring_r
+  have hR : Λ * npow (npow c 2 * R_dS) 2 = natCast 3 * npow c 4 := by
+    rw [npow_mul_distrib, ← npow_mul, show 2 * 2 = 4 from rfl]
+    calc Λ * (npow c 4 * npow R_dS 2)
+        = (Λ * npow R_dS 2) * npow c 4 := by poly_ring_r
+      _ = natCast 3 * npow c 4 := by rw [hLambdaEq]
   rwa [hL, hR] at hMulΛ
 
-/-- Contrapositive algebraic refutation from the externally supplied Schwarzschild and de Sitter
-    horizon bounds of `desitter_finite_qubit_ceiling`: no radius `R_ball` can enclose a baryonic
-    computer with `c^2 R_dS ≤ 2 G m_B n` inside the de Sitter horizon without collapse. -/
+/-- Contrapositive ordered-ring transitivity corollary of `desitter_finite_qubit_ceiling`:
+    `x < y` and `y ≤ x` are incompatible. -/
 theorem no_unbounded_baryonic_qubits_in_desitter {n R_ball R_dS c G m_B M : R}
     (hc : 0 < c) (hG : 0 < G) (hMass : le (m_B * n) M)
-    (hNoBH : natCast 2 * G * M < ringPow c 2 * R_ball)
+    (hNoBH : natCast 2 * G * M < npow c 2 * R_ball)
     (hHorizon : le R_ball R_dS)
-    (hExceed : le (ringPow c 2 * R_dS) (natCast 2 * G * m_B * n)) : False :=
+    (hExceed : le (npow c 2 * R_dS) (natCast 2 * G * m_B * n)) : False :=
   lt_irrefl _ (lt_of_lt_of_le (desitter_finite_qubit_ceiling hc hG hMass hNoBH hHorizon).1 hExceed)
 
 end RelativisticBaryonicBounds

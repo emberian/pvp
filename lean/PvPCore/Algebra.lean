@@ -237,6 +237,69 @@ theorem CommRingOps.intCast_int (a : Int) : CommRingOps.intCast a = a := by
       rw [CommRingOps.natCast_int]
       rfl
 
+/-! ### Natural Powers in Commutative Rings (`npow`) -/
+
+/-- Natural powers `x^n` in any `CommRingOps` ring (natively reified by `poly_ring_r`). -/
+def npow {R : Type} [CommRingOps R] (x : R) : Nat → R
+  | 0 => 1
+  | n + 1 => npow x n * x
+
+section RingPowers
+
+open CommRingOps
+
+variable {R : Type} [CommRingOps R]
+
+@[simp] theorem npow_zero (x : R) : npow x 0 = 1 := rfl
+theorem npow_succ (x : R) (n : Nat) : npow x (n + 1) = npow x n * x := rfl
+@[simp] theorem npow_one (x : R) : npow x 1 = x := one_mul x
+
+theorem npow_one_base (n : Nat) : npow (1 : R) n = 1 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [npow_succ, ih, one_mul]
+
+theorem npow_add (x : R) (m n : Nat) : npow x (m + n) = npow x m * npow x n := by
+  induction n with
+  | zero => show npow x m = npow x m * 1; rw [mul_one]
+  | succ n ih =>
+      show npow x (m + n) * x = npow x m * (npow x n * x)
+      rw [ih, mul_assoc]
+
+theorem npow_mul (x : R) (m n : Nat) : npow x (m * n) = npow (npow x m) n := by
+  induction n with
+  | zero => rw [Nat.mul_zero, npow_zero, npow_zero]
+  | succ n ih => rw [Nat.mul_succ, npow_add, ih, npow_succ]
+
+theorem npow_mul_distrib (x y : R) (n : Nat) : npow (x * y) n = npow x n * npow y n := by
+  induction n with
+  | zero => rw [npow_zero, npow_zero, npow_zero, one_mul]
+  | succ n ih =>
+      rw [npow_succ, npow_succ, npow_succ, ih]
+      calc (npow x n * npow y n) * (x * y)
+          = npow x n * (npow y n * (x * y)) := mul_assoc _ _ _
+        _ = npow x n * (x * (npow y n * y)) := by rw [mul_left_comm (npow y n) x y]
+        _ = (npow x n * x) * (npow y n * y) := (mul_assoc _ _ _).symm
+
+theorem natCast_pow_eq_npow (a n : Nat) : (natCast (a ^ n) : R) = npow (natCast a) n := by
+  induction n with
+  | zero => exact natCast_one
+  | succ n ih => rw [Nat.pow_succ, natCast_mul, ih, npow_succ]
+
+theorem natCast_two_eq_one_add_one : (natCast 2 : R) = 1 + 1 := by
+  show ((0 : R) + 1) + 1 = 1 + 1; rw [zero_add]
+
+theorem natCast_two_mul_inv2 {inv2 : R} (h2 : inv2 + inv2 = 1) : natCast 2 * inv2 = 1 := by
+  rw [natCast_two_eq_one_add_one, right_distrib, one_mul, h2]
+
+end RingPowers
+
+/-- `Int` powers agree with `npow`. -/
+theorem int_pow_eq_npow (x : Int) (k : Nat) : x ^ k = npow x k := by
+  induction k with
+  | zero => exact Int.pow_zero x
+  | succ k ih => rw [Int.pow_succ, ih]; rfl
+
 /-! ### Linearly Ordered Commutative Rings -/
 
 /-- A linearly ordered commutative ring (strict order presentation), instantiated by `Int` and by
@@ -416,9 +479,91 @@ theorem add_le_add_ord {a b c d : R} (h1 : le a b) (h2 : le c d) : le (a + c) (b
     · exact le_refl _
   exact le_trans hL hR
 
-theorem mul_le_mul_of_nonneg_right_ord {a b c : R} (hab : le a b) (hc : le 0 c) :
+theorem mul_le_mul_of_nonneg_left {c a b : R} (hc : le 0 c) (hab : le a b) :
+    le (c * a) (c * b) :=
+  (le_iff_sub_nonneg _ _).mpr (by rw [← mul_sub]; exact mul_nonneg hc (sub_nonneg_of_le hab))
+
+theorem mul_le_mul_of_nonneg_right {a b c : R} (hab : le a b) (hc : le 0 c) :
     le (a * c) (b * c) :=
   (le_iff_sub_nonneg _ _).mpr (by rw [← sub_mul]; exact mul_nonneg (sub_nonneg_of_le hab) hc)
+
+theorem mul_lt_mul_of_pos_left {c a b : R} (hc : 0 < c) (hab : a < b) : c * a < c * b := by
+  rw [← sub_pos_iff, ← mul_sub]; exact mul_pos hc ((sub_pos_iff b a).mpr hab)
+
+theorem mul_lt_mul_of_pos_right {a b c : R} (hab : a < b) (hc : 0 < c) : a * c < b * c := by
+  rw [← sub_pos_iff, ← sub_mul]; exact mul_pos ((sub_pos_iff b a).mpr hab) hc
+
+theorem lt_of_mul_lt_mul_left_pos {c a b : R} (hc : 0 < c) (h : c * a < c * b) : a < b := by
+  rcases lt_trichotomy a b with hlt | heq | hgt
+  · exact hlt
+  · rw [heq] at h; exact absurd h (lt_irrefl _)
+  · exact absurd (mul_lt_mul_of_pos_left hc hgt) (lt_asymm h)
+
+theorem le_of_mul_le_mul_left_pos {c a b : R} (hc : 0 < c) (h : le (c * a) (c * b)) : le a b := by
+  rcases h with hlt | heq
+  · exact Or.inl (lt_of_mul_lt_mul_left_pos hc hlt)
+  · have hsub : c * (b - a) = 0 := by rw [mul_sub, heq, sub_self]
+    exact Or.inr ((mul_eq_zero hsub).elim
+      (fun hc0 => absurd hc0 (ne_of_lt hc).symm)
+      (fun hba => ((sub_eq_zero_iff b a).mp hba).symm))
+
+theorem le_mul_left_iff {c : R} (hc : 0 < c) (a b : R) : le (c * a) (c * b) ↔ le a b :=
+  ⟨le_of_mul_le_mul_left_pos hc, mul_le_mul_of_nonneg_left (Or.inl hc)⟩
+
+theorem intCast_nonneg_iff (d : Int) : le (0 : R) (intCast d) ↔ 0 ≤ d := by
+  cases d with
+  | ofNat m => exact ⟨fun _ => Int.natCast_nonneg m, fun _ => natCast_nonneg m⟩
+  | negSucc m =>
+      refine ⟨fun h => ?_, fun h => absurd h (by intro h'; cases h')⟩
+      exfalso
+      have hp : (0 : R) < natCast (m + 1) := natCast_pos (Nat.succ_pos m)
+      have hn : (-(natCast (m + 1)) : R) < 0 := (neg_pos_iff _).mp (by rw [neg_neg]; exact hp)
+      exact lt_irrefl (0 : R) (lt_of_le_of_lt h hn)
+
+theorem intCast_le_iff (a b : Int) : le (intCast a : R) (intCast b) ↔ a ≤ b := by
+  rw [le_iff_sub_nonneg, ← intCast_sub, intCast_nonneg_iff]; exact Int.sub_nonneg
+
+theorem npow_nonneg {x : R} (hx : le 0 x) (n : Nat) : le 0 (npow x n) := by
+  induction n with
+  | zero => exact Or.inl zero_lt_one
+  | succ n ih => exact mul_nonneg ih hx
+
+theorem npow_pos {x : R} (hx : 0 < x) (n : Nat) : 0 < npow x n := by
+  induction n with
+  | zero => exact zero_lt_one
+  | succ n ih => exact mul_pos ih hx
+
+theorem npow_le_one {x : R} (hx0 : le 0 x) (hx1 : le x 1) (n : Nat) : le (npow x n) 1 := by
+  induction n with
+  | zero => exact le_refl 1
+  | succ n ih =>
+      have hstep := mul_le_mul_of_nonneg_right ih hx0
+      rw [one_mul] at hstep; exact le_trans hstep hx1
+
+theorem npow_antitone {x : R} (hx0 : le 0 x) (hx1 : le x 1) {j k : Nat} (hjk : j ≤ k) :
+    le (npow x k) (npow x j) := by
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hjk; rw [npow_add]
+  have h1 := mul_le_mul_of_nonneg_left (npow_nonneg hx0 j) (npow_le_one hx0 hx1 d)
+  rwa [mul_one] at h1
+
+theorem npow_mono_nonneg {x y : R} (hx0 : le 0 x) (hxy : le x y) (n : Nat) :
+    le (npow x n) (npow y n) := by
+  have hy0 : le 0 y := le_trans hx0 hxy
+  induction n with
+  | zero => exact le_refl 1
+  | succ n ih =>
+      exact le_trans (mul_le_mul_of_nonneg_right ih hx0)
+        (mul_le_mul_of_nonneg_left (npow_nonneg hy0 n) hxy)
+
+theorem npow_lt_pow_of_lt {x y : R} (hx0 : le 0 x) (hxy : x < y) {n : Nat} (hn : 0 < n) :
+    npow x n < npow y n := by
+  have hy0 : 0 < y := lt_of_le_of_lt hx0 hxy
+  cases n with
+  | zero => exact absurd hn (Nat.lt_irrefl 0)
+  | succ m =>
+      exact lt_of_le_of_lt
+        (mul_le_mul_of_nonneg_right (npow_mono_nonneg hx0 (Or.inl hxy) m) hx0)
+        (mul_lt_mul_of_pos_left (npow_pos hy0 m) hxy)
 
 theorem eq_zero_of_add_self_eq_zero {a : R} (h : a + a = 0) : a = 0 := by
   rcases lt_trichotomy a 0 with ha | ha | ha
@@ -432,7 +577,79 @@ theorem eq_zero_of_add_self_eq_zero {a : R} (h : a + a = 0) : a = 0 := by
 
 end OrderedRingAlgebra
 
-/-! ### Elementary Arithmetic, List, and `Fin` Combinatorics -/
+/-! ### Constructive Integer Absolute Value (`intAbs`) -/
+
+/-- Constructive integer absolute value `|z| : Int`. -/
+def intAbs (z : Int) : Int := if 0 ≤ z then z else -z
+
+theorem intAbs_of_nonneg {z : Int} (h : 0 ≤ z) : intAbs z = z := by
+  unfold intAbs; split <;> omega
+
+theorem intAbs_of_nonpos {z : Int} (h : z ≤ 0) : intAbs z = -z := by
+  unfold intAbs; split <;> omega
+
+theorem intAbs_nonneg (z : Int) : 0 ≤ intAbs z := by
+  unfold intAbs; split <;> omega
+
+theorem intAbs_zero : intAbs 0 = 0 := rfl
+
+theorem intAbs_neg (z : Int) : intAbs (-z) = intAbs z := by
+  unfold intAbs; split <;> split <;> omega
+
+theorem le_intAbs (z : Int) : z ≤ intAbs z := by
+  unfold intAbs; split <;> omega
+
+theorem neg_le_intAbs (z : Int) : -z ≤ intAbs z := by
+  unfold intAbs; split <;> omega
+
+theorem intAbs_le_iff {z b : Int} : intAbs z ≤ b ↔ -b ≤ z ∧ z ≤ b := by
+  unfold intAbs
+  by_cases hz : 0 ≤ z
+  · rw [ite_eq_left hz]
+    exact ⟨fun h => ⟨by omega, h⟩, fun h => h.2⟩
+  · rw [ite_eq_right hz]
+    exact ⟨fun h => ⟨by omega, by omega⟩, fun h => by omega⟩
+
+theorem intAbs_add_le (a b : Int) : intAbs (a + b) ≤ intAbs a + intAbs b := by
+  unfold intAbs; split <;> split <;> split <;> omega
+
+theorem intAbs_sub_le (a b : Int) : intAbs (a - b) ≤ intAbs a + intAbs b := by
+  unfold intAbs; split <;> split <;> split <;> omega
+
+theorem intAbs_mul (a b : Int) : intAbs (a * b) = intAbs a * intAbs b := by
+  by_cases ha : 0 ≤ a
+  · by_cases hb : 0 ≤ b
+    · rw [intAbs_of_nonneg ha, intAbs_of_nonneg hb, intAbs_of_nonneg (Int.mul_nonneg ha hb)]
+    · have hb' : b ≤ 0 := by omega
+      have hmul : a * b ≤ 0 := by
+        have h0 := Int.mul_nonneg ha (show 0 ≤ -b by omega)
+        rw [Int.mul_neg] at h0; omega
+      rw [intAbs_of_nonneg ha, intAbs_of_nonpos hb', intAbs_of_nonpos hmul, Int.mul_neg]
+  · have ha' : a ≤ 0 := by omega
+    by_cases hb : 0 ≤ b
+    · have hmul : a * b ≤ 0 := by
+        have h0 := Int.mul_nonneg (show 0 ≤ -a by omega) hb
+        rw [Int.neg_mul] at h0; omega
+      rw [intAbs_of_nonpos ha', intAbs_of_nonneg hb, intAbs_of_nonpos hmul, Int.neg_mul]
+    · have hb' : b ≤ 0 := by omega
+      have hmul : 0 ≤ a * b := by
+        have h0 := Int.mul_nonneg (show 0 ≤ -a by omega) (show 0 ≤ -b by omega)
+        rw [Int.neg_mul_neg] at h0; exact h0
+      rw [intAbs_of_nonpos ha', intAbs_of_nonpos hb', intAbs_of_nonneg hmul, Int.neg_mul_neg]
+
+theorem intAbs_sq (z : Int) : intAbs z * intAbs z = z * z := by
+  unfold intAbs; split
+  · rfl
+  · exact Int.neg_mul_neg z z
+
+theorem intAbs_add_plus_intAbs_sub (a b : Int) :
+    intAbs (a + b) + intAbs (a - b) = 2 * max (intAbs a) (intAbs b) := by
+  unfold intAbs
+  split <;> split <;> split <;> split <;> omega
+
+/-! ### Elementary Arithmetic, List, Binomial, and `Fin` Combinatorics -/
+
+/-! #### Integer & Power-of-Two Arithmetic -/
 
 theorem int_mul_self_nonneg (a : Int) : 0 ≤ a * a := by
   rcases Int.le_total 0 a with h | h
@@ -454,6 +671,8 @@ theorem add_pow2_lt {n m : Nat} (hm : m < 2 ^ n) : 2 ^ n + m < 2 ^ (n + 1) := by
 
 theorem lt_pow2_succ {n m : Nat} (hm : m < 2 ^ n) : m < 2 ^ (n + 1) := by
   rw [Nat.pow_succ, Nat.mul_two]; omega
+
+/-! #### List Combinatorics -/
 
 theorem list_nodup_filter {α : Type} (p : α → Bool) :
     ∀ {l : List α}, l.Nodup → (l.filter p).Nodup
@@ -498,6 +717,46 @@ theorem length_flatMap_le {α β : Type} (l : List α) (f : α → List β) (B :
       have ha := hB a List.mem_cons_self
       have htl := ih (fun x hx => hB x (List.mem_cons_of_mem a hx))
       omega
+
+/-! #### Constructive Binomial Coefficients (`natChoose`) -/
+
+/-- Constructive binomial coefficient `C(n, k)` in `Nat`. -/
+def natChoose : Nat → Nat → Nat
+  | _, 0 => 1
+  | 0, _ + 1 => 0
+  | n + 1, k + 1 => natChoose n k + natChoose n (k + 1)
+
+theorem natChoose_zero_right (n : Nat) : natChoose n 0 = 1 := by cases n <;> rfl
+
+theorem natChoose_eq_zero_of_lt : ∀ {n k : Nat}, n < k → natChoose n k = 0
+  | 0, 0, h => absurd h (Nat.lt_irrefl 0)
+  | 0, _ + 1, _ => rfl
+  | _ + 1, 0, h => absurd h (Nat.not_lt_zero _)
+  | n + 1, k + 1, h => by
+      simp only [natChoose, natChoose_eq_zero_of_lt (by omega : n < k),
+        natChoose_eq_zero_of_lt (by omega : n < k + 1)]
+
+theorem natChoose_self : ∀ n : Nat, natChoose n n = 1
+  | 0 => rfl
+  | n + 1 => by simp only [natChoose, natChoose_self n, natChoose_eq_zero_of_lt (Nat.lt_succ_self n)]
+
+theorem natChoose_one_right : ∀ n : Nat, natChoose n 1 = n
+  | 0 => rfl
+  | n + 1 => by simp only [natChoose, natChoose_zero_right, natChoose_one_right n]; omega
+
+theorem natChoose_symm : ∀ {n k : Nat}, k ≤ n → natChoose n (n - k) = natChoose n k
+  | 0, 0, _ => rfl
+  | 0, _ + 1, h => absurd h (Nat.not_succ_le_zero _)
+  | n + 1, 0, _ => by simp [natChoose_zero_right, natChoose_self]
+  | n + 1, k + 1, h => by
+      by_cases hk : k = n
+      · subst hk; simp [natChoose_zero_right, natChoose_self]
+      · have hle : k + 1 ≤ n := by omega
+        have hsub : n + 1 - (k + 1) = (n - (k + 1)) + 1 := by omega
+        rw [hsub, natChoose, natChoose, natChoose_symm hle,
+            show n - (k + 1) + 1 = n - k by omega, natChoose_symm (by omega : k ≤ n), Nat.add_comm]
+
+/-! #### `Fin` Indexing, Transpositions, Snoc, & Pigeonhole -/
 
 /-- Transposition swapping indices `a` and `b` in `Fin n`. -/
 def swapFin {n : Nat} (a b : Fin n) (k : Fin n) : Fin n :=
@@ -582,12 +841,21 @@ theorem fin_card_le_of_inj :
             exact Fin.castSucc_inj.mp (hinj _ _ hfeq)
       exact Nat.succ_le_succ (fin_card_le_of_inj g hginj)
 
-/-! ### Finite Sums and Finite Matrices -/
+/-! ### Finite Sums, Counts, Products, and Finite Matrices -/
 
 /-- Structural finite sum over `Fin n`. -/
 def finSum {R : Type} [Zero R] [Add R] : {n : Nat} → (Fin n → R) → R
   | 0, _ => 0
   | n + 1, f => finSum (fun i : Fin n => f i.castSucc) + f (Fin.last n)
+
+/-- Structural Boolean cardinality counter `|{i : Fin n | p i = true}|`. -/
+def finCount {n : Nat} (p : Fin n → Bool) : Nat :=
+  finSum (fun i : Fin n => if p i then 1 else 0)
+
+/-- Structural finite product over `Fin n`. -/
+def finProd {R : Type} [One R] [Mul R] : {n : Nat} → (Fin n → R) → R
+  | 0, _ => 1
+  | n + 1, f => finProd (fun i : Fin n => f i.castSucc) * f (Fin.last n)
 
 /-- Finite `m × n` matrix over `R`. -/
 abbrev Mat (m n : Nat) (R : Type) := Fin m → Fin n → R
@@ -619,6 +887,9 @@ def transpose {m n : Nat} {R : Type} (A : Mat m n R) : Mat n m R :=
 
 def matTrace {n : Nat} {R : Type} [Zero R] [Add R] (A : Mat n n R) : R :=
   finSum (fun i : Fin n => A i i)
+
+def matFinSum {m n k : Nat} {R : Type} [Zero R] [Add R] (F : Fin k → Mat m n R) : Mat m n R :=
+  fun i j => finSum (fun l : Fin k => F l i j)
 
 def matPow {n : Nat} {R : Type} [Zero R] [One R] [Add R] [Mul R]
     (A : Mat n n R) : Nat → Mat n n R
@@ -653,12 +924,12 @@ def vecScale {R : Type} [CommRingOps R] {n : Nat} (c : R) (v : Fin n → R) : Fi
 def basisVec {R : Type} [CommRingOps R] {n : Nat} (k : Fin n) : Fin n → R :=
   fun i => if i = k then 1 else 0
 
-/-- Sign map `{false ↦ 1, true ↦ -1}` from `(Bool, xor)` to `(R, *)`. -/
-def signR {R : Type} [CommRingOps R] (b : Bool) : R :=
+/-- Sign map `{false ↦ 1, true ↦ -1}` into any type with `One` and `Neg`. -/
+def signR {R : Type} [One R] [Neg R] (b : Bool) : R :=
   if b then -1 else 1
 
-theorem signR_false {R : Type} [CommRingOps R] : (signR false : R) = 1 := rfl
-theorem signR_true {R : Type} [CommRingOps R] : (signR true : R) = -1 := rfl
+@[simp] theorem signR_false {R : Type} [One R] [Neg R] : (signR false : R) = 1 := rfl
+@[simp] theorem signR_true {R : Type} [One R] [Neg R] : (signR true : R) = -1 := rfl
 
 theorem signR_xor {R : Type} [CommRingOps R] (a b : Bool) :
     (signR (xor a b) : R) = signR a * signR b := by
@@ -671,6 +942,19 @@ theorem signR_xor {R : Type} [CommRingOps R] (a b : Bool) :
 theorem signR_sq {R : Type} [CommRingOps R] (b : Bool) : (signR b : R) * signR b = 1 := by
   rw [← signR_xor, Bool.xor_self]
   rfl
+
+theorem signR_not {R : Type} [CommRingOps R] (b : Bool) : (signR (!b) : R) = -signR b := by
+  cases b
+  · rfl
+  · show (1 : R) = -(-1); rw [CommRingOps.neg_neg]
+
+theorem signR_ne {R : Type} [CommRingOps R] {a b : Bool} (h : a ≠ b) :
+    (signR a : R) = -signR b := by
+  cases a <;> cases b
+  · exact absurd rfl h
+  · show (1 : R) = -(-1); rw [CommRingOps.neg_neg]
+  · rfl
+  · exact absurd rfl h
 
 /-- Entrywise integer-to-ring cast for matrices. -/
 def intCastMat {R : Type} [CommRingOps R] {m n : Nat} (M : Mat m n Int) : Mat m n R :=
@@ -960,10 +1244,188 @@ theorem finSum_int_elem_le {n : Nat} (f : Fin n → Int) (hf : ∀ i : Fin n, 0 
         have h2 := hf (Fin.last n)
         omega
 
+theorem finSum_intAbs_le :
+    {m : Nat} → (f : Fin m → Int) → intAbs (finSum f) ≤ finSum (fun i => intAbs (f i))
+  | 0, _ => Int.le_refl 0
+  | m + 1, f => by
+      simp only [finSum]
+      have htri := intAbs_add_le (finSum (fun i : Fin m => f i.castSucc)) (f (Fin.last m))
+      have hih := finSum_intAbs_le (fun i : Fin m => f i.castSucc)
+      omega
+
 theorem finSum_nat_zero {n : Nat} : finSum (fun _ : Fin n => (0 : Nat)) = 0 := by
   induction n with
   | zero => rfl
   | succ n ih => simp [finSum, ih]
+
+theorem finSum_nat_congr {n : Nat} {f g : Fin n → Nat} (h : ∀ i, f i = g i) :
+    finSum f = finSum g := by
+  rw [funext h]
+
+theorem finSum_nat_eq_zero {n : Nat} {f : Fin n → Nat} (h : ∀ i, f i = 0) :
+    finSum f = 0 := by
+  rw [finSum_nat_congr h, finSum_nat_zero]
+
+theorem finSum_nat_add {n : Nat} (f g : Fin n → Nat) :
+    finSum (fun i => f i + g i) = finSum f + finSum g := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+      simp only [finSum]
+      rw [ih (fun i => f i.castSucc) (fun i => g i.castSucc)]
+      omega
+
+theorem finSum_nat_mul_left {n : Nat} (c : Nat) (f : Fin n → Nat) :
+    finSum (fun i => c * f i) = c * finSum f := by
+  induction n with
+  | zero => simp [finSum]
+  | succ n ih =>
+      simp only [finSum]
+      rw [ih (fun i => f i.castSucc), Nat.mul_add]
+
+theorem finSum_nat_mul_right {n : Nat} (f : Fin n → Nat) (c : Nat) :
+    finSum (fun i => f i * c) = finSum f * c := by
+  induction n with
+  | zero => simp [finSum]
+  | succ n ih =>
+      simp only [finSum]
+      rw [ih (fun i => f i.castSucc), Nat.add_mul]
+
+theorem finSum_nat_comm {m n : Nat} (f : Fin m → Fin n → Nat) :
+    finSum (fun i => finSum (fun j => f i j)) = finSum (fun j => finSum (fun i => f i j)) := by
+  induction m with
+  | zero => simp [finSum, finSum_nat_zero]
+  | succ m ih =>
+      simp only [finSum]
+      rw [ih (fun i j => f i.castSucc j), ← finSum_nat_add]
+
+/-- Sum of a constant `v` across `Fin n` equals `n * v`. -/
+theorem finSum_nat_const (n v : Nat) : finSum (fun _ : Fin n => v) = n * v := by
+  induction n with
+  | zero => simp [finSum]
+  | succ k ih =>
+      simp only [finSum, ih]
+      rw [Nat.succ_mul]
+
+theorem finSum_nat_le {n : Nat} {f g : Fin n → Nat} (h : ∀ i, f i ≤ g i) :
+    finSum f ≤ finSum g := by
+  induction n with
+  | zero => exact Nat.le_refl 0
+  | succ n ih =>
+      simp only [finSum]
+      have h1 := ih (fun i => h i.castSucc)
+      have h2 := h (Fin.last n)
+      omega
+
+theorem finSum_nat_elem_le {n : Nat} (f : Fin n → Nat) (i : Fin n) :
+    f i ≤ finSum f := by
+  induction n with
+  | zero => exact Fin.elim0 i
+  | succ n ih =>
+      simp only [finSum]
+      refine Fin.lastCases ?_ ?_ i
+      · omega
+      · intro j
+        have h := ih (fun k => f k.castSucc) j
+        omega
+
+theorem finSum_nat_single {n : Nat} (k : Fin n) (v : Nat) :
+    finSum (fun i : Fin n => if i = k then v else 0) = v := by
+  induction n with
+  | zero => exact Fin.elim0 k
+  | succ n ih =>
+      simp only [finSum]
+      refine Fin.lastCases ?_ ?_ k
+      · rw [finSum_nat_eq_zero (fun i => by simp [Fin.castSucc_ne_last i])]
+        simp
+      · intro j
+        have hne : Fin.last n ≠ j.castSucc := (Fin.castSucc_ne_last j).symm
+        simp only [hne, ↓reduceIte, Nat.add_zero]
+        rw [finSum_nat_congr (g := fun i : Fin n => if i = j then v else 0)
+          (fun i => by simp [Fin.castSucc_inj])]
+        exact ih j
+
+theorem finSum_nat_single_right {n : Nat} (k : Fin n) (v : Nat) :
+    finSum (fun i : Fin n => if k = i then v else 0) = v := by
+  rw [finSum_nat_congr (g := fun i : Fin n => if i = k then v else 0)
+    (fun i => by
+      by_cases h : i = k
+      · subst h; simp
+      · simp [h, Ne.symm h])]
+  exact finSum_nat_single k v
+
+theorem finSum_nat_eq_single {n : Nat} (k : Fin n) {f : Fin n → Nat}
+    (h : ∀ i, i ≠ k → f i = 0) : finSum f = f k := by
+  rw [finSum_nat_congr (g := fun i => if i = k then f k else 0)
+    (fun i => by by_cases hi : i = k <;> simp [hi, h i])]
+  exact finSum_nat_single k (f k)
+
+theorem finSum_nat_split {m n : Nat} (f : Fin (m + n) → Nat) :
+    finSum f =
+      finSum (fun i : Fin m => f (Fin.castAdd n i)) +
+      finSum (fun j : Fin n => f (Fin.natAdd m j)) := by
+  induction n with
+  | zero => simp [finSum]
+  | succ n ih =>
+      change finSum (fun k : Fin (m + n) => f k.castSucc) + f (Fin.last (m + n)) =
+        finSum (fun i : Fin m => f (Fin.castAdd (n + 1) i)) +
+        (finSum (fun j : Fin n => f (Fin.natAdd m j.castSucc)) + f (Fin.natAdd m (Fin.last n)))
+      have h1 := ih (fun k : Fin (m + n) => f k.castSucc)
+      have hc : (fun i : Fin m => f (Fin.castAdd n i).castSucc) =
+          (fun i : Fin m => f (Fin.castAdd (n + 1) i)) := funext (fun i => by congr 1)
+      have hn : (fun j : Fin n => f (Fin.natAdd m j).castSucc) =
+          (fun j : Fin n => f (Fin.natAdd m j.castSucc)) := funext (fun j => by congr 1)
+      have hlast : Fin.last (m + n) = Fin.natAdd m (Fin.last n) := by ext; simp
+      rw [h1, hc, hn, hlast]
+      omega
+
+theorem finSum_nat_cast_eq {a b : Nat} (h : a = b) (f : Fin b → Nat) :
+    finSum (fun i : Fin a => f (Fin.cast h i)) = finSum f := by
+  subst h; rfl
+
+theorem finSum_nat_mod_congr {n k : Nat} {f g : Fin n → Nat}
+    (h : ∀ i, f i % k = g i % k) : finSum f % k = finSum g % k := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+      simp only [finSum]
+      rw [Nat.add_mod, ih (fun i => h i.castSucc), h (Fin.last n), ← Nat.add_mod]
+
+theorem finSum_nat_bijection {n : Nat} (f g : Fin n → Fin n)
+    (hleft : ∀ i, g (f i) = i) (hright : ∀ j, f (g j) = j)
+    (val : Fin n → Nat) :
+    finSum (fun i => val (f i)) = finSum val := by
+  calc finSum (fun i => val (f i))
+      = finSum (fun i => finSum (fun j => if j = f i then val j else 0)) := by
+          apply finSum_nat_congr; intro i
+          rw [finSum_nat_congr (g := fun j => if j = f i then val (f i) else 0)
+            (fun j => by by_cases hj : j = f i <;> simp [hj])]
+          exact (finSum_nat_single (f i) (val (f i))).symm
+    _ = finSum (fun j => finSum (fun i => if j = f i then val j else 0)) :=
+          finSum_nat_comm _
+    _ = finSum (fun j => finSum (fun i => if i = g j then val j else 0)) := by
+          apply finSum_nat_congr; intro j
+          apply finSum_nat_congr; intro i
+          have hiff : j = f i ↔ i = g j :=
+            ⟨fun h => by rw [h, hleft], fun h => by rw [h, hright]⟩
+          by_cases h : i = g j
+          · rw [ite_eq_left (hiff.mpr h), ite_eq_left h]
+          · have h' : j ≠ f i := fun hc => h (hiff.mp hc)
+            rw [ite_eq_right h', ite_eq_right h]
+    _ = finSum val := by
+          apply finSum_nat_congr; intro j
+          exact finSum_nat_single (g j) (val j)
+
+theorem finSum_nat_exists_pos :
+    ∀ {n : Nat} (f : Fin n → Nat), 0 < finSum f → ∃ i : Fin n, 0 < f i
+  | 0, _, h => by simp [finSum] at h
+  | n + 1, f, h => by
+      simp only [finSum] at h
+      by_cases hlast : 0 < f (Fin.last n)
+      · exact ⟨Fin.last n, hlast⟩
+      · have hpre : 0 < finSum (fun i : Fin n => f i.castSucc) := by omega
+        obtain ⟨i0, hi0⟩ := finSum_nat_exists_pos (fun i : Fin n => f i.castSucc) hpre
+        exact ⟨i0.castSucc, hi0⟩
 
 theorem finSum_indicator_le_one {n : Nat} {P : Fin n → Prop} [DecidablePred P]
     (huniq : ∀ a b, P a → P b → a = b) :
@@ -974,19 +1436,373 @@ theorem finSum_indicator_le_one {n : Nat} {P : Fin n → Prop} [DecidablePred P]
       simp only [finSum]
       by_cases hlast : P (Fin.last n)
       · have hzero : finSum (fun i : Fin n => if P i.castSucc then 1 else 0) = 0 := by
-          have hall : (fun i : Fin n => if P i.castSucc then 1 else 0) = (fun _ => 0) := by
-            funext i
-            have hni : ¬ P i.castSucc := fun hi =>
-              Fin.castSucc_ne_last i (huniq i.castSucc (Fin.last n) hi hlast)
-            simp [hni]
-          rw [hall]
-          exact finSum_nat_zero
+          apply finSum_nat_eq_zero; intro i
+          have hni : ¬ P i.castSucc := fun hi =>
+            Fin.castSucc_ne_last i (huniq i.castSucc (Fin.last n) hi hlast)
+          simp [hni]
         simp [hlast, hzero]
       · have hprev := ih (P := fun i : Fin n => P i.castSucc)
           (fun a b ha hb => Fin.castSucc_inj.mp (huniq a.castSucc b.castSucc ha hb))
         simp [hlast, hprev]
 
 end FinSumIntNat
+
+/-! ### Boolean Cardinality Counting (`finCount`) & Finite Products (`finProd`) -/
+
+section FinCount
+
+theorem finCount_zero (p : Fin 0 → Bool) : finCount p = 0 := rfl
+
+theorem finCount_succ {n : Nat} (p : Fin (n + 1) → Bool) :
+    finCount p = finCount (fun i : Fin n => p i.castSucc) + (if p (Fin.last n) then 1 else 0) := rfl
+
+theorem finCount_congr {n : Nat} {p q : Fin n → Bool} (h : ∀ i, p i = q i) :
+    finCount p = finCount q := by
+  rw [funext h]
+
+theorem finCount_le {n : Nat} (p : Fin n → Bool) : finCount p ≤ n := by
+  calc finCount p
+      ≤ finSum (fun _ : Fin n => (1 : Nat)) := finSum_nat_le (fun i => by cases p i <;> decide)
+    _ = n := by rw [finSum_nat_const, Nat.mul_one]
+
+theorem finCount_compl {n : Nat} (p : Fin n → Bool) :
+    finCount (fun i => !(p i)) + finCount p = n := by
+  unfold finCount
+  rw [← finSum_nat_add]
+  calc finSum (fun i : Fin n => (if !(p i) then 1 else 0) + (if p i then 1 else 0))
+      = finSum (fun _ : Fin n => (1 : Nat)) :=
+          finSum_nat_congr (fun i => by cases p i <;> rfl)
+    _ = n := by rw [finSum_nat_const, Nat.mul_one]
+
+theorem finCount_add_compl {n : Nat} (p : Fin n → Bool) :
+    finCount p + finCount (fun i => !(p i)) = n := by
+  rw [Nat.add_comm, finCount_compl]
+
+theorem finCount_const_true (n : Nat) : finCount (fun _ : Fin n => true) = n := by
+  unfold finCount; simp [finSum_nat_const]
+
+theorem finCount_const_false (n : Nat) : finCount (fun _ : Fin n => false) = 0 := by
+  unfold finCount; simp [finSum_nat_zero]
+
+theorem finCount_eq_zero_iff : {n : Nat} → (p : Fin n → Bool) →
+    (finCount p = 0 ↔ ∀ i : Fin n, p i = false)
+  | 0, _ => ⟨fun _ i => i.elim0, fun _ => rfl⟩
+  | n + 1, p => by
+      simp only [finCount_succ]
+      have ih := finCount_eq_zero_iff (fun i : Fin n => p i.castSucc)
+      constructor
+      · intro h0 i
+        refine Fin.lastCases ?_ ?_ i
+        · cases hp : p (Fin.last n)
+          · rfl
+          · simp [hp] at h0
+        · intro j
+          have hj0 : finCount (fun k : Fin n => p k.castSucc) = 0 := by
+            cases p (Fin.last n) <;> simp at h0 <;> omega
+          exact ih.mp hj0 j
+      · intro hall
+        rw [ih.mpr (fun j => hall j.castSucc), hall (Fin.last n)]
+        rfl
+
+theorem finCount_eq_card_of_forall_true {n : Nat} (p : Fin n → Bool)
+    (h : ∀ i : Fin n, p i = true) : finCount p = n := by
+  rw [finCount_congr h, finCount_const_true]
+
+theorem finCount_mono {n : Nat} {p q : Fin n → Bool}
+    (h : ∀ i : Fin n, p i = true → q i = true) : finCount p ≤ finCount q := by
+  apply finSum_nat_le; intro i
+  cases hp : p i with
+  | false => exact Nat.zero_le _
+  | true => rw [h i hp]; exact Nat.le_refl 1
+
+theorem exists_true_of_finCount_pos : {n : Nat} → {p : Fin n → Bool} →
+    0 < finCount p → ∃ i : Fin n, p i = true
+  | 0, _, h => absurd h (Nat.lt_irrefl 0)
+  | n + 1, p, h => by
+      simp only [finCount_succ] at h
+      cases hp : p (Fin.last n)
+      · rw [hp] at h
+        simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero] at h
+        obtain ⟨j, hj⟩ := exists_true_of_finCount_pos h
+        exact ⟨j.castSucc, hj⟩
+      · exact ⟨Fin.last n, hp⟩
+
+theorem exists_false_of_finCount_lt {n : Nat} {p : Fin n → Bool}
+    (h : finCount p < n) : ∃ i : Fin n, p i = false := by
+  have hc := finCount_compl p
+  have hpos : 0 < finCount (fun i => !(p i)) := by omega
+  obtain ⟨i, hi⟩ := exists_true_of_finCount_pos hpos
+  refine ⟨i, ?_⟩
+  cases hpi : p i with
+  | false => rfl
+  | true => rw [hpi] at hi; exact absurd hi (by decide)
+
+theorem finCount_single {n : Nat} (k : Fin n) :
+    finCount (fun i : Fin n => decide (i = k)) = 1 := by
+  unfold finCount
+  rw [finSum_nat_congr (g := fun i : Fin n => if i = k then 1 else 0)
+    (fun i => by by_cases h : i = k <;> simp [h])]
+  exact finSum_nat_single k 1
+
+theorem finSum_indicator_eq_natCast_finCount {R : Type} [CommRingOps R] :
+    ∀ {n : Nat} (p : Fin n → Bool),
+      finSum (fun i : Fin n => if p i then (1 : R) else 0) = CommRingOps.natCast (finCount p)
+  | 0, _ => rfl
+  | n + 1, p => by
+      simp only [finSum, finCount_succ, CommRingOps.natCast_add]
+      rw [finSum_indicator_eq_natCast_finCount (fun i : Fin n => p i.castSucc)]
+      cases p (Fin.last n) <;> simp [CommRingOps.natCast_zero, CommRingOps.natCast_one]
+
+end FinCount
+
+section FinProdComb
+
+open CommRingOps
+
+theorem finProd_zero {R : Type} [One R] [Mul R] (f : Fin 0 → R) : finProd f = 1 := rfl
+
+theorem finProd_succ {R : Type} [One R] [Mul R] {n : Nat} (f : Fin (n + 1) → R) :
+    finProd f = finProd (fun i : Fin n => f i.castSucc) * f (Fin.last n) := rfl
+
+theorem finProd_congr {R : Type} [One R] [Mul R] {n : Nat} {f g : Fin n → R}
+    (h : ∀ i, f i = g i) : finProd f = finProd g := by
+  rw [funext h]
+
+theorem finProd_cast_eq {R : Type} [One R] [Mul R] {a b : Nat} (h : a = b) (f : Fin b → R) :
+    finProd (fun i : Fin a => f (Fin.cast h i)) = finProd f := by
+  subst h; rfl
+
+theorem finProd_ones {R : Type} [CommRingOps R] {n : Nat} :
+    finProd (fun _ : Fin n => (1 : R)) = 1 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [finProd, ih, mul_one]
+
+theorem finProd_mul {R : Type} [CommRingOps R] {n : Nat} (f g : Fin n → R) :
+    finProd (fun i => f i * g i) = finProd f * finProd g := by
+  induction n with
+  | zero => exact (one_mul 1).symm
+  | succ n ih =>
+      simp only [finProd]
+      rw [ih (fun i => f i.castSucc) (fun i => g i.castSucc)]
+      calc (finProd (fun i : Fin n => f i.castSucc) * finProd (fun i : Fin n => g i.castSucc)) *
+              (f (Fin.last n) * g (Fin.last n))
+          = finProd (fun i : Fin n => f i.castSucc) *
+              (finProd (fun i : Fin n => g i.castSucc) * (f (Fin.last n) * g (Fin.last n))) :=
+              mul_assoc _ _ _
+        _ = finProd (fun i : Fin n => f i.castSucc) *
+              (f (Fin.last n) * (finProd (fun i : Fin n => g i.castSucc) * g (Fin.last n))) := by
+              rw [mul_left_comm (finProd (fun i : Fin n => g i.castSucc)) (f (Fin.last n))]
+        _ = _ := (mul_assoc _ _ _).symm
+
+theorem finProd_succ_front {R : Type} [CommRingOps R] :
+    ∀ {n : Nat} (f : Fin (n + 1) → R),
+      finProd f = f 0 * finProd (fun i : Fin n => f i.succ)
+  | 0, f => by
+      show (1 : R) * f (Fin.last 0) = f 0 * 1
+      rw [one_mul, mul_one]; rfl
+  | n + 1, f => by
+      change finProd (fun i : Fin (n + 1) => f i.castSucc) * f (Fin.last (n + 1)) =
+        f 0 * (finProd (fun i : Fin n => f i.castSucc.succ) * f (Fin.last n).succ)
+      rw [finProd_succ_front (fun i : Fin (n + 1) => f i.castSucc)]
+      have h0 : ((0 : Fin (n + 1)).castSucc : Fin (n + 2)) = 0 := rfl
+      have hcs : ∀ i : Fin n, (i.succ.castSucc : Fin (n + 2)) = i.castSucc.succ := fun _ => rfl
+      have hlast : (Fin.last (n + 1) : Fin (n + 2)) = (Fin.last n).succ := rfl
+      rw [h0, hlast, mul_assoc, finProd_congr (fun i => congrArg f (hcs i))]
+
+theorem finProd_split {R : Type} [CommRingOps R] {m n : Nat} (f : Fin (m + n) → R) :
+    finProd f = finProd (fun i : Fin m => f (Fin.castAdd n i)) *
+      finProd (fun j : Fin n => f (Fin.natAdd m j)) := by
+  induction n with
+  | zero => show finProd f = finProd _ * 1; rw [mul_one]; rfl
+  | succ n ih =>
+      show finProd (fun i : Fin (m + n) => f i.castSucc) * f (Fin.last (m + n)) = _
+      rw [ih (fun i => f i.castSucc)]
+      simp only [finProd, mul_assoc]
+      rfl
+
+private theorem finProd_replace_mul {R : Type} [CommRingOps R] :
+    {n : Nat} → (f : Fin n → R) → (k : Fin n) → (c d : R) →
+    finProd (fun i => if i = k then c else f i) * d =
+    finProd (fun i => if i = k then d else f i) * c
+  | 0, _, k, _, _ => k.elim0
+  | n + 1, f, k, c, d => by
+      simp only [finProd]
+      refine Fin.lastCases ?_ (fun j => ?_) k
+      · simp only [↓reduceIte]
+        have h1 : (fun i : Fin n => if i.castSucc = Fin.last n then c else f i.castSucc) =
+            (fun i : Fin n => f i.castSucc) := funext fun i => by simp [Fin.castSucc_ne_last i]
+        have h2 : (fun i : Fin n => if i.castSucc = Fin.last n then d else f i.castSucc) =
+            (fun i : Fin n => f i.castSucc) := funext fun i => by simp [Fin.castSucc_ne_last i]
+        rw [h1, h2, mul_assoc, mul_comm c d, ← mul_assoc]
+      · simp only [(Fin.castSucc_ne_last j).symm, ↓reduceIte]
+        have h1 : (fun i : Fin n => if i.castSucc = j.castSucc then c else f i.castSucc) =
+            (fun i : Fin n => if i = j then c else f i.castSucc) :=
+          funext fun i => by simp [Fin.castSucc_inj]
+        have h2 : (fun i : Fin n => if i.castSucc = j.castSucc then d else f i.castSucc) =
+            (fun i : Fin n => if i = j then d else f i.castSucc) :=
+          funext fun i => by simp [Fin.castSucc_inj]
+        rw [h1, h2]
+        have ih := finProd_replace_mul (fun i : Fin n => f i.castSucc) j c d
+        calc (finProd (fun i => if i = j then c else f i.castSucc) * f (Fin.last n)) * d
+            = (finProd (fun i => if i = j then c else f i.castSucc) * d) * f (Fin.last n) := by
+              rw [mul_assoc, mul_comm (f (Fin.last n)) d, ← mul_assoc]
+          _ = (finProd (fun i => if i = j then d else f i.castSucc) * c) * f (Fin.last n) := by
+              rw [ih]
+          _ = (finProd (fun i => if i = j then d else f i.castSucc) * f (Fin.last n)) * c := by
+              rw [mul_assoc, mul_comm c (f (Fin.last n)), ← mul_assoc]
+
+private theorem finProd_swap_last {R : Type} [CommRingOps R] {n : Nat}
+    (f : Fin (n + 1) → R) (p : Fin (n + 1)) :
+    finProd (fun i => f (swapFin p (Fin.last n) i)) = finProd f := by
+  refine Fin.lastCases ?_ (fun j => ?_) p
+  · apply finProd_congr; intro i
+    unfold swapFin
+    by_cases h : i = Fin.last n
+    · subst h; simp
+    · simp [h]
+  · simp only [finProd]
+    have hlast : swapFin j.castSucc (Fin.last n) (Fin.last n) = j.castSucc := by
+      unfold swapFin; simp [(Fin.castSucc_ne_last j).symm]
+    have hpre : (fun i : Fin n => f (swapFin j.castSucc (Fin.last n) i.castSucc)) =
+        (fun i : Fin n => if i = j then f (Fin.last n) else f i.castSucc) := by
+      funext i; unfold swapFin
+      by_cases hij : i = j
+      · subst hij; simp
+      · have hne1 : i.castSucc ≠ j.castSucc := fun h => hij (Fin.castSucc_inj.mp h)
+        simp [hij, hne1, Fin.castSucc_ne_last i]
+    rw [hlast, hpre]
+    have hrep := finProd_replace_mul (fun i : Fin n => f i.castSucc) j (f (Fin.last n)) (f j.castSucc)
+    have hsame : (fun i : Fin n => if i = j then f j.castSucc else f i.castSucc) =
+        (fun i : Fin n => f i.castSucc) := funext fun i => by by_cases hij : i = j <;> simp [hij]
+    rw [hsame] at hrep
+    exact hrep
+
+/-- Bijection invariance of `finProd` over any `CommRingOps R` (`Classical.choice`-free). -/
+theorem finProd_bijection {R : Type} [CommRingOps R] :
+    {n : Nat} → (π πInv : Fin n → Fin n) →
+    (∀ i, πInv (π i) = i) → (∀ j, π (πInv j) = j) →
+    (f : Fin n → R) →
+    finProd (fun i => f (π i)) = finProd f
+  | 0, _, _, _, _, _ => rfl
+  | n + 1, π, πInv, hleft, hright, f => by
+      let p : Fin (n + 1) := π (Fin.last n)
+      let σ : Fin (n + 1) → Fin (n + 1) := swapFin p (Fin.last n)
+      let π1 : Fin (n + 1) → Fin (n + 1) := fun i => σ (π i)
+      let π1Inv : Fin (n + 1) → Fin (n + 1) := fun j => πInv (σ j)
+      have hπ1_last : π1 (Fin.last n) = Fin.last n := by dsimp [π1, σ, p, swapFin]; simp
+      have hπ1_left : ∀ i, π1Inv (π1 i) = i := fun i => by
+        dsimp [π1, π1Inv, σ]; rw [swapFin_involutive, hleft]
+      have hπ1_right : ∀ j, π1 (π1Inv j) = j := fun j => by
+        dsimp [π1, π1Inv, σ]; rw [hright, swapFin_involutive]
+      have hπ1_lt : ∀ i : Fin n, (π1 i.castSucc).val < n := fun i => by
+        have hne : π1 i.castSucc ≠ Fin.last n := fun h => by
+          have h1 := congrArg π1Inv h
+          rw [hπ1_left, ← hπ1_last, hπ1_left] at h1
+          exact Fin.castSucc_ne_last i h1
+        have hlt := (π1 i.castSucc).isLt
+        have hne_val : (π1 i.castSucc).val ≠ n := fun hv => hne (Fin.ext hv)
+        omega
+      have hπ1Inv_lt : ∀ j : Fin n, (π1Inv j.castSucc).val < n := fun j => by
+        have hne : π1Inv j.castSucc ≠ Fin.last n := fun h => by
+          have h1 := congrArg π1 h
+          rw [hπ1_right, hπ1_last] at h1
+          exact Fin.castSucc_ne_last j h1
+        have hlt := (π1Inv j.castSucc).isLt
+        have hne_val : (π1Inv j.castSucc).val ≠ n := fun hv => hne (Fin.ext hv)
+        omega
+      let ρ : Fin n → Fin n := fun i => ⟨(π1 i.castSucc).val, hπ1_lt i⟩
+      let ρInv : Fin n → Fin n := fun j => ⟨(π1Inv j.castSucc).val, hπ1Inv_lt j⟩
+      have hρ_cast : ∀ i : Fin n, (ρ i).castSucc = π1 i.castSucc := fun _ => Fin.ext rfl
+      have hρInv_cast : ∀ j : Fin n, (ρInv j).castSucc = π1Inv j.castSucc := fun _ => Fin.ext rfl
+      have hρ_left : ∀ i, ρInv (ρ i) = i := fun i =>
+        Fin.castSucc_inj.mp (by rw [hρInv_cast, hρ_cast, hπ1_left])
+      have hρ_right : ∀ j, ρ (ρInv j) = j := fun j =>
+        Fin.castSucc_inj.mp (by rw [hρ_cast, hρInv_cast, hπ1_right])
+      let b : Fin (n + 1) → R := fun j => f (σ j)
+      have hf_eq : (fun r : Fin (n + 1) => f (π r)) = (fun r : Fin (n + 1) => b (π1 r)) :=
+        funext fun r => by dsimp [b, π1, σ]; rw [swapFin_involutive]
+      rw [hf_eq]
+      simp only [finProd, hπ1_last]
+      have hpre : (fun r : Fin n => b (π1 r.castSucc)) = (fun r : Fin n => b (ρ r).castSucc) :=
+        funext fun r => by rw [hρ_cast]
+      rw [hpre, finProd_bijection ρ ρInv hρ_left hρ_right (fun j : Fin n => b j.castSucc)]
+      change finProd b = finProd f
+      exact finProd_swap_last f p
+
+theorem finProd_nat_split {m n : Nat} (f : Fin (m + n) → Nat) :
+    finProd f = finProd (fun i : Fin m => f (Fin.castAdd n i)) *
+      finProd (fun j : Fin n => f (Fin.natAdd m j)) := by
+  induction n with
+  | zero => simp [finProd]
+  | succ n ih =>
+      show finProd (fun i : Fin (m + n) => f i.castSucc) * f (Fin.last (m + n)) = _
+      rw [ih (fun i => f i.castSucc)]
+      simp only [finProd, Nat.mul_assoc]
+      rfl
+
+theorem finProd_nat_ones {n : Nat} : finProd (fun _ : Fin n => (1 : Nat)) = 1 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [finProd, ih]
+
+theorem finProd_nat_const {n : Nat} (c : Nat) : finProd (fun _ : Fin n => c) = c ^ n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [finProd, ih, Nat.pow_succ]
+
+theorem finProd_nat_pos {n : Nat} {f : Fin n → Nat} (h : ∀ i, 0 < f i) : 0 < finProd f := by
+  induction n with
+  | zero => exact Nat.zero_lt_one
+  | succ n ih => exact Nat.mul_pos (ih (fun i => h i.castSucc)) (h (Fin.last n))
+
+theorem finProd_nat_le {n : Nat} {f g : Fin n → Nat} (h : ∀ i, f i ≤ g i) :
+    finProd f ≤ finProd g := by
+  induction n with
+  | zero => exact Nat.le_refl 1
+  | succ n ih => exact Nat.mul_le_mul (ih (fun i => h i.castSucc)) (h (Fin.last n))
+
+theorem finProd_int_nonneg {n : Nat} {f : Fin n → Int} (h : ∀ i, 0 ≤ f i) :
+    0 ≤ finProd f := by
+  induction n with
+  | zero => show (0 : Int) ≤ 1; omega
+  | succ n ih =>
+      simp only [finProd]
+      exact Int.mul_nonneg (ih (fun i => h i.castSucc)) (h (Fin.last n))
+
+theorem finProd_int_le_finProd {n : Nat} {f g : Fin n → Int}
+    (hf : ∀ i, 0 ≤ f i) (hle : ∀ i, f i ≤ g i) :
+    finProd f ≤ finProd g := by
+  induction n with
+  | zero => exact Int.le_refl 1
+  | succ n ih =>
+      simp only [finProd]
+      have h1 := ih (fun i => hf i.castSucc) (fun i => hle i.castSucc)
+      have h2 := hle (Fin.last n)
+      have hp1 : 0 ≤ finProd (fun i : Fin n => f i.castSucc) :=
+        finProd_int_nonneg (fun i => hf i.castSucc)
+      have hp2 : 0 ≤ g (Fin.last n) := Int.le_trans (hf (Fin.last n)) h2
+      calc finProd (fun i : Fin n => f i.castSucc) * f (Fin.last n)
+          ≤ finProd (fun i : Fin n => f i.castSucc) * g (Fin.last n) :=
+            Int.mul_le_mul_of_nonneg_left h2 hp1
+        _ ≤ finProd (fun i : Fin n => g i.castSucc) * g (Fin.last n) :=
+            Int.mul_le_mul_of_nonneg_right h1 hp2
+
+theorem finProd_in_unit_interval {R : Type} [LinearOrderedCommRing R] :
+    ∀ {K : Nat} (q : Fin K → R),
+      (∀ k : Fin K, LinearOrderedCommRing.le 0 (q k)) →
+      (∀ k : Fin K, LinearOrderedCommRing.le (q k) 1) →
+      LinearOrderedCommRing.le 0 (finProd q) ∧ LinearOrderedCommRing.le (finProd q) 1
+  | 0, _, _, _ => ⟨Or.inl LinearOrderedCommRing.zero_lt_one, LinearOrderedCommRing.le_refl 1⟩
+  | K + 1, q, h0, h1 => by
+      obtain ⟨ih0, ih1⟩ := finProd_in_unit_interval (fun i : Fin K => q i.castSucc)
+        (fun i => h0 i.castSucc) (fun i => h1 i.castSucc)
+      have hm := mul_le_mul_of_nonneg_left ih0 (h1 (Fin.last K))
+      rw [mul_one] at hm
+      exact ⟨LinearOrderedCommRing.mul_nonneg ih0 (h0 (Fin.last K)),
+        LinearOrderedCommRing.le_trans hm ih1⟩
+
+end FinProdComb
 
 /-! ### Polymorphic Matrix Algebra -/
 
@@ -1149,6 +1965,14 @@ theorem matTrace_scale {n : Nat} (c : R) (A : Mat n n R) :
     matTrace (matScale c A) = c * matTrace A :=
   finSum_mul_left c (fun i => A i i)
 
+theorem matTrace_matId (n : Nat) : matTrace (matId n (R := R)) = natCast n := by
+  unfold matTrace matId; simp only [↓reduceIte]; exact finSum_one n
+
+theorem matTrace_transpose {n : Nat} (A : Mat n n R) : matTrace (transpose A) = matTrace A := rfl
+
+theorem matTrace_matFinSum {n k : Nat} (F : Fin k → Mat n n R) :
+    matTrace (matFinSum F) = finSum (fun l => matTrace (F l)) := finSum_comm _
+
 @[simp] theorem intCastMat_id {n : Nat} : intCastMat (matId n) = (matId n : Mat n n R) := by
   funext i j
   simp only [intCastMat, matId]
@@ -1171,6 +1995,90 @@ end Matrix
 /-- Order-preserving injection `Fin n → Fin (n + 1)` skipping index `c`. -/
 def skipIdx {n : Nat} (c : Fin (n + 1)) (i : Fin n) : Fin (n + 1) :=
   if i.val < c.val then ⟨i.val, by omega⟩ else ⟨i.val + 1, by omega⟩
+
+@[simp] theorem skipIdx_zero {n : Nat} (i : Fin n) : skipIdx 0 i = i.succ := by
+  unfold skipIdx; simp; rfl
+
+@[simp] theorem skipIdx_succ_zero {n : Nat} (c : Fin (n + 1)) : skipIdx c.succ 0 = 0 := by
+  unfold skipIdx; simp
+
+@[simp] theorem skipIdx_succ_succ {n : Nat} (c : Fin (n + 1)) (i : Fin n) :
+    skipIdx c.succ i.succ = (skipIdx c i).succ := by
+  unfold skipIdx
+  have hiff : (i.succ.val < c.succ.val) ↔ (i.val < c.val) := by simp
+  by_cases h : i.val < c.val
+  · have hs : i.succ.val < c.succ.val := hiff.mpr h
+    simp only [h, hs, ↓reduceIte]; rfl
+  · have hs : ¬ i.succ.val < c.succ.val := fun hc => h (hiff.mp hc)
+    simp only [h, hs, ↓reduceIte]; rfl
+
+theorem skipIdx_ne_self {n : Nat} (c : Fin (n + 1)) (i : Fin n) : skipIdx c i ≠ c := by
+  unfold skipIdx; intro h; have hv := congrArg Fin.val h
+  by_cases hi : i.val < c.val <;> simp only [hi, ↓reduceIte] at hv <;> omega
+
+theorem skipIdx_injective {n : Nat} (c : Fin (n + 1)) : Function.Injective (skipIdx c) := by
+  intro i j heq
+  have hv := congrArg Fin.val heq
+  unfold skipIdx at hv
+  by_cases hi : i.val < c.val <;> by_cases hj : j.val < c.val <;>
+    simp only [hi, hj, ↓reduceIte] at hv <;> exact Fin.ext (by omega)
+
+/-- Constructive inverse of `skipIdx c` on any `q ≠ c`. -/
+def predIdx {n : Nat} (c q : Fin (n + 1)) (hne : q ≠ c) : Fin n :=
+  if h : q.val < c.val then ⟨q.val, by omega⟩
+  else ⟨q.val - 1, by
+    have : q.val ≠ c.val := fun hv => hne (Fin.ext hv)
+    omega⟩
+
+theorem skipIdx_predIdx {n : Nat} (c q : Fin (n + 1)) (hne : q ≠ c) :
+    skipIdx c (predIdx c q hne) = q := by
+  have hneVal : q.val ≠ c.val := fun hv => hne (Fin.ext hv)
+  unfold predIdx skipIdx
+  by_cases h : q.val < c.val
+  · simp [h]
+  · have hnotlt : ¬ (q.val - 1 < c.val) := by omega
+    simp only [h, ↓reduceDIte, hnotlt, ↓reduceIte]
+    exact Fin.ext (by dsimp only; omega)
+
+theorem predIdx_skipIdx {n : Nat} (c : Fin (n + 1)) (i : Fin n) :
+    predIdx c (skipIdx c i) (skipIdx_ne_self c i) = i :=
+  skipIdx_injective c (skipIdx_predIdx c (skipIdx c i) (skipIdx_ne_self c i))
+
+/-- Splitting a `Nat` finite sum over `Fin (n + 1)` at any index `p : Fin (n + 1)`. -/
+theorem finSum_nat_split_at {n : Nat} (p : Fin (n + 1)) (f : Fin (n + 1) → Nat) :
+    finSum f = f p + finSum (fun i : Fin n => f (skipIdx p i)) := by
+  have h1 : finSum (fun i : Fin n => f (skipIdx p i)) =
+      finSum (fun u : Fin (n + 1) => if u = p then 0 else f u) := by
+    calc finSum (fun i : Fin n => f (skipIdx p i))
+        = finSum (fun i : Fin n =>
+            finSum (fun u : Fin (n + 1) =>
+              if u = skipIdx p i then f (skipIdx p i) else 0)) := by
+            apply finSum_nat_congr; intro i
+            exact (finSum_nat_single (skipIdx p i) (f (skipIdx p i))).symm
+      _ = finSum (fun u : Fin (n + 1) =>
+            finSum (fun i : Fin n =>
+              if u = skipIdx p i then f (skipIdx p i) else 0)) :=
+            finSum_nat_comm _
+      _ = finSum (fun u : Fin (n + 1) => if u = p then 0 else f u) := by
+            apply finSum_nat_congr; intro u
+            by_cases hup : u = p
+            · subst hup; simp only [↓reduceIte]
+              apply finSum_nat_eq_zero; intro i
+              simp [(skipIdx_ne_self u i).symm]
+            · simp only [hup, ↓reduceIte]
+              let i0 := predIdx p u hup
+              rw [finSum_nat_congr (g := fun i : Fin n => if i = i0 then f u else 0) (fun i => by
+                by_cases hi : i = i0
+                · subst hi
+                  have heq : skipIdx p i0 = u := skipIdx_predIdx p u hup
+                  simp only [heq, ↓reduceIte]
+                · have hne : u ≠ skipIdx p i := fun h =>
+                    hi (skipIdx_injective p ((skipIdx_predIdx p u hup).trans h)).symm
+                  simp [hne, hi])]
+              exact finSum_nat_single i0 (f u)
+  rw [h1, ← finSum_nat_single p (f p), ← finSum_nat_add]
+  apply finSum_nat_congr; intro u
+  by_cases h : u = p <;> simp [h]
 
 /-- Alternating sign `(-1)^k` in any ring with `One` and `Neg`. -/
 def altSign {R : Type} [One R] [Neg R] (k : Nat) : R :=
@@ -1260,6 +2168,25 @@ theorem altSign_succ (n : Nat) : (altSign (n + 1) : R) = -altSign n := by
   · have h0 : n % 2 ≠ 0 := by omega
     have h1 : (n + 1) % 2 = 0 := by omega
     simp only [h0, h1, ↓reduceIte, neg_neg]
+
+theorem altSign_add (a b : Nat) : (altSign (a + b) : R) = altSign a * altSign b := by
+  induction b with
+  | zero => simp [altSign, mul_one]
+  | succ b ih => rw [Nat.add_succ, altSign_succ, ih, altSign_succ, mul_neg]
+
+theorem altSign_sq (a : Nat) : (altSign a : R) * altSign a = 1 := by
+  induction a with
+  | zero => exact one_mul 1
+  | succ a ih => rw [altSign_succ, neg_mul_neg, ih]
+
+theorem altSign_dual_neg {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
+    (altSign (skipIdx j q).val * altSign (dualIdx j q).val : R) =
+      -(altSign j.val * altSign q.val) := by
+  unfold skipIdx dualIdx
+  by_cases h : q.val < j.val <;> simp only [h, ↓reduceIte, ↓reduceDIte]
+  · conv => rhs; rw [show j.val = (j.val - 1) + 1 by omega, altSign_succ]
+    rw [neg_mul, neg_neg, mul_comm]
+  · rw [altSign_succ, neg_mul, mul_comm]
 
 /-- Reindexing a double sum over `Fin (m + 1) × Fin m` by the involution `(skipIdx j q, dualIdx j q)`. -/
 theorem finSum_double_dualInv {m : Nat} (G : Fin (m + 1) → Fin m → R) :

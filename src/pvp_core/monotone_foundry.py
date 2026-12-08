@@ -45,23 +45,6 @@ from .goi import exec_goi_dyadic, exec_goi_float
 # =============================================================================
 
 
-def _assemble_dyadic_blocks(blocks: Sequence[Sequence[DyadicMat]]) -> DyadicMat:
-    """Assemble a 2D grid of DyadicMat blocks into a single canonical DyadicMat."""
-    k = max(blk.k for row in blocks for blk in row)
-    a_rows = []
-    b_rows = []
-    for row in blocks:
-        a_row = []
-        b_row = []
-        for blk in row:
-            scale = 1 << (k - blk.k)
-            a_row.append(blk.A * scale)
-            b_row.append(blk.B * scale)
-        a_rows.append(a_row)
-        b_rows.append(b_row)
-    return DyadicMat(np.block(a_rows), np.block(b_rows), k)
-
-
 def householder_reflection(r: DyadicMat | np.ndarray) -> DyadicMat | np.ndarray:
     """Construct R(r) = I_{k+1} - 2 w w^T = [[0, r^T], [r, I_k - r r^T]] for unit r in S^{k-1},
     where w = (1/sqrt(2)) [1, -r]^T. Note that sqrt(2) cancels in 2 w w^T, so R(r) lies in
@@ -71,7 +54,7 @@ def householder_reflection(r: DyadicMat | np.ndarray) -> DyadicMat | np.ndarray:
         if r.shape[1] != 1:
             raise ValueError(f"Expected column vector (k, 1), got {r.shape}")
         k = r.shape[0]
-        return _assemble_dyadic_blocks(
+        return DyadicMat.from_blocks(
             [
                 [DyadicMat.zeros(1, 1), r.T],
                 [r, DyadicMat.eye(k) - (r @ r.T)],
@@ -96,7 +79,7 @@ def householder_lift(V: DyadicMat | np.ndarray, r: DyadicMat | np.ndarray) -> Dy
             raise ValueError(f"Expected r shape {(k, 1)}, got {r.shape}")
         c = V @ r
         W = V @ (DyadicMat.eye(k) - (r @ r.T))
-        return _assemble_dyadic_blocks([[DyadicMat.zeros(1, 1), r.T], [c, W]])
+        return DyadicMat.from_blocks([[DyadicMat.zeros(1, 1), r.T], [c, W]])
 
     V_arr = np.asarray(V, dtype=float)
     r_arr = np.asarray(r, dtype=float).reshape(-1, 1)

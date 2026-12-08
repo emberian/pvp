@@ -1,62 +1,30 @@
 use std::cell::Cell;
 use std::time::Instant;
 
-use pvp_core_rs::extremal_forr_crypt::{
-    AnfPoly, Robp, SplitMix64, build_cnf_dual_copy_perm, build_cubic_tensor_slices,
-    build_dillon_ps_ap_n8, build_even_parity_groups_robp, build_read_once_cnf_robp,
-    combine_cubic_slice, compute_linear_derivative_chain_v2, corank2_kernel_rank_harvest_attack,
-    exact_forr_sum_fwht, fwht_in_place, gf2_rank, gf2m_pow, gold_apn_anf_coords, gold_apn_inv_exp,
-    is_in_completed_mm_exact, linear_chain_dickson_arf_attack, primitive_poly,
-    random_anf_of_degree, solve_extremal_forr_robp, verify_width3_contraction_exact,
-    width2_cp_decomp, width2_permuted_forr_exact, GirishServedioInstance, GoldApnCubicInstance,
+use pvp_core_rs::common::{
+    SplitMix64, exact_2forr_sum_fwht, fwht, gf2m_pow, gf2m_prim_poly,
 };
-
-fn random_perm(n: usize, rng: &mut SplitMix64) -> Vec<usize> {
-    let mut p: Vec<usize> = (0..n).collect();
-    for i in (1..n).rev() {
-        let j = rng.next_usize(i + 1);
-        p.swap(i, j);
-    }
-    p
-}
-
-fn random_robp(width: usize, n: usize, rng: &mut SplitMix64) -> Robp {
-    let mut step = Vec::with_capacity(n);
-    for _ in 0..n {
-        let mut t0 = vec![0usize; width];
-        let mut t1 = vec![0usize; width];
-        for s in 0..width {
-            t0[s] = rng.next_usize(width);
-            t1[s] = rng.next_usize(width);
-        }
-        step.push([t0, t1]);
-    }
-    let mut out = vec![false; width];
-    for s in 0..width {
-        out[s] = (rng.next_u64() & 1) != 0;
-    }
-    // Ensure non-constant output if width >= 2.
-    if width >= 2 && out.iter().all(|&b| b == out[0]) {
-        out[1] = !out[0];
-    }
-    Robp {
-        width,
-        init: rng.next_usize(width),
-        step,
-        out,
-    }
-}
+use pvp_core_rs::extremal_forr_crypt::{
+    AnfPoly, build_cnf_dual_copy_perm, build_cubic_tensor_slices, build_dillon_ps_ap_n8,
+    build_even_parity_groups_robp, build_read_once_cnf_robp, combine_cubic_slice,
+    compute_linear_derivative_chain_v2, corank2_kernel_rank_harvest_attack, gf2_rank,
+    gold_apn_anf_coords, gold_apn_inv_exp, is_in_completed_mm_exact,
+    linear_chain_dickson_arf_attack, random_anf_of_degree, solve_extremal_forr_robp,
+    verify_width3_contraction_exact, width2_cp_decomp, width2_permuted_forr_exact,
+    GirishServedioInstance, GoldApnCubicInstance,
+};
+use pvp_core_rs::robp_forr::Robp;
 
 /// Builds a rich non-degenerate width-2 ROBP mixing parity toggles and conditional resets
 /// so that CP-rank is non-trivial (produces non-power-of-2 Forrelation sums).
 fn rich_width2_robp(n: usize, rng: &mut SplitMix64) -> Robp {
     // Catalog of non-trivial 2-state transitions: id, flip, const0, const1.
     let maps: [[usize; 2]; 4] = [[0, 1], [1, 0], [0, 0], [1, 1]];
-    let mut step = Vec::with_capacity(n);
+    let mut trans = Vec::with_capacity(n);
     for i in 0..n {
         // Alternate mostly-bijective layers with conditional single-bit resets.
         let (m0, m1) = if i % 2 == 1 {
-            let r = rng.next_usize(2); // 0 or 1
+            let r = rng.next_usize(2);
             let p = rng.next_usize(2);
             if (rng.next_u64() & 1) == 0 {
                 (maps[p], maps[2 + r])
@@ -66,14 +34,9 @@ fn rich_width2_robp(n: usize, rng: &mut SplitMix64) -> Robp {
         } else {
             (maps[rng.next_usize(2)], maps[rng.next_usize(2)])
         };
-        step.push([m0.to_vec(), m1.to_vec()]);
+        trans.push(vec![[m0[0], m1[0]], [m0[1], m1[1]]]);
     }
-    Robp {
-        width: 2,
-        init: rng.next_usize(2),
-        step,
-        out: vec![false, true],
-    }
+    Robp::new_identity(2, rng.next_usize(2), trans, vec![false, true])
 }
 
 #[test]
@@ -87,14 +50,14 @@ fn test_width2_cp_rank_and_permuted_forr_exact() {
             rich_width2_robp(n, &mut rng)
         } else if trial == 23 {
             // Constant width-2 ROBP edge case.
-            let mut r = random_robp(2, n, &mut rng);
-            r.out = vec![true, true];
+            let mut r = Robp::random(n, 2, (0..n).collect(), &mut rng);
+            r.accept = vec![true, true];
             r
         } else {
-            random_robp(2, n, &mut rng)
+            Robp::random(n, 2, (0..n).collect(), &mut rng)
         };
-        let g = random_robp(5, n, &mut rng);
-        let perm = random_perm(n, &mut rng);
+        let g = Robp::random(n, 5, (0..n).collect(), &mut rng);
+        let perm = rng.random_perm(n);
 
         let terms = width2_cp_decomp(&f);
         assert!(
@@ -105,7 +68,8 @@ fn test_width2_cp_rank_and_permuted_forr_exact() {
         );
 
         let fast_sum = width2_permuted_forr_exact(&f, &g, &perm);
-        let brute_sum = exact_forr_sum_fwht(&f, &g, &perm);
+        let g_perm = g.with_order(perm.clone()).unwrap();
+        let brute_sum = exact_2forr_sum_fwht(n, |x| f.eval_u64(x), |y| g_perm.eval_u64(y));
         assert_eq!(
             fast_sum, brute_sum,
             "trial {}: fast {} != brute {}",
@@ -114,7 +78,7 @@ fn test_width2_cp_rank_and_permuted_forr_exact() {
 
         // Verify Fourier L1 bound: sum_y |f_hat(y)| <= (N + 1) * 2^N.
         let mut f_hat = f.truth_table_pm1();
-        fwht_in_place(&mut f_hat);
+        fwht(&mut f_hat);
         let l1_scaled: i128 = f_hat.iter().map(|v| v.abs()).sum();
         assert!(
             l1_scaled <= ((n as i128) + 1) * (1i128 << n),
@@ -138,8 +102,8 @@ fn test_width2_cp_rank_and_permuted_forr_exact() {
     // Large N = 40 stress test (exact O(N^2 * w_g), where 2^40 FWHT is intractable).
     let n_big = 40usize;
     let f_big = rich_width2_robp(n_big, &mut rng);
-    let g_big = random_robp(6, n_big, &mut rng);
-    let perm_big = random_perm(n_big, &mut rng);
+    let g_big = Robp::random(n_big, 6, (0..n_big).collect(), &mut rng);
+    let perm_big = rng.random_perm(n_big);
     let t0 = Instant::now();
     let s_big = width2_permuted_forr_exact(&f_big, &g_big, &perm_big);
     let dt = t0.elapsed();
@@ -182,10 +146,10 @@ fn test_width3_cnf_dual_copy_gapp_and_k4_vertex_cover() {
     ];
     let (f1, vars1) = build_read_once_cnf_robp(&cnf3);
     let (gs1, perm1) = build_cnf_dual_copy_perm(&vars1, 4);
-    let g1 = build_even_parity_groups_robp(&gs1);
+    let g1 = build_even_parity_groups_robp(&gs1).with_order(perm1).unwrap();
     let (sat1, psi0_1) = count_sat(&cnf3, 4);
-    let s1_exact = exact_forr_sum_fwht(&f1, &g1, &perm1);
     let n1 = vars1.len();
+    let s1_exact = exact_2forr_sum_fwht(n1, |x| f1.eval_u64(x), |y| g1.eval_u64(y));
     let s1_formula = (1i128 << (n1 - 4 + 2)) * sat1 - (1i128 << n1) * (1 + 2 * psi0_1);
     assert_eq!(s1_exact, s1_formula);
 
@@ -201,12 +165,14 @@ fn test_width3_cnf_dual_copy_gapp_and_k4_vertex_cover() {
     ];
     let (f_k4, vars_k4) = build_read_once_cnf_robp(&k4_edges);
     let (gs_k4, perm_k4) = build_cnf_dual_copy_perm(&vars_k4, 4);
-    assert_eq!(gs_k4, vec![3, 3, 3, 3]); // Pure fixed g_{EVEN_3}!
-    let g_k4 = build_even_parity_groups_robp(&gs_k4);
+    assert_eq!(gs_k4, vec![3, 3, 3, 3]);
+    let g_k4 = build_even_parity_groups_robp(&gs_k4)
+        .with_order(perm_k4)
+        .unwrap();
     let (vc_k4, psi0_k4) = count_sat(&k4_edges, 4);
     assert_eq!(vc_k4, 5);
     assert_eq!(psi0_k4, 0);
-    let s_k4 = exact_forr_sum_fwht(&f_k4, &g_k4, &perm_k4);
+    let s_k4 = exact_2forr_sum_fwht(vars_k4.len(), |x| f_k4.eval_u64(x), |y| g_k4.eval_u64(y));
     assert_eq!(s_k4, (1i128 << 10) * 5 - (1i128 << 12));
     assert_eq!(s_k4, 1024);
 
@@ -216,7 +182,7 @@ fn test_width3_cnf_dual_copy_gapp_and_k4_vertex_cover() {
     // Choose Phi_A with 4 solutions, Phi_B with 3 solutions (and neither satisfied at 0^3 => Psi(0^4)=0).
     let phi_a: Vec<Vec<(usize, bool)>> = vec![
         vec![(0, false), (1, false)], // x0 | x1 (6 sols)
-        vec![(2, false)],             // x2 (3 sols with x0|x1 => 3 sols!)
+        vec![(2, false)],             // x2 (3 sols with x0|x1 => 3 sols)
     ];
     let phi_b: Vec<Vec<(usize, bool)>> = vec![
         vec![(0, false), (1, false)], // x0 | x1 (6 sols)
@@ -234,12 +200,14 @@ fn test_width3_cnf_dual_copy_gapp_and_k4_vertex_cover() {
     }
     let (f_gap, vars_gap) = build_read_once_cnf_robp(&gap_clauses);
     let (gs_gap, perm_gap) = build_cnf_dual_copy_perm(&vars_gap, 4);
-    let g_gap = build_even_parity_groups_robp(&gs_gap);
+    let g_gap = build_even_parity_groups_robp(&gs_gap)
+        .with_order(perm_gap)
+        .unwrap();
     let (sat_gap, psi0_gap) = count_sat(&gap_clauses, 4);
     assert_eq!(sat_gap, 3 + 6);
     assert_eq!(psi0_gap, 0);
-    let s_gap = exact_forr_sum_fwht(&f_gap, &g_gap, &perm_gap);
     let n_gap = vars_gap.len();
+    let s_gap = exact_2forr_sum_fwht(n_gap, |x| f_gap.eval_u64(x), |y| g_gap.eval_u64(y));
     assert_eq!(
         s_gap,
         (1i128 << (n_gap - 4 + 2)) * sat_gap - (1i128 << n_gap)
@@ -296,40 +264,28 @@ fn test_extremal_forr_robp_single_sided_collapse() {
         let c0 = (rng.next_u64() & 1) as u8;
         let sigma = (rng.next_u64() & 1) as u8;
 
-        let mut step = Vec::with_capacity(n);
+        let mut trans = Vec::with_capacity(n);
         for i in 0..n {
             let ai = ((a_shift >> i) & 1) as usize;
-            let mut t0 = vec![0usize; 4];
-            let mut t1 = vec![0usize; 4];
+            let mut tbl = vec![[0usize; 2]; 4];
             for s in 0..4 {
                 let par = s >> 1;
                 let prev = s & 1;
                 for b in 0..2 {
                     let next_s = if i % 2 == 0 {
-                        // First bit of pair: add ai*b to parity, store prev = b.
                         let new_par = par ^ (ai & b);
                         (new_par << 1) | b
                     } else {
-                        // Second bit of pair: add (prev & b) ^ (ai & b) to parity, clear prev = 0.
                         let new_par = par ^ (prev & b) ^ (ai & b);
                         new_par << 1
                     };
-                    if b == 0 {
-                        t0[s] = next_s;
-                    } else {
-                        t1[s] = next_s;
-                    }
+                    tbl[s][b] = next_s;
                 }
             }
-            step.push([t0, t1]);
+            trans.push(tbl);
         }
-        let out = vec![c0 != 0, c0 != 0, c0 == 0, c0 == 0];
-        let robp = Robp {
-            width: 4,
-            init: 0,
-            step,
-            out,
-        };
+        let accept = vec![c0 != 0, c0 != 0, c0 == 0, c0 == 0];
+        let robp = Robp::new_identity(4, 0, trans, accept);
 
         // Exact analytical dual at 0^n: sum_x (-1)^{x0 x1 ^ a0 x0 ^ a1 x1} = 2 * (-1)^{a0 a1}.
         let mut expected_f_dual_0 = c0;
@@ -340,7 +296,7 @@ fn test_extremal_forr_robp_single_sided_collapse() {
         }
         if n <= 10 {
             let mut f_hat = robp.truth_table_pm1();
-            fwht_in_place(&mut f_hat);
+            fwht(&mut f_hat);
             let target = 1i128 << m;
             assert!(f_hat.iter().all(|v| v.abs() == target));
             assert_eq!(f_hat[0], if expected_f_dual_0 != 0 { -target } else { target });
@@ -443,7 +399,7 @@ fn test_linear_chain_dickson_arf_gs26_100pct() {
 fn test_corank2_kernel_rank_harvest_gold_apn_100pct() {
     // 1. Verify Gold APN ANF coordinate formulas and inverse exponents for m = 5 and m = 7.
     for &m in &[5usize, 7] {
-        let poly = primitive_poly(m);
+        let poly = gf2m_prim_poly(m);
         let inv_exp = gold_apn_inv_exp(m);
         let coords = gold_apn_anf_coords(m, poly);
         for z in 0..(1u64 << m) {

@@ -14,22 +14,12 @@
 //! 5. Exact `O(N 2^{2 sqrt(N)})` 2D brickwall slice-contraction solver for irreducibly crossed
 //!    4-permutation instances (including non-Clifford cubic intra-row phases).
 
-use crate::robp_forr::{Robp, bsign, fwht_i128};
+use crate::common::{SplitMix64, bsign, fwht};
+use crate::robp_forr::Robp;
 use crate::robp_kforr_bpp::{
-    BppEstimate, FourForrVarianceProbe, I256, RobpFourierSampler, SplitMix64,
-    probe_4forr_samplers, robp_permuted_bent_matching,
+    BppEstimate, FourForrVarianceProbe, I256, RobpFourierSampler, probe_4forr_samplers,
+    robp_permuted_bent_matching,
 };
-
-/// Evaluate a `Robp` on an arbitrary-length Boolean slice `x` (`x.len() == p.n`).
-#[inline]
-pub fn eval_robp_slice(p: &Robp, x: &[bool]) -> bool {
-    let mut s = p.start;
-    for layer in 0..p.n {
-        let b = usize::from(x[p.order[layer]]);
-        s = p.trans[layer][s][b];
-    }
-    p.accept[s]
-}
 
 // ============================================================================
 // Section 1: Exact O(N w_3 w_4) Right-Paired Transfer Evaluator H_{3,4,int}(y)
@@ -548,72 +538,6 @@ pub fn robp_disjoint_ccz_shifted_width4(
     Ok(robp)
 }
 
-/// Width-3 ROBP computing a read-once CNF: conjunction of disjoint clauses, where each clause
-/// is a slice of literal polarities (`false` = positive literal `u_e`, `true` = negated `!u_e`).
-pub fn robp_read_once_cnf_width3(clauses: &[Vec<bool>], order: Vec<usize>) -> Result<Robp, String> {
-    let m: usize = clauses.iter().map(|c| c.len()).sum();
-    if order.len() != m {
-        return Err(format!("order length {} != total literals {}", order.len(), m));
-    }
-    // States: 0 = dead (previous clause failed), 1 = current clause unsat, 2 = current clause sat.
-    let mut trans = Vec::with_capacity(m);
-    let mut has_empty = false;
-    for clause in clauses {
-        if clause.is_empty() {
-            has_empty = true;
-            continue;
-        }
-        let len = clause.len();
-        for (idx, &neg) in clause.iter().enumerate() {
-            let is_last = idx + 1 == len;
-            let mut tbl = vec![[0usize; 2]; 3];
-            for bit in 0..2usize {
-                let lit_true = (bit == 1) ^ neg;
-                // From state 0 (dead): stays 0
-                tbl[0][bit] = 0;
-                if is_last {
-                    // Clause ends: state 1 survives only if lit_true; state 2 already satisfied.
-                    // Both reset to state 1 for next clause (or accept at end).
-                    tbl[1][bit] = if lit_true { 2 } else { 0 };
-                    tbl[2][bit] = 2;
-                } else {
-                    // Within clause: if this is the first literal of a new clause (idx == 0),
-                    // both state 1 and state 2 represent "all prior clauses satisfied".
-                    if idx == 0 {
-                        let nxt = if lit_true { 2 } else { 1 };
-                        tbl[1][bit] = nxt;
-                        tbl[2][bit] = nxt;
-                    } else {
-                        tbl[1][bit] = if lit_true { 2 } else { 1 };
-                        tbl[2][bit] = 2;
-                    }
-                }
-            }
-            // Handle single-literal clause cleanly (idx == 0 and is_last)
-            if len == 1 {
-                for bit in 0..2usize {
-                    let lit_true = (bit == 1) ^ neg;
-                    tbl[0][bit] = 0;
-                    tbl[1][bit] = if lit_true { 2 } else { 0 };
-                    tbl[2][bit] = if lit_true { 2 } else { 0 };
-                }
-            }
-            trans.push(tbl);
-        }
-    }
-    let start = if has_empty { 0 } else { 2 };
-    let robp = Robp {
-        n: m,
-        width: 3,
-        order,
-        start,
-        trans,
-        accept: vec![false, false, true],
-    };
-    robp.validate()?;
-    Ok(robp)
-}
-
 /// Width-3 ROBP computing the `COPY` conjunction of disjoint equality blocks: all bits inside
 /// each block of size `block_sizes[v]` must be equal (`u_{start} == ... == u_{end-1}`).
 pub fn robp_copy_blocks_width3(block_sizes: &[usize], order: Vec<usize>) -> Result<Robp, String> {
@@ -703,7 +627,7 @@ pub fn build_width3_cnf_copy_pair(
         }
     }
     let m = occ_idx;
-    let g2 = robp_read_once_cnf_width3(&clause_negs, (0..m).collect())?;
+    let g2 = Robp::read_once_cnf_width3(&clause_negs, (0..m).collect())?;
     let block_sizes: Vec<usize> = var_occs.iter().map(|v| v.len()).collect();
     let copy_order: Vec<usize> = var_occs.into_iter().flatten().collect();
     let g3 = robp_copy_blocks_width3(&block_sizes, copy_order)?;
@@ -863,12 +787,12 @@ pub fn exact_right_half_table_fwht(p3: &Robp, p4: &Robp) -> Vec<i128> {
     for (w, slot) in w4.iter_mut().enumerate() {
         *slot = bsign(p4.eval_u64(w as u64));
     }
-    fwht_i128(&mut w4);
+    fwht(&mut w4);
     let mut g = vec![0i128; size];
     for z in 0..size {
         g[z] = bsign(p3.eval_u64(z as u64)) * w4[z];
     }
-    fwht_i128(&mut g);
+    fwht(&mut g);
     g
 }
 
@@ -942,7 +866,7 @@ pub fn run_three_perm_vs_crossed_contrast(
 
     let bpp_3p = estimate_4forr_three_perm_bpp(
         &f1,
-        |y| eval_robp_slice(&f2, y),
+        |y| f2.eval_slice(y),
         &f3_paired,
         &f4_paired,
         9,
@@ -955,8 +879,8 @@ pub fn run_three_perm_vs_crossed_contrast(
     let f3_crossed = robp_permuted_bent_matching(m, deterministic_perm(n, seed ^ 0x5555))?;
     let crossed_probe = probe_4forr_samplers(
         &bm_id,
-        |y| eval_robp_slice(&f2, y),
-        |z| eval_robp_slice(&f3_crossed, z),
+        |y| f2.eval_slice(y),
+        |z| f3_crossed.eval_slice(z),
         &bm_id,
         outer_samples,
         16,

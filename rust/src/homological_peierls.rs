@@ -10,6 +10,8 @@
 //! - Classical 0-form Ising droplet surface tension `2 d m^{d-1}`, quantum `(d, k)` string paths
 //!   (barrier 2 in `d ∈ {2, 3}`), and 4D `(2, 2)` Toric Code `4m` membranes + girth-4 meta-checks.
 
+use crate::common::BitVec;
+
 /// Bit-packed binary matrix over `F_2` storing each row as `Vec<u64>` words.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct F2BitMatrix {
@@ -121,91 +123,6 @@ impl F2BitMatrix {
     }
 }
 
-/// Bit-packed `F_2` chain vector in `C_k(T_ℓ^d)`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct F2Chain {
-    pub ncells: usize,
-    pub words: Vec<u64>,
-}
-
-impl F2Chain {
-    pub fn zeros(ncells: usize) -> Self {
-        Self {
-            ncells,
-            words: vec![0u64; ncells.div_ceil(64)],
-        }
-    }
-
-    #[inline]
-    pub fn toggle(&mut self, idx: usize) {
-        debug_assert!(idx < self.ncells);
-        self.words[idx >> 6] ^= 1u64 << (idx & 63);
-    }
-
-    #[inline]
-    pub fn set(&mut self, idx: usize, val: bool) {
-        debug_assert!(idx < self.ncells);
-        if val {
-            self.words[idx >> 6] |= 1u64 << (idx & 63);
-        } else {
-            self.words[idx >> 6] &= !(1u64 << (idx & 63));
-        }
-    }
-
-    #[inline]
-    pub fn get(&self, idx: usize) -> bool {
-        debug_assert!(idx < self.ncells);
-        ((self.words[idx >> 6] >> (idx & 63)) & 1) != 0
-    }
-
-    pub fn weight(&self) -> usize {
-        self.words.iter().map(|w| w.count_ones() as usize).sum()
-    }
-
-    pub fn is_zero(&self) -> bool {
-        self.words.iter().all(|&w| w == 0)
-    }
-
-    pub fn xor_with(&self, other: &Self) -> Self {
-        assert_eq!(self.ncells, other.ncells);
-        let words = self
-            .words
-            .iter()
-            .zip(&other.words)
-            .map(|(&a, &b)| a ^ b)
-            .collect();
-        Self {
-            ncells: self.ncells,
-            words,
-        }
-    }
-
-    pub fn inner_f2(&self, other: &Self) -> bool {
-        assert_eq!(self.ncells, other.ncells);
-        let mut parity = 0u32;
-        for (&a, &b) in self.words.iter().zip(&other.words) {
-            parity ^= (a & b).count_ones() & 1;
-        }
-        parity != 0
-    }
-
-    pub fn active_indices(&self) -> Vec<usize> {
-        let mut out = Vec::with_capacity(self.weight());
-        for (w_idx, &word) in self.words.iter().enumerate() {
-            let mut w = word;
-            while w != 0 {
-                let bit = w.trailing_zeros() as usize;
-                let idx = (w_idx << 6) + bit;
-                if idx < self.ncells {
-                    out.push(idx);
-                }
-                w &= w - 1;
-            }
-        }
-        out
-    }
-}
-
 /// Sparse representation of a linear map `C_src -> C_dst` over `F_2`:
 /// stores for each source basis cell its sorted list of target cell indices.
 #[derive(Clone, Debug)]
@@ -216,10 +133,10 @@ pub struct SparseF2Map {
 }
 
 impl SparseF2Map {
-    pub fn apply(&self, x: &F2Chain) -> F2Chain {
-        assert_eq!(x.ncells, self.ncols);
-        let mut out = F2Chain::zeros(self.nrows);
-        for (w_idx, &word) in x.words.iter().enumerate() {
+    pub fn apply(&self, x: &BitVec) -> BitVec {
+        assert_eq!(x.len(), self.ncols);
+        let mut out = BitVec::zeros(self.nrows);
+        for (w_idx, &word) in x.words().iter().enumerate() {
             let mut w = word;
             while w != 0 {
                 let bit = w.trailing_zeros() as usize;
@@ -236,9 +153,9 @@ impl SparseF2Map {
     }
 
     /// Apply transpose `M^T : C_dst -> C_src`.
-    pub fn apply_transpose(&self, y: &F2Chain) -> F2Chain {
-        assert_eq!(y.ncells, self.nrows);
-        let mut out = F2Chain::zeros(self.ncols);
+    pub fn apply_transpose(&self, y: &BitVec) -> BitVec {
+        assert_eq!(y.len(), self.nrows);
+        let mut out = BitVec::zeros(self.ncols);
         for (col, rows) in self.cols.iter().enumerate() {
             let mut parity = false;
             for &r in rows {
@@ -464,10 +381,10 @@ impl CubicalTorusComplex {
     }
 
     /// Cubical Poincaré–Hodge duality `★ : C_k(T_ℓ^d) -> C_{d-k}(T_ℓ^d)` (`(m, x) ↦ (¬m, rev(x))`).
-    pub fn poincare_dual(&self, k: usize, c: &F2Chain) -> F2Chain {
-        assert_eq!(c.ncells, self.num_cells(k));
+    pub fn poincare_dual(&self, k: usize, c: &BitVec) -> BitVec {
+        assert_eq!(c.len(), self.num_cells(k));
         let full_mask = (1u32 << self.d) - 1;
-        let mut out = F2Chain::zeros(self.num_cells(self.d - k));
+        let mut out = BitVec::zeros(self.num_cells(self.d - k));
         for cell_idx in c.active_indices() {
             let (mask, v) = self.decode_cell(k, cell_idx);
             let dual_mask = full_mask ^ mask;
@@ -506,9 +423,9 @@ impl CubicalTorusComplex {
     }
 
     /// Classical 0-form Ising droplet `D_{d,ℓ,m} ∈ C_0(T_ℓ^d)`: `∀ i, x_i < m`.
-    pub fn ising_droplet(&self, m: usize) -> F2Chain {
+    pub fn ising_droplet(&self, m: usize) -> BitVec {
         assert!(m <= self.l);
-        let mut c = F2Chain::zeros(self.num_cells(0));
+        let mut c = BitVec::zeros(self.num_cells(0));
         for v in 0..self.n_vertices {
             let coords = self.decode_vertex(v);
             if coords.iter().all(|&x| x < m) {
@@ -519,9 +436,9 @@ impl CubicalTorusComplex {
     }
 
     /// Open (or closed when `m = ℓ`) `k = 1` string `γ_m ∈ C_1(T_ℓ^d)` along axis `0`.
-    pub fn open_string_k1(&self, m: usize) -> F2Chain {
+    pub fn open_string_k1(&self, m: usize) -> BitVec {
         assert!(m <= self.l);
-        let mut c = F2Chain::zeros(self.num_cells(1));
+        let mut c = BitVec::zeros(self.num_cells(1));
         let mut coords = vec![0usize; self.d];
         for t in 0..m {
             coords[0] = t;
@@ -532,8 +449,8 @@ impl CubicalTorusComplex {
     }
 
     /// Dual sheet 1-cocycle `S_0^* ∈ C_1(T_ℓ^d)`: all axis-`0` edges at `x_0 = 0`.
-    pub fn dual_sheet_k1(&self) -> F2Chain {
-        let mut c = F2Chain::zeros(self.num_cells(1));
+    pub fn dual_sheet_k1(&self) -> BitVec {
+        let mut c = BitVec::zeros(self.num_cells(1));
         for v in 0..self.n_vertices {
             if v % self.l == 0 {
                 c.set(self.encode_cell(1u32, v), true);
@@ -544,9 +461,9 @@ impl CubicalTorusComplex {
 
     /// `m × m` open (or closed when `m = ℓ`) 2-membrane `M_m ∈ C_2(T_ℓ^d)` (`d >= 2`)
     /// in the `(0, 1)` coordinate plane at `x_2 = ... = x_{d-1} = 0`.
-    pub fn open_membrane_k2(&self, m: usize) -> F2Chain {
+    pub fn open_membrane_k2(&self, m: usize) -> BitVec {
         assert!(self.d >= 2 && m <= self.l);
-        let mut c = F2Chain::zeros(self.num_cells(2));
+        let mut c = BitVec::zeros(self.num_cells(2));
         let mut coords = vec![0usize; self.d];
         for x0 in 0..m {
             for x1 in 0..m {
@@ -560,9 +477,9 @@ impl CubicalTorusComplex {
     }
 
     /// Dual 2-cocycle sheet `S_{01}^* ∈ C_2(T_ℓ^d)` (`d >= 2`): all `(0, 1)`-plaquettes at `x_0 = x_1 = 0`.
-    pub fn dual_sheet_k2(&self) -> F2Chain {
+    pub fn dual_sheet_k2(&self) -> BitVec {
         assert!(self.d >= 2);
-        let mut c = F2Chain::zeros(self.num_cells(2));
+        let mut c = BitVec::zeros(self.num_cells(2));
         for v in 0..self.n_vertices {
             let coords = self.decode_vertex(v);
             if coords[0] == 0 && coords[1] == 0 {
@@ -570,28 +487,6 @@ impl CubicalTorusComplex {
             }
         }
         c
-    }
-}
-
-/// Deterministic XorShift64* PRNG for reproducible randomized homology & girth-4 audits.
-pub struct SplitRng64(u64);
-
-impl SplitRng64 {
-    pub fn new(seed: u64) -> Self {
-        Self(if seed == 0 { 0x9E37_79B9_7F4A_7C15 } else { seed })
-    }
-
-    pub fn next_u64(&mut self) -> u64 {
-        let mut x = self.0;
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        self.0 = x;
-        x.wrapping_mul(0x2545_F491_4F6C_DD1D)
-    }
-
-    pub fn gen_range(&mut self, bound: usize) -> usize {
-        (self.next_u64() as usize) % bound
     }
 }
 

@@ -8,31 +8,21 @@
 //! and exact simulation of the logarithmic-clean-space Phase-Kickback Coherent-OR
 //! catalytic decision cascade on concrete `LMT00` heavy-tail Euler-tour instances.
 
-use crate::extremal_forr_crypt::{gf2m_mul, gf2m_pow, gf2m_trace, SplitMix64};
-use crate::psap_kloosterman_frontier::fwht_f64_normalized;
+use crate::common::{
+    KloostermanUnitary, PhaseModulation, SplitMix64, gf2m_mul, gf2m_pow, gf2m_prim_poly,
+    symmetric_max_eigenpair, tridiag_max_eigenpair, vec_norm,
+};
 
 // ============================================================================
 // 1. Prime-Degree Finite Fields GF(2^p) (p in {5, 7, 11, 13}) + Composite c = 4
 // ============================================================================
 
-/// Primitive irreducible polynomial (including bit `1 << deg`) for `GF(2^deg)`.
-pub fn prime_field_poly(deg: usize) -> u64 {
-    match deg {
-        4 => 0b1_0011,              // x^4 + x + 1 (composite reference)
-        5 => 0b10_0101,             // x^5 + x^2 + 1
-        7 => 0b1000_0011,           // x^7 + x + 1
-        11 => 0b1000_0000_0101,     // x^11 + x^2 + 1
-        13 => 0b10_0000_0001_1011,  // x^13 + x^4 + x^3 + x + 1
-        _ => panic!("unsupported GF(2^deg) degree {}", deg),
-    }
-}
-
-/// Verifies that `prime_field_poly(deg)` defines a genuine field of order `2^deg`
+/// Verifies that `gf2m_prim_poly(deg)` defines a genuine field of order `2^deg`
 /// with generator `x = 2` of exact multiplicative order `2^deg - 1`, and that
 /// `x -> x^{2^deg - 2}` (with `0 -> 0`) is a strict multiplicative inverse involution.
 pub fn verify_prime_field_inversion(deg: usize) -> bool {
     let dim = 1usize << deg;
-    let mod_poly = prime_field_poly(deg);
+    let mod_poly = gf2m_prim_poly(deg);
     let order = (1u64 << deg) - 1;
     let inv_exp = order - 1;
 
@@ -68,247 +58,8 @@ pub fn verify_prime_field_inversion(deg: usize) -> bool {
 // 2. Explicit SPACE[O(log p)]-Uniform Prime-p Kloosterman Unitary Families
 // ============================================================================
 
-/// Diagonal phase modulation family for `W = H^{\otimes p} D_phi U_inv H^{\otimes p}`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PhaseModulation {
-    /// Pure linear trace phase `Tr(alpha * x)`.
-    PureTrace { alpha: u64 },
-    /// Rotated semi-bent quadratic phase `sum_{i=0}^{(p-3)/2} x_{2i+rot} x_{2i+1+rot} ^ Tr(alpha * x)`.
-    SemiBent { alpha: u64, rot: usize },
-    /// Cubic-monomial trace phase `Tr(alpha * x^3 + beta * x)` (algebraic degree 2, rotating radical `alpha^{-1}`).
-    CubicTrace { alpha: u64, beta: u64 },
-    /// Degree-3 Boolean phase `Tr(alpha * x^7 + beta * x)`.
-    Deg3Trace { alpha: u64, beta: u64 },
-    /// Combined semi-bent + cubic trace `q_{sb, rot}(x) ^ Tr(alpha * x^3)`.
-    SemiBentCubic { alpha: u64, rot: usize },
-    /// Pure Hadamard Clifford baseline `H^{\otimes p}` (no inversion or nonlinear phase).
-    CliffordHadamard,
-    /// Product Clifford `H^{\otimes (p-1)} \otimes I_1` (retains Lagrangian 2-planes on `p = 5`).
-    CliffordHadamardTensorI,
-}
-
-/// Matrix-free real orthogonal scrambler on `p` qubits (`N = 2^p`).
-#[derive(Clone, Debug)]
-pub struct PrimeKloostermanUnitary {
-    pub p: usize,
-    pub dim: usize,
-    pub mod_poly: u64,
-    pub kind: PhaseModulation,
-    pub inv_table: Vec<usize>,
-    pub phase_signs: Vec<f64>,
-    pub trace_shift_u: Option<usize>,
-}
-
-/// Evaluates the rotated semi-bent quadratic form on `p` bits (`p` odd):
-/// `q_{sb, rot}(x) = XOR_{i=0}^{(p-3)/2} (x_{(2i + rot) mod p} & x_{(2i + 1 + rot) mod p})`.
-#[inline]
-pub fn eval_semi_bent_odd(p: usize, rot: usize, x: u64) -> u8 {
-    let pairs = (p - 1) / 2;
-    let mut acc = 0u8;
-    for i in 0..pairs {
-        let a = (2 * i + rot) % p;
-        let b = (2 * i + 1 + rot) % p;
-        let xa = ((x >> a) & 1) as u8;
-        let xb = ((x >> b) & 1) as u8;
-        acc ^= xa & xb;
-    }
-    acc
-}
-
-impl PrimeKloostermanUnitary {
-    pub fn build(p: usize, kind: PhaseModulation) -> Self {
-        assert!(p >= 4 && p <= 13);
-        let dim = 1usize << p;
-        let mod_poly = prime_field_poly(p);
-        let inv_exp = (1u64 << p) - 2;
-
-        let mut inv_table = vec![0usize; dim];
-        for x in 1..dim {
-            inv_table[x] = gf2m_pow(x as u64, inv_exp, p, mod_poly) as usize;
-        }
-
-        let mut phase_signs = vec![1.0f64; dim];
-        let mut trace_shift_u = None;
-
-        match kind {
-            PhaseModulation::PureTrace { alpha } => {
-                for x in 0..dim {
-                    if gf2m_trace(gf2m_mul(alpha, x as u64, p, mod_poly), p, mod_poly) != 0 {
-                        phase_signs[x] = -1.0;
-                    }
-                }
-                let mut t_alpha = 0usize;
-                for bit in 0..p {
-                    if gf2m_trace(gf2m_mul(alpha, 1u64 << bit, p, mod_poly), p, mod_poly) != 0 {
-                        t_alpha |= 1usize << bit;
-                    }
-                }
-                trace_shift_u = Some(t_alpha);
-            }
-            PhaseModulation::SemiBent { alpha, rot } => {
-                assert!(p % 2 == 1, "SemiBent requires odd dimension p");
-                for x in 0..dim {
-                    let xu = x as u64;
-                    let q = eval_semi_bent_odd(p, rot, xu);
-                    let lin = if alpha == 0 {
-                        0
-                    } else {
-                        gf2m_trace(gf2m_mul(alpha, xu, p, mod_poly), p, mod_poly)
-                    };
-                    if (q ^ lin) != 0 {
-                        phase_signs[x] = -1.0;
-                    }
-                }
-            }
-            PhaseModulation::CubicTrace { alpha, beta } => {
-                for x in 0..dim {
-                    let xu = x as u64;
-                    let x2 = gf2m_mul(xu, xu, p, mod_poly);
-                    let x3 = gf2m_mul(x2, xu, p, mod_poly);
-                    let c_bit = gf2m_trace(gf2m_mul(alpha, x3, p, mod_poly), p, mod_poly);
-                    let l_bit = if beta == 0 {
-                        0
-                    } else {
-                        gf2m_trace(gf2m_mul(beta, xu, p, mod_poly), p, mod_poly)
-                    };
-                    if (c_bit ^ l_bit) != 0 {
-                        phase_signs[x] = -1.0;
-                    }
-                }
-            }
-            PhaseModulation::Deg3Trace { alpha, beta } => {
-                for x in 0..dim {
-                    let xu = x as u64;
-                    let x7 = gf2m_pow(xu, 7, p, mod_poly);
-                    let d_bit = gf2m_trace(gf2m_mul(alpha, x7, p, mod_poly), p, mod_poly);
-                    let l_bit = if beta == 0 {
-                        0
-                    } else {
-                        gf2m_trace(gf2m_mul(beta, xu, p, mod_poly), p, mod_poly)
-                    };
-                    if (d_bit ^ l_bit) != 0 {
-                        phase_signs[x] = -1.0;
-                    }
-                }
-            }
-            PhaseModulation::SemiBentCubic { alpha, rot } => {
-                assert!(p % 2 == 1, "SemiBentCubic requires odd dimension p");
-                for x in 0..dim {
-                    let xu = x as u64;
-                    let q = eval_semi_bent_odd(p, rot, xu);
-                    let x3 = gf2m_pow(xu, 3, p, mod_poly);
-                    let c_bit = gf2m_trace(gf2m_mul(alpha, x3, p, mod_poly), p, mod_poly);
-                    if (q ^ c_bit) != 0 {
-                        phase_signs[x] = -1.0;
-                    }
-                }
-            }
-            PhaseModulation::CliffordHadamard | PhaseModulation::CliffordHadamardTensorI => {}
-        }
-
-        Self {
-            p,
-            dim,
-            mod_poly,
-            kind,
-            inv_table,
-            phase_signs,
-            trace_shift_u,
-        }
-    }
-
-    /// Applies `v -> W v` in `O(p 2^p)` operations.
-    pub fn apply(&self, input: &[f64], out: &mut [f64]) {
-        debug_assert_eq!(input.len(), self.dim);
-        debug_assert_eq!(out.len(), self.dim);
-        match self.kind {
-            PhaseModulation::CliffordHadamard => {
-                out.copy_from_slice(input);
-                fwht_f64_normalized(out);
-            }
-            PhaseModulation::CliffordHadamardTensorI => {
-                // Applies H^{\otimes (p-1)} on low (p-1) bits, identity on bit (p-1).
-                let half = self.dim >> 1;
-                out.copy_from_slice(input);
-                fwht_f64_normalized(&mut out[0..half]);
-                fwht_f64_normalized(&mut out[half..self.dim]);
-            }
-            _ => {
-                let mut tmp = input.to_vec();
-                fwht_f64_normalized(&mut tmp);
-                for x in 0..self.dim {
-                    out[x] = self.phase_signs[x] * tmp[self.inv_table[x]];
-                }
-                fwht_f64_normalized(out);
-            }
-        }
-    }
-
-    /// Applies `v -> W^T v` in `O(p 2^p)` operations.
-    pub fn apply_transpose(&self, input: &[f64], out: &mut [f64]) {
-        debug_assert_eq!(input.len(), self.dim);
-        debug_assert_eq!(out.len(), self.dim);
-        match self.kind {
-            PhaseModulation::CliffordHadamard | PhaseModulation::CliffordHadamardTensorI => {
-                self.apply(input, out);
-            }
-            _ => {
-                let mut tmp = input.to_vec();
-                fwht_f64_normalized(&mut tmp);
-                for x in 0..self.dim {
-                    let y = self.inv_table[x];
-                    out[x] = self.phase_signs[y] * tmp[y];
-                }
-                fwht_f64_normalized(out);
-            }
-        }
-    }
-
-    /// Materializes the dense `N x N` matrix `W[u * N + v] = <u | W | v>` (for small `p <= 8`).
-    pub fn to_dense(&self) -> Vec<f64> {
-        let mut mat = vec![0.0f64; self.dim * self.dim];
-        let mut col_in = vec![0.0f64; self.dim];
-        let mut col_out = vec![0.0f64; self.dim];
-        for v in 0..self.dim {
-            col_in.fill(0.0);
-            col_in[v] = 1.0;
-            self.apply(&col_in, &mut col_out);
-            for u in 0..self.dim {
-                mat[u * self.dim + v] = col_out[u];
-            }
-        }
-        mat
-    }
-
-    /// Exact maximum entry magnitude `(max_all, max_off_spike)`.
-    pub fn max_entry_amplitude(&self, full_scan: bool) -> (f64, f64) {
-        let mut col_in = vec![0.0f64; self.dim];
-        let mut col_out = vec![0.0f64; self.dim];
-        let mut max_all = 0.0f64;
-        let mut max_off_spike = 0.0f64;
-        let step_count = if full_scan { self.dim } else { 64.min(self.dim) };
-        for s in 0..step_count {
-            let v = if full_scan { s } else { (s * 131) % self.dim };
-            col_in.fill(0.0);
-            col_in[v] = 1.0;
-            self.apply(&col_in, &mut col_out);
-            for u in 0..self.dim {
-                let a = col_out[u].abs();
-                if a > max_all {
-                    max_all = a;
-                }
-                let is_spike = self.trace_shift_u == Some(u) && v == 0;
-                if !is_spike && a > max_off_spike {
-                    max_off_spike = a;
-                }
-            }
-        }
-        (max_all, max_off_spike)
-    }
-}
-
 /// Builds the canonical `p`-element alternating cyclic basis family for prime `p`.
-pub fn build_alternating_family(p: usize, family_kind: &str) -> Vec<PrimeKloostermanUnitary> {
+pub fn build_alternating_family(p: usize, family_kind: &str) -> Vec<KloostermanUnitary> {
     (0..p)
         .map(|j| {
             let alpha = 1u64 << j;
@@ -326,7 +77,7 @@ pub fn build_alternating_family(p: usize, family_kind: &str) -> Vec<PrimeKlooste
                 "semibent_cubic" => PhaseModulation::SemiBentCubic { alpha, rot: j },
                 _ => panic!("unknown family_kind {}", family_kind),
             };
-            PrimeKloostermanUnitary::build(p, kind)
+            KloostermanUnitary::build(p, kind)
         })
         .collect()
 }
@@ -335,12 +86,9 @@ pub fn build_alternating_family(p: usize, family_kind: &str) -> Vec<PrimeKlooste
 // 3. Linear Algebra Helpers & Matrix-Free Sequential Product Lanczos
 // ============================================================================
 
-pub use crate::common::symmetric_max_eigenpair;
-use crate::common::{tridiag_max_eigenpair, vec_norm};
-
 /// Applies the sequential operator `R_seq = Pi_B K_{m-1} Pi_B ... Pi_B K_0 Pi_B` to `input`.
 pub fn apply_sequential_chain(
-    chain: &[&PrimeKloostermanUnitary],
+    chain: &[&KloostermanUnitary],
     mask_b: &[bool],
     input: &[f64],
     out: &mut [f64],
@@ -364,7 +112,7 @@ pub fn apply_sequential_chain(
 
 /// Applies the adjoint `R_seq^T = Pi_B K_0^T Pi_B ... Pi_B K_{m-1}^T Pi_B` to `input`.
 pub fn apply_sequential_chain_transpose(
-    chain: &[&PrimeKloostermanUnitary],
+    chain: &[&KloostermanUnitary],
     mask_b: &[bool],
     input: &[f64],
     out: &mut [f64],
@@ -389,7 +137,7 @@ pub fn apply_sequential_chain_transpose(
 /// Computes exact largest singular value `||Pi_B K_{m-1} Pi_B ... Pi_B K_0 Pi_B||_op`
 /// and right singular vector `v` (supported on `B`) via matrix-free symmetric Lanczos.
 pub fn sequential_chain_op_norm_and_vec(
-    chain: &[&PrimeKloostermanUnitary],
+    chain: &[&KloostermanUnitary],
     mask_b: &[bool],
     iters: usize,
 ) -> (f64, Vec<f64>) {
@@ -476,7 +224,7 @@ pub fn sequential_chain_op_norm_and_vec(
 /// `R_m = Pi_B K_m Pi_B K_{m-1} ... Pi_B K_1` (note: NO trailing `Pi_B` on the right,
 /// since the initial catalyst state `|psi>` is unconstrained in `C^D`).
 pub fn unconstrained_residual_op_norm_and_vec(
-    chain: &[&PrimeKloostermanUnitary],
+    chain: &[&KloostermanUnitary],
     mask_b: &[bool],
     iters: usize,
 ) -> (f64, Vec<f64>) {
@@ -829,7 +577,7 @@ pub fn exhaustive_gf32_2planes(dense_w: &[f64]) -> (f64, f64, [usize; 4]) {
 /// scoring every coordinate `i in [N]` by its exact multi-layer energy concentration
 /// `sum_j (y_j[i]^2 + w_j[i]^2)`.
 pub fn adversarial_chain_bad_set(
-    chain: &[&PrimeKloostermanUnitary],
+    chain: &[&KloostermanUnitary],
     target_size: usize,
     restarts: usize,
     rounds: usize,
@@ -1119,7 +867,7 @@ pub struct CatalyticCascadeSimResult {
 ///   2. `V_j^{bare} = Swap_{0, j+1} otimes (I - Q_bare) + I_{m+1} otimes Q_bare`,
 ///      where `Q_bare = Pi_B` if `f_x = true` and `Q_bare = I_D` if `f_x = false`.
 pub fn simulate_phase_kickback_cascade_pure(
-    chain: &[&PrimeKloostermanUnitary],
+    chain: &[&KloostermanUnitary],
     bad_mask: &[bool],
     f_x: bool,
     psi: &[f64],
@@ -1239,7 +987,7 @@ pub fn simulate_phase_kickback_cascade_pure(
 /// `F_EPR = |<f_x, 0, Phi^+ | (U_dec otimes I_R) | 0, 0, Phi^+>|^2` by exact
 /// basis linearity over `|tau>_C otimes |tau>_R`, using `O(m D^2 log D)` time.
 pub fn simulate_phase_kickback_cascade_epr(
-    chain: &[&PrimeKloostermanUnitary],
+    chain: &[&KloostermanUnitary],
     bad_mask: &[bool],
     f_x: bool,
 ) -> (f64, f64, f64) {
@@ -1502,7 +1250,7 @@ pub fn multiplicative_subgroup_mask(p: usize, ord: u64) -> Vec<bool> {
     let dim = 1usize << p;
     let total_ord = (1u64 << p) - 1;
     assert_eq!(total_ord % ord, 0, "ord must divide 2^p - 1");
-    let mod_poly = prime_field_poly(p);
+    let mod_poly = gf2m_prim_poly(p);
     let step_exp = total_ord / ord;
     let g = gf2m_pow(2, step_exp, p, mod_poly);
     let mut mask = vec![false; dim];
@@ -1520,7 +1268,7 @@ pub fn multiplicative_subgroup_mask(p: usize, ord: u64) -> Vec<bool> {
 /// Because `W_j W_{j-1}^T = X_{t_j ^ t_{j-1}}`, this equals `1` if and only if
 /// `intersect_{j} (B ^ t_j)` is nonempty, and `0` otherwise.
 pub fn parallel_pure_shift_residual_norm(
-    family: &[PrimeKloostermanUnitary],
+    family: &[KloostermanUnitary],
     mask_b: &[bool],
 ) -> f64 {
     let dim = mask_b.len();

@@ -456,7 +456,7 @@ def robpk_2forrEstimatorInt {n : Nat} (f g : (Fin n → Bool) → Bool) (y : Fin
     `(1/√2)^{3n} * cubeSum X_int = twoForrAmplitude f g`. -/
 theorem robpk_2forr_estimator_expectation {n : Nat} (f g : (Fin n → Bool) → Bool) :
     cubeSum (robpk_2forrEstimatorInt f g) = phaseSum (forrelationPhase f g) ∧
-    npow invSqrt2Q (3 * n) * intCast (cubeSum (robpk_2forrEstimatorInt f g)) = twoForrAmplitude f g := by
+    npow DyadicQ.invSqrt2 (3 * n) * intCast (cubeSum (robpk_2forrEstimatorInt f g)) = twoForrAmplitude f g := by
   have h1 : cubeSum (robpk_2forrEstimatorInt f g) = phaseSum (forrelationPhase f g) :=
     (forrelation_eq_walsh_dot f g).symm
   refine ⟨h1, ?_⟩
@@ -468,7 +468,7 @@ theorem robpk_2forr_estimator_expectation {n : Nat} (f g : (Fin n → Bool) → 
 theorem robpk_2forr_estimator_second_moment_eq_one {n : Nat} (f g : (Fin n → Bool) → Bool) :
     cubeSum (fun y => robpk_2forrEstimatorInt f g y * robpk_2forrEstimatorInt f g y) =
       (2 ^ (2 * n) : Int) ∧
-    npow halfQ (2 * n) *
+    npow DyadicQ.half (2 * n) *
       intCast (cubeSum (fun y => robpk_2forrEstimatorInt f g y * robpk_2forrEstimatorInt f g y)) =
       (1 : DyadicQ) := by
   have hsq : ∀ y : Fin n → Bool,
@@ -486,19 +486,19 @@ theorem robpk_2forr_estimator_second_moment_eq_one {n : Nat} (f g : (Fin n → B
     exact walsh_parseval_int f
   refine ⟨h1, ?_⟩
   rw [h1]
-  have h2pow_half : ∀ r : Nat, npow halfQ r * (intCast ((2 ^ r : Nat) : Int) : DyadicQ) = 1 := by
+  have h2pow_half : ∀ r : Nat, npow DyadicQ.half r * (intCast ((2 ^ r : Nat) : Int) : DyadicQ) = 1 := by
     intro r; induction r with
     | zero => change (1 : DyadicQ) * intCast 1 = 1; rw [intCast_one, one_mul]
     | succ k ih =>
         rw [Nat.pow_succ, Int.natCast_mul, intCast_mul]
-        have hnp : npow halfQ (k + 1) = npow halfQ k * halfQ := rfl
-        have h2h : halfQ * (intCast ((2 : Nat) : Int) : DyadicQ) = 1 := by
+        have hnp : npow DyadicQ.half (k + 1) = npow DyadicQ.half k * DyadicQ.half := rfl
+        have h2h : DyadicQ.half * (intCast ((2 : Nat) : Int) : DyadicQ) = 1 := by
           show DyadicQ.mk Dyadic.half * DyadicQ.mk (Dyadic.ofInt 2) = 1
           rw [← DyadicQ.mk_mul, ← DyadicQ.mk_one]; exact Quotient.sound (by decide)
         rw [hnp]
-        calc npow halfQ k * halfQ * (intCast ((2 ^ k : Nat) : Int) * intCast ((2 : Nat) : Int))
-            = (npow halfQ k * intCast ((2 ^ k : Nat) : Int)) *
-              (halfQ * intCast ((2 : Nat) : Int)) := by poly_ring_r
+        calc npow DyadicQ.half k * DyadicQ.half * (intCast ((2 ^ k : Nat) : Int) * intCast ((2 : Nat) : Int))
+            = (npow DyadicQ.half k * intCast ((2 ^ k : Nat) : Int)) *
+              (DyadicQ.half * intCast ((2 : Nat) : Int)) := by poly_ring_r
           _ = 1 := by rw [ih, h2h, one_mul]
   have hcast : ((2 ^ (2 * n) : Int) : Int) = ((2 ^ (2 * n) : Nat) : Int) := by norm_cast
   rw [hcast]
@@ -575,40 +575,40 @@ theorem robpk_2forrBadBatch_iff_dyadic {n B : Nat} (f g : (Fin n → Bool) → B
     robpk_2forrBadBatch f g ε_num ε_den ys ↔
       le ((intCast (B : Int) : DyadicQ) * intCast ε_num * ((intCast (B : Int) : DyadicQ) * intCast ε_num))
          ((intCast ε_den : DyadicQ) *
-            (finSum (fun j : Fin B => npow invSqrt2Q n * intCast (robpk_2forrEstimatorInt f g (ys j))) -
+            (finSum (fun j : Fin B => npow DyadicQ.invSqrt2 n * intCast (robpk_2forrEstimatorInt f g (ys j))) -
              intCast (B : Int) * twoForrAmplitude f g) *
           ((intCast ε_den : DyadicQ) *
-            (finSum (fun j : Fin B => npow invSqrt2Q n * intCast (robpk_2forrEstimatorInt f g (ys j))) -
+            (finSum (fun j : Fin B => npow DyadicQ.invSqrt2 n * intCast (robpk_2forrEstimatorInt f g (ys j))) -
              intCast (B : Int) * twoForrAmplitude f g))) := by
   let S := phaseSum (forrelationPhase f g)
   let sumD := finSum (fun j : Fin B => ((2 ^ n : Nat) : Int) * robpk_2forrEstimatorInt f g (ys j) - S)
-  have h2pow_half : ∀ r : Nat, (intCast ((2 ^ r : Nat) : Int) : DyadicQ) * npow halfQ r = 1 := by
+  have h2pow_half : ∀ r : Nat, (intCast ((2 ^ r : Nat) : Int) : DyadicQ) * npow DyadicQ.half r = 1 := by
     intro r; induction r with
     | zero => change (intCast 1 : DyadicQ) * 1 = 1; rw [intCast_one, one_mul]
     | succ k ih =>
         rw [Nat.pow_succ, Int.natCast_mul, intCast_mul]
-        have hnp : npow halfQ (k + 1) = npow halfQ k * halfQ := rfl
-        have h2h : (intCast ((2 : Nat) : Int) : DyadicQ) * halfQ = 1 := by
+        have hnp : npow DyadicQ.half (k + 1) = npow DyadicQ.half k * DyadicQ.half := rfl
+        have h2h : (intCast ((2 : Nat) : Int) : DyadicQ) * DyadicQ.half = 1 := by
           show DyadicQ.mk (Dyadic.ofInt 2) * DyadicQ.mk Dyadic.half = 1
           rw [← DyadicQ.mk_mul, ← DyadicQ.mk_one]; exact Quotient.sound (by decide)
         rw [hnp]
-        calc (intCast ((2 ^ k : Nat) : Int) : DyadicQ) * intCast ((2 : Nat) : Int) * (npow halfQ k * halfQ)
-            = ((intCast ((2 ^ k : Nat) : Int) : DyadicQ) * npow halfQ k) *
-              ((intCast ((2 : Nat) : Int) : DyadicQ) * halfQ) := by poly_ring_r
+        calc (intCast ((2 ^ k : Nat) : Int) : DyadicQ) * intCast ((2 : Nat) : Int) * (npow DyadicQ.half k * DyadicQ.half)
+            = ((intCast ((2 ^ k : Nat) : Int) : DyadicQ) * npow DyadicQ.half k) *
+              ((intCast ((2 : Nat) : Int) : DyadicQ) * DyadicQ.half) := by poly_ring_r
           _ = 1 := by rw [ih, h2h, one_mul]
-  have hhalf_pos : ∀ r : Nat, (0 : DyadicQ) < npow halfQ r := by
-    have hp1 : (0 : DyadicQ) < halfQ := by
-      have h2h : (intCast ((2 : Nat) : Int) : DyadicQ) * halfQ = 1 := by
+  have hhalf_pos : ∀ r : Nat, (0 : DyadicQ) < npow DyadicQ.half r := by
+    have hp1 : (0 : DyadicQ) < DyadicQ.half := by
+      have h2h : (intCast ((2 : Nat) : Int) : DyadicQ) * DyadicQ.half = 1 := by
         show DyadicQ.mk (Dyadic.ofInt 2) * DyadicQ.mk Dyadic.half = 1
         rw [← DyadicQ.mk_mul, ← DyadicQ.mk_one]; exact Quotient.sound (by decide)
       have h2p : (0 : DyadicQ) < intCast ((2 : Nat) : Int) := natCast_pos (by decide)
-      rcases lt_trichotomy (0 : DyadicQ) halfQ with hlt | heq | hgt
+      rcases lt_trichotomy (0 : DyadicQ) DyadicQ.half with hlt | heq | hgt
       · exact hlt
       · exfalso; rw [← heq, mul_zero] at h2h
         exact ne_of_lt LinearOrderedCommRing.zero_lt_one h2h
       · exfalso
-        have hp := mul_pos h2p ((neg_pos_iff halfQ).mpr hgt)
-        have hn1 : (intCast ((2 : Nat) : Int) : DyadicQ) * (-halfQ) = -1 := by
+        have hp := mul_pos h2p ((neg_pos_iff DyadicQ.half).mpr hgt)
+        have hn1 : (intCast ((2 : Nat) : Int) : DyadicQ) * (-DyadicQ.half) = -1 := by
           rw [mul_neg, h2h]
         rw [hn1] at hp
         exact lt_irrefl (0 : DyadicQ) (lt_trans LinearOrderedCommRing.zero_lt_one ((neg_pos_iff 1).mp hp))
@@ -616,9 +616,9 @@ theorem robpk_2forrBadBatch_iff_dyadic {n B : Nat} (f g : (Fin n → Bool) → B
     | zero => exact LinearOrderedCommRing.zero_lt_one
     | succ k ih => exact mul_pos ih hp1
   have hdiff :
-      finSum (fun j : Fin B => npow invSqrt2Q n * intCast (robpk_2forrEstimatorInt f g (ys j))) -
+      finSum (fun j : Fin B => npow DyadicQ.invSqrt2 n * intCast (robpk_2forrEstimatorInt f g (ys j))) -
         intCast (B : Int) * twoForrAmplitude f g =
-      npow invSqrt2Q (3 * n) * intCast sumD := by
+      npow DyadicQ.invSqrt2 (3 * n) * intCast sumD := by
     have hsumD_cast : (intCast sumD : DyadicQ) =
         finSum (fun j : Fin B =>
           intCast ((2 ^ n : Nat) : Int) * intCast (robpk_2forrEstimatorInt f g (ys j)) - intCast S) := by
@@ -628,21 +628,21 @@ theorem robpk_2forrBadBatch_iff_dyadic {n B : Nat} (f g : (Fin n → Bool) → B
       rw [intCast_sub, intCast_mul]
     rw [hsumD_cast, ← finSum_mul_left]
     have hterm : ∀ j : Fin B,
-        npow invSqrt2Q (3 * n) *
+        npow DyadicQ.invSqrt2 (3 * n) *
           (intCast ((2 ^ n : Nat) : Int) * intCast (robpk_2forrEstimatorInt f g (ys j)) - intCast S) =
-        npow invSqrt2Q n * intCast (robpk_2forrEstimatorInt f g (ys j)) - twoForrAmplitude f g := by
+        npow DyadicQ.invSqrt2 n * intCast (robpk_2forrEstimatorInt f g (ys j)) - twoForrAmplitude f g := by
       intro j
       have hexp : 3 * n = 2 * n + n := by omega
-      have hsq2 : npow invSqrt2Q (2 * n) = npow halfQ n := by
+      have hsq2 : npow DyadicQ.invSqrt2 (2 * n) = npow DyadicQ.half n := by
         have h2 : 2 * n = n + n := by omega
-        rw [h2, npow_add, invSqrt2Q_npow_sq]
+        rw [h2, npow_add, DyadicQ.invSqrt2_npow_sq]
       rw [mul_sub, ← twoForrAmplitude]
       congr 1
       rw [hexp, npow_add, hsq2]
-      calc npow halfQ n * npow invSqrt2Q n * (intCast ((2 ^ n : Nat) : Int) * intCast (robpk_2forrEstimatorInt f g (ys j)))
-          = (intCast ((2 ^ n : Nat) : Int) * npow halfQ n) * (npow invSqrt2Q n * intCast (robpk_2forrEstimatorInt f g (ys j))) := by
+      calc npow DyadicQ.half n * npow DyadicQ.invSqrt2 n * (intCast ((2 ^ n : Nat) : Int) * intCast (robpk_2forrEstimatorInt f g (ys j)))
+          = (intCast ((2 ^ n : Nat) : Int) * npow DyadicQ.half n) * (npow DyadicQ.invSqrt2 n * intCast (robpk_2forrEstimatorInt f g (ys j))) := by
               poly_ring_r
-        _ = npow invSqrt2Q n * intCast (robpk_2forrEstimatorInt f g (ys j)) := by
+        _ = npow DyadicQ.invSqrt2 n * intCast (robpk_2forrEstimatorInt f g (ys j)) := by
               rw [h2pow_half n, one_mul]
     rw [finSum_congr hterm]
     have hsub : ∀ (m : Nat) (u : Fin m → DyadicQ) (c : DyadicQ),
@@ -660,25 +660,25 @@ theorem robpk_2forrBadBatch_iff_dyadic {n B : Nat} (f g : (Fin n → Bool) → B
     exact (hsub B _ _).symm
   rw [hdiff]
   have hrhs :
-      (intCast ε_den : DyadicQ) * (npow invSqrt2Q (3 * n) * intCast sumD) *
-        ((intCast ε_den : DyadicQ) * (npow invSqrt2Q (3 * n) * intCast sumD)) =
-      npow halfQ (3 * n) * intCast ((ε_den * ε_den) * (sumD * sumD)) := by
+      (intCast ε_den : DyadicQ) * (npow DyadicQ.invSqrt2 (3 * n) * intCast sumD) *
+        ((intCast ε_den : DyadicQ) * (npow DyadicQ.invSqrt2 (3 * n) * intCast sumD)) =
+      npow DyadicQ.half (3 * n) * intCast ((ε_den * ε_den) * (sumD * sumD)) := by
     rw [intCast_mul, intCast_mul, intCast_mul]
-    calc (intCast ε_den : DyadicQ) * (npow invSqrt2Q (3 * n) * intCast sumD) *
-          ((intCast ε_den : DyadicQ) * (npow invSqrt2Q (3 * n) * intCast sumD))
-        = (npow invSqrt2Q (3 * n) * npow invSqrt2Q (3 * n)) *
+    calc (intCast ε_den : DyadicQ) * (npow DyadicQ.invSqrt2 (3 * n) * intCast sumD) *
+          ((intCast ε_den : DyadicQ) * (npow DyadicQ.invSqrt2 (3 * n) * intCast sumD))
+        = (npow DyadicQ.invSqrt2 (3 * n) * npow DyadicQ.invSqrt2 (3 * n)) *
           ((intCast ε_den * intCast ε_den) * (intCast sumD * intCast sumD)) := by poly_ring_r
-      _ = npow halfQ (3 * n) * ((intCast ε_den * intCast ε_den) * (intCast sumD * intCast sumD)) := by
-            rw [invSqrt2Q_npow_sq]
+      _ = npow DyadicQ.half (3 * n) * ((intCast ε_den * intCast ε_den) * (intCast sumD * intCast sumD)) := by
+            rw [DyadicQ.invSqrt2_npow_sq]
   have hlhs :
       (intCast (B : Int) : DyadicQ) * intCast ε_num * ((intCast (B : Int) : DyadicQ) * intCast ε_num) =
-      npow halfQ (3 * n) * intCast (((B : Int) * (B : Int)) * (ε_num * ε_num) * ((2 ^ (3 * n) : Nat) : Int)) := by
+      npow DyadicQ.half (3 * n) * intCast (((B : Int) * (B : Int)) * (ε_num * ε_num) * ((2 ^ (3 * n) : Nat) : Int)) := by
     rw [intCast_mul, intCast_mul, intCast_mul, intCast_mul]
     calc (intCast (B : Int) : DyadicQ) * intCast ε_num * ((intCast (B : Int) : DyadicQ) * intCast ε_num)
-        = (intCast ((2 ^ (3 * n) : Nat) : Int) * npow halfQ (3 * n)) *
+        = (intCast ((2 ^ (3 * n) : Nat) : Int) * npow DyadicQ.half (3 * n)) *
           ((intCast (B : Int) * intCast (B : Int)) * (intCast ε_num * intCast ε_num)) := by
             rw [h2pow_half (3 * n), one_mul]; poly_ring_r
-      _ = npow halfQ (3 * n) *
+      _ = npow DyadicQ.half (3 * n) *
           ((intCast (B : Int) * intCast (B : Int)) * (intCast ε_num * intCast ε_num) *
             intCast ((2 ^ (3 * n) : Nat) : Int)) := by poly_ring_r
   rw [hlhs, hrhs]
@@ -710,15 +710,15 @@ theorem robpk_2forrBadBatch_iff_dyadic {n B : Nat} (f g : (Fin n → Bool) → B
         rw [intCast_sub, sub_pos_iff] at hpos
         exact lt_irrefl (intCast b : DyadicQ) (lt_of_lt_of_le hpos hle)
   have hscale_iff : ∀ x y : DyadicQ,
-      le x y ↔ le (npow halfQ (3 * n) * x) (npow halfQ (3 * n) * y) := by
+      le x y ↔ le (npow DyadicQ.half (3 * n) * x) (npow DyadicQ.half (3 * n) * y) := by
     intro x y
     constructor
     · intro hxy
-      exact mul_le_mul_of_nonneg_left_ord (Or.inl (hhalf_pos (3 * n))) hxy
+      exact mul_le_mul_of_nonneg_left (Or.inl (hhalf_pos (3 * n))) hxy
     · intro hxy
-      have hm := mul_le_mul_of_nonneg_left_ord
+      have hm := mul_le_mul_of_nonneg_left
         (Or.inl (natCast_pos (Nat.two_pow_pos (3 * n)))) hxy
-      have hc : ∀ z : DyadicQ, (natCast (2 ^ (3 * n)) : DyadicQ) * (npow halfQ (3 * n) * z) = z := by
+      have hc : ∀ z : DyadicQ, (natCast (2 ^ (3 * n)) : DyadicQ) * (npow DyadicQ.half (3 * n) * z) = z := by
         intro z
         rw [← intCast_ofNat, ← mul_assoc, h2pow_half (3 * n), one_mul]
       rwa [hc x, hc y] at hm
@@ -840,7 +840,7 @@ def robpk_threeForrSum {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bool) : Int :=
 
 /-- Exact normalized `3`-Forrelation amplitude `Phi_3(f1, f2, f3) = 2^{-2n} * robpk_threeForrSum` in `DyadicQ`. -/
 def robpk_threeForrAmplitude {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bool) : DyadicQ :=
-  npow halfQ (2 * n) * intCast (robpk_threeForrSum f1 f2 f3)
+  npow DyadicQ.half (2 * n) * intCast (robpk_threeForrSum f1 f2 f3)
 
 /-- Exact normalized `3`-Forrelation amplitude in `ExactRat`. -/
 def robpk_threeForrRat {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bool) : ExactRat :=
@@ -875,9 +875,9 @@ theorem robpk_kForrAmplitude_three {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bo
   unfold kForrAmplitude robpk_threeForrAmplitude
   rw [kForrMat_eq_walsh]
   simp only [List.length_cons, List.length_nil, matScale, intCastMat]
-  have hpow : npow invSqrt2Q ((1 + 1 + 1 + 1) * n) = npow halfQ (2 * n) := by
+  have hpow : npow DyadicQ.invSqrt2 ((1 + 1 + 1 + 1) * n) = npow DyadicQ.half (2 * n) := by
     have h4 : (1 + 1 + 1 + 1) * n = 2 * n + 2 * n := by omega
-    rw [h4, npow_add, invSqrt2Q_npow_sq]
+    rw [h4, npow_add, DyadicQ.invSqrt2_npow_sq]
   rw [hpow]
   congr 2
   have hfin_cube : ∀ (F : (Fin n → Bool) → Int),
@@ -957,41 +957,6 @@ theorem robpk_kForrAmplitude_three {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bo
 
 -- Kronecker mixed-product law and Walsh transfer-matrix prefix/suffix split
 
-/-- Kronecker mixed-product identity `(A ⊗ C) * (B ⊗ D) = (A * B) ⊗ (C * D)`. -/
-theorem robpk_kron_matMul {a b c d e f : Nat} {R : Type} [CommRingOps R]
-    (A : Mat a b R) (B : Mat b c R) (C : Mat d e R) (D : Mat e f R) :
-    matMul (robpMatKron A C) (robpMatKron B D) = robpMatKron (matMul A B) (matMul C D) := by
-  funext r col
-  unfold matMul robpMatKron
-  rw [robpFinSum_prod]
-  have h1 : (fun m1 : Fin b => finSum (fun m2 : Fin e =>
-      (A (fstFin r) (fstFin (pairFin m1 m2)) * C (sndFin r) (sndFin (pairFin m1 m2))) *
-      (B (fstFin (pairFin m1 m2)) (fstFin col) * D (sndFin (pairFin m1 m2)) (sndFin col)))) =
-      (fun m1 : Fin b =>
-        (A (fstFin r) m1 * B m1 (fstFin col)) *
-        finSum (fun m2 : Fin e => C (sndFin r) m2 * D m2 (sndFin col))) := by
-    funext m1
-    rw [← finSum_mul_left]
-    apply finSum_congr; intro m2
-    rw [fstFin_pairFin, sndFin_pairFin]
-    poly_ring_r
-  rw [h1, finSum_mul_right]
-
-theorem robpk_kron_id {w1 w2 : Nat} {R : Type} [CommRingOps R] :
-    robpMatKron (matId w1 : Mat w1 w1 R) (matId w2 : Mat w2 w2 R) = matId (w1 * w2) := by
-  funext r c
-  unfold robpMatKron matId
-  by_cases hrc : r = c
-  · subst hrc; simp [mul_one]
-  · have hne : fstFin r ≠ fstFin c ∨ sndFin r ≠ sndFin c := by
-      by_cases h1 : fstFin r = fstFin c
-      · right; intro h2; apply hrc
-        rw [← pairFin_fstFin_sndFin r, ← pairFin_fstFin_sndFin c, h1, h2]
-      · left; exact h1
-    rcases hne with h1 | h2
-    · simp [hrc, h1, zero_mul]
-    · simp [hrc, h2, mul_zero]
-
 /-- Prefix-suffix factorization of `robpk_walshTransferProd` on `appendVec y_pref y_suff`. -/
 theorem robpk_walshTransferProd_appendVec {k w : Nat} :
     {m : Nat} → (P : ROBP (k + m) w) → (y_pref : Fin k → Bool) → (y_suff : Fin m → Bool) →
@@ -1049,14 +1014,14 @@ theorem robpk_walshTransferProd_appendVec {k w : Nat} :
 /-- Doubled fixed-bit layer transfer matrix `M_i(b) ⊗ M_i(b) ∈ Mat (w * w) (w * w) Int`. -/
 def robpk_doubledFixedLayerMat {n w : Nat} (P : ROBP n w) (i : Fin n) (b : Bool) :
     Mat (w * w) (w * w) Int :=
-  robpMatKron (robpk_walshLayerMatBit P i b) (robpk_walshLayerMatBit P i b)
+  rectMatKron (robpk_walshLayerMatBit P i b) (robpk_walshLayerMatBit P i b)
 
 /-- Doubled marginalized layer transfer matrix `2 • (A^{(i)}_0 ⊗ A^{(i)}_0 + A^{(i)}_1 ⊗ A^{(i)}_1)`. -/
 def robpk_doubledMargLayerMat {n w : Nat} (P : ROBP n w) (i : Fin n) :
     Mat (w * w) (w * w) Int :=
   matScale (2 : Int)
-    (matAdd (robpMatKron (P.transMat i false) (P.transMat i false))
-            (robpMatKron (P.transMat i true) (P.transMat i true)))
+    (matAdd (rectMatKron (P.transMat i false) (P.transMat i false))
+            (rectMatKron (P.transMat i true) (P.transMat i true)))
 
 /-- Exact cross-term cancellation at a marginalized layer:
     `M_i(false) ⊗ M_i(false) + M_i(true) ⊗ M_i(true) = 2 • (A_0 ⊗ A_0 + A_1 ⊗ A_1)`. -/
@@ -1065,7 +1030,7 @@ theorem robpk_doubled_layer_sum_eq_marg {n w : Nat} (P : ROBP n w) (i : Fin n) :
       robpk_doubledMargLayerMat P i := by
   funext r c
   unfold robpk_doubledFixedLayerMat robpk_doubledMargLayerMat
-  unfold robpk_walshLayerMatBit robpMatKron matAdd matScale
+  unfold robpk_walshLayerMatBit rectMatKron matAdd matScale
   have hf : bsign false = (1 : Int) := rfl
   have ht : bsign true = (-1 : Int) := rfl
   rw [hf, ht]; poly_ring_r
@@ -1088,28 +1053,28 @@ def robpk_doubledMargProd :
 theorem robpk_doubledFixedProd_eq_kron :
     {k w : Nat} → (P : ROBP k w) → (y_pref : Fin k → Bool) →
     robpk_doubledFixedProd P y_pref =
-      robpMatKron (robpk_walshTransferProd P y_pref) (robpk_walshTransferProd P y_pref)
-  | 0, _, _, _ => robpk_kron_id.symm
+      rectMatKron (robpk_walshTransferProd P y_pref) (robpk_walshTransferProd P y_pref)
+  | 0, _, _, _ => (rectMatKron_id _ _).symm
   | k + 1, _, P, y_pref => by
       simp only [robpk_doubledFixedProd, robpk_walshTransferProd]
       rw [robpk_doubledFixedProd_eq_kron P.dropLast (fun j => y_pref j.castSucc)]
       unfold robpk_doubledFixedLayerMat
-      rw [robpk_kron_matMul]
+      rw [rectMatKron_mul]
       rfl
 
 theorem robpk_doubledMargProd_entry :
     {m w : Nat} → (P : ROBP m w) → (r c : Fin (w * w)) →
     robpk_doubledMargProd P r c =
       cubeSum (fun y_suff : Fin m → Bool =>
-        robpMatKron (robpk_walshTransferProd P y_suff) (robpk_walshTransferProd P y_suff) r c)
+        rectMatKron (robpk_walshTransferProd P y_suff) (robpk_walshTransferProd P y_suff) r c)
   | 0, _, _, r, c => by
-      simp only [robpk_doubledMargProd, cubeSum, robpk_walshTransferProd, robpk_kron_id]
+      simp only [robpk_doubledMargProd, cubeSum, robpk_walshTransferProd, rectMatKron_id]
   | m + 1, w, P, r, c => by
       simp only [robpk_doubledMargProd, matMul]
       have hih : ∀ mid : Fin (w * w),
           robpk_doubledMargProd P.dropLast r mid * robpk_doubledMargLayerMat P (Fin.last m) mid c =
             cubeSum (fun y : Fin m → Bool =>
-              robpMatKron (robpk_walshTransferProd P.dropLast y)
+              rectMatKron (robpk_walshTransferProd P.dropLast y)
                           (robpk_walshTransferProd P.dropLast y) r mid *
                 robpk_doubledMargLayerMat P (Fin.last m) mid c) := by
         intro mid
@@ -1118,41 +1083,41 @@ theorem robpk_doubledMargProd_entry :
       rw [← cubeSum_finSum_comm]
       have hsplit : ∀ y : Fin m → Bool,
           finSum (fun mid : Fin (w * w) =>
-            robpMatKron (robpk_walshTransferProd P.dropLast y)
+            rectMatKron (robpk_walshTransferProd P.dropLast y)
                         (robpk_walshTransferProd P.dropLast y) r mid *
               robpk_doubledMargLayerMat P (Fin.last m) mid c) =
-          robpMatKron (robpk_walshTransferProd P (bsnoc y false))
+          rectMatKron (robpk_walshTransferProd P (bsnoc y false))
                       (robpk_walshTransferProd P (bsnoc y false)) r c +
-          robpMatKron (robpk_walshTransferProd P (bsnoc y true))
+          rectMatKron (robpk_walshTransferProd P (bsnoc y true))
                       (robpk_walshTransferProd P (bsnoc y true)) r c := by
         intro y
         rw [← robpk_doubled_layer_sum_eq_marg P (Fin.last m)]
         have hdist : ∀ mid : Fin (w * w),
-            robpMatKron (robpk_walshTransferProd P.dropLast y)
+            rectMatKron (robpk_walshTransferProd P.dropLast y)
                         (robpk_walshTransferProd P.dropLast y) r mid *
               matAdd (robpk_doubledFixedLayerMat P (Fin.last m) false)
                      (robpk_doubledFixedLayerMat P (Fin.last m) true) mid c =
-            robpMatKron (robpk_walshTransferProd P.dropLast y)
+            rectMatKron (robpk_walshTransferProd P.dropLast y)
                         (robpk_walshTransferProd P.dropLast y) r mid *
               robpk_doubledFixedLayerMat P (Fin.last m) false mid c +
-            robpMatKron (robpk_walshTransferProd P.dropLast y)
+            rectMatKron (robpk_walshTransferProd P.dropLast y)
                         (robpk_walshTransferProd P.dropLast y) r mid *
               robpk_doubledFixedLayerMat P (Fin.last m) true mid c := by
           intro mid; unfold matAdd; poly_ring_r
         rw [finSum_congr hdist, finSum_add]
         have hbit : ∀ b : Bool,
             finSum (fun mid : Fin (w * w) =>
-              robpMatKron (robpk_walshTransferProd P.dropLast y)
+              rectMatKron (robpk_walshTransferProd P.dropLast y)
                           (robpk_walshTransferProd P.dropLast y) r mid *
                 robpk_doubledFixedLayerMat P (Fin.last m) b mid c) =
-            robpMatKron (robpk_walshTransferProd P (bsnoc y b))
+            rectMatKron (robpk_walshTransferProd P (bsnoc y b))
                         (robpk_walshTransferProd P (bsnoc y b)) r c := by
           intro b
-          change matMul (robpMatKron (robpk_walshTransferProd P.dropLast y)
+          change matMul (rectMatKron (robpk_walshTransferProd P.dropLast y)
                                      (robpk_walshTransferProd P.dropLast y))
                         (robpk_doubledFixedLayerMat P (Fin.last m) b) r c = _
           unfold robpk_doubledFixedLayerMat
-          rw [robpk_kron_matMul]
+          rw [rectMatKron_mul]
           have hprod : matMul (robpk_walshTransferProd P.dropLast y)
               (robpk_walshLayerMatBit P (Fin.last m) b) =
               robpk_walshTransferProd P (bsnoc y b) := by
@@ -1168,7 +1133,7 @@ theorem robpk_doubledMargProd_entry :
 /-- **Exact Van den Nest Doubled-Transfer Marginal Theorem (`robpk_doubled_transfer_marginal_exact`)**:
     for any `P : ROBP (k + m) w` and any prefix `y_pref : Fin k → Bool`, summing
     `boolWalshInt P.eval (appendVec y_pref y_suff)^2` over all suffixes `y_suff : Fin m → Bool`
-    equals the `(pairFin P.start P.start)` bilinear contraction of the `w^2 × w^2` Kronecker
+    equals the `(finPairEncode (P.start, P.start))` bilinear contraction of the `w^2 × w^2` Kronecker
     transfer-matrix product `robpk_doubledFixedProd P.takePrefix y_pref * robpk_doubledMargProd P.dropPrefix`. -/
 theorem robpk_doubled_transfer_marginal_exact {k m w : Nat}
     (P : ROBP (k + m) w) (y_pref : Fin k → Bool) :
@@ -1178,34 +1143,34 @@ theorem robpk_doubled_transfer_marginal_exact {k m w : Nat}
       finSum (fun t : Fin (w * w) =>
         matMul (robpk_doubledFixedProd P.takePrefix y_pref)
                (robpk_doubledMargProd P.dropPrefix)
-               (pairFin P.start P.start) t *
-          bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) := by
+               (finPairEncode (P.start, P.start)) t *
+          bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2)))) := by
   have hsq : ∀ y_suff : Fin m → Bool,
       boolWalshInt P.eval (appendVec y_pref y_suff) *
         boolWalshInt P.eval (appendVec y_pref y_suff) =
       finSum (fun t : Fin (w * w) =>
         matMul (robpk_doubledFixedProd P.takePrefix y_pref)
-               (robpMatKron (robpk_walshTransferProd P.dropPrefix y_suff)
+               (rectMatKron (robpk_walshTransferProd P.dropPrefix y_suff)
                             (robpk_walshTransferProd P.dropPrefix y_suff))
-               (pairFin P.start P.start) t *
-          bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) := by
+               (finPairEncode (P.start, P.start)) t *
+          bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2)))) := by
     intro y_suff
     rw [robpk_walsh_eq_transfer_prod P (appendVec y_pref y_suff),
         robpk_walshTransferProd_appendVec P y_pref y_suff,
         robpk_doubledFixedProd_eq_kron P.takePrefix y_pref,
-        robpk_kron_matMul]
+        rectMatKron_mul]
     let M := matMul (robpk_walshTransferProd P.takePrefix y_pref)
                     (robpk_walshTransferProd P.dropPrefix y_suff)
     change finSum (fun t1 : Fin w => M P.start t1 * bsign (P.accept t1)) *
            finSum (fun t2 : Fin w => M P.start t2 * bsign (P.accept t2)) =
            finSum (fun t : Fin (w * w) =>
-             robpMatKron M M (pairFin P.start P.start) t *
-               bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))))
-    rw [robpFinSum_prod, ← finSum_mul_right]
+             rectMatKron M M (finPairEncode (P.start, P.start)) t *
+               bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))))
+    rw [finSum_prod_finPairEncode, ← finSum_mul_right]
     apply finSum_congr; intro t1
     rw [← finSum_mul_left]
     apply finSum_congr; intro t2
-    rw [robpMatKron_pairFin, fstFin_pairFin, sndFin_pairFin, bsign_xor]
+    rw [rectMatKron_encode, finPairSplit_encode, bsign_xor]
     poly_ring_r
   simp only [hsq]
   rw [cubeSum_finSum_comm]
@@ -1214,12 +1179,12 @@ theorem robpk_doubled_transfer_marginal_exact {k m w : Nat}
   congr 1
   unfold matMul
   have hcomm2 : finSum (fun mid : Fin (w * w) =>
-      robpk_doubledFixedProd P.takePrefix y_pref (pairFin P.start P.start) mid *
+      robpk_doubledFixedProd P.takePrefix y_pref (finPairEncode (P.start, P.start)) mid *
         robpk_doubledMargProd P.dropPrefix mid t) =
       cubeSum (fun y_suff : Fin m → Bool =>
         finSum (fun mid : Fin (w * w) =>
-          robpk_doubledFixedProd P.takePrefix y_pref (pairFin P.start P.start) mid *
-            robpMatKron (robpk_walshTransferProd P.dropPrefix y_suff)
+          robpk_doubledFixedProd P.takePrefix y_pref (finPairEncode (P.start, P.start)) mid *
+            rectMatKron (robpk_walshTransferProd P.dropPrefix y_suff)
                         (robpk_walshTransferProd P.dropPrefix y_suff) mid t)) := by
     rw [cubeSum_finSum_comm]
     apply finSum_congr; intro mid
@@ -1292,14 +1257,14 @@ private theorem robpk_suffixQuadMat_spec :
     {m w : Nat} → (P : ROBP m w) → (a b : Fin w) →
     robpk_suffixQuadMat P a b =
       finSum (fun t : Fin (w * w) =>
-        robpk_doubledMargProd P (pairFin a b) t *
-          bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))))
+        robpk_doubledMargProd P (finPairEncode (a, b)) t *
+          bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))))
   | 0, w, P, a, b => by
       simp only [robpk_suffixQuadMat, robpk_doubledMargProd, matId]
-      rw [finSum_eq_single (pairFin a b) (fun t ht => by
-        have hne : pairFin a b ≠ t := fun h => ht h.symm
+      rw [finSum_eq_single (finPairEncode (a, b)) (fun t ht => by
+        have hne : finPairEncode (a, b) ≠ t := fun h => ht h.symm
         simp [hne])]
-      simp [fstFin_pairFin, sndFin_pairFin]
+      simp [finPairSplit_encode]
   | m + 1, w, P, a, b => by
       let packHead : (Fin (1 + m) → Bool) → (Fin (m + 1) → Bool) :=
         fun z i => z ⟨i.val, by omega⟩
@@ -1307,18 +1272,18 @@ private theorem robpk_suffixQuadMat_spec :
         fun z i => z ⟨i.val, by omega⟩
       have hrhs_cube :
           finSum (fun t : Fin (w * w) =>
-            robpk_doubledMargProd P (pairFin a b) t *
-              bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) =
+            robpk_doubledMargProd P (finPairEncode (a, b)) t *
+              bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2)))) =
           cubeSum (fun y : Fin (m + 1) → Bool =>
             finSum (fun t : Fin (w * w) =>
-              robpMatKron (robpk_walshTransferProd P y) (robpk_walshTransferProd P y) (pairFin a b) t *
-                bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))))) := by
+              rectMatKron (robpk_walshTransferProd P y) (robpk_walshTransferProd P y) (finPairEncode (a, b)) t *
+                bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))))) := by
         have h1 : ∀ t : Fin (w * w),
-            robpk_doubledMargProd P (pairFin a b) t *
-              bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))) =
+            robpk_doubledMargProd P (finPairEncode (a, b)) t *
+              bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))) =
             cubeSum (fun y : Fin (m + 1) → Bool =>
-              robpMatKron (robpk_walshTransferProd P y) (robpk_walshTransferProd P y) (pairFin a b) t *
-                bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) := by
+              rectMatKron (robpk_walshTransferProd P y) (robpk_walshTransferProd P y) (finPairEncode (a, b)) t *
+                bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2)))) := by
           intro t; rw [robpk_doubledMargProd_entry, cubeSum_mul_right]
         rw [finSum_congr h1, ← cubeSum_finSum_comm]
       rw [hrhs_cube]
@@ -1329,14 +1294,14 @@ private theorem robpk_suffixQuadMat_spec :
       rw [hcast_cube (m + 1) (1 + m) hcomm_eq]
       have hpack_eq : (fun z : Fin (1 + m) → Bool =>
             finSum (fun t : Fin (w * w) =>
-              robpMatKron (robpk_walshTransferProd P (fun i => z (Fin.cast hcomm_eq i)))
-                          (robpk_walshTransferProd P (fun i => z (Fin.cast hcomm_eq i))) (pairFin a b) t *
-                bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))))) =
+              rectMatKron (robpk_walshTransferProd P (fun i => z (Fin.cast hcomm_eq i)))
+                          (robpk_walshTransferProd P (fun i => z (Fin.cast hcomm_eq i))) (finPairEncode (a, b)) t *
+                bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))))) =
           (fun z : Fin (1 + m) → Bool =>
             finSum (fun t : Fin (w * w) =>
-              robpMatKron (robpk_walshTransferProd P (packHead z))
-                          (robpk_walshTransferProd P (packHead z)) (pairFin a b) t *
-                bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))))) := rfl
+              rectMatKron (robpk_walshTransferProd P (packHead z))
+                          (robpk_walshTransferProd P (packHead z)) (finPairEncode (a, b)) t *
+                bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))))) := rfl
       have happ_eta : ∀ z : Fin (1 + m) → Bool,
           appendVec (splitLeft (m := 1) (n := m) z) (splitRight (m := 1) (n := m) z) = z := by
         intro z; funext i; unfold appendVec splitLeft splitRight Fin.castAdd Fin.natAdd
@@ -1345,21 +1310,21 @@ private theorem robpk_suffixQuadMat_spec :
         · simp only [hi, ↓reduceDIte]; congr 1; ext; dsimp; omega
       have hrew_app : (fun z : Fin (1 + m) → Bool =>
             finSum (fun t : Fin (w * w) =>
-              robpMatKron (robpk_walshTransferProd P (packHead z))
-                          (robpk_walshTransferProd P (packHead z)) (pairFin a b) t *
-                bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))))) =
+              rectMatKron (robpk_walshTransferProd P (packHead z))
+                          (robpk_walshTransferProd P (packHead z)) (finPairEncode (a, b)) t *
+                bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))))) =
           (fun z : Fin (1 + m) → Bool =>
             finSum (fun t : Fin (w * w) =>
-              robpMatKron (robpk_walshTransferProd P (packHead (appendVec (splitLeft (m := 1) (n := m) z) (splitRight (m := 1) (n := m) z))))
-                          (robpk_walshTransferProd P (packHead (appendVec (splitLeft (m := 1) (n := m) z) (splitRight (m := 1) (n := m) z)))) (pairFin a b) t *
-                bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))))) :=
+              rectMatKron (robpk_walshTransferProd P (packHead (appendVec (splitLeft (m := 1) (n := m) z) (splitRight (m := 1) (n := m) z))))
+                          (robpk_walshTransferProd P (packHead (appendVec (splitLeft (m := 1) (n := m) z) (splitRight (m := 1) (n := m) z)))) (finPairEncode (a, b)) t *
+                bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))))) :=
         funext fun z => by rw [happ_eta z]
       rw [hpack_eq, hrew_app]
       rw [cubeSum_appendVec (m := 1) (n := m) (fun u yt =>
         finSum (fun t : Fin (w * w) =>
-          robpMatKron (robpk_walshTransferProd P (packHead (appendVec u yt)))
-                      (robpk_walshTransferProd P (packHead (appendVec u yt))) (pairFin a b) t *
-            bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))))]
+          rectMatKron (robpk_walshTransferProd P (packHead (appendVec u yt)))
+                      (robpk_walshTransferProd P (packHead (appendVec u yt))) (finPairEncode (a, b)) t *
+            bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2)))))]
       have hhead_sum : ∀ (G : (Fin 1 → Bool) → Int),
           cubeSum G = G (fun _ => false) + G (fun _ => true) := by
         intro G
@@ -1372,25 +1337,25 @@ private theorem robpk_suffixQuadMat_spec :
       rw [hhead_sum, ← cubeSum_add]
       have hstep_pt : ∀ yt : Fin m → Bool,
           finSum (fun t : Fin (w * w) =>
-            robpMatKron (robpk_walshTransferProd P (packHead (appendVec (fun _ => false) yt)))
+            rectMatKron (robpk_walshTransferProd P (packHead (appendVec (fun _ => false) yt)))
                         (robpk_walshTransferProd P (packHead (appendVec (fun _ => false) yt)))
-                        (pairFin a b) t *
-              bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) +
+                        (finPairEncode (a, b)) t *
+              bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2)))) +
           finSum (fun t : Fin (w * w) =>
-            robpMatKron (robpk_walshTransferProd P (packHead (appendVec (fun _ => true) yt)))
+            rectMatKron (robpk_walshTransferProd P (packHead (appendVec (fun _ => true) yt)))
                         (robpk_walshTransferProd P (packHead (appendVec (fun _ => true) yt)))
-                        (pairFin a b) t *
-              bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) =
+                        (finPairEncode (a, b)) t *
+              bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2)))) =
           2 * (finSum (fun t : Fin (w * w) =>
-                robpMatKron (robpk_walshTransferProd (robpk_dropFirst P) yt)
+                rectMatKron (robpk_walshTransferProd (robpk_dropFirst P) yt)
                             (robpk_walshTransferProd (robpk_dropFirst P) yt)
-                  (pairFin (P.step ⟨0, Nat.succ_pos m⟩ false a) (P.step ⟨0, Nat.succ_pos m⟩ false b)) t *
-                  bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) +
+                  (finPairEncode ((P.step ⟨0, Nat.succ_pos m⟩ false a), (P.step ⟨0, Nat.succ_pos m⟩ false b))) t *
+                  bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2)))) +
                finSum (fun t : Fin (w * w) =>
-                robpMatKron (robpk_walshTransferProd (robpk_dropFirst P) yt)
+                rectMatKron (robpk_walshTransferProd (robpk_dropFirst P) yt)
                             (robpk_walshTransferProd (robpk_dropFirst P) yt)
-                  (pairFin (P.step ⟨0, Nat.succ_pos m⟩ true a) (P.step ⟨0, Nat.succ_pos m⟩ true b)) t *
-                  bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))))) := by
+                  (finPairEncode ((P.step ⟨0, Nat.succ_pos m⟩ true a), (P.step ⟨0, Nat.succ_pos m⟩ true b))) t *
+                  bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))))) := by
         intro yt
         rw [← finSum_add, ← finSum_add, ← finSum_mul_left]
         apply finSum_congr; intro t
@@ -1402,12 +1367,12 @@ private theorem robpk_suffixQuadMat_spec :
         have h0_eq : ∀ bit : Bool,
             packHead (appendVec (fun _ : Fin 1 => bit) yt) ⟨0, Nat.succ_pos m⟩ = bit := by
           intro bit; unfold packHead appendVec; simp
-        unfold robpMatKron
-        simp only [fstFin_pairFin, sndFin_pairFin]
-        rw [robpk_walshTransferProd_head_split P _ a (fstFin t),
-            robpk_walshTransferProd_head_split P _ b (sndFin t),
-            robpk_walshTransferProd_head_split P _ a (fstFin t),
-            robpk_walshTransferProd_head_split P _ b (sndFin t),
+        unfold rectMatKron
+        simp only [finPairSplit_encode]
+        rw [robpk_walshTransferProd_head_split P _ a ((finPairSplit t).1),
+            robpk_walshTransferProd_head_split P _ b ((finPairSplit t).2),
+            robpk_walshTransferProd_head_split P _ a ((finPairSplit t).1),
+            robpk_walshTransferProd_head_split P _ b ((finPairSplit t).2),
             htail_eq false, htail_eq true, h0_eq false, h0_eq true]
         have hbf : bsign false = (1 : Int) := rfl
         have hbt : bsign true = (-1 : Int) := rfl
@@ -1416,21 +1381,21 @@ private theorem robpk_suffixQuadMat_spec :
       have hmatch : ∀ a' b' : Fin w,
           cubeSum (fun yt : Fin m → Bool =>
             finSum (fun t : Fin (w * w) =>
-              robpMatKron (robpk_walshTransferProd (robpk_dropFirst P) yt)
+              rectMatKron (robpk_walshTransferProd (robpk_dropFirst P) yt)
                           (robpk_walshTransferProd (robpk_dropFirst P) yt)
-                (pairFin a' b') t *
-                bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))))) =
+                (finPairEncode (a', b')) t *
+                bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))))) =
           robpk_suffixQuadMat (robpk_dropFirst P) a' b' := by
         intro a' b'
         rw [robpk_suffixQuadMat_spec (robpk_dropFirst P) a' b']
         have h1 : ∀ t : Fin (w * w),
-            robpk_doubledMargProd (robpk_dropFirst P) (pairFin a' b') t *
-              bsign (xor ((robpk_dropFirst P).accept (fstFin t)) ((robpk_dropFirst P).accept (sndFin t))) =
+            robpk_doubledMargProd (robpk_dropFirst P) (finPairEncode (a', b')) t *
+              bsign (xor ((robpk_dropFirst P).accept ((finPairSplit t).1)) ((robpk_dropFirst P).accept ((finPairSplit t).2))) =
             cubeSum (fun yt : Fin m → Bool =>
-              robpMatKron (robpk_walshTransferProd (robpk_dropFirst P) yt)
+              rectMatKron (robpk_walshTransferProd (robpk_dropFirst P) yt)
                           (robpk_walshTransferProd (robpk_dropFirst P) yt)
-                (pairFin a' b') t *
-                bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) := by
+                (finPairEncode (a', b')) t *
+                bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2)))) := by
           intro t; rw [robpk_doubledMargProd_entry, cubeSum_mul_right]; rfl
         rw [finSum_congr h1, ← cubeSum_finSum_comm]
       rw [hmatch, hmatch]
@@ -1453,30 +1418,30 @@ theorem robpk_doubled_marginal_eq_quad_form {k m w : Nat}
   rw [robpk_doubled_transfer_marginal_exact P y_pref]
   have h1 : finSum (fun t : Fin (w * w) =>
       matMul (robpk_doubledFixedProd P.takePrefix y_pref)
-             (robpk_doubledMargProd P.dropPrefix) (pairFin P.start P.start) t *
-        bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) =
+             (robpk_doubledMargProd P.dropPrefix) (finPairEncode (P.start, P.start)) t *
+        bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2)))) =
       finSum (fun mid : Fin (w * w) =>
-        robpk_doubledFixedProd P.takePrefix y_pref (pairFin P.start P.start) mid *
+        robpk_doubledFixedProd P.takePrefix y_pref (finPairEncode (P.start, P.start)) mid *
           finSum (fun t : Fin (w * w) =>
             robpk_doubledMargProd P.dropPrefix mid t *
-              bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))))) := by
+              bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))))) := by
     unfold matMul
     have hexp : ∀ t : Fin (w * w),
         finSum (fun mid : Fin (w * w) =>
-          robpk_doubledFixedProd P.takePrefix y_pref (pairFin P.start P.start) mid *
+          robpk_doubledFixedProd P.takePrefix y_pref (finPairEncode (P.start, P.start)) mid *
             robpk_doubledMargProd P.dropPrefix mid t) *
-          bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))) =
+          bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))) =
         finSum (fun mid : Fin (w * w) =>
-          robpk_doubledFixedProd P.takePrefix y_pref (pairFin P.start P.start) mid *
+          robpk_doubledFixedProd P.takePrefix y_pref (finPairEncode (P.start, P.start)) mid *
             (robpk_doubledMargProd P.dropPrefix mid t *
-              bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t))))) := by
+              bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2))))) := by
       intro t; rw [← finSum_mul_right]; apply finSum_congr; intro mid; poly_ring_r
     rw [finSum_congr hexp, finSum_comm]
     apply finSum_congr; intro mid; rw [finSum_mul_left]
-  rw [h1, robpFinSum_prod]
+  rw [h1, finSum_prod_finPairEncode]
   apply finSum_congr; intro a
   apply finSum_congr; intro b
-  rw [robpk_doubledFixedProd_eq_kron, robpMatKron_pairFin, robpk_suffixQuadMat_spec P.dropPrefix a b]
+  rw [robpk_doubledFixedProd_eq_kron, rectMatKron_encode, robpk_suffixQuadMat_spec P.dropPrefix a b]
   rfl
 
 /-- Permuted-order corollary of `robpk_doubled_transfer_marginal_exact`: summing squared Walsh
@@ -1492,8 +1457,8 @@ theorem robpk_permuted_doubled_marginal_exact {k m w : Nat}
       finSum (fun t : Fin (w * w) =>
         matMul (robpk_doubledFixedProd P.takePrefix y_pref)
                (robpk_doubledMargProd P.dropPrefix)
-               (pairFin P.start P.start) t *
-          bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) := by
+               (finPairEncode (P.start, P.start)) t *
+          bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2)))) := by
   have hcongr : ∀ y_suff : Fin m → Bool,
       boolWalshInt (robpk_permEval P σ) (fun i => appendVec y_pref y_suff (σ_inv i)) =
         boolWalshInt P.eval (appendVec y_pref y_suff) := by
@@ -1512,8 +1477,8 @@ theorem robpk_doubled_marginal_nonneg {k m w : Nat}
     0 ≤ finSum (fun t : Fin (w * w) =>
           matMul (robpk_doubledFixedProd P.takePrefix y_pref)
                  (robpk_doubledMargProd P.dropPrefix)
-                 (pairFin P.start P.start) t *
-            bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) := by
+                 (finPairEncode (P.start, P.start)) t *
+            bsign (xor (P.accept ((finPairSplit t).1)) (P.accept ((finPairSplit t).2)))) := by
   rw [← robpk_doubled_transfer_marginal_exact P y_pref]
   have hnn : le (0 : Int) (cubeSum (fun y_suff : Fin m → Bool =>
       boolWalshInt P.eval (appendVec y_pref y_suff) *
@@ -1706,19 +1671,6 @@ def robpk_seqCondBitProb {n w : Nat} (P : ROBP n w) (k : Nat) (hk : k + 1 ≤ n)
     (y : Fin n → Bool) : ExactRat :=
   robpk_condBitProb P k hk (robpk_prefixOf y k (Nat.le_of_succ_le hk)) (y ⟨k, hk⟩)
 
-private theorem robpk_ratOfInt_ne_zero {a : Int} (ha : a ≠ 0) : exactRatOfInt a ≠ 0 := by
-  intro h0; have heq := Quotient.exact h0
-  change a * 1 = 0 * 1 at heq; omega
-
-private theorem robpk_ratDiv_zero_left (b : Int) (hb : b ≠ 0) : exactRatDiv 0 b hb = 0 := by
-  rw [exactRatDiv_eq_mul_inv]
-  show (0 : ExactRat) * _ = 0
-  exact zero_mul _
-
-private theorem robpk_ratDiv_self (b : Int) (hb : b ≠ 0) : exactRatDiv b b hb = 1 := by
-  rw [exactRatDiv_eq_mul_inv]
-  exact exactRat_mul_inv_cancel (robpk_ratOfInt_ne_zero hb)
-
 /-- Each conditional bit distribution is non-negative and, on the support `M_k(y_pref) > 0`,
     sums to `1` over `b ∈ {false, true}`. -/
 theorem robpk_seqCondBitProb_sum_one {n w : Nat} (P : ROBP n w) (k : Nat) (hk : k + 1 ≤ n)
@@ -1741,17 +1693,12 @@ theorem robpk_seqCondBitProb_sum_one {n w : Nat} (P : ROBP n w) (k : Nat) (hk : 
   unfold robpk_condBitProb
   simp only [h, ↓reduceDIte]
   rw [exactRatDiv_eq_mul_inv, exactRatDiv_eq_mul_inv]
-  have hc := exactRat_mul_inv_cancel (robpk_ratOfInt_ne_zero h)
+  have hc := exactRat_mul_inv_cancel (exactRatOfInt_ne_zero h)
   generalize exactRatInv (exactRatOfInt (robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref)) = X at hc ⊢
   rw [show ∀ A B : Int, exactRatOfInt A * X + exactRatOfInt B * X = exactRatOfInt (A + B) * X from
     fun A B => by rw [exactRatOfInt_add]; poly_ring_r,
     ← robpk_quadPrefixMarginal_split P k hk y_pref]
   exact hc
-
-/-- Ordered product `∏_{k < n} f(k)` in `ExactRat`. -/
-def robpk_ratFinProd : {n : Nat} → (Fin n → ExactRat) → ExactRat
-  | 0, _ => 1
-  | n + 1, f => robpk_ratFinProd (fun i : Fin n => f i.castSucc) * f (Fin.last n)
 
 private theorem robpk_prefixOf_succ {n : Nat} (y : Fin n → Bool) (k : Nat) (hk : k + 1 ≤ n) :
     robpk_prefixOf y (k + 1) hk = bsnoc (robpk_prefixOf y k (Nat.le_of_succ_le hk)) (y ⟨k, hk⟩) := by
@@ -1769,18 +1716,18 @@ private theorem robpk_two_pow_ne_zero (n : Nat) : ((2 ^ (2 * n) : Nat) : Int) �
 /-- Telescoping of the first `K` sequential factors: `∏_{k < K} Pr[y_k | y_{<k}] = M_K(y_{<K}) / 2^{2n}`. -/
 theorem robpk_sequential_prefix_chain {n w : Nat} (P : ROBP n w) (y : Fin n → Bool) :
     ∀ (K : Nat) (hK : K ≤ n),
-      robpk_ratFinProd (fun k : Fin K =>
+      finProd (fun k : Fin K =>
           robpk_seqCondBitProb P k.val (Nat.lt_of_lt_of_le k.isLt hK) y) =
         exactRatDiv (robpk_quadPrefixMarginal P K hK (robpk_prefixOf y K hK))
           ((2 ^ (2 * n) : Nat) : Int) (robpk_two_pow_ne_zero n)
   | 0, _ => by
       rw [robpk_quadPrefixMarginal_zero]
       have hpow : (2 ^ (2 * n) : Int) = ((2 ^ (2 * n) : Nat) : Int) := by norm_cast
-      rw [hpow, robpk_ratDiv_self]
+      rw [hpow, exactRatDiv_self]
       rfl
   | K + 1, hK => by
       have ih := robpk_sequential_prefix_chain P y K (Nat.le_of_succ_le hK)
-      simp only [robpk_ratFinProd, Fin.val_castSucc, Fin.val_last]
+      simp only [finProd, Fin.val_castSucc, Fin.val_last]
       rw [ih]
       unfold robpk_seqCondBitProb robpk_condBitProb
       rw [robpk_prefixOf_succ y K hK]
@@ -1795,10 +1742,10 @@ theorem robpk_sequential_prefix_chain {n w : Nat} (P : ROBP n w) (y : Fin n → 
         have hz : robpk_quadPrefixMarginal P (K + 1) hK
             (bsnoc (robpk_prefixOf y K (Nat.le_of_succ_le hK)) (y ⟨K, hK⟩)) = 0 := by
           cases y ⟨K, hK⟩ <;> omega
-        rw [hz, robpk_ratDiv_zero_left]
+        rw [hz, exactRatDiv_zero_left]
       · simp only [h, ↓reduceDIte]
         rw [exactRatDiv_eq_mul_inv, exactRatDiv_eq_mul_inv, exactRatDiv_eq_mul_inv]
-        have hc := exactRat_mul_inv_cancel (robpk_ratOfInt_ne_zero h)
+        have hc := exactRat_mul_inv_cancel (exactRatOfInt_ne_zero h)
         generalize exactRatOfInt (robpk_quadPrefixMarginal P K (Nat.le_of_succ_le hK)
           (robpk_prefixOf y K (Nat.le_of_succ_le hK))) = a at hc ⊢
         calc a * exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
@@ -1818,7 +1765,7 @@ theorem robpk_sequential_prefix_chain {n w : Nat} (P : ROBP n w) (y : Fin n → 
     `ExactRat`. Off the support no division by zero occurs: if some `M_k(y_{<k}) = 0` then
     `M_n(y) = W(P, y)^2 = 0` by monotonicity, and both sides vanish. -/
 theorem robpk_sequential_sampler_chain_rule {n w : Nat} (P : ROBP n w) (y : Fin n → Bool) :
-    robpk_ratFinProd (fun k : Fin n => robpk_seqCondBitProb P k.val k.isLt y) =
+    finProd (fun k : Fin n => robpk_seqCondBitProb P k.val k.isLt y) =
       robpk_3forrProb P.eval y := by
   rw [robpk_sequential_prefix_chain P y n (Nat.le_refl n)]
   have hy : robpk_prefixOf y n (Nat.le_refl n) = y := rfl
@@ -1831,7 +1778,7 @@ theorem robpk_permuted_sequential_sampler_chain_rule {n w : Nat}
     (P : ROBP n w) (σ σ_inv : Fin n → Fin n)
     (hL : ∀ i, σ_inv (σ i) = i) (hR : ∀ i, σ (σ_inv i) = i)
     (y : Fin n → Bool) :
-    robpk_ratFinProd (fun k : Fin n => robpk_seqCondBitProb P k.val k.isLt (fun i => y (σ i))) =
+    finProd (fun k : Fin n => robpk_seqCondBitProb P k.val k.isLt (fun i => y (σ i))) =
       robpk_3forrProb (robpk_permEval P σ) y := by
   rw [robpk_sequential_sampler_chain_rule]
   have hW : boolWalshInt (robpk_permEval P σ) y = boolWalshInt P.eval (fun i => y (σ i)) := by
@@ -2036,7 +1983,7 @@ theorem robpk_3forr_importance_second_moment_le_one {n : Nat} (f1 f2 f3 : (Fin n
     · left; unfold exactRatOfInt; rw [exactRatMk_lt_iff]; dsimp only; omega
     · right; rw [heq]
   rw [mul_comm _ (exactRatInv _), mul_comm _ (exactRatInv _)]
-  exact mul_le_mul_of_nonneg_left_ord (Or.inl hinv_pos) hnum_le
+  exact mul_le_mul_of_nonneg_left (Or.inl hinv_pos) hnum_le
 
 /-- **Exact `B`-Sample Weighted Chebyshev Concentration Bound for `3`-Forrelation
     (`robpk_3forr_chebyshev_sample_bound`)**:
@@ -2102,7 +2049,7 @@ theorem robpk_3forr_chebyshev_sample_bound {n B : Nat} (hB : 1 ≤ B)
     by_cases hbd : bad ys
     · simp only [hbd, ↓reduceIte]
       rw [mul_comm thresh]
-      exact mul_le_mul_of_nonneg_left_ord (hwt_nn_all B ys) hbd
+      exact mul_le_mul_of_nonneg_left (hwt_nn_all B ys) hbd
     · simp only [hbd, ↓reduceIte, mul_zero]
       exact mul_nonneg (hwt_nn_all B ys) (mul_self_nonneg _)
   have hmarkov := robpk_batchSum_mono hpt
@@ -2126,8 +2073,8 @@ theorem robpk_3forr_chebyshev_sample_bound {n B : Nat} (hB : 1 ≤ B)
     have hL : (intCast (B : Int) : ExactRat) * ((intCast (B : Int) : ExactRat) * (ε * ε) * badProb) =
         thresh * badProb := by dsimp only [thresh]; poly_ring_r
     rw [hL]
-    exact le_trans hmarkov (mul_le_mul_of_nonneg_left_ord (Or.inl hBpos) hvar_le)
-  have hscaled := mul_le_mul_of_nonneg_left_ord (Or.inl hBinv_pos) hcomb
+    exact le_trans hmarkov (mul_le_mul_of_nonneg_left (Or.inl hBpos) hvar_le)
+  have hscaled := mul_le_mul_of_nonneg_left (Or.inl hBinv_pos) hcomb
   rw [mul_one, ← mul_assoc, mul_comm (exactRatInv _), exactRat_mul_inv_cancel hBne,
       one_mul] at hscaled
   exact hscaled
@@ -2304,24 +2251,13 @@ theorem robpk_width3_toffoli_phase_robp_eval {n : Nat} (a b c : Fin n) :
   rw [robpk_embedWidth_eval, robpk_junta3ToROBP2_eval]
   rfl
 
-/-- Compile any `Junta3Gate m` into an explicit width-3 `ROBP m 3` (and width-4 `ROBP m 4`). -/
+/-- Compile any `Junta3Gate m` into an explicit width-3 `ROBP m 3`. -/
 def robpk_junta3ToROBP3 {m : Nat} (g : Junta3Gate m) : ROBP m 3 :=
   robpk_embedWidth (by decide : 2 ≤ 3) (robpk_junta3ToROBP2 g)
-
-def robpk_junta3ToROBP4 {m : Nat} (g : Junta3Gate m) : ROBP m 4 :=
-  robpk_embedWidth (by decide : 2 ≤ 4) (robpk_junta3ToROBP2 g)
 
 theorem robpk_junta3ToROBP3_eval {m : Nat} (g : Junta3Gate m) :
     (robpk_junta3ToROBP3 g).eval = g.eval := by
   unfold robpk_junta3ToROBP3; rw [robpk_embedWidth_eval, robpk_junta3ToROBP2_eval]
-
-theorem robpk_junta3ToROBP4_eval {m : Nat} (g : Junta3Gate m) :
-    (robpk_junta3ToROBP4 g).eval = g.eval := by
-  unfold robpk_junta3ToROBP4; rw [robpk_embedWidth_eval, robpk_junta3ToROBP2_eval]
-
-/-- Compile an `{H, Z, CZ, CCZ}` gate list into a poly-fold `k`-Forrelation list of width-3 ROBPs. -/
-def robpk_compileHDiagToROBP3 {n : Nat} (gs : List (HDiagGate n)) : List (ROBP (n + 1) 3) :=
-  (compileHDiagToKForr gs).map robpk_junta3ToROBP3
 
 /-- Compile an arbitrary `CircuitCode n` into a poly-fold `k`-Forrelation list of width-3 ROBPs. -/
 def robpk_compileCircuitToROBP3 {n : Nat} (c : CircuitCode n) : List (ROBP (n + 1) 3) :=
@@ -2337,8 +2273,7 @@ def robpk_compileEchoToROBP2 {n : Nat} (c : CircuitCode n) (q : Fin n) : List (R
 
 /-- **Poly-Fold Width-3 ROBP Constant-Gap `PromiseBQP`-Completeness (`robpk_poly_kforr_width3_universal`)**:
     for EVERY quantum circuit `c : CircuitCode n` and readout wire `q : Fin n`:
-    1. `robpk_compileHDiagToROBP3 gs` has length `1 + 4 * gs.length`, and `robpk_compileCircuitToROBP3 c`
-       has length `≤ 1 + 12 * c.length`;
+    1. `robpk_compileCircuitToROBP3 c` has length `≤ 1 + 12 * c.length`;
     2. `kForrAmplitude ((robpk_compileCircuitToROBP3 c).map ROBP.eval)` reproduces the exact circuit
        amplitude `(1/√2)^{odd(h')} * evalCircuitMat c 0 0`;
     3. `robpk_compileEchoToROBP3 c q` has length `≤ 13 + 24 * c.length` and reproduces the exact
@@ -2348,7 +2283,7 @@ theorem robpk_poly_kforr_width3_universal {n : Nat} (c : CircuitCode n) (q : Fin
     (robpk_compileCircuitToROBP3 c).length ≤ 1 + 12 * c.length ∧
     (robpk_compileEchoToROBP3 c q).length ≤ 13 + 24 * c.length ∧
     kForrAmplitude ((robpk_compileCircuitToROBP3 c).map ROBP.eval) =
-      (if hDiagHCount (rewriteCircuitToHDiag c) % 2 == 1 then invSqrt2Q else 1) *
+      (if hDiagHCount (rewriteCircuitToHDiag c) % 2 == 1 then DyadicQ.invSqrt2 else 1) *
         evalCircuitMat c (zeroBasis n) (zeroBasis n) ∧
     kForrAmplitude ((robpk_compileEchoToROBP3 c q).map ROBP.eval) =
       1 - (intCast 2 : DyadicQ) * bornAcceptProb c q ∧
@@ -2374,7 +2309,7 @@ theorem robpk_poly_kforr_width3_universal {n : Nat} (c : CircuitCode n) (q : Fin
       omega
     omega
   have hamp_c : kForrAmplitude ((robpk_compileCircuitToROBP3 c).map ROBP.eval) =
-      (if hDiagHCount (rewriteCircuitToHDiag c) % 2 == 1 then invSqrt2Q else 1) *
+      (if hDiagHCount (rewriteCircuitToHDiag c) % 2 == 1 then DyadicQ.invSqrt2 else 1) *
         evalCircuitMat c (zeroBasis n) (zeroBasis n) := by
     unfold robpk_compileCircuitToROBP3
     rw [hmap3]
@@ -2432,7 +2367,7 @@ def robpk_fourForrSum {n : Nat} (f1 f2 f3 f4 : (Fin n → Bool) → Bool) : Int 
 
 /-- Exact normalized `4`-Forrelation amplitude `Phi_4(f1, f2, f3, f4) = (1/√2)^{5n} * robpk_fourForrSum`. -/
 def robpk_fourForrAmplitude {n : Nat} (f1 f2 f3 f4 : (Fin n → Bool) → Bool) : DyadicQ :=
-  npow invSqrt2Q (5 * n) * intCast (robpk_fourForrSum f1 f2 f3 f4)
+  npow DyadicQ.invSqrt2 (5 * n) * intCast (robpk_fourForrSum f1 f2 f3 f4)
 
 /-- Bilinear Walsh-domain factorization of `4`-Forrelation:
     `robpk_fourForrSum f1 f2 f3 f4 = ∑_{y, z} W(f1, y) * (-1)^{f2(y) ⊕ y·z ⊕ f3(z)} * W(f4, z)`. -/
@@ -2516,31 +2451,31 @@ theorem robpk_4forr_bent_reduction (m : Nat) (f2 f3 : (Fin (2 * m) → Bool) →
   refine ⟨hint_eq, ?_⟩
   unfold robpk_fourForrAmplitude twoForrAmplitude
   rw [hint_eq, intCast_mul]
-  have h2pow_half : ∀ r : Nat, npow halfQ r * (intCast ((2 ^ r : Nat) : Int) : DyadicQ) = 1 := by
+  have h2pow_half : ∀ r : Nat, npow DyadicQ.half r * (intCast ((2 ^ r : Nat) : Int) : DyadicQ) = 1 := by
     intro r; induction r with
     | zero => change (1 : DyadicQ) * intCast 1 = 1; rw [intCast_one, one_mul]
     | succ k ih =>
         rw [Nat.pow_succ, Int.natCast_mul, intCast_mul]
-        have hnp : npow halfQ (k + 1) = npow halfQ k * halfQ := rfl
-        have h2h : halfQ * (intCast ((2 : Nat) : Int) : DyadicQ) = 1 := by
+        have hnp : npow DyadicQ.half (k + 1) = npow DyadicQ.half k * DyadicQ.half := rfl
+        have h2h : DyadicQ.half * (intCast ((2 : Nat) : Int) : DyadicQ) = 1 := by
           show DyadicQ.mk Dyadic.half * DyadicQ.mk (Dyadic.ofInt 2) = 1
           rw [← DyadicQ.mk_mul, ← DyadicQ.mk_one]; exact Quotient.sound (by decide)
         rw [hnp]
-        calc npow halfQ k * halfQ * (intCast ((2 ^ k : Nat) : Int) * intCast ((2 : Nat) : Int))
-            = (npow halfQ k * intCast ((2 ^ k : Nat) : Int)) *
-              (halfQ * intCast ((2 : Nat) : Int)) := by poly_ring_r
+        calc npow DyadicQ.half k * DyadicQ.half * (intCast ((2 ^ k : Nat) : Int) * intCast ((2 : Nat) : Int))
+            = (npow DyadicQ.half k * intCast ((2 ^ k : Nat) : Int)) *
+              (DyadicQ.half * intCast ((2 : Nat) : Int)) := by poly_ring_r
           _ = 1 := by rw [ih, h2h, one_mul]
   have hexp : 5 * (2 * m) = 3 * (2 * m) + (2 * m + 2 * m) := by omega
-  rw [hexp, npow_add, npow_add, invSqrt2Q_npow_sq]
-  calc npow invSqrt2Q (3 * (2 * m)) * npow halfQ (2 * m) *
+  rw [hexp, npow_add, npow_add, DyadicQ.invSqrt2_npow_sq]
+  calc npow DyadicQ.invSqrt2 (3 * (2 * m)) * npow DyadicQ.half (2 * m) *
         (intCast ((2 ^ (2 * m) : Nat) : Int) *
           intCast (phaseSum (forrelationPhase (fun y => xor (bentMatching m y) (f2 y))
                                              (fun z => xor (bentMatching m z) (f3 z)))))
-      = (npow halfQ (2 * m) * intCast ((2 ^ (2 * m) : Nat) : Int)) *
-        (npow invSqrt2Q (3 * (2 * m)) *
+      = (npow DyadicQ.half (2 * m) * intCast ((2 ^ (2 * m) : Nat) : Int)) *
+        (npow DyadicQ.invSqrt2 (3 * (2 * m)) *
           intCast (phaseSum (forrelationPhase (fun y => xor (bentMatching m y) (f2 y))
                                              (fun z => xor (bentMatching m z) (f3 z))))) := by poly_ring_r
-    _ = npow invSqrt2Q (3 * (2 * m)) *
+    _ = npow DyadicQ.invSqrt2 (3 * (2 * m)) *
         intCast (phaseSum (forrelationPhase (fun y => xor (bentMatching m y) (f2 y))
                                            (fun z => xor (bentMatching m z) (f3 z)))) := by
           rw [h2pow_half (2 * m), one_mul]
@@ -2553,7 +2488,7 @@ theorem robpk_4forr_uniform_second_moment_eq_pow2 {n : Nat} (f1 f2 f3 f4 : (Fin 
     let U_int := fun y z : Fin n → Bool =>
       boolWalshInt f1 y * bsign (xor (xor (f2 y) (bitVecDot y z)) (f3 z)) * boolWalshInt f4 z
     cubeSum (fun y => cubeSum (fun z => U_int y z * U_int y z)) = ((2 ^ (4 * n) : Nat) : Int) ∧
-    npow halfQ (3 * n) * intCast (cubeSum (fun y => cubeSum (fun z => U_int y z * U_int y z))) =
+    npow DyadicQ.half (3 * n) * intCast (cubeSum (fun y => cubeSum (fun z => U_int y z * U_int y z))) =
       (intCast ((2 ^ n : Nat) : Int) : DyadicQ) := by
   intro U_int
   have hsq : ∀ y z : Fin n → Bool,
@@ -2579,19 +2514,19 @@ theorem robpk_4forr_uniform_second_moment_eq_pow2 {n : Nat} (f1 f2 f3 f4 : (Fin 
   rw [hint]
   have h4n : ((2 ^ (4 * n) : Nat) : Int) = ((2 ^ (3 * n) : Nat) : Int) * ((2 ^ n : Nat) : Int) := by
     rw [← Int.natCast_mul, ← Nat.pow_add]; congr 1; congr 1; omega
-  have h2pow_half : ∀ r : Nat, npow halfQ r * (intCast ((2 ^ r : Nat) : Int) : DyadicQ) = 1 := by
+  have h2pow_half : ∀ r : Nat, npow DyadicQ.half r * (intCast ((2 ^ r : Nat) : Int) : DyadicQ) = 1 := by
     intro r; induction r with
     | zero => change (1 : DyadicQ) * intCast 1 = 1; rw [intCast_one, one_mul]
     | succ k ih =>
         rw [Nat.pow_succ, Int.natCast_mul, intCast_mul]
-        have hnp : npow halfQ (k + 1) = npow halfQ k * halfQ := rfl
-        have h2h : halfQ * (intCast ((2 : Nat) : Int) : DyadicQ) = 1 := by
+        have hnp : npow DyadicQ.half (k + 1) = npow DyadicQ.half k * DyadicQ.half := rfl
+        have h2h : DyadicQ.half * (intCast ((2 : Nat) : Int) : DyadicQ) = 1 := by
           show DyadicQ.mk Dyadic.half * DyadicQ.mk (Dyadic.ofInt 2) = 1
           rw [← DyadicQ.mk_mul, ← DyadicQ.mk_one]; exact Quotient.sound (by decide)
         rw [hnp]
-        calc npow halfQ k * halfQ * (intCast ((2 ^ k : Nat) : Int) * intCast ((2 : Nat) : Int))
-            = (npow halfQ k * intCast ((2 ^ k : Nat) : Int)) *
-              (halfQ * intCast ((2 : Nat) : Int)) := by poly_ring_r
+        calc npow DyadicQ.half k * DyadicQ.half * (intCast ((2 ^ k : Nat) : Int) * intCast ((2 : Nat) : Int))
+            = (npow DyadicQ.half k * intCast ((2 ^ k : Nat) : Int)) *
+              (DyadicQ.half * intCast ((2 : Nat) : Int)) := by poly_ring_r
           _ = 1 := by rw [ih, h2h, one_mul]
   rw [h4n, intCast_mul, ← mul_assoc, h2pow_half (3 * n), one_mul]
 
@@ -2890,7 +2825,7 @@ theorem robpk_am_hm_cubeSum {v : Nat} (a : (Fin v → Bool) → ExactRat)
   have h2pos : (0 : ExactRat) < (1 + 1 : ExactRat) := add_pos LinearOrderedCommRing.zero_lt_one LinearOrderedCommRing.zero_lt_one
   have h2inv_pos : (0 : ExactRat) < exactRatInv (1 + 1 : ExactRat) := exactRatInv_pos h2pos
   have h2ne : (1 + 1 : ExactRat) ≠ 0 := (ne_of_lt h2pos).symm
-  have hmul := mul_le_mul_of_nonneg_left_ord (Or.inl h2inv_pos) hnn
+  have hmul := mul_le_mul_of_nonneg_left (Or.inl h2inv_pos) hnn
   rw [mul_zero, ← mul_assoc, mul_comm (exactRatInv _), exactRat_mul_inv_cancel h2ne, one_mul] at hmul
   exact hmul
 
@@ -2920,7 +2855,7 @@ theorem robpk_4forr_bent_l1_sign_problem (m : Nat)
   have h6inv_pos : (0 : ExactRat) < exactRatInv (exactRatOfInt ((2 ^ (6 * m) : Nat) : Int)) :=
     exactRatInv_pos h6pos
   have h6ne : exactRatOfInt ((2 ^ (6 * m) : Nat) : Int) ≠ 0 := (ne_of_lt h6pos).symm
-  have hscaled := mul_le_mul_of_nonneg_left_ord (Or.inl h6inv_pos) ham
+  have hscaled := mul_le_mul_of_nonneg_left (Or.inl h6inv_pos) ham
   have h8eq : exactRatOfInt ((2 ^ (2 * (2 * m + 2 * m)) : Nat) : Int) =
       exactRatOfInt ((2 ^ (6 * m) : Nat) : Int) * exactRatOfInt ((2 ^ (2 * m) : Nat) : Int) := by
     rw [← exactRatOfInt_mul, ← Int.natCast_mul, ← Nat.pow_add]

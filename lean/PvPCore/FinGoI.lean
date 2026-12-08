@@ -69,17 +69,18 @@ theorem strictlyLower_trace_pow_zero {n : Nat} (M : Mat n n Dyadic)
     strictlyLower_pow_zero M hM k hk i i (by omega)
   exact Dyadic.equiv_trans (finSum_dyadic_congr hdiag) finSum_dyadic_zero
 
-/-- Truncated Neumann series `sum_{k=0}^{K-1} M^k` over `Dyadic`. -/
-def neumannSum {d : Nat} (M : Mat d d Dyadic) : Nat → Mat d d Dyadic
+/-- Truncated Neumann series `sum_{k=0}^{K-1} M^k` over any semiring/ring `R`. -/
+def neumannSum {d : Nat} {R : Type} [Zero R] [One R] [Add R] [Mul R]
+    (M : Mat d d R) : Nat → Mat d d R
   | 0 => matZero d d
   | K + 1 => matAdd (neumannSum M K) (matPow M K)
 
-/-- Open boundary-to-boundary Schur-complement GoI execution over `Dyadic`:
+/-- Open boundary-to-boundary Schur-complement GoI execution over any semiring/ring `R`:
     `execGoI u11 u12 u21 u22 A K = u22 + u21 * A * (sum_{k=0}^{K-1} (u11 * A)^k) * u12`. -/
-def execGoI {d e : Nat}
-    (u11 : Mat d d Dyadic) (u12 : Mat d e Dyadic)
-    (u21 : Mat e d Dyadic) (u22 : Mat e e Dyadic)
-    (A : Mat d d Dyadic) (K : Nat) : Mat e e Dyadic :=
+def execGoI {d e : Nat} {R : Type} [Zero R] [One R] [Add R] [Mul R]
+    (u11 : Mat d d R) (u12 : Mat d e R)
+    (u21 : Mat e d R) (u22 : Mat e e R)
+    (A : Mat d d R) (K : Nat) : Mat e e R :=
   matAdd u22 (matMul (matMul (matMul u21 A) (neumannSum (matMul u11 A) K)) u12)
 
 /-- Assemble four blocks `u11, u12, u21, u22` into a `(d + e) × (d + e)` block matrix. -/
@@ -325,30 +326,18 @@ private theorem block_internal_l1_le {d e : Nat} (U : Mat (d + e) (d + e) Nat)
       ≤ 1 * w l := Nat.mul_le_mul_right (w l) (by omega)
     _ = w l := Nat.one_mul (w l)
 
-/-- Truncated Neumann series over `Nat`. -/
-def neumannSumNat {d : Nat} (M : Mat d d Nat) : Nat → Mat d d Nat
-  | 0 => matZero d d
-  | K + 1 => matAdd (neumannSumNat M K) (matPow M K)
-
-/-- Deterministic GoI execution over `Nat`:
-    `execGoINat U A K = U_22 + U_21 * A * (sum_{k=0}^{K-1} (U_11 * A)^k) * U_12`. -/
-def execGoINat {d e : Nat} (U : Mat (d + e) (d + e) Nat) (A : Mat d d Nat) (K : Nat) :
-    Mat e e Nat :=
-  matAdd (block22 U)
-    (matMul (matMul (matMul (block21 U) A) (neumannSumNat (matMul (block11 U) A) K)) (block12 U))
-
 /-- Telescoping energy invariant across horizon `K`:
     `‖(U_21 * A * neumannSum_K * U_12)_{·,j}‖₁ + ‖((U_11 * A)^K * U_12)_{·,j}‖₁ ≤ ‖(U_12)_{·,j}‖₁`. -/
 private theorem execGoINat_telescope {d e : Nat} (U : Mat (d + e) (d + e) Nat)
     (A : Mat d d Nat) (hU : IsSubPerm U) (hA : IsSubPerm A) (j : Fin e) (K : Nat) :
     finSum (fun r : Fin e =>
-      matMul (matMul (matMul (block21 U) A) (neumannSumNat (matMul (block11 U) A) K)) (block12 U) r j) +
+      matMul (matMul (matMul (block21 U) A) (neumannSum (matMul (block11 U) A) K)) (block12 U) r j) +
     finSum (fun i : Fin d =>
       matMul (matPow (matMul (block11 U) A) K) (block12 U) i j) ≤
     finSum (fun i : Fin d => block12 U i j) := by
   induction K with
   | zero =>
-      simp only [neumannSumNat, matPow]
+      simp only [neumannSum, matPow]
       rw [matMul_zero_right_nat, matMul_zero_left_nat, matMul_id_left_nat]
       simp [matZero, finSum_nat_zero]
   | succ K ih =>
@@ -382,23 +371,23 @@ private theorem execGoINat_telescope {d e : Nat} (U : Mat (d + e) (d + e) Nat)
         rfl
       have hadd :
           finSum (fun r : Fin e =>
-            matMul (matMul (matMul (block21 U) A) (neumannSumNat M (K + 1))) (block12 U) r j) =
+            matMul (matMul (matMul (block21 U) A) (neumannSum M (K + 1))) (block12 U) r j) =
           finSum (fun r : Fin e =>
-            matMul (matMul (matMul (block21 U) A) (neumannSumNat M K)) (block12 U) r j) +
+            matMul (matMul (matMul (block21 U) A) (neumannSum M K)) (block12 U) r j) +
           finSum (fun r : Fin e =>
             matMul (matMul (matMul (block21 U) A) (matPow M K)) (block12 U) r j) := by
-        simp only [neumannSumNat]
+        simp only [neumannSum]
         rw [matMul_add_left_nat, matMul_add_right_nat]
         exact finSum_nat_add _ _
       rw [hadd, hexit, hnext]
       dsimp only [M, v] at *
       omega
 
-/-- Every column sum of `execGoINat U A K` is `≤ 1`. -/
+/-- Every column sum of `execGoI (block11 U) (block12 U) (block21 U) (block22 U) A K` is `≤ 1`. -/
 private theorem execGoINat_colSum_le_one {d e : Nat} (U : Mat (d + e) (d + e) Nat)
     (A : Mat d d Nat) (hU : IsSubPerm U) (hA : IsSubPerm A) (K : Nat) (j : Fin e) :
-    finSum (fun r : Fin e => execGoINat U A K r j) ≤ 1 := by
-  unfold execGoINat matAdd
+    finSum (fun r : Fin e => execGoI (block11 U) (block12 U) (block21 U) (block22 U) A K r j) ≤ 1 := by
+  unfold execGoI matAdd
   rw [finSum_nat_add]
   have htel := execGoINat_telescope U A hU hA j K
   have hUcol : finSum (fun i : Fin d => block12 U i j) +
@@ -427,28 +416,30 @@ private theorem mul_pow_shift_nat {d : Nat} (A B : Mat d d Nat) (k : Nat) :
         _ = matMul (matPow (matMul A B) (k + 1)) A := rfl
 
 private theorem transpose_neumannSumNat {d : Nat} (M : Mat d d Nat) (K : Nat) :
-    transpose (neumannSumNat M K) = neumannSumNat (transpose M) K := by
+    transpose (neumannSum M K) = neumannSum (transpose M) K := by
   induction K with
   | zero => rfl
   | succ K ih =>
-      simp only [neumannSumNat]
+      simp only [neumannSum]
       rw [transpose_matAdd_nat, ih, transpose_matPow_nat]
 
 private theorem mul_neumannSum_shift_nat {d : Nat} (A B : Mat d d Nat) (K : Nat) :
-    matMul A (neumannSumNat (matMul B A) K) = matMul (neumannSumNat (matMul A B) K) A := by
+    matMul A (neumannSum (matMul B A) K) = matMul (neumannSum (matMul A B) K) A := by
   induction K with
   | zero =>
-      simp only [neumannSumNat]
+      simp only [neumannSum]
       rw [matMul_zero_right_nat, matMul_zero_left_nat]
   | succ K ih =>
-      simp only [neumannSumNat]
+      simp only [neumannSum]
       rw [matMul_add_left_nat, matMul_add_right_nat, ih, mul_pow_shift_nat]
 
-/-- Exact Transpose Duality: `transpose (execGoINat U A K) = execGoINat (transpose U) (transpose A) K`. -/
+/-- Exact Transpose Duality for `Nat` GoI execution. -/
 theorem transpose_execGoINat {d e : Nat} (U : Mat (d + e) (d + e) Nat)
     (A : Mat d d Nat) (K : Nat) :
-    transpose (execGoINat U A K) = execGoINat (transpose U) (transpose A) K := by
-  unfold execGoINat
+    transpose (execGoI (block11 U) (block12 U) (block21 U) (block22 U) A K) =
+      execGoI (block11 (transpose U)) (block12 (transpose U))
+              (block21 (transpose U)) (block22 (transpose U)) (transpose A) K := by
+  unfold execGoI
   rw [transpose_matAdd_nat]
   congr 1
   rw [transpose_matMul_nat, transpose_matMul_nat, transpose_matMul_nat]
@@ -458,29 +449,29 @@ theorem transpose_execGoINat {d e : Nat} (U : Mat (d + e) (d + e) Nat)
   have hb21 : transpose (block21 U) = block12 (transpose U) := rfl
   rw [hb11, hb12, hb21]
   calc matMul (block21 (transpose U))
-         (matMul (neumannSumNat (matMul (transpose A) (block11 (transpose U))) K)
+         (matMul (neumannSum (matMul (transpose A) (block11 (transpose U))) K)
            (matMul (transpose A) (block12 (transpose U))))
       = matMul (block21 (transpose U))
-          (matMul (matMul (neumannSumNat (matMul (transpose A) (block11 (transpose U))) K) (transpose A))
+          (matMul (matMul (neumannSum (matMul (transpose A) (block11 (transpose U))) K) (transpose A))
             (block12 (transpose U))) := by
-          rw [← matMul_assoc_nat (neumannSumNat (matMul (transpose A) (block11 (transpose U))) K)]
+          rw [← matMul_assoc_nat (neumannSum (matMul (transpose A) (block11 (transpose U))) K)]
     _ = matMul (block21 (transpose U))
-          (matMul (matMul (transpose A) (neumannSumNat (matMul (block11 (transpose U)) (transpose A)) K))
+          (matMul (matMul (transpose A) (neumannSum (matMul (block11 (transpose U)) (transpose A)) K))
             (block12 (transpose U))) := by
           rw [← mul_neumannSum_shift_nat (transpose A) (block11 (transpose U)) K]
     _ = matMul (matMul (matMul (block21 (transpose U)) (transpose A))
-          (neumannSumNat (matMul (block11 (transpose U)) (transpose A)) K))
+          (neumannSum (matMul (block11 (transpose U)) (transpose A)) K))
           (block12 (transpose U)) := by
           rw [← matMul_assoc_nat (block21 (transpose U)),
               ← matMul_assoc_nat (block21 (transpose U)) (transpose A)]
 
 /-- Main Theorem (`SubPerm` Closure of Deterministic GoI):
     For any deterministic reversible block conduct `U` (`IsSubPerm`) and any deterministic oracle `A`
-    (`IsSubPerm`), the external GoI execution `execGoINat U A K` is strictly a `{0, 1}` sub-permutation
+    (`IsSubPerm`), the external GoI execution over `Nat` is strictly a `{0, 1}` sub-permutation
     (every row sum `≤ 1`, every col sum `≤ 1`, every entry in `{0, 1}`, zero ray branching). -/
 theorem execGoINat_isSubPerm {d e : Nat} (U : Mat (d + e) (d + e) Nat)
     (A : Mat d d Nat) (hU : IsSubPerm U) (hA : IsSubPerm A) (K : Nat) :
-    IsSubPerm (execGoINat U A K) := by
+    IsSubPerm (execGoI (block11 U) (block12 U) (block21 U) (block22 U) A K) := by
   constructor
   · intro i
     have hT := execGoINat_colSum_le_one (transpose U) (transpose A) hU.transpose hA.transpose K i
@@ -488,11 +479,12 @@ theorem execGoINat_isSubPerm {d e : Nat} (U : Mat (d + e) (d + e) Nat)
     exact hT
   · exact execGoINat_colSum_le_one U A hU hA K
 
-/-- Nilpotent stabilization: if `(U_11 * A)^K = 0`, then `execGoINat U A (K + m) = execGoINat U A K`
-    for all `m : Nat`. -/
+/-- Nilpotent stabilization: if `(U_11 * A)^K = 0`, then `execGoI` stabilizes at horizon `K`. -/
 theorem execGoINat_nilpotent_stable {d e : Nat} (U : Mat (d + e) (d + e) Nat)
     (A : Mat d d Nat) (K : Nat) (hnil : matPow (matMul (block11 U) A) K = matZero d d) :
-    ∀ m : Nat, execGoINat U A (K + m) = execGoINat U A K := by
+    ∀ m : Nat,
+      execGoI (block11 U) (block12 U) (block21 U) (block22 U) A (K + m) =
+        execGoI (block11 U) (block12 U) (block21 U) (block22 U) A K := by
   have hpow : ∀ m : Nat, matPow (matMul (block11 U) A) (K + m) = matZero d d := by
     intro m
     induction m with
@@ -504,13 +496,14 @@ theorem execGoINat_nilpotent_stable {d e : Nat} (U : Mat (d + e) (d + e) Nat)
   induction m with
   | zero => rfl
   | succ m ih =>
-      have hsum : neumannSumNat (matMul (block11 U) A) (K + m + 1) =
-          neumannSumNat (matMul (block11 U) A) (K + m) := by
-        simp only [neumannSumNat, hpow m]
+      have hsum : neumannSum (matMul (block11 U) A) (K + m + 1) =
+          neumannSum (matMul (block11 U) A) (K + m) := by
+        simp only [neumannSum, hpow m]
         funext i j
         simp [matAdd, matZero]
-      have hstep : execGoINat U A (K + m + 1) = execGoINat U A (K + m) := by
-        unfold execGoINat
+      have hstep : execGoI (block11 U) (block12 U) (block21 U) (block22 U) A (K + m + 1) =
+          execGoI (block11 U) (block12 U) (block21 U) (block22 U) A (K + m) := by
+        unfold execGoI
         rw [hsum]
       exact Eq.trans hstep ih
 
@@ -547,26 +540,27 @@ theorem matOfNat_pow {n : Nat} (A : Mat n n Nat) (k : Nat) :
       exact matOfNat_mul _ _
 
 theorem matOfNat_neumannSum {d : Nat} (M : Mat d d Nat) (K : Nat) :
-    neumannSum (matOfNat M) K = matOfNat (neumannSumNat M K) := by
+    neumannSum (matOfNat M) K = matOfNat (neumannSum M K) := by
   induction K with
   | zero => rfl
   | succ K ih =>
-      simp only [neumannSum, neumannSumNat, ih, matOfNat_pow]
+      simp only [neumannSum, ih, matOfNat_pow]
       exact matOfNat_add _ _
 
 /-- Zero-Branching & `sde = 0` Corollary over `Dyadic`:
     executing a classical `IsSubPerm` conduct `U` with a classical `IsSubPerm` oracle `A`
-    inside `Dyadic` agrees exactly with `matOfNat (execGoINat U A K)`, so every entry is in
+    inside `Dyadic` agrees exactly with `matOfNat` of the `Nat` execution, so every entry is in
     `{0, 1}` with `sde = 0`. -/
 theorem execGoI_subPerm_dyadic_sde_zero {d e : Nat}
     (U : Mat (d + e) (d + e) Nat) (A : Mat d d Nat)
     (hU : IsSubPerm U) (hA : IsSubPerm A) (K : Nat) :
     execGoI (matOfNat (block11 U)) (matOfNat (block12 U))
             (matOfNat (block21 U)) (matOfNat (block22 U))
-            (matOfNat A) K = matOfNat (execGoINat U A K) ∧
-    (∀ i j, Dyadic.sde (matOfNat (execGoINat U A K) i j) = 0) := by
+            (matOfNat A) K =
+      matOfNat (execGoI (block11 U) (block12 U) (block21 U) (block22 U) A K) ∧
+    (∀ i j, Dyadic.sde (matOfNat (execGoI (block11 U) (block12 U) (block21 U) (block22 U) A K) i j) = 0) := by
   constructor
-  · unfold execGoI execGoINat
+  · unfold execGoI
     rw [matOfNat_mul, matOfNat_mul, matOfNat_neumannSum, matOfNat_mul, matOfNat_mul, matOfNat_add]
   · intro i j
     have hsp := execGoINat_isSubPerm U A hU hA K

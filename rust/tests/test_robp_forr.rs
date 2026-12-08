@@ -1,73 +1,18 @@
+use pvp_core_rs::common::{SplitMix64, exact_2forr_sum_fwht, fwht};
 use pvp_core_rs::robp_forr::{
     CubicPoly, HypergraphPoly, LightconeVerdict, Mono3, Robp, build_bent_matching_robp,
     build_bent_xor_and_robp, compile_cubic_to_ring_copy, cutwidth_robp_2forr_sum,
-    exact_2forr_statevector_unnorm, exact_2forr_sum_fwht, exact_single_qubit_marginals, fwht_i128,
-    lightcone_solve_2forr, min_robp_width, optimal_interleave_schedule, robp_km_forrelation_approx,
-    robp_km_heavy_fourier, same_order_robp_2forr_amplitude_f64, same_order_robp_2forr_sum,
+    exact_2forr_statevector_unnorm, exact_single_qubit_marginals, lightcone_solve_2forr,
+    min_robp_width, optimal_interleave_schedule, robp_km_forrelation_approx, robp_km_heavy_fourier,
+    same_order_robp_2forr_amplitude_f64, same_order_robp_2forr_sum,
     same_order_robp_2forr_sum_matrix, sum_to_amplitude_f64, width2_vs_permuted_robp_amplitude_f64,
     width2_vs_permuted_robp_exact_sum,
 };
 use std::time::Instant;
 
-struct Rng(u64);
-
-impl Rng {
-    fn next_u64(&mut self) -> u64 {
-        let mut x = self.0;
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        self.0 = x;
-        x
-    }
-
-    fn next_usize(&mut self, bound: usize) -> usize {
-        (self.next_u64() as usize) % bound
-    }
-
-    fn random_perm(&mut self, n: usize) -> Vec<usize> {
-        let mut p: Vec<usize> = (0..n).collect();
-        for i in (1..n).rev() {
-            let j = self.next_usize(i + 1);
-            p.swap(i, j);
-        }
-        p
-    }
-
-    fn random_robp(&mut self, n: usize, width: usize, order: Vec<usize>) -> Robp {
-        let start = self.next_usize(width);
-        let mut trans = Vec::with_capacity(n);
-        for _ in 0..n {
-            let mut layer = Vec::with_capacity(width);
-            for _ in 0..width {
-                let t0 = self.next_usize(width);
-                let t1 = self.next_usize(width);
-                layer.push([t0, t1]);
-            }
-            trans.push(layer);
-        }
-        let mut accept = Vec::with_capacity(width);
-        for _ in 0..width {
-            accept.push((self.next_u64() & 1) == 1);
-        }
-        // Ensure non-trivial acceptance when width >= 2
-        if width >= 2 && accept.iter().all(|&a| a == accept[0]) {
-            accept[width - 1] = !accept[0];
-        }
-        Robp {
-            n,
-            width,
-            order,
-            start,
-            trans,
-            accept,
-        }
-    }
-}
-
 #[test]
 fn test_same_order_transfer_matrix_and_vector_vs_fwht() {
-    let mut rng = Rng(0x5EED_1001_CAFE_BABEu64);
+    let mut rng = SplitMix64::new(0x5EED_1001_CAFE_BABEu64);
     for &(n, wf, wg) in &[(4, 2, 2), (6, 3, 4), (8, 4, 4), (10, 6, 4), (12, 4, 4)] {
         for trial in 0..5 {
             let order = if trial == 0 {
@@ -75,8 +20,8 @@ fn test_same_order_transfer_matrix_and_vector_vs_fwht() {
             } else {
                 rng.random_perm(n)
             };
-            let f = rng.random_robp(n, wf, order.clone());
-            let g = rng.random_robp(n, wg, order);
+            let f = Robp::random(n, wf, order.clone(), &mut rng);
+            let g = Robp::random(n, wg, order, &mut rng);
             let s_mat = same_order_robp_2forr_sum_matrix(&f, &g).unwrap();
             let s_vec = same_order_robp_2forr_sum(&f, &g).unwrap();
             let s_fwht = exact_2forr_sum_fwht(n, |x| f.eval_u64(x), |y| g.eval_u64(y));
@@ -117,7 +62,7 @@ fn test_same_order_transfer_matrix_and_vector_vs_fwht() {
 
 #[test]
 fn test_bounded_cutwidth_dp_vs_fwht_and_sweep() {
-    let mut rng = Rng(0x5EED_2002_DEAD_BEEFu64);
+    let mut rng = SplitMix64::new(0x5EED_2002_DEAD_BEEFu64);
     for n in [6usize, 8, 10, 12] {
         // Test identity, local-swap, reverse, and random permutations.
         let perms = vec![
@@ -127,8 +72,8 @@ fn test_bounded_cutwidth_dp_vs_fwht_and_sweep() {
             rng.random_perm(n),
         ];
         for perm in perms {
-            let f = rng.random_robp(n, 4, (0..n).collect());
-            let g = rng.random_robp(n, 4, perm);
+            let f = Robp::random(n, 4, (0..n).collect(), &mut rng);
+            let g = Robp::random(n, 4, perm, &mut rng);
             let (s_dp, cw) = cutwidth_robp_2forr_sum(&f, &g, n).unwrap();
             let s_fwht = exact_2forr_sum_fwht(n, |x| f.eval_u64(x), |y| g.eval_u64(y));
             assert_eq!(s_dp, s_fwht, "cutwidth DP mismatch at n={n}, cw={cw}");
@@ -142,7 +87,7 @@ fn test_bounded_cutwidth_dp_vs_fwht_and_sweep() {
     // Controlled cutwidth sweep on N = 24 width (4, 4) using block-reversed permutations of block size B.
     println!("[BENCH cutwidth DP] N=24 w=(4,4) block-reversal sweep:");
     let n = 24usize;
-    let f = rng.random_robp(n, 4, (0..n).collect());
+    let f = Robp::random(n, 4, (0..n).collect(), &mut rng);
     for block in [1usize, 2, 4, 6, 8, 12] {
         let mut order_g = Vec::with_capacity(n);
         for base in (0..n).step_by(block) {
@@ -150,7 +95,7 @@ fn test_bounded_cutwidth_dp_vs_fwht_and_sweep() {
                 order_g.push(k);
             }
         }
-        let g = rng.random_robp(n, 4, order_g);
+        let g = Robp::random(n, 4, order_g, &mut rng);
         let t0 = Instant::now();
         let (sum, cw) = cutwidth_robp_2forr_sum(&f, &g, 14).unwrap();
         let dt = t0.elapsed();
@@ -167,13 +112,13 @@ fn test_bounded_cutwidth_dp_vs_fwht_and_sweep() {
 
 #[test]
 fn test_width2_permuted_exact_rank1_and_km_heavy_fourier() {
-    let mut rng = Rng(0x5EED_3003_1234_5678u64);
+    let mut rng = SplitMix64::new(0x5EED_3003_1234_5678u64);
     for n in [4usize, 6, 8, 10, 12] {
         for _ in 0..8 {
             let ord_p = rng.random_perm(n);
             let ord_q = rng.random_perm(n);
-            let p = rng.random_robp(n, 2, ord_p);
-            let q = rng.random_robp(n, 4, ord_q);
+            let p = Robp::random(n, 2, ord_p, &mut rng);
+            let q = Robp::random(n, 4, ord_q, &mut rng);
 
             let s_exact = width2_vs_permuted_robp_exact_sum(&p, &q).unwrap();
             let s_fwht = exact_2forr_sum_fwht(n, |x| p.eval_u64(x), |y| q.eval_u64(y));
@@ -189,7 +134,7 @@ fn test_width2_permuted_exact_rank1_and_km_heavy_fourier() {
             for x in 0..size {
                 walsh[x] = if p.eval_u64(x as u64) { -1 } else { 1 };
             }
-            fwht_i128(&mut walsh);
+            fwht(&mut walsh);
             let l1_scaled: i128 = walsh.iter().map(|v| v.abs()).sum();
             let l1_bound = ((n + 1) as i128) * (1i128 << n);
             assert!(
@@ -260,7 +205,7 @@ fn test_width2_permuted_exact_rank1_and_km_heavy_fourier() {
         trans: p_trans,
         accept: vec![false, true],
     };
-    let q_big = rng.random_robp(n_big, 4, ord_q_big);
+    let q_big = Robp::random(n_big, 4, ord_q_big, &mut rng);
     let t0 = Instant::now();
     let amp_big = width2_vs_permuted_robp_amplitude_f64(&p_big, &q_big).unwrap();
     let dt_rank1 = t0.elapsed();
@@ -424,7 +369,7 @@ fn test_ring_copy_width4_cubic_compiler_exact() {
     }
 
     // Measure Ring-Copy optimal cutwidth scaling on denser 3-regular cubic hypergraphs (v = 6..12).
-    let mut rng = Rng(0x5EED_4004_9999_8888u64);
+    let mut rng = SplitMix64::new(0x5EED_4004_9999_8888u64);
     println!("[RING-COPY CUTWIDTH SCALING] Random cubic instances:");
     for v in [6usize, 8, 10, 12] {
         let mut monos = Vec::new();

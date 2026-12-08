@@ -99,7 +99,7 @@ $$\Omega := (1, -1, -1, -1, -1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0)^\top \qquad (\|
 
 ## 4. Two-Octet (`16`-Majorana / `16`-Weyl) Mirror Gapping, `SM16` Weld, and `L = 2` Adiabatic Path
 
-### 4.1 Exact Tensor-Sum SMG and `SM16` Synchronization (`smg_majorana16_clifford_relations`, `smg_chiral_16mode_mirror_gapping_and_sm16_weld`)
+### 4.1 Exact Tensor-Sum SMG and `SM16` Comparison (`smg_majorana16_clifford_relations`, `smg_two_octet_16majorana_gap`, `smg_sm15_vs_sm16_weyl_count_arithmetic`)
 On `\mathcal{H}_A \otimes \mathcal{H}_B = R^{16} \otimes R^{16}` (`\dim = 256`), the graded Majorana operators `a_j := \gamma_j \otimes I_{16}` and `b_k := P_8 \otimes \gamma_k` (`j, k \in \mathrm{Fin}\, 8`) form an exact `16`-Majorana Clifford algebra `Cl_{16,0}(R)`. For `H_{16} := H_{\mathrm{FK}} \otimes I_{16} + I_{16} \otimes H_{\mathrm{FK}}` and `\Omega_{16} := \Omega \otimes \Omega` (`\|\Omega_{16}\|^2 = 64`), setting `Q := 8 I_{16} - \Omega \Omega^\top` (`Q^2 = 8 Q`) and `R_{16} := 64 I_{256} - \Omega_{16} \Omega_{16}^\top` (`R_{16}^2 = 64 R_{16}`) yields the exact symbolic sum-of-squares identity over any `CommRingOps R`:
 $$64 (H_{16} + 28 I_{256}) \;=\; 8 (M_{\mathrm{gap}} \otimes I_{16}) + 8 (I_{16} \otimes M_{\mathrm{gap}}) + 14 (Q \otimes Q) + 14 (64 I_{256} - \Omega_{16} \Omega_{16}^\top).$$
 Every summand is symmetric and scaled-idempotent, proving over any `LinearOrderedCommRing R`:

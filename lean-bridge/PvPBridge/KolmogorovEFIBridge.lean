@@ -2,7 +2,7 @@
   PvPBridge/KolmogorovEFIBridge.lean
   Dual-layer formal bridge connecting `PvPCore.QuantumKolmogorovEFI` with `CslibFrontier`'s
   time-bounded Kolmogorov complexity (`Cslib.Kolmogorov.levinKt`, `levinKtNat`, `plainNat`,
-  `MKtPAt`, `GapMKtP`) and `Mathlib` over `ℚ`:
+  `MKtPAt`, `GapMKtP`) and Mathlib `Matrix` over `PvPCore.DyadicQ` (`ℤ[1/√2]`):
 
   1. Sharp Polynomial-Time Oracle-Table `Kt` Bound & Full Levin `Kt` Randomness Conservation:
      `exists_levinKtNat_le_length_add_clog_of_computableInPolyTime` (`Kt(sim O) ≤ |O| + O(log |O|)`)
@@ -21,6 +21,7 @@
 -/
 
 import PvPCore.QuantumKolmogorovEFI
+import PvPBridge.RingBridge
 import PvPBridge.DyadicCrtBQL
 import CslibFrontier.Computability.Kolmogorov.MKtP
 import CslibFrontier.Computability.Kolmogorov.TimeBounded.PolyTime
@@ -426,19 +427,11 @@ section DyadicEFIMatrixBridge
 
 open scoped Matrix
 
-private theorem finSum_eq_univ_sum_dyadicQ :
-    ∀ {n : ℕ} (f : Fin n → PvPCore.DyadicQ),
-      PvPCore.finSum f = ∑ i : Fin n, f i
-  | 0, _ => rfl
-  | n + 1, f => by
-      rw [PvPCore.finSum, Fin.sum_univ_castSucc,
-          finSum_eq_univ_sum_dyadicQ (fun i : Fin n => f i.castSucc)]
-
 /-- Exact trace homomorphism between `PvPCore.matTrace` and Mathlib `Matrix.trace` over `DyadicQ`. -/
 theorem pvp_matTrace_eq_matrix_trace {n : ℕ} (A : PvPCore.Mat n n PvPCore.DyadicQ) :
     PvPCore.matTrace A = (Matrix.of A).trace := by
   unfold PvPCore.matTrace Matrix.trace Matrix.diag
-  simpa using finSum_eq_univ_sum_dyadicQ (fun i : Fin n => A i i)
+  simpa using pvp_finSum_eq_univ_sum (fun i : Fin n => A i i)
 
 /-- Exact multiplication homomorphism between `PvPCore.matMul` and Mathlib `Matrix` product over `DyadicQ`. -/
 theorem pvp_matMul_eq_matrix_mul {m k n : ℕ}
@@ -446,7 +439,7 @@ theorem pvp_matMul_eq_matrix_mul {m k n : ℕ}
     Matrix.of (PvPCore.matMul A B) = Matrix.of A * Matrix.of B := by
   ext i j
   simp only [Matrix.of_apply, Matrix.mul_apply, PvPCore.matMul]
-  exact finSum_eq_univ_sum_dyadicQ (fun l : Fin k => A i l * B l j)
+  exact pvp_finSum_eq_univ_sum (fun l : Fin k => A i l * B l j)
 
 /-- Exact Mathlib `Matrix` density-operator certification of `PvPCore.dyadic_plus_vs_bell_efiPair`:
     unit traces (`1`), purities (`1` vs `1/2`), squared Frobenius separation (`1/2`), and identical
@@ -489,8 +482,8 @@ theorem dyadic_efi_marginals_matrix_bridge :
         (PvPCore.rhoPlus0 i j - PvPCore.rhoBell1 i j)) =
         PvPCore.frobNormSq (PvPCore.matSub PvPCore.rhoPlus0 PvPCore.rhoBell1) := by
       unfold PvPCore.frobNormSq PvPCore.matSub
-      rw [finSum_eq_univ_sum_dyadicQ]
-      exact Finset.sum_congr rfl fun i _ => (finSum_eq_univ_sum_dyadicQ _).symm
+      rw [pvp_finSum_eq_univ_sum]
+      exact Finset.sum_congr rfl fun i _ => (pvp_finSum_eq_univ_sum _).symm
     simp only [Matrix.of_apply]
     rw [hsum]
     exact PvPCore.dyadic_efi_marginals_and_purity.2.2.2.2.2.2.2.2

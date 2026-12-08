@@ -1,6 +1,6 @@
-use pvp_core_rs::dvr_snf::SplitMix64;
+use pvp_core_rs::common::{GlMatrixF2, SplitMix64};
 use pvp_core_rs::wbforr_hinge_lab::{
-    GateCode, GlMatrixF2, Junta3Gate, analyze_joint_phase, analyze_single_func, born_accept_prob,
+    GateCode, Junta3Gate, analyze_joint_phase, analyze_single_func, born_accept_prob,
     compile_circuit_to_cubic, compile_circuit_to_even_kforr, compile_circuit_to_kforr,
     contragredient_mask_pair, echo_circuit, eval_2forr, eval_circuit_entry00, eval_kforr_juntas,
     eval_kforr_juntas_f64, eval_kforr_tables, fold_even_kforr_to_2forr, kforr_to_circuit,

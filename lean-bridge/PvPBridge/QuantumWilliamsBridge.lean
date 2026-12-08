@@ -61,10 +61,9 @@
 -/
 
 import PvPCore.QuantumWilliamsWinWin
+import PvPBridge.RingBridge
 import PvPBridge.DyadicCrtBQL
 import PvPBridge.KolmogorovEFIBridge
-import PvPBridge.NaturalProofsBridge
-import PvPBridge.QuantumMCSPBridge
 import CslibFrontier.Computability.Circuit.Boolean.Tseitin
 import CslibFrontier.Computability.Circuit.Boolean.PPoly
 import CslibFrontier.Computability.Circuit.Boolean.NaturalProof
@@ -111,15 +110,6 @@ def realLinearOrderedCommRing : PvPCore.LinearOrderedCommRing ℝ where
 
 local instance : PvPCore.LinearOrderedCommRing ℝ := realLinearOrderedCommRing
 
-private theorem real_pvp_natCast (n : ℕ) :
-    PvPCore.CommRingOps.natCast n = (n : ℝ) := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      rw [PvPCore.CommRingOps.natCast_succ, ih]
-      push_cast
-      rfl
-
 private theorem real_pvp_le_iff (a b : ℝ) :
     PvPCore.LinearOrderedCommRing.le a b ↔ a ≤ b :=
   le_iff_lt_or_eq.symm
@@ -145,11 +135,11 @@ theorem grover_real_chebyshev_and_quarter_exact (p : ℝ) :
   · have hinv := PvPCore.grover_norm_invariant p t
     simpa only [sq] using hinv
   · have hA1 : PvPCore.groverCoeffA p 1 = 2 := by
-      rw [PvPCore.groverCoeffA_one, real_pvp_natCast 3, real_pvp_natCast 4]
+      rw [PvPCore.groverCoeffA_one, pvp_natCast_eq_natCast 3, pvp_natCast_eq_natCast 4]
       norm_num
       linarith
     have hB1 : PvPCore.groverCoeffB p 1 = 0 := by
-      rw [PvPCore.groverCoeffB_one, real_pvp_natCast 4]
+      rw [PvPCore.groverCoeffB_one, pvp_natCast_eq_natCast 4]
       norm_num
       linarith
     refine ⟨hA1, hB1, ?_⟩
@@ -157,7 +147,7 @@ theorem grover_real_chebyshev_and_quarter_exact (p : ℝ) :
     linarith
   · obtain ⟨T, hT⟩ := exists_nat_gt (1 / p)
     have hT_bound : (1 : ℝ) < PvPCore.CommRingOps.natCast (2 * T * (T + 1)) * p := by
-      rw [real_pvp_natCast]
+      rw [pvp_natCast_eq_natCast]
       have h1 : 1 < (T : ℝ) * p := (div_lt_iff₀ hp_pos).mp hT
       have hle : (T : ℝ) ≤ ((2 * T * (T + 1) : ℕ) : ℝ) := by
         exact_mod_cast (show T ≤ 2 * T * (T + 1) by nlinarith)
@@ -165,8 +155,8 @@ theorem grover_real_chebyshev_and_quarter_exact (p : ℝ) :
     obtain ⟨t, _, ht_time, ht_amp⟩ :=
       PvPCore.grover_quadratic_amplification_exists hp_pos
         ((real_pvp_le_iff p 1).mpr hp_le) T hT_bound
-    rw [real_pvp_le_iff, real_pvp_natCast] at ht_time
-    rw [real_pvp_le_iff, real_pvp_natCast] at ht_amp
+    rw [real_pvp_le_iff, pvp_natCast_eq_natCast] at ht_time
+    rw [real_pvp_le_iff, pvp_natCast_eq_natCast] at ht_amp
     refine ⟨t, ht_time, ?_⟩
     have hsq : PvPCore.groverCoeffA p t * PvPCore.groverCoeffA p t =
         (PvPCore.groverCoeffA p t) ^ 2 := (sq _).symm
@@ -655,18 +645,18 @@ theorem agg_theorem_3_1_implies_naturalProof_isLarge
       2 * (H n).length ≤ 2 ^ (t n / (2 * (2 ^ n / (2 * t n) + 1)))) :
     let C : ∀ n, Set (BooleanFunction n) := fun n =>
       {f : BooleanFunction n |
-        ∀ h ∈ H n, ¬ (2 ^ n + 2 * t n ≤ 2 * PvPCore.agreeCountVec h (MCSP.truthTable n f))}
+        ∀ h ∈ H n, ¬ (2 ^ n + 2 * t n ≤ 2 * PvPCore.finCount (fun i => h i == MCSP.truthTable n f i))}
     (∀ᶠ n in atTop, 2 ^ 2 ^ n ≤ 2 * (C n).ncard) ∧
     NaturalProof.IsLarge C := by
   dsimp only
   let C : ∀ n, Set (BooleanFunction n) := fun n =>
     {f : BooleanFunction n |
-      ∀ h ∈ H n, ¬ (2 ^ n + 2 * t n ≤ 2 * PvPCore.agreeCountVec h (MCSP.truthTable n f))}
+      ∀ h ∈ H n, ¬ (2 ^ n + 2 * t n ≤ 2 * PvPCore.finCount (fun i => h i == MCSP.truthTable n f i))}
   have hhalf : ∀ᶠ n in atTop, 2 ^ 2 ^ n ≤ 2 * (C n).ncard := by
     filter_upwards [ht, hbudget] with n htn hbn
     have hdens := (PvPCore.agg_theorem_3_1_union_bound_density (2 ^ n) (t n) htn (H n) hbn).2
     let P : BitString (2 ^ n) → Bool :=
-      fun v => !((H n).any (fun h => decide (2 ^ n + 2 * t n ≤ 2 * PvPCore.agreeCountVec h v)))
+      fun v => !((H n).any (fun h => decide (2 ^ n + 2 * t n ≤ 2 * PvPCore.finCount (fun i => h i == v i))))
     have hncard := allBoolVecs_filter_length_eq_ncard P
     have hset : {f : BooleanFunction n | P (MCSP.truthTable n f) = true} = C n := by
       ext f
@@ -695,7 +685,7 @@ theorem agg_theorem_3_1_quantum_circuits_isLarge
       (PvPCore.allCircuitsLe (w n) (s n)).map (fun c idx => qEval n c (PvPCore.basisBits idx))
     let C : ∀ n, Set (BooleanFunction n) := fun n =>
       {f : BooleanFunction n |
-        ∀ h ∈ H n, ¬ (2 ^ n + 2 * t n ≤ 2 * PvPCore.agreeCountVec h (MCSP.truthTable n f))}
+        ∀ h ∈ H n, ¬ (2 ^ n + 2 * t n ≤ 2 * PvPCore.finCount (fun i => h i == MCSP.truthTable n f i))}
     (∀ᶠ n in atTop, 2 ^ 2 ^ n ≤ 2 * (C n).ncard) ∧
     NaturalProof.IsLarge C := by
   dsimp only

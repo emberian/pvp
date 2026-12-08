@@ -1,13 +1,10 @@
 /-
   PvPBridge/CatalyticQuantumBridge.lean
   BCKLS14 transparent register programs over `PvPCore.ZSqrt2`, total quadratic-extension
-  register-splitting compilation into `ℤ`-register programs on `ρ × Fin 2`, `+1`/`-1` Hadamard
-  catalyst eigenstate orthogonality & `RealEncoding` simulation, and contrast between Kitaev's
-  eigenstate-specific controlled Hadamard and `PvPCore.CatalyticMonogamy` basis-universal
-  2-wire commutator trees.
+  register-splitting compilation into `ℤ`-register programs on `ρ × Fin 2`, and `+1`/`-1`
+  Hadamard catalyst eigenstate orthogonality & `RealEncoding` simulation.
 -/
 
-import PvPCore.CatalyticMonogamy
 import PvPBridge.DyadicCrtBQL
 import PaperLib.Computability.Complexity.Catalytic.Defs
 import PaperLib.Computability.Quantum.CatalystGate
@@ -22,31 +19,6 @@ open Cslib.Quantum Cslib.Quantum.GateCode Finset
 /-! ### Part 1: BCKLS14 Transparent Register Programs over `PvPCore.ZSqrt2` -/
 
 section ZSqrt2CatalyticPrograms
-
-variable {ι ρ : Type*} [DecidableEq ρ]
-
-/-- Syntactic left-invertibility of `PaperLib` transparent register programs instantiated
-directly over `PvPCore.ZSqrt2`. -/
-theorem zsqrt2_program_exec_inv_left
-    (P : Program PvPCore.ZSqrt2 ι ρ)
-    (x : ι → PvPCore.ZSqrt2) (τ : ρ → PvPCore.ZSqrt2) :
-    P.inv.exec x (P.exec x τ) = τ :=
-  Program.exec_inv_left P x τ
-
-/-- Syntactic right-invertibility of `PaperLib` transparent register programs instantiated
-directly over `PvPCore.ZSqrt2`. -/
-theorem zsqrt2_program_exec_inv_right
-    (P : Program PvPCore.ZSqrt2 ι ρ)
-    (x : ι → PvPCore.ZSqrt2) (τ : ρ → PvPCore.ZSqrt2) :
-    P.exec x (P.inv.exec x τ) = τ :=
-  Program.exec_inv_right P x τ
-
-/-- Every transparent `PvPCore.ZSqrt2` register program induces an explicit permutation of the
-register state space `ρ → PvPCore.ZSqrt2`. -/
-def zsqrt2ProgramPerm
-    (P : Program PvPCore.ZSqrt2 ι ρ) (x : ι → PvPCore.ZSqrt2) :
-    Equiv.Perm (ρ → PvPCore.ZSqrt2) :=
-  P.execEquiv x
 
 /-- Ben-Or--Cleve / BCKLS14 8-instruction bilinear commutator program on `Fin 3` registers over
 `PvPCore.ZSqrt2`, transparently adding `c * (x 0 * x 1)` into register `0` while using arbitrary
@@ -343,38 +315,6 @@ theorem hadamard_placedGate_realSimulates {m : ℕ} (w : Fin 1 ↪ Fin m) :
   refine PlacedGate.realSimulates_mapWires_castSuccEmb _ (fun y x => ?_)
   rw [Gate.hadamard_apply]
   cases y 0 && x 0 <;> simp
-
-/-- **Kitaev Clean-Controlled Catalytic Hadamard vs `PvPCore` 2-Wire Commutator-Tree Catalysis**:
-1. Over `CslibFrontier`/`PaperLib`, `controlledGateCodes 1 2 3 (true, 0, [])` on `Wtot = 4` wires
-   uses `catalystQubit` (`H |cat⟩ = |cat⟩`) and a clean `0`-scratch wire to conditionally apply
-   `H` on wire `0` while leaving `catalystQubit` unentangled (`eval_controlledGateCodes`).
-2. Over `PvPCore.Dyadic` (`ℤ[1/√2]`), `chAndTree` and `chOrTree` achieve **basis-universal**
-   catalysis (`IsScalarCatalytic4`, restoring every catalyst basis state with phase `+1`) on just
-   **2 wires total** (`s = 1` clean, `c = 1` catalyst) for arbitrary-depth `2^h`-leaf `AND`/`OR`
-   trees, whereas no classical 2-wire `S_4` program can compute `AND` catalytically. -/
-theorem kitaev_eigenstate_vs_pvpcore_commutator_catalysis
-    (aux : Fin 4 → Bool) (hand : aux 2 = false) (ψ : Qubits 1)
-    (h : ℕ) (leaves : Fin (2 ^ h) → Bool)
-    (prog : List PvPCore.Step2) (v : Fin 4) :
-    (let eSim : Fin 1 ↪ Fin 4 := Cslib.Quantum.blockEmb 0 (by omega)
-     let eCat : Fin 1 ↪ Fin 4 := ⟨![3], fun i j _ => Subsingleton.elim i j⟩
-     let lift (φ : Qubits 1) : Qubits 4 :=
-       ∑ b : Fin 1 → Bool, catalystQubit.ofLp b • Cslib.Quantum.embedState eSim (glue eCat b aux) φ
-     Circuit.eval (Circuit.ofCodes 4 (controlledGateCodes 1 2 3 (true, 0, []))) (lift ψ) =
-       if aux 1 then lift (Circuit.eval hadamard1Circuit ψ) else lift ψ) ∧
-    (PvPCore.MatEquiv (PvPCore.chAndTree h leaves)
-        (PvPCore.kron2 (PvPCore.pauliXBool (PvPCore.treeAnd h leaves)) (PvPCore.matId 2)) ∧
-      PvPCore.IsScalarCatalytic4 (PvPCore.chAndTree h leaves) ∧
-      PvPCore.IsScalarCatalytic4 (PvPCore.chOrTree h leaves) ∧
-      ¬ ∀ x1 x2 : Bool,
-          PvPCore.prog2Eval (x1, x2) prog v = if x1 && x2 then PvPCore.flipWire 0 v else v) := by
-  have hwf : WellFormed 1 (true, 0, []) := ⟨by omega, rfl⟩
-  refine ⟨@eval_controlledGateCodes 1 4 1 2 3 (by omega) (by omega) (by omega) (by omega)
-      (true, 0, []) hwf aux hand ψ,
-    PvPCore.chAndTree_correct h leaves,
-    PvPCore.chAndTree_restores_catalyst h leaves,
-    PvPCore.chOrTree_restores_catalyst h leaves,
-    PvPCore.no_s4_classical_2wire_catalytic_and prog v⟩
 
 end QuantumCatalystBridge
 

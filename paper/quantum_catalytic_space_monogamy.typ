@@ -283,7 +283,7 @@ We establish the failure of uniform relativized space collapse at two complement
   + _(Exact clean upper bound, $delta = 0$.)_ Preparing $a = m$ clean ancillas in $ket(0^m)$ and applying a single controlled-$O_x$ gate (with the input qubit on the oracle's control wire and the $m$ clean ancillas on its address register, so $O_x (ket(b) ket(0^m)) = x_0^b ket(b) ket(0^m)$) $0$-implements ${U_x}_(x in {-1, 1}^N)$ on _every_ $x in {-1, 1}^N$ with $T_0 = 1$ query, $0$ non-oracle gates, depth $1$, and $a = m$ clean ancillas returned _exactly_ to $ket(0^m)$ (`ctrlDiag_clean_zero_exact`).
   + _(Catalytic lower bound.)_ Every catalytic oracle circuit using $s$ clean qubits in total (the input qubit plus $s - 1$ clean ancillas) and any number $c$ of catalytic qubits that $1\/6$-implements ${U_x}_(x in {-1, 1}^N)$ makes $T$ queries satisfying
     $ N <= 12 T dot 2^s, quad "i.e." quad T >= 2^(m - s) / 12 = 2^(Omega(a)) "at" s = O(1) $
-    (`dictator_sensitivity_tradeoff`).
+    (`edge_gap_lower_bound`).
   Hence URASC$(0, 1\/6)$ is false already on _total_ oracle families—even if the catalytic size budget is relaxed from $"poly"(T_0)$ to $"poly"(T_0 + a) = "poly"(m)$.
 ]
 
@@ -363,14 +363,14 @@ The companion Lean 4.36.0 development is organized into two layers plus a cross-
     inset: 4.8pt,
     align: (left, left, left),
     [*Statement*], [*Lean declarations*], [*Module & axiom profile*],
-    [Dyadic $ZZ[1\/sqrt(2)]$ quotient & canonical `sde`], [`DyadicQ.instCommRingOps`\ `Dyadic.equiv_iff_reduce_eq`\ `Dyadic.sde_spec`], [`Dyadic.lean` (`Choice`-free)],
+    [Dyadic $ZZ[1\/sqrt(2)]$ quotient & canonical `sde`], [`instCommRingOpsDyadicQ`\ `Dyadic.equiv_iff_reduce_eq`\ `Dyadic.sde_spec`], [`Dyadic.lean` (`Choice`-free)],
     [Theorem 1 & Corollary 2: two-wire `AND`/`OR` trees + Pauli restoration], [`ch_commutator_s1_c1_and_exact`\ `ch_commutator_s1_c1_restores_all_real_paulis`\ `chAndTree_correct`\ `chOrTree_correct`], [`CatalyticMonogamy.lean` (`Choice`-free)],
     [Proposition 3(2): two classical $S_4$ wires cannot compute catalytic `AND`], [`no_s4_classical_2wire_catalytic_and`\ `classical_2wire_xor`], [`CatalyticMonogamy.lean` (`Choice`-free)],
     [BCKLS trajectory counting core @BCK14], [`bckls_trajectory_injective`\ `bckls_total_visited_states_le`\ `bckls_markov_2S_le`], [`CatalyticMonogamy.lean` (`Choice`-free)],
     [Classical DQC#sub[1] acceptance of permutation circuits], [`dqc1AcceptRaw_permMatProd_eq_card`], [`Catalytic.lean` (`Choice`-free)],
     [Proposition 4: formal Hessian $H = 2 J^T J$, ordered-ring Bareiss Gram bound, & $s >= 1$ tight threshold], [`sum_sq_hessian_eq_two_gram`\ `exists_nonzero_kernel_ordered_ring`\ `no_r_by_m_pos_diag_gram_ordered_ring`\ `exists_r_by_m_identity_gram`\ `projective_hessian_rank_bound_pos_clean`], [`CatalyticMonogamy.lean` (`Choice`-free)],
-    [Lemma 8 trace cancellation, Corollary 11 ($N <= 12 T 2^s$), & Shao Prop. 5.3 Walsh double count], [`catalytic_oracle_trace_cancel`\ `boolean_or_sensitivity_tradeoff`\ `walsh_level2_derivative_double_count`\ `shao_prop53_level2_bound`], [`SensitivityBounds.lean` (`Choice`-free; Bernstein/Hölder assumed)],
-    [Theorem 13 (Rung 1 exact total Dictator) & §4.4 Chebyshev-$T_3$, bent-shift & 4-query DQC#sub[1] trace], [`ctrlDiag_clean_zero_exact`\ `dictator_sensitivity_tradeoff`\ `chebyshev_T3_exact_amplification_yes`\ `bent_shift_forrelation_zero`\ `bent_deriv_walsh_vanishes_off_hyperplane`\ `dqc1_four_query_self_dual_trace`], [`ExactSpaceCollapse.lean` (`Choice`-free)],
+    [Lemma 8 trace cancellation, Corollary 11 ($N <= 12 T 2^s$), & Shao Prop. 5.3 Walsh double count], [`catalytic_oracle_trace_cancel`\ `edge_gap_lower_bound`\ `walsh_level2_derivative_double_count`\ `shao_prop53_level2_bound`], [`SensitivityBounds.lean` (`Choice`-free; Bernstein/Hölder assumed)],
+    [Theorem 13 (Rung 1 exact total Dictator) & §4.4 Chebyshev-$T_3$, bent-shift & 4-query DQC#sub[1] trace], [`ctrlDiag_clean_zero_exact`\ `edge_gap_lower_bound`\ `chebyshev_T3_exact_amplification_yes`\ `bent_shift_forrelation_zero`\ `bent_deriv_walsh_vanishes_off_hyperplane`\ `dqc1_four_query_self_dual_trace`], [`ExactSpaceCollapse.lean` & `SensitivityBounds.lean` (`Choice`-free)],
     [GoI minor `sde` monotone, nonzero-loop Redheffer identity & prime birth ($7 |-> 13$)], [`minor_sde_monotone_contractWire0`\ `det_redheffer_nonzero_loop_identity`\ `redheffer_common_denom_bound`\ `pythagorean_345_sde_zero_yet_non_perm`\ `redheffer_prime_birth_7_to_13`], [`PositivMonotone.lean` (`Choice`-free)],
     [Proposition 17: $"PromiseBQL" subset.eq "PromiseCLP"$ Cramer-minor numerator, promise iff, CRT search, & catalytic mod-det loop], [`evalCircuitMat_orthogonal`\ `RealizesCatalytic.seq`\ `bql_circuit_cramer_minor`\ `bql_circuit_accept_numerator_eq_cramer_minor_sum_sq`\ `bql_accept_promise_iff_numerator`\ `CRTReconstruction.search`\ `bql_catalytic_mod_det_decides_promise`], [`Syntax.lean` (`Choice`-free)],
     [Cross-library `Mathlib4` determinant weld, ring embeddings, & 7-subsystem Rust golden vectors], [`pvPCoreMatDet_eq_mathlibDet`\ `bql_circuit_cramer_minor_mathlibDet`\ `dyadicQToReal`\ `complexPairDyadicToComplex`], [`PvPBridge/FrontierAssuranceBridge.lean` + `GoldenVectorAssurance.lean`],

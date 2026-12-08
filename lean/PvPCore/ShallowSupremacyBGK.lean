@@ -36,11 +36,6 @@ open CommRingOps LinearOrderedCommRing ComplexPair
 
 section Helpers
 
-/-- Structural finite sum in `Nat` over `Fin n`. -/
-def finNatSum : {n : Nat} → (Fin n → Nat) → Nat
-  | 0, _ => 0
-  | n + 1, f => finNatSum (fun i : Fin n => f i.castSucc) + f (Fin.last n)
-
 /-- Constructive (Choice-free, `BEq`-free) list membership predicate over any `[DecidableEq α]`. -/
 def listHas {α : Type} [DecidableEq α] (L : List α) (a : α) : Bool :=
   L.any (fun x => decide (x = a))
@@ -69,129 +64,11 @@ def bNat (b : Bool) : Nat := if b then 1 else 0
 
 theorem bNat_le_one (b : Bool) : bNat b ≤ 1 := by cases b <;> decide
 
-theorem finNatSum_zero {n : Nat} : finNatSum (fun _ : Fin n => 0) = 0 := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp only [finNatSum]; rw [ih]
-
-theorem finNatSum_congr {n : Nat} {f g : Fin n → Nat} (h : ∀ i, f i = g i) :
-    finNatSum f = finNatSum g := by
-  have : f = g := funext h; rw [this]
-
-theorem finNatSum_eq_zero {n : Nat} {f : Fin n → Nat} (h : ∀ i, f i = 0) :
-    finNatSum f = 0 := by
-  rw [finNatSum_congr h, finNatSum_zero]
-
-theorem finNatSum_add {n : Nat} (f g : Fin n → Nat) :
-    finNatSum (fun i => f i + g i) = finNatSum f + finNatSum g := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [finNatSum]
-      rw [ih (fun i => f i.castSucc) (fun i => g i.castSucc)]
-      omega
-
-theorem finNatSum_mul_left {n : Nat} (c : Nat) (f : Fin n → Nat) :
-    finNatSum (fun i => c * f i) = c * finNatSum f := by
-  induction n with
-  | zero => simp [finNatSum]
-  | succ n ih =>
-      simp only [finNatSum]
-      rw [ih (fun i => f i.castSucc), Nat.mul_add]
-
-theorem finNatSum_mul_right {n : Nat} (f : Fin n → Nat) (c : Nat) :
-    finNatSum (fun i => f i * c) = finNatSum f * c := by
-  induction n with
-  | zero => simp [finNatSum]
-  | succ n ih =>
-      simp only [finNatSum]
-      rw [ih (fun i => f i.castSucc), Nat.add_mul]
-
-theorem finNatSum_const {n : Nat} (c : Nat) :
-    finNatSum (fun _ : Fin n => c) = n * c := by
-  induction n with
-  | zero => simp [finNatSum]
-  | succ n ih =>
-      simp only [finNatSum]
-      rw [ih, Nat.succ_mul]
-
-theorem finNatSum_le {n : Nat} {f g : Fin n → Nat} (h : ∀ i, f i ≤ g i) :
-    finNatSum f ≤ finNatSum g := by
-  induction n with
-  | zero => exact Nat.le_refl 0
-  | succ n ih =>
-      simp only [finNatSum]
-      exact Nat.add_le_add (ih (fun i => h i.castSucc)) (h (Fin.last n))
-
-theorem finNatSum_comm {m n : Nat} (f : Fin m → Fin n → Nat) :
-    finNatSum (fun i => finNatSum (fun j => f i j)) =
-      finNatSum (fun j => finNatSum (fun i => f i j)) := by
-  induction m with
-  | zero => exact finNatSum_zero.symm
-  | succ m ih =>
-      simp only [finNatSum]
-      rw [ih (fun i j => f i.castSucc j)]
-      exact (finNatSum_add _ _).symm
-
-theorem finNatSum_single {n : Nat} (k : Fin n) (v : Nat) :
-    finNatSum (fun i : Fin n => if i = k then v else 0) = v := by
-  induction n with
-  | zero => exact Fin.elim0 k
-  | succ n ih =>
-      simp only [finNatSum]
-      refine Fin.lastCases ?_ ?_ k
-      · rw [finNatSum_eq_zero (fun i => by simp [Fin.castSucc_ne_last i])]
-        simp
-      · intro j
-        simp only [(Fin.castSucc_ne_last j).symm, ↓reduceIte, Nat.add_zero]
-        rw [finNatSum_congr (g := fun i : Fin n => if i = j then v else 0)
-          (fun i => by simp only [Fin.castSucc_inj])]
-        exact ih j
-
-theorem finNatSum_eq_single {n : Nat} (k : Fin n) {f : Fin n → Nat}
-    (h : ∀ i, i ≠ k → f i = 0) : finNatSum f = f k := by
-  rw [finNatSum_congr (g := fun i => if i = k then f k else 0)
-    (fun i => by by_cases hi : i = k <;> simp [hi, h i])]
-  exact finNatSum_single k (f k)
-
-theorem finNatSum_mod_congr {n k : Nat} {f g : Fin n → Nat}
-    (h : ∀ i, f i % k = g i % k) :
-    finNatSum f % k = finNatSum g % k := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [finNatSum]
-      rw [Nat.add_mod, ih (fun i => h i.castSucc), h (Fin.last n), ← Nat.add_mod]
-
-theorem finNatSum_split {m n : Nat} (f : Fin (m + n) → Nat) :
-    finNatSum f = finNatSum (fun i : Fin m => f (Fin.castAdd n i)) +
-      finNatSum (fun j : Fin n => f (Fin.natAdd m j)) := by
-  induction n with
-  | zero => simp [finNatSum]
-  | succ n ih =>
-      show finNatSum (fun i : Fin (m + n) => f i.castSucc) + f (Fin.last (m + n)) = _
-      rw [ih (fun i => f i.castSucc)]
-      simp only [finNatSum]
-      rw [Nat.add_assoc]
-      rfl
-
-theorem finNatSum_cast {m n : Nat} (h : m = n) (f : Fin n → Nat) :
-    finNatSum (fun i : Fin m => f (Fin.cast h i)) = finNatSum f := by
-  subst h; rfl
-
-theorem finNatSum_prod_encodePair {dS dC : Nat} (f : Fin (dS * dC) → Nat) :
-    finNatSum f = finNatSum (fun i : Fin dS => finNatSum (fun j : Fin dC => f (encodePair (i, j)))) := by
-  induction dS with
-  | zero => rw [← finNatSum_cast (Nat.zero_mul dC).symm f]; rfl
-  | succ dS ih =>
-      rw [← finNatSum_cast (Nat.succ_mul dS dC).symm f, finNatSum_split, ih]
-      simp only [finNatSum]; congr 1
-
 theorem finNatSum_eq_sum_lt_eq_gt {n : Nat} (f : Fin n → Fin n → Nat) :
-    finNatSum (fun i => finNatSum (fun j => f i j)) =
-      finNatSum (fun i => f i i) +
-      finNatSum (fun i => finNatSum (fun j => if i.val < j.val then f i j else 0)) +
-      finNatSum (fun i => finNatSum (fun j => if j.val < i.val then f i j else 0)) := by
+    finSum (fun i => finSum (fun j => f i j)) =
+      finSum (fun i => f i i) +
+      finSum (fun i => finSum (fun j => if i.val < j.val then f i j else 0)) +
+      finSum (fun i => finSum (fun j => if j.val < i.val then f i j else 0)) := by
   have hpt : ∀ i j : Fin n, f i j =
       (if i = j then f i j else 0) +
       (if i.val < j.val then f i j else 0) +
@@ -206,26 +83,26 @@ theorem finNatSum_eq_sum_lt_eq_gt {n : Nat} (f : Fin n → Fin n → Nat) :
         simp [hne, hlt, hgt]
       · have heq : i = j := Fin.ext (by omega)
         simp [heq]
-  rw [finNatSum_congr (fun i => finNatSum_congr (fun j => hpt i j))]
-  simp only [finNatSum_add]
-  have hdiag : finNatSum (fun i : Fin n => finNatSum (fun j : Fin n => if i = j then f i j else 0)) =
-      finNatSum (fun i => f i i) := by
-    refine finNatSum_congr (fun i => ?_)
-    rw [finNatSum_congr (g := fun j => if j = i then f i i else 0) (fun j => by
+  rw [finSum_nat_congr (fun i => finSum_nat_congr (fun j => hpt i j))]
+  simp only [finSum_nat_add]
+  have hdiag : finSum (fun i : Fin n => finSum (fun j : Fin n => if i = j then f i j else 0)) =
+      finSum (fun i => f i i) := by
+    refine finSum_nat_congr (fun i => ?_)
+    rw [finSum_nat_congr (g := fun j => if j = i then f i i else 0) (fun j => by
       by_cases h : j = i
       · subst h; simp
       · simp [h, Ne.symm h])]
-    exact finNatSum_single i (f i i)
+    exact finSum_nat_single i (f i i)
   rw [hdiag]
 
 theorem bgkFinXor_eq_finNatSum_mod2 {n : Nat} (f : Fin n → Bool) :
-    bNat (finXor f) = finNatSum (fun i => bNat (f i)) % 2 := by
+    bNat (finXor f) = finSum (fun i => bNat (f i)) % 2 := by
   induction n with
   | zero => rfl
   | succ n ih =>
-      simp only [finXor, finNatSum]
+      simp only [finXor, finSum]
       have h1 := ih (fun i => f i.castSucc)
-      generalize finNatSum (fun i : Fin n => bNat (f i.castSucc)) = S at h1 ⊢
+      generalize finSum (fun i : Fin n => bNat (f i.castSucc)) = S at h1 ⊢
       cases hfx : finXor (fun i : Fin n => f i.castSucc) <;>
       cases hfl : f (Fin.last n) <;> rw [hfx] at h1 <;>
       simp only [bNat, Bool.xor_false, Bool.xor_true, Bool.not_true, Bool.not_false,
@@ -264,12 +141,12 @@ theorem complexPair_eq_zero_of_eq_neg {R : Type} [LinearOrderedCommRing R]
   · exact eq_zero_of_add_self_eq_zero hre
   · exact eq_zero_of_add_self_eq_zero him
 
-/-- `natCast` distributes over `finNatSum`. -/
+/-- `natCast` distributes over `finSum`. -/
 theorem natCast_finNatSum {n : Nat} {R : Type} [CommRingOps R] (f : Fin n → Nat) :
-    (natCast (finNatSum f) : R) = finSum (fun i => (natCast (f i) : R)) := by
+    (natCast (finSum f) : R) = finSum (fun i => (natCast (f i) : R)) := by
   induction n with
   | zero => rfl
-  | succ n ih => simp only [finNatSum, finSum, natCast_add, ih]
+  | succ n ih => simp only [finSum, finSum, natCast_add, ih]
 
 end Helpers
 
@@ -338,7 +215,7 @@ theorem cLocalGHZGate_unitary (x : Bool) : IsUnitaryMat (cLocalGHZGate x) := by
 
 /-- 3-qubit `H_0 = H ⊗ I_4` over `ComplexPair DyadicQ` (`2 * 4 = 8`). -/
 def ghzH0 : Mat 8 8 (ComplexPair DyadicQ) :=
-  matKron cHad2 (matId 4)
+  rectMatKron cHad2 (matId 4)
 
 /-- 3-qubit `CNOT_{0 → 1}` permutation unitary over `ComplexPair DyadicQ`. -/
 def ghzCnot01 : Mat 8 8 (ComplexPair DyadicQ) := fun i j =>
@@ -349,7 +226,7 @@ def ghzCnot02 : Mat 8 8 (ComplexPair DyadicQ) := fun i j =>
   if i = ghzIdx (ghzBit0 j) (ghzBit1 j) (Bool.xor (ghzBit2 j) (ghzBit0 j)) then 1 else 0
 
 theorem ghzH0_unitary : IsUnitaryMat ghzH0 :=
-  isUnitaryMat_matKron cHad2_unitary (isUnitaryMat_id 4)
+  isUnitaryMat_rectMatKron cHad2_unitary (isUnitaryMat_id 4)
 
 theorem ghzCnot01_unitary : IsUnitaryMat ghzCnot01 := by
   refine ⟨?_, ?_⟩ <;> (funext i j; revert i j; decide)
@@ -375,12 +252,12 @@ theorem ghzPrepState_unit : cNormSq ghzPrepState = 1 := by
 
 /-- Local depth-1 input-controlled measurement layer `U(x0) ⊗ (U(x1) ⊗ U(x2))` on `Fin 8`. -/
 def ghzMeasureLayer (x0 x1 x2 : Bool) : Mat 8 8 (ComplexPair DyadicQ) :=
-  matKron (cLocalGHZGate x0) (matKron (cLocalGHZGate x1) (cLocalGHZGate x2))
+  rectMatKron (cLocalGHZGate x0) (rectMatKron (cLocalGHZGate x1) (cLocalGHZGate x2))
 
 theorem ghzMeasureLayer_unitary (x0 x1 x2 : Bool) :
     IsUnitaryMat (ghzMeasureLayer x0 x1 x2) :=
-  isUnitaryMat_matKron (cLocalGHZGate_unitary x0)
-    (isUnitaryMat_matKron (cLocalGHZGate_unitary x1) (cLocalGHZGate_unitary x2))
+  isUnitaryMat_rectMatKron (cLocalGHZGate_unitary x0)
+    (isUnitaryMat_rectMatKron (cLocalGHZGate_unitary x1) (cLocalGHZGate_unitary x2))
 
 /-- Final 3-qubit output state of the constant-depth Clifford GHZ circuit on input `(x0, x1, x2)`. -/
 def ghzOutState (x0 x1 x2 : Bool) : CState 8 DyadicQ :=
@@ -457,7 +334,7 @@ theorem ghzValidTriple_valid (k : Fin 4) :
 
 /-- Number of the 4 valid GHZ inputs won by a local deterministic strategy `(f0, f1, f2)`. -/
 def localGHZWinCount (f0 f1 f2 : Bool → Bool) : Nat :=
-  finNatSum (fun k : Fin 4 =>
+  finSum (fun k : Fin 4 =>
     let t := ghzValidTriple k
     bNat (winsGHZBool t.1 t.2.1 t.2.2 (f0 t.1) (f1 t.2.1) (f2 t.2.2)))
 
@@ -468,7 +345,7 @@ theorem local_deterministic_strategy_wins_at_most_three (f0 f1 f2 : Bool → Boo
   cases h00 : f0 false <;> cases h01 : f0 true <;>
   cases h10 : f1 false <;> cases h11 : f1 true <;>
   cases h20 : f2 false <;> cases h21 : f2 true <;>
-  simp [finNatSum, ghzValidTriple, winsGHZBool, bNat, h00, h01, h10, h11, h20, h21]
+  simp [finSum, ghzValidTriple, winsGHZBool, bNat, h00, h01, h10, h11, h20, h21]
 
 /-- **Shared-Randomness Classical Local Bound (`local_probabilistic_strategy_max_three_quarters`)**:
     Over any `LinearOrderedCommRing R`, any finite probability distribution (nonnegative weights
@@ -482,7 +359,7 @@ theorem local_probabilistic_strategy_max_three_quarters {R : Type} [LinearOrdere
   rw [← finSum_mul_left]
   refine finSum_le_finSum (fun s => ?_)
   rw [mul_comm (natCast 3) (w s)]
-  exact mul_le_mul_of_nonneg_left_ord (hw s)
+  exact mul_le_mul_of_nonneg_left (hw s)
     (natCast_le (local_deterministic_strategy_wins_at_most_three (f0 s) (f1 s) (f2 s)))
 
 end GHZGame
@@ -504,7 +381,7 @@ def InHLFKernel {n : Nat} (inst : HLFInstance n) (y : Fin n → Bool) : Prop :=
 
 /-- Decidable Boolean check for `InHLFKernel` (100% Choice-free via `decide`). -/
 def inHLFKernelBool {n : Nat} (inst : HLFInstance n) (y : Fin n → Bool) : Bool :=
-  decide (finNatSum (fun i : Fin n => bNat (bitVecDot (inst.A i) y)) = 0)
+  decide (finSum (fun i : Fin n => bNat (bitVecDot (inst.A i) y)) = 0)
 
 theorem inHLFKernelBool_eq_true_iff {n : Nat} (inst : HLFInstance n) (y : Fin n → Bool) :
     inHLFKernelBool inst y = true ↔ InHLFKernel inst y := by
@@ -512,61 +389,61 @@ theorem inHLFKernelBool_eq_true_iff {n : Nat} (inst : HLFInstance n) (y : Fin n 
   simp only [decide_eq_true_eq]
   constructor
   · intro hsum i
-    have hle : bNat (bitVecDot (inst.A i) y) ≤ finNatSum (fun j => bNat (bitVecDot (inst.A j) y)) := by
+    have hle : bNat (bitVecDot (inst.A i) y) ≤ finSum (fun j => bNat (bitVecDot (inst.A j) y)) := by
       have h1 : bNat (bitVecDot (inst.A i) y) =
-          finNatSum (fun j => if j = i then bNat (bitVecDot (inst.A i) y) else 0) :=
-        (finNatSum_single i _).symm
+          finSum (fun j => if j = i then bNat (bitVecDot (inst.A i) y) else 0) :=
+        (finSum_nat_single i _).symm
       rw [h1]
-      exact finNatSum_le (fun j => by by_cases hji : j = i <;> simp [hji])
+      exact finSum_nat_le (fun j => by by_cases hji : j = i <;> simp [hji])
     rw [hsum] at hle
     cases hf : bitVecDot (inst.A i) y
     · rfl
     · rw [hf] at hle; simp [bNat] at hle
   · intro hall
-    exact finNatSum_eq_zero (fun i => by rw [hall i]; rfl)
+    exact finSum_nat_eq_zero (fun i => by rw [hall i]; rfl)
 
 /-- Mod-4 binary quadratic form `q(x) = (∑_i A_{ii} x_i + 2 ∑_{i < j} A_{ij} x_i x_j + 2 ∑_i b_i x_i) mod 4`. -/
 def hlfQuadRaw {n : Nat} (inst : HLFInstance n) (x : Fin n → Bool) : Nat :=
-  finNatSum (fun i : Fin n => bNat (inst.A i i && x i)) +
-  2 * finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
+  finSum (fun i : Fin n => bNat (inst.A i i && x i)) +
+  2 * finSum (fun i : Fin n => finSum (fun j : Fin n =>
     if i.val < j.val then bNat (inst.A i j && x i && x j) else 0)) +
-  2 * finNatSum (fun i : Fin n => bNat (inst.b i && x i))
+  2 * finSum (fun i : Fin n => bNat (inst.b i && x i))
 
 def hlfQuadMod4 {n : Nat} (inst : HLFInstance n) (x : Fin n → Bool) : Nat :=
   hlfQuadRaw inst x % 4
 
 /-- Bilinear cross-sum `∑_{i, j} A_{ij} x_i y_j` in `Nat`. -/
 def hlfBilinSum {n : Nat} (inst : HLFInstance n) (x y : Fin n → Bool) : Nat :=
-  finNatSum (fun i : Fin n => finNatSum (fun j : Fin n => bNat (inst.A i j && x i && y j)))
+  finSum (fun i : Fin n => finSum (fun j : Fin n => bNat (inst.A i j && x i && y j)))
 
 /-- Symmetry identity for `hlfBilinSum`:
     `∑_{i, j} A_{ij} x_i y_j = ∑_i A_{ii} x_i y_i + ∑_{i < j} A_{ij} (x_i y_j + y_i x_j)`. -/
 theorem hlfBilinSum_eq_diag_add_upper {n : Nat} (inst : HLFInstance n) (x y : Fin n → Bool) :
     hlfBilinSum inst x y =
-      finNatSum (fun i => bNat (inst.A i i && x i && y i)) +
-      finNatSum (fun i => finNatSum (fun j =>
+      finSum (fun i => bNat (inst.A i i && x i && y i)) +
+      finSum (fun i => finSum (fun j =>
         if i.val < j.val then
           bNat (inst.A i j && x i && y j) + bNat (inst.A i j && y i && x j)
         else 0)) := by
   unfold hlfBilinSum
   rw [finNatSum_eq_sum_lt_eq_gt (fun i j => bNat (inst.A i j && x i && y j))]
   have hswap :
-      finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
+      finSum (fun i : Fin n => finSum (fun j : Fin n =>
         if j.val < i.val then bNat (inst.A i j && x i && y j) else 0)) =
-      finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
+      finSum (fun i : Fin n => finSum (fun j : Fin n =>
         if i.val < j.val then bNat (inst.A i j && y i && x j) else 0)) := by
-    rw [finNatSum_comm]
-    refine finNatSum_congr (fun i => finNatSum_congr (fun j => ?_))
+    rw [finSum_nat_comm]
+    refine finSum_nat_congr (fun i => finSum_nat_congr (fun j => ?_))
     by_cases h : i.val < j.val
     · simp only [h, ↓reduceIte, inst.symm j i]
       cases inst.A i j <;> cases x j <;> cases y i <;> rfl
     · simp [h]
   rw [hswap, Nat.add_assoc]
   congr 1
-  rw [← finNatSum_add]
-  refine finNatSum_congr (fun i => ?_)
-  rw [← finNatSum_add]
-  refine finNatSum_congr (fun j => ?_)
+  rw [← finSum_nat_add]
+  refine finSum_nat_congr (fun i => ?_)
+  rw [← finSum_nat_add]
+  refine finSum_nat_congr (fun j => ?_)
   by_cases h : i.val < j.val <;> simp [h]
 
 /-- Exact mod-4 quadratic polarization identity for ALL `n`, ALL symmetric `A`, ALL `b`, ALL `x, y`:
@@ -575,34 +452,34 @@ theorem hlfQuadMod4_xor {n : Nat} (inst : HLFInstance n) (x y : Fin n → Bool) 
     hlfQuadMod4 inst (vecXor x y) =
       (hlfQuadMod4 inst x + hlfQuadMod4 inst y + 2 * hlfBilinSum inst x y) % 4 := by
   have hdiag :
-      finNatSum (fun i : Fin n => bNat (inst.A i i && Bool.xor (x i) (y i))) % 4 =
-      (finNatSum (fun i : Fin n => bNat (inst.A i i && x i)) +
-       finNatSum (fun i : Fin n => bNat (inst.A i i && y i)) +
-       2 * finNatSum (fun i : Fin n => bNat (inst.A i i && x i && y i))) % 4 := by
-    rw [← finNatSum_mul_left, ← finNatSum_add, ← finNatSum_add]
-    refine finNatSum_mod_congr (fun i => ?_)
+      finSum (fun i : Fin n => bNat (inst.A i i && Bool.xor (x i) (y i))) % 4 =
+      (finSum (fun i : Fin n => bNat (inst.A i i && x i)) +
+       finSum (fun i : Fin n => bNat (inst.A i i && y i)) +
+       2 * finSum (fun i : Fin n => bNat (inst.A i i && x i && y i))) % 4 := by
+    rw [← finSum_nat_mul_left, ← finSum_nat_add, ← finSum_nat_add]
+    refine finSum_nat_mod_congr (fun i => ?_)
     cases inst.A i i <;> cases x i <;> cases y i <;> decide
   have hlin :
-      (2 * finNatSum (fun i : Fin n => bNat (inst.b i && Bool.xor (x i) (y i)))) % 4 =
-      (2 * finNatSum (fun i : Fin n => bNat (inst.b i && x i)) +
-       2 * finNatSum (fun i : Fin n => bNat (inst.b i && y i))) % 4 := by
-    rw [← finNatSum_mul_left, ← finNatSum_mul_left, ← finNatSum_mul_left, ← finNatSum_add]
-    refine finNatSum_mod_congr (fun i => ?_)
+      (2 * finSum (fun i : Fin n => bNat (inst.b i && Bool.xor (x i) (y i)))) % 4 =
+      (2 * finSum (fun i : Fin n => bNat (inst.b i && x i)) +
+       2 * finSum (fun i : Fin n => bNat (inst.b i && y i))) % 4 := by
+    rw [← finSum_nat_mul_left, ← finSum_nat_mul_left, ← finSum_nat_mul_left, ← finSum_nat_add]
+    refine finSum_nat_mod_congr (fun i => ?_)
     cases inst.b i <;> cases x i <;> cases y i <;> decide
   have hedge :
-      (2 * finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
+      (2 * finSum (fun i : Fin n => finSum (fun j : Fin n =>
         if i.val < j.val then bNat (inst.A i j && Bool.xor (x i) (y i) && Bool.xor (x j) (y j))
         else 0))) % 4 =
-      (2 * finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
+      (2 * finSum (fun i : Fin n => finSum (fun j : Fin n =>
           if i.val < j.val then bNat (inst.A i j && x i && x j) else 0)) +
-       2 * finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
+       2 * finSum (fun i : Fin n => finSum (fun j : Fin n =>
           if i.val < j.val then bNat (inst.A i j && y i && y j) else 0)) +
-       2 * finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
+       2 * finSum (fun i : Fin n => finSum (fun j : Fin n =>
           if i.val < j.val then
             bNat (inst.A i j && x i && y j) + bNat (inst.A i j && y i && x j)
           else 0))) % 4 := by
-    simp only [← finNatSum_mul_left, ← finNatSum_add]
-    refine finNatSum_mod_congr (fun i => finNatSum_mod_congr (fun j => ?_))
+    simp only [← finSum_nat_mul_left, ← finSum_nat_add]
+    refine finSum_nat_mod_congr (fun i => finSum_nat_mod_congr (fun j => ?_))
     by_cases hlt : i.val < j.val
     · simp only [hlt, ↓reduceIte]
       cases inst.A i j <;> cases x i <;> cases y i <;> cases x j <;> cases y j <;> decide
@@ -617,22 +494,22 @@ theorem hlfBilinSum_even_of_kernel {n : Nat} (inst : HLFInstance n)
     hlfBilinSum inst x y % 2 = 0 := by
   unfold hlfBilinSum
   have hrow : ∀ i : Fin n,
-      finNatSum (fun j : Fin n => bNat (inst.A i j && x i && y j)) % 2 = 0 % 2 := by
+      finSum (fun j : Fin n => bNat (inst.A i j && x i && y j)) % 2 = 0 % 2 := by
     intro i
     have hker := hy i
     have hmod := bgkFinXor_eq_finNatSum_mod2 (fun j : Fin n => inst.A i j && y j)
     change bNat (bitVecDot (inst.A i) y) = _ at hmod
     rw [hker] at hmod
-    have hmod0 : finNatSum (fun j : Fin n => bNat (inst.A i j && y j)) % 2 = 0 := hmod.symm
+    have hmod0 : finSum (fun j : Fin n => bNat (inst.A i j && y j)) % 2 = 0 := hmod.symm
     cases hxi : x i with
     | false =>
-        rw [finNatSum_eq_zero (fun j => by cases inst.A i j <;> cases y j <;> rfl)]
+        rw [finSum_nat_eq_zero (fun j => by cases inst.A i j <;> cases y j <;> rfl)]
     | true =>
-        have hcongr : finNatSum (fun j : Fin n => bNat (inst.A i j && true && y j)) =
-            finNatSum (fun j : Fin n => bNat (inst.A i j && y j)) :=
-          finNatSum_congr (fun j => by cases inst.A i j <;> cases y j <;> rfl)
+        have hcongr : finSum (fun j : Fin n => bNat (inst.A i j && true && y j)) =
+            finSum (fun j : Fin n => bNat (inst.A i j && y j)) :=
+          finSum_nat_congr (fun j => by cases inst.A i j <;> cases y j <;> rfl)
         rw [hcongr, hmod0]
-  rw [finNatSum_mod_congr (g := fun _ => 0) hrow, finNatSum_zero]
+  rw [finSum_nat_mod_congr (g := fun _ => 0) hrow, finSum_nat_zero]
 
 /-- On `ker_{F_2}(A)`, `q(x ⊕ y) ≡ q(x) + q(y) (mod 4)` for every `x : Fin n → Bool`. -/
 theorem hlfQuadMod4_xor_kernel {n : Nat} (inst : HLFInstance n)
@@ -649,23 +526,23 @@ theorem hlfQuadMod4_even_on_kernel {n : Nat} (inst : HLFInstance n)
   have hev := hlfBilinSum_even_of_kernel inst y y hy
   rw [hlfBilinSum_eq_diag_add_upper] at hev
   have hdiag_eq :
-      finNatSum (fun i : Fin n => bNat (inst.A i i && y i && y i)) =
-      finNatSum (fun i : Fin n => bNat (inst.A i i && y i)) :=
-    finNatSum_congr (fun i => by cases inst.A i i <;> cases y i <;> rfl)
+      finSum (fun i : Fin n => bNat (inst.A i i && y i && y i)) =
+      finSum (fun i : Fin n => bNat (inst.A i i && y i)) :=
+    finSum_nat_congr (fun i => by cases inst.A i i <;> cases y i <;> rfl)
   have hup_even :
-      finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
+      finSum (fun i : Fin n => finSum (fun j : Fin n =>
         if i.val < j.val then
           bNat (inst.A i j && y i && y j) + bNat (inst.A i j && y i && y j)
         else 0)) % 2 = 0 := by
     have hpt : ∀ i : Fin n,
-        finNatSum (fun j : Fin n =>
+        finSum (fun j : Fin n =>
           if i.val < j.val then
             bNat (inst.A i j && y i && y j) + bNat (inst.A i j && y i && y j)
           else 0) % 2 = 0 % 2 := by
       intro i
-      rw [finNatSum_mod_congr (g := fun _ => 0) (fun j => by by_cases h : i.val < j.val <;> simp [h]; omega)]
-      rw [finNatSum_zero]
-    rw [finNatSum_mod_congr (g := fun _ => 0) hpt, finNatSum_zero]
+      rw [finSum_nat_mod_congr (g := fun _ => 0) (fun j => by by_cases h : i.val < j.val <;> simp [h]; omega)]
+      rw [finSum_nat_zero]
+    rw [finSum_nat_mod_congr (g := fun _ => 0) hpt, finSum_nat_zero]
   rw [hdiag_eq] at hev
   unfold hlfQuadMod4 hlfQuadRaw
   omega
@@ -697,7 +574,7 @@ def SolvesHLF {n : Nat} (inst : HLFInstance n) (z : Fin n → Bool) : Prop :=
 
 /-- Constructive (Choice-free) Boolean checker for `SolvesHLF inst z`. -/
 def solvesHLFBool {n : Nat} (inst : HLFInstance n) (z : Fin n → Bool) : Bool :=
-  decide (finNatSum (fun idx : Fin (2 ^ n) =>
+  decide (finSum (fun idx : Fin (2 ^ n) =>
     let y := basisBits idx
     if inHLFKernelBool inst y && Bool.xor (bitVecDot z y) (hlfHiddenLinear inst y) then 1 else 0) = 0)
 
@@ -711,20 +588,20 @@ theorem solvesHLFBool_eq_true_iff {n : Nat} (inst : HLFInstance n) (z : Fin n �
     have hle :
         (if inHLFKernelBool inst (basisBits idx) &&
             Bool.xor (bitVecDot z (basisBits idx)) (hlfHiddenLinear inst (basisBits idx)) then 1 else 0) ≤
-        finNatSum (fun k : Fin (2 ^ n) =>
+        finSum (fun k : Fin (2 ^ n) =>
           if inHLFKernelBool inst (basisBits k) &&
             Bool.xor (bitVecDot z (basisBits k)) (hlfHiddenLinear inst (basisBits k)) then 1 else 0) := by
-      have h1 := (finNatSum_single idx
+      have h1 := (finSum_nat_single idx
         (if inHLFKernelBool inst (basisBits idx) &&
           Bool.xor (bitVecDot z (basisBits idx)) (hlfHiddenLinear inst (basisBits idx)) then 1 else 0)).symm
       rw [h1]
-      exact finNatSum_le (fun k => by by_cases hk : k = idx <;> simp [hk])
+      exact finSum_nat_le (fun k => by by_cases hk : k = idx <;> simp [hk])
     rw [hsum] at hle
     have hyb : basisBits idx = y := basisBits_basisIndex y
     rw [hyb, (inHLFKernelBool_eq_true_iff inst y).mpr hy] at hle
     cases hd : bitVecDot z y <;> cases hl : hlfHiddenLinear inst y <;> rw [hd, hl] at hle <;> simp at hle ⊢
   · intro hall
-    refine finNatSum_eq_zero (fun idx => ?_)
+    refine finSum_nat_eq_zero (fun idx => ?_)
     cases hk : inHLFKernelBool inst (basisBits idx) with
     | false => rfl
     | true =>
@@ -1007,18 +884,18 @@ theorem hlf_quantum_zero_on_invalid_output {n : Nat} (inst : HLFInstance n)
     · exact absurd ((solvesHLFBool_eq_true_iff inst z).mp h) hbad
   -- Extract a constructive kernel witness `y` violating `z · y = ℓ(y)` without `Classical.choice`.
   have hex : ∃ y : Fin n → Bool, InHLFKernel inst y ∧ bitVecDot z y ≠ hlfHiddenLinear inst y := by
-    have hnz : finNatSum (fun idx : Fin (2 ^ n) =>
+    have hnz : finSum (fun idx : Fin (2 ^ n) =>
         if inHLFKernelBool inst (basisBits idx) &&
             Bool.xor (bitVecDot z (basisBits idx)) (hlfHiddenLinear inst (basisBits idx)) then 1 else 0) ≠ 0 := by
       unfold solvesHLFBool at hfb; simp only [decide_eq_false_iff_not] at hfb; exact hfb
-    have hfind : ∀ {m : Nat} (g : Fin m → Nat), finNatSum g ≠ 0 → ∃ k : Fin m, g k ≠ 0 := by
+    have hfind : ∀ {m : Nat} (g : Fin m → Nat), finSum g ≠ 0 → ∃ k : Fin m, g k ≠ 0 := by
       intro m g
       induction m with
       | zero => intro h; exact absurd rfl h
       | succ m ih =>
-          intro h; simp only [finNatSum] at h
+          intro h; simp only [finSum] at h
           by_cases hlast : g (Fin.last m) = 0
-          · have hpre : finNatSum (fun i : Fin m => g i.castSucc) ≠ 0 := by omega
+          · have hpre : finSum (fun i : Fin m => g i.castSucc) ≠ 0 := by omega
             obtain ⟨k, hk⟩ := ih (fun i : Fin m => g i.castSucc) hpre
             exact ⟨k.castSucc, hk⟩
           · exact ⟨Fin.last m, hlast⟩
@@ -1097,7 +974,7 @@ instance instDecidableIsGridNeighbor {L : Nat} (p q : Grid2DSite L) :
 /-- An `HLFInstance (L * L)` is 2D-grid-supported if every off-diagonal nonzero entry `A_{ij}`
     connects two nearest-neighbor grid sites on the `L × L` grid. -/
 def IsGridSupported (L : Nat) (inst : HLFInstance (L * L)) : Prop :=
-  ∀ i j : Fin (L * L), i ≠ j → inst.A i j = true → IsGridNeighbor (splitIdx i) (splitIdx j)
+  ∀ i j : Fin (L * L), i ≠ j → inst.A i j = true → IsGridNeighbor (finPairSplit i) (finPairSplit j)
 
 /-- Explicit 4-edge-coloring of the 2D `L × L` grid:
     - Color `0`: horizontal even edges `(r, 2k) — (r, 2k+1)`
@@ -1127,101 +1004,82 @@ def gridColorPartner {L : Nat} (color : Fin 4) (p : Grid2DSite L) : Option (Grid
       else
         if h : 0 < p.1.val then some (⟨p.1.val - 1, by omega⟩, p.2) else none
 
+/-- 1D parity-matching helper along a line of length `L`. -/
+private def linePartner {L : Nat} (par : Nat) (x : Fin L) : Option (Fin L) :=
+  if x.val % 2 = par then
+    if h : x.val + 1 < L then some ⟨x.val + 1, h⟩ else none
+  else
+    if h : 0 < x.val then some ⟨x.val - 1, by omega⟩ else none
+
+private theorem linePartner_matching {L : Nat} {par : Nat} (hpar : par < 2) {x y : Fin L}
+    (h : linePartner par x = some y) :
+    linePartner par y = some x ∧ (x.val + 1 = y.val ∨ y.val + 1 = x.val) := by
+  unfold linePartner at h ⊢
+  by_cases hx : x.val % 2 = par
+  · simp only [hx, ↓reduceIte] at h
+    split at h
+    · cases h
+      simp only [show ¬ (x.val + 1) % 2 = par by omega, ↓reduceIte,
+        show 0 < x.val + 1 by omega, ↓reduceDIte, Nat.add_sub_cancel]
+      exact ⟨trivial, Or.inl trivial⟩
+    · cases h
+  · simp only [hx, ↓reduceIte] at h
+    split at h
+    · cases h
+      simp only [show (x.val - 1) % 2 = par by omega, ↓reduceIte,
+        show x.val - 1 + 1 < L by have := x.isLt; omega, ↓reduceDIte]
+      exact ⟨congrArg some (Fin.ext (by dsimp only; omega)), Or.inr (by omega)⟩
+    · cases h
+
 /-- Each color class `gridColorPartner color` is a strict 2D nearest-neighbor **matching**
     (symmetric partial involution with zero shared qubits across edges in the same layer). -/
 theorem gridColorPartner_matching {L : Nat} (color : Fin 4) (p q : Grid2DSite L)
     (h : gridColorPartner color p = some q) :
     gridColorPartner color q = some p ∧ IsGridNeighbor p q := by
+  have hHoriz : ∀ (par : Nat), par < 2 →
+      Option.map (fun c => (p.1, c)) (linePartner par p.2) = some q →
+      Option.map (fun c => (q.1, c)) (linePartner par q.2) = some p ∧ IsGridNeighbor p q := by
+    intro par hpar hm
+    cases hl : linePartner par p.2 with
+    | none => rw [hl] at hm; cases hm
+    | some c =>
+        rw [hl] at hm; cases hm
+        obtain ⟨hback, hadj⟩ := linePartner_matching hpar hl
+        exact ⟨by simp [hback], Or.inl ⟨rfl, hadj⟩⟩
+  have hVert : ∀ (par : Nat), par < 2 →
+      Option.map (fun r => (r, p.2)) (linePartner par p.1) = some q →
+      Option.map (fun r => (r, q.2)) (linePartner par q.1) = some p ∧ IsGridNeighbor p q := by
+    intro par hpar hm
+    cases hl : linePartner par p.1 with
+    | none => rw [hl] at hm; cases hm
+    | some r =>
+        rw [hl] at hm; cases hm
+        obtain ⟨hback, hadj⟩ := linePartner_matching hpar hl
+        exact ⟨by simp [hback], Or.inr ⟨rfl, hadj⟩⟩
   have hc : color.val = 0 ∨ color.val = 1 ∨ color.val = 2 ∨ color.val = 3 := by
     have := color.isLt; omega
-  rcases hc with h0 | h1 | h2 | h3
-  · unfold gridColorPartner at h ⊢; rw [h0] at h ⊢
-    by_cases hp : p.2.val % 2 = 0
-    · simp only [hp, ↓reduceIte] at h
-      split at h
-      · rename_i hlt; cases h
-        have hq : ¬ (p.2.val + 1) % 2 = 0 := by omega
-        have hpos : 0 < p.2.val + 1 := by omega
-        simp only [hq, ↓reduceIte, hpos, Nat.add_sub_cancel]
-        exact ⟨rfl, Or.inl ⟨rfl, Or.inl rfl⟩⟩
-      · cases h
-    · simp only [hp, ↓reduceIte] at h
-      split at h
-      · rename_i hpos; cases h
-        have hq : (p.2.val - 1) % 2 = 0 := by omega
-        have hlt : p.2.val - 1 + 1 < L := by have := p.2.isLt; omega
-        simp only [hq, ↓reduceIte, hlt, ↓reduceDIte]
-        refine ⟨?_, Or.inl ⟨rfl, Or.inr (by dsimp only; omega)⟩⟩
-        congr 1; apply Prod.ext; · rfl
-        · apply Fin.ext; dsimp only; omega
-      · cases h
-  · unfold gridColorPartner at h ⊢; rw [h1] at h ⊢
-    by_cases hp : p.2.val % 2 = 1
-    · simp only [hp, ↓reduceIte] at h
-      split at h
-      · rename_i hlt; cases h
-        have hq : ¬ (p.2.val + 1) % 2 = 1 := by omega
-        have hpos : 0 < p.2.val + 1 := by omega
-        simp only [hq, ↓reduceIte, hpos, ↓reduceDIte, Nat.add_sub_cancel]
-        exact ⟨trivial, Or.inl ⟨rfl, Or.inl rfl⟩⟩
-      · cases h
-    · simp only [hp, ↓reduceIte] at h
-      split at h
-      · rename_i hpos; cases h
-        have hq : (p.2.val - 1) % 2 = 1 := by omega
-        have hlt : p.2.val - 1 + 1 < L := by have := p.2.isLt; omega
-        simp only [hq, ↓reduceIte, hlt, ↓reduceDIte]
-        refine ⟨?_, Or.inl ⟨rfl, Or.inr (by dsimp only; omega)⟩⟩
-        congr 1; apply Prod.ext; · rfl
-        · apply Fin.ext; dsimp only; omega
-      · cases h
-  · unfold gridColorPartner at h ⊢; rw [h2] at h ⊢
-    by_cases hp : p.1.val % 2 = 0
-    · simp only [hp, ↓reduceIte] at h
-      split at h
-      · rename_i hlt; cases h
-        have hq : ¬ (p.1.val + 1) % 2 = 0 := by omega
-        have hpos : 0 < p.1.val + 1 := by omega
-        simp only [hq, ↓reduceIte, hpos, ↓reduceDIte, Nat.add_sub_cancel]
-        exact ⟨trivial, Or.inr ⟨rfl, Or.inl rfl⟩⟩
-      · cases h
-    · simp only [hp, ↓reduceIte] at h
-      split at h
-      · rename_i hpos; cases h
-        have hq : (p.1.val - 1) % 2 = 0 := by omega
-        have hlt : p.1.val - 1 + 1 < L := by have := p.1.isLt; omega
-        simp only [hq, ↓reduceIte, hlt, ↓reduceDIte]
-        refine ⟨?_, Or.inr ⟨rfl, Or.inr (by dsimp only; omega)⟩⟩
-        congr 1; apply Prod.ext
-        · apply Fin.ext; dsimp only; omega
-        · rfl
-      · cases h
-  · unfold gridColorPartner at h ⊢; rw [h3] at h ⊢
-    by_cases hp : p.1.val % 2 = 1
-    · simp only [hp, ↓reduceIte] at h
-      split at h
-      · rename_i hlt; cases h
-        have hq : ¬ (p.1.val + 1) % 2 = 1 := by omega
-        have hpos : 0 < p.1.val + 1 := by omega
-        simp only [hq, ↓reduceIte, hpos, ↓reduceDIte, Nat.add_sub_cancel]
-        exact ⟨trivial, Or.inr ⟨rfl, Or.inl rfl⟩⟩
-      · cases h
-    · simp only [hp, ↓reduceIte] at h
-      split at h
-      · rename_i hpos; cases h
-        have hq : (p.1.val - 1) % 2 = 1 := by omega
-        have hlt : p.1.val - 1 + 1 < L := by have := p.1.isLt; omega
-        simp only [hq, ↓reduceIte, hlt, ↓reduceDIte]
-        refine ⟨?_, Or.inr ⟨rfl, Or.inr (by dsimp only; omega)⟩⟩
-        congr 1; apply Prod.ext
-        · apply Fin.ext; dsimp only; omega
-        · rfl
-      · cases h
+  have hEqH : ∀ (par : Nat) (s : Grid2DSite L),
+      (if s.2.val % 2 = par then
+        if h : s.2.val + 1 < L then some (s.1, ⟨s.2.val + 1, h⟩) else none
+       else if h : 0 < s.2.val then some (s.1, ⟨s.2.val - 1, by omega⟩) else none) =
+      Option.map (fun c => (s.1, c)) (linePartner par s.2) := fun par s => by
+    unfold linePartner; split <;> split <;> rfl
+  have hEqV : ∀ (par : Nat) (s : Grid2DSite L),
+      (if s.1.val % 2 = par then
+        if h : s.1.val + 1 < L then some (⟨s.1.val + 1, h⟩, s.2) else none
+       else if h : 0 < s.1.val then some (⟨s.1.val - 1, by omega⟩, s.2) else none) =
+      Option.map (fun r => (r, s.2)) (linePartner par s.1) := fun par s => by
+    unfold linePartner; split <;> split <;> rfl
+  rcases hc with hc | hc | hc | hc
+  · unfold gridColorPartner at h ⊢; simp only [hc] at h ⊢; rw [hEqH] at h ⊢; exact hHoriz 0 (by decide) h
+  · unfold gridColorPartner at h ⊢; simp only [hc] at h ⊢; rw [hEqH] at h ⊢; exact hHoriz 1 (by decide) h
+  · unfold gridColorPartner at h ⊢; simp only [hc] at h ⊢; rw [hEqV] at h ⊢; exact hVert 0 (by decide) h
+  · unfold gridColorPartner at h ⊢; simp only [hc] at h ⊢; rw [hEqV] at h ⊢; exact hVert 1 (by decide) h
 
 /-- Directed (`i < j`) edge-color predicate on `Fin (L * L)`. -/
 def isGridColorEdge {L : Nat} (color : Fin 4) (i j : Fin (L * L)) : Bool :=
-  let p := splitIdx i
-  let q := splitIdx j
+  let p := finPairSplit i
+  let q := finPairSplit j
   match color.val with
   | 0 => decide (p.1 = q.1 ∧ p.2.val + 1 = q.2.val ∧ p.2.val % 2 = 0)
   | 1 => decide (p.1 = q.1 ∧ p.2.val + 1 = q.2.val ∧ p.2.val % 2 = 1)
@@ -1230,10 +1088,10 @@ def isGridColorEdge {L : Nat} (color : Fin 4) (i j : Fin (L * L)) : Bool :=
 
 theorem encodePair_lt_of_gridColorEdge {L : Nat} (color : Fin 4) {i j : Fin (L * L)}
     (h : isGridColorEdge color i j = true) : i.val < j.val := by
-  have hi : i = encodePair (splitIdx i) := (encodePair_splitIdx i).symm
-  have hj : j = encodePair (splitIdx j) := (encodePair_splitIdx j).symm
-  have hval : i.val = (splitIdx i).1.val * L + (splitIdx i).2.val ∧
-      j.val = (splitIdx j).1.val * L + (splitIdx j).2.val :=
+  have hi : i = finPairEncode (finPairSplit i) := (finPairEncode_split i).symm
+  have hj : j = finPairEncode (finPairSplit j) := (finPairEncode_split j).symm
+  have hval : i.val = (finPairSplit i).1.val * L + (finPairSplit i).2.val ∧
+      j.val = (finPairSplit j).1.val * L + (finPairSplit j).2.val :=
     ⟨congrArg Fin.val hi, congrArg Fin.val hj⟩
   have hL : 0 < L := finProd_pos_right i
   have hc : color.val = 0 ∨ color.val = 1 ∨ color.val = 2 ∨ color.val = 3 := by
@@ -1247,95 +1105,95 @@ theorem encodePair_lt_of_gridColorEdge {L : Nat} (color : Fin 4) {i j : Fin (L *
   · rw [hc] at h; simp only [decide_eq_true_eq] at h
     rw [h.1, ← h.2.1] at hval; rw [Nat.add_mul, Nat.one_mul] at hval; omega
 
-/-- Every oriented grid edge `i < j` with `IsGridNeighbor (splitIdx i) (splitIdx j)` belongs
+/-- Every oriented grid edge `i < j` with `IsGridNeighbor (finPairSplit i) (finPairSplit j)` belongs
     to **exactly one** of the 4 parallel matching colors. -/
 theorem gridColorEdge_partition {L : Nat} {i j : Fin (L * L)}
-    (hlt : i.val < j.val) (hn : IsGridNeighbor (splitIdx i) (splitIdx j)) :
+    (hlt : i.val < j.val) (hn : IsGridNeighbor (finPairSplit i) (finPairSplit j)) :
     bNat (isGridColorEdge ⟨0, by decide⟩ i j) +
     bNat (isGridColorEdge ⟨1, by decide⟩ i j) +
     bNat (isGridColorEdge ⟨2, by decide⟩ i j) +
     bNat (isGridColorEdge ⟨3, by decide⟩ i j) = 1 := by
-  have hi : i.val = (splitIdx i).1.val * L + (splitIdx i).2.val :=
-    congrArg Fin.val (encodePair_splitIdx i).symm
-  have hj : j.val = (splitIdx j).1.val * L + (splitIdx j).2.val :=
-    congrArg Fin.val (encodePair_splitIdx j).symm
+  have hi : i.val = (finPairSplit i).1.val * L + (finPairSplit i).2.val :=
+    congrArg Fin.val (finPairEncode_split i).symm
+  have hj : j.val = (finPairSplit j).1.val * L + (finPairSplit j).2.val :=
+    congrArg Fin.val (finPairEncode_split j).symm
   have hL : 0 < L := finProd_pos_right i
   unfold isGridColorEdge
   rcases hn with ⟨hr, hc1 | hc2⟩ | ⟨hc, hr1 | hr2⟩
-  · have hp : (splitIdx i).2.val % 2 = 0 ∨ (splitIdx i).2.val % 2 = 1 := by omega
-    have hneq_c : (splitIdx i).2 ≠ (splitIdx j).2 := fun e => by rw [e] at hc1; omega
+  · have hp : (finPairSplit i).2.val % 2 = 0 ∨ (finPairSplit i).2.val % 2 = 1 := by omega
+    have hneq_c : (finPairSplit i).2 ≠ (finPairSplit j).2 := fun e => by rw [e] at hc1; omega
     rcases hp with h | h
-    · have h0 : decide ((splitIdx i).1 = (splitIdx j).1 ∧ (splitIdx i).2.val + 1 = (splitIdx j).2.val ∧ (splitIdx i).2.val % 2 = 0) = true :=
+    · have h0 : decide ((finPairSplit i).1 = (finPairSplit j).1 ∧ (finPairSplit i).2.val + 1 = (finPairSplit j).2.val ∧ (finPairSplit i).2.val % 2 = 0) = true :=
         decide_eq_true ⟨hr, hc1, h⟩
-      have h1 : decide ((splitIdx i).1 = (splitIdx j).1 ∧ (splitIdx i).2.val + 1 = (splitIdx j).2.val ∧ (splitIdx i).2.val % 2 = 1) = false :=
+      have h1 : decide ((finPairSplit i).1 = (finPairSplit j).1 ∧ (finPairSplit i).2.val + 1 = (finPairSplit j).2.val ∧ (finPairSplit i).2.val % 2 = 1) = false :=
         decide_eq_false (fun t => by omega)
-      have h2 : decide ((splitIdx i).2 = (splitIdx j).2 ∧ (splitIdx i).1.val + 1 = (splitIdx j).1.val ∧ (splitIdx i).1.val % 2 = 0) = false :=
+      have h2 : decide ((finPairSplit i).2 = (finPairSplit j).2 ∧ (finPairSplit i).1.val + 1 = (finPairSplit j).1.val ∧ (finPairSplit i).1.val % 2 = 0) = false :=
         decide_eq_false (fun t => hneq_c t.1)
-      have h3 : decide ((splitIdx i).2 = (splitIdx j).2 ∧ (splitIdx i).1.val + 1 = (splitIdx j).1.val ∧ (splitIdx i).1.val % 2 = 1) = false :=
+      have h3 : decide ((finPairSplit i).2 = (finPairSplit j).2 ∧ (finPairSplit i).1.val + 1 = (finPairSplit j).1.val ∧ (finPairSplit i).1.val % 2 = 1) = false :=
         decide_eq_false (fun t => hneq_c t.1)
       dsimp only; rw [h0, h1, h2, h3]; rfl
-    · have h0 : decide ((splitIdx i).1 = (splitIdx j).1 ∧ (splitIdx i).2.val + 1 = (splitIdx j).2.val ∧ (splitIdx i).2.val % 2 = 0) = false :=
+    · have h0 : decide ((finPairSplit i).1 = (finPairSplit j).1 ∧ (finPairSplit i).2.val + 1 = (finPairSplit j).2.val ∧ (finPairSplit i).2.val % 2 = 0) = false :=
         decide_eq_false (fun t => by omega)
-      have h1 : decide ((splitIdx i).1 = (splitIdx j).1 ∧ (splitIdx i).2.val + 1 = (splitIdx j).2.val ∧ (splitIdx i).2.val % 2 = 1) = true :=
+      have h1 : decide ((finPairSplit i).1 = (finPairSplit j).1 ∧ (finPairSplit i).2.val + 1 = (finPairSplit j).2.val ∧ (finPairSplit i).2.val % 2 = 1) = true :=
         decide_eq_true ⟨hr, hc1, h⟩
-      have h2 : decide ((splitIdx i).2 = (splitIdx j).2 ∧ (splitIdx i).1.val + 1 = (splitIdx j).1.val ∧ (splitIdx i).1.val % 2 = 0) = false :=
+      have h2 : decide ((finPairSplit i).2 = (finPairSplit j).2 ∧ (finPairSplit i).1.val + 1 = (finPairSplit j).1.val ∧ (finPairSplit i).1.val % 2 = 0) = false :=
         decide_eq_false (fun t => hneq_c t.1)
-      have h3 : decide ((splitIdx i).2 = (splitIdx j).2 ∧ (splitIdx i).1.val + 1 = (splitIdx j).1.val ∧ (splitIdx i).1.val % 2 = 1) = false :=
+      have h3 : decide ((finPairSplit i).2 = (finPairSplit j).2 ∧ (finPairSplit i).1.val + 1 = (finPairSplit j).1.val ∧ (finPairSplit i).1.val % 2 = 1) = false :=
         decide_eq_false (fun t => hneq_c t.1)
       dsimp only; rw [h0, h1, h2, h3]; rfl
   · rw [hr] at hi; omega
-  · have hp : (splitIdx i).1.val % 2 = 0 ∨ (splitIdx i).1.val % 2 = 1 := by omega
-    have hneq_r : (splitIdx i).1 ≠ (splitIdx j).1 := fun e => by rw [e] at hr1; omega
+  · have hp : (finPairSplit i).1.val % 2 = 0 ∨ (finPairSplit i).1.val % 2 = 1 := by omega
+    have hneq_r : (finPairSplit i).1 ≠ (finPairSplit j).1 := fun e => by rw [e] at hr1; omega
     rcases hp with h | h
-    · have h0 : decide ((splitIdx i).1 = (splitIdx j).1 ∧ (splitIdx i).2.val + 1 = (splitIdx j).2.val ∧ (splitIdx i).2.val % 2 = 0) = false :=
+    · have h0 : decide ((finPairSplit i).1 = (finPairSplit j).1 ∧ (finPairSplit i).2.val + 1 = (finPairSplit j).2.val ∧ (finPairSplit i).2.val % 2 = 0) = false :=
         decide_eq_false (fun t => hneq_r t.1)
-      have h1 : decide ((splitIdx i).1 = (splitIdx j).1 ∧ (splitIdx i).2.val + 1 = (splitIdx j).2.val ∧ (splitIdx i).2.val % 2 = 1) = false :=
+      have h1 : decide ((finPairSplit i).1 = (finPairSplit j).1 ∧ (finPairSplit i).2.val + 1 = (finPairSplit j).2.val ∧ (finPairSplit i).2.val % 2 = 1) = false :=
         decide_eq_false (fun t => hneq_r t.1)
-      have h2 : decide ((splitIdx i).2 = (splitIdx j).2 ∧ (splitIdx i).1.val + 1 = (splitIdx j).1.val ∧ (splitIdx i).1.val % 2 = 0) = true :=
+      have h2 : decide ((finPairSplit i).2 = (finPairSplit j).2 ∧ (finPairSplit i).1.val + 1 = (finPairSplit j).1.val ∧ (finPairSplit i).1.val % 2 = 0) = true :=
         decide_eq_true ⟨hc, hr1, h⟩
-      have h3 : decide ((splitIdx i).2 = (splitIdx j).2 ∧ (splitIdx i).1.val + 1 = (splitIdx j).1.val ∧ (splitIdx i).1.val % 2 = 1) = false :=
+      have h3 : decide ((finPairSplit i).2 = (finPairSplit j).2 ∧ (finPairSplit i).1.val + 1 = (finPairSplit j).1.val ∧ (finPairSplit i).1.val % 2 = 1) = false :=
         decide_eq_false (fun t => by omega)
       dsimp only; rw [h0, h1, h2, h3]; rfl
-    · have h0 : decide ((splitIdx i).1 = (splitIdx j).1 ∧ (splitIdx i).2.val + 1 = (splitIdx j).2.val ∧ (splitIdx i).2.val % 2 = 0) = false :=
+    · have h0 : decide ((finPairSplit i).1 = (finPairSplit j).1 ∧ (finPairSplit i).2.val + 1 = (finPairSplit j).2.val ∧ (finPairSplit i).2.val % 2 = 0) = false :=
         decide_eq_false (fun t => hneq_r t.1)
-      have h1 : decide ((splitIdx i).1 = (splitIdx j).1 ∧ (splitIdx i).2.val + 1 = (splitIdx j).2.val ∧ (splitIdx i).2.val % 2 = 1) = false :=
+      have h1 : decide ((finPairSplit i).1 = (finPairSplit j).1 ∧ (finPairSplit i).2.val + 1 = (finPairSplit j).2.val ∧ (finPairSplit i).2.val % 2 = 1) = false :=
         decide_eq_false (fun t => hneq_r t.1)
-      have h2 : decide ((splitIdx i).2 = (splitIdx j).2 ∧ (splitIdx i).1.val + 1 = (splitIdx j).1.val ∧ (splitIdx i).1.val % 2 = 0) = false :=
+      have h2 : decide ((finPairSplit i).2 = (finPairSplit j).2 ∧ (finPairSplit i).1.val + 1 = (finPairSplit j).1.val ∧ (finPairSplit i).1.val % 2 = 0) = false :=
         decide_eq_false (fun t => by omega)
-      have h3 : decide ((splitIdx i).2 = (splitIdx j).2 ∧ (splitIdx i).1.val + 1 = (splitIdx j).1.val ∧ (splitIdx i).1.val % 2 = 1) = true :=
+      have h3 : decide ((finPairSplit i).2 = (finPairSplit j).2 ∧ (finPairSplit i).1.val + 1 = (finPairSplit j).1.val ∧ (finPairSplit i).1.val % 2 = 1) = true :=
         decide_eq_true ⟨hc, hr1, h⟩
       dsimp only; rw [h0, h1, h2, h3]; rfl
   · rw [hc] at hi
-    have : (splitIdx i).1.val * L ≥ ((splitIdx j).1.val + 1) * L := by
+    have : (finPairSplit i).1.val * L ≥ ((finPairSplit j).1.val + 1) * L := by
       rw [← hr2]; exact Nat.le_refl _
     rw [Nat.add_mul, Nat.one_mul] at this; omega
 
 /-- Every oriented edge in color `c` matches `gridColorPartner c`. -/
 theorem isGridColorEdge_implies_partner {L : Nat} (color : Fin 4) {i j : Fin (L * L)}
     (h : isGridColorEdge color i j = true) :
-    gridColorPartner color (splitIdx i) = some (splitIdx j) := by
+    gridColorPartner color (finPairSplit i) = some (finPairSplit j) := by
   have hc : color.val = 0 ∨ color.val = 1 ∨ color.val = 2 ∨ color.val = 3 := by
     have := color.isLt; omega
   unfold isGridColorEdge at h
   unfold gridColorPartner
   rcases hc with hc | hc | hc | hc
   · rw [hc] at h ⊢; simp only [decide_eq_true_eq] at h
-    have hlt : (splitIdx i).2.val + 1 < L := by rw [h.2.1]; exact (splitIdx j).2.isLt
+    have hlt : (finPairSplit i).2.val + 1 < L := by rw [h.2.1]; exact (finPairSplit j).2.isLt
     simp only [h.2.2, ↓reduceIte, hlt, ↓reduceDIte]; congr 1; apply Prod.ext
     · exact h.1
     · exact Fin.ext h.2.1
   · rw [hc] at h ⊢; simp only [decide_eq_true_eq] at h
-    have hlt : (splitIdx i).2.val + 1 < L := by rw [h.2.1]; exact (splitIdx j).2.isLt
+    have hlt : (finPairSplit i).2.val + 1 < L := by rw [h.2.1]; exact (finPairSplit j).2.isLt
     simp only [h.2.2, ↓reduceIte, hlt, ↓reduceDIte]; congr 1; apply Prod.ext
     · exact h.1
     · exact Fin.ext h.2.1
   · rw [hc] at h ⊢; simp only [decide_eq_true_eq] at h
-    have hlt : (splitIdx i).1.val + 1 < L := by rw [h.2.1]; exact (splitIdx j).1.isLt
+    have hlt : (finPairSplit i).1.val + 1 < L := by rw [h.2.1]; exact (finPairSplit j).1.isLt
     simp only [h.2.2, ↓reduceIte, hlt, ↓reduceDIte]; congr 1; apply Prod.ext
     · exact Fin.ext h.2.1
     · exact h.1
   · rw [hc] at h ⊢; simp only [decide_eq_true_eq] at h
-    have hlt : (splitIdx i).1.val + 1 < L := by rw [h.2.1]; exact (splitIdx j).1.isLt
+    have hlt : (finPairSplit i).1.val + 1 < L := by rw [h.2.1]; exact (finPairSplit j).1.isLt
     simp only [h.2.2, ↓reduceIte, hlt, ↓reduceDIte]; congr 1; apply Prod.ext
     · exact Fin.ext h.2.1
     · exact h.1
@@ -1346,8 +1204,8 @@ def diagSingleQubitLayer {n : Nat} (inst : HLFInstance n) :
   fun i j =>
     if i = j then
       let x := basisBits i
-      iPow4 (finNatSum (fun v : Fin n => bNat (inst.A v v && x v)) +
-        2 * finNatSum (fun v : Fin n => bNat (inst.b v && x v)))
+      iPow4 (finSum (fun v : Fin n => bNat (inst.A v v && x v)) +
+        2 * finSum (fun v : Fin n => bNat (inst.b v && x v)))
     else 0
 
 /-- Depth-1 parallel 2D nearest-neighbor `CZ` layer for edge-matching color `c ∈ {0, 1, 2, 3}`:
@@ -1357,20 +1215,20 @@ def gridColorCZLayer (L : Nat) (inst : HLFInstance (L * L)) (color : Fin 4) :
   fun i j =>
     if i = j then
       let x := basisBits i
-      iPow4 (2 * finNatSum (fun u : Fin (L * L) => finNatSum (fun v : Fin (L * L) =>
+      iPow4 (2 * finSum (fun u : Fin (L * L) => finSum (fun v : Fin (L * L) =>
         if isGridColorEdge color u v then bNat (inst.A u v && x u && x v) else 0)))
     else 0
 
 theorem diagSingleQubitLayer_unitary {n : Nat} (inst : HLFInstance n) :
     IsUnitaryMat (diagSingleQubitLayer inst) :=
   isUnitaryMat_diag_iPow4 (fun i =>
-    finNatSum (fun v : Fin n => bNat (inst.A v v && basisBits i v)) +
-    2 * finNatSum (fun v : Fin n => bNat (inst.b v && basisBits i v)))
+    finSum (fun v : Fin n => bNat (inst.A v v && basisBits i v)) +
+    2 * finSum (fun v : Fin n => bNat (inst.b v && basisBits i v)))
 
 theorem gridColorCZLayer_unitary (L : Nat) (inst : HLFInstance (L * L)) (color : Fin 4) :
     IsUnitaryMat (gridColorCZLayer L inst color) :=
   isUnitaryMat_diag_iPow4 (fun i =>
-    2 * finNatSum (fun u : Fin (L * L) => finNatSum (fun v : Fin (L * L) =>
+    2 * finSum (fun u : Fin (L * L) => finSum (fun v : Fin (L * L) =>
       if isGridColorEdge color u v then bNat (inst.A u v && basisBits i u && basisBits i v) else 0)))
 
 /-- Explicit **depth-6** 2D nearest-neighbor Clifford `QNC^0` circuit unitary on `L × L` qubits:
@@ -1423,10 +1281,10 @@ theorem grid_hlf_factors_depth6_qnc0 (L : Nat) (inst : HLFInstance (L * L))
             (matMul (gridColorCZLayer L inst ⟨0, by decide⟩) (diagSingleQubitLayer inst)))) =
       diagPhaseOp inst := by
     let eS : Fin (2 ^ (L * L)) → Nat := fun i =>
-      finNatSum (fun v : Fin (L * L) => bNat (inst.A v v && basisBits i v)) +
-      2 * finNatSum (fun v : Fin (L * L) => bNat (inst.b v && basisBits i v))
+      finSum (fun v : Fin (L * L) => bNat (inst.A v v && basisBits i v)) +
+      2 * finSum (fun v : Fin (L * L) => bNat (inst.b v && basisBits i v))
     let eC : Fin 4 → Fin (2 ^ (L * L)) → Nat := fun c i =>
-      2 * finNatSum (fun u : Fin (L * L) => finNatSum (fun v : Fin (L * L) =>
+      2 * finSum (fun u : Fin (L * L) => finSum (fun v : Fin (L * L) =>
         if isGridColorEdge c u v then bNat (inst.A u v && basisBits i u && basisBits i v) else 0))
     have h01 : matMul (gridColorCZLayer L inst ⟨0, by decide⟩) (diagSingleQubitLayer inst) =
         (fun i j => if i = j then iPow4 (eC ⟨0, by decide⟩ i + eS i) else 0) :=
@@ -1458,18 +1316,18 @@ theorem grid_hlf_factors_depth6_qnc0 (L : Nat) (inst : HLFInstance (L * L))
       congr 1
       let x := basisBits i
       have hedge_eq :
-          finNatSum (fun u : Fin (L * L) => finNatSum (fun v : Fin (L * L) =>
+          finSum (fun u : Fin (L * L) => finSum (fun v : Fin (L * L) =>
             if isGridColorEdge ⟨3, by decide⟩ u v then bNat (inst.A u v && x u && x v) else 0)) +
-          finNatSum (fun u : Fin (L * L) => finNatSum (fun v : Fin (L * L) =>
+          finSum (fun u : Fin (L * L) => finSum (fun v : Fin (L * L) =>
             if isGridColorEdge ⟨2, by decide⟩ u v then bNat (inst.A u v && x u && x v) else 0)) +
-          finNatSum (fun u : Fin (L * L) => finNatSum (fun v : Fin (L * L) =>
+          finSum (fun u : Fin (L * L) => finSum (fun v : Fin (L * L) =>
             if isGridColorEdge ⟨1, by decide⟩ u v then bNat (inst.A u v && x u && x v) else 0)) +
-          finNatSum (fun u : Fin (L * L) => finNatSum (fun v : Fin (L * L) =>
+          finSum (fun u : Fin (L * L) => finSum (fun v : Fin (L * L) =>
             if isGridColorEdge ⟨0, by decide⟩ u v then bNat (inst.A u v && x u && x v) else 0)) =
-          finNatSum (fun u : Fin (L * L) => finNatSum (fun v : Fin (L * L) =>
+          finSum (fun u : Fin (L * L) => finSum (fun v : Fin (L * L) =>
             if u.val < v.val then bNat (inst.A u v && x u && x v) else 0)) := by
-        simp only [← finNatSum_add]
-        refine finNatSum_congr (fun u => finNatSum_congr (fun v => ?_))
+        simp only [← finSum_nat_add]
+        refine finSum_nat_congr (fun u => finSum_nat_congr (fun v => ?_))
         cases hA : inst.A u v with
         | false =>
             simp only [Bool.false_and, bNat, Bool.false_eq_true, ↓reduceIte, ite_self, Nat.add_zero]
@@ -1684,8 +1542,8 @@ def star3Diag (m : Nat) (q0 q1 q2 : QBox m) (x0 x1 x2 : Bool) (p : Grid2DSite (s
 def star3HLF (m : Nat) (q0 q1 q2 : QBox m) (x0 x1 x2 : Bool) :
     HLFInstance (starL m * starL m) where
   A := fun i j =>
-    if i = j then star3Diag m q0 q1 q2 x0 x1 x2 (splitIdx i)
-    else star3Edge m q0 q1 q2 (splitIdx i) (splitIdx j)
+    if i = j then star3Diag m q0 q1 q2 x0 x1 x2 (finPairSplit i)
+    else star3Edge m q0 q1 q2 (finPairSplit i) (finPairSplit j)
   symm := fun i j => by
     by_cases h : i = j
     · subst h; simp
@@ -1712,173 +1570,325 @@ def star3KernelSite (m : Nat) (q0 q1 q2 : QBox m) (x0 x1 x2 : Bool)
 
 def star3Kernel (m : Nat) (q0 q1 q2 : QBox m) (x0 x1 x2 : Bool) :
     Fin (starL m * starL m) → Bool :=
-  fun i => star3KernelSite m q0 q1 q2 x0 x1 x2 (splitIdx i)
+  fun i => star3KernelSite m q0 q1 q2 x0 x1 x2 (finPairSplit i)
 
 /-- Helper: collapsing a grid-wide `finXor` supported within the 5-point von Neumann stencil
     `{p, left, right, up, down}` to the XOR of those at most 5 sites. -/
 private theorem bgkFinXor_stencil5 {L : Nat} (p : Grid2DSite L) (f : Grid2DSite L → Bool)
     (hsupp : ∀ q : Grid2DSite L, q ≠ p → ¬ IsGridNeighbor p q → f q = false) :
-    finXor (fun j : Fin (L * L) => f (splitIdx j)) =
+    finXor (fun j : Fin (L * L) => f (finPairSplit j)) =
       Bool.xor (f p)
         (Bool.xor
           (Bool.xor (if h : 0 < p.2.val then f (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false)
                     (if h : p.2.val + 1 < L then f (p.1, ⟨p.2.val + 1, h⟩) else false))
           (Bool.xor (if h : 0 < p.1.val then f (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else false)
                     (if h : p.1.val + 1 < L then f (⟨p.1.val + 1, h⟩, p.2) else false))) := by
-  let g0 : Fin (L * L) → Bool := fun j => if j = encodePair p then f p else false
-  let gL : Fin (L * L) → Bool := fun j =>
-    if h : 0 < p.2.val then
-      if j = encodePair (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) then
-        f (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩)
-      else false
-    else false
-  let gR : Fin (L * L) → Bool := fun j =>
-    if h : p.2.val + 1 < L then
-      if j = encodePair (p.1, ⟨p.2.val + 1, h⟩) then f (p.1, ⟨p.2.val + 1, h⟩) else false
-    else false
-  let gU : Fin (L * L) → Bool := fun j =>
-    if h : 0 < p.1.val then
-      if j = encodePair (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) then
-        f (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2)
-      else false
-    else false
-  let gD : Fin (L * L) → Bool := fun j =>
-    if h : p.1.val + 1 < L then
-      if j = encodePair (⟨p.1.val + 1, h⟩, p.2) then f (⟨p.1.val + 1, h⟩, p.2) else false
-    else false
+  let o0 : Option (Grid2DSite L) := some p
+  let oL : Option (Grid2DSite L) :=
+    if h : 0 < p.2.val then some (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else none
+  let oR : Option (Grid2DSite L) :=
+    if h : p.2.val + 1 < L then some (p.1, ⟨p.2.val + 1, h⟩) else none
+  let oU : Option (Grid2DSite L) :=
+    if h : 0 < p.1.val then some (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else none
+  let oD : Option (Grid2DSite L) :=
+    if h : p.1.val + 1 < L then some (⟨p.1.val + 1, h⟩, p.2) else none
+  let ind (o : Option (Grid2DSite L)) (j : Fin (L * L)) : Bool :=
+    match o with | some s => if j = finPairEncode s then f s else false | none => false
+  have hfinInd : ∀ o, finXor (ind o) = match o with | some s => f s | none => false := by
+    intro o; cases o with | none => exact finXor_false | some s => exact finXor_single _ _
+  have hind_eq : ∀ (o : Option (Grid2DSite L)) (j : Fin (L * L)),
+      ind o j = if o = some (finPairSplit j) then f (finPairSplit j) else false := by
+    intro o j; cases o with
+    | none => rfl
+    | some s =>
+        dsimp only [ind]
+        by_cases h : j = finPairEncode s
+        · subst h; simp [finPairSplit_encode]
+        · have hne : some s ≠ some (finPairSplit j) := fun e => by
+            cases e; exact h (finPairEncode_split j).symm
+          simp [h, hne]
   have hpt : ∀ j : Fin (L * L),
-      f (splitIdx j) = Bool.xor (g0 j) (Bool.xor (Bool.xor (gL j) (gR j)) (Bool.xor (gU j) (gD j))) := by
+      f (finPairSplit j) =
+        Bool.xor (ind o0 j) (Bool.xor (Bool.xor (ind oL j) (ind oR j)) (Bool.xor (ind oU j) (ind oD j))) := by
     intro j
-    let q := splitIdx j
-    have hj : j = encodePair q := (encodePair_splitIdx j).symm
-    have hEqIff : ∀ r : Grid2DSite L, (j = encodePair r) ↔ q = r := fun r => by
-      rw [hj]; exact ⟨encodePair_inj, fun e => congrArg encodePair e⟩
-    by_cases hqp : q = p
-    · have h0 : g0 j = f p := by dsimp [g0]; rw [ite_eq_left ((hEqIff p).mpr hqp)]
-      have hL : gL j = false := by
-        dsimp [gL]; split
-        · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqp] at this; have := congrArg (fun s => s.2.val) this; dsimp at this; omega)]
-        · rfl
-      have hR : gR j = false := by
-        dsimp [gR]; split
-        · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqp] at this; have := congrArg (fun s => s.2.val) this; dsimp at this; omega)]
-        · rfl
-      have hU : gU j = false := by
-        dsimp [gU]; split
-        · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqp] at this; have := congrArg (fun s => s.1.val) this; dsimp at this; omega)]
-        · rfl
-      have hD : gD j = false := by
-        dsimp [gD]; split
-        · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqp] at this; have := congrArg (fun s => s.1.val) this; dsimp at this; omega)]
-        · rfl
-      rw [show splitIdx j = p from hqp, h0, hL, hR, hU, hD]; simp
-    · have h0 : g0 j = false := by dsimp [g0]; rw [ite_eq_right (fun he => hqp ((hEqIff p).mp he))]
-      by_cases hnb : IsGridNeighbor p q
-      · rcases hnb with ⟨hr, hright | hleft⟩ | ⟨hc, hdown | hup⟩
-        · have hRlt : p.2.val + 1 < L := by rw [hright]; exact q.2.isLt
-          have hqeq : q = (p.1, ⟨p.2.val + 1, hRlt⟩) := Prod.ext hr.symm (Fin.ext hright.symm)
-          have hR : gR j = f q := by dsimp [gR]; simp only [hRlt, ↓reduceDIte]; rw [ite_eq_left ((hEqIff _).mpr hqeq), hqeq]
-          have hL : gL j = false := by
-            dsimp [gL]; split
-            · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqeq] at this; have := congrArg (fun s => s.2.val) this; dsimp at this; omega)]
-            · rfl
-          have hU : gU j = false := by
-            dsimp [gU]; split
-            · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqeq] at this; have := congrArg (fun s => s.1.val) this; dsimp at this; omega)]
-            · rfl
-          have hD : gD j = false := by
-            dsimp [gD]; split
-            · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqeq] at this; have := congrArg (fun s => s.1.val) this; dsimp at this; omega)]
-            · rfl
-          rw [h0, hL, hR, hU, hD]; simp [q]
-        · have hLpos : 0 < p.2.val := by omega
-          have hqeq : q = (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) := Prod.ext hr.symm (Fin.ext (by dsimp only; omega))
-          have hL : gL j = f q := by dsimp [gL]; simp only [hLpos, ↓reduceDIte]; rw [ite_eq_left ((hEqIff _).mpr hqeq), hqeq]
-          have hR : gR j = false := by
-            dsimp [gR]; split
-            · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqeq] at this; have := congrArg (fun s => s.2.val) this; dsimp at this; omega)]
-            · rfl
-          have hU : gU j = false := by
-            dsimp [gU]; split
-            · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqeq] at this; have := congrArg (fun s => s.1.val) this; dsimp at this; omega)]
-            · rfl
-          have hD : gD j = false := by
-            dsimp [gD]; split
-            · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqeq] at this; have := congrArg (fun s => s.1.val) this; dsimp at this; omega)]
-            · rfl
-          rw [h0, hL, hR, hU, hD]; simp [q]
-        · have hDlt : p.1.val + 1 < L := by rw [hdown]; exact q.1.isLt
-          have hqeq : q = (⟨p.1.val + 1, hDlt⟩, p.2) := Prod.ext (Fin.ext hdown.symm) hc.symm
-          have hD : gD j = f q := by dsimp [gD]; simp only [hDlt, ↓reduceDIte]; rw [ite_eq_left ((hEqIff _).mpr hqeq), hqeq]
-          have hL : gL j = false := by
-            dsimp [gL]; split
-            · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqeq] at this; have := congrArg (fun s => s.1.val) this; dsimp at this; omega)]
-            · rfl
-          have hR : gR j = false := by
-            dsimp [gR]; split
-            · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqeq] at this; have := congrArg (fun s => s.1.val) this; dsimp at this; omega)]
-            · rfl
-          have hU : gU j = false := by
-            dsimp [gU]; split
-            · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqeq] at this; have := congrArg (fun s => s.1.val) this; dsimp at this; omega)]
-            · rfl
-          rw [h0, hL, hR, hU, hD]; simp [q]
-        · have hUpos : 0 < p.1.val := by omega
-          have hqeq : q = (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) := Prod.ext (Fin.ext (by dsimp only; omega)) hc.symm
-          have hU : gU j = f q := by dsimp [gU]; simp only [hUpos, ↓reduceDIte]; rw [ite_eq_left ((hEqIff _).mpr hqeq), hqeq]
-          have hL : gL j = false := by
-            dsimp [gL]; split
-            · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqeq] at this; have := congrArg (fun s => s.1.val) this; dsimp at this; omega)]
-            · rfl
-          have hR : gR j = false := by
-            dsimp [gR]; split
-            · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqeq] at this; have := congrArg (fun s => s.1.val) this; dsimp at this; omega)]
-            · rfl
-          have hD : gD j = false := by
-            dsimp [gD]; split
-            · rw [ite_eq_right (fun he => by have := (hEqIff _).mp he; rw [hqeq] at this; have := congrArg (fun s => s.1.val) this; dsimp at this; omega)]
-            · rfl
-          rw [h0, hL, hR, hU, hD]; simp [q]
-      · have hL : gL j = false := by
-          dsimp [gL]; split
-          · rename_i hpos; rw [ite_eq_right (fun he => hnb (by
-              have := (hEqIff _).mp he; rw [this]; exact Or.inl ⟨rfl, Or.inr (by dsimp; omega)⟩))]
-          · rfl
-        have hR : gR j = false := by
-          dsimp [gR]; split
-          · rename_i hlt; rw [ite_eq_right (fun he => hnb (by
-              have := (hEqIff _).mp he; rw [this]; exact Or.inl ⟨rfl, Or.inl rfl⟩))]
-          · rfl
-        have hU : gU j = false := by
-          dsimp [gU]; split
-          · rename_i hpos; rw [ite_eq_right (fun he => hnb (by
-              have := (hEqIff _).mp he; rw [this]; exact Or.inr ⟨rfl, Or.inr (by dsimp; omega)⟩))]
-          · rfl
-        have hD : gD j = false := by
-          dsimp [gD]; split
-          · rename_i hlt; rw [ite_eq_right (fun he => hnb (by
-              have := (hEqIff _).mp he; rw [this]; exact Or.inr ⟨rfl, Or.inl rfl⟩))]
-          · rfl
-        rw [h0, hL, hR, hU, hD, hsupp q hqp hnb]; rfl
-  rw [finXor_congr hpt, finXor_xor, finXor_xor, finXor_xor, finXor_xor]
-  have hf0 : finXor g0 = f p := finXor_single _ _
-  have hfL : finXor gL = if h : 0 < p.2.val then f (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false := by
-    dsimp [gL]; split
-    · exact finXor_single _ _
-    · exact finXor_false
-  have hfR : finXor gR = if h : p.2.val + 1 < L then f (p.1, ⟨p.2.val + 1, h⟩) else false := by
-    dsimp [gR]; split
-    · exact finXor_single _ _
-    · exact finXor_false
-  have hfU : finXor gU = if h : 0 < p.1.val then f (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else false := by
-    dsimp [gU]; split
-    · exact finXor_single _ _
-    · exact finXor_false
-  have hfD : finXor gD = if h : p.1.val + 1 < L then f (⟨p.1.val + 1, h⟩, p.2) else false := by
-    dsimp [gD]; split
-    · exact finXor_single _ _
-    · exact finXor_false
-  rw [hf0, hfL, hfR, hfU, hfD]
+    rw [hind_eq o0, hind_eq oL, hind_eq oR, hind_eq oU, hind_eq oD]
+    generalize finPairSplit j = q
+    have hEqL : (oL = some q) ↔ (q.1 = p.1 ∧ q.2.val + 1 = p.2.val) := by
+      dsimp only [oL]; constructor
+      · split
+        · intro h; cases h; exact ⟨rfl, by dsimp; omega⟩
+        · intro h; cases h
+      · rintro ⟨hr, hc⟩
+        have hpos : 0 < p.2.val := by omega
+        simp only [hpos, ↓reduceDIte]
+        exact congrArg some (Prod.ext hr.symm (Fin.ext (by dsimp; omega)))
+    have hEqR : (oR = some q) ↔ (q.1 = p.1 ∧ p.2.val + 1 = q.2.val) := by
+      dsimp only [oR]; constructor
+      · split
+        · intro h; cases h; exact ⟨rfl, rfl⟩
+        · intro h; cases h
+      · rintro ⟨hr, hc⟩
+        have hlt : p.2.val + 1 < L := by rw [hc]; exact q.2.isLt
+        simp only [hlt, ↓reduceDIte]
+        exact congrArg some (Prod.ext hr.symm (Fin.ext hc))
+    have hEqU : (oU = some q) ↔ (q.2 = p.2 ∧ q.1.val + 1 = p.1.val) := by
+      dsimp only [oU]; constructor
+      · split
+        · intro h; cases h; exact ⟨rfl, by dsimp; omega⟩
+        · intro h; cases h
+      · rintro ⟨hc, hr⟩
+        have hpos : 0 < p.1.val := by omega
+        simp only [hpos, ↓reduceDIte]
+        exact congrArg some (Prod.ext (Fin.ext (by dsimp; omega)) hc.symm)
+    have hEqD : (oD = some q) ↔ (q.2 = p.2 ∧ p.1.val + 1 = q.1.val) := by
+      dsimp only [oD]; constructor
+      · split
+        · intro h; cases h; exact ⟨rfl, rfl⟩
+        · intro h; cases h
+      · rintro ⟨hc, hr⟩
+        have hlt : p.1.val + 1 < L := by rw [hr]; exact q.1.isLt
+        simp only [hlt, ↓reduceDIte]
+        exact congrArg some (Prod.ext (Fin.ext hr) hc.symm)
+    have hEq0 : (o0 = some q) ↔ q = p :=
+      ⟨fun h => (Option.some.inj h).symm, fun h => by subst h; rfl⟩
+    by_cases h0 : o0 = some q
+    · have hqp := hEq0.mp h0; subst hqp
+      have hnL : ¬ oL = some q := fun h => by have := (hEqL.mp h).2; omega
+      have hnR : ¬ oR = some q := fun h => by have := (hEqR.mp h).2; omega
+      have hnU : ¬ oU = some q := fun h => by have := (hEqU.mp h).2; omega
+      have hnD : ¬ oD = some q := fun h => by have := (hEqD.mp h).2; omega
+      simp [h0, hnL, hnR, hnU, hnD]
+    · by_cases hL : oL = some q
+      · obtain ⟨hr, hc⟩ := hEqL.mp hL
+        have hnR : ¬ oR = some q := fun h => by have := (hEqR.mp h).2; omega
+        have hnU : ¬ oU = some q := fun h => by have := congrArg Fin.val (hEqU.mp h).1; omega
+        have hnD : ¬ oD = some q := fun h => by have := congrArg Fin.val (hEqD.mp h).1; omega
+        simp [h0, hL, hnR, hnU, hnD]
+      · by_cases hR : oR = some q
+        · obtain ⟨hr, hc⟩ := hEqR.mp hR
+          have hnU : ¬ oU = some q := fun h => by have := congrArg Fin.val (hEqU.mp h).1; omega
+          have hnD : ¬ oD = some q := fun h => by have := congrArg Fin.val (hEqD.mp h).1; omega
+          simp [h0, hL, hR, hnU, hnD]
+        · by_cases hU : oU = some q
+          · obtain ⟨hc, hr⟩ := hEqU.mp hU
+            have hnD : ¬ oD = some q := fun h => by have := (hEqD.mp h).2; omega
+            simp [h0, hL, hR, hU, hnD]
+          · by_cases hD : oD = some q
+            · simp [h0, hL, hR, hU, hD]
+            · have hqp : q ≠ p := mt hEq0.mpr h0
+              have hnb : ¬ IsGridNeighbor p q := by
+                rintro (⟨hr, h1 | h2⟩ | ⟨hc, h1 | h2⟩)
+                · exact hR (hEqR.mpr ⟨hr.symm, h1⟩)
+                · exact hL (hEqL.mpr ⟨hr.symm, h2⟩)
+                · exact hD (hEqD.mpr ⟨hc.symm, h1⟩)
+                · exact hU (hEqU.mpr ⟨hc.symm, h2⟩)
+              simp [h0, hL, hR, hU, hD, hsupp q hqp hnb]
+  rw [finXor_congr hpt, finXor_xor, finXor_xor, finXor_xor, finXor_xor,
+    hfinInd o0, hfinInd oL, hfinInd oR, hfinInd oU, hfinInd oD]
+  dsimp only [o0, oL, oR, oU, oD]
+  by_cases h1 : 0 < p.2.val <;> by_cases h2 : p.2.val + 1 < L <;>
+    by_cases h3 : 0 < p.1.val <;> by_cases h4 : p.1.val + 1 < L <;>
+    simp [h1, h2, h3, h4]
+
+/-- 1D segment mod-2 incidence: an interval `[a, b)` of edges (`a < b < L`) contributes odd
+    incidence degree at `x < L` iff `x = a` or `x = b`. -/
+private theorem seg_deg_mod2 (a b x L : Nat) (hab : a < b) (hb : b < L) (hx : x < L) :
+    Bool.xor (if 0 < x then decide (a ≤ x - 1 ∧ x - 1 < b) else false)
+             (if x + 1 < L then decide (a ≤ x ∧ x < b) else false) =
+      Bool.xor (decide (x = a)) (decide (x = b)) := by
+  by_cases hlt : x < a
+  · have hL : (if 0 < x then decide (a ≤ x - 1 ∧ x - 1 < b) else false) = false := by
+      by_cases hp : 0 < x
+      · rw [ite_eq_left hp]; exact decide_eq_false (fun ⟨h1, _⟩ => by omega)
+      · rw [ite_eq_right hp]
+    have hR : (if x + 1 < L then decide (a ≤ x ∧ x < b) else false) = false := by
+      by_cases hp : x + 1 < L
+      · rw [ite_eq_left hp]; exact decide_eq_false (fun ⟨h1, _⟩ => by omega)
+      · rw [ite_eq_right hp]
+    rw [hL, hR, decide_eq_false (by omega), decide_eq_false (by omega)]
+  · by_cases hea : x = a
+    · subst hea
+      have hL : (if 0 < x then decide (x ≤ x - 1 ∧ x - 1 < b) else false) = false := by
+        by_cases hp : 0 < x
+        · rw [ite_eq_left hp]; exact decide_eq_false (fun ⟨h1, _⟩ => by omega)
+        · rw [ite_eq_right hp]
+      have hR : (if x + 1 < L then decide (x ≤ x ∧ x < b) else false) = true := by
+        rw [ite_eq_left (by omega)]; exact decide_eq_true ⟨Nat.le_refl _, hab⟩
+      rw [hL, hR, decide_eq_true rfl, decide_eq_false (by omega)]; rfl
+    · by_cases hxb : x < b
+      · have hL : (if 0 < x then decide (a ≤ x - 1 ∧ x - 1 < b) else false) = true := by
+          rw [ite_eq_left (by omega)]; exact decide_eq_true ⟨by omega, by omega⟩
+        have hR : (if x + 1 < L then decide (a ≤ x ∧ x < b) else false) = true := by
+          rw [ite_eq_left (by omega)]; exact decide_eq_true ⟨by omega, hxb⟩
+        rw [hL, hR, decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
+      · by_cases heb : x = b
+        · subst heb
+          have hL : (if 0 < x then decide (a ≤ x - 1 ∧ x - 1 < x) else false) = true := by
+            rw [ite_eq_left (by omega)]; exact decide_eq_true ⟨by omega, by omega⟩
+          have hR : (if x + 1 < L then decide (a ≤ x ∧ x < x) else false) = false := by
+            by_cases hp : x + 1 < L
+            · rw [ite_eq_left hp]; exact decide_eq_false (fun ⟨_, h2⟩ => by omega)
+            · rw [ite_eq_right hp]
+          rw [hL, hR, decide_eq_false (by omega), decide_eq_true rfl]; rfl
+        · have hL : (if 0 < x then decide (a ≤ x - 1 ∧ x - 1 < b) else false) = false := by
+            by_cases hp : 0 < x
+            · rw [ite_eq_left hp]; exact decide_eq_false (fun ⟨_, h2⟩ => by omega)
+            · rw [ite_eq_right hp]
+          have hR : (if x + 1 < L then decide (a ≤ x ∧ x < b) else false) = false := by
+            by_cases hp : x + 1 < L
+            · rw [ite_eq_left hp]; exact decide_eq_false (fun ⟨_, h2⟩ => by omega)
+            · rw [ite_eq_right hp]
+          rw [hL, hR, decide_eq_false (by omega), decide_eq_false (by omega)]
+
+/-- Per-arm L-path data (`arm : Fin 3`) factoring endpoint closure and mod-2 boundary degree
+    identically across all three arms of `star3HLF`. -/
+private def star3ArmIn (m : Nat) (q0 q1 q2 : QBox m) : Fin 3 → Grid2DSite (starL m) → Bool
+  | ⟨0, _⟩ => inArm0 m q0
+  | ⟨1, _⟩ => inArm1 m q1
+  | ⟨2, _⟩ => inArm2 m q2
+
+private def star3ArmLeaf (m : Nat) (q0 q1 q2 : QBox m) : Fin 3 → Grid2DSite (starL m)
+  | ⟨0, _⟩ => leaf0 m q0
+  | ⟨1, _⟩ => leaf1 m q1
+  | ⟨2, _⟩ => leaf2 m q2
+
+private def star3ArmH (m : Nat) (q0 q1 q2 : QBox m) : Fin 3 → Nat → Nat → Bool
+  | ⟨0, _⟩, r, c => decide (r = 2 * m ∧ 2 * q0.2.val ≤ c ∧ c < 2 * m)
+  | ⟨1, _⟩, r, c => decide (r = 2 * m ∧ 2 * m ≤ c ∧ c < 2 * m + 2 + 2 * q1.2.val)
+  | ⟨2, _⟩, r, c => decide (r = 2 * m + 2 + 2 * q2.1.val ∧ 2 * m ≤ c ∧ c < 2 * m + 2 + 2 * q2.2.val)
+
+private def star3ArmV (m : Nat) (q0 q1 q2 : QBox m) : Fin 3 → Nat → Nat → Bool
+  | ⟨0, _⟩, r, c => decide (c = 2 * q0.2.val ∧ 2 * q0.1.val ≤ r ∧ r < 2 * m)
+  | ⟨1, _⟩, r, c => decide (c = 2 * m + 2 + 2 * q1.2.val ∧ 2 * q1.1.val ≤ r ∧ r < 2 * m)
+  | ⟨2, _⟩, r, c => decide (c = 2 * m ∧ 2 * m ≤ r ∧ r < 2 * m + 2 + 2 * q2.1.val)
+
+private theorem star3Arm_endpoint_mem (m : Nat) (q0 q1 q2 : QBox m) (k : Fin 3) :
+    (∀ (p : Grid2DSite (starL m)) (h : p.2.val + 1 < starL m),
+      star3ArmH m q0 q1 q2 k p.1.val p.2.val = true →
+      (p = starCenter m ∨ star3ArmIn m q0 q1 q2 k p = true) ∧
+      ((p.1, ⟨p.2.val + 1, h⟩) = starCenter m ∨
+        star3ArmIn m q0 q1 q2 k (p.1, ⟨p.2.val + 1, h⟩) = true)) ∧
+    (∀ (p : Grid2DSite (starL m)) (h : p.1.val + 1 < starL m),
+      star3ArmV m q0 q1 q2 k p.1.val p.2.val = true →
+      (p = starCenter m ∨ star3ArmIn m q0 q1 q2 k p = true) ∧
+      ((⟨p.1.val + 1, h⟩, p.2) = starCenter m ∨
+        star3ArmIn m q0 q1 q2 k (⟨p.1.val + 1, h⟩, p.2) = true)) := by
+  have h01 := q0.1.isLt; have h02 := q0.2.isLt
+  have h11 := q1.1.isLt; have h12 := q1.2.isLt
+  have h21 := q2.1.isLt; have h22 := q2.2.isLt
+  have mkC : ∀ (s : Grid2DSite (starL m)), s.1.val = 2 * m → s.2.val = 2 * m → s = starCenter m :=
+    fun s h1 h2 => Prod.ext (Fin.ext h1) (Fin.ext h2)
+  rcases k with ⟨k, hk⟩
+  match k with
+  | 0 =>
+      refine ⟨fun p h he => ?_, fun p h he => ?_⟩
+      · simp only [star3ArmH, decide_eq_true_eq] at he
+        refine ⟨Or.inr (by unfold star3ArmIn inArm0; simp only [decide_eq_true_eq]; left; exact he), ?_⟩
+        by_cases h2 : p.2.val + 1 = 2 * m
+        · exact Or.inl (mkC _ he.1 h2)
+        · exact Or.inr (by unfold star3ArmIn inArm0; simp only [decide_eq_true_eq]; left; exact ⟨he.1, by omega, by omega⟩)
+      · simp only [star3ArmV, decide_eq_true_eq] at he
+        refine ⟨Or.inr (by unfold star3ArmIn inArm0; simp only [decide_eq_true_eq]; right; exact he),
+          Or.inr (by unfold star3ArmIn inArm0; simp only [decide_eq_true_eq]
+                     by_cases h2 : p.1.val + 1 = 2 * m
+                     · left; exact ⟨by omega, by omega, by omega⟩
+                     · right; exact ⟨by omega, by omega, by omega⟩)⟩
+  | 1 =>
+      refine ⟨fun p h he => ?_, fun p h he => ?_⟩
+      · simp only [star3ArmH, decide_eq_true_eq] at he
+        refine ⟨?_, Or.inr (by unfold star3ArmIn inArm1; simp only [decide_eq_true_eq]; left; exact ⟨he.1, by omega, by omega⟩)⟩
+        by_cases h2 : p.2.val = 2 * m
+        · exact Or.inl (mkC _ he.1 h2)
+        · exact Or.inr (by unfold star3ArmIn inArm1; simp only [decide_eq_true_eq]; left; exact ⟨he.1, by omega, by omega⟩)
+      · simp only [star3ArmV, decide_eq_true_eq] at he
+        refine ⟨Or.inr (by unfold star3ArmIn inArm1; simp only [decide_eq_true_eq]; right; exact he),
+          Or.inr (by unfold star3ArmIn inArm1; simp only [decide_eq_true_eq]
+                     by_cases h2 : p.1.val + 1 = 2 * m
+                     · left; exact ⟨by omega, by omega, by omega⟩
+                     · right; exact ⟨by omega, by omega, by omega⟩)⟩
+  | 2 =>
+      refine ⟨fun p h he => ?_, fun p h he => ?_⟩
+      · simp only [star3ArmH, decide_eq_true_eq] at he
+        refine ⟨Or.inr (by unfold star3ArmIn inArm2; simp only [decide_eq_true_eq]
+                           by_cases h2 : p.2.val = 2 * m
+                           · left; exact ⟨by omega, by omega, by omega⟩
+                           · right; exact ⟨by omega, by omega, by omega⟩),
+          Or.inr (by unfold star3ArmIn inArm2; simp only [decide_eq_true_eq]; right; exact ⟨he.1, by omega, by omega⟩)⟩
+      · simp only [star3ArmV, decide_eq_true_eq] at he
+        refine ⟨?_, Or.inr (by unfold star3ArmIn inArm2; simp only [decide_eq_true_eq]; left; exact ⟨he.1, by omega, by omega⟩)⟩
+        by_cases h2 : p.1.val = 2 * m
+        · exact Or.inl (mkC _ h2 he.1)
+        · exact Or.inr (by unfold star3ArmIn inArm2; simp only [decide_eq_true_eq]; left; exact ⟨he.1, by omega, by omega⟩)
+
+private theorem star3Arm_deg_mod2 (m : Nat) (q0 q1 q2 : QBox m) (k : Fin 3)
+    (p : Grid2DSite (starL m)) :
+    Bool.xor
+      (Bool.xor
+        (if 0 < p.2.val then star3ArmH m q0 q1 q2 k p.1.val (p.2.val - 1) else false)
+        (if p.2.val + 1 < starL m then star3ArmH m q0 q1 q2 k p.1.val p.2.val else false))
+      (Bool.xor
+        (if 0 < p.1.val then star3ArmV m q0 q1 q2 k (p.1.val - 1) p.2.val else false)
+        (if p.1.val + 1 < starL m then star3ArmV m q0 q1 q2 k p.1.val p.2.val else false)) =
+      Bool.xor (decide (p = star3ArmLeaf m q0 q1 q2 k)) (decide (p = starCenter m)) := by
+  have h01 := q0.1.isLt; have h02 := q0.2.isLt
+  have h11 := q1.1.isLt; have h12 := q1.2.isLt
+  have h21 := q2.1.isLt; have h22 := q2.2.isLt
+  have hpr := p.1.isLt; have hpc := p.2.isLt
+  have hL : starL m = 4 * m + 1 := rfl
+  have hSegWrap : ∀ (eqCond : Prop) [Decidable eqCond] (a b x L : Nat),
+      a < b → b < L → x < L →
+      Bool.xor (if 0 < x then decide (eqCond ∧ a ≤ x - 1 ∧ x - 1 < b) else false)
+               (if x + 1 < L then decide (eqCond ∧ a ≤ x ∧ x < b) else false) =
+        Bool.xor (decide (eqCond ∧ x = a)) (decide (eqCond ∧ x = b)) := by
+    intro eqCond _ a b x L hab hb hx
+    by_cases h : eqCond
+    · simp only [h, true_and]; exact seg_deg_mod2 a b x L hab hb hx
+    · simp [h]
+  have hSiteEq : ∀ (r0 c0 : Nat) (hr : r0 < starL m) (hc : c0 < starL m),
+      decide (p.1.val = r0 ∧ p.2.val = c0) = decide (p = (⟨r0, hr⟩, ⟨c0, hc⟩)) := fun r0 c0 hr hc => by
+    by_cases h : p.1.val = r0 ∧ p.2.val = c0
+    · have hp : p = (⟨r0, hr⟩, ⟨c0, hc⟩) := Prod.ext (Fin.ext h.1) (Fin.ext h.2)
+      simp [hp]
+    · have hp : p ≠ (⟨r0, hr⟩, ⟨c0, hc⟩) := fun e =>
+        h ⟨congrArg (fun s => s.1.val) e, congrArg (fun s => s.2.val) e⟩
+      simp [h, hp]
+  have hSiteEqSwap : ∀ (r0 c0 : Nat) (hr : r0 < starL m) (hc : c0 < starL m),
+      decide (p.2.val = c0 ∧ p.1.val = r0) = decide (p = (⟨r0, hr⟩, ⟨c0, hc⟩)) := fun r0 c0 hr hc => by
+    rw [show decide (p.2.val = c0 ∧ p.1.val = r0) = decide (p.1.val = r0 ∧ p.2.val = c0) by
+      by_cases h1 : p.1.val = r0 <;> by_cases h2 : p.2.val = c0 <;> simp [h1, h2]]
+    exact hSiteEq r0 c0 hr hc
+  rcases k with ⟨k, hk⟩
+  match k with
+  | 0 =>
+      unfold star3ArmH star3ArmV star3ArmLeaf leaf0 starCenter
+      rw [hSegWrap (p.1.val = 2 * m) (2 * q0.2.val) (2 * m) p.2.val (starL m) (by omega) (by omega) hpc,
+          hSegWrap (p.2.val = 2 * q0.2.val) (2 * q0.1.val) (2 * m) p.1.val (starL m) (by omega) (by omega) hpr,
+          hSiteEq (2 * m) (2 * q0.2.val) (by omega) (by omega),
+          hSiteEq (2 * m) (2 * m) (by omega) (by omega),
+          hSiteEqSwap (2 * q0.1.val) (2 * q0.2.val) (by omega) (by omega),
+          hSiteEqSwap (2 * m) (2 * q0.2.val) (by omega) (by omega)]
+      generalize decide (p = _) = a; generalize decide (p = _) = b; generalize decide (p = _) = c
+      cases a <;> cases b <;> cases c <;> rfl
+  | 1 =>
+      unfold star3ArmH star3ArmV star3ArmLeaf leaf1 starCenter
+      rw [hSegWrap (p.1.val = 2 * m) (2 * m) (2 * m + 2 + 2 * q1.2.val) p.2.val (starL m) (by omega) (by omega) hpc,
+          hSegWrap (p.2.val = 2 * m + 2 + 2 * q1.2.val) (2 * q1.1.val) (2 * m) p.1.val (starL m) (by omega) (by omega) hpr,
+          hSiteEq (2 * m) (2 * m) (by omega) (by omega),
+          hSiteEq (2 * m) (2 * m + 2 + 2 * q1.2.val) (by omega) (by omega),
+          hSiteEqSwap (2 * q1.1.val) (2 * m + 2 + 2 * q1.2.val) (by omega) (by omega),
+          hSiteEqSwap (2 * m) (2 * m + 2 + 2 * q1.2.val) (by omega) (by omega)]
+      generalize decide (p = _) = a; generalize decide (p = _) = b; generalize decide (p = _) = c
+      cases a <;> cases b <;> cases c <;> rfl
+  | 2 =>
+      unfold star3ArmH star3ArmV star3ArmLeaf leaf2 starCenter
+      rw [hSegWrap (p.1.val = 2 * m + 2 + 2 * q2.1.val) (2 * m) (2 * m + 2 + 2 * q2.2.val) p.2.val (starL m) (by omega) (by omega) hpc,
+          hSegWrap (p.2.val = 2 * m) (2 * m) (2 * m + 2 + 2 * q2.1.val) p.1.val (starL m) (by omega) (by omega) hpr,
+          hSiteEq (2 * m + 2 + 2 * q2.1.val) (2 * m) (by omega) (by omega),
+          hSiteEq (2 * m + 2 + 2 * q2.1.val) (2 * m + 2 + 2 * q2.2.val) (by omega) (by omega),
+          hSiteEqSwap (2 * m) (2 * m) (by omega) (by omega),
+          hSiteEqSwap (2 * m + 2 + 2 * q2.1.val) (2 * m) (by omega) (by omega)]
+      generalize decide (p = _) = a; generalize decide (p = _) = b; generalize decide (p = _) = c
+      cases a <;> cases b <;> cases c <;> rfl
 
 /-- **Kernel Membership Theorem (`star3Kernel_in_kernel`)**:
     For every `m : Nat`, every `(q0, q1, q2) ∈ (QBox m)³`, and every valid GHZ input
@@ -1887,34 +1897,27 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
     (x0 x1 x2 : Bool) (hvalid : ValidGHZInput x0 x1 x2) :
     InHLFKernel (star3HLF m q0 q1 q2 x0 x1 x2) (star3Kernel m q0 q1 q2 x0 x1 x2) := by
   intro i
-  let p := splitIdx i
-  have hi : i = encodePair p := (encodePair_splitIdx i).symm
+  let p := finPairSplit i
+  have hi : i = finPairEncode p := (finPairEncode_split i).symm
   let f : Grid2DSite (starL m) → Bool := fun q =>
     (if p = q then star3Diag m q0 q1 q2 x0 x1 x2 p else star3Edge m q0 q1 q2 p q) &&
     star3KernelSite m q0 q1 q2 x0 x1 x2 q
   have hf_eq : bitVecDot ((star3HLF m q0 q1 q2 x0 x1 x2).A i) (star3Kernel m q0 q1 q2 x0 x1 x2) =
-      finXor (fun j => f (splitIdx j)) := by
+      finXor (fun j => f (finPairSplit j)) := by
     unfold bitVecDot star3HLF star3Kernel; dsimp only
     refine finXor_congr (fun j => ?_)
-    have hiff : (i = j) ↔ p = splitIdx j := ⟨fun e => by subst e; rfl, fun e => by rw [hi, e, encodePair_splitIdx]⟩
+    have hiff : (i = j) ↔ p = finPairSplit j := ⟨fun e => by subst e; rfl, fun e => by rw [hi, e, finPairEncode_split]⟩
     dsimp only [f]
     by_cases h : i = j
     · simp only [h, hiff.mp h, ↓reduceIte]
     · simp only [h, mt hiff.mpr h, ↓reduceIte]; rfl
   rw [hf_eq, bgkFinXor_stencil5 p f (fun q hqp hnb => by
     dsimp only [f]
-    have hneq : p ≠ q := Ne.symm hqp
-    simp only [hneq, ↓reduceIte]
+    simp only [Ne.symm hqp, ↓reduceIte]
     cases he : star3Edge m q0 q1 q2 p q with
     | false => rfl
     | true => exact absurd (star3Edge_isGridNeighbor m q0 q1 q2 he) hnb)]
-  -- Evaluate the 5 stencil terms directly using closed-form edge & arm predicates.
-  have ha0 := q0.1.isLt; have hb0 := q0.2.isLt
-  have ha1 := q1.1.isLt; have hb1 := q1.2.isLt
-  have ha2 := q2.1.isLt; have hb2 := q2.2.isLt
-  have hpr := p.1.isLt; have hpc := p.2.isLt
-  unfold starL at hpr hpc
-  -- Simplify each of the 4 neighbor edge checks:
+  -- Simplify the 5 stencil terms directly to `star3HorizEdge`/`star3VertEdge`.
   have hf_left :
       (if h : 0 < p.2.val then f (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false) =
       if h : 0 < p.2.val then
@@ -1923,16 +1926,10 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
       else false := by
     split
     · rename_i hpos; dsimp only [f]
-      have hne : p ≠ (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) := fun e => by
-        have := congrArg (fun s => s.2.val) e; dsimp at this; omega
-      rw [ite_eq_right hne]
-      have hedge : star3Edge m q0 q1 q2 p (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) =
-          star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) := by
-        unfold star3Edge
-        have hcne : p.2 ≠ ⟨p.2.val - 1, by have := p.2.isLt; omega⟩ := fun e => by
-          have := congrArg Fin.val e; dsimp at this; omega
-        simp [-Nat.add_eq_left, hcne, show p.2.val - 1 + 1 = p.2.val by omega, show ¬ (p.2.val + 1 = p.2.val - 1) by omega]
-      rw [hedge]
+      have hcne : p.2 ≠ ⟨p.2.val - 1, by have := p.2.isLt; omega⟩ := fun e => by have := congrArg Fin.val e; dsimp at this; omega
+      have hne : p ≠ (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) := fun e => hcne (congrArg Prod.snd e)
+      rw [ite_eq_right hne]; unfold star3Edge
+      simp [-Nat.add_eq_left, hcne, show p.2.val - 1 + 1 = p.2.val by omega, show ¬ (p.2.val + 1 = p.2.val - 1) by omega]
     · rfl
   have hf_right :
       (if h : p.2.val + 1 < starL m then f (p.1, ⟨p.2.val + 1, h⟩) else false) =
@@ -1942,16 +1939,10 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
       else false := by
     split
     · rename_i hlt; dsimp only [f]
-      have hne : p ≠ (p.1, ⟨p.2.val + 1, hlt⟩) := fun e => by
-        have := congrArg (fun s => s.2.val) e; dsimp at this; omega
-      rw [ite_eq_right hne]
-      have hedge : star3Edge m q0 q1 q2 p (p.1, ⟨p.2.val + 1, hlt⟩) =
-          star3HorizEdge m q0 q1 q2 p.1.val p.2.val := by
-        unfold star3Edge
-        have hcne : p.2 ≠ ⟨p.2.val + 1, hlt⟩ := fun e => by
-          have := congrArg Fin.val e; dsimp at this; omega
-        simp [-Nat.add_eq_left, hcne, show ¬ (p.2.val + 1 + 1 = p.2.val) by omega]
-      rw [hedge]
+      have hcne : p.2 ≠ ⟨p.2.val + 1, hlt⟩ := fun e => by have := congrArg Fin.val e; dsimp at this; omega
+      have hne : p ≠ (p.1, ⟨p.2.val + 1, hlt⟩) := fun e => hcne (congrArg Prod.snd e)
+      rw [ite_eq_right hne]; unfold star3Edge
+      simp [-Nat.add_eq_left, hcne, show ¬ (p.2.val + 1 + 1 = p.2.val) by omega]
     · rfl
   have hf_up :
       (if h : 0 < p.1.val then f (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else false) =
@@ -1961,16 +1952,10 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
       else false := by
     split
     · rename_i hpos; dsimp only [f]
-      have hne : p ≠ (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) := fun e => by
-        have := congrArg (fun s => s.1.val) e; dsimp at this; omega
-      rw [ite_eq_right hne]
-      have hedge : star3Edge m q0 q1 q2 p (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) =
-          star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val := by
-        unfold star3Edge
-        have hrne : p.1 ≠ ⟨p.1.val - 1, by have := p.1.isLt; omega⟩ := fun e => by
-          have := congrArg Fin.val e; dsimp at this; omega
-        simp [-Nat.add_eq_left, hrne, show p.1.val - 1 + 1 = p.1.val by omega, show ¬ (p.1.val + 1 = p.1.val - 1) by omega]
-      rw [hedge]
+      have hrne : p.1 ≠ ⟨p.1.val - 1, by have := p.1.isLt; omega⟩ := fun e => by have := congrArg Fin.val e; dsimp at this; omega
+      have hne : p ≠ (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) := fun e => hrne (congrArg Prod.fst e)
+      rw [ite_eq_right hne]; unfold star3Edge
+      simp [-Nat.add_eq_left, hrne, show p.1.val - 1 + 1 = p.1.val by omega, show ¬ (p.1.val + 1 = p.1.val - 1) by omega]
     · rfl
   have hf_down :
       (if h : p.1.val + 1 < starL m then f (⟨p.1.val + 1, h⟩, p.2) else false) =
@@ -1980,64 +1965,120 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
       else false := by
     split
     · rename_i hlt; dsimp only [f]
-      have hne : p ≠ (⟨p.1.val + 1, hlt⟩, p.2) := fun e => by
-        have := congrArg (fun s => s.1.val) e; dsimp at this; omega
-      rw [ite_eq_right hne]
-      have hedge : star3Edge m q0 q1 q2 p (⟨p.1.val + 1, hlt⟩, p.2) =
-          star3VertEdge m q0 q1 q2 p.1.val p.2.val := by
-        unfold star3Edge
-        have hrne : p.1 ≠ ⟨p.1.val + 1, hlt⟩ := fun e => by
-          have := congrArg Fin.val e; dsimp at this; omega
-        simp [-Nat.add_eq_left, hrne, show ¬ (p.1.val + 1 + 1 = p.1.val) by omega]
-      rw [hedge]
+      have hrne : p.1 ≠ ⟨p.1.val + 1, hlt⟩ := fun e => by have := congrArg Fin.val e; dsimp at this; omega
+      have hne : p ≠ (⟨p.1.val + 1, hlt⟩, p.2) := fun e => hrne (congrArg Prod.fst e)
+      rw [ite_eq_right hne]; unfold star3Edge
+      simp [-Nat.add_eq_left, hrne, show ¬ (p.1.val + 1 + 1 = p.1.val) by omega]
     · rfl
   rw [hf_left, hf_right, hf_up, hf_down]
   have hf_self : f p = (star3Diag m q0 q1 q2 x0 x1 x2 p && star3KernelSite m q0 q1 q2 x0 x1 x2 p) := by
     dsimp only [f]; simp only [↓reduceIte]
   rw [hf_self]
-  -- Helper: evaluate `star3KernelSite` cleanly on any neighbor of an active edge.
-  have hK_arm0 : ∀ q : Grid2DSite (starL m), inArm0 m q0 q = true →
-      star3KernelSite m q0 q1 q2 x0 x1 x2 q = if (q.1.val + q.2.val) % 2 = 1 then x0 else true := by
-    intro q h0
-    have hnc : q ≠ starCenter m := fun e => by
-      have := (star3_arms_disjoint m q0 q1 q2 q).1 e; rw [h0] at this; cases this.1
-    unfold star3KernelSite; simp only [hnc, ↓reduceIte, h0, decide_eq_true_eq]
-  have hK_arm1 : ∀ q : Grid2DSite (starL m), inArm1 m q1 q = true →
-      star3KernelSite m q0 q1 q2 x0 x1 x2 q = if (q.1.val + q.2.val) % 2 = 1 then x1 else true := by
-    intro q h1
-    have hnc : q ≠ starCenter m := fun e => by
-      have := (star3_arms_disjoint m q0 q1 q2 q).1 e; rw [h1] at this; cases this.2.1
-    have hn0 : inArm0 m q0 q = false := by
-      cases h0 : inArm0 m q0 q
+  -- Unified arm helpers over `k : Fin 3`.
+  let armX : Fin 3 → Bool | ⟨0, _⟩ => x0 | ⟨1, _⟩ => x1 | ⟨2, _⟩ => x2
+  have hH_decomp : ∀ r c, star3HorizEdge m q0 q1 q2 r c =
+      (star3ArmH m q0 q1 q2 0 r c || star3ArmH m q0 q1 q2 1 r c || star3ArmH m q0 q1 q2 2 r c) := by
+    intro r c; unfold star3HorizEdge star3ArmH
+    apply Bool.eq_iff_iff.mpr; simp only [Bool.or_eq_true, decide_eq_true_eq]
+    exact ⟨fun h => by rcases h with h | h | h; exact Or.inl (Or.inl h); exact Or.inl (Or.inr h); exact Or.inr h,
+           fun h => by rcases h with (h | h) | h; exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h)⟩
+  have hV_decomp : ∀ r c, star3VertEdge m q0 q1 q2 r c =
+      (star3ArmV m q0 q1 q2 0 r c || star3ArmV m q0 q1 q2 1 r c || star3ArmV m q0 q1 q2 2 r c) := by
+    intro r c; unfold star3VertEdge star3ArmV
+    apply Bool.eq_iff_iff.mpr; simp only [Bool.or_eq_true, decide_eq_true_eq]
+    exact ⟨fun h => by rcases h with h | h | h; exact Or.inl (Or.inl h); exact Or.inl (Or.inr h); exact Or.inr h,
+           fun h => by rcases h with (h | h) | h; exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h)⟩
+  have hDisjArm : ∀ (j k : Fin 3) (q : Grid2DSite (starL m)), j ≠ k →
+      star3ArmIn m q0 q1 q2 j q = true → star3ArmIn m q0 q1 q2 k q = false := by
+    intro ⟨j, hj⟩ ⟨k, hk⟩ q hne hq
+    have hd := star3_arms_disjoint m q0 q1 q2 q
+    match j, k with
+    | 0, 0 | 1, 1 | 2, 2 => exact absurd rfl hne
+    | 0, 1 => exact (hd.2.1 hq).1
+    | 0, 2 => exact (hd.2.1 hq).2
+    | 1, 0 =>
+        dsimp only [star3ArmIn] at hq ⊢
+        cases h : inArm0 m q0 q with
+        | false => rfl
+        | true => exact absurd hq (by rw [(hd.2.1 h).1]; decide)
+    | 1, 2 => exact hd.2.2 hq
+    | 2, 0 =>
+        dsimp only [star3ArmIn] at hq ⊢
+        cases h : inArm0 m q0 q with
+        | false => rfl
+        | true => exact absurd hq (by rw [(hd.2.1 h).2]; decide)
+    | 2, 1 =>
+        dsimp only [star3ArmIn] at hq ⊢
+        cases h : inArm1 m q1 q with
+        | false => rfl
+        | true => exact absurd hq (by rw [hd.2.2 h]; decide)
+  have hK_arm : ∀ (k : Fin 3) (q : Grid2DSite (starL m)),
+      (q = starCenter m ∨ star3ArmIn m q0 q1 q2 k q = true) →
+      star3KernelSite m q0 q1 q2 x0 x1 x2 q = if (q.1.val + q.2.val) % 2 = 1 then armX k else true := by
+    intro k q hq
+    rcases hq with rfl | ha
+    · unfold star3KernelSite; simp [starCenter]
+    · have hnc : q ≠ starCenter m := fun e => by
+        have hd := (star3_arms_disjoint m q0 q1 q2 q).1 e
+        match k with
+        | ⟨0, _⟩ => dsimp only [star3ArmIn] at ha; rw [hd.1] at ha; cases ha
+        | ⟨1, _⟩ => dsimp only [star3ArmIn] at ha; rw [hd.2.1] at ha; cases ha
+        | ⟨2, _⟩ => dsimp only [star3ArmIn] at ha; rw [hd.2.2] at ha; cases ha
+      match k with
+      | ⟨0, _⟩ =>
+          dsimp only [star3ArmIn] at ha
+          unfold star3KernelSite; simp only [hnc, ↓reduceIte, ha, decide_eq_true_eq]; rfl
+      | ⟨1, _⟩ =>
+          have hn0 : inArm0 m q0 q = false := hDisjArm 1 0 q (by decide) ha
+          dsimp only [star3ArmIn] at ha
+          unfold star3KernelSite; simp only [hnc, ↓reduceIte, hn0, ha, Bool.false_eq_true, decide_eq_true_eq]; rfl
+      | ⟨2, _⟩ =>
+          have hn0 : inArm0 m q0 q = false := hDisjArm 2 0 q (by decide) ha
+          have hn1 : inArm1 m q1 q = false := hDisjArm 2 1 q (by decide) ha
+          dsimp only [star3ArmIn] at ha
+          unfold star3KernelSite; simp only [hnc, ↓reduceIte, hn0, hn1, ha, Bool.false_eq_true, decide_eq_true_eq]; rfl
+  have hLeafInArm : ∀ (k : Fin 3), star3ArmIn m q0 q1 q2 k (star3ArmLeaf m q0 q1 q2 k) = true ∧
+      ((star3ArmLeaf m q0 q1 q2 k).1.val + (star3ArmLeaf m q0 q1 q2 k).2.val) % 2 = 0 := by
+    have h01 := q0.1.isLt; have h02 := q0.2.isLt
+    have h11 := q1.1.isLt; have h12 := q1.2.isLt
+    have h21 := q2.1.isLt; have h22 := q2.2.isLt
+    intro k; match k with
+    | ⟨0, _⟩ => refine ⟨by dsimp only [star3ArmIn, star3ArmLeaf, inArm0, leaf0]; exact decide_eq_true (Or.inr ⟨rfl, by omega, by omega⟩), by dsimp [star3ArmLeaf, leaf0]; omega⟩
+    | ⟨1, _⟩ => refine ⟨by dsimp only [star3ArmIn, star3ArmLeaf, inArm1, leaf1]; exact decide_eq_true (Or.inr ⟨rfl, by omega, by omega⟩), by dsimp [star3ArmLeaf, leaf1]; omega⟩
+    | ⟨2, _⟩ => refine ⟨by dsimp only [star3ArmIn, star3ArmLeaf, inArm2, leaf2]; exact decide_eq_true (Or.inr ⟨rfl, by omega, by omega⟩), by dsimp [star3ArmLeaf, leaf2]; omega⟩
+  have hIncOff : ∀ (k : Fin 3), p ≠ starCenter m → star3ArmIn m q0 q1 q2 k p = false →
+      (0 < p.2.val → star3ArmH m q0 q1 q2 k p.1.val (p.2.val - 1) = false) ∧
+      (p.2.val + 1 < starL m → star3ArmH m q0 q1 q2 k p.1.val p.2.val = false) ∧
+      (0 < p.1.val → star3ArmV m q0 q1 q2 k (p.1.val - 1) p.2.val = false) ∧
+      (p.1.val + 1 < starL m → star3ArmV m q0 q1 q2 k p.1.val p.2.val = false) := by
+    intro k hnc hnot
+    obtain ⟨hH, hV⟩ := star3Arm_endpoint_mem m q0 q1 q2 k
+    refine ⟨fun hpos => ?_, fun hlt => ?_, fun hpos => ?_, fun hlt => ?_⟩
+    · cases he : star3ArmH m q0 q1 q2 k p.1.val (p.2.val - 1)
       · rfl
-      · have := (star3_arms_disjoint m q0 q1 q2 q).2.1 h0; rw [h1] at this; cases this.1
-    unfold star3KernelSite; simp only [hnc, ↓reduceIte, hn0, h1, Bool.false_eq_true, decide_eq_true_eq]
-  have hK_arm2 : ∀ q : Grid2DSite (starL m), inArm2 m q2 q = true →
-      star3KernelSite m q0 q1 q2 x0 x1 x2 q = if (q.1.val + q.2.val) % 2 = 1 then x2 else true := by
-    intro q h2
-    have hnc : q ≠ starCenter m := fun e => by
-      have := (star3_arms_disjoint m q0 q1 q2 q).1 e; rw [h2] at this; cases this.2.2
-    have hn0 : inArm0 m q0 q = false := by
-      cases h0 : inArm0 m q0 q
+      · have hm := (hH (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) (by have := p.2.isLt; dsimp; omega) he).2
+        have hpeq : (p.1, ⟨p.2.val - 1 + 1, by have := p.2.isLt; omega⟩) = p := Prod.ext rfl (Fin.ext (by dsimp; omega))
+        rw [hpeq] at hm; rcases hm with h | h; exact absurd h hnc; rw [hnot] at h; cases h
+    · cases he : star3ArmH m q0 q1 q2 k p.1.val p.2.val
       · rfl
-      · have := (star3_arms_disjoint m q0 q1 q2 q).2.1 h0; rw [h2] at this; cases this.2
-    have hn1 : inArm1 m q1 q = false := by
-      cases h1 : inArm1 m q1 q
+      · rcases (hH p hlt he).1 with h | h; exact absurd h hnc; rw [hnot] at h; cases h
+    · cases he : star3ArmV m q0 q1 q2 k (p.1.val - 1) p.2.val
       · rfl
-      · have := (star3_arms_disjoint m q0 q1 q2 q).2.2 h1; rw [h2] at this; cases this
-    unfold star3KernelSite; simp only [hnc, ↓reduceIte, hn0, hn1, h2, Bool.false_eq_true, decide_eq_true_eq]
-  -- Helper: evaluate `star3KernelSite` when `(r, c)` equals `starCenter m`
-  have hK_center : star3KernelSite m q0 q1 q2 x0 x1 x2 (starCenter m) = true := by
-    unfold star3KernelSite; simp
-  -- Every neighbor of `p` has parity opposite to `p`. Let `par := (p.1.val + p.2.val) % 2`.
-  -- Split into the 10 disjoint geometric regions of `(p.1.val, p.2.val)`.
+      · have hm := (hV (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) (by have := p.1.isLt; dsimp; omega) he).2
+        have hpeq : (⟨p.1.val - 1 + 1, by have := p.1.isLt; omega⟩, p.2) = p := Prod.ext (Fin.ext (by dsimp; omega)) rfl
+        rw [hpeq] at hm; rcases hm with h | h; exact absurd h hnc; rw [hnot] at h; cases h
+    · cases he : star3ArmV m q0 q1 q2 k p.1.val p.2.val
+      · rfl
+      · rcases (hV p hlt he).1 with h | h; exact absurd h hnc; rw [hnot] at h; cases h
+  -- Case 1: Center `(2m, 2m)`.
   by_cases hC : p = starCenter m
-  · -- Case 1: Center `(2m, 2m)`
-    have hrc : p.1.val = 2 * m ∧ p.2.val = 2 * m := ⟨congrArg (fun s => s.1.val) hC, congrArg (fun s => s.2.val) hC⟩
+  · have hrc : p.1.val = 2 * m ∧ p.2.val = 2 * m := ⟨congrArg (fun s => s.1.val) hC, congrArg (fun s => s.2.val) hC⟩
+    have h01 := q0.1.isLt; have h02 := q0.2.isLt
+    have h11 := q1.1.isLt; have h12 := q1.2.isLt
+    have h21 := q2.1.isLt; have h22 := q2.2.isLt
     have hdiag : star3Diag m q0 q1 q2 x0 x1 x2 p = false := by
       have hne := leaf_pairwise_ne m q0 q1 q2
-      unfold star3Diag; rw [hC]
-      simp [hne.2.2.2.1.symm, hne.2.2.2.2.1.symm, hne.2.2.2.2.2.symm]
+      unfold star3Diag; rw [hC]; simp [hne.2.2.2.1.symm, hne.2.2.2.2.1.symm, hne.2.2.2.2.2.symm]
     have hLpos : 0 < p.2.val := by omega
     have hRlt : p.2.val + 1 < starL m := by unfold starL; omega
     have hUpos : 0 < p.1.val := by omega
@@ -2048,535 +2089,174 @@ theorem star3Kernel_in_kernel (m : Nat) (q0 q1 q2 : QBox m)
     have heR : star3HorizEdge m q0 q1 q2 p.1.val p.2.val = true := by
       unfold star3HorizEdge; simp only [decide_eq_true_eq]; right; left; exact ⟨by omega, by omega, by omega⟩
     have heU : star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = false := by
-      unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega
+      unfold star3VertEdge; apply decide_eq_false; rintro (⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩) <;> omega
     have heD : star3VertEdge m q0 q1 q2 p.1.val p.2.val = true := by
       unfold star3VertEdge; simp only [decide_eq_true_eq]; right; right; exact ⟨by omega, by omega, by omega⟩
-    have hkL := hK_arm0 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) (by
-      unfold inArm0; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩)
-    have hkR := hK_arm1 (p.1, ⟨p.2.val + 1, hRlt⟩) (by
-      unfold inArm1; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩)
-    have hkD := hK_arm2 (⟨p.1.val + 1, hDlt⟩, p.2) (by
-      unfold inArm2; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩)
-    rw [heL, heR, heU, heD, hkL, hkR, hkD]
-    have hoL : (p.1.val + (p.2.val - 1)) % 2 = 1 := by omega
-    have hoR : (p.1.val + (p.2.val + 1)) % 2 = 1 := by omega
-    have hoD : ((p.1.val + 1) + p.2.val) % 2 = 1 := by omega
-    dsimp only; rw [ite_eq_left hoL, ite_eq_left hoR, ite_eq_left hoD]
+    have hkL := hK_arm 0 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) (Or.inr (by
+      unfold star3ArmIn inArm0; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩))
+    have hkR := hK_arm 1 (p.1, ⟨p.2.val + 1, hRlt⟩) (Or.inr (by
+      unfold star3ArmIn inArm1; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩))
+    have hkD := hK_arm 2 (⟨p.1.val + 1, hDlt⟩, p.2) (Or.inr (by
+      unfold star3ArmIn inArm2; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩))
+    rw [heL, heR, heU, heD, hkL, hkR, hkD]; dsimp only [armX]
+    rw [ite_eq_left (by omega : (p.1.val + (p.2.val - 1)) % 2 = 1),
+        ite_eq_left (by omega : (p.1.val + (p.2.val + 1)) % 2 = 1),
+        ite_eq_left (by omega : ((p.1.val + 1) + p.2.val) % 2 = 1)]
     unfold ValidGHZInput at hvalid
-    cases x0 <;> cases x1 <;> cases x2 <;>
-      first | exact absurd hvalid (by decide) | rfl
-  · -- Not center: check if `p` is one of the 3 leaves, or in one of the 3 arms, or outside the star.
-    by_cases hA0 : inArm0 m q0 p = true
-    · -- Case 2: Arm 0 (`p ≠ starCenter m`)
-      have hA0' := hA0; unfold inArm0 at hA0'; simp only [decide_eq_true_eq] at hA0'
-      -- Evaluate diag at `p`: only `leaf0` can have nonzero diag inside Arm 0
-      have hne1 : p ≠ leaf1 m q1 := fun e => by
-        rw [e] at hA0'; dsimp [leaf1] at hA0'; rcases hA0' with ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega
-      have hne2 : p ≠ leaf2 m q2 := fun e => by
-        rw [e] at hA0'; dsimp [leaf2] at hA0'; rcases hA0' with ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega
-      have hdiag : star3Diag m q0 q1 q2 x0 x1 x2 p = if p = leaf0 m q0 then x0 else false := by
-        unfold star3Diag; simp [hne1, hne2]
-      rw [hdiag, hK_arm0 p hA0]
-      -- Subcase by position on Arm 0: leaf0, vertical interior, corner `(2m, 2*q0.2)`, or horizontal interior.
-      by_cases hL0 : p = leaf0 m q0
-      · clear hA0'
-        have hrc : p.1.val = 2 * q0.1.val ∧ p.2.val = 2 * q0.2.val :=
-          ⟨congrArg (fun s => s.1.val) hL0, congrArg (fun s => s.2.val) hL0⟩
-        have hDlt : p.1.val + 1 < starL m := by unfold starL; omega
-        have heL : (if h : 0 < p.2.val then star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) &&
-            star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false) = false := by
-          split
-          · rw [show star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = false by
-              unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-          · rfl
-        have heR : (if h : p.2.val + 1 < starL m then star3HorizEdge m q0 q1 q2 p.1.val p.2.val &&
-            star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val + 1, h⟩) else false) = false := by
-          split
-          · rw [show star3HorizEdge m q0 q1 q2 p.1.val p.2.val = false by
-              unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-          · rfl
-        have heU : (if h : 0 < p.1.val then star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val &&
-            star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else false) = false := by
-          split
-          · rw [show star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = false by
-              unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-          · rfl
-        rw [ite_eq_left hL0, heL, heR, heU, dite_eq_left hDlt]
-        have heD : star3VertEdge m q0 q1 q2 p.1.val p.2.val = true := by
-          unfold star3VertEdge; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩
-        have hkD := hK_arm0 (⟨p.1.val + 1, hDlt⟩, p.2) (by
-          unfold inArm0; simp only [decide_eq_true_eq]; right; exact ⟨by omega, by omega, by omega⟩)
-        rw [heD, hkD]
-        have hev : ¬ (p.1.val + p.2.val) % 2 = 1 := by omega
-        have hod : ((p.1.val + 1) + p.2.val) % 2 = 1 := by omega
-        dsimp only; rw [ite_eq_right hev, ite_eq_left hod]
-        cases x0 <;> rfl
-      · rw [ite_eq_right hL0, Bool.false_and, Bool.false_xor]
-        -- Remaining points on Arm 0: every such point has exactly TWO active neighbors in Arm 0 ∪ {center},
-        -- both with the SAME parity `(1 - (p.1 + p.2) % 2)` and therefore the SAME `star3KernelSite` value.
-        have hK_a0c : ∀ q : Grid2DSite (starL m), (q = starCenter m ∨ inArm0 m q0 q = true) →
-            star3KernelSite m q0 q1 q2 x0 x1 x2 q = if (q.1.val + q.2.val) % 2 = 1 then x0 else true := by
-          intro q hq
-          rcases hq with rfl | ha
-          · rw [hK_center]; simp [starCenter]
-          · exact hK_arm0 q ha
-        by_cases hcor : p.1.val = 2 * m ∧ p.2.val = 2 * q0.2.val
-        · -- Corner `(2m, 2*q0.2)`: right and up are active, left and down are false
-          clear hA0'
-          rcases hcor with ⟨hcor1, hcor2⟩
-          have hRlt : p.2.val + 1 < starL m := by unfold starL; omega
-          have hUpos : 0 < p.1.val := by omega
-          have heL : (if h : 0 < p.2.val then star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) &&
-              star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false) = false := by
-            split
-            · rw [show star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = false by
-                unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-            · rfl
-          have heD : (if h : p.1.val + 1 < starL m then star3VertEdge m q0 q1 q2 p.1.val p.2.val &&
-              star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val + 1, h⟩, p.2) else false) = false := by
-            split
-            · rw [show star3VertEdge m q0 q1 q2 p.1.val p.2.val = false by
-                unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-            · rfl
-          rw [heL, heD, dite_eq_left hRlt, dite_eq_left hUpos]
-          have heR : star3HorizEdge m q0 q1 q2 p.1.val p.2.val = true := by
-            unfold star3HorizEdge; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩
-          have heU : star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = true := by
-            unfold star3VertEdge; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩
-          have hkR := hK_a0c (p.1, ⟨p.2.val + 1, hRlt⟩) (by
-            by_cases h2 : p.2.val + 1 = 2 * m
-            · left; apply Prod.ext <;> apply Fin.ext <;> dsimp [starCenter] <;> omega
-            · right; unfold inArm0; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩)
-          have hkU := hK_a0c (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) (by
-            right; unfold inArm0; simp only [decide_eq_true_eq]; right; exact ⟨by omega, by omega, by omega⟩)
-          rw [heR, heU, hkR, hkU]
-          have hoR : (p.1.val + (p.2.val + 1)) % 2 = 1 := by omega
-          have hoU : ((p.1.val - 1) + p.2.val) % 2 = 1 := by omega
-          dsimp only; rw [ite_eq_left hoR, ite_eq_left hoU]; cases x0 <;> rfl
-        · -- Either horizontal interior (`p.1 = 2m, 2*q0.2 < p.2 < 2m`) or vertical interior (`p.2 = 2*q0.2, 2*q0.1 < p.1 < 2m`)
-          rcases hA0' with ⟨hr, hc1, hc2⟩ | ⟨hc, hr1, hr2⟩
-          · -- Horizontal interior: left and right active, up and down false
-            have hgt : 2 * q0.2.val < p.2.val := Nat.lt_of_le_of_ne hc1 (fun he => hcor ⟨hr, he.symm⟩)
-            clear hcor
-            have hLpos : 0 < p.2.val := by omega
-            have hRlt : p.2.val + 1 < starL m := by unfold starL; omega
-            have heU : (if h : 0 < p.1.val then star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val &&
-                star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else false) = false := by
-              split
-              · rw [show star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = false by
-                  unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-              · rfl
-            have heD : (if h : p.1.val + 1 < starL m then star3VertEdge m q0 q1 q2 p.1.val p.2.val &&
-                star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val + 1, h⟩, p.2) else false) = false := by
-              split
-              · rw [show star3VertEdge m q0 q1 q2 p.1.val p.2.val = false by
-                  unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-              · rfl
-            rw [heU, heD, dite_eq_left hLpos, dite_eq_left hRlt]
-            have heL : star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = true := by
-              unfold star3HorizEdge; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩
-            have heR : star3HorizEdge m q0 q1 q2 p.1.val p.2.val = true := by
-              unfold star3HorizEdge; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩
-            have hkL := hK_a0c (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) (by
-              right; unfold inArm0; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩)
-            have hkR := hK_a0c (p.1, ⟨p.2.val + 1, hRlt⟩) (by
-              by_cases h2 : p.2.val + 1 = 2 * m
-              · left; apply Prod.ext <;> apply Fin.ext <;> dsimp [starCenter] <;> omega
-              · right; unfold inArm0; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩)
-            rw [heL, heR, hkL, hkR]; dsimp only
-            have hpar : (p.1.val + (p.2.val - 1)) % 2 = (p.1.val + (p.2.val + 1)) % 2 := by omega
-            rw [hpar]; simp
-          · -- Vertical interior: up and down active, left and right false
-            clear hcor
-            have hgt : 2 * q0.1.val < p.1.val :=
-              Nat.lt_of_le_of_ne hr1 (fun he => hL0 (Prod.ext (Fin.ext he.symm) (Fin.ext hc)))
-            have hUpos : 0 < p.1.val := by omega
-            have hDlt : p.1.val + 1 < starL m := by unfold starL; omega
-            have heL : (if h : 0 < p.2.val then star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) &&
-                star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false) = false := by
-              split
-              · rw [show star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = false by
-                  unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-              · rfl
-            have heR : (if h : p.2.val + 1 < starL m then star3HorizEdge m q0 q1 q2 p.1.val p.2.val &&
-                star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val + 1, h⟩) else false) = false := by
-              split
-              · rw [show star3HorizEdge m q0 q1 q2 p.1.val p.2.val = false by
-                  unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-              · rfl
-            rw [heL, heR, dite_eq_left hUpos, dite_eq_left hDlt]
-            have heU : star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = true := by
-              unfold star3VertEdge; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩
-            have heD : star3VertEdge m q0 q1 q2 p.1.val p.2.val = true := by
-              unfold star3VertEdge; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩
-            have hkU := hK_a0c (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) (by
-              right; unfold inArm0; simp only [decide_eq_true_eq]; right; exact ⟨by omega, by omega, by omega⟩)
-            have hkD := hK_a0c (⟨p.1.val + 1, hDlt⟩, p.2) (by
-              right; unfold inArm0; simp only [decide_eq_true_eq]
-              by_cases h2 : p.1.val + 1 = 2 * m
-              · left; exact ⟨by omega, by omega, by omega⟩
-              · right; exact ⟨by omega, by omega, by omega⟩)
-            rw [heU, heD, hkU, hkD]; dsimp only
-            have hpar : ((p.1.val - 1) + p.2.val) % 2 = ((p.1.val + 1) + p.2.val) % 2 := by omega
-            rw [hpar]; simp
-    · by_cases hA1 : inArm1 m q1 p = true
-      · -- Case 3: Arm 1 (`p ≠ starCenter m`)
-        have hA1' := hA1; unfold inArm1 at hA1'; simp only [decide_eq_true_eq] at hA1'
-        have hne0 : p ≠ leaf0 m q0 := fun e => by rw [e] at hA1'; dsimp [leaf0] at hA1'; rcases hA1' with ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega
-        have hne2 : p ≠ leaf2 m q2 := fun e => by rw [e] at hA1'; dsimp [leaf2] at hA1'; rcases hA1' with ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega
-        have hdiag : star3Diag m q0 q1 q2 x0 x1 x2 p = if p = leaf1 m q1 then x1 else false := by
-          unfold star3Diag; simp [hne0, hne2]
-        rw [hdiag, hK_arm1 p hA1]
-        by_cases hL1 : p = leaf1 m q1
-        · clear hA1'
-          have hrc : p.1.val = 2 * q1.1.val ∧ p.2.val = 2 * m + 2 + 2 * q1.2.val :=
-            ⟨congrArg (fun s => s.1.val) hL1, congrArg (fun s => s.2.val) hL1⟩
-          have hDlt : p.1.val + 1 < starL m := by unfold starL; omega
-          have heL : (if h : 0 < p.2.val then star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) &&
-              star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false) = false := by
-            split
-            · rw [show star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = false by
-                unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-            · rfl
-          have heR : (if h : p.2.val + 1 < starL m then star3HorizEdge m q0 q1 q2 p.1.val p.2.val &&
-              star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val + 1, h⟩) else false) = false := by
-            split
-            · rw [show star3HorizEdge m q0 q1 q2 p.1.val p.2.val = false by
-                unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-            · rfl
-          have heU : (if h : 0 < p.1.val then star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val &&
-              star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else false) = false := by
-            split
-            · rw [show star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = false by
-                unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-            · rfl
-          rw [ite_eq_left hL1, heL, heR, heU, dite_eq_left hDlt]
-          have heD : star3VertEdge m q0 q1 q2 p.1.val p.2.val = true := by
-            unfold star3VertEdge; simp only [decide_eq_true_eq]; right; left; exact ⟨by omega, by omega, by omega⟩
-          have hkD := hK_arm1 (⟨p.1.val + 1, hDlt⟩, p.2) (by
-            unfold inArm1; simp only [decide_eq_true_eq]; right; exact ⟨by omega, by omega, by omega⟩)
-          rw [heD, hkD]
-          have hev : ¬ (p.1.val + p.2.val) % 2 = 1 := by omega
-          have hod : ((p.1.val + 1) + p.2.val) % 2 = 1 := by omega
-          dsimp only; rw [ite_eq_right hev, ite_eq_left hod]
-          cases x1 <;> rfl
-        · rw [ite_eq_right hL1, Bool.false_and, Bool.false_xor]
-          have hK_a1c : ∀ q : Grid2DSite (starL m), (q = starCenter m ∨ inArm1 m q1 q = true) →
-              star3KernelSite m q0 q1 q2 x0 x1 x2 q = if (q.1.val + q.2.val) % 2 = 1 then x1 else true := by
-            intro q hq
-            rcases hq with rfl | ha
-            · rw [hK_center]; simp [starCenter]
-            · exact hK_arm1 q ha
-          by_cases hcor : p.1.val = 2 * m ∧ p.2.val = 2 * m + 2 + 2 * q1.2.val
-          · -- Corner `(2m, 2m+2+2*q1.2)`: left and up active, right and down false
-            clear hA1'
-            rcases hcor with ⟨hcor1, hcor2⟩
-            have hLpos : 0 < p.2.val := by omega
-            have hUpos : 0 < p.1.val := by omega
-            have heR : (if h : p.2.val + 1 < starL m then star3HorizEdge m q0 q1 q2 p.1.val p.2.val &&
-                star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val + 1, h⟩) else false) = false := by
-              split
-              · rw [show star3HorizEdge m q0 q1 q2 p.1.val p.2.val = false by
-                  unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-              · rfl
-            have heD : (if h : p.1.val + 1 < starL m then star3VertEdge m q0 q1 q2 p.1.val p.2.val &&
-                star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val + 1, h⟩, p.2) else false) = false := by
-              split
-              · rw [show star3VertEdge m q0 q1 q2 p.1.val p.2.val = false by
-                  unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-              · rfl
-            rw [heR, heD, dite_eq_left hLpos, dite_eq_left hUpos]
-            have heL : star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = true := by
-              unfold star3HorizEdge; simp only [decide_eq_true_eq]; right; left; exact ⟨by omega, by omega, by omega⟩
-            have heU : star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = true := by
-              unfold star3VertEdge; simp only [decide_eq_true_eq]; right; left; exact ⟨by omega, by omega, by omega⟩
-            have hkL := hK_a1c (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) (by
-              right; unfold inArm1; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩)
-            have hkU := hK_a1c (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) (by
-              right; unfold inArm1; simp only [decide_eq_true_eq]; right; exact ⟨by omega, by omega, by omega⟩)
-            rw [heL, heU, hkL, hkU]
-            have hoL : (p.1.val + (p.2.val - 1)) % 2 = 1 := by omega
-            have hoU : ((p.1.val - 1) + p.2.val) % 2 = 1 := by omega
-            dsimp only; rw [ite_eq_left hoL, ite_eq_left hoU]; cases x1 <;> rfl
-          · rcases hA1' with ⟨hr, hc1, hc2⟩ | ⟨hc, hr1, hr2⟩
-            · have hlt : p.2.val < 2 * m + 2 + 2 * q1.2.val := Nat.lt_of_le_of_ne hc2 (fun he => hcor ⟨hr, he⟩)
-              clear hcor
-              have hLpos : 0 < p.2.val := by omega
-              have hRlt : p.2.val + 1 < starL m := by unfold starL; omega
-              have heU : (if h : 0 < p.1.val then star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val &&
-                  star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else false) = false := by
-                split
-                · rw [show star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = false by
-                    unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-                · rfl
-              have heD : (if h : p.1.val + 1 < starL m then star3VertEdge m q0 q1 q2 p.1.val p.2.val &&
-                  star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val + 1, h⟩, p.2) else false) = false := by
-                split
-                · rw [show star3VertEdge m q0 q1 q2 p.1.val p.2.val = false by
-                    unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-                · rfl
-              rw [heU, heD, dite_eq_left hLpos, dite_eq_left hRlt]
-              have heL : star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = true := by
-                unfold star3HorizEdge; simp only [decide_eq_true_eq]; right; left; exact ⟨by omega, by omega, by omega⟩
-              have heR : star3HorizEdge m q0 q1 q2 p.1.val p.2.val = true := by
-                unfold star3HorizEdge; simp only [decide_eq_true_eq]; right; left; exact ⟨by omega, by omega, by omega⟩
-              have hkL := hK_a1c (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) (by
-                by_cases h2 : p.2.val - 1 = 2 * m
-                · left; apply Prod.ext <;> apply Fin.ext <;> dsimp [starCenter] <;> omega
-                · right; unfold inArm1; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩)
-              have hkR := hK_a1c (p.1, ⟨p.2.val + 1, hRlt⟩) (by
-                right; unfold inArm1; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩)
-              rw [heL, heR, hkL, hkR]; dsimp only
-              have hpar : (p.1.val + (p.2.val - 1)) % 2 = (p.1.val + (p.2.val + 1)) % 2 := by omega
-              rw [hpar]; simp
-            · clear hcor
-              have hgt : 2 * q1.1.val < p.1.val :=
-                Nat.lt_of_le_of_ne hr1 (fun he => hL1 (Prod.ext (Fin.ext he.symm) (Fin.ext hc)))
-              have hUpos : 0 < p.1.val := by omega
-              have hDlt : p.1.val + 1 < starL m := by unfold starL; omega
-              have heL : (if h : 0 < p.2.val then star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) &&
-                  star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false) = false := by
-                split
-                · rw [show star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = false by
-                    unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-                · rfl
-              have heR : (if h : p.2.val + 1 < starL m then star3HorizEdge m q0 q1 q2 p.1.val p.2.val &&
-                  star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val + 1, h⟩) else false) = false := by
-                split
-                · rw [show star3HorizEdge m q0 q1 q2 p.1.val p.2.val = false by
-                    unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-                · rfl
-              rw [heL, heR, dite_eq_left hUpos, dite_eq_left hDlt]
-              have heU : star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = true := by
-                unfold star3VertEdge; simp only [decide_eq_true_eq]; right; left; exact ⟨by omega, by omega, by omega⟩
-              have heD : star3VertEdge m q0 q1 q2 p.1.val p.2.val = true := by
-                unfold star3VertEdge; simp only [decide_eq_true_eq]; right; left; exact ⟨by omega, by omega, by omega⟩
-              have hkU := hK_a1c (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) (by
-                right; unfold inArm1; simp only [decide_eq_true_eq]; right; exact ⟨by omega, by omega, by omega⟩)
-              have hkD := hK_a1c (⟨p.1.val + 1, hDlt⟩, p.2) (by
-                right; unfold inArm1; simp only [decide_eq_true_eq]
-                by_cases h2 : p.1.val + 1 = 2 * m
-                · left; exact ⟨by omega, by omega, by omega⟩
-                · right; exact ⟨by omega, by omega, by omega⟩)
-              rw [heU, heD, hkU, hkD]; dsimp only
-              have hpar : ((p.1.val - 1) + p.2.val) % 2 = ((p.1.val + 1) + p.2.val) % 2 := by omega
-              rw [hpar]; simp
-      · by_cases hA2 : inArm2 m q2 p = true
-        · -- Case 4: Arm 2 (`p ≠ starCenter m`)
-          have hA2' := hA2; unfold inArm2 at hA2'; simp only [decide_eq_true_eq] at hA2'
-          have hne0 : p ≠ leaf0 m q0 := fun e => by rw [e] at hA2'; dsimp [leaf0] at hA2'; rcases hA2' with ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega
-          have hne1 : p ≠ leaf1 m q1 := fun e => by rw [e] at hA2'; dsimp [leaf1] at hA2'; rcases hA2' with ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega
-          have hdiag : star3Diag m q0 q1 q2 x0 x1 x2 p = if p = leaf2 m q2 then x2 else false := by
-            unfold star3Diag; simp [hne0, hne1]
-          rw [hdiag, hK_arm2 p hA2]
-          by_cases hL2 : p = leaf2 m q2
-          · clear hA2'
-            have hrc : p.1.val = 2 * m + 2 + 2 * q2.1.val ∧ p.2.val = 2 * m + 2 + 2 * q2.2.val :=
-              ⟨congrArg (fun s => s.1.val) hL2, congrArg (fun s => s.2.val) hL2⟩
-            have hLpos : 0 < p.2.val := by omega
-            have heR : (if h : p.2.val + 1 < starL m then star3HorizEdge m q0 q1 q2 p.1.val p.2.val &&
-                star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val + 1, h⟩) else false) = false := by
-              split
-              · rw [show star3HorizEdge m q0 q1 q2 p.1.val p.2.val = false by
-                  unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-              · rfl
-            have heU : (if h : 0 < p.1.val then star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val &&
-                star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else false) = false := by
-              split
-              · rw [show star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = false by
-                  unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-              · rfl
-            have heD : (if h : p.1.val + 1 < starL m then star3VertEdge m q0 q1 q2 p.1.val p.2.val &&
-                star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val + 1, h⟩, p.2) else false) = false := by
-              split
-              · rw [show star3VertEdge m q0 q1 q2 p.1.val p.2.val = false by
-                  unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-              · rfl
-            rw [ite_eq_left hL2, heR, heU, heD, dite_eq_left hLpos]
-            have heL : star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = true := by
-              unfold star3HorizEdge; simp only [decide_eq_true_eq]; right; right; exact ⟨by omega, by omega, by omega⟩
-            have hkL := hK_arm2 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) (by
-              unfold inArm2; simp only [decide_eq_true_eq]; right; exact ⟨by omega, by omega, by omega⟩)
-            rw [heL, hkL]
-            have hev : ¬ (p.1.val + p.2.val) % 2 = 1 := by omega
-            have hod : (p.1.val + (p.2.val - 1)) % 2 = 1 := by omega
-            dsimp only; rw [ite_eq_right hev, ite_eq_left hod]
-            cases x2 <;> rfl
-          · rw [ite_eq_right hL2, Bool.false_and, Bool.false_xor]
-            have hK_a2c : ∀ q : Grid2DSite (starL m), (q = starCenter m ∨ inArm2 m q2 q = true) →
-                star3KernelSite m q0 q1 q2 x0 x1 x2 q = if (q.1.val + q.2.val) % 2 = 1 then x2 else true := by
-              intro q hq
-              rcases hq with rfl | ha
-              · rw [hK_center]; simp [starCenter]
-              · exact hK_arm2 q ha
-            by_cases hcor : p.1.val = 2 * m + 2 + 2 * q2.1.val ∧ p.2.val = 2 * m
-            · -- Corner `(2m+2+2*q2.1, 2m)`: up and right active, left and down false
-              clear hA2'
-              rcases hcor with ⟨hcor1, hcor2⟩
-              have hRlt : p.2.val + 1 < starL m := by unfold starL; omega
-              have hUpos : 0 < p.1.val := by omega
-              have heL : (if h : 0 < p.2.val then star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) &&
-                  star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false) = false := by
-                split
-                · rw [show star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = false by
-                    unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-                · rfl
-              have heD : (if h : p.1.val + 1 < starL m then star3VertEdge m q0 q1 q2 p.1.val p.2.val &&
-                  star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val + 1, h⟩, p.2) else false) = false := by
-                split
-                · rw [show star3VertEdge m q0 q1 q2 p.1.val p.2.val = false by
-                    unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-                · rfl
-              rw [heL, heD, dite_eq_left hRlt, dite_eq_left hUpos]
-              have heR : star3HorizEdge m q0 q1 q2 p.1.val p.2.val = true := by
-                unfold star3HorizEdge; simp only [decide_eq_true_eq]; right; right; exact ⟨by omega, by omega, by omega⟩
-              have heU : star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = true := by
-                unfold star3VertEdge; simp only [decide_eq_true_eq]; right; right; exact ⟨by omega, by omega, by omega⟩
-              have hkR := hK_a2c (p.1, ⟨p.2.val + 1, hRlt⟩) (by
-                right; unfold inArm2; simp only [decide_eq_true_eq]; right; exact ⟨by omega, by omega, by omega⟩)
-              have hkU := hK_a2c (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) (by
-                right; unfold inArm2; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩)
-              rw [heR, heU, hkR, hkU]
-              have hoR : (p.1.val + (p.2.val + 1)) % 2 = 1 := by omega
-              have hoU : ((p.1.val - 1) + p.2.val) % 2 = 1 := by omega
-              dsimp only; rw [ite_eq_left hoR, ite_eq_left hoU]; cases x2 <;> rfl
-            · rcases hA2' with ⟨hc, hr1, hr2⟩ | ⟨hr, hc1, hc2⟩
-              · have hlt : p.1.val < 2 * m + 2 + 2 * q2.1.val := Nat.lt_of_le_of_ne hr2 (fun he => hcor ⟨he, hc⟩)
-                clear hcor
-                have hUpos : 0 < p.1.val := by omega
-                have hDlt : p.1.val + 1 < starL m := by unfold starL; omega
-                have heL : (if h : 0 < p.2.val then star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) &&
-                    star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false) = false := by
-                  split
-                  · rw [show star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = false by
-                      unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-                  · rfl
-                have heR : (if h : p.2.val + 1 < starL m then star3HorizEdge m q0 q1 q2 p.1.val p.2.val &&
-                    star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val + 1, h⟩) else false) = false := by
-                  split
-                  · rw [show star3HorizEdge m q0 q1 q2 p.1.val p.2.val = false by
-                      unfold star3HorizEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-                  · rfl
-                rw [heL, heR, dite_eq_left hUpos, dite_eq_left hDlt]
-                have heU : star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = true := by
-                  unfold star3VertEdge; simp only [decide_eq_true_eq]; right; right; exact ⟨by omega, by omega, by omega⟩
-                have heD : star3VertEdge m q0 q1 q2 p.1.val p.2.val = true := by
-                  unfold star3VertEdge; simp only [decide_eq_true_eq]; right; right; exact ⟨by omega, by omega, by omega⟩
-                have hkU := hK_a2c (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) (by
-                  by_cases h2 : p.1.val - 1 = 2 * m
-                  · left; apply Prod.ext <;> apply Fin.ext <;> dsimp [starCenter] <;> omega
-                  · right; unfold inArm2; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩)
-                have hkD := hK_a2c (⟨p.1.val + 1, hDlt⟩, p.2) (by
-                  right; unfold inArm2; simp only [decide_eq_true_eq]; left; exact ⟨by omega, by omega, by omega⟩)
-                rw [heU, heD, hkU, hkD]; dsimp only
-                have hpar : ((p.1.val - 1) + p.2.val) % 2 = ((p.1.val + 1) + p.2.val) % 2 := by omega
-                rw [hpar]; simp
-              · clear hcor
-                have hlt : p.2.val < 2 * m + 2 + 2 * q2.2.val :=
-                  Nat.lt_of_le_of_ne hc2 (fun he => hL2 (Prod.ext (Fin.ext hr) (Fin.ext he)))
-                have hLpos : 0 < p.2.val := by omega
-                have hRlt : p.2.val + 1 < starL m := by unfold starL; omega
-                have heU : (if h : 0 < p.1.val then star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val &&
-                    star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else false) = false := by
-                  split
-                  · rw [show star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = false by
-                      unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-                  · rfl
-                have heD : (if h : p.1.val + 1 < starL m then star3VertEdge m q0 q1 q2 p.1.val p.2.val &&
-                    star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val + 1, h⟩, p.2) else false) = false := by
-                  split
-                  · rw [show star3VertEdge m q0 q1 q2 p.1.val p.2.val = false by
-                      unfold star3VertEdge; apply decide_eq_false; intro h; rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega]; rfl
-                  · rfl
-                rw [heU, heD, dite_eq_left hLpos, dite_eq_left hRlt]
-                have heL : star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = true := by
-                  unfold star3HorizEdge; simp only [decide_eq_true_eq]; right; right; exact ⟨by omega, by omega, by omega⟩
-                have heR : star3HorizEdge m q0 q1 q2 p.1.val p.2.val = true := by
-                  unfold star3HorizEdge; simp only [decide_eq_true_eq]; right; right; exact ⟨by omega, by omega, by omega⟩
-                have hkL := hK_a2c (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) (by
-                  right; unfold inArm2; simp only [decide_eq_true_eq]
-                  by_cases h2 : p.2.val - 1 = 2 * m
-                  · left; exact ⟨by omega, by omega, by omega⟩
-                  · right; exact ⟨by omega, by omega, by omega⟩)
-                have hkR := hK_a2c (p.1, ⟨p.2.val + 1, hRlt⟩) (by
-                  right; unfold inArm2; simp only [decide_eq_true_eq]; right; exact ⟨by omega, by omega, by omega⟩)
-                rw [heL, heR, hkL, hkR]; dsimp only
-                have hpar : (p.1.val + (p.2.val - 1)) % 2 = (p.1.val + (p.2.val + 1)) % 2 := by omega
-                rw [hpar]; simp
-        · -- Case 5: Strictly outside the 3-quadrant star: all 5 terms vanish.
-          have hnC : ¬ (p.1.val = 2 * m ∧ p.2.val = 2 * m) := fun ⟨h1, h2⟩ =>
-            hC (Prod.ext (Fin.ext h1) (Fin.ext h2))
-          have hn0 : ¬ ((p.1.val = 2 * m ∧ 2 * q0.2.val ≤ p.2.val ∧ p.2.val < 2 * m) ∨
-              (p.2.val = 2 * q0.2.val ∧ 2 * q0.1.val ≤ p.1.val ∧ p.1.val < 2 * m)) := by
-            intro h; apply hA0; unfold inArm0; exact decide_eq_true h
-          have hn1 : ¬ ((p.1.val = 2 * m ∧ 2 * m < p.2.val ∧ p.2.val ≤ 2 * m + 2 + 2 * q1.2.val) ∨
-              (p.2.val = 2 * m + 2 + 2 * q1.2.val ∧ 2 * q1.1.val ≤ p.1.val ∧ p.1.val < 2 * m)) := by
-            intro h; apply hA1; unfold inArm1; exact decide_eq_true h
-          have hn2 : ¬ ((p.2.val = 2 * m ∧ 2 * m < p.1.val ∧ p.1.val ≤ 2 * m + 2 + 2 * q2.1.val) ∨
-              (p.1.val = 2 * m + 2 + 2 * q2.1.val ∧ 2 * m < p.2.val ∧ p.2.val ≤ 2 * m + 2 + 2 * q2.2.val)) := by
-            intro h; apply hA2; unfold inArm2; exact decide_eq_true h
+    cases x0 <;> cases x1 <;> cases x2 <;> first | exact absurd hvalid (by decide) | rfl
+  · -- Case 2: Any site `p ∈ Arm k` (`k : Fin 3`), proved once uniformly for all 3 arms.
+    have hArmCase : ∀ (k : Fin 3), star3ArmIn m q0 q1 q2 k p = true →
+        Bool.xor (star3Diag m q0 q1 q2 x0 x1 x2 p && star3KernelSite m q0 q1 q2 x0 x1 x2 p)
+          (Bool.xor
+            (Bool.xor
+              (if h : 0 < p.2.val then star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) &&
+                  star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false)
+              (if h : p.2.val + 1 < starL m then star3HorizEdge m q0 q1 q2 p.1.val p.2.val &&
+                  star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val + 1, h⟩) else false))
+            (Bool.xor
+              (if h : 0 < p.1.val then star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val &&
+                  star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else false)
+              (if h : p.1.val + 1 < starL m then star3VertEdge m q0 q1 q2 p.1.val p.2.val &&
+                  star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val + 1, h⟩, p.2) else false))) = false := by
+      intro k hk
+      let vNb : Bool := if (p.1.val + p.2.val) % 2 = 0 then armX k else true
+      obtain ⟨hH, hV⟩ := star3Arm_endpoint_mem m q0 q1 q2 k
+      -- Off-arm edges vanish at `p`, so `star3HorizEdge`/`star3VertEdge` reduce to arm `k` alone.
+      have hk3 : k = 0 ∨ k = 1 ∨ k = 2 := match k with
+        | ⟨0, _⟩ => Or.inl rfl | ⟨1, _⟩ => Or.inr (Or.inl rfl) | ⟨2, _⟩ => Or.inr (Or.inr rfl)
+      have hOnlyH : ∀ (r c : Nat),
+          (∀ j : Fin 3, j ≠ k → star3ArmH m q0 q1 q2 j r c = false) →
+          star3HorizEdge m q0 q1 q2 r c = star3ArmH m q0 q1 q2 k r c := by
+        intro r c hall; rw [hH_decomp]
+        rcases hk3 with rfl | rfl | rfl
+        · rw [hall 1 (by decide), hall 2 (by decide)]; simp
+        · rw [hall 0 (by decide), hall 2 (by decide)]; simp
+        · rw [hall 0 (by decide), hall 1 (by decide)]; simp
+      have hOnlyV : ∀ (r c : Nat),
+          (∀ j : Fin 3, j ≠ k → star3ArmV m q0 q1 q2 j r c = false) →
+          star3VertEdge m q0 q1 q2 r c = star3ArmV m q0 q1 q2 k r c := by
+        intro r c hall; rw [hV_decomp]
+        rcases hk3 with rfl | rfl | rfl
+        · rw [hall 1 (by decide), hall 2 (by decide)]; simp
+        · rw [hall 0 (by decide), hall 2 (by decide)]; simp
+        · rw [hall 0 (by decide), hall 1 (by decide)]; simp
+      have hL_eq : (if h : 0 < p.2.val then star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) &&
+            star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false) =
+          ((if 0 < p.2.val then star3ArmH m q0 q1 q2 k p.1.val (p.2.val - 1) else false) && vNb) := by
+        split
+        · rename_i hpos
+          rw [hOnlyH _ _ (fun j hne => (hIncOff j hC (hDisjArm k j p hne.symm hk)).1 hpos)]
+          cases he : star3ArmH m q0 q1 q2 k p.1.val (p.2.val - 1)
+          · simp
+          · have hm := (hH (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) (by have := p.2.isLt; dsimp; omega) he).1
+            rw [hK_arm k _ hm]; dsimp only [vNb]
+            have hpar : ((p.1.val + (p.2.val - 1)) % 2 = 1) ↔ ((p.1.val + p.2.val) % 2 = 0) :=
+              ⟨fun _ => by omega, fun _ => by omega⟩
+            by_cases h0 : (p.1.val + p.2.val) % 2 = 0 <;> simp [h0, hpar.mpr, mt hpar.mp]
+        · simp
+      have hR_eq : (if h : p.2.val + 1 < starL m then star3HorizEdge m q0 q1 q2 p.1.val p.2.val &&
+            star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val + 1, h⟩) else false) =
+          ((if p.2.val + 1 < starL m then star3ArmH m q0 q1 q2 k p.1.val p.2.val else false) && vNb) := by
+        split
+        · rename_i hlt
+          rw [hOnlyH _ _ (fun j hne => (hIncOff j hC (hDisjArm k j p hne.symm hk)).2.1 hlt)]
+          cases he : star3ArmH m q0 q1 q2 k p.1.val p.2.val
+          · simp
+          · have hm := (hH p hlt he).2
+            rw [hK_arm k _ hm]; dsimp only [vNb]
+            have hpar : ((p.1.val + (p.2.val + 1)) % 2 = 1) ↔ ((p.1.val + p.2.val) % 2 = 0) :=
+              ⟨fun _ => by omega, fun _ => by omega⟩
+            by_cases h0 : (p.1.val + p.2.val) % 2 = 0 <;> simp [h0, hpar.mpr, mt hpar.mp]
+        · simp
+      have hU_eq : (if h : 0 < p.1.val then star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val &&
+            star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else false) =
+          ((if 0 < p.1.val then star3ArmV m q0 q1 q2 k (p.1.val - 1) p.2.val else false) && vNb) := by
+        split
+        · rename_i hpos
+          rw [hOnlyV _ _ (fun j hne => (hIncOff j hC (hDisjArm k j p hne.symm hk)).2.2.1 hpos)]
+          cases he : star3ArmV m q0 q1 q2 k (p.1.val - 1) p.2.val
+          · simp
+          · have hm := (hV (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) (by have := p.1.isLt; dsimp; omega) he).1
+            rw [hK_arm k _ hm]; dsimp only [vNb]
+            have hpar : (((p.1.val - 1) + p.2.val) % 2 = 1) ↔ ((p.1.val + p.2.val) % 2 = 0) :=
+              ⟨fun _ => by omega, fun _ => by omega⟩
+            by_cases h0 : (p.1.val + p.2.val) % 2 = 0 <;> simp [h0, hpar.mpr, mt hpar.mp]
+        · simp
+      have hD_eq : (if h : p.1.val + 1 < starL m then star3VertEdge m q0 q1 q2 p.1.val p.2.val &&
+            star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val + 1, h⟩, p.2) else false) =
+          ((if p.1.val + 1 < starL m then star3ArmV m q0 q1 q2 k p.1.val p.2.val else false) && vNb) := by
+        split
+        · rename_i hlt
+          rw [hOnlyV _ _ (fun j hne => (hIncOff j hC (hDisjArm k j p hne.symm hk)).2.2.2 hlt)]
+          cases he : star3ArmV m q0 q1 q2 k p.1.val p.2.val
+          · simp
+          · have hm := (hV p hlt he).2
+            rw [hK_arm k _ hm]; dsimp only [vNb]
+            have hpar : (((p.1.val + 1) + p.2.val) % 2 = 1) ↔ ((p.1.val + p.2.val) % 2 = 0) :=
+              ⟨fun _ => by omega, fun _ => by omega⟩
+            by_cases h0 : (p.1.val + p.2.val) % 2 = 0 <;> simp [h0, hpar.mpr, mt hpar.mp]
+        · simp
+      rw [hL_eq, hR_eq, hU_eq, hD_eq]
+      have hfac : ∀ a b c d v : Bool,
+          Bool.xor (Bool.xor (a && v) (b && v)) (Bool.xor (c && v) (d && v)) =
+          ((Bool.xor (Bool.xor a b) (Bool.xor c d)) && v) := by
+        intro a b c d v; cases a <;> cases b <;> cases c <;> cases d <;> cases v <;> rfl
+      rw [hfac, star3Arm_deg_mod2, decide_eq_false hC, Bool.xor_false]
+      have hdiag : star3Diag m q0 q1 q2 x0 x1 x2 p = if p = star3ArmLeaf m q0 q1 q2 k then armX k else false := by
+        have hne_other : ∀ j : Fin 3, j ≠ k → p ≠ star3ArmLeaf m q0 q1 q2 j := fun j hne e => by
+          have hin := (hLeafInArm j).1
+          rw [← e, hDisjArm k j p hne.symm hk] at hin; cases hin
+        unfold star3Diag
+        rcases hk3 with rfl | rfl | rfl
+        · have h1 : p ≠ leaf1 m q1 := hne_other 1 (by decide)
+          have h2 : p ≠ leaf2 m q2 := hne_other 2 (by decide)
+          simp only [star3ArmLeaf, armX, h1, h2, ↓reduceIte]; rfl
+        · have h0 : p ≠ leaf0 m q0 := hne_other 0 (by decide)
+          have h2 : p ≠ leaf2 m q2 := hne_other 2 (by decide)
+          simp only [star3ArmLeaf, armX, h0, h2, ↓reduceIte]; rfl
+        · have h0 : p ≠ leaf0 m q0 := hne_other 0 (by decide)
+          have h1 : p ≠ leaf1 m q1 := hne_other 1 (by decide)
+          simp only [star3ArmLeaf, armX, h0, h1, ↓reduceIte]; rfl
+      rw [hdiag, hK_arm k p (Or.inr hk)]
+      by_cases hL : p = star3ArmLeaf m q0 q1 q2 k
+      · have hev := (hLeafInArm k).2
+        simp only [hL, ↓reduceIte, decide_true, Bool.true_and, vNb, hev,
+          show (0 : Nat) ≠ 1 by decide]
+        cases armX k <;> rfl
+      · simp [hL]
+    -- Dispatch across Arm 0, Arm 1, Arm 2, or strictly outside the star.
+    cases h0 : inArm0 m q0 p with
+    | true => exact hArmCase 0 h0
+    | false =>
+      cases h1 : inArm1 m q1 p with
+      | true => exact hArmCase 1 h1
+      | false =>
+        cases h2 : inArm2 m q2 p with
+        | true => exact hArmCase 2 h2
+        | false =>
           have hK0 : star3KernelSite m q0 q1 q2 x0 x1 x2 p = false := by
-            unfold star3KernelSite
-            simp only [hC, ↓reduceIte]
-            rw [show inArm0 m q0 p = false by cases h : inArm0 m q0 p; rfl; exact absurd h hA0]
-            rw [show inArm1 m q1 p = false by cases h : inArm1 m q1 p; rfl; exact absurd h hA1]
-            rw [show inArm2 m q2 p = false by cases h : inArm2 m q2 p; rfl; exact absurd h hA2]
-            rfl
-          have heL : (if h : 0 < p.2.val then star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) &&
+            unfold star3KernelSite; simp [hC, h0, h1, h2]
+          have hOff0 := hIncOff 0 hC h0
+          have hOff1 := hIncOff 1 hC h1
+          have hOff2 := hIncOff 2 hC h2
+          rw [hK0, Bool.and_false]
+          have hL0 : (if h : 0 < p.2.val then star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) &&
               star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val - 1, by have := p.2.isLt; omega⟩) else false) = false := by
-            split
-            · rename_i hpos
-              rw [show star3HorizEdge m q0 q1 q2 p.1.val (p.2.val - 1) = false by
-                unfold star3HorizEdge; apply decide_eq_false
-                intro h; rcases h with ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩
-                · by_cases heq : p.2.val = 2 * m
-                  · exact hnC ⟨h1, heq⟩
-                  · exact hn0 (Or.inl ⟨h1, by clear hnC hn0 hn1 hn2; omega, by clear hnC hn0 hn1 hn2; omega⟩)
-                · exact hn1 (Or.inl ⟨h1, by clear hnC hn0 hn1 hn2; omega, by clear hnC hn0 hn1 hn2; omega⟩)
-                · exact hn2 (Or.inr ⟨h1, by clear hnC hn0 hn1 hn2; omega, by clear hnC hn0 hn1 hn2; omega⟩)]; rfl
+            split; · rename_i hp; rw [hH_decomp, hOff0.1 hp, hOff1.1 hp, hOff2.1 hp]; rfl
             · rfl
-          have heR : (if h : p.2.val + 1 < starL m then star3HorizEdge m q0 q1 q2 p.1.val p.2.val &&
+          have hR0 : (if h : p.2.val + 1 < starL m then star3HorizEdge m q0 q1 q2 p.1.val p.2.val &&
               star3KernelSite m q0 q1 q2 x0 x1 x2 (p.1, ⟨p.2.val + 1, h⟩) else false) = false := by
-            split
-            · rw [show star3HorizEdge m q0 q1 q2 p.1.val p.2.val = false by
-                unfold star3HorizEdge; apply decide_eq_false
-                intro h; rcases h with ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩
-                · exact hn0 (Or.inl ⟨h1, h2, h3⟩)
-                · by_cases heq : p.2.val = 2 * m
-                  · exact hnC ⟨h1, heq⟩
-                  · exact hn1 (Or.inl ⟨h1, by clear hnC hn0 hn1 hn2; omega, by clear hnC hn0 hn1 hn2; omega⟩)
-                · by_cases heq : p.2.val = 2 * m
-                  · exact hn2 (Or.inl ⟨heq, by clear hnC hn0 hn1 hn2; omega, by clear hnC hn0 hn1 hn2; omega⟩)
-                  · exact hn2 (Or.inr ⟨h1, by clear hnC hn0 hn1 hn2; omega, by clear hnC hn0 hn1 hn2; omega⟩)]; rfl
+            split; · rename_i hp; rw [hH_decomp, hOff0.2.1 hp, hOff1.2.1 hp, hOff2.2.1 hp]; rfl
             · rfl
-          have heU : (if h : 0 < p.1.val then star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val &&
+          have hU0 : (if h : 0 < p.1.val then star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val &&
               star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val - 1, by have := p.1.isLt; omega⟩, p.2) else false) = false := by
-            split
-            · rename_i hpos
-              rw [show star3VertEdge m q0 q1 q2 (p.1.val - 1) p.2.val = false by
-                unfold star3VertEdge; apply decide_eq_false
-                intro h; rcases h with ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩
-                · by_cases heq : p.1.val = 2 * m
-                  · exact hn0 (Or.inl ⟨heq, by clear hnC hn0 hn1 hn2; omega, by clear hnC hn0 hn1 hn2; omega⟩)
-                  · exact hn0 (Or.inr ⟨h1, by clear hnC hn0 hn1 hn2; omega, by clear hnC hn0 hn1 hn2; omega⟩)
-                · by_cases heq : p.1.val = 2 * m
-                  · exact hn1 (Or.inl ⟨heq, by clear hnC hn0 hn1 hn2; omega, by clear hnC hn0 hn1 hn2; omega⟩)
-                  · exact hn1 (Or.inr ⟨h1, by clear hnC hn0 hn1 hn2; omega, by clear hnC hn0 hn1 hn2; omega⟩)
-                · exact hn2 (Or.inl ⟨h1, by clear hnC hn0 hn1 hn2; omega, by clear hnC hn0 hn1 hn2; omega⟩)]; rfl
+            split; · rename_i hp; rw [hV_decomp, hOff0.2.2.1 hp, hOff1.2.2.1 hp, hOff2.2.2.1 hp]; rfl
             · rfl
-          have heD : (if h : p.1.val + 1 < starL m then star3VertEdge m q0 q1 q2 p.1.val p.2.val &&
+          have hD0 : (if h : p.1.val + 1 < starL m then star3VertEdge m q0 q1 q2 p.1.val p.2.val &&
               star3KernelSite m q0 q1 q2 x0 x1 x2 (⟨p.1.val + 1, h⟩, p.2) else false) = false := by
-            split
-            · rw [show star3VertEdge m q0 q1 q2 p.1.val p.2.val = false by
-                unfold star3VertEdge; apply decide_eq_false
-                intro h; rcases h with ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩
-                · exact hn0 (Or.inr ⟨h1, h2, h3⟩)
-                · exact hn1 (Or.inr ⟨h1, h2, h3⟩)
-                · by_cases heq : p.1.val = 2 * m
-                  · exact hnC ⟨heq, h1⟩
-                  · exact hn2 (Or.inl ⟨h1, by clear hnC hn0 hn1 hn2; omega, by clear hnC hn0 hn1 hn2; omega⟩)]; rfl
+            split; · rename_i hp; rw [hV_decomp, hOff0.2.2.2 hp, hOff1.2.2.2 hp, hOff2.2.2.2 hp]; rfl
             · rfl
-          rw [hK0, Bool.and_false, heL, heR, heU, heD]; rfl
+          rw [hL0, hR0, hU0, hD0]; rfl
 
 /-- **Bipartite Kernel Handshaking Lemma (`bipartite_kernel_upperEdge_even`)**:
     For any bipartite `HLFInstance n` (with 2-coloring `col : Fin n → Bool`) whose diagonal
@@ -2587,15 +2267,15 @@ theorem bipartite_kernel_upperEdge_even {n : Nat} (inst : HLFInstance n)
     (hbip : ∀ i j : Fin n, i ≠ j → inst.A i j = true → col i ≠ col j)
     (hdiag0 : ∀ w : Fin n, col w = true → inst.A w w = false)
     (y : Fin n → Bool) (hy : InHLFKernel inst y) :
-    finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
+    finSum (fun i : Fin n => finSum (fun j : Fin n =>
       if i.val < j.val then bNat (inst.A i j && y i && y j) else 0)) % 2 = 0 := by
   -- Express `∑_{i < j} A_{ij} y_i y_j` by orienting each edge from its `col = true` endpoint.
   have horient :
-      finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
+      finSum (fun i : Fin n => finSum (fun j : Fin n =>
         if i.val < j.val then bNat (inst.A i j && y i && y j) else 0)) =
-      finNatSum (fun w : Fin n =>
+      finSum (fun w : Fin n =>
         if col w then
-          finNatSum (fun u : Fin n => bNat (inst.A w u && y w && y u))
+          finSum (fun u : Fin n => bNat (inst.A w u && y w && y u))
         else 0) := by
     have hsplit : ∀ i j : Fin n,
         (if i.val < j.val then bNat (inst.A i j && y i && y j) else 0) =
@@ -2610,27 +2290,27 @@ theorem bipartite_kernel_upperEdge_even {n : Nat} (inst : HLFInstance n)
             have hcn := hbip i j hne hA
             cases hci : col i <;> cases hcj : col j <;> simp_all
       · simp [hlt]
-    rw [finNatSum_congr (fun i => finNatSum_congr (fun j => hsplit i j))]
-    simp only [finNatSum_add]
+    rw [finSum_nat_congr (fun i => finSum_nat_congr (fun j => hsplit i j))]
+    simp only [finSum_nat_add]
     have hswap :
-        finNatSum (fun i : Fin n => finNatSum (fun j : Fin n =>
+        finSum (fun i : Fin n => finSum (fun j : Fin n =>
           if i.val < j.val && col j then bNat (inst.A i j && y i && y j) else 0)) =
-        finNatSum (fun w : Fin n => finNatSum (fun u : Fin n =>
+        finSum (fun w : Fin n => finSum (fun u : Fin n =>
           if u.val < w.val && col w then bNat (inst.A w u && y w && y u) else 0)) := by
-      rw [finNatSum_comm]
-      refine finNatSum_congr (fun w => finNatSum_congr (fun u => ?_))
+      rw [finSum_nat_comm]
+      refine finSum_nat_congr (fun w => finSum_nat_congr (fun u => ?_))
       rw [inst.symm u w]
       cases inst.A w u <;> cases y u <;> cases y w <;> simp
-    rw [hswap, ← finNatSum_add]
-    refine finNatSum_congr (fun w => ?_)
-    rw [← finNatSum_add]
+    rw [hswap, ← finSum_nat_add]
+    refine finSum_nat_congr (fun w => ?_)
+    rw [← finSum_nat_add]
     cases hcw : col w with
     | false =>
         simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
-        exact finNatSum_eq_zero (fun _ => rfl)
+        exact finSum_nat_eq_zero (fun _ => rfl)
     | true =>
         simp only [Bool.and_true, ↓reduceIte]
-        refine finNatSum_congr (fun u => ?_)
+        refine finSum_nat_congr (fun u => ?_)
         by_cases hwu : w = u
         · subst hwu; simp [hdiag0 w hcw, bNat]
         · have hlt_or : w.val < u.val ∨ u.val < w.val := by
@@ -2642,7 +2322,7 @@ theorem bipartite_kernel_upperEdge_even {n : Nat} (inst : HLFInstance n)
             simp [h1', h2]
   rw [horient]
   have hrow : ∀ w : Fin n,
-      (if col w then finNatSum (fun u : Fin n => bNat (inst.A w u && y w && y u)) else 0) % 2 = 0 % 2 := by
+      (if col w then finSum (fun u : Fin n => bNat (inst.A w u && y w && y u)) else 0) % 2 = 0 % 2 := by
     intro w
     cases hcw : col w with
     | false => rfl
@@ -2652,16 +2332,16 @@ theorem bipartite_kernel_upperEdge_even {n : Nat} (inst : HLFInstance n)
         have hmod := bgkFinXor_eq_finNatSum_mod2 (fun u : Fin n => inst.A w u && y u)
         change bNat (bitVecDot (inst.A w) y) = _ at hmod
         rw [hker] at hmod
-        have hmod0 : finNatSum (fun u : Fin n => bNat (inst.A w u && y u)) % 2 = 0 := hmod.symm
+        have hmod0 : finSum (fun u : Fin n => bNat (inst.A w u && y u)) % 2 = 0 := hmod.symm
         cases hyw : y w with
         | false =>
-            rw [finNatSum_eq_zero (fun u => by cases inst.A w u <;> cases y u <;> rfl)]
+            rw [finSum_nat_eq_zero (fun u => by cases inst.A w u <;> cases y u <;> rfl)]
         | true =>
-            have hcongr : finNatSum (fun u : Fin n => bNat (inst.A w u && true && y u)) =
-                finNatSum (fun u : Fin n => bNat (inst.A w u && y u)) :=
-              finNatSum_congr (fun u => by cases inst.A w u <;> cases y u <;> rfl)
+            have hcongr : finSum (fun u : Fin n => bNat (inst.A w u && true && y u)) =
+                finSum (fun u : Fin n => bNat (inst.A w u && y u)) :=
+              finSum_nat_congr (fun u => by cases inst.A w u <;> cases y u <;> rfl)
             rw [hcongr, hmod0]
-  rw [finNatSum_mod_congr (g := fun _ => 0) hrow, finNatSum_zero]
+  rw [finSum_nat_mod_congr (g := fun _ => 0) hrow, finSum_nat_zero]
 
 /-- **Hidden Linear Value Theorem (`star3Kernel_hiddenLinear`)**:
     For every `m : Nat`, every `(q0, q1, q2) ∈ (QBox m)³`, and every valid GHZ input
@@ -2675,61 +2355,61 @@ theorem star3Kernel_hiddenLinear (m : Nat) (q0 q1 q2 : QBox m)
   let y := star3Kernel m q0 q1 q2 x0 x1 x2
   have hker : InHLFKernel inst y := star3Kernel_in_kernel m q0 q1 q2 x0 x1 x2 hvalid
   let col : Fin (starL m * starL m) → Bool := fun i =>
-    decide (((splitIdx i).1.val + (splitIdx i).2.val) % 2 = 1)
+    decide (((finPairSplit i).1.val + (finPairSplit i).2.val) % 2 = 1)
   have hbip : ∀ i j : Fin (starL m * starL m), i ≠ j → inst.A i j = true → col i ≠ col j := by
     intro i j hne hA
     have hnb := star3HLF_gridSupported m q0 q1 q2 x0 x1 x2 i j hne hA
     dsimp only [col]
     intro heq
-    have hiff : ((splitIdx i).1.val + (splitIdx i).2.val) % 2 = 1 ↔
-        ((splitIdx j).1.val + (splitIdx j).2.val) % 2 = 1 := by
+    have hiff : ((finPairSplit i).1.val + (finPairSplit i).2.val) % 2 = 1 ↔
+        ((finPairSplit j).1.val + (finPairSplit j).2.val) % 2 = 1 := by
       have := congrArg (fun b => b = true) heq
       simp only [decide_eq_true_eq] at this
       exact Iff.of_eq this
     rcases hnb with ⟨hr, hc1 | hc2⟩ | ⟨hc, hr1 | hr2⟩
-    · rw [hr] at hiff; by_cases hp : ((splitIdx j).1.val + (splitIdx i).2.val) % 2 = 1
+    · rw [hr] at hiff; by_cases hp : ((finPairSplit j).1.val + (finPairSplit i).2.val) % 2 = 1
       · have := hiff.mp hp; omega
-      · have : ((splitIdx j).1.val + (splitIdx j).2.val) % 2 = 1 := by omega
+      · have : ((finPairSplit j).1.val + (finPairSplit j).2.val) % 2 = 1 := by omega
         exact hp (hiff.mpr this)
-    · rw [hr] at hiff; by_cases hp : ((splitIdx j).1.val + (splitIdx i).2.val) % 2 = 1
+    · rw [hr] at hiff; by_cases hp : ((finPairSplit j).1.val + (finPairSplit i).2.val) % 2 = 1
       · have := hiff.mp hp; omega
-      · have : ((splitIdx j).1.val + (splitIdx j).2.val) % 2 = 1 := by omega
+      · have : ((finPairSplit j).1.val + (finPairSplit j).2.val) % 2 = 1 := by omega
         exact hp (hiff.mpr this)
-    · rw [hc] at hiff; by_cases hp : ((splitIdx i).1.val + (splitIdx j).2.val) % 2 = 1
+    · rw [hc] at hiff; by_cases hp : ((finPairSplit i).1.val + (finPairSplit j).2.val) % 2 = 1
       · have := hiff.mp hp; omega
-      · have : ((splitIdx j).1.val + (splitIdx j).2.val) % 2 = 1 := by omega
+      · have : ((finPairSplit j).1.val + (finPairSplit j).2.val) % 2 = 1 := by omega
         exact hp (hiff.mpr this)
-    · rw [hc] at hiff; by_cases hp : ((splitIdx i).1.val + (splitIdx j).2.val) % 2 = 1
+    · rw [hc] at hiff; by_cases hp : ((finPairSplit i).1.val + (finPairSplit j).2.val) % 2 = 1
       · have := hiff.mp hp; omega
-      · have : ((splitIdx j).1.val + (splitIdx j).2.val) % 2 = 1 := by omega
+      · have : ((finPairSplit j).1.val + (finPairSplit j).2.val) % 2 = 1 := by omega
         exact hp (hiff.mpr this)
   have hdiag0 : ∀ w : Fin (starL m * starL m), col w = true → inst.A w w = false := by
     intro w hcw
     dsimp only [col] at hcw; simp only [decide_eq_true_eq] at hcw
     dsimp only [inst, star3HLF]; simp only [↓reduceIte]; unfold star3Diag
-    have h0 : splitIdx w ≠ leaf0 m q0 := fun e => by rw [e] at hcw; dsimp [leaf0] at hcw; omega
-    have h1 : splitIdx w ≠ leaf1 m q1 := fun e => by rw [e] at hcw; dsimp [leaf1] at hcw; omega
-    have h2 : splitIdx w ≠ leaf2 m q2 := fun e => by rw [e] at hcw; dsimp [leaf2] at hcw; omega
+    have h0 : finPairSplit w ≠ leaf0 m q0 := fun e => by rw [e] at hcw; dsimp [leaf0] at hcw; omega
+    have h1 : finPairSplit w ≠ leaf1 m q1 := fun e => by rw [e] at hcw; dsimp [leaf1] at hcw; omega
+    have h2 : finPairSplit w ≠ leaf2 m q2 := fun e => by rw [e] at hcw; dsimp [leaf2] at hcw; omega
     simp [h0, h1, h2]
   have hedge_even := bipartite_kernel_upperEdge_even inst col hbip hdiag0 y hker
   -- Compute diagonal sum `∑_i A_{ii} y_i = bNat x0 + bNat x1 + bNat x2`.
-  have hdiag_sum : finNatSum (fun i => bNat (inst.A i i && y i)) = bNat x0 + bNat x1 + bNat x2 := by
-    let e0 := encodePair (leaf0 m q0)
-    let e1 := encodePair (leaf1 m q1)
-    let e2 := encodePair (leaf2 m q2)
+  have hdiag_sum : finSum (fun i => bNat (inst.A i i && y i)) = bNat x0 + bNat x1 + bNat x2 := by
+    let e0 := finPairEncode (leaf0 m q0)
+    let e1 := finPairEncode (leaf1 m q1)
+    let e2 := finPairEncode (leaf2 m q2)
     have hne := leaf_pairwise_ne m q0 q1 q2
-    have hne01 : e0 ≠ e1 := fun h => hne.1 (encodePair_inj h)
-    have hne02 : e0 ≠ e2 := fun h => hne.2.1 (encodePair_inj h)
-    have hne12 : e1 ≠ e2 := fun h => hne.2.2.1 (encodePair_inj h)
+    have hne01 : e0 ≠ e1 := fun h => hne.1 (finPairEncode_injective h)
+    have hne02 : e0 ≠ e2 := fun h => hne.2.1 (finPairEncode_injective h)
+    have hne12 : e1 ≠ e2 := fun h => hne.2.2.1 (finPairEncode_injective h)
     have hy0 : y e0 = true := by
-      dsimp only [y, star3Kernel, e0]; rw [splitIdx_encodePair]
+      dsimp only [y, star3Kernel, e0]; rw [finPairSplit_encode]
       unfold star3KernelSite; simp only [hne.2.2.2.1, ↓reduceIte]
       have ha : inArm0 m q0 (leaf0 m q0) = true := by
         unfold inArm0 leaf0; simp only [decide_eq_true_eq]; right; have := q0.1.isLt
         exact ⟨trivial, Nat.le_refl _, by omega⟩
       rw [ha]; simp [leaf0]
     have hy1 : y e1 = true := by
-      dsimp only [y, star3Kernel, e1]; rw [splitIdx_encodePair]
+      dsimp only [y, star3Kernel, e1]; rw [finPairSplit_encode]
       unfold star3KernelSite; simp only [hne.2.2.2.2.1, ↓reduceIte]
       have ha : inArm1 m q1 (leaf1 m q1) = true := by
         unfold inArm1 leaf1; simp only [decide_eq_true_eq]; right; have := q1.1.isLt
@@ -2739,7 +2419,7 @@ theorem star3Kernel_hiddenLinear (m : Nat) (q0 q1 q2 : QBox m)
         rcases h with ⟨_, _, _⟩ | ⟨_, _, _⟩ <;> omega
       rw [hn0, ha]; simp [leaf1]
     have hy2 : y e2 = true := by
-      dsimp only [y, star3Kernel, e2]; rw [splitIdx_encodePair]
+      dsimp only [y, star3Kernel, e2]; rw [finPairSplit_encode]
       unfold star3KernelSite; simp only [hne.2.2.2.2.2, ↓reduceIte]
       have ha : inArm2 m q2 (leaf2 m q2) = true := by
         unfold inArm2 leaf2; simp only [decide_eq_true_eq]; right
@@ -2757,25 +2437,25 @@ theorem star3Kernel_hiddenLinear (m : Nat) (q0 q1 q2 : QBox m)
       by_cases h0 : i = e0
       · subst h0; simp only [↓reduceIte, hne01, hne02, Nat.add_zero]
         dsimp only [inst, star3HLF]; simp only [↓reduceIte]; rw [hy0, Bool.and_true]
-        dsimp only [e0]; rw [splitIdx_encodePair]; unfold star3Diag; simp
+        dsimp only [e0]; rw [finPairSplit_encode]; unfold star3Diag; simp
       · by_cases h1 : i = e1
         · subst h1; simp only [h0, ↓reduceIte, hne12, Nat.zero_add, Nat.add_zero]
           dsimp only [inst, star3HLF]; simp only [↓reduceIte]; rw [hy1, Bool.and_true]
-          dsimp only [e1]; rw [splitIdx_encodePair]; unfold star3Diag; simp [hne.1.symm]
+          dsimp only [e1]; rw [finPairSplit_encode]; unfold star3Diag; simp [hne.1.symm]
         · by_cases h2 : i = e2
           · subst h2; simp only [h0, h1, ↓reduceIte, Nat.zero_add]
             dsimp only [inst, star3HLF]; simp only [↓reduceIte]; rw [hy2, Bool.and_true]
-            dsimp only [e2]; rw [splitIdx_encodePair]; unfold star3Diag; simp [hne.2.1.symm, hne.2.2.1.symm]
+            dsimp only [e2]; rw [finPairSplit_encode]; unfold star3Diag; simp [hne.2.1.symm, hne.2.2.1.symm]
           · simp only [h0, h1, h2, ↓reduceIte, Nat.add_zero]
-            have hp0 : splitIdx i ≠ leaf0 m q0 := fun e => h0 (by rw [← encodePair_splitIdx i, e])
-            have hp1 : splitIdx i ≠ leaf1 m q1 := fun e => h1 (by rw [← encodePair_splitIdx i, e])
-            have hp2 : splitIdx i ≠ leaf2 m q2 := fun e => h2 (by rw [← encodePair_splitIdx i, e])
+            have hp0 : finPairSplit i ≠ leaf0 m q0 := fun e => h0 (by rw [← finPairEncode_split i, e])
+            have hp1 : finPairSplit i ≠ leaf1 m q1 := fun e => h1 (by rw [← finPairEncode_split i, e])
+            have hp2 : finPairSplit i ≠ leaf2 m q2 := fun e => h2 (by rw [← finPairEncode_split i, e])
             dsimp only [inst, star3HLF]; simp only [↓reduceIte]; unfold star3Diag
             simp [hp0, hp1, hp2, bNat]
-    rw [finNatSum_congr hdecomp, finNatSum_add, finNatSum_add,
-        finNatSum_single, finNatSum_single, finNatSum_single]
-  have hlin0 : finNatSum (fun i => bNat (inst.b i && y i)) = 0 :=
-    finNatSum_eq_zero (fun _ => rfl)
+    rw [finSum_nat_congr hdecomp, finSum_nat_add, finSum_nat_add,
+        finSum_nat_single, finSum_nat_single, finSum_nat_single]
+  have hlin0 : finSum (fun i => bNat (inst.b i && y i)) = 0 :=
+    finSum_nat_eq_zero (fun _ => rfl)
   have hq : hlfQuadMod4 inst y = (bNat x0 + bNat x1 + bNat x2) % 4 := by
     unfold hlfQuadMod4 hlfQuadRaw
     rw [hdiag_sum, hlin0]
@@ -2932,9 +2612,9 @@ inductive Grid2DVar (L : Nat) where
   | lin (p : Grid2DSite L)
 
 def evalGrid2DVar {L : Nat} (inst : HLFInstance (L * L)) : Grid2DVar L → Bool
-  | .diag p => inst.A (encodePair p) (encodePair p)
-  | .edge p q => if p = q then false else inst.A (encodePair p) (encodePair q)
-  | .lin p => inst.b (encodePair p)
+  | .diag p => inst.A (finPairEncode p) (finPairEncode p)
+  | .edge p q => if p = q then false else inst.A (finPairEncode p) (finPairEncode q)
+  | .lin p => inst.b (finPairEncode p)
 
 /-- Concrete fan-in-2 depth-`d` `NC^0` classical circuit computing `L²` output bits from `2D-HLF`. -/
 abbrev NC0Grid2DCircuit (L d : Nat) := Fin (L * L) → BoolGateExpr (Grid2DVar L) d
@@ -2951,8 +2631,8 @@ structure BoundedLightCone2D (L K : Nat) where
   depends_only_on_cone : ∀ (inst1 inst2 : HLFInstance (L * L)) (w : Grid2DSite L),
     (∀ i j, i ≠ j → inst1.A i j = inst2.A i j) →
     (∀ i, inst1.b i = inst2.b i) →
-    (∀ u, u ∈ cone w → inst1.A (encodePair u) (encodePair u) = inst2.A (encodePair u) (encodePair u)) →
-    eval inst1 (encodePair w) = eval inst2 (encodePair w)
+    (∀ u, u ∈ cone w → inst1.A (finPairEncode u) (finPairEncode u) = inst2.A (finPairEncode u) (finPairEncode u)) →
+    eval inst1 (finPairEncode w) = eval inst2 (finPairEncode w)
 
 def extractDiagSites {L : Nat} : List (Grid2DVar L) → List (Grid2DSite L)
   | [] => []
@@ -2991,12 +2671,12 @@ theorem mem_extractDiagSites_of_mem {L : Nat} (vs : List (Grid2DVar L)) (p : Gri
 def NC0Grid2DCircuit.toBoundedLightCone {L d : Nat} (F : NC0Grid2DCircuit L d) :
     BoundedLightCone2D L (2 ^ d) where
   eval := F.eval
-  cone := fun w => extractDiagSites (F (encodePair w)).support
+  cone := fun w => extractDiagSites (F (finPairEncode w)).support
   cone_le := fun w =>
     Nat.le_trans (extractDiagSites_length_le _) (BoolGateExpr.support_length_le _)
   depends_only_on_cone := fun inst1 inst2 w hoff hlin hdiag => by
     unfold NC0Grid2DCircuit.eval
-    refine BoolGateExpr.eval_eq_of_support_agree (F (encodePair w)) (fun v hv => ?_)
+    refine BoolGateExpr.eval_eq_of_support_agree (F (finPairEncode w)) (fun v hv => ?_)
     cases v with
     | diag u =>
         exact hdiag u (mem_extractDiagSites_of_mem _ u hv)
@@ -3005,9 +2685,9 @@ def NC0Grid2DCircuit.toBoundedLightCone {L d : Nat} (F : NC0Grid2DCircuit L d) :
         by_cases hpq : p = q
         · simp [hpq]
         · simp only [hpq, ↓reduceIte]
-          exact hoff _ _ (fun he => hpq (encodePair_inj he))
+          exact hoff _ _ (fun he => hpq (finPairEncode_injective he))
     | lin p =>
-        exact hlin (encodePair p)
+        exact hlin (finPairEncode p)
 
 /-- **Clean (Non-Interacting) Triple Predicate (`isCleanTriple`)**:
     A leaf triple `(q0, q1, q2) ∈ (QBox m)³` is clean for `C` iff:
@@ -3047,82 +2727,48 @@ theorem clean_triple_local_ghz_decomp {m K : Nat} (C : BoundedLightCone2D (starL
       (star3HLF m q0 q1 q2 x0 x1 x2).b i = (star3HLF m q0 q1 q2 y0 y1 y2).b i := fun _ _ _ _ _ _ _ => rfl
   -- Center bit is independent of ALL of `(x0, x1, x2)`.
   have hCenter_const : ∀ x0 x1 x2,
-      C.eval (star3HLF m q0 q1 q2 x0 x1 x2) (encodePair (starCenter m)) =
-      C.eval (star3HLF m q0 q1 q2 false false false) (encodePair (starCenter m)) := by
+      C.eval (star3HLF m q0 q1 q2 x0 x1 x2) (finPairEncode (starCenter m)) =
+      C.eval (star3HLF m q0 q1 q2 false false false) (finPairEncode (starCenter m)) := by
     intro x0 x1 x2
     refine C.depends_only_on_cone _ _ (starCenter m) (hoff _ _ _ _ _ _ ) (hlin _ _ _ _ _ _) (fun u hu => ?_)
     have hn0 : u ≠ leaf0 m q0 := fun e => not_mem_of_listHas_false hc0 (e ▸ hu)
     have hn1 : u ≠ leaf1 m q1 := fun e => not_mem_of_listHas_false hc1 (e ▸ hu)
     have hn2 : u ≠ leaf2 m q2 := fun e => not_mem_of_listHas_false hc2 (e ▸ hu)
     simp [star3HLF, star3Diag, hn0, hn1, hn2]
-  -- Each Arm `k` bit depends only on `x_k`.
+  -- Each Arm `k` bit depends only on `x_k`, via one shared cone-avoidance helper.
+  have hConeAvoids : ∀ {w l : Grid2DSite (starL m)} {L : List (Grid2DSite (starL m))},
+      w ∈ L → L.any (fun u => listHas (C.cone u) l) = false → ∀ u ∈ C.cone w, u ≠ l := by
+    intro w l L hmem hany u hu heq
+    cases h : listHas (C.cone w) l with
+    | false => exact not_mem_of_listHas_false h (heq ▸ hu)
+    | true =>
+        have htrue : L.any (fun u => listHas (C.cone u) l) = true := List.any_eq_true.mpr ⟨w, hmem, h⟩
+        rw [hany] at htrue; cases htrue
   have hArm0_local : ∀ w x0 x1 x2, inArm0 m q0 w = true →
-      C.eval (star3HLF m q0 q1 q2 x0 x1 x2) (encodePair w) =
-      C.eval (star3HLF m q0 q1 q2 x0 false false) (encodePair w) := by
-    intro w x0 x1 x2 hw
-    have hwmem := mem_arm0List_of_inArm0 m q0 hw
-    have hw1 : listHas (C.cone w) (leaf1 m q1) = false := by
-      cases h : listHas (C.cone w) (leaf1 m q1)
-      · rfl
-      · have htrue : (arm0List m q0).any (fun u => listHas (C.cone u) (leaf1 m q1)) = true :=
-          List.any_eq_true.mpr ⟨w, hwmem, h⟩
-        rw [ha01] at htrue; cases htrue
-    have hw2 : listHas (C.cone w) (leaf2 m q2) = false := by
-      cases h : listHas (C.cone w) (leaf2 m q2)
-      · rfl
-      · have htrue : (arm0List m q0).any (fun u => listHas (C.cone u) (leaf2 m q2)) = true :=
-          List.any_eq_true.mpr ⟨w, hwmem, h⟩
-        rw [ha02] at htrue; cases htrue
-    refine C.depends_only_on_cone _ _ w (hoff _ _ _ _ _ _) (hlin _ _ _ _ _ _) (fun u hu => ?_)
-    have hn1 : u ≠ leaf1 m q1 := fun e => not_mem_of_listHas_false hw1 (e ▸ hu)
-    have hn2 : u ≠ leaf2 m q2 := fun e => not_mem_of_listHas_false hw2 (e ▸ hu)
-    simp [star3HLF, star3Diag, hn1, hn2]
+      C.eval (star3HLF m q0 q1 q2 x0 x1 x2) (finPairEncode w) =
+      C.eval (star3HLF m q0 q1 q2 x0 false false) (finPairEncode w) := fun w x0 x1 x2 hw =>
+    C.depends_only_on_cone _ _ w (hoff _ _ _ _ _ _) (hlin _ _ _ _ _ _) (fun u hu => by
+      have hn1 := hConeAvoids (mem_arm0List_of_inArm0 m q0 hw) ha01 u hu
+      have hn2 := hConeAvoids (mem_arm0List_of_inArm0 m q0 hw) ha02 u hu
+      simp [star3HLF, star3Diag, hn1, hn2])
   have hArm1_local : ∀ w x0 x1 x2, inArm1 m q1 w = true →
-      C.eval (star3HLF m q0 q1 q2 x0 x1 x2) (encodePair w) =
-      C.eval (star3HLF m q0 q1 q2 false x1 false) (encodePair w) := by
-    intro w x0 x1 x2 hw
-    have hwmem := mem_arm1List_of_inArm1 m q1 hw
-    have hw0 : listHas (C.cone w) (leaf0 m q0) = false := by
-      cases h : listHas (C.cone w) (leaf0 m q0)
-      · rfl
-      · have htrue : (arm1List m q1).any (fun u => listHas (C.cone u) (leaf0 m q0)) = true :=
-          List.any_eq_true.mpr ⟨w, hwmem, h⟩
-        rw [ha10] at htrue; cases htrue
-    have hw2 : listHas (C.cone w) (leaf2 m q2) = false := by
-      cases h : listHas (C.cone w) (leaf2 m q2)
-      · rfl
-      · have htrue : (arm1List m q1).any (fun u => listHas (C.cone u) (leaf2 m q2)) = true :=
-          List.any_eq_true.mpr ⟨w, hwmem, h⟩
-        rw [ha12] at htrue; cases htrue
-    refine C.depends_only_on_cone _ _ w (hoff _ _ _ _ _ _) (hlin _ _ _ _ _ _) (fun u hu => ?_)
-    have hn0 : u ≠ leaf0 m q0 := fun e => not_mem_of_listHas_false hw0 (e ▸ hu)
-    have hn2 : u ≠ leaf2 m q2 := fun e => not_mem_of_listHas_false hw2 (e ▸ hu)
-    simp [star3HLF, star3Diag, hn0, hn2]
+      C.eval (star3HLF m q0 q1 q2 x0 x1 x2) (finPairEncode w) =
+      C.eval (star3HLF m q0 q1 q2 false x1 false) (finPairEncode w) := fun w x0 x1 x2 hw =>
+    C.depends_only_on_cone _ _ w (hoff _ _ _ _ _ _) (hlin _ _ _ _ _ _) (fun u hu => by
+      have hn0 := hConeAvoids (mem_arm1List_of_inArm1 m q1 hw) ha10 u hu
+      have hn2 := hConeAvoids (mem_arm1List_of_inArm1 m q1 hw) ha12 u hu
+      simp [star3HLF, star3Diag, hn0, hn2])
   have hArm2_local : ∀ w x0 x1 x2, inArm2 m q2 w = true →
-      C.eval (star3HLF m q0 q1 q2 x0 x1 x2) (encodePair w) =
-      C.eval (star3HLF m q0 q1 q2 false false x2) (encodePair w) := by
-    intro w x0 x1 x2 hw
-    have hwmem := mem_arm2List_of_inArm2 m q2 hw
-    have hw0 : listHas (C.cone w) (leaf0 m q0) = false := by
-      cases h : listHas (C.cone w) (leaf0 m q0)
-      · rfl
-      · have htrue : (arm2List m q2).any (fun u => listHas (C.cone u) (leaf0 m q0)) = true :=
-          List.any_eq_true.mpr ⟨w, hwmem, h⟩
-        rw [ha20] at htrue; cases htrue
-    have hw1 : listHas (C.cone w) (leaf1 m q1) = false := by
-      cases h : listHas (C.cone w) (leaf1 m q1)
-      · rfl
-      · have htrue : (arm2List m q2).any (fun u => listHas (C.cone u) (leaf1 m q1)) = true :=
-          List.any_eq_true.mpr ⟨w, hwmem, h⟩
-        rw [ha21] at htrue; cases htrue
-    refine C.depends_only_on_cone _ _ w (hoff _ _ _ _ _ _) (hlin _ _ _ _ _ _) (fun u hu => ?_)
-    have hn0 : u ≠ leaf0 m q0 := fun e => not_mem_of_listHas_false hw0 (e ▸ hu)
-    have hn1 : u ≠ leaf1 m q1 := fun e => not_mem_of_listHas_false hw1 (e ▸ hu)
-    simp [star3HLF, star3Diag, hn0, hn1]
+      C.eval (star3HLF m q0 q1 q2 x0 x1 x2) (finPairEncode w) =
+      C.eval (star3HLF m q0 q1 q2 false false x2) (finPairEncode w) := fun w x0 x1 x2 hw =>
+    C.depends_only_on_cone _ _ w (hoff _ _ _ _ _ _) (hlin _ _ _ _ _ _) (fun u hu => by
+      have hn0 := hConeAvoids (mem_arm2List_of_inArm2 m q2 hw) ha20 u hu
+      have hn1 := hConeAvoids (mem_arm2List_of_inArm2 m q2 hw) ha21 u hu
+      simp [star3HLF, star3Diag, hn0, hn1])
   -- Define the three purely local Boolean strategies `(f0, f1, f2)`.
   let f0 : Bool → Bool := fun x0 =>
     finXor (fun i : Fin (starL m * starL m) =>
-      let w := splitIdx i
+      let w := finPairSplit i
       let z := C.eval (star3HLF m q0 q1 q2 x0 false false) i
       if w = starCenter m then C.eval (star3HLF m q0 q1 q2 false false false) i
       else if inArm0 m q0 w then
@@ -3130,14 +2776,14 @@ theorem clean_triple_local_ghz_decomp {m K : Nat} (C : BoundedLightCone2D (starL
       else false)
   let f1 : Bool → Bool := fun x1 =>
     finXor (fun i : Fin (starL m * starL m) =>
-      let w := splitIdx i
+      let w := finPairSplit i
       let z := C.eval (star3HLF m q0 q1 q2 false x1 false) i
       if inArm1 m q1 w then
         z && (if decide ((w.1.val + w.2.val) % 2 = 1) then x1 else true)
       else false)
   let f2 : Bool → Bool := fun x2 =>
     finXor (fun i : Fin (starL m * starL m) =>
-      let w := splitIdx i
+      let w := finPairSplit i
       let z := C.eval (star3HLF m q0 q1 q2 false false x2) i
       if inArm2 m q2 w then
         z && (if decide ((w.1.val + w.2.val) % 2 = 1) then x2 else true)
@@ -3146,11 +2792,11 @@ theorem clean_triple_local_ghz_decomp {m K : Nat} (C : BoundedLightCone2D (starL
   dsimp only [f0, f1, f2, bitVecDot, bitVecDot, finXor]
   rw [← finXor_xor, ← finXor_xor]
   refine finXor_congr (fun i => ?_)
-  have hi : i = encodePair (splitIdx i) := (encodePair_splitIdx i).symm
-  generalize splitIdx i = w at hi ⊢
+  have hi : i = finPairEncode (finPairSplit i) := (finPairEncode_split i).symm
+  generalize finPairSplit i = w at hi ⊢
   have hdisj := star3_arms_disjoint m q0 q1 q2 w
   unfold star3Kernel star3KernelSite; dsimp only
-  rw [hi, splitIdx_encodePair]
+  rw [hi, finPairSplit_encode]
   by_cases hC : w = starCenter m
   · have ⟨_, hn1, hn2⟩ := hdisj.1 hC
     subst hC
@@ -3178,7 +2824,7 @@ theorem clean_triple_local_ghz_decomp {m K : Nat} (C : BoundedLightCone2D (starL
 
 /-- Number of the 4 valid GHZ inputs on which `C` solves `star3HLF m q0 q1 q2`. -/
 def star3WinCount {m K : Nat} (C : BoundedLightCone2D (starL m) K) (q0 q1 q2 : QBox m) : Nat :=
-  finNatSum (fun k : Fin 4 =>
+  finSum (fun k : Fin 4 =>
     let t := ghzValidTriple k
     bNat (solvesHLFBool (star3HLF m q0 q1 q2 t.1 t.2.1 t.2.2)
       (C.eval (star3HLF m q0 q1 q2 t.1 t.2.1 t.2.2))))
@@ -3190,7 +2836,7 @@ theorem clean_triple_wins_at_most_three {m K : Nat} (C : BoundedLightCone2D (sta
   obtain ⟨f0, f1, f2, hloc⟩ := clean_triple_local_ghz_decomp C q0 q1 q2 hclean
   have hle : star3WinCount C q0 q1 q2 ≤ localGHZWinCount f0 f1 f2 := by
     unfold star3WinCount localGHZWinCount
-    refine finNatSum_le (fun k => ?_)
+    refine finSum_nat_le (fun k => ?_)
     dsimp only
     let t := ghzValidTriple k
     have hval := ghzValidTriple_valid k
@@ -3220,7 +2866,7 @@ theorem clean_triple_refutes_deterministic {m K : Nat} (C : BoundedLightCone2D (
     intro hall
     have h4 : star3WinCount C q0 q1 q2 = 4 := by
       unfold star3WinCount
-      rw [finNatSum_congr (g := fun _ => 1) (fun k => by dsimp only; rw [hall k]; rfl), finNatSum_const]
+      rw [finSum_nat_congr (g := fun _ => 1) (fun k => by dsimp only; rw [hall k]; rfl), finSum_nat_const]
     omega
   -- Constructively inspect all 4 valid triples `0, 1, 2, 3` (zero `Classical.choice`)
   let check := fun k : Fin 4 =>
@@ -3249,14 +2895,14 @@ theorem clean_triple_refutes_deterministic {m K : Nat} (C : BoundedLightCone2D (
     at most once. -/
 private theorem countFinEq_le_one {M : Nat} {α : Type} [DecidableEq α]
     (f : Fin M → α) (hf : ∀ i j, f i = f j → i = j) (a : α) :
-    finNatSum (fun i : Fin M => bNat (decide (f i = a))) ≤ 1 := by
+    finSum (fun i : Fin M => bNat (decide (f i = a))) ≤ 1 := by
   induction M with
   | zero => exact Nat.zero_le 1
   | succ M ih =>
-      simp only [finNatSum]
+      simp only [finSum]
       by_cases hlast : f (Fin.last M) = a
-      · have hpre : finNatSum (fun i : Fin M => bNat (decide (f i.castSucc = a))) = 0 := by
-          refine finNatSum_eq_zero (fun i => ?_)
+      · have hpre : finSum (fun i : Fin M => bNat (decide (f i.castSucc = a))) = 0 := by
+          refine finSum_nat_eq_zero (fun i => ?_)
           have hne : f i.castSucc ≠ a := fun he =>
             Fin.castSucc_ne_last i (hf i.castSucc (Fin.last M) (he.trans hlast.symm))
           simp [hne, bNat]
@@ -3269,11 +2915,11 @@ private theorem countFinEq_le_one {M : Nat} {α : Type} [DecidableEq α]
     for at most `L.length` indices. -/
 theorem countFinHitList_le {M : Nat} {α : Type} [DecidableEq α]
     (f : Fin M → α) (hf : ∀ i j, f i = f j → i = j) (L : List α) :
-    finNatSum (fun i : Fin M => bNat (listHas L (f i))) ≤ L.length := by
+    finSum (fun i : Fin M => bNat (listHas L (f i))) ≤ L.length := by
   induction L with
   | nil =>
-      have h0 : finNatSum (fun i : Fin M => bNat (listHas ([] : List α) (f i))) = 0 :=
-        finNatSum_eq_zero (fun _ => rfl)
+      have h0 : finSum (fun i : Fin M => bNat (listHas ([] : List α) (f i))) = 0 :=
+        finSum_nat_eq_zero (fun _ => rfl)
       rw [h0]; exact Nat.le_refl 0
   | cons a tl ih =>
       have hstep : ∀ i : Fin M,
@@ -3287,8 +2933,8 @@ theorem countFinHitList_le {M : Nat} {α : Type} [DecidableEq α]
         · have hne : a ≠ f i := Ne.symm h
           rw [decide_eq_false hne, decide_eq_false h, Bool.false_or]
           cases listHas tl (f i) <;> decide
-      have hsum := finNatSum_le hstep
-      rw [finNatSum_add] at hsum
+      have hsum := finSum_nat_le hstep
+      rw [finSum_nat_add] at hsum
       have h1 := countFinEq_le_one f hf a
       simp only [List.length_cons]
       omega
@@ -3299,55 +2945,55 @@ private theorem countFinHitArm_le {m K : Nat} (C : BoundedLightCone2D (starL m) 
     (leaf : QBox m → Grid2DSite (starL m))
     (hleaf : ∀ p q, leaf p = leaf q → p = q)
     (arm : List (Grid2DSite (starL m))) :
-    finNatSum (fun j : Fin (m * m) => bNat (arm.any (fun w => listHas (C.cone w) (leaf (splitIdx j))))) ≤
+    finSum (fun j : Fin (m * m) => bNat (arm.any (fun w => listHas (C.cone w) (leaf (finPairSplit j))))) ≤
       arm.length * K := by
   induction arm with
   | nil =>
-      have h0 : finNatSum (fun j : Fin (m * m) =>
-          bNat (([] : List (Grid2DSite (starL m))).any (fun w => listHas (C.cone w) (leaf (splitIdx j))))) = 0 :=
-        finNatSum_eq_zero (fun _ => rfl)
+      have h0 : finSum (fun j : Fin (m * m) =>
+          bNat (([] : List (Grid2DSite (starL m))).any (fun w => listHas (C.cone w) (leaf (finPairSplit j))))) = 0 :=
+        finSum_nat_eq_zero (fun _ => rfl)
       rw [h0]; exact Nat.zero_le _
   | cons w tl ih =>
       have hstep : ∀ j : Fin (m * m),
-          bNat ((w :: tl).any (fun u => listHas (C.cone u) (leaf (splitIdx j)))) ≤
-          bNat (listHas (C.cone w) (leaf (splitIdx j))) +
-          bNat (tl.any (fun u => listHas (C.cone u) (leaf (splitIdx j)))) := by
+          bNat ((w :: tl).any (fun u => listHas (C.cone u) (leaf (finPairSplit j)))) ≤
+          bNat (listHas (C.cone w) (leaf (finPairSplit j))) +
+          bNat (tl.any (fun u => listHas (C.cone u) (leaf (finPairSplit j)))) := by
         intro j; simp only [List.any_cons]
-        cases listHas (C.cone w) (leaf (splitIdx j)) <;>
-        cases tl.any (fun u => listHas (C.cone u) (leaf (splitIdx j))) <;> decide
-      have hsum := finNatSum_le hstep
-      rw [finNatSum_add] at hsum
-      have hinj : ∀ i j : Fin (m * m), leaf (splitIdx i) = leaf (splitIdx j) → i = j := by
+        cases listHas (C.cone w) (leaf (finPairSplit j)) <;>
+        cases tl.any (fun u => listHas (C.cone u) (leaf (finPairSplit j))) <;> decide
+      have hsum := finSum_nat_le hstep
+      rw [finSum_nat_add] at hsum
+      have hinj : ∀ i j : Fin (m * m), leaf (finPairSplit i) = leaf (finPairSplit j) → i = j := by
         intro i j h; have hs := hleaf _ _ h
-        rw [← encodePair_splitIdx i, ← encodePair_splitIdx j, hs]
-      have hw : finNatSum (fun j : Fin (m * m) => bNat (listHas (C.cone w) (leaf (splitIdx j)))) ≤ K :=
-        Nat.le_trans (countFinHitList_le (fun j => leaf (splitIdx j)) hinj (C.cone w)) (C.cone_le w)
+        rw [← finPairEncode_split i, ← finPairEncode_split j, hs]
+      have hw : finSum (fun j : Fin (m * m) => bNat (listHas (C.cone w) (leaf (finPairSplit j)))) ≤ K :=
+        Nat.le_trans (countFinHitList_le (fun j => leaf (finPairSplit j)) hinj (C.cone w)) (C.cone_le w)
       simp only [List.length_cons, Nat.succ_mul]
       omega
 
 /-- Total number of bad triples `(q0, q1, q2) ∈ (QBox m)³` (`m^6` total triples). -/
 def badTripleCount {m K : Nat} (C : BoundedLightCone2D (starL m) K) : Nat :=
-  finNatSum (fun i0 : Fin (m * m) =>
-    finNatSum (fun i1 : Fin (m * m) =>
-      finNatSum (fun i2 : Fin (m * m) =>
-        bNat (isBadTriple C (splitIdx i0) (splitIdx i1) (splitIdx i2)))))
+  finSum (fun i0 : Fin (m * m) =>
+    finSum (fun i1 : Fin (m * m) =>
+      finSum (fun i2 : Fin (m * m) =>
+        bNat (isBadTriple C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2)))))
 
 /-- Total number of clean triples `(q0, q1, q2) ∈ (QBox m)³`. -/
 def cleanTripleCount {m K : Nat} (C : BoundedLightCone2D (starL m) K) : Nat :=
-  finNatSum (fun i0 : Fin (m * m) =>
-    finNatSum (fun i1 : Fin (m * m) =>
-      finNatSum (fun i2 : Fin (m * m) =>
-        bNat (isCleanTriple C (splitIdx i0) (splitIdx i1) (splitIdx i2)))))
+  finSum (fun i0 : Fin (m * m) =>
+    finSum (fun i1 : Fin (m * m) =>
+      finSum (fun i2 : Fin (m * m) =>
+        bNat (isCleanTriple C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2)))))
 
 theorem clean_add_bad_eq_m6 {m K : Nat} (C : BoundedLightCone2D (starL m) K) :
     cleanTripleCount C + badTripleCount C = m ^ 6 := by
   unfold cleanTripleCount badTripleCount isCleanTriple
-  simp only [← finNatSum_add]
+  simp only [← finSum_nat_add]
   have h1 : ∀ i0 i1 i2 : Fin (m * m),
-      bNat (!(isBadTriple C (splitIdx i0) (splitIdx i1) (splitIdx i2))) +
-      bNat (isBadTriple C (splitIdx i0) (splitIdx i1) (splitIdx i2)) = 1 := by
-    intro i0 i1 i2; cases isBadTriple C (splitIdx i0) (splitIdx i1) (splitIdx i2) <;> rfl
-  simp only [h1, finNatSum_const, Nat.mul_one]
+      bNat (!(isBadTriple C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2))) +
+      bNat (isBadTriple C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2)) = 1 := by
+    intro i0 i1 i2; cases isBadTriple C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2) <;> rfl
+  simp only [h1, finSum_nat_const, Nat.mul_one]
   have hpow : m * m * (m * m * (m * m)) = m ^ 6 := by
     simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul]; ac_rfl
   exact hpow
@@ -3360,166 +3006,76 @@ theorem badTripleCount_le {m K : Nat} (C : BoundedLightCone2D (starL m) K) :
   have bOr_le : ∀ a b : Bool, bNat (a || b) ≤ bNat a + bNat b := by
     intro a b; cases a <;> cases b <;> decide
   have hpt : ∀ i0 i1 i2 : Fin (m * m),
-      bNat (isBadTriple C (splitIdx i0) (splitIdx i1) (splitIdx i2)) ≤
-      bNat (listHas (C.cone (starCenter m)) (leaf0 m (splitIdx i0))) +
-      bNat (listHas (C.cone (starCenter m)) (leaf1 m (splitIdx i1))) +
-      bNat (listHas (C.cone (starCenter m)) (leaf2 m (splitIdx i2))) +
-      bNat ((arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1)))) +
-      bNat ((arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2)))) +
-      bNat ((arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf0 m (splitIdx i0)))) +
-      bNat ((arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2)))) +
-      bNat ((arm2List m (splitIdx i2)).any (fun w => listHas (C.cone w) (leaf0 m (splitIdx i0)))) +
-      bNat ((arm2List m (splitIdx i2)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1)))) := by
+      bNat (isBadTriple C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2)) ≤
+      bNat (listHas (C.cone (starCenter m)) (leaf0 m (finPairSplit i0))) +
+      bNat (listHas (C.cone (starCenter m)) (leaf1 m (finPairSplit i1))) +
+      bNat (listHas (C.cone (starCenter m)) (leaf2 m (finPairSplit i2))) +
+      bNat ((arm0List m (finPairSplit i0)).any (fun w => listHas (C.cone w) (leaf1 m (finPairSplit i1)))) +
+      bNat ((arm0List m (finPairSplit i0)).any (fun w => listHas (C.cone w) (leaf2 m (finPairSplit i2)))) +
+      bNat ((arm1List m (finPairSplit i1)).any (fun w => listHas (C.cone w) (leaf0 m (finPairSplit i0)))) +
+      bNat ((arm1List m (finPairSplit i1)).any (fun w => listHas (C.cone w) (leaf2 m (finPairSplit i2)))) +
+      bNat ((arm2List m (finPairSplit i2)).any (fun w => listHas (C.cone w) (leaf0 m (finPairSplit i0)))) +
+      bNat ((arm2List m (finPairSplit i2)).any (fun w => listHas (C.cone w) (leaf1 m (finPairSplit i1)))) := by
     intro i0 i1 i2; unfold isBadTriple
-    have h1 := bOr_le (listHas (C.cone (starCenter m)) (leaf0 m (splitIdx i0)) ||
-        listHas (C.cone (starCenter m)) (leaf1 m (splitIdx i1)) ||
-        listHas (C.cone (starCenter m)) (leaf2 m (splitIdx i2)) ||
-        (arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1))) ||
-        (arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2))) ||
-        (arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf0 m (splitIdx i0))) ||
-        (arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2))) ||
-        (arm2List m (splitIdx i2)).any (fun w => listHas (C.cone w) (leaf0 m (splitIdx i0))))
-        ((arm2List m (splitIdx i2)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1))))
-    have h2 := bOr_le (listHas (C.cone (starCenter m)) (leaf0 m (splitIdx i0)) ||
-        listHas (C.cone (starCenter m)) (leaf1 m (splitIdx i1)) ||
-        listHas (C.cone (starCenter m)) (leaf2 m (splitIdx i2)) ||
-        (arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1))) ||
-        (arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2))) ||
-        (arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf0 m (splitIdx i0))) ||
-        (arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2))))
-        ((arm2List m (splitIdx i2)).any (fun w => listHas (C.cone w) (leaf0 m (splitIdx i0))))
-    have h3 := bOr_le (listHas (C.cone (starCenter m)) (leaf0 m (splitIdx i0)) ||
-        listHas (C.cone (starCenter m)) (leaf1 m (splitIdx i1)) ||
-        listHas (C.cone (starCenter m)) (leaf2 m (splitIdx i2)) ||
-        (arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1))) ||
-        (arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2))) ||
-        (arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf0 m (splitIdx i0))))
-        ((arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2))))
-    have h4 := bOr_le (listHas (C.cone (starCenter m)) (leaf0 m (splitIdx i0)) ||
-        listHas (C.cone (starCenter m)) (leaf1 m (splitIdx i1)) ||
-        listHas (C.cone (starCenter m)) (leaf2 m (splitIdx i2)) ||
-        (arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1))) ||
-        (arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2))))
-        ((arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf0 m (splitIdx i0))))
-    have h5 := bOr_le (listHas (C.cone (starCenter m)) (leaf0 m (splitIdx i0)) ||
-        listHas (C.cone (starCenter m)) (leaf1 m (splitIdx i1)) ||
-        listHas (C.cone (starCenter m)) (leaf2 m (splitIdx i2)) ||
-        (arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1))))
-        ((arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2))))
-    have h6 := bOr_le (listHas (C.cone (starCenter m)) (leaf0 m (splitIdx i0)) ||
-        listHas (C.cone (starCenter m)) (leaf1 m (splitIdx i1)) ||
-        listHas (C.cone (starCenter m)) (leaf2 m (splitIdx i2)))
-        ((arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1))))
-    have h7 := bOr_le (listHas (C.cone (starCenter m)) (leaf0 m (splitIdx i0)) ||
-        listHas (C.cone (starCenter m)) (leaf1 m (splitIdx i1)))
-        (listHas (C.cone (starCenter m)) (leaf2 m (splitIdx i2)))
-    have h8 := bOr_le (listHas (C.cone (starCenter m)) (leaf0 m (splitIdx i0)))
-        (listHas (C.cone (starCenter m)) (leaf1 m (splitIdx i1)))
-    omega
-  have hsum := finNatSum_le (fun i0 => finNatSum_le (fun i1 => finNatSum_le (fun i2 => hpt i0 i1 i2)))
-  simp only [finNatSum_add] at hsum
-  -- Bound each of the 9 triple sums cleanly.
-  have hinj0 : ∀ i j : Fin (m * m), leaf0 m (splitIdx i) = leaf0 m (splitIdx j) → i = j := fun i j h => by
-    have := leaf0_inj m h; rw [← encodePair_splitIdx i, ← encodePair_splitIdx j, this]
-  have hinj1 : ∀ i j : Fin (m * m), leaf1 m (splitIdx i) = leaf1 m (splitIdx j) → i = j := fun i j h => by
-    have := leaf1_inj m h; rw [← encodePair_splitIdx i, ← encodePair_splitIdx j, this]
-  have hinj2 : ∀ i j : Fin (m * m), leaf2 m (splitIdx i) = leaf2 m (splitIdx j) → i = j := fun i j h => by
-    have := leaf2_inj m h; rw [← encodePair_splitIdx i, ← encodePair_splitIdx j, this]
-  have hM4 : m * m * (m * m) = m ^ 4 := by simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul]; ac_rfl
+    repeat (refine Nat.le_trans (bOr_le _ _) (Nat.add_le_add_right ?_ _))
+    exact Nat.le_refl _
+  have hsum := finSum_nat_le (fun i0 => finSum_nat_le (fun i1 => finSum_nat_le (fun i2 => hpt i0 i1 i2)))
+  simp only [finSum_nat_add] at hsum
   have hM5 : m * m * (m * m * (4 * m * K)) = 4 * K * m ^ 5 := by
     simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul]; ac_rfl
   have hKM4 : m * m * (m * m * K) = K * m ^ 4 := by
     simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul]; ac_rfl
-  have hC0 : finNatSum (fun i0 : Fin (m * m) => finNatSum (fun _ : Fin (m * m) => finNatSum (fun _ : Fin (m * m) =>
-      bNat (listHas (C.cone (starCenter m)) (leaf0 m (splitIdx i0)))))) ≤ K * m ^ 4 := by
-    simp only [finNatSum_const, finNatSum_mul_left]
-    have h1 := Nat.le_trans (countFinHitList_le _ hinj0 (C.cone (starCenter m))) (C.cone_le (starCenter m))
-    calc m * m * (m * m * finNatSum (fun i0 => bNat (listHas (C.cone (starCenter m)) (leaf0 m (splitIdx i0)))))
+  have hCenterBound : ∀ (leaf : QBox m → Grid2DSite (starL m)), (∀ p q, leaf p = leaf q → p = q) →
+      m * m * (m * m * finSum (fun i : Fin (m * m) =>
+        bNat (listHas (C.cone (starCenter m)) (leaf (finPairSplit i))))) ≤ K * m ^ 4 := by
+    intro leaf hinj
+    have hinj' : ∀ i j : Fin (m * m), leaf (finPairSplit i) = leaf (finPairSplit j) → i = j := fun i j h => by
+      have := hinj _ _ h; rw [← finPairEncode_split i, ← finPairEncode_split j, this]
+    have h1 := Nat.le_trans (countFinHitList_le _ hinj' (C.cone (starCenter m))) (C.cone_le (starCenter m))
+    calc m * m * (m * m * finSum (fun i => bNat (listHas (C.cone (starCenter m)) (leaf (finPairSplit i)))))
         ≤ m * m * (m * m * K) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ h1)
       _ = K * m ^ 4 := hKM4
-  have hC1 : finNatSum (fun _ : Fin (m * m) => finNatSum (fun i1 : Fin (m * m) => finNatSum (fun _ : Fin (m * m) =>
-      bNat (listHas (C.cone (starCenter m)) (leaf1 m (splitIdx i1)))))) ≤ K * m ^ 4 := by
-    simp only [finNatSum_const, finNatSum_mul_left]
-    have h1 := Nat.le_trans (countFinHitList_le _ hinj1 (C.cone (starCenter m))) (C.cone_le (starCenter m))
-    calc m * m * (m * m * finNatSum (fun i1 => bNat (listHas (C.cone (starCenter m)) (leaf1 m (splitIdx i1)))))
-        ≤ m * m * (m * m * K) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ h1)
-      _ = K * m ^ 4 := hKM4
-  have hC2 : finNatSum (fun _ : Fin (m * m) => finNatSum (fun _ : Fin (m * m) => finNatSum (fun i2 : Fin (m * m) =>
-      bNat (listHas (C.cone (starCenter m)) (leaf2 m (splitIdx i2)))))) ≤ K * m ^ 4 := by
-    simp only [finNatSum_const]
-    have h1 := Nat.le_trans (countFinHitList_le _ hinj2 (C.cone (starCenter m))) (C.cone_le (starCenter m))
-    calc m * m * (m * m * finNatSum (fun i2 => bNat (listHas (C.cone (starCenter m)) (leaf2 m (splitIdx i2)))))
-        ≤ m * m * (m * m * K) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ h1)
-      _ = K * m ^ 4 := hKM4
-  have hA01 : finNatSum (fun i0 : Fin (m * m) => finNatSum (fun i1 : Fin (m * m) => finNatSum (fun _ : Fin (m * m) =>
-      bNat ((arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1))))))) ≤ 4 * K * m ^ 5 := by
-    simp only [finNatSum_const, finNatSum_mul_left]
-    calc m * m * finNatSum (fun i0 => finNatSum (fun i1 =>
-            bNat ((arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1))))))
-        ≤ m * m * finNatSum (fun _ : Fin (m * m) => 4 * m * K) := by
-          refine Nat.mul_le_mul_left _ (finNatSum_le (fun i0 => ?_))
-          exact Nat.le_trans (countFinHitArm_le C (leaf1 m) (fun _ _ h => leaf1_inj m h) (arm0List m (splitIdx i0)))
-            (Nat.mul_le_mul_right K (arm0List_length_le m (splitIdx i0)))
-      _ = m * m * (m * m * (4 * m * K)) := by rw [finNatSum_const]
+  have hArmBound : ∀ (arm : QBox m → List (Grid2DSite (starL m))) (leaf : QBox m → Grid2DSite (starL m)),
+      (∀ q, (arm q).length ≤ 4 * m) → (∀ p q, leaf p = leaf q → p = q) →
+      m * m * finSum (fun i : Fin (m * m) => finSum (fun j : Fin (m * m) =>
+        bNat ((arm (finPairSplit i)).any (fun w => listHas (C.cone w) (leaf (finPairSplit j)))))) ≤
+        4 * K * m ^ 5 := by
+    intro arm leaf hlen hinj
+    calc m * m * finSum (fun i => finSum (fun j =>
+            bNat ((arm (finPairSplit i)).any (fun w => listHas (C.cone w) (leaf (finPairSplit j))))))
+        ≤ m * m * finSum (fun _ : Fin (m * m) => 4 * m * K) :=
+          Nat.mul_le_mul_left _ (finSum_nat_le (fun i =>
+            Nat.le_trans (countFinHitArm_le C leaf hinj (arm (finPairSplit i)))
+              (Nat.mul_le_mul_right K (hlen (finPairSplit i)))))
+      _ = m * m * (m * m * (4 * m * K)) := by rw [finSum_nat_const]
       _ = 4 * K * m ^ 5 := hM5
-  have hA02 : finNatSum (fun i0 : Fin (m * m) => finNatSum (fun _ : Fin (m * m) => finNatSum (fun i2 : Fin (m * m) =>
-      bNat ((arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2))))))) ≤ 4 * K * m ^ 5 := by
-    simp only [finNatSum_const, finNatSum_mul_left]
-    calc m * m * finNatSum (fun i0 => finNatSum (fun i2 =>
-            bNat ((arm0List m (splitIdx i0)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2))))))
-        ≤ m * m * finNatSum (fun _ : Fin (m * m) => 4 * m * K) := by
-          refine Nat.mul_le_mul_left _ (finNatSum_le (fun i0 => ?_))
-          exact Nat.le_trans (countFinHitArm_le C (leaf2 m) (fun _ _ h => leaf2_inj m h) (arm0List m (splitIdx i0)))
-            (Nat.mul_le_mul_right K (arm0List_length_le m (splitIdx i0)))
-      _ = m * m * (m * m * (4 * m * K)) := by rw [finNatSum_const]
-      _ = 4 * K * m ^ 5 := hM5
-  have hA10 : finNatSum (fun i0 : Fin (m * m) => finNatSum (fun i1 : Fin (m * m) => finNatSum (fun _ : Fin (m * m) =>
-      bNat ((arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf0 m (splitIdx i0))))))) ≤ 4 * K * m ^ 5 := by
-    simp only [finNatSum_const, finNatSum_mul_left]
-    rw [finNatSum_comm]
-    calc m * m * finNatSum (fun i1 => finNatSum (fun i0 =>
-            bNat ((arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf0 m (splitIdx i0))))))
-        ≤ m * m * finNatSum (fun _ : Fin (m * m) => 4 * m * K) := by
-          refine Nat.mul_le_mul_left _ (finNatSum_le (fun i1 => ?_))
-          exact Nat.le_trans (countFinHitArm_le C (leaf0 m) (fun _ _ h => leaf0_inj m h) (arm1List m (splitIdx i1)))
-            (Nat.mul_le_mul_right K (arm1List_length_le m (splitIdx i1)))
-      _ = m * m * (m * m * (4 * m * K)) := by rw [finNatSum_const]
-      _ = 4 * K * m ^ 5 := hM5
-  have hA12 : finNatSum (fun _ : Fin (m * m) => finNatSum (fun i1 : Fin (m * m) => finNatSum (fun i2 : Fin (m * m) =>
-      bNat ((arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2))))))) ≤ 4 * K * m ^ 5 := by
-    simp only [finNatSum_const]
-    calc m * m * finNatSum (fun i1 => finNatSum (fun i2 =>
-            bNat ((arm1List m (splitIdx i1)).any (fun w => listHas (C.cone w) (leaf2 m (splitIdx i2))))))
-        ≤ m * m * finNatSum (fun _ : Fin (m * m) => 4 * m * K) := by
-          refine Nat.mul_le_mul_left _ (finNatSum_le (fun i1 => ?_))
-          exact Nat.le_trans (countFinHitArm_le C (leaf2 m) (fun _ _ h => leaf2_inj m h) (arm1List m (splitIdx i1)))
-            (Nat.mul_le_mul_right K (arm1List_length_le m (splitIdx i1)))
-      _ = m * m * (m * m * (4 * m * K)) := by rw [finNatSum_const]
-      _ = 4 * K * m ^ 5 := hM5
-  have hA20 : finNatSum (fun i0 : Fin (m * m) => finNatSum (fun _ : Fin (m * m) => finNatSum (fun i2 : Fin (m * m) =>
-      bNat ((arm2List m (splitIdx i2)).any (fun w => listHas (C.cone w) (leaf0 m (splitIdx i0))))))) ≤ 4 * K * m ^ 5 := by
-    simp only [finNatSum_const, finNatSum_mul_left]
-    rw [finNatSum_comm]
-    calc m * m * finNatSum (fun i2 => finNatSum (fun i0 =>
-            bNat ((arm2List m (splitIdx i2)).any (fun w => listHas (C.cone w) (leaf0 m (splitIdx i0))))))
-        ≤ m * m * finNatSum (fun _ : Fin (m * m) => 4 * m * K) := by
-          refine Nat.mul_le_mul_left _ (finNatSum_le (fun i2 => ?_))
-          exact Nat.le_trans (countFinHitArm_le C (leaf0 m) (fun _ _ h => leaf0_inj m h) (arm2List m (splitIdx i2)))
-            (Nat.mul_le_mul_right K (arm2List_length_le m (splitIdx i2)))
-      _ = m * m * (m * m * (4 * m * K)) := by rw [finNatSum_const]
-      _ = 4 * K * m ^ 5 := hM5
-  have hA21 : finNatSum (fun _ : Fin (m * m) => finNatSum (fun i1 : Fin (m * m) => finNatSum (fun i2 : Fin (m * m) =>
-      bNat ((arm2List m (splitIdx i2)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1))))))) ≤ 4 * K * m ^ 5 := by
-    simp only [finNatSum_const]
-    rw [finNatSum_comm]
-    calc m * m * finNatSum (fun i2 => finNatSum (fun i1 =>
-            bNat ((arm2List m (splitIdx i2)).any (fun w => listHas (C.cone w) (leaf1 m (splitIdx i1))))))
-        ≤ m * m * finNatSum (fun _ : Fin (m * m) => 4 * m * K) := by
-          refine Nat.mul_le_mul_left _ (finNatSum_le (fun i2 => ?_))
-          exact Nat.le_trans (countFinHitArm_le C (leaf1 m) (fun _ _ h => leaf1_inj m h) (arm2List m (splitIdx i2)))
-            (Nat.mul_le_mul_right K (arm2List_length_le m (splitIdx i2)))
-      _ = m * m * (m * m * (4 * m * K)) := by rw [finNatSum_const]
-      _ = 4 * K * m ^ 5 := hM5
+  have hC0 : finSum (fun i0 : Fin (m * m) => finSum (fun _ : Fin (m * m) => finSum (fun _ : Fin (m * m) =>
+      bNat (listHas (C.cone (starCenter m)) (leaf0 m (finPairSplit i0)))))) ≤ K * m ^ 4 := by
+    simp only [finSum_nat_const, finSum_nat_mul_left]; exact hCenterBound (leaf0 m) (fun _ _ => leaf0_inj m)
+  have hC1 : finSum (fun _ : Fin (m * m) => finSum (fun i1 : Fin (m * m) => finSum (fun _ : Fin (m * m) =>
+      bNat (listHas (C.cone (starCenter m)) (leaf1 m (finPairSplit i1)))))) ≤ K * m ^ 4 := by
+    simp only [finSum_nat_const, finSum_nat_mul_left]; exact hCenterBound (leaf1 m) (fun _ _ => leaf1_inj m)
+  have hC2 : finSum (fun _ : Fin (m * m) => finSum (fun _ : Fin (m * m) => finSum (fun i2 : Fin (m * m) =>
+      bNat (listHas (C.cone (starCenter m)) (leaf2 m (finPairSplit i2)))))) ≤ K * m ^ 4 := by
+    simp only [finSum_nat_const]; exact hCenterBound (leaf2 m) (fun _ _ => leaf2_inj m)
+  have hA01 : finSum (fun i0 : Fin (m * m) => finSum (fun i1 : Fin (m * m) => finSum (fun _ : Fin (m * m) =>
+      bNat ((arm0List m (finPairSplit i0)).any (fun w => listHas (C.cone w) (leaf1 m (finPairSplit i1))))))) ≤ 4 * K * m ^ 5 := by
+    simp only [finSum_nat_const, finSum_nat_mul_left]; exact hArmBound (arm0List m) (leaf1 m) (arm0List_length_le m) (fun _ _ => leaf1_inj m)
+  have hA02 : finSum (fun i0 : Fin (m * m) => finSum (fun _ : Fin (m * m) => finSum (fun i2 : Fin (m * m) =>
+      bNat ((arm0List m (finPairSplit i0)).any (fun w => listHas (C.cone w) (leaf2 m (finPairSplit i2))))))) ≤ 4 * K * m ^ 5 := by
+    simp only [finSum_nat_const, finSum_nat_mul_left]; exact hArmBound (arm0List m) (leaf2 m) (arm0List_length_le m) (fun _ _ => leaf2_inj m)
+  have hA10 : finSum (fun i0 : Fin (m * m) => finSum (fun i1 : Fin (m * m) => finSum (fun _ : Fin (m * m) =>
+      bNat ((arm1List m (finPairSplit i1)).any (fun w => listHas (C.cone w) (leaf0 m (finPairSplit i0))))))) ≤ 4 * K * m ^ 5 := by
+    simp only [finSum_nat_const, finSum_nat_mul_left]; rw [finSum_nat_comm]; exact hArmBound (arm1List m) (leaf0 m) (arm1List_length_le m) (fun _ _ => leaf0_inj m)
+  have hA12 : finSum (fun _ : Fin (m * m) => finSum (fun i1 : Fin (m * m) => finSum (fun i2 : Fin (m * m) =>
+      bNat ((arm1List m (finPairSplit i1)).any (fun w => listHas (C.cone w) (leaf2 m (finPairSplit i2))))))) ≤ 4 * K * m ^ 5 := by
+    simp only [finSum_nat_const]; exact hArmBound (arm1List m) (leaf2 m) (arm1List_length_le m) (fun _ _ => leaf2_inj m)
+  have hA20 : finSum (fun i0 : Fin (m * m) => finSum (fun _ : Fin (m * m) => finSum (fun i2 : Fin (m * m) =>
+      bNat ((arm2List m (finPairSplit i2)).any (fun w => listHas (C.cone w) (leaf0 m (finPairSplit i0))))))) ≤ 4 * K * m ^ 5 := by
+    simp only [finSum_nat_const, finSum_nat_mul_left]; rw [finSum_nat_comm]; exact hArmBound (arm2List m) (leaf0 m) (arm2List_length_le m) (fun _ _ => leaf0_inj m)
+  have hA21 : finSum (fun _ : Fin (m * m) => finSum (fun i1 : Fin (m * m) => finSum (fun i2 : Fin (m * m) =>
+      bNat ((arm2List m (finPairSplit i2)).any (fun w => listHas (C.cone w) (leaf1 m (finPairSplit i1))))))) ≤ 4 * K * m ^ 5 := by
+    simp only [finSum_nat_const]; rw [finSum_nat_comm]; exact hArmBound (arm2List m) (leaf1 m) (arm2List_length_le m) (fun _ _ => leaf1_inj m)
   have hfinal : badTripleCount C ≤
       K * m ^ 4 + K * m ^ 4 + K * m ^ 4 +
       4 * K * m ^ 5 + 4 * K * m ^ 5 + 4 * K * m ^ 5 +
@@ -3533,18 +3089,6 @@ theorem badTripleCount_le {m K : Nat} (C : BoundedLightCone2D (starL m) K) :
     rw [show 24 * K * m ^ 5 = (4 + 4 + 4 + 4 + 4 + 4) * (K * m ^ 5) by rw [Nat.mul_assoc]]
     simp only [Nat.add_mul, Nat.mul_assoc]
   omega
-
-/-- Constructive search lemma: if `finNatSum g > 0`, extract an index `k` with `g k > 0`. -/
-private theorem exists_pos_of_finNatSum_pos :
-    ∀ {N : Nat} (g : Fin N → Nat), 0 < finNatSum g → ∃ k : Fin N, 0 < g k
-  | 0, _, h => absurd h (Nat.lt_irrefl 0)
-  | N + 1, g, h => by
-      simp only [finNatSum] at h
-      by_cases hlast : 0 < g (Fin.last N)
-      · exact ⟨Fin.last N, hlast⟩
-      · have hpre : 0 < finNatSum (fun i : Fin N => g i.castSucc) := by omega
-        obtain ⟨k, hk⟩ := exists_pos_of_finNatSum_pos (fun i => g i.castSucc) hpre
-        exact ⟨k.castSucc, hk⟩
 
 /-- Threshold arithmetic: `m ≥ 25 * K + 1` guarantees `24 * K * m^5 + 3 * K * m^4 < m^6`. -/
 theorem star3_threshold_lt (m K : Nat) (hm : 25 * K + 1 ≤ m) :
@@ -3575,11 +3119,11 @@ theorem exists_clean_triple_of_large_grid {m K : Nat}
     have hsum := clean_add_bad_eq_m6 C
     have hbad := badTripleCount_le C
     omega
-  obtain ⟨i0, hi0⟩ := exists_pos_of_finNatSum_pos _ hclean_pos
-  obtain ⟨i1, hi1⟩ := exists_pos_of_finNatSum_pos _ hi0
-  obtain ⟨i2, hi2⟩ := exists_pos_of_finNatSum_pos _ hi1
-  refine ⟨splitIdx i0, splitIdx i1, splitIdx i2, ?_⟩
-  cases hc : isCleanTriple C (splitIdx i0) (splitIdx i1) (splitIdx i2)
+  obtain ⟨i0, hi0⟩ := finSum_nat_exists_pos _ hclean_pos
+  obtain ⟨i1, hi1⟩ := finSum_nat_exists_pos _ hi0
+  obtain ⟨i2, hi2⟩ := finSum_nat_exists_pos _ hi1
+  refine ⟨finPairSplit i0, finPairSplit i1, finPairSplit i2, ?_⟩
+  cases hc : isCleanTriple C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2)
   · rw [hc] at hi2; simp [bNat] at hi2
   · rfl
 
@@ -3622,11 +3166,11 @@ theorem rnc0_fixed_cone_max_three_quarters {m K M : Nat} (hm : 25 * K + 1 ≤ m)
     (hdep : ∀ (r : Fin M) (inst1 inst2 : HLFInstance (starL m * starL m)) (w : Grid2DSite (starL m)),
       (∀ i j, i ≠ j → inst1.A i j = inst2.A i j) →
       (∀ i, inst1.b i = inst2.b i) →
-      (∀ u, u ∈ cone w → inst1.A (encodePair u) (encodePair u) = inst2.A (encodePair u) (encodePair u)) →
-      evalR r inst1 (encodePair w) = evalR r inst2 (encodePair w)) :
+      (∀ u, u ∈ cone w → inst1.A (finPairEncode u) (finPairEncode u) = inst2.A (finPairEncode u) (finPairEncode u)) →
+      evalR r inst1 (finPairEncode w) = evalR r inst2 (finPairEncode w)) :
     ∃ (q0 q1 q2 : QBox m),
-      finNatSum (fun r : Fin M =>
-        finNatSum (fun k : Fin 4 =>
+      finSum (fun r : Fin M =>
+        finSum (fun k : Fin 4 =>
           let t := ghzValidTriple k
           bNat (solvesHLFBool (star3HLF m q0 q1 q2 t.1 t.2.1 t.2.2)
             (evalR r (star3HLF m q0 q1 q2 t.1 t.2.1 t.2.2))))) ≤ 3 * M := by
@@ -3636,24 +3180,24 @@ theorem rnc0_fixed_cone_max_three_quarters {m K M : Nat} (hm : 25 * K + 1 ≤ m)
   obtain ⟨q0, q1, q2, hclean⟩ := exists_clean_triple_of_large_grid C0 (star3_threshold_lt m K hm)
   refine ⟨q0, q1, q2, ?_⟩
   have hperR : ∀ r : Fin M,
-      finNatSum (fun k : Fin 4 =>
+      finSum (fun k : Fin 4 =>
         let t := ghzValidTriple k
         bNat (solvesHLFBool (star3HLF m q0 q1 q2 t.1 t.2.1 t.2.2)
           (evalR r (star3HLF m q0 q1 q2 t.1 t.2.1 t.2.2)))) ≤ 3 := by
     intro r
     let Cr : BoundedLightCone2D (starL m) K := ⟨evalR r, cone, hcone_le, hdep r⟩
     exact clean_triple_wins_at_most_three Cr q0 q1 q2 hclean
-  calc finNatSum (fun r : Fin M => _)
-      ≤ finNatSum (fun _ : Fin M => 3) := finNatSum_le hperR
-    _ = M * 3 := finNatSum_const 3
+  calc finSum (fun r : Fin M => _)
+      ≤ finSum (fun _ : Fin M => 3) := finSum_nat_le hperR
+    _ = M * 3 := finSum_nat_const M 3
     _ = 3 * M := Nat.mul_comm M 3
 
 /-- Total wins of a `BoundedLightCone2D` circuit across all `4 * m^6` uniform star `2D-HLF` instances. -/
 def star3TotalWins {m K : Nat} (C : BoundedLightCone2D (starL m) K) : Nat :=
-  finNatSum (fun i0 : Fin (m * m) =>
-    finNatSum (fun i1 : Fin (m * m) =>
-      finNatSum (fun i2 : Fin (m * m) =>
-        star3WinCount C (splitIdx i0) (splitIdx i1) (splitIdx i2))))
+  finSum (fun i0 : Fin (m * m) =>
+    finSum (fun i1 : Fin (m * m) =>
+      finSum (fun i2 : Fin (m * m) =>
+        star3WinCount C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2))))
 
 /-- **Flagship Theorem 3 — Average-Case `NC^0` Ceiling on Uniform Star `2D-HLF`
     (`nc0_average_case_2d_hlf_bound`)**:
@@ -3664,24 +3208,24 @@ def star3TotalWins {m K : Nat} (C : BoundedLightCone2D (starL m) K) : Nat :=
 theorem nc0_average_case_2d_hlf_bound {m K : Nat} (C : BoundedLightCone2D (starL m) K) :
     star3TotalWins C ≤ 3 * m ^ 6 + 24 * K * m ^ 5 + 3 * K * m ^ 4 := by
   have hpt : ∀ i0 i1 i2 : Fin (m * m),
-      star3WinCount C (splitIdx i0) (splitIdx i1) (splitIdx i2) ≤
-      3 + bNat (isBadTriple C (splitIdx i0) (splitIdx i1) (splitIdx i2)) := by
+      star3WinCount C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2) ≤
+      3 + bNat (isBadTriple C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2)) := by
     intro i0 i1 i2
-    cases hb : isBadTriple C (splitIdx i0) (splitIdx i1) (splitIdx i2) with
+    cases hb : isBadTriple C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2) with
     | false =>
-        have hclean : isCleanTriple C (splitIdx i0) (splitIdx i1) (splitIdx i2) = true := by
+        have hclean : isCleanTriple C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2) = true := by
           unfold isCleanTriple; rw [hb]; rfl
         have hle := clean_triple_wins_at_most_three C _ _ _ hclean
         simp only [bNat, Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
         exact hle
     | true =>
-        have h4 : star3WinCount C (splitIdx i0) (splitIdx i1) (splitIdx i2) ≤ 4 := by
+        have h4 : star3WinCount C (finPairSplit i0) (finPairSplit i1) (finPairSplit i2) ≤ 4 := by
           unfold star3WinCount
-          calc finNatSum _ ≤ finNatSum (fun _ : Fin 4 => 1) := finNatSum_le (fun _ => bNat_le_one _)
-            _ = 4 := by rw [finNatSum_const]
+          calc finSum _ ≤ finSum (fun _ : Fin 4 => 1) := finSum_nat_le (fun _ => bNat_le_one _)
+            _ = 4 := by rw [finSum_nat_const]
         simp only [bNat, ↓reduceIte]; omega
-  have hsum := finNatSum_le (fun i0 => finNatSum_le (fun i1 => finNatSum_le (fun i2 => hpt i0 i1 i2)))
-  simp only [finNatSum_add, finNatSum_const] at hsum
+  have hsum := finSum_nat_le (fun i0 => finSum_nat_le (fun i1 => finSum_nat_le (fun i2 => hpt i0 i1 i2)))
+  simp only [finSum_nat_add, finSum_nat_const] at hsum
   have h3m6 : m * m * (m * m * (m * m * 3)) = 3 * m ^ 6 := by
     simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul]; ac_rfl
   have hbad := badTripleCount_le C
@@ -3714,7 +3258,7 @@ theorem rnc0_mixture_average_case_2d_hlf_bound {R : Type} [LinearOrderedCommRing
     rw [← finSum_mul_left]
     refine finSum_le_finSum (fun s => ?_)
     rw [mul_comm (natCast _) (w s)]
-    exact mul_le_mul_of_nonneg_left_ord (hw s)
+    exact mul_le_mul_of_nonneg_left (hw s)
       (natCast_le (nc0_average_case_2d_hlf_bound (F s).toBoundedLightCone))
   refine ⟨hmain, fun hm => ?_⟩
   have hnat : 8 * (3 * m ^ 6 + 24 * 2 ^ d * m ^ 5 + 3 * 2 ^ d * m ^ 4) ≤ 7 * (4 * m ^ 6) := by
@@ -3726,11 +3270,11 @@ theorem rnc0_mixture_average_case_2d_hlf_bound {R : Type} [LinearOrderedCommRing
       have hb : 3 * (2 * 2 ^ d) * m ^ 4 = 2 * (3 * 2 ^ d * m ^ 4) := by ac_rfl
       rw [ha, hb, ← Nat.mul_add]
     omega
-  have h1 := mul_le_mul_of_nonneg_left_ord (natCast_nonneg 8) hmain
+  have h1 := mul_le_mul_of_nonneg_left (natCast_nonneg 8) hmain
   have h2 : le (natCast 8 * (natCast (3 * m ^ 6 + 24 * 2 ^ d * m ^ 5 + 3 * 2 ^ d * m ^ 4) * finSum w))
       (natCast (7 * (4 * m ^ 6)) * finSum w) := by
     rw [← mul_assoc, ← natCast_mul]
-    exact mul_le_mul_of_nonneg_right_ord (natCast_le hnat) (finSum_nonneg hw)
+    exact mul_le_mul_of_nonneg_right (natCast_le hnat) (finSum_nonneg hw)
   exact le_trans h1 h2
 
 end NC0LowerBound

@@ -2,7 +2,7 @@
 //! cubic-bent Walsh discrepancy scanner and exact `u128` / golden-ring `Z[phi]` `k`-design
 //! Impostor Hierarchy (`k = 1` `B_{2^n}`, `k = 2` `Cl_m(3)`, `k = 3` `Cl_n(2)`, `k = 5` `2I < SU(2)`).
 
-use crate::dvr_snf::SplitMix64;
+use crate::common::SplitMix64;
 
 // ============================================================================
 // Part 1: GL-Masked + Affine-Masked Cubic-Bent Sampler & u64 Walsh Scanner

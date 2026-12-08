@@ -9,7 +9,7 @@ Companion Lean 4 formalization: `lean/PvPCore/WAYCatalytic.lean` (`41` theorems,
 `PvPCore/WAYCatalytic.lean` establishes a reusable bipartite operator and density-matrix calculus over any commutative ring `CommRingOps R` (and ordered ring `LinearOrderedCommRing R`, instantiated constructively by `Int`, `DyadicQ = Z[1/√2]`, and `ZPhi = Z[φ]`):
 
 1. **Division-Free Product Fubini & Kronecker Algebra (`finSum_prod_encodePair`, `matKron`)**:
-   Every witness in `Fin (dS * dC)` constructively witnesses `0 < dC` (`pos_right_of_fin_mul`), providing a total inverse `splitIdx : Fin (dS * dC) → Fin dS × Fin dC` to `encodePair`. Structural induction on `dS` via `finSum_split` proves the universal nested-sum identity (`finSum_prod_encodePair`) for all `dS, dC : Nat` (including `0`) with zero division/modulo arithmetic:
+   Every witness in `Fin (dS * dC)` constructively witnesses `0 < dC` (`PvPCore.finProd_pos_right` in `FinProd.lean`), providing a total inverse `splitIdx : Fin (dS * dC) → Fin dS × Fin dC` to `encodePair`. Structural induction on `dS` via `finSum_split` proves the universal nested-sum identity (`finSum_prod_encodePair`) for all `dS, dC : Nat` (including `0`) with zero division/modulo arithmetic:
    $$\sum_{u \in \mathrm{Fin}(d_S d_C)} f(u) = \sum_{i \in \mathrm{Fin}(d_S)} \sum_{\tau \in \mathrm{Fin}(d_C)} f(\mathrm{enc}(i, \tau)).$$
    From this follow rectangular mixed-product multiplicativity `(A ⊗ B)(C ⊗ D) = (AC) ⊗ (BD)` (`matKron_mul`), transpose/trace compatibility (`transpose_matKron`, `matTrace_matKron`), and tensor ket identities (`matVec_matKron`, `ketDot_vecKron`, `matKron_projKet`).
 2. **Partial-Trace Expectation Law & Charge Conservation (`trace_additiveCharge_decomp`, `conserved_charge_trace_invariant`)**:

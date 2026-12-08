@@ -107,7 +107,7 @@ In sharp contrast to Archimedean polynomial moments like `ipr4Sum` (and Pauli sp
 
 1. **Computable Floor Rounder (`natSqrt`, `intFloorSqrt2`, `roundDyadic`)**:
    To avoid `Classical.choice` while rounding arbitrary elements $q = (a + b\sqrt{2})/(\sqrt{2})^k \in \mathtt{DyadicQ}$ to precision $2^{-\tau}$, we implement computable integer square-root `natSqrt` ($s^2 \le n < (s+1)^2$, `natSqrt_spec`) and exact signed floor `intFloorSqrt2 b = ⌊b\sqrt{2}⌋` (`intFloorSqrt2_spec`: $t \le b\sqrt{2} < t + 1$, verified via quadratic sign discrimination without real numbers). Scaling $2^\tau q$ and flooring produces `roundDyadic τ : DyadicQ → DyadicQ` satisfying:
-   - **Precision Bracket (`roundDyadic_floor_bracket`, `absLe_sub_roundDyadic`)**: $\mathrm{roundDyadic}(\tau, q) \le q \le \mathrm{roundDyadic}(\tau, q) + 2^{-\tau}$, hence $|q - \mathrm{roundDyadic}(\tau, q)| \le 2^{-\tau}$;
+   - **Precision Bracket (`roundDyadic_floor_bracket`)**: $\mathrm{roundDyadic}(\tau, q) \le q \le \mathrm{roundDyadic}(\tau, q) + 2^{-\tau}$ and (3rd conjunct) $|q - \mathrm{roundDyadic}(\tau, q)| \le 2^{-\tau}$;
    - **2-Adic Truncation Ceiling (`sdeQ_roundDyadic_le`, `sde_not_tau_invariant_on_O3`)**: $\mathrm{sdeQ}(\mathrm{roundDyadic}(\tau, q)) \le 2\tau$, so at $U = M^{\tau + 1} \in \mathrm{SO}(3, \mathtt{DyadicQ})$, $\mathrm{maxEntrySde}(U) = 2\tau + 2 > 2\tau \ge \mathrm{maxEntrySde}(\mathrm{roundMat}(\tau, U))$ — **no $\tau$-bit truncation can preserve `maxEntrySde` on $\mathrm{O}(3)$**.
    - **Finite Box Range on $[-1, 1]$ (`roundDyadicInt_bounds_of_absLe_one`)**: For $|q| \le 1$, the integer numerator $m = 2^\tau \mathrm{roundDyadic}(\tau, q)$ lies strictly in $\{-2^\tau, \dots, 2^\tau\}$, packing all $9$ entries of any $U \in \mathrm{O}(3, \mathtt{DyadicQ})$ into the finite type `Box3Code B := Fin 3 → Fin 3 → Fin B` of cardinality $B^9 = (2 \cdot 2^\tau + 2)^9$.
 
@@ -117,9 +117,9 @@ In sharp contrast to Archimedean polynomial moments like `ipr4Sum` (and Pauli sp
    we obtain constructively:
    - **Exact Orthogonality**: $W_{\tau, S}^\top W_{\tau, S} = I_3$;
    - **Arbitrarily Small $\ell_\infty$ Distance to $I_3$**: $\|W_{\tau, S} - I_3\|_\infty = \|U_i^\top(U_j - U_i)\|_\infty \le 3 \cdot 2^{-(\tau+2)} < 2^{-\tau}$ (`lInfClose (pow2Inv τ) W I_3`), even though $\mathrm{maxEntrySde}(I_3) = 0$;
-   - **Arbitrarily Large Bruhat–Tits 2-Adic Depth**: Since $j - i \ge 1$, $\mathrm{maxEntrySde}(W_{\tau, S}) = 2(j - i)\max(S, 1) \ge 2S$!
+   - **Arbitrarily Large Bruhat–Tits 2-Adic Depth**: Since $j - i \ge 1$, $\mathrm{maxEntrySde}(W_{\tau, S}) = 2(j - i)\max(S, 1) \ge 2S$.
 
-   Consequently, `sde_evades_unitary_natural_proofs_on_O3` proves that for **every** truncation map $\mathrm{trunc}$, **every** decider $D$, **every** precision $\tau$, and **every** high-`sde` threshold $S_{\mathrm{yes}} \ge S_{\mathrm{no}} + 1$, the high-`sde` unitary property $(P_{\mathrm{yes}}: \mathrm{sde} \ge 2 S_{\mathrm{yes}},\; P_{\mathrm{no}}: \mathrm{sde} \le 2 S_{\mathrm{no}})$ **cannot** satisfy `IsConstructiveOnTrunc` on $\mathrm{O}(3, \mathtt{DyadicQ})$: $I_3 \in P_{\mathrm{no}}$ forces $D(\mathrm{trunc}(W_{\tau, S_{\mathrm{yes}}})) = \mathrm{false}$, contradicting $W_{\tau, S_{\mathrm{yes}}} \in P_{\mathrm{yes}}$! Thus the 2-adic Bruhat–Tits `sde` gauge completely evades the unitary Razborov–Rudich natural proofs barrier.
+   Consequently, `sde_evades_unitary_natural_proofs_on_O3` proves that for **every** truncation map $\mathrm{trunc}$, **every** decider $D$, **every** precision $\tau$, and **every** high-`sde` threshold $S_{\mathrm{yes}} \ge S_{\mathrm{no}} + 1$, the high-`sde` unitary property $(P_{\mathrm{yes}}: \mathrm{sde} \ge 2 S_{\mathrm{yes}},\; P_{\mathrm{no}}: \mathrm{sde} \le 2 S_{\mathrm{no}})$ **cannot** satisfy `IsConstructiveOnTrunc` on $\mathrm{O}(3, \mathtt{DyadicQ})$: $I_3 \in P_{\mathrm{no}}$ forces $D(\mathrm{trunc}(W_{\tau, S_{\mathrm{yes}}})) = \mathrm{false}$, contradicting $W_{\tau, S_{\mathrm{yes}}} \in P_{\mathrm{yes}}$. Thus the 2-adic Bruhat–Tits `sde` gauge completely evades the unitary Razborov–Rudich natural proofs barrier.
 
 ---
 
@@ -177,7 +177,7 @@ To weld `PvPCore.QuantumNaturalProofs` directly to `CslibFrontier`'s classical R
 | Theorem | Statement Summary |
 |:---|:---|
 | `phaseEmbed_injective`, `phaseEmbed_orthogonal`, `phaseEmbed_mul_eq_xor` | Faithful homomorphism $(\{0,1\}^n \to \mathrm{Bool}, \oplus) \hookrightarrow \mathrm{O}(2^n, \mathbb{Z})$ |
-| `pvp_finSum_eq_univ_sum`, `phaseEmbed_ipr4Sum_and_deficitM4` | $\mathrm{ipr4Sum}(D_f) = 2^n$ and $\mathrm{deficitM4}(D_f) = 0$ for every Boolean function $f$ |
+| `phaseEmbed_ipr4Sum_and_deficitM4` (via `RingBridge.pvp_finSum_eq_univ_sum`) | $\mathrm{ipr4Sum}(D_f) = 2^n$ and $\mathrm{deficitM4}(D_f) = 0$ for every Boolean function $f$ |
 | `acceptCount_allPhaseOracles_eq_ncard`, `pvpcore_barrier_on_phase_oracles` | `PvPCore.acceptCount` = `C.ncard` & concrete finite-$n$ Prop. 7.1 advantage $K \cdot C.\mathrm{ncard}$ |
 | `phasePullback_disjoint`, `phasePullback_ncard_eq`, `phasePullback_isLarge_iff` | Exact cardinality & `NaturalProof.IsLarge` equivalence on $\mathrm{Set.range}(\mathrm{phaseEmbed})$ |
 | `phasePullback_isUseful_PPoly_iff`, `phasePullback_isUseful_of_promise` | Promise transfer to `NaturalProof.IsUseful PPoly` |
