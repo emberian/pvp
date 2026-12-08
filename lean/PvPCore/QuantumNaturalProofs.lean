@@ -508,22 +508,6 @@ theorem finSum_absLe :
       have hsum := absLe_add ih (hf (Fin.last n))
       rwa [show natCast n * b + b = natCast (n + 1) * b by rw [natCast_succ]; poly_ring_r] at hsum
 
-private theorem finSum_elem_le_nonneg :
-    ∀ {n : Nat} (f : Fin n → R), (∀ i : Fin n, le 0 (f i)) → ∀ i : Fin n, le (f i) (finSum f)
-  | 0, _, _, i => Fin.elim0 i
-  | n + 1, f, hf, i => by
-      simp only [finSum]
-      refine Fin.lastCases ?_ ?_ i
-      · have hpre : le 0 (finSum (fun k : Fin n => f k.castSucc)) :=
-          finSum_nonneg (fun k => hf k.castSucc)
-        have h := add_le_add_ord hpre (le_refl (f (Fin.last n)))
-        rwa [zero_add] at h
-      · intro j
-        have hij := finSum_elem_le_nonneg (fun k : Fin n => f k.castSucc)
-          (fun k => hf k.castSucc) j
-        have h := add_le_add_ord hij (hf (Fin.last n))
-        rwa [add_zero] at h
-
 /-- Every row-orthogonal matrix `U` (`U * U^T = I_D`) over a `LinearOrderedCommRing` automatically
     has all entries bounded in `[-1, 1]` (`absLe (U i j) 1`). -/
 theorem ortho_entries_bounded_by_one {D : Nat} {U : Mat D D R}
@@ -534,7 +518,7 @@ theorem ortho_entries_bounded_by_one {D : Nat} {U : Mat D D R}
     simpa [matMul, transpose, matId] using h
   have hsq_le : le (U i j * U i j) 1 := by
     rw [← hdiag]
-    exact finSum_elem_le_nonneg (fun l => U i l * U i l) (fun l => mul_self_nonneg (U i l)) j
+    exact finSum_nonneg_single_le (fun l => U i l * U i l) (fun l => mul_self_nonneg (U i l)) j
   exact absLe_one_of_sq_le_one hsq_le
 
 /-- Every column-orthogonal matrix `U` (`U^T * U = I_D`) has all entries in `[-1, 1]`. -/
@@ -1041,16 +1025,6 @@ theorem maxEntrySde_rot3Pow_le (k : Nat) : maxEntrySde (rot3Pow k) ≤ 2 * k := 
           ≤ maxEntrySde (rot3Pow k) + maxEntrySde rot3DyadicQ := maxEntrySde_matMul_le_add _ _
         _ ≤ 2 * k + 2 := by rw [maxEntrySde_rot3DyadicQ]; exact Nat.add_le_add_right ih 2
         _ = 2 * (k + 1) := by omega
-
-private theorem rot3Dyadic_cayley_hamilton_equiv :
-    let M := rot3Dyadic
-    let M2 := matMul M M
-    let M3 := matMul M2 M
-    let two : Dyadic := Dyadic.ofInt 2
-    MatEquiv
-      (matSub (matSub (matAdd (matScale two M3) M2) M) (matScale two (matId 3)))
-      (matZero 3 3) := by
-  decide
 
 /-- Exact Cayley–Hamilton identity for `rot3DyadicQ ∈ SO(3, DyadicQ)` (`tr = -1/2`, `det = 1`):
     `2 M³ + M² - M - 2 I₃ = 0`. -/

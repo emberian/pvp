@@ -101,15 +101,6 @@ theorem finSum_prod {m n : Nat} (f : Fin (m * n) → R) :
     finSum f = finSum (fun i : Fin m => finSum (fun j : Fin n => f (finProdIdx i j))) :=
   finSum_prod_finPairEncode f
 
-theorem matScale_scale {m n : Nat} (a b : R) (A : Mat m n R) :
-    matScale a (matScale b A) = matScale (a * b) A := by
-  funext i j
-  exact (mul_assoc a b (A i j)).symm
-
-theorem matScale_one {m n : Nat} (A : Mat m n R) : matScale (1 : R) A = A := by
-  funext i j
-  exact one_mul (A i j)
-
 /-- For a symmetric matrix, `(A^(a+b))_{ij} = Σ_l (A^a)_{li} (A^b)_{lj}`. -/
 theorem matPow_add_entry_symm {n : Nat} (A : Mat n n R) (hSymm : transpose A = A)
     (a b : Nat) (i j : Fin n) :
@@ -138,21 +129,9 @@ theorem matPow_conj {n : Nat} (W Winv A : Mat n n R)
 
 -- Vectors over `R`
 
-def vecAdd {n : Nat} (u v : Fin n → R) : Fin n → R :=
-  fun i => u i + v i
-
 def vecSub {n : Nat} (u v : Fin n → R) : Fin n → R :=
   fun i => u i - v i
 
-def vecScale {n : Nat} (c : R) (v : Fin n → R) : Fin n → R :=
-  fun i => c * v i
-
-abbrev vecDot := @ringVecDot
-
-abbrev matVecMul := @rectMatVec
-
-def basisVec {n : Nat} (k : Fin n) : Fin n → R :=
-  fun i => if i = k then 1 else 0
 
 def e0 {N : Nat} (hN : 0 < N) : Fin N → R :=
   basisVec ⟨0, hN⟩
@@ -160,38 +139,24 @@ def e0 {N : Nat} (hN : 0 < N) : Fin N → R :=
 def rankOneE0 {N : Nat} (hN : 0 < N) : Mat N N R :=
   fun i j => if i = ⟨0, hN⟩ ∧ j = ⟨0, hN⟩ then 1 else 0
 
-theorem matVecMul_add {m n : Nat} (A : Mat m n R) (u v : Fin n → R) :
-    matVecMul A (vecAdd u v) = vecAdd (matVecMul A u) (matVecMul A v) :=
-  rectMatVec_add_right A u v
-
 theorem matVecMul_scale {m n : Nat} (A : Mat m n R) (c : R) (v : Fin n → R) :
-    matVecMul A (vecScale c v) = vecScale c (matVecMul A v) :=
+    rectMatVec A (vecScale c v) = vecScale c (rectMatVec A v) :=
   rectMatVec_scale_right A c v
 
-theorem matVecMul_zero {m n : Nat} (A : Mat m n R) :
-    matVecMul A (fun _ => 0) = fun _ => 0 :=
-  rectMatVec_zero_right A
-
-theorem matVecMul_mul {a b c : Nat} (A : Mat a b R) (B : Mat b c R) (v : Fin c → R) :
-    matVecMul (matMul A B) v = matVecMul A (matVecMul B v) :=
-  rectMatVec_matMul A B v
-
-theorem matVecMul_id {n : Nat} (v : Fin n → R) : matVecMul (matId n) v = v :=
-  rectMatVec_id v
 
 theorem matVecMul_matScale {m n : Nat} (s : R) (A : Mat m n R) (v : Fin n → R) :
-    matVecMul (matScale s A) v = vecScale s (matVecMul A v) := by
+    rectMatVec (matScale s A) v = vecScale s (rectMatVec A v) := by
   funext i
   simp only [rectMatVec, matScale, vecScale]
   rw [← finSum_mul_left]
   exact finSum_congr (fun j => mul_assoc _ _ _)
 
 theorem matVecMul_matAdd {m n : Nat} (A B : Mat m n R) (v : Fin n → R) :
-    matVecMul (matAdd A B) v = vecAdd (matVecMul A v) (matVecMul B v) :=
+    rectMatVec (matAdd A B) v = vecAdd (rectMatVec A v) (rectMatVec B v) :=
   rectMatVec_add_left A B v
 
 theorem matVecMul_matSub {m n : Nat} (A B : Mat m n R) (v : Fin n → R) :
-    matVecMul (matSub A B) v = vecSub (matVecMul A v) (matVecMul B v) := by
+    rectMatVec (matSub A B) v = vecSub (rectMatVec A v) (rectMatVec B v) := by
   funext i
   simp only [rectMatVec, matSub, vecSub, sub_mul]
   exact finSum_sub _ _
@@ -472,7 +437,7 @@ theorem clockMat_return_first_split (T : Nat) (p : R) :
 
 /-- The span `{ a • e0 + b • (Pi e0) | a, b : R }` inside `Fin N → R`. -/
 def InTwoProjSpan {N : Nat} (hN : 0 < N) (Pi : Mat N N R) (v : Fin N → R) : Prop :=
-  ∃ a b : R, v = vecAdd (vecScale a (e0 hN)) (vecScale b (matVecMul Pi (e0 hN)))
+  ∃ a b : R, v = vecAdd (vecScale a (e0 hN)) (vecScale b (rectMatVec Pi (e0 hN)))
 
 theorem inTwoProjSpan_e0 {N : Nat} (hN : 0 < N) (Pi : Mat N N R) :
     InTwoProjSpan hN Pi (e0 hN) := by
@@ -522,16 +487,16 @@ theorem inTwoProjSpan_finSum {N m : Nat} (hN : 0 < N) (Pi : Mat N N R)
     `⟨Pi e0, Pi e0⟩ = s * Pi_{0,0}`. -/
 theorem scaled_projector_e0_norm_sq {N : Nat} (hN : 0 < N) (Pi : Mat N N R) (s : R)
     (hSymm : transpose Pi = Pi) (hProj : matMul Pi Pi = matScale s Pi) :
-    vecDot (matVecMul Pi (e0 hN)) (matVecMul Pi (e0 hN)) = s * Pi ⟨0, hN⟩ ⟨0, hN⟩ := by
-  have hcol : ∀ i : Fin N, matVecMul Pi (e0 hN) i = Pi i ⟨0, hN⟩ := by
+    ringVecDot (rectMatVec Pi (e0 hN)) (rectMatVec Pi (e0 hN)) = s * Pi ⟨0, hN⟩ ⟨0, hN⟩ := by
+  have hcol : ∀ i : Fin N, rectMatVec Pi (e0 hN) i = Pi i ⟨0, hN⟩ := by
     intro i
     simp only [rectMatVec, e0, basisVec]
     rw [finSum_eq_single ⟨0, hN⟩ (fun j hj => by simp [hj, mul_zero])]
     simp [mul_one]
   have hrow : ∀ i : Fin N, Pi i ⟨0, hN⟩ = Pi ⟨0, hN⟩ i := fun i =>
     congrFun (congrFun hSymm ⟨0, hN⟩) i
-  unfold vecDot ringVecDot
-  have hdot : finSum (fun i : Fin N => matVecMul Pi (e0 hN) i * matVecMul Pi (e0 hN) i) =
+  unfold ringVecDot
+  have hdot : finSum (fun i : Fin N => rectMatVec Pi (e0 hN) i * rectMatVec Pi (e0 hN) i) =
       matMul Pi Pi ⟨0, hN⟩ ⟨0, hN⟩ := by
     simp only [matMul]
     apply finSum_congr
@@ -547,20 +512,20 @@ theorem scaled_projector_e0_norm_sq {N : Nat} (hN : 0 < N) (Pi : Mat N N R) (s :
 theorem two_projector_krylov_invariant {N : Nat} (hN : 0 < N) (Pi : Mat N N R) (s : R)
     (hProj : matMul Pi Pi = matScale s Pi) :
     InTwoProjSpan hN Pi (e0 hN) ∧
-    (∀ v, InTwoProjSpan hN Pi v → InTwoProjSpan hN Pi (matVecMul Pi v)) ∧
-    (∀ v, InTwoProjSpan hN Pi v → InTwoProjSpan hN Pi (matVecMul (rankOneE0 hN) v)) ∧
+    (∀ v, InTwoProjSpan hN Pi v → InTwoProjSpan hN Pi (rectMatVec Pi v)) ∧
+    (∀ v, InTwoProjSpan hN Pi v → InTwoProjSpan hN Pi (rectMatVec (rankOneE0 hN) v)) ∧
     (∀ v, InTwoProjSpan hN Pi v →
-      InTwoProjSpan hN Pi (matVecMul (matSub (matId N) (rankOneE0 hN)) v)) := by
-  have hPi_inv : ∀ v, InTwoProjSpan hN Pi v → InTwoProjSpan hN Pi (matVecMul Pi v) := by
+      InTwoProjSpan hN Pi (rectMatVec (matSub (matId N) (rankOneE0 hN)) v)) := by
+  have hPi_inv : ∀ v, InTwoProjSpan hN Pi v → InTwoProjSpan hN Pi (rectMatVec Pi v) := by
     intro v hv
     rcases hv with ⟨a, b, rfl⟩
     refine ⟨0, a + b * s, ?_⟩
-    rw [matVecMul_add, matVecMul_scale, matVecMul_scale, ← matVecMul_mul, hProj, matVecMul_matScale]
+    rw [rectMatVec_vecAdd, matVecMul_scale, matVecMul_scale, ← rectMatVec_matMul, hProj, matVecMul_matScale]
     funext i
     simp only [vecAdd, vecScale]
     poly_ring_r
   have hPi0_vec : ∀ w : Fin N → R,
-      matVecMul (rankOneE0 hN) w = vecScale (w ⟨0, hN⟩) (e0 hN) := by
+      rectMatVec (rankOneE0 hN) w = vecScale (w ⟨0, hN⟩) (e0 hN) := by
     intro w
     funext i
     simp only [rectMatVec, rankOneE0, vecScale, e0, basisVec]
@@ -570,16 +535,16 @@ theorem two_projector_krylov_invariant {N : Nat} (hN : 0 < N) (Pi : Mat N N R) (
     · rw [finSum_eq_zero (fun j => by simp [hi, zero_mul])]
       simp [hi, mul_zero]
   have hPi0_inv : ∀ v, InTwoProjSpan hN Pi v →
-      InTwoProjSpan hN Pi (matVecMul (rankOneE0 hN) v) := by
+      InTwoProjSpan hN Pi (rectMatVec (rankOneE0 hN) v) := by
     intro v _
     rw [hPi0_vec v]
     exact inTwoProjSpan_scale hN Pi (v ⟨0, hN⟩) (inTwoProjSpan_e0 hN Pi)
   have hPen_inv : ∀ v, InTwoProjSpan hN Pi v →
-      InTwoProjSpan hN Pi (matVecMul (matSub (matId N) (rankOneE0 hN)) v) := by
+      InTwoProjSpan hN Pi (rectMatVec (matSub (matId N) (rankOneE0 hN)) v) := by
     intro v hv
-    rw [matVecMul_matSub, matVecMul_id, hPi0_vec v]
+    rw [matVecMul_matSub, rectMatVec_id, hPi0_vec v]
     rcases hv with ⟨a, b, rfl⟩
-    refine ⟨a - vecAdd (vecScale a (e0 hN)) (vecScale b (matVecMul Pi (e0 hN))) ⟨0, hN⟩, b, ?_⟩
+    refine ⟨a - vecAdd (vecScale a (e0 hN)) (vecScale b (rectMatVec Pi (e0 hN))) ⟨0, hN⟩, b, ?_⟩
     funext i
     simp only [vecSub, vecAdd, vecScale]
     poly_ring_r
@@ -599,10 +564,10 @@ def applyFKClockOp {T N : Nat} (hN : 0 < N)
   fun t x =>
     finSum (fun t' : Fin (T + 1) => M_clock t t' * ψ t' x)
     + (if t = ⟨0, Nat.zero_lt_succ T⟩ then
-         β_in * matVecMul (matSub (matId N) (rankOneE0 hN)) (ψ t) x
+         β_in * rectMatVec (matSub (matId N) (rankOneE0 hN)) (ψ t) x
        else 0)
     + (if t = Fin.last T then
-         γ * matVecMul Pi (ψ t) x
+         γ * rectMatVec Pi (ψ t) x
        else 0)
 
 /-- The clock-data operator preserves the slice-wise two-projector span, for every clock
@@ -621,14 +586,14 @@ theorem fk_clock_krylov_invariant {T N : Nat} (hN : 0 < N)
       (fun t' => inTwoProjSpan_scale hN Pi (M_clock t t') (hψ t'))
   have hIn : InTwoProjSpan hN Pi
       (fun x => if t = ⟨0, Nat.zero_lt_succ T⟩ then
-          β_in * matVecMul (matSub (matId N) (rankOneE0 hN)) (ψ t) x else 0) := by
+          β_in * rectMatVec (matSub (matId N) (rankOneE0 hN)) (ψ t) x else 0) := by
     by_cases ht : t = ⟨0, Nat.zero_lt_succ T⟩
     · simp only [ht, ↓reduceIte]
       exact inTwoProjSpan_scale hN Pi β_in (hPen_inv (ψ ⟨0, Nat.zero_lt_succ T⟩) (hψ _))
     · simp only [ht, ↓reduceIte]
       exact inTwoProjSpan_zero hN Pi
   have hOut : InTwoProjSpan hN Pi
-      (fun x => if t = Fin.last T then γ * matVecMul Pi (ψ t) x else 0) := by
+      (fun x => if t = Fin.last T then γ * rectMatVec Pi (ψ t) x else 0) := by
     by_cases ht : t = Fin.last T
     · simp only [ht, ↓reduceIte]
       exact inTwoProjSpan_scale hN Pi γ (hPi_inv (ψ (Fin.last T)) (hψ _))
@@ -691,8 +656,8 @@ theorem flatE0_slice (T : Nat) {N : Nat} (hN : 0 < N) (t : Fin (T + 1)) :
 
 theorem matVecMul_kronMat_slice {m n : Nat} (hn : 0 < n)
     (A : Mat m m R) (B : Mat n n R) (v : Fin (m * n) → R) (t : Fin m) (x : Fin n) :
-    matVecMul (kronMat hn A B) v (finProdIdx t x) =
-      finSum (fun t' : Fin m => A t t' * matVecMul B (fun x' => v (finProdIdx t' x')) x) := by
+    rectMatVec (kronMat hn A B) v (finProdIdx t x) =
+      finSum (fun t' : Fin m => A t t' * rectMatVec B (fun x' => v (finProdIdx t' x')) x) := by
   simp only [rectMatVec]
   rw [finSum_prod]
   apply finSum_congr
@@ -711,7 +676,7 @@ private theorem finSum_indicator_mul {m : Nat} (t0 : Fin m) (g : Fin m → R) :
 theorem matVecMul_fkClockMat_eq_apply {T N : Nat} (hN : 0 < N)
     (M_clock : Mat (T + 1) (T + 1) R) (β_in γ : R) (Pi : Mat N N R)
     (v : Fin ((T + 1) * N) → R) (t : Fin (T + 1)) (x : Fin N) :
-    matVecMul (fkClockMat T hN M_clock β_in γ Pi) v (finProdIdx t x) =
+    rectMatVec (fkClockMat T hN M_clock β_in γ Pi) v (finProdIdx t x) =
       applyFKClockOp hN M_clock β_in γ Pi (fun t' x' => v (finProdIdx t' x')) t x := by
   unfold fkClockMat
   rw [matVecMul_matAdd, matVecMul_matAdd, matVecMul_matScale, matVecMul_matScale]
@@ -720,7 +685,7 @@ theorem matVecMul_fkClockMat_eq_apply {T N : Nat} (hN : 0 < N)
   unfold applyFKClockOp
   congr 1
   · congr 1
-    · exact finSum_congr (fun t' => by rw [matVecMul_id])
+    · exact finSum_congr (fun t' => by rw [rectMatVec_id])
     · by_cases ht : t = ⟨0, Nat.zero_lt_succ T⟩
       · subst ht
         simp only [true_and, ↓reduceIte]
@@ -742,12 +707,12 @@ theorem fk_clock_mat_pow_in_span (T : Nat) {N : Nat} (hN : 0 < N)
     (hProj : matMul Pi Pi = matScale s Pi) :
     ∀ k : Nat,
       InFlatTwoProjClockSpan T hN Pi
-        (matVecMul (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN)) := by
+        (rectMatVec (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN)) := by
   intro k
   induction k with
   | zero =>
-      show InFlatTwoProjClockSpan T hN Pi (matVecMul (matId _) (flatE0 T hN))
-      rw [matVecMul_id]
+      show InFlatTwoProjClockSpan T hN Pi (rectMatVec (matId _) (flatE0 T hN))
+      rw [rectMatVec_id]
       intro t
       show InTwoProjSpan hN Pi (fun x => flatE0 T hN (finProdIdx t x))
       rw [flatE0_slice]
@@ -755,19 +720,19 @@ theorem fk_clock_mat_pow_in_span (T : Nat) {N : Nat} (hN : 0 < N)
       · rw [ite_eq_left ht]; exact inTwoProjSpan_e0 hN Pi
       · rw [ite_eq_right ht]; exact inTwoProjSpan_zero hN Pi
   | succ k ih =>
-      rw [matPow_succ_left, matVecMul_mul]
+      rw [matPow_succ_left, rectMatVec_matMul]
       have hstep := fk_clock_krylov_invariant hN M_clock β_in γ s Pi hProj _ ih
       intro t
-      have heq : (fun x => matVecMul (fkClockMat T hN M_clock β_in γ Pi)
-            (matVecMul (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN))
+      have heq : (fun x => rectMatVec (fkClockMat T hN M_clock β_in γ Pi)
+            (rectMatVec (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN))
             (finProdIdx t x)) =
           applyFKClockOp hN M_clock β_in γ Pi
-            (fun t' x' => matVecMul (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN)
+            (fun t' x' => rectMatVec (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN)
               (finProdIdx t' x')) t := by
         funext x
         exact matVecMul_fkClockMat_eq_apply hN M_clock β_in γ Pi _ t x
-      show InTwoProjSpan hN Pi (fun x => matVecMul (fkClockMat T hN M_clock β_in γ Pi)
-            (matVecMul (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN))
+      show InTwoProjSpan hN Pi (fun x => rectMatVec (fkClockMat T hN M_clock β_in γ Pi)
+            (rectMatVec (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN))
             (finProdIdx t x))
       rw [heq]
       exact hstep t
@@ -781,14 +746,14 @@ theorem fk_history_conjugated_krylov_invariant (T : Nat) {N : Nat} (hN : 0 < N)
     (W Winv : Mat ((T + 1) * N) ((T + 1) * N) R)
     (hWW : matMul W Winv = matId ((T + 1) * N))
     (hWinvW : matMul Winv W = matId ((T + 1) * N))
-    (hWinv0 : matVecMul Winv (flatE0 T hN) = flatE0 T hN) (k : Nat) :
+    (hWinv0 : rectMatVec Winv (flatE0 T hN) = flatE0 T hN) (k : Nat) :
     ∃ u : Fin ((T + 1) * N) → R,
       InFlatTwoProjClockSpan T hN Pi u ∧
-      matVecMul (matPow (matMul (matMul W (fkClockMat T hN M_clock β_in γ Pi)) Winv) k)
-        (flatE0 T hN) = matVecMul W u := by
-  refine ⟨matVecMul (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN),
+      rectMatVec (matPow (matMul (matMul W (fkClockMat T hN M_clock β_in γ Pi)) Winv) k)
+        (flatE0 T hN) = rectMatVec W u := by
+  refine ⟨rectMatVec (matPow (fkClockMat T hN M_clock β_in γ Pi) k) (flatE0 T hN),
     fk_clock_mat_pow_in_span T hN M_clock β_in γ s Pi hProj k, ?_⟩
-  rw [matPow_conj W Winv _ hWW hWinvW k, matVecMul_mul, matVecMul_mul, hWinv0]
+  rw [matPow_conj W Winv _ hWW hWinvW k, rectMatVec_matMul, rectMatVec_matMul, hWinv0]
 
 /-! ### Part 3: Circuits Through the History Operator `W = Σ_t |t⟩⟨t| ⊗ U_t ⋯ U_1` -/
 
@@ -804,8 +769,8 @@ theorem blockDiag_entry {m n : Nat} (hn : 0 < n) (V : Fin m → Mat n n R)
 
 theorem matVecMul_blockDiag_slice {m n : Nat} (hn : 0 < n) (V : Fin m → Mat n n R)
     (v : Fin (m * n) → R) (t : Fin m) (x : Fin n) :
-    matVecMul (blockDiag hn V) v (finProdIdx t x) =
-      matVecMul (V t) (fun x' => v (finProdIdx t x')) x := by
+    rectMatVec (blockDiag hn V) v (finProdIdx t x) =
+      rectMatVec (V t) (fun x' => v (finProdIdx t x')) x := by
   simp only [rectMatVec]
   rw [finSum_prod, finSum_eq_single t]
   · exact finSum_congr (fun x' => by rw [blockDiag_entry, ite_eq_left rfl])
@@ -894,8 +859,8 @@ theorem fk_circuit_krylov_invariant (T : Nat) {N : Nat} (hN : 0 < N)
     (hProj : matMul Pi Pi = matScale s Pi) (k : Nat) :
     ∃ u : Fin ((T + 1) * N) → R,
       InFlatTwoProjClockSpan T hN Pi u ∧
-      matVecMul (matPow (matMul (matMul (historyOp T hN U) (fkClockMat T hN M_clock β_in γ Pi))
-        (historyOpInv T hN Uinv)) k) (flatE0 T hN) = matVecMul (historyOp T hN U) u := by
+      rectMatVec (matPow (matMul (matMul (historyOp T hN U) (fkClockMat T hN M_clock β_in γ Pi))
+        (historyOpInv T hN Uinv)) k) (flatE0 T hN) = rectMatVec (historyOp T hN U) u := by
   have hWW : matMul (historyOp T hN U) (historyOpInv T hN Uinv) = matId ((T + 1) * N) := by
     unfold historyOp historyOpInv
     rw [matMul_blockDiag]
@@ -908,7 +873,7 @@ theorem fk_circuit_krylov_invariant (T : Nat) {N : Nat} (hN : 0 < N)
     rw [show (fun t : Fin (T + 1) => matMul (gatePrefixInv Uinv t.val) (gatePrefix U t.val)) =
       fun _ => matId N from funext (fun t => gatePrefixInv_mul U Uinv hUinvU t.val)]
     exact blockDiag_matId hN
-  have hWinv0 : matVecMul (historyOpInv T hN Uinv) (flatE0 T hN) = flatE0 T hN := by
+  have hWinv0 : rectMatVec (historyOpInv T hN Uinv) (flatE0 T hN) = flatE0 T hN := by
     funext i
     obtain ⟨t, x, rfl⟩ := finProdIdx_surj hN i
     unfold historyOpInv
@@ -918,9 +883,9 @@ theorem fk_circuit_krylov_invariant (T : Nat) {N : Nat} (hN : 0 < N)
     by_cases ht : t = ⟨0, Nat.zero_lt_succ T⟩
     · subst ht
       rw [ite_eq_left rfl]
-      show matVecMul (matId N) (e0 hN) x = e0 hN x
-      rw [matVecMul_id]
-    · rw [ite_eq_right ht, matVecMul_zero]
+      show rectMatVec (matId N) (e0 hN) x = e0 hN x
+      rw [rectMatVec_id]
+    · rw [ite_eq_right ht, rectMatVec_zero_right]
   exact fk_history_conjugated_krylov_invariant T hN M_clock β_in γ s Pi hProj
     (historyOp T hN U) (historyOpInv T hN Uinv) hWW hWinvW hWinv0 k
 
@@ -939,19 +904,15 @@ theorem fk_orthogonal_dyadic_circuit_krylov_invariant (T : Nat) {N : Nat} (hN : 
     (hProj : matMul Pi Pi = matScale s Pi) (k : Nat) :
     ∃ u : Fin ((T + 1) * N) → DyadicQ,
       InFlatTwoProjClockSpan T hN Pi u ∧
-      matVecMul (matPow (matMul (matMul (historyOp T hN (fun g => DyadicQ.matMk (U g)))
+      rectMatVec (matPow (matMul (matMul (historyOp T hN (fun g => DyadicQ.matMk (U g)))
           (fkClockMat T hN M_clock β_in γ Pi))
           (historyOpInv T hN (fun g => DyadicQ.matMk (transpose (U g))))) k) (flatE0 T hN) =
-        matVecMul (historyOp T hN (fun g => DyadicQ.matMk (U g))) u := by
+        rectMatVec (historyOp T hN (fun g => DyadicQ.matMk (U g))) u := by
   refine fk_circuit_krylov_invariant T hN _ _ (fun g => ?_) (fun g => ?_) M_clock β_in γ s Pi hProj k
   · rw [← DyadicQ.matMk_matMul, ← DyadicQ.matMk_matId, DyadicQ.matMk_eq_iff]
     exact hOrthR g
   · rw [← DyadicQ.matMk_matMul, ← DyadicQ.matMk_matId, DyadicQ.matMk_eq_iff]
     exact hOrthL g
-
-/-- One-qubit projector `|1⟩⟨1|` over `R`. -/
-def proj1 {R : Type} [CommRingOps R] : Mat 2 2 R :=
-  fun i j => if i.val = 1 ∧ j.val = 1 then 1 else 0
 
 theorem proj1_sq {R : Type} [CommRingOps R] : matMul (proj1 : Mat 2 2 R) proj1 = matScale 1 proj1 := by
   rw [matScale_one]
@@ -971,12 +932,12 @@ theorem fk_hadamard_circuit_krylov_invariant (T : Nat)
     (M_clock : Mat (T + 1) (T + 1) DyadicQ) (β_in γ : DyadicQ) (k : Nat) :
     ∃ u : Fin ((T + 1) * 2) → DyadicQ,
       InFlatTwoProjClockSpan T Nat.zero_lt_two proj1 u ∧
-      matVecMul (matPow (matMul (matMul
+      rectMatVec (matPow (matMul (matMul
           (historyOp T Nat.zero_lt_two (fun _ => DyadicQ.matMk hadamard2))
           (fkClockMat T Nat.zero_lt_two M_clock β_in γ proj1))
           (historyOpInv T Nat.zero_lt_two (fun _ => DyadicQ.matMk (transpose hadamard2)))) k)
         (flatE0 T Nat.zero_lt_two) =
-      matVecMul (historyOp T Nat.zero_lt_two (fun _ => DyadicQ.matMk hadamard2)) u :=
+      rectMatVec (historyOp T Nat.zero_lt_two (fun _ => DyadicQ.matMk hadamard2)) u :=
   fk_orthogonal_dyadic_circuit_krylov_invariant T Nat.zero_lt_two (fun _ => hadamard2)
     (fun _ => hadamard2_orthogonal)
     (fun _ => by rw [hadamard2_symm]; exact hadamard2_sq)
@@ -1020,68 +981,41 @@ theorem fk_fibonacci_braid_krylov_invariant (T : Nat)
     (M_clock : Mat (T + 1) (T + 1) Zeta10) (β_in γ : Zeta10) (k : Nat) :
     ∃ u : Fin ((T + 1) * 2) → Zeta10,
       InFlatTwoProjClockSpan T Nat.zero_lt_two proj1 u ∧
-      matVecMul (matPow (matMul (matMul
+      rectMatVec (matPow (matMul (matMul
           (historyOp T Nat.zero_lt_two (fun _ => fibBraid))
           (fkClockMat T Nat.zero_lt_two M_clock β_in γ proj1))
           (historyOpInv T Nat.zero_lt_two (fun _ => fibBraidInv))) k)
         (flatE0 T Nat.zero_lt_two) =
-      matVecMul (historyOp T Nat.zero_lt_two (fun _ => fibBraid)) u :=
+      rectMatVec (historyOp T Nat.zero_lt_two (fun _ => fibBraid)) u :=
   fk_circuit_krylov_invariant T Nat.zero_lt_two _ _ (fun _ => fibBraid_mul_inv)
     (fun _ => fibBraidInv_mul) M_clock β_in γ 1 proj1 proj1_sq k
 
 /-! ### Part 4: Cellular `F_2`-Chain Complexes -/
 
-/-- Structural `F_2` sum (`xor`) over `Fin n` (alias for `f2Parity`). -/
-abbrev xorSum : {n : Nat} → (Fin n → Bool) → Bool := @f2Parity
-
-theorem xorSum_false {n : Nat} : xorSum (fun _ : Fin n => false) = false :=
-  f2Parity_false
-
-theorem xorSum_congr {n : Nat} {f g : Fin n → Bool} (h : ∀ i, f i = g i) :
-    xorSum f = xorSum g :=
-  f2Parity_congr h
-
-theorem xorSum_xor {n : Nat} (f g : Fin n → Bool) :
-    xorSum (fun i => xor (f i) (g i)) = xor (xorSum f) (xorSum g) :=
-  f2Parity_xor f g
-
-theorem xorSum_and_left {n : Nat} (c : Bool) (f : Fin n → Bool) :
-    xorSum (fun i => c && f i) = (c && xorSum f) :=
-  f2Parity_and_left c f
-
-theorem xorSum_and_right {n : Nat} (f : Fin n → Bool) (c : Bool) :
-    xorSum (fun i => f i && c) = (xorSum f && c) :=
-  f2Parity_and_right f c
-
-theorem xorSum_comm {m n : Nat} (f : Fin m → Fin n → Bool) :
-    xorSum (fun i : Fin m => xorSum (fun j : Fin n => f i j)) =
-    xorSum (fun j : Fin n => xorSum (fun i : Fin m => f i j)) :=
-  f2Parity_comm f
-
 /-- Exchange of summation: `Σ_i a_i (Σ_j M_ij b_j) = Σ_j (Σ_i a_i M_ij) b_j` over `F_2`. -/
 theorem xorSum_pair_swap {m n : Nat} (a : Fin m → Bool) (b : Fin n → Bool)
     (M : Fin m → Fin n → Bool) :
-    xorSum (fun i => a i && xorSum (fun j => M i j && b j)) =
-    xorSum (fun j => xorSum (fun i => a i && M i j) && b j) := by
-  calc xorSum (fun i => a i && xorSum (fun j => M i j && b j))
-      = xorSum (fun i => xorSum (fun j => a i && (M i j && b j))) :=
-        xorSum_congr (fun i => (xorSum_and_left _ _).symm)
-    _ = xorSum (fun j => xorSum (fun i => a i && (M i j && b j))) := xorSum_comm _
-    _ = xorSum (fun j => xorSum (fun i => a i && M i j) && b j) :=
-        xorSum_congr (fun j => by
-          rw [← xorSum_and_right]
-          exact xorSum_congr (fun i => (Bool.and_assoc _ _ _).symm))
+    finXor (fun i => a i && finXor (fun j => M i j && b j)) =
+    finXor (fun j => finXor (fun i => a i && M i j) && b j) := by
+  calc finXor (fun i => a i && finXor (fun j => M i j && b j))
+      = finXor (fun i => finXor (fun j => a i && (M i j && b j))) :=
+        finXor_congr (fun i => (finXor_and_left _ _).symm)
+    _ = finXor (fun j => finXor (fun i => a i && (M i j && b j))) := finXor_comm _
+    _ = finXor (fun j => finXor (fun i => a i && M i j) && b j) :=
+        finXor_congr (fun j => by
+          rw [← finXor_and_right]
+          exact finXor_congr (fun i => (Bool.and_assoc _ _ _).symm))
 
 /-- Finite cellular `F_2`-chain complex `C_2 --d2--> C_1 --d1--> C_0` with `d1 ∘ d2 = 0`
     (`d_k c e = true` when the cell `e` lies in the boundary of `c`). -/
 structure ChainComplex2 (n0 n1 n2 : Nat) where
   d1 : Fin n1 → Fin n0 → Bool
   d2 : Fin n2 → Fin n1 → Bool
-  d1_d2_zero : ∀ (f : Fin n2) (v : Fin n0), xorSum (fun e => d2 f e && d1 e v) = false
+  d1_d2_zero : ∀ (f : Fin n2) (v : Fin n0), finXor (fun e => d2 f e && d1 e v) = false
 
 /-- A 2-cycle (`∂₂ S = 0`); in a Squier complex, a Squier sphere. -/
 def IsSquierSphere {n0 n1 n2 : Nat} (C : ChainComplex2 n0 n1 n2) (S : Fin n2 → Bool) : Prop :=
-  ∀ e : Fin n1, xorSum (fun f => S f && C.d2 f e) = false
+  ∀ e : Fin n1, finXor (fun f => S f && C.d2 f e) = false
 
 instance {n0 n1 n2 : Nat} (C : ChainComplex2 n0 n1 n2) (S : Fin n2 → Bool) :
     Decidable (IsSquierSphere C S) := by
@@ -1091,33 +1025,29 @@ instance {n0 n1 n2 : Nat} (C : ChainComplex2 n0 n1 n2) (S : Fin n2 → Bool) :
 /-- A 2-cochain `eps` (`false = +1`, `true = -1`) is a coboundary `eps = δ¹ phi`: some edge
     gauge `phi : Fin n1 → Bool` realizes it. -/
 def IsCoboundary {n0 n1 n2 : Nat} (C : ChainComplex2 n0 n1 n2) (eps : Fin n2 → Bool) : Prop :=
-  ∃ phi : Fin n1 → Bool, ∀ f : Fin n2, xorSum (fun e => C.d2 f e && phi e) = eps f
-
-/-- Pairing `⟨S, eps⟩ = Σ_{f ∈ S} eps(f) (mod 2)` of a 2-chain with a 2-cochain. -/
-def sphereHolonomy {n2 : Nat} (S eps : Fin n2 → Bool) : Bool :=
-  xorSum (fun f => S f && eps f)
+  ∃ phi : Fin n1 → Bool, ∀ f : Fin n2, finXor (fun e => C.d2 f e && phi e) = eps f
 
 /-- A coboundary pairs to `false` (`+1`) with every 2-cycle. -/
 theorem coboundary_holonomy_trivial {n0 n1 n2 : Nat} (C : ChainComplex2 n0 n1 n2)
     (S eps : Fin n2 → Bool)
     (hCob : IsCoboundary C eps) (hSph : IsSquierSphere C S) :
-    sphereHolonomy S eps = false := by
+    bitVecDot S eps = false := by
   rcases hCob with ⟨phi, hphi⟩
-  unfold sphereHolonomy
-  calc xorSum (fun f => S f && eps f)
-      = xorSum (fun f => S f && xorSum (fun e => C.d2 f e && phi e)) :=
-        xorSum_congr (fun f => by rw [hphi f])
-    _ = xorSum (fun e => xorSum (fun f => S f && C.d2 f e) && phi e) := xorSum_pair_swap _ _ _
-    _ = xorSum (fun _ : Fin n1 => false) :=
-        xorSum_congr (fun e => by rw [hSph e]; rfl)
-    _ = false := xorSum_false
+  unfold bitVecDot
+  calc finXor (fun f => S f && eps f)
+      = finXor (fun f => S f && finXor (fun e => C.d2 f e && phi e)) :=
+        finXor_congr (fun f => by rw [hphi f])
+    _ = finXor (fun e => finXor (fun f => S f && C.d2 f e) && phi e) := xorSum_pair_swap _ _ _
+    _ = finXor (fun _ : Fin n1 => false) :=
+        finXor_congr (fun e => by rw [hSph e]; rfl)
+    _ = false := finXor_false
 
 /-- A 2-cochain pairing to `true` (`-1`) with some 2-cycle is not a coboundary: no edge gauge
     realizes it. This is non-exactness in `C² / δ¹ C¹`; it is a nonzero class in `H²` of a larger
     complex only if `eps` is also a cocycle there (compare `idemp_a4_frustrated_not_cocycle`). -/
 theorem squier_sphere_frustrates_coboundary {n0 n1 n2 : Nat} (C : ChainComplex2 n0 n1 n2)
     (S eps : Fin n2 → Bool)
-    (hSph : IsSquierSphere C S) (hHol : sphereHolonomy S eps = true) :
+    (hSph : IsSquierSphere C S) (hHol : bitVecDot S eps = true) :
     ¬ IsCoboundary C eps := by
   intro hCob
   have hFalse := coboundary_holonomy_trivial C S eps hCob hSph
@@ -1127,16 +1057,16 @@ theorem squier_sphere_frustrates_coboundary {n0 n1 n2 : Nat} (C : ChainComplex2 
 /-- Finite cellular `F_2`-chain complex `C_3 --d3--> C_2 --d2--> C_1 --d1--> C_0`. -/
 structure ChainComplex3 (n0 n1 n2 n3 : Nat) extends ChainComplex2 n0 n1 n2 where
   d3 : Fin n3 → Fin n2 → Bool
-  d2_d3_zero : ∀ (c : Fin n3) (e : Fin n1), xorSum (fun f => d3 c f && d2 f e) = false
+  d2_d3_zero : ∀ (c : Fin n3) (e : Fin n1), finXor (fun f => d3 c f && d2 f e) = false
 
 /-- `S` is a 2-boundary: `S = ∂₃ c` for some 3-chain `c`. -/
 def IsBoundary2 {n0 n1 n2 n3 : Nat} (C : ChainComplex3 n0 n1 n2 n3) (S : Fin n2 → Bool) : Prop :=
-  ∃ c : Fin n3 → Bool, ∀ f : Fin n2, xorSum (fun g => c g && C.d3 g f) = S f
+  ∃ c : Fin n3 → Bool, ∀ f : Fin n2, finXor (fun g => c g && C.d3 g f) = S f
 
 /-- `eps` is a 2-cocycle: `δ² eps = 0`, i.e. `eps` sums to `false` on the boundary of every
     3-cell. -/
 def IsCocycle2 {n0 n1 n2 n3 : Nat} (C : ChainComplex3 n0 n1 n2 n3) (eps : Fin n2 → Bool) : Prop :=
-  ∀ c : Fin n3, xorSum (fun f => C.d3 c f && eps f) = false
+  ∀ c : Fin n3, finXor (fun f => C.d3 c f && eps f) = false
 
 instance {n0 n1 n2 n3 : Nat} (C : ChainComplex3 n0 n1 n2 n3) (eps : Fin n2 → Bool) :
     Decidable (IsCocycle2 C eps) := by
@@ -1146,21 +1076,21 @@ instance {n0 n1 n2 n3 : Nat} (C : ChainComplex3 n0 n1 n2 n3) (eps : Fin n2 → B
 /-- A 2-boundary pairs to `false` with every 2-cocycle. -/
 theorem boundary_holonomy_trivial {n0 n1 n2 n3 : Nat} (C : ChainComplex3 n0 n1 n2 n3)
     (S eps : Fin n2 → Bool) (hB : IsBoundary2 C S) (hC : IsCocycle2 C eps) :
-    sphereHolonomy S eps = false := by
+    bitVecDot S eps = false := by
   rcases hB with ⟨c, hc⟩
-  unfold sphereHolonomy
-  calc xorSum (fun f => S f && eps f)
-      = xorSum (fun f => xorSum (fun g => c g && C.d3 g f) && eps f) :=
-        xorSum_congr (fun f => by rw [hc f])
-    _ = xorSum (fun g => c g && xorSum (fun f => C.d3 g f && eps f)) :=
+  unfold bitVecDot
+  calc finXor (fun f => S f && eps f)
+      = finXor (fun f => finXor (fun g => c g && C.d3 g f) && eps f) :=
+        finXor_congr (fun f => by rw [hc f])
+    _ = finXor (fun g => c g && finXor (fun f => C.d3 g f && eps f)) :=
         (xorSum_pair_swap _ _ _).symm
-    _ = xorSum (fun _ : Fin n3 => false) :=
-        xorSum_congr (fun g => by rw [hC g]; cases c g <;> rfl)
-    _ = false := xorSum_false
+    _ = finXor (fun _ : Fin n3 => false) :=
+        finXor_congr (fun g => by rw [hC g]; cases c g <;> rfl)
+    _ = false := finXor_false
 
 /-- A 2-chain pairing to `true` with some 2-cocycle is not a 2-boundary. -/
 theorem not_boundary_of_cocycle_pairing {n0 n1 n2 n3 : Nat} (C : ChainComplex3 n0 n1 n2 n3)
-    (S eps : Fin n2 → Bool) (hC : IsCocycle2 C eps) (hHol : sphereHolonomy S eps = true) :
+    (S eps : Fin n2 → Bool) (hC : IsCocycle2 C eps) (hHol : bitVecDot S eps = true) :
     ¬ IsBoundary2 C S := by
   intro hB
   have hFalse := boundary_holonomy_trivial C S eps hB hC
@@ -1257,13 +1187,13 @@ theorem idemp_a4_is_sphere : IsSquierSphere idempA4Complex idempA4Sphere := by
     neither cochain is a cocycle (`idemp_a4_frustrated_not_cocycle`). -/
 theorem idemp_a4_frustrated_witness :
     IsSquierSphere idempA4Complex idempA4Sphere ∧
-    sphereHolonomy idempA4Sphere idempA4EpsCritNeg = true ∧
+    bitVecDot idempA4Sphere idempA4EpsCritNeg = true ∧
     ¬ IsCoboundary idempA4Complex idempA4EpsCritNeg ∧
-    sphereHolonomy idempA4Sphere idempA4EpsPeifNeg = true ∧
+    bitVecDot idempA4Sphere idempA4EpsPeifNeg = true ∧
     ¬ IsCoboundary idempA4Complex idempA4EpsPeifNeg := by
   have hSph : IsSquierSphere idempA4Complex idempA4Sphere := idemp_a4_is_sphere
-  have hHol1 : sphereHolonomy idempA4Sphere idempA4EpsCritNeg = true := by decide
-  have hHol2 : sphereHolonomy idempA4Sphere idempA4EpsPeifNeg = true := by decide
+  have hHol1 : bitVecDot idempA4Sphere idempA4EpsCritNeg = true := by decide
+  have hHol2 : bitVecDot idempA4Sphere idempA4EpsPeifNeg = true := by decide
   exact ⟨hSph,
     hHol1, squier_sphere_frustrates_coboundary idempA4Complex idempA4Sphere idempA4EpsCritNeg hSph hHol1,
     hHol2, squier_sphere_frustrates_coboundary idempA4Complex idempA4Sphere idempA4EpsPeifNeg hSph hHol2⟩
@@ -1271,7 +1201,7 @@ theorem idemp_a4_frustrated_witness :
 /-- `eps = (-1, -1)` pairs trivially with `S` and is realized by the simplicial gauge
     `phi(a^k, i) = (-1)^i`. -/
 theorem idemp_a4_simplicial_flat :
-    sphereHolonomy idempA4Sphere idempA4EpsBothNeg = false ∧
+    bitVecDot idempA4Sphere idempA4EpsBothNeg = false ∧
     IsCoboundary idempA4Complex idempA4EpsBothNeg := by
   refine ⟨by decide, ⟨idempA4SimplicialPhi, by decide⟩⟩
 
@@ -1284,7 +1214,7 @@ def idempA4Complex3 : ChainComplex3 4 6 4 1 where
 
 /-- `∂₃ c0 = idempA4Sphere`, so the 2-cycle `S` is a boundary and its class in `H₂` vanishes. -/
 theorem idemp_a4_sphere_is_boundary :
-    (∀ f : Fin 4, xorSum (fun g : Fin 1 => idempA4Complex3.d3 g f) = idempA4Sphere f) ∧
+    (∀ f : Fin 4, finXor (fun g : Fin 1 => idempA4Complex3.d3 g f) = idempA4Sphere f) ∧
     IsBoundary2 idempA4Complex3 idempA4Sphere :=
   ⟨by decide, ⟨fun _ => true, by decide⟩⟩
 
@@ -1301,7 +1231,7 @@ theorem idemp_a4_cycles_are_boundaries (S : Fin 4 → Bool)
     (hS : IsSquierSphere idempA4Complex3.toChainComplex2 S) :
     IsBoundary2 idempA4Complex3 S := by
   have key : ∀ a b c d : Bool, IsSquierSphere idempA4Complex3.toChainComplex2 (boolVec4 a b c d) →
-      ∀ f : Fin 4, xorSum (fun g : Fin 1 => a && idempA4Complex3.d3 g f) = boolVec4 a b c d f := by
+      ∀ f : Fin 4, finXor (fun g : Fin 1 => a && idempA4Complex3.d3 g f) = boolVec4 a b c d f := by
     decide
   rw [boolVec4_eta S] at hS ⊢
   exact ⟨fun _ => S 0, key _ _ _ _ hS⟩
@@ -1318,7 +1248,7 @@ theorem idemp_a4_cocycles_are_coboundaries (eps : Fin 4 → Bool)
     | 3 => c
     | _ => false
   have key : ∀ a b c d : Bool, IsCocycle2 idempA4Complex3 (boolVec4 a b c d) →
-      ∀ f : Fin 4, xorSum (fun e => idempA4Complex3.d2 f e && gauge a b c e) =
+      ∀ f : Fin 4, finXor (fun e => idempA4Complex3.d2 f e && gauge a b c e) =
         boolVec4 a b c d f := by
     decide
   rw [boolVec4_eta eps] at hC ⊢
@@ -1381,7 +1311,7 @@ theorem twoTetra_H2_nonzero :
     IsBoundary2 twoTetraComplex twoTetraSolid := by
   have hSph : IsSquierSphere twoTetraComplex.toChainComplex2 twoTetraHollow := by decide
   have hCoc : IsCocycle2 twoTetraComplex twoTetraEps := by decide
-  have hHol : sphereHolonomy twoTetraHollow twoTetraEps = true := by decide
+  have hHol : bitVecDot twoTetraHollow twoTetraEps = true := by decide
   exact ⟨hSph, not_boundary_of_cocycle_pairing twoTetraComplex _ _ hCoc hHol, hCoc,
     squier_sphere_frustrates_coboundary twoTetraComplex.toChainComplex2 _ _ hSph hHol,
     ⟨fun _ => true, by decide⟩⟩
@@ -1392,25 +1322,11 @@ section Connection
 
 variable {R : Type} [CommRingOps R]
 
-/-- Sign map `{false ↦ 1, true ↦ -1}` from `(Bool, xor)` to `(R, *)`. -/
-def signR (b : Bool) : R := if b then -1 else 1
-
-theorem signR_xor (a b : Bool) : (signR (xor a b) : R) = signR a * signR b := by
-  cases a <;> cases b
-  · show (1 : R) = 1 * 1; rw [one_mul]
-  · show (-1 : R) = 1 * -1; rw [one_mul]
-  · show (-1 : R) = -1 * 1; rw [mul_one]
-  · show (1 : R) = -1 * -1; rw [neg_mul_neg, one_mul]
-
-theorem signR_sq (b : Bool) : (signR b : R) * signR b = 1 := by
-  rw [← signR_xor, Bool.xor_self]
-  rfl
-
 /-- Composing `L` scalar relations `P_{k+1} = ±P_k` multiplies `P_0` by the product of the
     signs. -/
 theorem scalar_loop_prod {d L : Nat} (P : Fin (L + 1) → Mat d d R) (sgn : Fin L → Bool)
     (hstep : ∀ k : Fin L, P k.succ = matScale (signR (sgn k)) (P k.castSucc)) :
-    P (Fin.last L) = matScale (signR (xorSum sgn)) (P ⟨0, Nat.zero_lt_succ L⟩) := by
+    P (Fin.last L) = matScale (signR (finXor sgn)) (P ⟨0, Nat.zero_lt_succ L⟩) := by
   induction L with
   | zero =>
       show P 0 = matScale (1 : R) (P 0)
@@ -1424,9 +1340,9 @@ theorem scalar_loop_prod {d L : Nat} (P : Fin (L + 1) → Mat d d R) (sgn : Fin 
       rw [hlast]
       change matScale (signR (sgn (Fin.last L))) (P (Fin.last L).castSucc) = _
       rw [hprev, matScale_scale]
-      show matScale (signR (sgn (Fin.last L)) * signR (xorSum (fun k : Fin L => sgn k.castSucc)))
+      show matScale (signR (sgn (Fin.last L)) * signR (finXor (fun k : Fin L => sgn k.castSucc)))
           (P ⟨0, Nat.zero_lt_succ (L + 1)⟩) =
-        matScale (signR (xor (xorSum (fun k : Fin L => sgn k.castSucc)) (sgn (Fin.last L))))
+        matScale (signR (xor (finXor (fun k : Fin L => sgn k.castSucc)) (sgn (Fin.last L))))
           (P ⟨0, Nat.zero_lt_succ (L + 1)⟩)
       rw [signR_xor, mul_comm]
 
@@ -1439,10 +1355,10 @@ theorem scalar_curvature_loop_no_invertible_connection {d L : Nat}
     (P : Fin (L + 1) → Mat d d R) (sgn : Fin L → Bool)
     (hstep : ∀ k : Fin L, P k.succ = matScale (signR (sgn k)) (P k.castSucc))
     (hclose : P (Fin.last L) = P ⟨0, Nat.zero_lt_succ L⟩)
-    (hodd : xorSum sgn = true) :
+    (hodd : finXor sgn = true) :
     P ⟨0, Nat.zero_lt_succ L⟩ = matZero d d ∧
     (1 ≤ d → ¬ ∃ M_inv : Mat d d R, matMul M_inv (P ⟨0, Nat.zero_lt_succ L⟩) = matId d) ∧
-    (∀ v : Fin d → R, matVecMul (P ⟨0, Nat.zero_lt_succ L⟩) v = fun _ => 0) := by
+    (∀ v : Fin d → R, rectMatVec (P ⟨0, Nat.zero_lt_succ L⟩) v = fun _ => 0) := by
   have hprod := scalar_loop_prod P sgn hstep
   rw [hclose, hodd] at hprod
   have hzero : P ⟨0, Nat.zero_lt_succ L⟩ = matZero d d := by
@@ -1502,9 +1418,9 @@ theorem frustrated_sphere_no_invertible_connection {d : Nat} (hd : 1 ≤ d)
     idempA4Path0 rho = matZero d d ∧
     (¬ ∃ M_inv : Mat d d R, matMul M_inv (idempA4Path0 rho) = matId d) ∧
     (¬ ∃ inv : Fin 6 → Mat d d R, ∀ e : Fin 6, matMul (inv e) (rho e) = matId d) ∧
-    (∀ v : Fin d → R, matVecMul (idempA4Path0 rho) v = fun _ => 0) := by
+    (∀ v : Fin d → R, rectMatVec (idempA4Path0 rho) v = fun _ => 0) := by
   let sgn : Fin 4 → Bool := idempA4UniformEps epsCrit epsPeif
-  have hodd : xorSum sgn = true := by
+  have hodd : finXor sgn = true := by
     cases epsCrit <;> cases epsPeif <;> first | contradiction | decide
   have hinv_c : ∀ A : Mat d d R,
       matScale (signR epsCrit) (matScale (signR epsCrit) A) = A := by

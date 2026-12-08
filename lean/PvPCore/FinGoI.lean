@@ -205,31 +205,6 @@ theorem finSum_le_one_unique {m : Nat} {f : Fin m → Nat} (hsum : finSum f ≤ 
           have hsub : finSum (fun x : Fin m => f x.castSucc) ≤ 1 := by omega
           exact congrArg Fin.castSucc (ih hsub hi' hk')
 
-/-- Helper: indicator sum of a subsingleton predicate on `Fin n` is `≤ 1`. -/
-private theorem finSum_indicator_le_one {n : Nat} {P : Fin n → Prop} [DecidablePred P]
-    (huniq : ∀ a b, P a → P b → a = b) :
-    finSum (fun i : Fin n => if P i then 1 else 0) ≤ 1 := by
-  induction n with
-  | zero => simp [finSum]
-  | succ n ih =>
-      simp only [finSum]
-      by_cases hlast : P (Fin.last n)
-      · have hzero : finSum (fun i : Fin n => if P i.castSucc then 1 else 0) = 0 := by
-          have : (fun i : Fin n => if P i.castSucc then 1 else 0) = (fun _ => 0) := by
-            funext i
-            have hnot : ¬ P i.castSucc := by
-              intro hi
-              have heq := huniq i.castSucc (Fin.last n) hi hlast
-              have hv := congrArg Fin.val heq
-              simp at hv
-              omega
-            simp [hnot]
-          rw [this, finSum_nat_zero]
-        rw [hzero]
-        simp [hlast]
-      · simp only [hlast, ↓reduceIte, Nat.add_zero]
-        exact ih (fun a b ha hb => Fin.castSucc_inj.mp (huniq a.castSucc b.castSucc ha hb))
-
 /-- Constructively find the unique row `i` (if any) where `v i = 1`. -/
 private def findOne : {m : Nat} → (Fin m → Nat) → Option (Fin m)
   | 0, _ => none

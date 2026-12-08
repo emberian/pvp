@@ -224,14 +224,18 @@ instance : CommRingOps Int where
   one_mul := Int.one_mul
   left_distrib := Int.mul_add
 
+theorem CommRingOps.natCast_int (n : Nat) : (CommRingOps.natCast n : Int) = (n : Int) := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [CommRingOps.natCast_succ, ih]; omega
+
 theorem CommRingOps.intCast_int (a : Int) : CommRingOps.intCast a = a := by
-  have hn : ∀ n : Nat, (CommRingOps.natCast n : Int) = (n : Int) := by
-    intro n; induction n with
-    | zero => rfl
-    | succ n ih => rw [CommRingOps.natCast_succ, ih]; omega
   match a with
-  | Int.ofNat n => exact hn n
-  | Int.negSucc n => show -(CommRingOps.natCast (n + 1) : Int) = _; rw [hn]; rfl
+  | Int.ofNat n => exact CommRingOps.natCast_int n
+  | Int.negSucc n =>
+      show -(CommRingOps.natCast (n + 1) : Int) = _
+      rw [CommRingOps.natCast_int]
+      rfl
 
 /-! ### Linearly Ordered Commutative Rings -/
 
@@ -356,7 +360,227 @@ theorem mul_eq_zero {a b : R} (h : a * b = 0) : a = 0 ∨ b = 0 := by
 theorem mul_ne_zero {a b : R} (ha : a ≠ 0) (hb : b ≠ 0) : a * b ≠ 0 := fun h =>
   (mul_eq_zero h).elim ha hb
 
+theorem le_antisymm {a b : R} (h1 : le a b) (h2 : le b a) : a = b := by
+  rcases h1 with h1 | rfl
+  · rcases h2 with h2 | rfl
+    · exact absurd (lt_trans h1 h2) (lt_irrefl a)
+    · rfl
+  · rfl
+
+theorem sub_nonneg_of_le {a b : R} (h : le a b) : le 0 (b - a) := by
+  rcases h with h | h
+  · exact Or.inl ((sub_pos_iff b a).mpr h)
+  · exact Or.inr (by rw [h, sub_self])
+
+theorem natCast_nonneg (n : Nat) : le 0 (natCast n : R) := by
+  induction n with
+  | zero => exact le_refl 0
+  | succ n ih => exact Or.inl (add_pos_of_nonneg_of_pos ih zero_lt_one)
+
+theorem natCast_pos {n : Nat} (h : 0 < n) : 0 < (natCast n : R) := by
+  obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
+  exact add_pos_of_nonneg_of_pos (natCast_nonneg k) zero_lt_one
+
+theorem natCast_lt {m n : Nat} (h : m < n) : (natCast m : R) < natCast n := by
+  obtain ⟨k, rfl⟩ : ∃ k, n = m + (k + 1) := ⟨n - m - 1, by omega⟩
+  have := add_lt_add_left (natCast_pos (R := R) (Nat.succ_pos k)) (natCast m)
+  rwa [add_zero, ← natCast_add] at this
+
+theorem natCast_le {m n : Nat} (h : m ≤ n) : le (natCast m : R) (natCast n) := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le h
+  rcases Nat.eq_zero_or_pos k with rfl | hk
+  · rw [Nat.add_zero]; exact le_refl _
+  · exact Or.inl (natCast_lt (by omega))
+
 end LinearOrderedCommRing
+
+section OrderedRingAlgebra
+
+open CommRingOps LinearOrderedCommRing
+
+variable {R : Type} [LinearOrderedCommRing R]
+
+theorem le_iff_sub_nonneg (a b : R) : le a b ↔ le 0 (b - a) :=
+  ⟨sub_nonneg_of_le, fun h => h.elim
+    (fun hp => Or.inl ((sub_pos_iff b a).mp hp))
+    (fun hz => Or.inr ((sub_eq_zero_iff b a).mp hz.symm).symm)⟩
+
+theorem add_le_add_ord {a b c d : R} (h1 : le a b) (h2 : le c d) : le (a + c) (b + d) := by
+  have hL : le (a + c) (b + c) := by
+    rcases h1 with hlt | rfl
+    · exact Or.inl (add_lt_add_right hlt c)
+    · exact le_refl _
+  have hR : le (b + c) (b + d) := by
+    rcases h2 with hlt | rfl
+    · exact Or.inl (add_lt_add_left hlt b)
+    · exact le_refl _
+  exact le_trans hL hR
+
+theorem mul_le_mul_of_nonneg_right_ord {a b c : R} (hab : le a b) (hc : le 0 c) :
+    le (a * c) (b * c) :=
+  (le_iff_sub_nonneg _ _).mpr (by rw [← sub_mul]; exact mul_nonneg (sub_nonneg_of_le hab) hc)
+
+theorem eq_zero_of_add_self_eq_zero {a : R} (h : a + a = 0) : a = 0 := by
+  rcases lt_trichotomy a 0 with ha | ha | ha
+  · have hn := add_pos ((neg_pos_iff a).mpr ha) ((neg_pos_iff a).mpr ha)
+    rw [← neg_add_distrib, h, neg_zero] at hn
+    exact absurd hn (lt_irrefl 0)
+  · exact ha
+  · have hp := add_pos ha ha
+    rw [h] at hp
+    exact absurd hp (lt_irrefl 0)
+
+end OrderedRingAlgebra
+
+/-! ### Elementary Arithmetic, List, and `Fin` Combinatorics -/
+
+theorem int_mul_self_nonneg (a : Int) : 0 ≤ a * a := by
+  rcases Int.le_total 0 a with h | h
+  · exact Int.mul_nonneg h h
+  · have := Int.mul_nonneg (Int.neg_nonneg_of_nonpos h) (Int.neg_nonneg_of_nonpos h)
+    rwa [Int.neg_mul_neg] at this
+
+theorem two_pow_lt_two_pow {a b : Nat} (h : a < b) : 2 ^ a < 2 ^ b := by
+  have h1 : 2 ^ (a + 1) ≤ 2 ^ b := Nat.pow_le_pow_right (by decide) (Nat.succ_le_of_lt h)
+  have h2 : 2 ^ a < 2 ^ (a + 1) := by
+    rw [Nat.pow_succ]; have := Nat.two_pow_pos a; omega
+  exact Nat.lt_of_lt_of_le h2 h1
+
+theorem sub_pow2_lt {n m : Nat} (hm : m < 2 ^ (n + 1)) : m - 2 ^ n < 2 ^ n := by
+  rw [Nat.pow_succ, Nat.mul_two] at hm; omega
+
+theorem add_pow2_lt {n m : Nat} (hm : m < 2 ^ n) : 2 ^ n + m < 2 ^ (n + 1) := by
+  rw [Nat.pow_succ, Nat.mul_two]; omega
+
+theorem lt_pow2_succ {n m : Nat} (hm : m < 2 ^ n) : m < 2 ^ (n + 1) := by
+  rw [Nat.pow_succ, Nat.mul_two]; omega
+
+theorem list_nodup_filter {α : Type} (p : α → Bool) :
+    ∀ {l : List α}, l.Nodup → (l.filter p).Nodup
+  | [], _ => List.Pairwise.nil
+  | a :: tl, hnd => by
+      have hc := List.nodup_cons.mp hnd
+      simp only [List.filter_cons]
+      cases p a with
+      | false => exact list_nodup_filter p hc.2
+      | true =>
+          simp only [↓reduceIte, List.nodup_cons]
+          exact ⟨fun hmem => hc.1 (List.mem_filter.mp hmem).1, list_nodup_filter p hc.2⟩
+
+theorem list_nodup_map {α β : Type} {f : α → β} (hinj : Function.Injective f) :
+    ∀ {l : List α}, l.Nodup → (l.map f).Nodup
+  | [], _ => List.Pairwise.nil
+  | a :: tl, hnd => by
+      have hc := List.nodup_cons.mp hnd
+      simp only [List.map_cons, List.nodup_cons]
+      refine ⟨fun hmem => ?_, list_nodup_map hinj hc.2⟩
+      obtain ⟨x, hx, hfx⟩ := List.mem_map.mp hmem
+      exact hc.1 (hinj hfx ▸ hx)
+
+theorem list_nodup_append {α : Type} :
+    ∀ {l1 l2 : List α}, l1.Nodup → l2.Nodup → (∀ a ∈ l1, a ∉ l2) → (l1 ++ l2).Nodup
+  | [], _, _, h2, _ => h2
+  | a :: tl, l2, h1, h2, hdisj => by
+      have hc := List.nodup_cons.mp h1
+      simp only [List.cons_append, List.nodup_cons, List.mem_append]
+      refine ⟨fun hmem => ?_,
+        list_nodup_append hc.2 h2 (fun x hx => hdisj x (List.mem_cons_of_mem a hx))⟩
+      rcases hmem with htl | hl2
+      · exact hc.1 htl
+      · exact hdisj a List.mem_cons_self hl2
+
+theorem length_flatMap_le {α β : Type} (l : List α) (f : α → List β) (B : Nat)
+    (hB : ∀ x ∈ l, (f x).length ≤ B) : (l.flatMap f).length ≤ l.length * B := by
+  induction l with
+  | nil => simp
+  | cons a tl ih =>
+      simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.succ_mul]
+      have ha := hB a List.mem_cons_self
+      have htl := ih (fun x hx => hB x (List.mem_cons_of_mem a hx))
+      omega
+
+/-- Transposition swapping indices `a` and `b` in `Fin n`. -/
+def swapFin {n : Nat} (a b : Fin n) (k : Fin n) : Fin n :=
+  if k = a then b else if k = b then a else k
+
+theorem swapFin_involutive {n : Nat} (a b k : Fin n) :
+    swapFin a b (swapFin a b k) = k := by
+  unfold swapFin
+  by_cases hka : k = a
+  · subst hka
+    by_cases hab : k = b
+    · subst hab; simp
+    · have hba : b ≠ k := fun h => hab h.symm
+      simp [hba]
+  · by_cases hkb : k = b
+    · subst hkb; simp [hka]
+    · simp [hka, hkb]
+
+theorem swapFin_right {n : Nat} (a b : Fin n) :
+    swapFin a b b = a := by
+  unfold swapFin
+  by_cases hba : b = a
+  · subst hba; simp
+  · simp [hba]
+
+/-- Append a final element `x` to a length-`n` function `Fin n → α`. -/
+def finSnoc {α : Type} {n : Nat} (v : Fin n → α) (x : α) : Fin (n + 1) → α :=
+  fun i => if h : i.val < n then v ⟨i.val, h⟩ else x
+
+theorem finSnoc_castSucc {α : Type} {n : Nat} (v : Fin n → α) (x : α) (i : Fin n) :
+    finSnoc v x i.castSucc = v i := by
+  simp [finSnoc, i.isLt]
+
+theorem finSnoc_last {α : Type} {n : Nat} (v : Fin n → α) (x : α) :
+    finSnoc v x (Fin.last n) = x := by
+  simp [finSnoc]
+
+/-- Constructive pigeonhole principle on `Fin`: any injection `Fin A → Fin B` implies `A ≤ B`. -/
+theorem fin_card_le_of_inj :
+    ∀ {A B : Nat} (f : Fin A → Fin B), (∀ i j : Fin A, f i = f j → i = j) → A ≤ B
+  | 0, _, _, _ => Nat.zero_le _
+  | _ + 1, 0, f, _ => (f 0).elim0
+  | A + 1, B + 1, f, hinj => by
+      let lastVal := f (Fin.last A)
+      let g : Fin A → Fin B := fun i =>
+        if h : (f i.castSucc).val = B then
+          have hne : f (Fin.last A) ≠ f i.castSucc := fun e => by
+            have heq := hinj _ _ e
+            have hv := congrArg Fin.val heq
+            simp only [Fin.val_last, Fin.val_castSucc] at hv
+            have := i.isLt; omega
+          have hlt : lastVal.val < B := by
+            have := lastVal.isLt
+            have hne' : lastVal.val ≠ B := fun hv => hne (Fin.ext (hv.trans h.symm))
+            omega
+          ⟨lastVal.val, hlt⟩
+        else
+          ⟨(f i.castSucc).val, by have := (f i.castSucc).isLt; omega⟩
+      have hginj : ∀ i j : Fin A, g i = g j → i = j := by
+        intro i j hij
+        have hv : (g i).val = (g j).val := congrArg Fin.val hij
+        dsimp only [g] at hv
+        by_cases hi : (f i.castSucc).val = B
+        · by_cases hj : (f j.castSucc).val = B
+          · have hfeq : f i.castSucc = f j.castSucc := Fin.ext (hi.trans hj.symm)
+            exact Fin.castSucc_inj.mp (hinj _ _ hfeq)
+          · simp only [hi, hj, ↓reduceDIte] at hv
+            have hfeq : f (Fin.last A) = f j.castSucc := Fin.ext hv
+            have heq := hinj _ _ hfeq
+            have hv2 := congrArg Fin.val heq
+            simp only [Fin.val_last, Fin.val_castSucc] at hv2
+            have := j.isLt; omega
+        · by_cases hj : (f j.castSucc).val = B
+          · simp only [hi, hj, ↓reduceDIte] at hv
+            have hfeq : f i.castSucc = f (Fin.last A) := Fin.ext hv
+            have heq := hinj _ _ hfeq
+            have hv2 := congrArg Fin.val heq
+            simp only [Fin.val_last, Fin.val_castSucc] at hv2
+            have := i.isLt; omega
+          · simp only [hi, hj, ↓reduceDIte] at hv
+            have hfeq : f i.castSucc = f j.castSucc := Fin.ext hv
+            exact Fin.castSucc_inj.mp (hinj _ _ hfeq)
+      exact Nat.succ_le_succ (fin_card_le_of_inj g hginj)
 
 /-! ### Finite Sums and Finite Matrices -/
 
@@ -412,6 +636,49 @@ theorem transpose_matId {n : Nat} {R : Type} [Zero R] [One R] :
   · subst h; simp
   · have h' : j ≠ i := fun heq => h heq.symm
     simp [h, h']
+
+/-- Diagonal `M × M` matrix `diagMat d` with diagonal entries `d : Fin M → R`. -/
+def diagMat {M : Nat} {R : Type} [Zero R] (d : Fin M → R) : Mat M M R :=
+  fun i j => if i = j then d i else 0
+
+/-- Vector addition over `R`. -/
+def vecAdd {R : Type} [CommRingOps R] {n : Nat} (u v : Fin n → R) : Fin n → R :=
+  fun i => u i + v i
+
+/-- Scalar-vector multiplication over `R`. -/
+def vecScale {R : Type} [CommRingOps R] {n : Nat} (c : R) (v : Fin n → R) : Fin n → R :=
+  fun i => c * v i
+
+/-- Standard computational-basis vector `e_k` over `R`. -/
+def basisVec {R : Type} [CommRingOps R] {n : Nat} (k : Fin n) : Fin n → R :=
+  fun i => if i = k then 1 else 0
+
+/-- Sign map `{false ↦ 1, true ↦ -1}` from `(Bool, xor)` to `(R, *)`. -/
+def signR {R : Type} [CommRingOps R] (b : Bool) : R :=
+  if b then -1 else 1
+
+theorem signR_false {R : Type} [CommRingOps R] : (signR false : R) = 1 := rfl
+theorem signR_true {R : Type} [CommRingOps R] : (signR true : R) = -1 := rfl
+
+theorem signR_xor {R : Type} [CommRingOps R] (a b : Bool) :
+    (signR (xor a b) : R) = signR a * signR b := by
+  cases a <;> cases b
+  · show (1 : R) = 1 * 1; rw [CommRingOps.one_mul]
+  · show (-1 : R) = 1 * -1; rw [CommRingOps.one_mul]
+  · show (-1 : R) = -1 * 1; rw [CommRingOps.mul_one]
+  · show (1 : R) = -1 * -1; rw [CommRingOps.neg_mul_neg, CommRingOps.one_mul]
+
+theorem signR_sq {R : Type} [CommRingOps R] (b : Bool) : (signR b : R) * signR b = 1 := by
+  rw [← signR_xor, Bool.xor_self]
+  rfl
+
+/-- Entrywise integer-to-ring cast for matrices. -/
+def intCastMat {R : Type} [CommRingOps R] {m n : Nat} (M : Mat m n Int) : Mat m n R :=
+  fun i j => CommRingOps.intCast (M i j)
+
+/-- One-qubit projector `|1⟩⟨1|` over `R`. -/
+def proj1 {R : Type} [CommRingOps R] : Mat 2 2 R :=
+  fun i j => if i.val = 1 ∧ j.val = 1 then 1 else 0
 
 
 /-! ### Polymorphic Finite Sums -/
@@ -532,7 +799,194 @@ theorem finSum_split {m n : Nat} (f : Fin (m + n) → R) :
       rw [add_assoc]
       rfl
 
+theorem finSum_cast_eq {a b : Nat} (h : a = b) (f : Fin b → R) :
+    finSum (fun i : Fin a => f (Fin.cast h i)) = finSum f := by
+  subst h; rfl
+
+theorem finSum2_eq (f : Fin 2 → R) : finSum f = f 0 + f 1 := by
+  show (0 + f 0) + f 1 = f 0 + f 1
+  rw [zero_add]
+
+theorem finSum3_eq (f : Fin 3 → R) : finSum f = f 0 + f 1 + f 2 := by
+  show ((0 + f 0) + f 1) + f 2 = f 0 + f 1 + f 2
+  rw [zero_add]
+
+theorem finSum4_eq (f : Fin 4 → R) : finSum f = f 0 + f 1 + f 2 + f 3 := by
+  show (((0 + f 0) + f 1) + f 2) + f 3 = f 0 + f 1 + f 2 + f 3
+  rw [zero_add]
+
+theorem finSum_one (n : Nat) : finSum (fun _ : Fin n => (1 : R)) = natCast n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [finSum]; rw [ih]; rfl
+
+theorem finSum_intCast {n : Nat} (f : Fin n → Int) :
+    intCast (finSum f) = finSum (fun i => (intCast (f i) : R)) := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [finSum]; rw [intCast_add, ih]
+
 end FinSum
+
+section FinSumOrdered
+
+open CommRingOps LinearOrderedCommRing
+
+variable {R : Type} [LinearOrderedCommRing R]
+
+theorem finSum_nonneg {n : Nat} {f : Fin n → R} (h : ∀ i, le 0 (f i)) : le 0 (finSum f) := by
+  induction n with
+  | zero => exact le_refl 0
+  | succ n ih => exact add_nonneg (ih (fun i => h i.castSucc)) (h (Fin.last n))
+
+theorem finSum_le_finSum {n : Nat} {f g : Fin n → R} (h : ∀ i, le (f i) (g i)) :
+    le (finSum f) (finSum g) := by
+  induction n with
+  | zero => exact le_refl 0
+  | succ n ih => exact add_le_add_ord (ih (fun i => h i.castSucc)) (h (Fin.last n))
+
+theorem finSum_nonneg_single_le {n : Nat} (f : Fin n → R)
+    (hnn : ∀ i : Fin n, le 0 (f i)) (i0 : Fin n) :
+    le (f i0) (finSum f) := by
+  have hpt : ∀ i : Fin n, le (if i = i0 then f i0 else 0) (f i) := fun i => by
+    by_cases h : i = i0
+    · subst h; simp only [↓reduceIte]; exact le_refl _
+    · simp only [h, ↓reduceIte]; exact hnn i
+  rw [← finSum_single i0 (f i0)]
+  exact finSum_le_finSum hpt
+
+/-- Constructive Cauchy-Schwarz inequality over any `LinearOrderedCommRing R`
+    (via Lagrange's double-sum square identity). -/
+theorem finSum_cauchy_schwarz {n : Nat} (a b : Fin n → R) :
+    le (finSum (fun i => a i * b i) * finSum (fun i => a i * b i))
+       (finSum (fun i => a i * a i) * finSum (fun i => b i * b i)) := by
+  let S_aa := finSum (fun i => a i * a i)
+  let S_bb := finSum (fun i => b i * b i)
+  let S_ab := finSum (fun i => a i * b i)
+  let D := S_aa * S_bb - S_ab * S_ab
+  have hterm : ∀ i j : Fin n,
+      (a i * b j - a j * b i) * (a i * b j - a j * b i) =
+        ((a i * a i) * (b j * b j) + (a j * a j) * (b i * b i)) -
+        ((a i * b i) * (a j * b j) + (a i * b i) * (a j * b j)) := by
+    intro i j
+    have h1 : (a i * b j) * (a i * b j) = (a i * a i) * (b j * b j) := by
+      rw [mul_assoc, mul_left_comm (b j) (a i) (b j), ← mul_assoc]
+    have h2 : (a j * b i) * (a j * b i) = (a j * a j) * (b i * b i) := by
+      rw [mul_assoc, mul_left_comm (b i) (a j) (b i), ← mul_assoc]
+    have h3 : (a i * b j) * (a j * b i) = (a i * b i) * (a j * b j) := by
+      rw [mul_assoc, mul_comm (b j) (a j * b i), ← mul_assoc, mul_comm (a j) (b i),
+          ← mul_assoc, mul_assoc (a i * b i) (a j) (b j)]
+    have h4 : (a j * b i) * (a i * b j) = (a i * b i) * (a j * b j) := by
+      rw [mul_comm, h3]
+    rw [sub_mul, mul_sub, mul_sub, h1, h2, h3, h4]
+    rw [sub_eq_add_neg, sub_eq_add_neg, sub_eq_add_neg, sub_eq_add_neg,
+        neg_add_distrib, neg_neg, neg_add_distrib, add_assoc]
+    let x := (a i * a i) * (b j * b j)
+    let y := (a j * a j) * (b i * b i)
+    let z := -((a i * b i) * (a j * b j))
+    change x + (z + (z + y)) = (x + y) + (z + z)
+    rw [add_comm z y, add_left_comm z y z, ← add_assoc]
+  have hsum1 : finSum (fun i : Fin n => finSum (fun j : Fin n => (a i * a i) * (b j * b j))) =
+      S_aa * S_bb := by
+    rw [finSum_congr (fun i => finSum_mul_left (a i * a i) (fun j => b j * b j)), finSum_mul_right]
+  have hsum2 : finSum (fun i : Fin n => finSum (fun j : Fin n => (a j * a j) * (b i * b i))) =
+      S_aa * S_bb := by
+    rw [finSum_comm]
+    exact hsum1
+  have hsum3 : finSum (fun i : Fin n => finSum (fun j : Fin n => (a i * b i) * (a j * b j))) =
+      S_ab * S_ab := by
+    rw [finSum_congr (fun i => finSum_mul_left (a i * b i) (fun j => a j * b j)), finSum_mul_right]
+  have hlag : finSum (fun i : Fin n => finSum (fun j : Fin n =>
+      (a i * b j - a j * b i) * (a i * b j - a j * b i))) = D + D := by
+    rw [finSum_congr (fun i => finSum_congr (fun j => hterm i j)),
+        finSum_congr (fun i => finSum_sub _ _), finSum_sub,
+        finSum_congr (fun i => finSum_add _ _), finSum_add,
+        finSum_congr (fun i => finSum_add _ _), finSum_add,
+        hsum1, hsum2, hsum3]
+    show (S_aa * S_bb + S_aa * S_bb) - (S_ab * S_ab + S_ab * S_ab) =
+      (S_aa * S_bb - S_ab * S_ab) + (S_aa * S_bb - S_ab * S_ab)
+    rw [sub_eq_add_neg, sub_eq_add_neg, neg_add_distrib, add_add_add_comm]
+  have h2D : le 0 (D + D) := by
+    rw [← hlag]
+    exact finSum_nonneg (fun i => finSum_nonneg (fun j => mul_self_nonneg _))
+  have hD : le 0 D := by
+    rcases lt_trichotomy 0 D with hpos | hzero | hneg
+    · exact Or.inl hpos
+    · exact Or.inr hzero
+    · exfalso
+      have hsum_neg : D + D < 0 := by
+        have := (neg_pos_iff D).mpr hneg
+        have hp := add_pos this this
+        rw [← neg_add_distrib, neg_pos_iff] at hp
+        exact hp
+      exact lt_irrefl 0 (lt_of_le_of_lt h2D hsum_neg)
+  exact (le_iff_sub_nonneg _ _).mpr hD
+
+end FinSumOrdered
+
+section FinSumIntNat
+
+theorem finSum_int_nonneg {n : Nat} {f : Fin n → Int} (h : ∀ i : Fin n, 0 ≤ f i) :
+    0 ≤ finSum f := by
+  induction n with
+  | zero => exact Int.le_refl 0
+  | succ n ih =>
+      simp only [finSum]
+      have h1 := ih (fun i => h i.castSucc)
+      have h2 := h (Fin.last n)
+      omega
+
+theorem finSum_int_le_of_le {n : Nat} {f g : Fin n → Int} (h : ∀ i : Fin n, f i ≤ g i) :
+    finSum f ≤ finSum g := by
+  induction n with
+  | zero => exact Int.le_refl 0
+  | succ n ih =>
+      simp only [finSum]
+      have h1 := ih (fun i => h i.castSucc)
+      have h2 := h (Fin.last n)
+      omega
+
+theorem finSum_int_elem_le {n : Nat} (f : Fin n → Int) (hf : ∀ i : Fin n, 0 ≤ f i) (i0 : Fin n) :
+    f i0 ≤ finSum f := by
+  induction n with
+  | zero => exact Fin.elim0 i0
+  | succ n ih =>
+      simp only [finSum]
+      refine Fin.lastCases ?_ ?_ i0
+      · have h1 := finSum_int_nonneg (fun i : Fin n => hf i.castSucc)
+        omega
+      · intro j
+        have h1 := ih (fun i => f i.castSucc) (fun i => hf i.castSucc) j
+        have h2 := hf (Fin.last n)
+        omega
+
+theorem finSum_nat_zero {n : Nat} : finSum (fun _ : Fin n => (0 : Nat)) = 0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [finSum, ih]
+
+theorem finSum_indicator_le_one {n : Nat} {P : Fin n → Prop} [DecidablePred P]
+    (huniq : ∀ a b, P a → P b → a = b) :
+    finSum (fun i : Fin n => if P i then 1 else 0) ≤ 1 := by
+  induction n with
+  | zero => simp [finSum]
+  | succ n ih =>
+      simp only [finSum]
+      by_cases hlast : P (Fin.last n)
+      · have hzero : finSum (fun i : Fin n => if P i.castSucc then 1 else 0) = 0 := by
+          have hall : (fun i : Fin n => if P i.castSucc then 1 else 0) = (fun _ => 0) := by
+            funext i
+            have hni : ¬ P i.castSucc := fun hi =>
+              Fin.castSucc_ne_last i (huniq i.castSucc (Fin.last n) hi hlast)
+            simp [hni]
+          rw [hall]
+          exact finSum_nat_zero
+        simp [hlast, hzero]
+      · have hprev := ih (P := fun i : Fin n => P i.castSucc)
+          (fun a b ha hb => Fin.castSucc_inj.mp (huniq a.castSucc b.castSucc ha hb))
+        simp [hlast, hprev]
+
+end FinSumIntNat
 
 /-! ### Polymorphic Matrix Algebra -/
 
@@ -647,7 +1101,243 @@ theorem transpose_matPow {n : Nat} (A : Mat n n R) (k : Nat) :
       show transpose (matMul (matPow A k) A) = _
       rw [transpose_matMul, ih, ← matPow_succ_left]
 
+theorem matAdd_comm {m n : Nat} (A B : Mat m n R) : matAdd A B = matAdd B A :=
+  funext (fun i => funext (fun j => add_comm (A i j) (B i j)))
+
+theorem matAdd_zero_right {m n : Nat} (A : Mat m n R) : matAdd A (matZero m n) = A :=
+  funext (fun i => funext (fun j => add_zero (A i j)))
+
+theorem transpose_matAdd {m n : Nat} (A B : Mat m n R) :
+    transpose (matAdd A B) = matAdd (transpose A) (transpose B) := rfl
+
+theorem matScale_one {m n : Nat} (A : Mat m n R) : matScale (1 : R) A = A :=
+  funext (fun i => funext (fun j => one_mul (A i j)))
+
+theorem matScale_scale {m n : Nat} (a b : R) (A : Mat m n R) :
+    matScale a (matScale b A) = matScale (a * b) A :=
+  funext (fun i => funext (fun j => (mul_assoc a b (A i j)).symm))
+
+theorem matScale_add {m n : Nat} (c : R) (A B : Mat m n R) :
+    matScale c (matAdd A B) = matAdd (matScale c A) (matScale c B) :=
+  funext (fun i => funext (fun j => left_distrib c (A i j) (B i j)))
+
+theorem matScale_sub {m n : Nat} (c : R) (A B : Mat m n R) :
+    matScale c (matSub A B) = matSub (matScale c A) (matScale c B) :=
+  funext (fun i => funext (fun j => mul_sub c (A i j) (B i j)))
+
+theorem matMul_neg_left {m k n : Nat} (A : Mat m k R) (B : Mat k n R) :
+    matMul (matNeg A) B = matNeg (matMul A B) := by
+  funext i j
+  simp only [matMul, matNeg, ← finSum_neg]
+  exact finSum_congr (fun l => neg_mul _ _)
+
+theorem matMul_neg_right {m k n : Nat} (A : Mat m k R) (B : Mat k n R) :
+    matMul A (matNeg B) = matNeg (matMul A B) := by
+  funext i j
+  simp only [matMul, matNeg, ← finSum_neg]
+  exact finSum_congr (fun l => mul_neg _ _)
+
+theorem matTrace_add {n : Nat} (A B : Mat n n R) :
+    matTrace (matAdd A B) = matTrace A + matTrace B :=
+  finSum_add (fun i => A i i) (fun i => B i i)
+
+theorem matTrace_sub {n : Nat} (A B : Mat n n R) :
+    matTrace (matSub A B) = matTrace A - matTrace B :=
+  finSum_sub (fun i => A i i) (fun i => B i i)
+
+theorem matTrace_scale {n : Nat} (c : R) (A : Mat n n R) :
+    matTrace (matScale c A) = c * matTrace A :=
+  finSum_mul_left c (fun i => A i i)
+
+@[simp] theorem intCastMat_id {n : Nat} : intCastMat (matId n) = (matId n : Mat n n R) := by
+  funext i j
+  simp only [intCastMat, matId]
+  by_cases h : i = j <;> simp [h, intCast_one, intCast_zero]
+
+theorem intCastMat_scale {m n : Nat} (c : Int) (M : Mat m n Int) :
+    intCastMat (matScale c M) = matScale (intCast c) (intCastMat M : Mat m n R) :=
+  funext (fun i => funext (fun j => intCast_mul c (M i j)))
+
+theorem intCastMat_mul {m k n : Nat} (A : Mat m k Int) (B : Mat k n Int) :
+    intCastMat (matMul A B) = matMul (intCastMat A : Mat m k R) (intCastMat B) := by
+  funext i j
+  simp only [intCastMat, matMul, finSum_intCast]
+  exact finSum_congr (fun l => intCast_mul (A i l) (B l j))
+
 end Matrix
+
+/-! ### Skip-Index Involution & Alternating-Sign Helpers -/
+
+/-- Order-preserving injection `Fin n → Fin (n + 1)` skipping index `c`. -/
+def skipIdx {n : Nat} (c : Fin (n + 1)) (i : Fin n) : Fin (n + 1) :=
+  if i.val < c.val then ⟨i.val, by omega⟩ else ⟨i.val + 1, by omega⟩
+
+/-- Alternating sign `(-1)^k` in any ring with `One` and `Neg`. -/
+def altSign {R : Type} [One R] [Neg R] (k : Nat) : R :=
+  if k % 2 = 0 then 1 else -1
+
+/-- Dual second-index map pairing `(j, q)` with `(k = skipIdx j q, p = dualIdx j q)`
+    so `{j, skipIdx j q} = {k, skipIdx k p}` as unordered 2-element subsets of `Fin (m + 1)`. -/
+def dualIdx {m : Nat} (j : Fin (m + 1)) (q : Fin m) : Fin m :=
+  if h : q.val < j.val then ⟨j.val - 1, by have := j.isLt; omega⟩
+  else ⟨j.val, by have := q.isLt; omega⟩
+
+theorem skipIdx_dualIdx_left {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
+    skipIdx (skipIdx j q) (dualIdx j q) = j := by
+  unfold skipIdx dualIdx
+  by_cases h : q.val < j.val
+  · simp only [h, ↓reduceIte, ↓reduceDIte]
+    have h2 : ¬ (j.val - 1 < q.val) := by omega
+    simp only [h2, ↓reduceIte]
+    ext; dsimp only; omega
+  · simp only [h, ↓reduceIte, ↓reduceDIte]
+    have h2 : j.val < q.val + 1 := by omega
+    simp only [h2, ↓reduceIte]
+
+theorem dualIdx_dualIdx {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
+    dualIdx (skipIdx j q) (dualIdx j q) = q := by
+  unfold skipIdx dualIdx
+  by_cases h : q.val < j.val
+  · simp only [h, ↓reduceIte, ↓reduceDIte]
+    have h2 : ¬ (j.val - 1 < q.val) := by omega
+    simp only [h2, ↓reduceDIte]
+  · simp only [h, ↓reduceIte, ↓reduceDIte]
+    have h2 : j.val < q.val + 1 := by omega
+    simp only [h2, ↓reduceDIte]
+    ext; dsimp only; omega
+
+theorem dualIdx_lt_iff {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
+    (dualIdx j q).val < (skipIdx j q).val ↔ ¬ (q.val < j.val) := by
+  have hj := j.isLt
+  have hq := q.isLt
+  unfold skipIdx dualIdx
+  by_cases h : q.val < j.val
+  · conv => lhs; simp only [h, ↓reduceIte, ↓reduceDIte]
+    change j.val - 1 < q.val ↔ ¬ (q.val < j.val)
+    constructor <;> intro <;> omega
+  · conv => lhs; simp only [h, ↓reduceIte, ↓reduceDIte]
+    change j.val < q.val + 1 ↔ ¬ (q.val < j.val)
+    constructor <;> intro <;> omega
+
+theorem skipIdx_skipIdx_comm {m' : Nat} (j : Fin (m' + 2)) (q : Fin (m' + 1)) (b : Fin m') :
+    skipIdx j (skipIdx q b) = skipIdx (skipIdx j q) (skipIdx (dualIdx j q) b) := by
+  unfold skipIdx dualIdx
+  by_cases hqj : q.val < j.val <;> by_cases hbq : b.val < q.val
+  · simp only [hqj, hbq, ↓reduceIte, ↓reduceDIte]
+    have h1 : b.val < j.val := by omega
+    have h2 : b.val < j.val - 1 := by omega
+    simp only [h1, h2, hbq, ↓reduceIte]
+  · simp only [hqj, hbq, ↓reduceIte, ↓reduceDIte]
+    by_cases hbj : b.val + 1 < j.val
+    · have h2 : b.val < j.val - 1 := by omega
+      simp only [hbj, h2, hbq, ↓reduceIte]
+    · have h2 : ¬ (b.val < j.val - 1) := by omega
+      have h3 : ¬ (b.val + 1 < q.val) := by omega
+      simp only [hbj, h2, h3, ↓reduceIte]
+  · simp only [hqj, hbq, ↓reduceIte, ↓reduceDIte]
+    by_cases hbj : b.val < j.val
+    · have h2 : b.val < q.val + 1 := by omega
+      simp only [hbj, h2, ↓reduceIte]
+    · have h2 : b.val + 1 < q.val + 1 := by omega
+      simp only [hbj, h2, ↓reduceIte]
+  · simp only [hqj, hbq, ↓reduceIte, ↓reduceDIte]
+    have h1 : ¬ (b.val + 1 < j.val) := by omega
+    have h2 : ¬ (b.val < j.val) := by omega
+    have h3 : ¬ (b.val + 1 < q.val + 1) := by omega
+    simp only [h1, h2, h3, ↓reduceIte]
+
+section RingIndexHelpers
+
+open CommRingOps
+
+variable {R : Type} [CommRingOps R]
+
+theorem altSign_succ (n : Nat) : (altSign (n + 1) : R) = -altSign n := by
+  unfold altSign
+  rcases Nat.mod_two_eq_zero_or_one n with h | h
+  · have h1 : (n + 1) % 2 ≠ 0 := by omega
+    simp only [h, h1, ↓reduceIte]
+  · have h0 : n % 2 ≠ 0 := by omega
+    have h1 : (n + 1) % 2 = 0 := by omega
+    simp only [h0, h1, ↓reduceIte, neg_neg]
+
+/-- Reindexing a double sum over `Fin (m + 1) × Fin m` by the involution `(skipIdx j q, dualIdx j q)`. -/
+theorem finSum_double_dualInv {m : Nat} (G : Fin (m + 1) → Fin m → R) :
+    finSum (fun j : Fin (m + 1) => finSum (fun q : Fin m => G (skipIdx j q) (dualIdx j q))) =
+      finSum (fun k : Fin (m + 1) => finSum (fun p : Fin m => G k p)) := by
+  have expand : ∀ (k : Fin (m + 1)) (p : Fin m),
+      G k p = finSum (fun j : Fin (m + 1) => finSum (fun q : Fin m =>
+        if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0)) := by
+    intro k p
+    have hcongr : ∀ j : Fin (m + 1),
+        finSum (fun q : Fin m => if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0) =
+        (if j = skipIdx k p then G k p else 0) := by
+      intro j
+      by_cases hj : j = skipIdx k p
+      · subst hj
+        simp only [eq_self, ↓reduceIte]
+        rw [finSum_congr (g := fun q : Fin m => if q = dualIdx k p then G k p else 0) (fun q => by
+          by_cases hq : q = dualIdx k p
+          · subst hq
+            simp only [skipIdx_dualIdx_left, dualIdx_dualIdx, and_self, ↓reduceIte]
+          · have hnot : ¬ (skipIdx (skipIdx k p) q = k ∧ dualIdx (skipIdx k p) q = p) := by
+              rintro ⟨hk, hp⟩
+              apply hq
+              calc q = dualIdx (skipIdx (skipIdx k p) q) (dualIdx (skipIdx k p) q) :=
+                    (dualIdx_dualIdx _ _).symm
+                _ = dualIdx k p := by rw [hk, hp]
+            simp only [hq, hnot, ↓reduceIte])]
+        exact finSum_single (dualIdx k p) (G k p)
+      · simp only [hj, ↓reduceIte]
+        refine finSum_eq_zero (fun q => ?_)
+        have hnot : ¬ (skipIdx j q = k ∧ dualIdx j q = p) := by
+          rintro ⟨hk, hp⟩
+          apply hj
+          calc j = skipIdx (skipIdx j q) (dualIdx j q) := (skipIdx_dualIdx_left j q).symm
+            _ = skipIdx k p := by rw [hk, hp]
+        simp only [hnot, ↓reduceIte]
+    rw [finSum_congr hcongr, finSum_single]
+  have hcollapse : ∀ (j : Fin (m + 1)) (q : Fin m) (k : Fin (m + 1)),
+      finSum (fun p : Fin m => if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0) =
+      (if skipIdx j q = k then G (skipIdx j q) (dualIdx j q) else 0) := by
+    intro j q k
+    by_cases hk : skipIdx j q = k
+    · subst hk
+      simp only [true_and, ↓reduceIte]
+      rw [finSum_congr (g := fun p => if dualIdx j q = p then G (skipIdx j q) (dualIdx j q) else 0)
+        (fun p => by
+          by_cases hp : dualIdx j q = p
+          · subst hp; simp
+          · simp [hp])]
+      exact finSum_single_right (dualIdx j q) _
+    · simp only [hk, false_and, ↓reduceIte]
+      exact finSum_zero
+  calc finSum (fun j : Fin (m + 1) => finSum (fun q : Fin m => G (skipIdx j q) (dualIdx j q)))
+      = finSum (fun j : Fin (m + 1) => finSum (fun q : Fin m =>
+          finSum (fun k : Fin (m + 1) => finSum (fun p : Fin m =>
+            if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0)))) := by
+        apply finSum_congr; intro j
+        apply finSum_congr; intro q
+        rw [finSum_congr (hcollapse j q), finSum_single_right]
+    _ = finSum (fun j : Fin (m + 1) => finSum (fun k : Fin (m + 1) =>
+          finSum (fun q : Fin m => finSum (fun p : Fin m =>
+            if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0)))) :=
+        finSum_congr (fun _ => finSum_comm _)
+    _ = finSum (fun k : Fin (m + 1) => finSum (fun j : Fin (m + 1) =>
+          finSum (fun q : Fin m => finSum (fun p : Fin m =>
+            if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0)))) := finSum_comm _
+    _ = finSum (fun k : Fin (m + 1) => finSum (fun j : Fin (m + 1) =>
+          finSum (fun p : Fin m => finSum (fun q : Fin m =>
+            if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0)))) :=
+        finSum_congr (fun _ => finSum_congr (fun _ => finSum_comm _))
+    _ = finSum (fun k : Fin (m + 1) => finSum (fun p : Fin m =>
+          finSum (fun j : Fin (m + 1) => finSum (fun q : Fin m =>
+            if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0)))) :=
+        finSum_congr (fun _ => finSum_comm _)
+    _ = finSum (fun k : Fin (m + 1) => finSum (fun p : Fin m => G k p)) :=
+        finSum_congr (fun k => finSum_congr (fun p => (expand k p).symm))
+
+end RingIndexHelpers
 
 
 end PvPCore

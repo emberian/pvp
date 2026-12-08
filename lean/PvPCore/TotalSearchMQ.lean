@@ -5,11 +5,11 @@
 
   Self-contained, `Classical.choice`-free, zero-`sorryAx` formalization over `Bool` (`F_2`) and `Int`:
 
-  1. `F_2` vector spaces (`zeroVec`, `vecXor`, `boolParity`, `dotBool`, `linComb`), canonical
+  1. `F_2` vector spaces (`zeroVec`, `vecXor`, `finXor`, `bitVecDot`, `linComb`), canonical
      basis expansion, and linear-pullback preservation (modeling Reed–Solomon codeword evaluation
      `x ↦ P_x(α_i)` on `N = k · m` message bits).
   2. Common-Isotropic-Subspace Quadratic Linearization (`Kipnis–Patarin` algebraic trapdoor):
-     - Bilinear polarization `B Q u w` and `IsQuadratic Q` (`isQuadratic Q`),
+     - Bilinear polarization `B Q u w` and `IsQuadratic Q` (`IsQuadratic Q`),
      - Basepoint shift-invariance of `B Q` and exact 3rd-derivative characterization
        (`IsQuadratic_iff_T3_zero`),
      - Pairwise affinity (`quadratic_affine_on_isotropic_pair`),
@@ -47,25 +47,7 @@ import PvPCore.F2
 
 namespace PvPCore
 
-/-! ### Part 1: Elementary `Bool` (`F_2`) Algebra and `boolParity` -/
-
-private theorem xor_comm_b (a b : Bool) : xor a b = xor b a := by
-  cases a <;> cases b <;> rfl
-
-private theorem xor_assoc_b (a b c : Bool) : xor (xor a b) c = xor a (xor b c) := by
-  cases a <;> cases b <;> cases c <;> rfl
-
-private theorem xor_false_r (a : Bool) : xor a false = a := by
-  cases a <;> rfl
-
-private theorem xor_false_l (a : Bool) : xor false a = a := by
-  cases a <;> rfl
-
-private theorem xor_self_b (a : Bool) : xor a a = false := by
-  cases a <;> rfl
-
-private theorem xor_eq_false_iff_eq (a b : Bool) : xor a b = false ↔ a = b := by
-  cases a <;> cases b <;> decide
+/-! ### Part 1: Elementary `Bool` (`F_2`) Algebra and `finXor` -/
 
 private theorem and_xor_distrib_l (c a b : Bool) :
     (c && xor a b) = xor (c && a) (c && b) := by
@@ -77,102 +59,9 @@ private theorem and_xor_distrib_r (a b c : Bool) :
 
 -- `zeroVec`, `vecXor`, `vecScaleBool`, `stdBasisBool` are imported directly from `PvPCore.F2`.
 
-theorem vecXor_comm {N : Nat} (u w : Fin N → Bool) : vecXor u w = vecXor w u :=
-  f2VecXor_comm u w
-
-theorem vecXor_assoc {N : Nat} (u v w : Fin N → Bool) :
-    vecXor (vecXor u v) w = vecXor u (vecXor v w) :=
-  f2VecXor_assoc u v w
-
-theorem vecXor_zero_right {N : Nat} (u : Fin N → Bool) : vecXor u zeroVec = u :=
-  f2VecXor_zero_right u
-
-theorem vecXor_zero_left {N : Nat} (u : Fin N → Bool) : vecXor zeroVec u = u :=
-  f2VecXor_zero_left u
-
-theorem vecXor_self {N : Nat} (u : Fin N → Bool) : vecXor u u = zeroVec :=
-  f2VecXor_self u
-
-theorem vecXor_cancel_left {N : Nat} (u w : Fin N → Bool) : vecXor u (vecXor u w) = w :=
-  f2VecXor_cancel_left u w
-
-theorem vecXor_cancel_right {N : Nat} (u w : Fin N → Bool) : vecXor (vecXor u w) w = u :=
-  f2VecXor_cancel_right u w
-
-theorem vecScaleBool_false {N : Nat} (u : Fin N → Bool) : vecScaleBool false u = zeroVec :=
-  f2VecScale_false u
-
-theorem vecScaleBool_true {N : Nat} (u : Fin N → Bool) : vecScaleBool true u = u :=
-  f2VecScale_true u
-
-/-- `F_2` parity sum `⨁_{j : Fin s} f(j)` over `Fin s` (alias for `finXor`). -/
-abbrev boolParity : {s : Nat} → (Fin s → Bool) → Bool := @finXor
-
-theorem boolParity_congr {s : Nat} {f g : Fin s → Bool} (h : ∀ j, f j = g j) :
-    boolParity f = boolParity g :=
-  f2Parity_congr h
-
-theorem boolParity_false {s : Nat} : boolParity (fun _ : Fin s => false) = false :=
-  f2Parity_false
-
-theorem boolParity_xor {s : Nat} (f g : Fin s → Bool) :
-    boolParity (fun j => xor (f j) (g j)) = xor (boolParity f) (boolParity g) :=
-  f2Parity_xor f g
-
-theorem boolParity_and_left {s : Nat} (a : Bool) (f : Fin s → Bool) :
-    boolParity (fun j => a && f j) = (a && boolParity f) :=
-  f2Parity_and_left a f
-
-theorem boolParity_and_right {s : Nat} (f : Fin s → Bool) (a : Bool) :
-    boolParity (fun j => f j && a) = (boolParity f && a) :=
-  f2Parity_and_right f a
-
-theorem boolParity_comm {m n : Nat} (f : Fin m → Fin n → Bool) :
-    boolParity (fun i : Fin m => boolParity (fun j : Fin n => f i j)) =
-      boolParity (fun j : Fin n => boolParity (fun i : Fin m => f i j)) :=
-  f2Parity_comm f
-
-theorem boolParity_single {s : Nat} (k : Fin s) (val : Bool) :
-    boolParity (fun j : Fin s => if j = k then val else false) = val :=
-  f2Parity_single k val
-
-theorem boolParity_eq_single {s : Nat} (f : Fin s → Bool) (k : Fin s)
-    (hother : ∀ j : Fin s, j ≠ k → f j = false) :
-    boolParity f = f k := by
-  rw [boolParity_congr (g := fun j => if j = k then f k else false)]
-  · exact boolParity_single k (f k)
-  · intro j
-    by_cases hjk : j = k
-    · subst hjk; simp
-    · simp [hjk, hother j hjk]
-
-/-- Standard `F_2` inner product `⟨u, c⟩ = ⨁_i (u_i ∧ c_i)` (alias for `bitVecDot`). -/
-abbrev dotBool {k : Nat} (u c : Fin k → Bool) : Bool := bitVecDot u c
-
-theorem dotBool_comm {k : Nat} (u c : Fin k → Bool) : dotBool u c = dotBool c u :=
-  f2DotVec_comm u c
-
-theorem dotBool_zero_left {k : Nat} (c : Fin k → Bool) : dotBool zeroVec c = false :=
-  f2DotVec_zero_left c
-
-theorem dotBool_zero_right {k : Nat} (u : Fin k → Bool) : dotBool u zeroVec = false :=
-  f2DotVec_zero_right u
-
-theorem dotBool_vecXor_left {k : Nat} (u1 u2 c : Fin k → Bool) :
-    dotBool (vecXor u1 u2) c = xor (dotBool u1 c) (dotBool u2 c) :=
-  f2DotVec_xor_left u1 u2 c
-
-theorem dotBool_vecXor_right {k : Nat} (u c1 c2 : Fin k → Bool) :
-    dotBool u (vecXor c1 c2) = xor (dotBool u c1) (dotBool u c2) :=
-  f2DotVec_xor_right u c1 c2
-
-theorem dotBool_stdBasis_left {k : Nat} (p : Fin k) (w : Fin k → Bool) :
-    dotBool (stdBasisBool p) w = w p :=
-  f2DotVec_stdBasis_left p w
-
 /-- `F_2`-linear combination `⨁_{j : Fin s} c_j · v_j` in `F_2^N`. -/
 def linComb {s N : Nat} (c : Fin s → Bool) (v : Fin s → (Fin N → Bool)) : Fin N → Bool :=
-  fun i => boolParity (fun j => c j && v j i)
+  fun i => finXor (fun j => c j && v j i)
 
 theorem linComb_zero {N : Nat} (c : Fin 0 → Bool) (v : Fin 0 → (Fin N → Bool)) :
     linComb c v = zeroVec := rfl
@@ -181,7 +70,7 @@ theorem linComb_zero_coeffs {s N : Nat} (v : Fin s → (Fin N → Bool)) :
     linComb zeroVec v = zeroVec := by
   funext i
   unfold linComb zeroVec
-  exact boolParity_false
+  exact finXor_false
 
 theorem linComb_succ {s N : Nat} (c : Fin (s + 1) → Bool) (v : Fin (s + 1) → (Fin N → Bool)) :
     linComb c v =
@@ -192,15 +81,15 @@ theorem linComb_vecXor {s N : Nat} (c1 c2 : Fin s → Bool) (v : Fin s → (Fin 
     linComb (vecXor c1 c2) v = vecXor (linComb c1 v) (linComb c2 v) := by
   funext i
   unfold linComb vecXor
-  rw [← boolParity_xor]
-  exact boolParity_congr (fun j => and_xor_distrib_r (c1 j) (c2 j) (v j i))
+  rw [← finXor_xor]
+  exact finXor_congr (fun j => and_xor_distrib_r (c1 j) (c2 j) (v j i))
 
 theorem vec_eq_linComb_stdBasisBool {N : Nat} (w : Fin N → Bool) :
     w = linComb w stdBasisBool := by
   funext i
   symm
   unfold linComb stdBasisBool
-  refine (boolParity_eq_single _ i ?_).trans ?_
+  refine (finXor_eq_single i ?_).trans ?_
   · intro j hji
     have hdec : decide (i = j) = false := decide_eq_false (fun h => hji h.symm)
     rw [hdec, Bool.and_false]
@@ -256,7 +145,7 @@ theorem Q_vecXor_expand {N : Nat} (Q : (Fin N → Bool) → Bool) (u w : Fin N �
 theorem quadratic_affine_on_isotropic_pair {N : Nat} (Q : (Fin N → Bool) → Bool)
     (u w : Fin N → Bool) (hiso : B Q u w = false) :
     Q (vecXor u w) = xor (xor (Q u) (Q w)) (Q zeroVec) := by
-  rw [Q_vecXor_expand Q u w, hiso, xor_false_l]
+  rw [Q_vecXor_expand Q u w, hiso, Bool.false_xor]
 
 /-- A Boolean function `Q : F_2^N → F_2` has algebraic degree `≤ 2` (`IsQuadratic Q`) iff its
     second discrete derivative `B Q` is `F_2`-linear in its first argument (and hence bilinear). -/
@@ -264,8 +153,6 @@ def IsQuadratic {N : Nat} (Q : (Fin N → Bool) → Bool) : Prop :=
   ∀ u1 u2 w : Fin N → Bool, B Q (vecXor u1 u2) w = xor (B Q u1 w) (B Q u2 w)
 
 /-- Lowercase alias matching both naming conventions. -/
-abbrev isQuadratic {N : Nat} (Q : (Fin N → Bool) → Bool) : Prop := IsQuadratic Q
-
 theorem IsQuadratic.B_vecXor_right {N : Nat} {Q : (Fin N → Bool) → Bool} (hQ : IsQuadratic Q)
     (u w1 w2 : Fin N → Bool) :
     B Q u (vecXor w1 w2) = xor (B Q u w1) (B Q u w2) := by
@@ -273,7 +160,7 @@ theorem IsQuadratic.B_vecXor_right {N : Nat} {Q : (Fin N → Bool) → Bool} (hQ
 
 theorem IsQuadratic.B_linComb_left {s N : Nat} {Q : (Fin N → Bool) → Bool} (hQ : IsQuadratic Q)
     (c : Fin s → Bool) (v : Fin s → (Fin N → Bool)) (w : Fin N → Bool) :
-    B Q (linComb c v) w = boolParity (fun j => c j && B Q (v j) w) := by
+    B Q (linComb c v) w = finXor (fun j => c j && B Q (v j) w) := by
   induction s with
   | zero =>
       rw [linComb_zero, B_zero_left]
@@ -284,9 +171,9 @@ theorem IsQuadratic.B_linComb_left {s N : Nat} {Q : (Fin N → Bool) → Bool} (
 
 theorem IsQuadratic.B_linComb_right {s N : Nat} {Q : (Fin N → Bool) → Bool} (hQ : IsQuadratic Q)
     (u : Fin N → Bool) (c : Fin s → Bool) (v : Fin s → (Fin N → Bool)) :
-    B Q u (linComb c v) = boolParity (fun j => c j && B Q u (v j)) := by
+    B Q u (linComb c v) = finXor (fun j => c j && B Q u (v j)) := by
   rw [B_symm, hQ.B_linComb_left]
-  exact boolParity_congr (fun j => by rw [B_symm])
+  exact finXor_congr (fun j => by rw [B_symm])
 
 /-- Pulling a quadratic Boolean hash `h : F_2^m → F_2` back along any `F_2`-linear map
     `L : F_2^N → F_2^m` (such as Reed–Solomon codeword evaluation `x ↦ P_x(α_i)`)
@@ -329,17 +216,17 @@ theorem IsQuadratic_iff_T3_zero {N : Nat} (Q : (Fin N → Bool) → Bool) :
     IsQuadratic Q ↔ ∀ u v w : Fin N → Bool, T3 Q u v w = false := by
   constructor
   · intro hQ u v w
-    rw [T3_eq_B_defect, hQ u v w, xor_self_b]
+    rw [T3_eq_B_defect, hQ u v w, Bool.xor_self]
   · intro hT u v w
     have h0 := hT u v w
     rw [T3_eq_B_defect] at h0
-    exact (xor_eq_false_iff_eq _ _).mp h0
+    exact (xor_eq_false_iff _ _).mp h0
 
 theorem IsQuadratic.B_shift_invariant {N : Nat} {Q : (Fin N → Bool) → Bool} (hQ : IsQuadratic Q)
     (x0 u w : Fin N → Bool) :
     B (fun y => Q (vecXor x0 y)) u w = B Q u w := by
   have hT : T3 Q x0 u w = false := (IsQuadratic_iff_T3_zero Q).mp hQ x0 u w
-  exact (xor_eq_false_iff_eq _ _).mp hT
+  exact (xor_eq_false_iff _ _).mp hT
 
 theorem IsQuadratic.shift {N : Nat} {Q : (Fin N → Bool) → Bool} (hQ : IsQuadratic Q)
     (x0 : Fin N → Bool) :
@@ -356,8 +243,8 @@ theorem IsQuadratic.eval_linComb {s N : Nat} {Q : (Fin N → Bool) → Bool} (hQ
     (v : Fin s → (Fin N → Bool)) (c : Fin s → Bool) :
     Q (linComb c v) =
       xor (Q zeroVec)
-        (xor (boolParity (fun j => c j && xor (Q (v j)) (Q zeroVec)))
-             (boolParity (fun j => boolParity (fun k =>
+        (xor (finXor (fun j => c j && xor (Q (v j)) (Q zeroVec)))
+             (finXor (fun j => finXor (fun k =>
                if j.val < k.val then (c j && c k) && B Q (v j) (v k) else false)))) := by
   induction s with
   | zero =>
@@ -373,26 +260,26 @@ theorem IsQuadratic.eval_linComb {s N : Nat} {Q : (Fin N → Bool) → Bool} (hQ
       rw [Q_vecXor_expand Q (linComb c' v') w, ih v' c']
       have hBcross :
           B Q (linComb c' v') w =
-            boolParity (fun j : Fin s => (c' j && b) && B Q (v' j) (v (Fin.last s))) := by
+            finXor (fun j : Fin s => (c' j && b) && B Q (v' j) (v (Fin.last s))) := by
         dsimp only [w]
-        rw [B_scale_right, hQ.B_linComb_left, ← boolParity_and_left]
-        apply boolParity_congr
+        rw [B_scale_right, hQ.B_linComb_left, ← finXor_and_left]
+        apply finXor_congr
         intro j
         cases b <;> cases c' j <;> cases B Q (v' j) (v (Fin.last s)) <;> rfl
       have hw : xor (Q w) (Q zeroVec) = (b && xor (Q (v (Fin.last s))) (Q zeroVec)) := by
         dsimp only [w]
         cases b
-        · rw [vecScaleBool_false, xor_self_b]; rfl
+        · rw [vecScaleBool_false, Bool.xor_self]; rfl
         · rw [vecScaleBool_true]; cases xor (Q (v (Fin.last s))) (Q zeroVec) <;> rfl
       have hdouble :
-          boolParity (fun j : Fin (s + 1) => boolParity (fun k : Fin (s + 1) =>
+          finXor (fun j : Fin (s + 1) => finXor (fun k : Fin (s + 1) =>
             if j.val < k.val then (c j && c k) && B Q (v j) (v k) else false)) =
-          xor (boolParity (fun j : Fin s => boolParity (fun k : Fin s =>
+          xor (finXor (fun j : Fin s => finXor (fun k : Fin s =>
                 if j.val < k.val then (c' j && c' k) && B Q (v' j) (v' k) else false)))
-              (boolParity (fun j : Fin s => (c' j && b) && B Q (v' j) (v (Fin.last s)))) := by
+              (finXor (fun j : Fin s => (c' j && b) && B Q (v' j) (v (Fin.last s)))) := by
         simp only [finXor]
         have hlast_row :
-            xor (boolParity (fun k : Fin s =>
+            xor (finXor (fun k : Fin s =>
               if (Fin.last s).val < k.castSucc.val then
                 (c (Fin.last s) && c k.castSucc) && B Q (v (Fin.last s)) (v k.castSucc)
               else false))
@@ -406,83 +293,83 @@ theorem IsQuadratic.eval_linComb {s N : Nat} {Q : (Fin N → Bool) → Bool} (hQ
             funext k
             have hnot : ¬ s < k.val := by omega
             simp [Fin.last, hnot]
-          rw [h1, boolParity_false]
+          rw [h1, finXor_false]
           simp
-        rw [hlast_row, xor_false_r, ← boolParity_xor]
-        apply boolParity_congr
+        rw [hlast_row, Bool.xor_false, ← finXor_xor]
+        apply finXor_congr
         intro j
         have hjlast : j.val < s := j.isLt
         simp [Fin.last, hjlast, c', v', b]
       rw [hBcross, hdouble]
       simp only [finXor]
-      change xor (boolParity (fun j : Fin s => (c' j && b) && B Q (v' j) (v (Fin.last s))))
+      change xor (finXor (fun j : Fin s => (c' j && b) && B Q (v' j) (v (Fin.last s))))
           (xor (xor (xor (Q zeroVec)
-            (xor (boolParity (fun j : Fin s => c' j && xor (Q (v' j)) (Q zeroVec)))
-                 (boolParity (fun j : Fin s => boolParity (fun k : Fin s =>
+            (xor (finXor (fun j : Fin s => c' j && xor (Q (v' j)) (Q zeroVec)))
+                 (finXor (fun j : Fin s => finXor (fun k : Fin s =>
                    if j.val < k.val then (c' j && c' k) && B Q (v' j) (v' k) else false)))))
             (Q w)) (Q zeroVec)) =
         xor (Q zeroVec)
-          (xor (xor (boolParity (fun j : Fin s => c' j && xor (Q (v' j)) (Q zeroVec)))
+          (xor (xor (finXor (fun j : Fin s => c' j && xor (Q (v' j)) (Q zeroVec)))
                     (b && xor (Q (v (Fin.last s))) (Q zeroVec)))
-               (xor (boolParity (fun j : Fin s => boolParity (fun k : Fin s =>
+               (xor (finXor (fun j : Fin s => finXor (fun k : Fin s =>
                       if j.val < k.val then (c' j && c' k) && B Q (v' j) (v' k) else false)))
-                    (boolParity (fun j : Fin s => (c' j && b) && B Q (v' j) (v (Fin.last s))))))
+                    (finXor (fun j : Fin s => (c' j && b) && B Q (v' j) (v (Fin.last s))))))
       rw [← hw]
-      generalize boolParity (fun j : Fin s => (c' j && b) && B Q (v' j) (v (Fin.last s))) = Cross
-      generalize boolParity (fun j : Fin s => c' j && xor (Q (v' j)) (Q zeroVec)) = Lin
-      generalize boolParity (fun j : Fin s => boolParity (fun k : Fin s =>
+      generalize finXor (fun j : Fin s => (c' j && b) && B Q (v' j) (v (Fin.last s))) = Cross
+      generalize finXor (fun j : Fin s => c' j && xor (Q (v' j)) (Q zeroVec)) = Lin
+      generalize finXor (fun j : Fin s => finXor (fun k : Fin s =>
         if j.val < k.val then (c' j && c' k) && B Q (v' j) (v' k) else false)) = Quad
       cases Q zeroVec <;> cases Cross <;> cases Lin <;> cases Quad <;> cases Q w <;> rfl
 
 /-- Explicit syntactic degree-`≤ 2` Algebraic Normal Form (ANF) over `F_2^N`. -/
 def evalQuadForm {N : Nat} (c0 : Bool) (lin : Fin N → Bool) (quad : Fin N → Fin N → Bool)
     (x : Fin N → Bool) : Bool :=
-  xor c0 (xor (dotBool lin x)
-    (boolParity (fun i => boolParity (fun j => quad i j && (x i && x j)))))
+  xor c0 (xor (bitVecDot lin x)
+    (finXor (fun i => finXor (fun j => quad i j && (x i && x j)))))
 
 theorem evalQuadForm_B_eq {N : Nat} (c0 : Bool) (lin : Fin N → Bool)
     (quad : Fin N → Fin N → Bool) (u w : Fin N → Bool) :
     B (evalQuadForm c0 lin quad) u w =
-      boolParity (fun i => boolParity (fun j =>
+      finXor (fun i => finXor (fun j =>
         quad i j && xor (u i && w j) (w i && u j))) := by
   unfold B evalQuadForm
-  rw [dotBool_vecXor_right, dotBool_zero_right]
+  rw [bitVecDot_xor_right, bitVecDot_zero_right]
   have hzero_quad :
-      boolParity (fun i : Fin N => boolParity (fun j : Fin N =>
+      finXor (fun i : Fin N => finXor (fun j : Fin N =>
         quad i j && (zeroVec i && zeroVec j))) = false := by
     unfold zeroVec
-    rw [boolParity_congr (g := fun _ => false)]
-    · exact boolParity_false
+    rw [finXor_congr (g := fun _ => false)]
+    · exact finXor_false
     · intro i
-      rw [boolParity_congr (g := fun _ => false)]
-      · exact boolParity_false
+      rw [finXor_congr (g := fun _ => false)]
+      · exact finXor_false
       · intro j; simp
   rw [hzero_quad]
   have hmerge :
-      xor (xor (xor c0 (xor (xor (dotBool lin u) (dotBool lin w))
-            (boolParity (fun i => boolParity (fun j =>
+      xor (xor (xor c0 (xor (xor (bitVecDot lin u) (bitVecDot lin w))
+            (finXor (fun i => finXor (fun j =>
               quad i j && (vecXor u w i && vecXor u w j))))))
-          (xor c0 (xor (dotBool lin u)
-            (boolParity (fun i => boolParity (fun j => quad i j && (u i && u j)))))))
-          (xor (xor c0 (xor (dotBool lin w)
-            (boolParity (fun i => boolParity (fun j => quad i j && (w i && w j))))))
+          (xor c0 (xor (bitVecDot lin u)
+            (finXor (fun i => finXor (fun j => quad i j && (u i && u j)))))))
+          (xor (xor c0 (xor (bitVecDot lin w)
+            (finXor (fun i => finXor (fun j => quad i j && (w i && w j))))))
             (xor c0 (xor false false))) =
-      xor (xor (boolParity (fun i => boolParity (fun j =>
+      xor (xor (finXor (fun i => finXor (fun j =>
             quad i j && (vecXor u w i && vecXor u w j))))
-          (boolParity (fun i => boolParity (fun j => quad i j && (u i && u j)))))
-          (boolParity (fun i => boolParity (fun j => quad i j && (w i && w j)))) := by
-    generalize dotBool lin u = lu
-    generalize dotBool lin w = lw
-    generalize boolParity (fun i => boolParity (fun j =>
+          (finXor (fun i => finXor (fun j => quad i j && (u i && u j)))))
+          (finXor (fun i => finXor (fun j => quad i j && (w i && w j)))) := by
+    generalize bitVecDot lin u = lu
+    generalize bitVecDot lin w = lw
+    generalize finXor (fun i => finXor (fun j =>
       quad i j && (vecXor u w i && vecXor u w j))) = q12
-    generalize boolParity (fun i => boolParity (fun j => quad i j && (u i && u j))) = q1
-    generalize boolParity (fun i => boolParity (fun j => quad i j && (w i && w j))) = q2
+    generalize finXor (fun i => finXor (fun j => quad i j && (u i && u j))) = q1
+    generalize finXor (fun i => finXor (fun j => quad i j && (w i && w j))) = q2
     cases c0 <;> cases lu <;> cases lw <;> cases q12 <;> cases q1 <;> cases q2 <;> rfl
-  rw [hmerge, ← boolParity_xor, ← boolParity_xor]
-  apply boolParity_congr
+  rw [hmerge, ← finXor_xor, ← finXor_xor]
+  apply finXor_congr
   intro i
-  rw [← boolParity_xor, ← boolParity_xor]
-  apply boolParity_congr
+  rw [← finXor_xor, ← finXor_xor]
+  apply finXor_congr
   intro j
   unfold vecXor
   cases quad i j <;> cases u i <;> cases w i <;> cases u j <;> cases w j <;> rfl
@@ -492,11 +379,11 @@ theorem evalQuadForm_isQuadratic {N : Nat} (c0 : Bool) (lin : Fin N → Bool)
     (quad : Fin N → Fin N → Bool) :
     IsQuadratic (evalQuadForm c0 lin quad) := by
   intro u1 u2 w
-  rw [evalQuadForm_B_eq, evalQuadForm_B_eq, evalQuadForm_B_eq, ← boolParity_xor]
-  apply boolParity_congr
+  rw [evalQuadForm_B_eq, evalQuadForm_B_eq, evalQuadForm_B_eq, ← finXor_xor]
+  apply finXor_congr
   intro i
-  rw [← boolParity_xor]
-  apply boolParity_congr
+  rw [← finXor_xor]
+  apply finXor_congr
   intro j
   unfold vecXor
   cases quad i j <;> cases u1 i <;> cases u2 i <;> cases w i <;>
@@ -519,12 +406,12 @@ theorem IsQuadratic_iff_exists_evalQuadForm {N : Nat} (Q : (Fin N → Bool) → 
     have hexp := hQ.eval_linComb stdBasisBool x
     rw [← vec_eq_linComb_stdBasisBool x] at hexp
     rw [hexp]
-    unfold evalQuadForm dotBool bitVecDot
+    unfold evalQuadForm bitVecDot
     congr 2
-    · exact boolParity_congr (fun i => Bool.and_comm (x i) _)
-    · apply boolParity_congr
+    · exact finXor_congr (fun i => Bool.and_comm (x i) _)
+    · apply finXor_congr
       intro i
-      apply boolParity_congr
+      apply finXor_congr
       intro j
       by_cases hij : i.val < j.val
       · simp only [hij, ↓reduceIte]
@@ -545,11 +432,11 @@ theorem quadratic_linearizes_on_isotropic_span {s N : Nat}
     (v : Fin s → (Fin N → Bool))
     (hiso : ∀ j k : Fin s, j.val < k.val → B Q (v j) (v k) = false)
     (c : Fin s → Bool) :
-    Q (linComb c v) = xor (Q zeroVec) (boolParity (fun j => c j && xor (Q (v j)) (Q zeroVec))) := by
+    Q (linComb c v) = xor (Q zeroVec) (finXor (fun j => c j && xor (Q (v j)) (Q zeroVec))) := by
   induction s with
   | zero =>
-      simp only [linComb_zero, f2Parity_zero]
-      exact (xor_false_r (Q zeroVec)).symm
+      simp only [linComb_zero, finXor_zero]
+      exact (Bool.xor_false (Q zeroVec)).symm
   | succ s ih =>
       let c' : Fin s → Bool := fun j => c j.castSucc
       let v' : Fin s → (Fin N → Bool) := fun j => v j.castSucc
@@ -564,7 +451,7 @@ theorem quadratic_linearizes_on_isotropic_span {s N : Nat}
           funext j
           have hjlt : (j.castSucc).val < (Fin.last s).val := j.isLt
           rw [hiso j.castSucc (Fin.last s) hjlt, Bool.and_false]
-        rw [hzero, boolParity_false, Bool.and_false]
+        rw [hzero, finXor_false, Bool.and_false]
       rw [linComb_succ]
       change Q (vecXor (linComb c' v') w) = _
       rw [quadratic_affine_on_isotropic_pair Q (linComb c' v') w horth]
@@ -572,13 +459,13 @@ theorem quadratic_linearizes_on_isotropic_span {s N : Nat}
       have hw : xor (Q w) (Q zeroVec) = (b && xor (Q (v (Fin.last s))) (Q zeroVec)) := by
         dsimp only [w]
         cases hb : b
-        · rw [vecScaleBool_false, xor_self_b]; rfl
+        · rw [vecScaleBool_false, Bool.xor_self]; rfl
         · rw [vecScaleBool_true]; cases xor (Q (v (Fin.last s))) (Q zeroVec) <;> rfl
       simp only [finXor]
-      change xor (xor (xor (Q zeroVec) (boolParity (fun j : Fin s => c' j && xor (Q (v' j)) (Q zeroVec)))) (Q w)) (Q zeroVec) =
-        xor (Q zeroVec) (xor (boolParity (fun j : Fin s => c' j && xor (Q (v' j)) (Q zeroVec))) (b && xor (Q (v (Fin.last s))) (Q zeroVec)))
+      change xor (xor (xor (Q zeroVec) (finXor (fun j : Fin s => c' j && xor (Q (v' j)) (Q zeroVec)))) (Q w)) (Q zeroVec) =
+        xor (Q zeroVec) (xor (finXor (fun j : Fin s => c' j && xor (Q (v' j)) (Q zeroVec))) (b && xor (Q (v (Fin.last s))) (Q zeroVec)))
       rw [← hw]
-      generalize boolParity (fun j : Fin s => c' j && xor (Q (v' j)) (Q zeroVec)) = P
+      generalize finXor (fun j : Fin s => c' j && xor (Q (v' j)) (Q zeroVec)) = P
       cases Q zeroVec <;> cases P <;> cases Q w <;> rfl
 
 /-- Affine coset generalization: because `B Q` is shift-invariant (`IsQuadratic.B_shift_invariant`),
@@ -591,7 +478,7 @@ theorem quadratic_linearizes_on_isotropic_coset {s N : Nat}
     (hiso : ∀ j k : Fin s, j.val < k.val → B Q (v j) (v k) = false)
     (c : Fin s → Bool) :
     Q (vecXor x0 (linComb c v)) =
-      xor (Q x0) (boolParity (fun j => c j && xor (Q (vecXor x0 (v j))) (Q x0))) := by
+      xor (Q x0) (finXor (fun j => c j && xor (Q (vecXor x0 (v j))) (Q x0))) := by
   let Qx : (Fin N → Bool) → Bool := fun y => Q (vecXor x0 y)
   have hQx : IsQuadratic Qx := hQ.shift x0
   have hiso_x : ∀ j k : Fin s, j.val < k.val → B Qx (v j) (v k) = false := by
@@ -614,7 +501,7 @@ def isotropicTargetRhs {n N : Nat} (Qs : Fin n → ((Fin N → Bool) → Bool))
 /-- **Simultaneous Quadratic System Linearization**:
     On any common pairwise-isotropic tuple `v : Fin s → F_2^N`, solving `n` arbitrary quadratic
     equations `Qs r (linComb c v) = targets r` (`r = 1..n`) is **identically equivalent** to
-    solving the `n × s` `F_2`-linear system `dotBool (isotropicLinMat Qs v r) c = isotropicTargetRhs Qs targets r`. -/
+    solving the `n × s` `F_2`-linear system `bitVecDot (isotropicLinMat Qs v r) c = isotropicTargetRhs Qs targets r`. -/
 theorem simultaneous_quadratic_system_linearizes {n s N : Nat}
     (Qs : Fin n → ((Fin N → Bool) → Bool))
     (hQs : ∀ r : Fin n, IsQuadratic (Qs r))
@@ -622,21 +509,20 @@ theorem simultaneous_quadratic_system_linearizes {n s N : Nat}
     (hiso : ∀ (r : Fin n) (j k : Fin s), j.val < k.val → B (Qs r) (v j) (v k) = false)
     (targets : Fin n → Bool) (c : Fin s → Bool) :
     (∀ r : Fin n, Qs r (linComb c v) = targets r) ↔
-      (∀ r : Fin n, dotBool (isotropicLinMat Qs v r) c = isotropicTargetRhs Qs targets r) := by
+      (∀ r : Fin n, bitVecDot (isotropicLinMat Qs v r) c = isotropicTargetRhs Qs targets r) := by
   constructor
   · intro hsol r
     have hr := hsol r
     rw [quadratic_linearizes_on_isotropic_span (hQs r) v (hiso r) c] at hr
-    rw [dotBool_comm]
-    unfold dotBool bitVecDot isotropicLinMat isotropicTargetRhs
+    rw [bitVecDot_comm]
+    unfold bitVecDot isotropicLinMat isotropicTargetRhs
     rw [← hr]
-    dsimp only [boolParity]
     generalize finXor (fun j => c j && xor (Qs r (v j)) (Qs r zeroVec)) = P
     cases Qs r zeroVec <;> cases P <;> rfl
   · intro hlin r
     have hr := hlin r
-    rw [dotBool_comm] at hr
-    unfold dotBool bitVecDot isotropicLinMat isotropicTargetRhs at hr
+    rw [bitVecDot_comm] at hr
+    unfold bitVecDot isotropicLinMat isotropicTargetRhs at hr
     rw [quadratic_linearizes_on_isotropic_span (hQs r) v (hiso r) c]
     change xor (Qs r zeroVec) (finXor (fun j => c j && xor (Qs r (v j)) (Qs r zeroVec))) = targets r
     rw [hr]
@@ -685,41 +571,18 @@ private theorem findRowTrue_none : {c : Nat} → (row : Fin c → Bool) →
             refine Fin.lastCases hlf (fun j => ?_) q
             exact findRowTrue_none (fun j : Fin c => row j.castSucc) hm j
 
-private def swapFinMQ {n : Nat} (a b k : Fin n) : Fin n :=
-  if k = a then b else if k = b then a else k
-
-private theorem swapFinMQ_involutive {n : Nat} (a b k : Fin n) :
-    swapFinMQ a b (swapFinMQ a b k) = k := by
-  unfold swapFinMQ
-  by_cases hka : k = a
-  · subst hka
-    by_cases hab : k = b
-    · subst hab; simp
-    · have hba : b ≠ k := fun h => hab h.symm
-      simp [hba]
-  · by_cases hkb : k = b
-    · subst hkb; simp [hka]
-    · simp [hka, hkb]
-
-private theorem swapFinMQ_right {n : Nat} (a b : Fin n) :
-    swapFinMQ a b b = a := by
-  unfold swapFinMQ
-  by_cases hba : b = a
-  · subst hba; simp
-  · simp [hba]
-
 private theorem boolParity_swap {n : Nat} (a b : Fin n) (f : Fin n → Bool) :
-    finXor (fun k : Fin n => f (swapFinMQ a b k)) = finXor f := by
+    finXor (fun k : Fin n => f (swapFin a b k)) = finXor f := by
   by_cases hab : a = b
   · subst hab
-    exact f2Parity_congr (fun k => by unfold swapFinMQ; by_cases h : k = a <;> simp [h])
-  · apply (xor_eq_false_iff_eq _ _).mp
-    rw [← f2Parity_xor]
-    have hpair : (fun k : Fin n => xor (f (swapFinMQ a b k)) (f k)) =
+    exact finXor_congr (fun k => by unfold swapFin; by_cases h : k = a <;> simp [h])
+  · apply (xor_eq_false_iff _ _).mp
+    rw [← finXor_xor]
+    have hpair : (fun k : Fin n => xor (f (swapFin a b k)) (f k)) =
         (fun k : Fin n => xor (if k = a then xor (f b) (f a) else false)
                               (if k = b then xor (f a) (f b) else false)) := by
       funext k
-      unfold swapFinMQ
+      unfold swapFin
       by_cases hka : k = a
       · subst hka
         simp [hab]
@@ -727,19 +590,8 @@ private theorem boolParity_swap {n : Nat} (a b : Fin n) (f : Fin n → Bool) :
         · subst hkb
           simp [hka]
         · simp [hka, hkb]
-    rw [hpair, f2Parity_xor, f2Parity_single, f2Parity_single]
+    rw [hpair, finXor_xor, finXor_single, finXor_single]
     cases f a <;> cases f b <;> rfl
-
-private def extendBoolVec {n : Nat} (v : Fin n → Bool) (lastVal : Bool) : Fin (n + 1) → Bool :=
-  fun q => if h : q.val < n then v ⟨q.val, h⟩ else lastVal
-
-private theorem extendBoolVec_castSucc {n : Nat} (v : Fin n → Bool) (lastVal : Bool) (p : Fin n) :
-    extendBoolVec v lastVal p.castSucc = v p := by
-  simp [extendBoolVec, p.isLt]
-
-private theorem extendBoolVec_last {n : Nat} (v : Fin n → Bool) (lastVal : Bool) :
-    extendBoolVec v lastVal (Fin.last n) = lastVal := by
-  simp [extendBoolVec]
 
 /-- Computable Gaussian-elimination solver producing a nonzero kernel vector of any
     `r × (r + 1)` matrix over `F_2` (`Bool`). -/
@@ -748,16 +600,16 @@ def findKernelVecF2 : (r : Nat) → (Fin r → Fin (r + 1) → Bool) → (Fin (r
   | r + 1, A =>
       match findRowTrue (A (Fin.last r)) with
       | none =>
-          extendBoolVec (findKernelVecF2 r (fun i p => A i.castSucc p.castSucc)) false
+          bsnoc (findKernelVecF2 r (fun i p => A i.castSucc p.castSucc)) false
       | some q0 =>
-          let σ : Fin (r + 2) → Fin (r + 2) := swapFinMQ q0 (Fin.last (r + 1))
+          let σ : Fin (r + 2) → Fin (r + 2) := swapFin q0 (Fin.last (r + 1))
           let A1 : Fin (r + 1) → Fin (r + 2) → Bool := fun i q => A i (σ q)
           let Bmat : Fin r → Fin (r + 1) → Bool := fun i p =>
             xor (A1 i.castSucc p.castSucc)
                 (A1 i.castSucc (Fin.last (r + 1)) && A1 (Fin.last r) p.castSucc)
           let y : Fin (r + 1) → Bool := findKernelVecF2 r Bmat
-          let lastBit : Bool := dotBool (fun p : Fin (r + 1) => A1 (Fin.last r) p.castSucc) y
-          let x1 : Fin (r + 2) → Bool := extendBoolVec y lastBit
+          let lastBit : Bool := bitVecDot (fun p : Fin (r + 1) => A1 (Fin.last r) p.castSucc) y
+          let x1 : Fin (r + 2) → Bool := bsnoc y lastBit
           fun q => x1 (σ q)
 
 theorem findKernelVecF2_nonzero :
@@ -770,24 +622,24 @@ theorem findKernelVecF2_nonzero :
       | none =>
           simp only []
           obtain ⟨p0, hp0⟩ := findKernelVecF2_nonzero r (fun i p => A i.castSucc p.castSucc)
-          exact ⟨p0.castSucc, by rw [extendBoolVec_castSucc]; exact hp0⟩
+          exact ⟨p0.castSucc, by rw [bsnoc_castSucc]; exact hp0⟩
       | some q0 =>
           simp only []
-          let σ : Fin (r + 2) → Fin (r + 2) := swapFinMQ q0 (Fin.last (r + 1))
+          let σ : Fin (r + 2) → Fin (r + 2) := swapFin q0 (Fin.last (r + 1))
           let A1 : Fin (r + 1) → Fin (r + 2) → Bool := fun i q => A i (σ q)
           let Bmat : Fin r → Fin (r + 1) → Bool := fun i p =>
             xor (A1 i.castSucc p.castSucc)
                 (A1 i.castSucc (Fin.last (r + 1)) && A1 (Fin.last r) p.castSucc)
           obtain ⟨p0, hp0⟩ := findKernelVecF2_nonzero r Bmat
           refine ⟨σ p0.castSucc, ?_⟩
-          have hinv : swapFinMQ q0 (Fin.last (r + 1)) (σ p0.castSucc) = p0.castSucc :=
-            swapFinMQ_involutive q0 (Fin.last (r + 1)) p0.castSucc
-          rw [hinv, extendBoolVec_castSucc]
+          have hinv : swapFin q0 (Fin.last (r + 1)) (σ p0.castSucc) = p0.castSucc :=
+            swapFin_involutive q0 (Fin.last (r + 1)) p0.castSucc
+          rw [hinv, bsnoc_castSucc]
           exact hp0
 
 theorem findKernelVecF2_spec :
     ∀ (r : Nat) (A : Fin r → Fin (r + 1) → Bool) (i : Fin r),
-      dotBool (A i) (findKernelVecF2 r A) = false
+      bitVecDot (A i) (findKernelVecF2 r A) = false
   | 0, _, i => Fin.elim0 i
   | r + 1, A, i => by
       unfold findKernelVecF2
@@ -796,38 +648,38 @@ theorem findKernelVecF2_spec :
           simp only []
           have hlast := findRowTrue_none (A (Fin.last r)) hm
           refine Fin.lastCases ?_ (fun j => ?_) i
-          · unfold dotBool bitVecDot
-            rw [f2Parity_congr (g := fun _ => false)]
-            · exact f2Parity_false
+          · unfold bitVecDot
+            rw [finXor_congr (g := fun _ => false)]
+            · exact finXor_false
             · intro q; rw [hlast q, Bool.false_and]
-          · unfold dotBool bitVecDot
-            simp only [finXor, extendBoolVec_castSucc, extendBoolVec_last, Bool.and_false, xor_false_r]
+          · unfold bitVecDot
+            simp only [finXor, bsnoc_castSucc, bsnoc_last, Bool.and_false, Bool.xor_false]
             exact findKernelVecF2_spec r (fun i0 p => A i0.castSucc p.castSucc) j
       | some q0 =>
           simp only []
           have hq0 : A (Fin.last r) q0 = true := findRowTrue_some (A (Fin.last r)) hm
-          let σ : Fin (r + 2) → Fin (r + 2) := swapFinMQ q0 (Fin.last (r + 1))
+          let σ : Fin (r + 2) → Fin (r + 2) := swapFin q0 (Fin.last (r + 1))
           let A1 : Fin (r + 1) → Fin (r + 2) → Bool := fun i0 q => A i0 (σ q)
           let Bmat : Fin r → Fin (r + 1) → Bool := fun i0 p =>
             xor (A1 i0.castSucc p.castSucc)
                 (A1 i0.castSucc (Fin.last (r + 1)) && A1 (Fin.last r) p.castSucc)
           let y : Fin (r + 1) → Bool := findKernelVecF2 r Bmat
-          let lastBit : Bool := dotBool (fun p : Fin (r + 1) => A1 (Fin.last r) p.castSucc) y
-          let x1 : Fin (r + 2) → Bool := extendBoolVec y lastBit
-          have hx1 : dotBool (A1 i) x1 = false := by
-            unfold dotBool bitVecDot
-            simp only [finXor, x1, extendBoolVec_castSucc, extendBoolVec_last]
+          let lastBit : Bool := bitVecDot (fun p : Fin (r + 1) => A1 (Fin.last r) p.castSucc) y
+          let x1 : Fin (r + 2) → Bool := bsnoc y lastBit
+          have hx1 : bitVecDot (A1 i) x1 = false := by
+            unfold bitVecDot
+            simp only [finXor, x1, bsnoc_castSucc, bsnoc_last]
             refine Fin.lastCases ?_ (fun j => ?_) i
             · have hpiv : A1 (Fin.last r) (Fin.last (r + 1)) = true := by
                 dsimp only [A1, σ]
-                rw [swapFinMQ_right]
+                rw [swapFin_right]
                 exact hq0
               rw [hpiv, Bool.true_and]
-              exact xor_self_b lastBit
-            · change xor (boolParity (fun p : Fin (r + 1) => A1 j.castSucc p.castSucc && y p))
+              exact Bool.xor_self lastBit
+            · change xor (finXor (fun p : Fin (r + 1) => A1 j.castSucc p.castSucc && y p))
                 (A1 j.castSucc (Fin.last (r + 1)) &&
-                  boolParity (fun p : Fin (r + 1) => A1 (Fin.last r) p.castSucc && y p)) = false
-              rw [← boolParity_and_left, ← boolParity_xor]
+                  finXor (fun p : Fin (r + 1) => A1 (Fin.last r) p.castSucc && y p)) = false
+              rw [← finXor_and_left, ← finXor_xor]
               have hcongr :
                   (fun p : Fin (r + 1) =>
                     xor (A1 j.castSucc p.castSucc && y p)
@@ -841,11 +693,11 @@ theorem findKernelVecF2_spec :
                   cases y p <;> rfl
               rw [hcongr]
               exact findKernelVecF2_spec r Bmat j
-          unfold dotBool bitVecDot
+          unfold bitVecDot
           rw [← boolParity_swap q0 (Fin.last (r + 1))]
-          refine (boolParity_congr (fun k => ?_)).trans hx1
+          refine (finXor_congr (fun k => ?_)).trans hx1
           dsimp only [A1, x1, y, lastBit, Bmat, σ]
-          rw [swapFinMQ_involutive q0 (Fin.last (r + 1)) k]
+          rw [swapFin_involutive q0 (Fin.last (r + 1)) k]
           rfl
 
 /-- Rectangular extension (`r < c`): pad the `r × (r + 1)` kernel vector with trailing `false`s. -/
@@ -868,7 +720,7 @@ private theorem boolParity_prefix_trim {m c : Nat} (hm : m ≤ c) (f : Fin c →
       · have hle : m ≤ c := Nat.lt_succ_iff.mp (Nat.lt_of_le_of_ne hm hmc)
         simp only [finXor]
         have hlast : f (Fin.last c) = false := htail (Fin.last c) hle
-        rw [hlast, xor_false_r]
+        rw [hlast, Bool.xor_false]
         exact ih hle (fun q : Fin c => f q.castSucc) (fun q hq => htail q.castSucc hq)
 
 theorem findKernelVecF2Rect_nonzero {r c : Nat} (h : r < c) (M : Fin r → Fin c → Bool) :
@@ -879,8 +731,8 @@ theorem findKernelVecF2Rect_nonzero {r c : Nat} (h : r < c) (M : Fin r → Fin c
   simp [p0.isLt, hp0]
 
 theorem findKernelVecF2Rect_spec {r c : Nat} (h : r < c) (M : Fin r → Fin c → Bool) (i : Fin r) :
-    dotBool (M i) (findKernelVecF2Rect h M) = false := by
-  unfold dotBool bitVecDot
+    bitVecDot (M i) (findKernelVecF2Rect h M) = false := by
+  unfold bitVecDot
   rw [boolParity_prefix_trim (m := r + 1) h]
   · have hcongr :
         (fun p : Fin (r + 1) =>
@@ -903,7 +755,7 @@ theorem findKernelVecF2Rect_spec {r c : Nat} (h : r < c) (M : Fin r → Fin c �
     Every `r × c` matrix over `F_2` with `r < c` admits a nonzero kernel vector. -/
 theorem exists_nonzero_kernel_f2 {r c : Nat} (h : r < c) (M : Fin r → Fin c → Bool) :
     ∃ w : Fin c → Bool,
-      (∃ q : Fin c, w q = true) ∧ (∀ i : Fin r, dotBool (M i) w = false) :=
+      (∃ q : Fin c, w q = true) ∧ (∀ i : Fin r, bitVecDot (M i) w = false) :=
   ⟨findKernelVecF2Rect h M, findKernelVecF2Rect_nonzero h M, findKernelVecF2Rect_spec h M⟩
 
 /-- Row covector representing the linear functional `w ↦ B Q u w` on `F_2^N`. -/
@@ -912,11 +764,11 @@ def polarRow {N : Nat} (Q : (Fin N → Bool) → Bool) (u : Fin N → Bool) : Fi
 
 theorem B_eq_dotBool_polarRow {N : Nat} {Q : (Fin N → Bool) → Bool} (hQ : IsQuadratic Q)
     (u w : Fin N → Bool) :
-    B Q u w = dotBool (polarRow Q u) w := by
+    B Q u w = bitVecDot (polarRow Q u) w := by
   conv => lhs; rw [vec_eq_linComb_stdBasisBool w]
   rw [hQ.B_linComb_right]
-  unfold dotBool bitVecDot polarRow
-  exact boolParity_congr (fun i => Bool.and_comm (w i) (B Q u (stdBasisBool i)))
+  unfold bitVecDot polarRow
+  exact finXor_congr (fun i => Bool.and_comm (w i) (B Q u (stdBasisBool i)))
 
 /-- Echelon-pivoted pairwise-isotropic sequence of `j` vectors in `F_2^N`. -/
 structure EchelonIsotropicTuple (n N : Nat) (Qs : Fin n → ((Fin N → Bool) → Bool)) (j : Nat) where
@@ -947,7 +799,7 @@ theorem EchelonIsotropicTuple.linComb_eq_zero_imp {n N j : Nat}
         have heval : linComb c T.vecs (T.pivots a) = false := by
           rw [hzero]; rfl
         unfold linComb at heval
-        rw [boolParity_eq_single _ a] at heval
+        rw [finXor_eq_single a] at heval
         · rw [T.pivot_diag a, Bool.and_true] at heval
           exact heval
         · intro b hba
@@ -968,7 +820,7 @@ theorem EchelonIsotropicTuple.linComb_injective {n N j : Nat}
   have hc0 := T.linComb_eq_zero_imp (vecXor c1 c2) hdiff
   funext a
   have ha : xor (c1 a) (c2 a) = false := congrFun hc0 a
-  exact (xor_eq_false_iff_eq _ _).mp ha
+  exact (xor_eq_false_iff _ _).mp ha
 
 /-- Step constructor adding one new linearly independent `B`-orthogonal vector via `F_2`
     Gaussian elimination against `j * n` polar rows + `j` echelon pivot-clearing rows. -/
@@ -1035,7 +887,7 @@ def extendEchelonIsotropic {n N j : Nat}
             dsimp only []
             omega
           rw [hfin]
-        rw [hMidx, dotBool_stdBasis_left] at hspec
+        rw [hMidx, bitVecDot_stdBasis_left] at hspec
         exact hspec
     isotropic := by
       intro r a b hab
@@ -1099,7 +951,7 @@ theorem exists_common_isotropic_subspace_f2 {n s N : Nat}
       (∀ c1 c2 : Fin s → Bool, linComb c1 v = linComb c2 v → c1 = c2) ∧
       (∀ (r : Fin n) (j k : Fin s), j.val < k.val → B (Qs r) (v j) (v k) = false) ∧
       (∀ (r : Fin n) (c : Fin s → Bool),
-        Qs r (linComb c v) = xor (Qs r zeroVec) (dotBool (isotropicLinMat Qs v r) c)) := by
+        Qs r (linComb c v) = xor (Qs r zeroVec) (bitVecDot (isotropicLinMat Qs v r) c)) := by
   have hstep : ∀ j : Nat, j < s → j * n + j < N := by
     intro j hj
     have hjle : j ≤ s - 1 := by omega
@@ -1110,7 +962,7 @@ theorem exists_common_isotropic_subspace_f2 {n s N : Nat}
   let T := buildEchelonIsotropic n N Qs hQs s hstep
   refine ⟨T.vecs, T.linComb_injective, T.isotropic, ?_⟩
   intro r c
-  rw [quadratic_linearizes_on_isotropic_span (hQs r) T.vecs (T.isotropic r) c, dotBool_comm]
+  rw [quadratic_linearizes_on_isotropic_span (hQs r) T.vecs (T.isotropic r) c, bitVecDot_comm]
   rfl
 
 /-- **`N ≥ n^2` Guaranteed `n`-Dimensional Isotropic Linearization Corollary**:
@@ -1125,7 +977,7 @@ theorem exists_n_dim_isotropic_subspace_of_sq_le {n N : Nat}
       (∀ c1 c2 : Fin n → Bool, linComb c1 v = linComb c2 v → c1 = c2) ∧
       (∀ (r : Fin n) (j k : Fin n), j.val < k.val → B (Qs r) (v j) (v k) = false) ∧
       (∀ (r : Fin n) (c : Fin n → Bool),
-        Qs r (linComb c v) = xor (Qs r zeroVec) (dotBool (isotropicLinMat Qs v r) c)) := by
+        Qs r (linComb c v) = xor (Qs r zeroVec) (bitVecDot (isotropicLinMat Qs v r) c)) := by
   have hlt : (n - 1) * (n + 1) < N := by
     have hsq : (n - 1) * (n + 1) + 1 = n * n := by
       cases n with
@@ -1167,7 +1019,7 @@ theorem reed_solomon_pinned_isotropic_subspace {n k m : Nat}
       (∀ c1 c2, linComb c1 v = linComb c2 v → c1 = c2) ∧
       (∀ i j l, j.val < l.val → B (QsRem i) (v j) (v l) = false) ∧
       (∀ i c, QsRem i (linComb c v) =
-        xor (QsRem i zeroVec) (dotBool (isotropicLinMat QsRem v i) c)) := by
+        xor (QsRem i zeroVec) (bitVecDot (isotropicLinMat QsRem v i) c)) := by
   let d := n - k
   have hd_pos : 1 ≤ 2 * d := by dsimp only [d]; omega
   have hsq : (2 * d) * (2 * d) ≤ d * m := by
@@ -1244,30 +1096,30 @@ private def gf16BasisMul (i j : Fin 4) : Fin 4 → Bool :=
 /-- Bilinear multiplication in `GF(16) = F_2[T] / (T^4 + T + 1)` on `Fin 4 → Bool`, matching the
     irreducible modulus `0b10011` (`T^4 + T + 1`) in `rust/src/mq_yz.rs`. -/
 def gf16Mul (a b : Fin 4 → Bool) : Fin 4 → Bool :=
-  fun k => boolParity (fun i : Fin 4 => boolParity (fun j : Fin 4 =>
+  fun k => finXor (fun i : Fin 4 => finXor (fun j : Fin 4 =>
     (a i && b j) && gf16BasisMul i j k))
 
 private theorem gf16Mul_zeroVec_left (a : Fin 4 → Bool) : gf16Mul zeroVec a = zeroVec := by
   funext k
   unfold gf16Mul zeroVec
-  rw [boolParity_congr (g := fun _ => false) (fun i => by simp)]
-  exact boolParity_false
+  rw [finXor_congr (g := fun _ => false) (fun i => by simp)]
+  exact finXor_false
 
 private theorem gf16Mul_zeroVec_right (a : Fin 4 → Bool) : gf16Mul a zeroVec = zeroVec := by
   funext k
   unfold gf16Mul zeroVec
-  rw [boolParity_congr (g := fun _ => false) (fun i => by simp)]
-  exact boolParity_false
+  rw [finXor_congr (g := fun _ => false) (fun i => by simp)]
+  exact finXor_false
 
 private theorem gf16Mul_left_distrib (a b c : Fin 4 → Bool) :
     gf16Mul a (vecXor b c) = vecXor (gf16Mul a b) (gf16Mul a c) := by
   funext k
   unfold gf16Mul vecXor
-  rw [← boolParity_xor]
-  apply boolParity_congr
+  rw [← finXor_xor]
+  apply finXor_congr
   intro i
-  rw [← boolParity_xor]
-  apply boolParity_congr
+  rw [← finXor_xor]
+  apply finXor_congr
   intro j
   cases a i <;> cases b j <;> cases c j <;> cases gf16BasisMul i j k <;> rfl
 
@@ -1275,11 +1127,11 @@ private theorem gf16Mul_right_distrib (a b c : Fin 4 → Bool) :
     gf16Mul (vecXor a b) c = vecXor (gf16Mul a c) (gf16Mul b c) := by
   funext k
   unfold gf16Mul vecXor
-  rw [← boolParity_xor]
-  apply boolParity_congr
+  rw [← finXor_xor]
+  apply finXor_congr
   intro i
-  rw [← boolParity_xor]
-  apply boolParity_congr
+  rw [← finXor_xor]
+  apply finXor_congr
   intro j
   cases a i <;> cases b i <;> cases c j <;> cases gf16BasisMul i j k <;> rfl
 
@@ -1315,12 +1167,6 @@ private theorem gf16Mul_linComb_right {s : Nat} (a : Fin 4 → Bool)
       rw [linComb_succ, gf16Mul_left_distrib, ih, gf16Mul_scale_right]
       rfl
 
-private theorem gf16Mul_stdBasis (i j : Fin 4) :
-    gf16Mul (stdBasisBool i) (stdBasisBool j) = gf16BasisMul i j := by
-  funext k
-  revert i j k
-  decide
-
 private theorem gf16Mul_basis_assoc (i j l : Fin 4) :
     gf16Mul (gf16Mul (stdBasisBool i) (stdBasisBool j)) (stdBasisBool l) =
       gf16Mul (stdBasisBool i) (gf16Mul (stdBasisBool j) (stdBasisBool l)) := by
@@ -1336,10 +1182,10 @@ def gf16FieldMul : F2FieldMul 4 where
   mul_comm a b := by
     funext k
     unfold gf16Mul
-    rw [boolParity_comm]
-    apply boolParity_congr
+    rw [finXor_comm]
+    apply finXor_congr
     intro j
-    apply boolParity_congr
+    apply finXor_congr
     intro i
     have hsym : gf16BasisMul i j k = gf16BasisMul j i k := by
       unfold gf16BasisMul
@@ -1744,7 +1590,7 @@ theorem reed_solomon_root_factored_pinned_isotropic_subspace {n k m : Nat}
       (∀ c1 c2, Py (linComb c1 v) = Py (linComb c2 v) → c1 = c2) ∧
       (∀ i j l, j.val < l.val → B (QsRem i) (v j) (v l) = false) ∧
       (∀ i c, QsRem i (linComb c v) =
-        xor (QsRem i zeroVec) (dotBool (isotropicLinMat QsRem v i) c)) ∧
+        xor (QsRem i zeroVec) (bitVecDot (isotropicLinMat QsRem v i) c)) ∧
       (∀ (t : Fin (2 * k - n)) c,
         f2mPolyEval F (Py (linComb c v)) (α_pin t) = zeroVec ∧
         hashesPin t (f2mPolyEval F (Py (linComb c v)) (α_pin t)) = hashesPin t zeroVec)) := by
@@ -1824,7 +1670,7 @@ theorem cubicAnd3_pairwise_isotropic_yet_non_affine :
       B cubicAnd3 (stdBasisBool j) (stdBasisBool k) = false) ∧
     cubicAnd3 (linComb (fun _ => true) stdBasisBool) = true ∧
     xor (cubicAnd3 zeroVec)
-      (boolParity (fun j : Fin 3 =>
+      (finXor (fun j : Fin 3 =>
         true && xor (cubicAnd3 (stdBasisBool j)) (cubicAnd3 zeroVec))) = false := by
   refine ⟨?_, by decide, by decide⟩
   intro j k hjk
@@ -1880,7 +1726,7 @@ theorem high_degree_andAll_isotropic_yet_non_affine {d : Nat} (hd : 3 ≤ d) :
     (∀ j k : Fin d, B andAll (stdBasisBool j) (stdBasisBool k) = false) ∧
     andAll (linComb (fun _ : Fin d => true) stdBasisBool) = true ∧
     xor (andAll (zeroVec : Fin d → Bool))
-      (boolParity (fun j : Fin d =>
+      (finXor (fun j : Fin d =>
         true && xor (andAll (stdBasisBool j)) (andAll (zeroVec : Fin d → Bool)))) = false := by
   have hz : andAll (zeroVec : Fin d → Bool) = false :=
     andAll_eq_false_of_zero_coord zeroVec ⟨0, by omega⟩ rfl
@@ -1909,117 +1755,58 @@ theorem high_degree_andAll_isotropic_yet_non_affine {d : Nat} (hd : 3 ≤ d) :
       funext j
       rw [he j]
       rfl
-    rw [hpar, boolParity_false]
+    rw [hpar, finXor_false]
     rfl
 
 /-! ### Part 5: Yamakawa–Zhandry Dual-Code Interference & Degree-Invariant Fourier Error Weight -/
 
-/-- Sum of an `Int`-valued function over the entire Boolean cube `{0, 1}^k`. -/
-abbrev cubeSumBool : {k : Nat} → ((Fin k → Bool) → Int) → Int := @cubeSum Int _ _
-
-theorem cubeSumBool_congr {k : Nat} {f g : (Fin k → Bool) → Int} (h : ∀ x, f x = g x) :
-    cubeSumBool f = cubeSumBool g :=
-  cubeSum_congr h
-
-theorem cubeSumBool_add {k : Nat} (f g : (Fin k → Bool) → Int) :
-    cubeSumBool (fun x => f x + g x) = cubeSumBool f + cubeSumBool g :=
-  cubeSum_add f g
-
-theorem cubeSumBool_neg {k : Nat} (f : (Fin k → Bool) → Int) :
-    cubeSumBool (fun x => -f x) = -cubeSumBool f := by
-  unfold cubeSumBool
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-      simp only [cubeSum]
-      rw [ih, ih]
-      omega
-
-theorem cubeSumBool_mul_const {k : Nat} (c : Int) (f : (Fin k → Bool) → Int) :
-    cubeSumBool (fun x => c * f x) = c * cubeSumBool f := by
-  unfold cubeSumBool
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-      simp only [cubeSum]
-      rw [ih, ih, Int.mul_add]
-
-/-- Reindexing `cubeSumBool` by any fixed `F_2^k` translation `u ↦ u ⊕ u_0` leaves the sum invariant. -/
-theorem cubeSumBool_vecXor_right {k : Nat} (f : (Fin k → Bool) → Int) (u0 : Fin k → Bool) :
-    cubeSumBool (fun u => f (vecXor u u0)) = cubeSumBool f := by
-  unfold cubeSumBool
-  induction k with
-  | zero =>
-      simp only [cubeSum]
-      congr 1
-      funext i
-      exact Fin.elim0 i
-  | succ k ih =>
-      simp only [cubeSum]
-      let u0' : Fin k → Bool := fun j => u0 j.castSucc
-      have hu0 : u0 = bsnoc u0' (u0 (Fin.last k)) := (bsnoc_eta u0).symm
-      conv => lhs; rw [hu0]
-      simp only [vecXor_bsnoc]
-      cases u0 (Fin.last k)
-      · simp only [xor_false_r]
-        rw [ih (fun u => f (bsnoc u false)) u0', ih (fun u => f (bsnoc u true)) u0']
-      · have hxf : xor false true = true := rfl
-        have hxt : xor true true = false := rfl
-        rw [hxf, hxt]
-        rw [ih (fun u => f (bsnoc u true)) u0', ih (fun u => f (bsnoc u false)) u0']
-        exact Int.add_comm _ _
-
 /-- Additive Walsh character `χ_u(x) = (-1)^{⟨u, x⟩} ∈ {-1, +1} ⊂ Int`. -/
 def chiBool {k : Nat} (u x : Fin k → Bool) : Int :=
-  if dotBool u x then -1 else 1
+  if bitVecDot u x then -1 else 1
 
 theorem chiBool_comm {k : Nat} (u x : Fin k → Bool) : chiBool u x = chiBool x u := by
   unfold chiBool
-  rw [dotBool_comm]
+  rw [bitVecDot_comm]
 
 theorem chiBool_zero_left {k : Nat} (x : Fin k → Bool) : chiBool zeroVec x = 1 := by
   unfold chiBool
-  rw [dotBool_zero_left]
+  rw [bitVecDot_zero_left]
   rfl
 
 theorem chiBool_vecXor_left {k : Nat} (u1 u2 x : Fin k → Bool) :
     chiBool (vecXor u1 u2) x = chiBool u1 x * chiBool u2 x := by
   unfold chiBool
-  rw [dotBool_vecXor_left]
-  cases dotBool u1 x <;> cases dotBool u2 x <;> rfl
+  rw [bitVecDot_xor_left]
+  cases bitVecDot u1 x <;> cases bitVecDot u2 x <;> rfl
 
 private theorem chiBool_bsnoc {k : Nat} (u x : Fin k → Bool) (a b : Bool) :
     chiBool (bsnoc u a) (bsnoc x b) = chiBool u x * (if a && b then -1 else 1) := by
-  unfold chiBool dotBool bitVecDot
+  unfold chiBool bitVecDot
   simp only [finXor, bsnoc_castSucc, bsnoc_last]
   cases finXor (fun j : Fin k => u j && x j) <;> cases a <;> cases b <;> rfl
 
 /-- Unnormalized character sum `∑_{u ∈ C^⊥} (-1)^{⟨u, x⟩}` over a subspace indicator `inDual`. -/
 def dualCharSum {k : Nat} (inDual : (Fin k → Bool) → Bool) (x : Fin k → Bool) : Int :=
-  cubeSumBool (fun u => if inDual u then chiBool u x else 0)
-
-/-- Cardinality `|C^⊥| = ∑_{u ∈ C^⊥} 1` of the dual subspace indicator `inDual`. -/
-def dualCard {k : Nat} (inDual : (Fin k → Bool) → Bool) : Int :=
-  cubeSumBool (fun u => if inDual u then 1 else 0)
+  cubeSum (fun u => if inDual u then chiBool u x else 0)
 
 /-- **Yamakawa–Zhandry Dual-Code Destructive Interference Theorem**:
     Suppose `inDual` is closed under translation by dual vectors (`inDual u0 = true →
     inDual (u ⊕ u_0) = inDual u`, which holds for every linear code `C^⊥`). Whenever `x` violates
-    even a single dual parity check `u_0 ∈ C^⊥` (`dotBool u0 x = true`, i.e. `x ∉ (C^⊥)^⊥ = C`),
+    even a single dual parity check `u_0 ∈ C^⊥` (`bitVecDot u0 x = true`, i.e. `x ∉ (C^⊥)^⊥ = C`),
     the shift involution `u ↦ u ⊕ u_0` negates every term and forces `dualCharSum inDual x = 0`. -/
 theorem dual_subspace_walsh_vanishes_of_violator {k : Nat}
     (inDual : (Fin k → Bool) → Bool)
     (hclosed : ∀ u u0 : Fin k → Bool, inDual u0 = true → inDual (vecXor u u0) = inDual u)
     (x u0 : Fin k → Bool)
     (hu0 : inDual u0 = true)
-    (hviol : dotBool u0 x = true) :
+    (hviol : bitVecDot u0 x = true) :
     dualCharSum inDual x = 0 := by
   have hshift : dualCharSum inDual x = -dualCharSum inDual x := by
     calc dualCharSum inDual x
-        = cubeSumBool (fun u => if inDual (vecXor u u0) then chiBool (vecXor u u0) x else 0) :=
-          (cubeSumBool_vecXor_right (fun u => if inDual u then chiBool u x else 0) u0).symm
-      _ = cubeSumBool (fun u => -(if inDual u then chiBool u x else 0)) := by
-          apply cubeSumBool_congr
+        = cubeSum (fun u => if inDual (vecXor u u0) then chiBool (vecXor u u0) x else 0) :=
+          (cubeSum_vecXor_right (fun u => if inDual u then chiBool u x else 0) u0).symm
+      _ = cubeSum (fun u => -(if inDual u then chiBool u x else 0)) := by
+          apply cubeSum_congr
           intro u
           rw [hclosed u u0 hu0]
           cases inDual u
@@ -2028,19 +1815,19 @@ theorem dual_subspace_walsh_vanishes_of_violator {k : Nat}
             unfold chiBool
             rw [hviol]
             simp
-      _ = -dualCharSum inDual x := cubeSumBool_neg _
+      _ = -dualCharSum inDual x := cubeSum_neg _
   omega
 
 /-- **Constructive Interference on Primal Codewords `x ∈ C`**:
-    Whenever `x` is orthogonal to every `u ∈ C^⊥` (`∀ u, inDual u = true → dotBool u x = false`),
+    Whenever `x` is orthogonal to every `u ∈ C^⊥` (`∀ u, inDual u = true → bitVecDot u x = false`),
     every dual character evaluates to `+1` and `dualCharSum inDual x = |C^⊥|`. -/
 theorem dual_subspace_walsh_on_primal {k : Nat}
     (inDual : (Fin k → Bool) → Bool)
     (x : Fin k → Bool)
-    (hprimal : ∀ u : Fin k → Bool, inDual u = true → dotBool u x = false) :
-    dualCharSum inDual x = dualCard inDual := by
-  unfold dualCharSum dualCard
-  apply cubeSumBool_congr
+    (hprimal : ∀ u : Fin k → Bool, inDual u = true → bitVecDot u x = false) :
+    dualCharSum inDual x = cubeCount inDual := by
+  unfold dualCharSum cubeCount
+  apply cubeSum_congr
   intro u
   cases hu : inDual u
   · rfl
@@ -2050,15 +1837,15 @@ theorem dual_subspace_walsh_on_primal {k : Nat}
     rfl
 
 /-- Explicit connection between a primal code indicator `inCode` and a dual code indicator `inDual`:
-    if `inDual` is linear and dual to `inCode` (`inDual u = true → inCode c = true → dotBool u c = false`),
-    every primal codeword `c` receives full constructive weight `dualCard inDual`, whereas any
+    if `inDual` is linear and dual to `inCode` (`inDual u = true → inCode c = true → bitVecDot u c = false`),
+    every primal codeword `c` receives full constructive weight `cubeCount inDual`, whereas any
     string `x` failing a dual check `u_0` receives exact weight `0`. -/
 theorem dual_code_projector_dichotomy {k : Nat}
     (inCode inDual : (Fin k → Bool) → Bool)
     (hclosed : ∀ u u0 : Fin k → Bool, inDual u0 = true → inDual (vecXor u u0) = inDual u)
-    (horth : ∀ u c : Fin k → Bool, inDual u = true → inCode c = true → dotBool u c = false) :
-    (∀ c : Fin k → Bool, inCode c = true → dualCharSum inDual c = dualCard inDual) ∧
-    (∀ x u0 : Fin k → Bool, inDual u0 = true → dotBool u0 x = true → dualCharSum inDual x = 0) := by
+    (horth : ∀ u c : Fin k → Bool, inDual u = true → inCode c = true → bitVecDot u c = false) :
+    (∀ c : Fin k → Bool, inCode c = true → dualCharSum inDual c = cubeCount inDual) ∧
+    (∀ x u0 : Fin k → Bool, inDual u0 = true → bitVecDot u0 x = true → dualCharSum inDual x = 0) := by
   refine ⟨?_, ?_⟩
   · intro c hc
     exact dual_subspace_walsh_on_primal inDual c (fun u hu => horth u c hu hc)
@@ -2071,15 +1858,10 @@ theorem dual_code_projector_dichotomy {k : Nat}
     `∑_{u ∈ C^⊥} ∑_{e ∈ E_good} ψ̂(e) (-1)^{⟨u ⊕ e, x⟩}`. -/
 def yzPostQftAmp {k : Nat} (inDual inGoodErr : (Fin k → Bool) → Bool)
     (psiHat : (Fin k → Bool) → Int) (x : Fin k → Bool) : Int :=
-  cubeSumBool (fun u =>
+  cubeSum (fun u =>
     if inDual u then
-      cubeSumBool (fun e => if inGoodErr e then psiHat e * chiBool (vecXor u e) x else 0)
+      cubeSum (fun e => if inGoodErr e then psiHat e * chiBool (vecXor u e) x else 0)
     else 0)
-
-private theorem cubeSumBool_mul_const_right {k : Nat} (f : (Fin k → Bool) → Int) (c : Int) :
-    cubeSumBool (fun x => f x * c) = cubeSumBool f * c := by
-  have h : (fun x => f x * c) = (fun x => c * f x) := funext (fun x => Int.mul_comm (f x) c)
-  rw [h, cubeSumBool_mul_const, Int.mul_comm]
 
 /-- **Exact Factorization of the Coherent Post-Uncomputation Yamakawa–Zhandry Amplitude**:
     `yzPostQftAmp` factors into the dual-code character sum `dualCharSum inDual x` times the
@@ -2088,12 +1870,12 @@ theorem yzPostQftAmp_factorizes {k : Nat} (inDual inGoodErr : (Fin k → Bool) �
     (psiHat : (Fin k → Bool) → Int) (x : Fin k → Bool) :
     yzPostQftAmp inDual inGoodErr psiHat x =
       dualCharSum inDual x *
-        cubeSumBool (fun e => if inGoodErr e then psiHat e * chiBool e x else 0) := by
+        cubeSum (fun e => if inGoodErr e then psiHat e * chiBool e x else 0) := by
   unfold yzPostQftAmp dualCharSum
-  let Eamp : Int := cubeSumBool (fun e => if inGoodErr e then psiHat e * chiBool e x else 0)
+  let Eamp : Int := cubeSum (fun e => if inGoodErr e then psiHat e * chiBool e x else 0)
   have dinner : ∀ u : Fin k → Bool,
       (if inDual u then
-        cubeSumBool (fun e => if inGoodErr e then psiHat e * chiBool (vecXor u e) x else 0)
+        cubeSum (fun e => if inGoodErr e then psiHat e * chiBool (vecXor u e) x else 0)
       else 0) =
       (if inDual u then chiBool u x else 0) * Eamp := by
     intro u
@@ -2109,8 +1891,8 @@ theorem yzPostQftAmp_factorizes {k : Nat} (inDual inGoodErr : (Fin k → Bool) �
         · simp
         · simp only [↓reduceIte, chiBool_vecXor_left]
           rw [← Int.mul_assoc, Int.mul_comm (psiHat e) (chiBool u x), Int.mul_assoc]
-      rw [cubeSumBool_congr (fun e => congrFun hpull e), cubeSumBool_mul_const]
-  rw [cubeSumBool_congr dinner, cubeSumBool_mul_const_right]
+      rw [cubeSum_congr (fun e => congrFun hpull e), cubeSum_mul_left]
+  rw [cubeSum_congr dinner, cubeSum_mul_right]
 
 /-- **100% Primal-Code Purity of Coherent Yamakawa–Zhandry (`yzPostQftAmp_vanishes_outside_code`)**:
     For any decodable error set `inGoodErr` (bounded-distance Berlekamp–Welch, unambiguous Sudan
@@ -2123,90 +1905,90 @@ theorem yzPostQftAmp_vanishes_outside_code {k : Nat}
     (psiHat : (Fin k → Bool) → Int)
     (x u0 : Fin k → Bool)
     (hu0 : inDual u0 = true)
-    (hviol : dotBool u0 x = true) :
+    (hviol : bitVecDot u0 x = true) :
     yzPostQftAmp inDual inGoodErr psiHat x = 0 := by
   rw [yzPostQftAmp_factorizes,
       dual_subspace_walsh_vanishes_of_violator inDual hclosed x u0 hu0 hviol,
       Int.zero_mul]
 
 /-- On every primal codeword `c ∈ C`, all `|C^⊥|` dual shifts interfere constructively to amplify
-    the truncated inverse-Fourier witness amplitude by `dualCard inDual`. -/
+    the truncated inverse-Fourier witness amplitude by `cubeCount inDual`. -/
 theorem yzPostQftAmp_on_primal_codeword {k : Nat}
     (inDual inGoodErr : (Fin k → Bool) → Bool)
     (psiHat : (Fin k → Bool) → Int)
     (c : Fin k → Bool)
-    (hprimal : ∀ u : Fin k → Bool, inDual u = true → dotBool u c = false) :
+    (hprimal : ∀ u : Fin k → Bool, inDual u = true → bitVecDot u c = false) :
     yzPostQftAmp inDual inGoodErr psiHat c =
-      dualCard inDual *
-        cubeSumBool (fun e => if inGoodErr e then psiHat e * chiBool e c else 0) := by
+      cubeCount inDual *
+        cubeSum (fun e => if inGoodErr e then psiHat e * chiBool e c else 0) := by
   rw [yzPostQftAmp_factorizes, dual_subspace_walsh_on_primal inDual c hprimal]
 
 /-! ### Part 6: Coordinate QFT Error-Mass Degree Invariance (Parseval over `F_{2^m}`) -/
 
 /-- Unnormalized Walsh-Hadamard transform `(W f)(e) = ∑_{z ∈ {0,1}^m} f(z) (-1)^{⟨e, z⟩}`. -/
 def walshTransformInt {m : Nat} (f : (Fin m → Bool) → Int) (e : Fin m → Bool) : Int :=
-  cubeSumBool (fun z => f z * chiBool e z)
+  cubeSum (fun z => f z * chiBool e z)
 
 /-- Exact Parseval identity on `{0, 1}^m`:
     `∑_{e ∈ {0,1}^m} (W f)(e)^2 = 2^m · ∑_{z ∈ {0,1}^m} f(z)^2`. -/
 theorem walshTransformInt_parseval :
     ∀ {m : Nat} (f : (Fin m → Bool) → Int),
-      cubeSumBool (fun e => walshTransformInt f e * walshTransformInt f e) =
-        (2 ^ m : Int) * cubeSumBool (fun z => f z * f z)
+      cubeSum (fun e => walshTransformInt f e * walshTransformInt f e) =
+        (2 ^ m : Int) * cubeSum (fun z => f z * f z)
   | 0, f => by
-      simp [cubeSumBool, cubeSum, walshTransformInt, chiBool, bitVecDot, finXor]
+      simp [cubeSum, cubeSum, walshTransformInt, chiBool, bitVecDot, finXor]
   | m + 1, f => by
       let f0 : (Fin m → Bool) → Int := fun z => f (bsnoc z false)
       let f1 : (Fin m → Bool) → Int := fun z => f (bsnoc z true)
       have hW0 : ∀ e : Fin m → Bool,
           walshTransformInt f (bsnoc e false) = walshTransformInt f0 e + walshTransformInt f1 e := by
         intro e
-        change cubeSumBool (fun z => f (bsnoc z false) * chiBool (bsnoc e false) (bsnoc z false)) +
-            cubeSumBool (fun z => f (bsnoc z true) * chiBool (bsnoc e false) (bsnoc z true)) =
+        change cubeSum (fun z => f (bsnoc z false) * chiBool (bsnoc e false) (bsnoc z false)) +
+            cubeSum (fun z => f (bsnoc z true) * chiBool (bsnoc e false) (bsnoc z true)) =
           walshTransformInt f0 e + walshTransformInt f1 e
         unfold walshTransformInt
         simp only [chiBool_bsnoc]
         congr 1
-        · apply cubeSumBool_congr; intro z; simp [f0]
-        · apply cubeSumBool_congr; intro z; simp [f1]
+        · apply cubeSum_congr; intro z; simp [f0]
+        · apply cubeSum_congr; intro z; simp [f1]
       have hW1 : ∀ e : Fin m → Bool,
           walshTransformInt f (bsnoc e true) = walshTransformInt f0 e - walshTransformInt f1 e := by
         intro e
-        change cubeSumBool (fun z => f (bsnoc z false) * chiBool (bsnoc e true) (bsnoc z false)) +
-            cubeSumBool (fun z => f (bsnoc z true) * chiBool (bsnoc e true) (bsnoc z true)) =
+        change cubeSum (fun z => f (bsnoc z false) * chiBool (bsnoc e true) (bsnoc z false)) +
+            cubeSum (fun z => f (bsnoc z true) * chiBool (bsnoc e true) (bsnoc z true)) =
           walshTransformInt f0 e - walshTransformInt f1 e
         unfold walshTransformInt
         simp only [chiBool_bsnoc]
-        rw [Int.sub_eq_add_neg, ← cubeSumBool_neg]
+        rw [Int.sub_eq_add_neg, ← cubeSum_neg]
         congr 1
-        · apply cubeSumBool_congr; intro z; simp [f0]
-        · apply cubeSumBool_congr
+        · apply cubeSum_congr; intro z; simp [f0]
+        · apply cubeSum_congr
           intro z
           simp only [Bool.true_and, ↓reduceIte, f1]
           rw [← Int.mul_assoc, Int.mul_neg]
           omega
       have hsum0 :
-          cubeSumBool (fun e : Fin m → Bool =>
+          cubeSum (fun e : Fin m → Bool =>
             walshTransformInt f (bsnoc e false) * walshTransformInt f (bsnoc e false)) =
-          cubeSumBool (fun e : Fin m → Bool =>
+          cubeSum (fun e : Fin m → Bool =>
             (walshTransformInt f0 e + walshTransformInt f1 e) *
               (walshTransformInt f0 e + walshTransformInt f1 e)) :=
-        cubeSumBool_congr (fun e => by rw [hW0 e])
+        cubeSum_congr (fun e => by rw [hW0 e])
       have hsum1 :
-          cubeSumBool (fun e : Fin m → Bool =>
+          cubeSum (fun e : Fin m → Bool =>
             walshTransformInt f (bsnoc e true) * walshTransformInt f (bsnoc e true)) =
-          cubeSumBool (fun e : Fin m → Bool =>
+          cubeSum (fun e : Fin m → Bool =>
             (walshTransformInt f0 e - walshTransformInt f1 e) *
               (walshTransformInt f0 e - walshTransformInt f1 e)) :=
-        cubeSumBool_congr (fun e => by rw [hW1 e])
-      change (cubeSumBool (fun e : Fin m → Bool =>
+        cubeSum_congr (fun e => by rw [hW1 e])
+      change (cubeSum (fun e : Fin m → Bool =>
                 walshTransformInt f (bsnoc e false) * walshTransformInt f (bsnoc e false)) +
-              cubeSumBool (fun e : Fin m → Bool =>
+              cubeSum (fun e : Fin m → Bool =>
                 walshTransformInt f (bsnoc e true) * walshTransformInt f (bsnoc e true))) =
              (2 ^ (m + 1) : Int) *
-               (cubeSumBool (fun z : Fin m → Bool => f0 z * f0 z) +
-                cubeSumBool (fun z : Fin m → Bool => f1 z * f1 z))
-      rw [hsum0, hsum1, ← cubeSumBool_add]
+               (cubeSum (fun z : Fin m → Bool => f0 z * f0 z) +
+                cubeSum (fun z : Fin m → Bool => f1 z * f1 z))
+      rw [hsum0, hsum1, ← cubeSum_add]
       have hquad :
           (fun e : Fin m → Bool =>
             (walshTransformInt f0 e + walshTransformInt f1 e) *
@@ -2222,39 +2004,35 @@ theorem walshTransformInt_parseval :
         rw [Int.add_mul, Int.mul_add, Int.mul_add,
             Int.sub_mul, Int.mul_sub, Int.mul_sub, Int.mul_comm b a]
         omega
-      rw [hquad, cubeSumBool_mul_const, cubeSumBool_add,
+      rw [hquad, cubeSum_mul_left, cubeSum_add,
           walshTransformInt_parseval f0, walshTransformInt_parseval f1]
       have hpow : (2 ^ (m + 1) : Int) = 2 * (2 ^ m : Int) := by
         rw [Int.pow_succ]; omega
       rw [hpow]
-      change 2 * ((2 ^ m : Int) * cubeSumBool (fun z => f0 z * f0 z) +
-                  (2 ^ m : Int) * cubeSumBool (fun z => f1 z * f1 z)) =
-             2 * (2 ^ m : Int) * (cubeSumBool (fun z => f0 z * f0 z) +
-                                  cubeSumBool (fun z => f1 z * f1 z))
+      change 2 * ((2 ^ m : Int) * cubeSum (fun z => f0 z * f0 z) +
+                  (2 ^ m : Int) * cubeSum (fun z => f1 z * f1 z)) =
+             2 * (2 ^ m : Int) * (cubeSum (fun z => f0 z * f0 z) +
+                                  cubeSum (fun z => f1 z * f1 z))
       rw [← Int.mul_add, Int.mul_assoc]
 
 /-- Unnormalized QFT amplitude `∑_{z ∈ h^{-1}(1)} (-1)^{⟨e, z⟩}` of a coordinate hash `h : F_{2^m} → {0,1}`. -/
 def hashWalsh {m : Nat} (h : (Fin m → Bool) → Bool) (e : Fin m → Bool) : Int :=
   walshTransformInt (fun z => if h z then 1 else 0) e
 
-/-- Support size `|S| = |h^{-1}(1)|` of a coordinate hash `h : F_{2^m} → {0,1}`. -/
-def hashCard {m : Nat} (h : (Fin m → Bool) → Bool) : Int :=
-  cubeSumBool (fun z => if h z then 1 else 0)
-
 theorem hashWalsh_zero {m : Nat} (h : (Fin m → Bool) → Bool) :
-    hashWalsh h zeroVec = hashCard h := by
-  unfold hashWalsh walshTransformInt hashCard
-  apply cubeSumBool_congr
+    hashWalsh h zeroVec = cubeCount h := by
+  unfold hashWalsh walshTransformInt cubeCount
+  apply cubeSum_congr
   intro z
   rw [chiBool_zero_left, Int.mul_one]
 
 theorem hashWalsh_parseval {m : Nat} (h : (Fin m → Bool) → Bool) :
-    cubeSumBool (fun e => hashWalsh h e * hashWalsh h e) = (2 ^ m : Int) * hashCard h := by
+    cubeSum (fun e => hashWalsh h e * hashWalsh h e) = (2 ^ m : Int) * cubeCount h := by
   unfold hashWalsh
   rw [walshTransformInt_parseval]
   congr 1
-  unfold hashCard
-  apply cubeSumBool_congr
+  unfold cubeCount
+  apply cubeSum_congr
   intro z
   cases h z <;> rfl
 
@@ -2284,18 +2062,18 @@ theorem isZeroVec_eq_true_iff :
 
 private theorem cubeSumBool_split_zeroVec :
     ∀ {m : Nat} (g : (Fin m → Bool) → Int),
-      cubeSumBool g = g zeroVec + cubeSumBool (fun e => if isZeroVec e then 0 else g e)
+      cubeSum g = g zeroVec + cubeSum (fun e => if isZeroVec e then 0 else g e)
   | 0, g => by
-      simp only [cubeSumBool, cubeSum, isZeroVec, ↓reduceIte, Int.add_zero]
+      simp only [cubeSum, cubeSum, isZeroVec, ↓reduceIte, Int.add_zero]
       have hz : (fun k : Fin 0 => k.elim0) = zeroVec := by funext i; exact Fin.elim0 i
       rw [hz]
   | m + 1, g => by
-      change (cubeSumBool (fun e : Fin m → Bool => g (bsnoc e false)) +
-              cubeSumBool (fun e : Fin m → Bool => g (bsnoc e true))) =
+      change (cubeSum (fun e : Fin m → Bool => g (bsnoc e false)) +
+              cubeSum (fun e : Fin m → Bool => g (bsnoc e true))) =
              g zeroVec +
-               (cubeSumBool (fun e : Fin m → Bool =>
+               (cubeSum (fun e : Fin m → Bool =>
                   if isZeroVec (bsnoc e false) then 0 else g (bsnoc e false)) +
-                cubeSumBool (fun e : Fin m → Bool =>
+                cubeSum (fun e : Fin m → Bool =>
                   if isZeroVec (bsnoc e true) then 0 else g (bsnoc e true)))
       rw [cubeSumBool_split_zeroVec (fun e => g (bsnoc e false))]
       have hz0 : bsnoc (zeroVec : Fin m → Bool) false = zeroVec := by
@@ -2315,19 +2093,19 @@ private theorem cubeSumBool_split_zeroVec :
       rw [hz0, h0, Int.add_assoc]
       congr 1
       congr 1
-      exact congrArg cubeSumBool h1
+      exact congrArg cubeSum h1
 
 /-- **Degree-Invariant Quantum Error-Mass Identity**:
     For any Boolean hash `h : F_{2^m} → {0, 1}` — whether degree 1 (affine), degree 2 (quadratic),
     or degree `m - 1` (finite-field inversion `Tr(λ z^{2^m - 2})`) — the total squared Fourier
     weight on nonzero error frequencies `isZeroVec e = false` equals `|S| · (2^m - |S|)`, depending
-    **exclusively** on `|S| = hashCard h` and **not at all** on `deg_{F_2}(h)`. -/
+    **exclusively** on `|S| = cubeCount h` and **not at all** on `deg_{F_2}(h)`. -/
 theorem hashWalsh_nonzero_error_mass {m : Nat} (h : (Fin m → Bool) → Bool) :
-    cubeSumBool (fun e => if isZeroVec e then 0 else hashWalsh h e * hashWalsh h e) =
-      hashCard h * ((2 ^ m : Int) - hashCard h) := by
+    cubeSum (fun e => if isZeroVec e then 0 else hashWalsh h e * hashWalsh h e) =
+      cubeCount h * ((2 ^ m : Int) - cubeCount h) := by
   have hp := hashWalsh_parseval h
   rw [cubeSumBool_split_zeroVec, hashWalsh_zero] at hp
-  rw [Int.mul_sub, Int.mul_comm (hashCard h) (2 ^ m : Int)]
+  rw [Int.mul_sub, Int.mul_comm (cubeCount h) (2 ^ m : Int)]
   omega
 
 /-! ### Part 7: Kernel-Executed Ground-Truth Witnesses (`decide`, Zero Axioms) -/
@@ -2367,7 +2145,7 @@ theorem concrete_mq_2x4_isotropic_witness :
      (∀ (r : Fin 2) (c0 c1 : Bool),
        concreteQuadSys2x4 r (linComb (mkVec2 c0 c1) v) =
          xor (concreteQuadSys2x4 r zeroVec)
-             (dotBool (isotropicLinMat concreteQuadSys2x4 v r) (mkVec2 c0 c1))) ∧
+             (bitVecDot (isotropicLinMat concreteQuadSys2x4 v r) (mkVec2 c0 c1))) ∧
      (let xStar := linComb (mkVec2 true true) v
       concreteQuadSys2x4 ⟨0, by decide⟩ xStar = true ∧
       concreteQuadSys2x4 ⟨1, by decide⟩ xStar = true)) := by
@@ -2390,7 +2168,7 @@ theorem concrete_yz_parity4_interference_witness :
       decide (w ≤ 1)
     let psiHat : (Fin 4 → Bool) → Int := fun _ => 1
     (∀ b0 b1 b2 b3 : Bool,
-      boolParity (mkVec4 b0 b1 b2 b3) = true →
+      finXor (mkVec4 b0 b1 b2 b3) = true →
         yzPostQftAmp inDual inGoodErr psiHat (mkVec4 b0 b1 b2 b3) = 0) ∧
     yzPostQftAmp inDual inGoodErr psiHat zeroVec = 10 := by
   decide

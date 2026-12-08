@@ -163,52 +163,17 @@ theorem htExists_pos_of_finSumNat_pos :
         obtain ⟨i0, hi0⟩ := htExists_pos_of_finSumNat_pos (fun i : Fin n => f i.castSucc) hpre
         exact ⟨i0.castSucc, hi0⟩
 
-/-- Local deprecation-free `ite` reduction lemmas. -/
-private theorem htIte_pos {p : Prop} [Decidable p] {α : Type} {a b : α} (h : p) :
-    (if p then a else b) = a := by
-  split
-  · rfl
-  · exact absurd h ‹_›
-
-private theorem htIte_neg {p : Prop} [Decidable p] {α : Type} {a b : α} (h : ¬ p) :
-    (if p then a else b) = b := by
-  split
-  · exact absurd ‹_› h
-  · rfl
-
-private theorem htDite_pos {p : Prop} [Decidable p] {α : Type} {a : p → α} {b : ¬ p → α} (h : p) :
-    (if hp : p then a hp else b hp) = a h := by
-  split
-  · rfl
-  · exact absurd h ‹_›
-
-private theorem htDite_neg {p : Prop} [Decidable p] {α : Type} {a : p → α} {b : ¬ p → α} (h : ¬ p) :
-    (if hp : p then a hp else b hp) = b h := by
-  split
-  · exact absurd ‹_› h
-  · rfl
-
 /-- Constructive `Classical.choice`-free snoc on `Fin (n + 1) → α`. -/
 def htSnoc {n : Nat} {α : Type} (lastVal : α) (init : Fin n → α) (i : Fin (n + 1)) : α :=
   if h : i.val < n then init ⟨i.val, h⟩ else lastVal
 
 @[simp] theorem htSnoc_castSucc {n : Nat} {α : Type} (lastVal : α) (init : Fin n → α) (i : Fin n) :
     htSnoc lastVal init i.castSucc = init i := by
-  simp only [htSnoc, Fin.val_castSucc, htDite_pos i.isLt]
+  simp only [htSnoc, Fin.val_castSucc, dite_eq_left i.isLt]
 
 @[simp] theorem htSnoc_last {n : Nat} {α : Type} (lastVal : α) (init : Fin n → α) :
     htSnoc lastVal init (Fin.last n) = lastVal := by
-  simp only [htSnoc, Fin.val_last, htDite_neg (Nat.lt_irrefl n)]
-
-/-- Constructive strict monotonicity of `2 ^ n` (`Classical.choice`-free). -/
-theorem htTwoPow_lt_of_lt : ∀ {a b : Nat}, a < b → 2 ^ a < 2 ^ b
-  | a, 0, h => absurd h (Nat.not_lt_zero a)
-  | a, b + 1, h => by
-      have hpow_pos : 0 < 2 ^ b := Nat.two_pow_pos b
-      have hsucc : 2 ^ b < 2 ^ (b + 1) := by rw [Nat.pow_succ]; omega
-      by_cases hab : a = b
-      · subst hab; exact hsucc
-      · exact Nat.lt_trans (htTwoPow_lt_of_lt (by omega)) hsucc
+  simp only [htSnoc, Fin.val_last, dite_eq_right (Nat.lt_irrefl n)]
 
 /-- Constructive `Classical.choice`-free list erasure using `[DecidableEq α]`. -/
 def htListErase {α : Type} [DecidableEq α] (a : α) : List α → List α
@@ -221,8 +186,8 @@ theorem htListErase_length_of_mem {α : Type} [DecidableEq α] (a : α) :
   | x :: xs, h => by
       simp only [htListErase]
       by_cases hx : x = a
-      · rw [htIte_pos hx]; simp
-      · rw [htIte_neg hx]
+      · rw [ite_eq_left hx]; simp
+      · rw [ite_eq_right hx]
         rcases List.mem_cons.mp h with rfl | htl
         · exact absurd rfl hx
         · simp only [List.length_cons]
@@ -235,11 +200,11 @@ theorem mem_htListErase_of_ne {α : Type} [DecidableEq α] {a y : α} (hne : y �
   | x :: xs, h => by
       simp only [htListErase]
       by_cases hx : x = a
-      · rw [htIte_pos hx]
+      · rw [ite_eq_left hx]
         rcases List.mem_cons.mp h with rfl | htl
         · exact absurd hx hne
         · exact htl
-      · rw [htIte_neg hx, List.mem_cons]
+      · rw [ite_eq_right hx, List.mem_cons]
         rcases List.mem_cons.mp h with rfl | htl
         · exact Or.inl rfl
         · exact Or.inr (mem_htListErase_of_ne hne htl)
@@ -273,9 +238,9 @@ theorem htFinSumNat_bijection {n : Nat} (f g : Fin n → Fin n)
             · intro h; rw [h, hright]
           by_cases h : i = g j
           · have h' : j = f i := hiff.mpr h
-            rw [htIte_pos h', htIte_pos h]
+            rw [ite_eq_left h', ite_eq_left h]
           · have h' : j ≠ f i := fun hc => h (hiff.mp hc)
-            rw [htIte_neg h', htIte_neg h]
+            rw [ite_eq_right h', ite_eq_right h]
     _ = htFinSumNat val := by
           apply htFinSumNat_congr
           intro j
@@ -1546,10 +1511,10 @@ theorem truncated_bennett_probe_exact_epr
       cases b <;> cases b0 <;> cases (f_x && !(inBad tau)) <;> decide
     by_cases hcond : b = xor b0 (f_x && !(inBad tau))
     · have hcond' : xor b (f_x && !(inBad tau)) = b0 := hxor_iff.mpr hcond
-      rw [htIte_pos ⟨hcond', rfl, rfl⟩, htIte_pos ⟨hcond, rfl, rfl⟩]
+      rw [ite_eq_left ⟨hcond', rfl, rfl⟩, ite_eq_left ⟨hcond, rfl, rfl⟩]
     · have hcond' : xor b (f_x && !(inBad tau)) ≠ b0 := fun hc => hcond (hxor_iff.mp hc)
-      rw [htIte_neg (fun h => hcond' h.1), htIte_neg (fun h => hcond h.1)]
-  · rw [htIte_neg (fun h => hclean h.2), htIte_neg (fun h => hclean h.2)]
+      rw [ite_eq_right (fun h => hcond' h.1), ite_eq_right (fun h => hcond h.1)]
+  · rw [ite_eq_right (fun h => hclean h.2), ite_eq_right (fun h => hclean h.2)]
 
 /-- **Theorem 1.1 (`variable_halting_rclp_in_equ_cl`, Unconditional Uniform `RCLP ⊆ EQ_U CL`)**:
     For ANY reversible catalytic machine (`D_max = 1`, `G : LMTGraph (Fin S × Fin C) 1`) whose
@@ -2159,10 +2124,10 @@ theorem shift_counter_exact_epr_of_hitting
       cases out <;> cases out0 <;> cases f_x <;> decide
     by_cases hcond : out = xor out0 f_x
     · have hcond' : xor out f_x = out0 := hxor_iff.mpr hcond
-      rw [htIte_pos ⟨hcond', rfl, rfl, rfl⟩, htIte_pos ⟨hcond, rfl, rfl, rfl⟩]
+      rw [ite_eq_left ⟨hcond', rfl, rfl, rfl⟩, ite_eq_left ⟨hcond, rfl, rfl, rfl⟩]
     · have hcond' : xor out f_x ≠ out0 := fun hc => hcond (hxor_iff.mp hc)
-      rw [htIte_neg (fun h => hcond' h.1), htIte_neg (fun h => hcond h.1)]
-  · rw [htIte_neg (fun h => hclean h.2), htIte_neg (fun h => hclean h.2)]
+      rw [ite_eq_right (fun h => hcond' h.1), ite_eq_right (fun h => hcond h.1)]
+  · rw [ite_eq_right (fun h => hclean h.2), ite_eq_right (fun h => hclean h.2)]
 
 /-- **Theorem 1.2(1) (`cl_poly_in_equ_cl_poly`, Unconditional `CL/poly ⊆ EQ_U CL/poly`)**:
     For ANY family of catalytic machines indexed by `x ∈ Fin (2^n)` with clean space `S > 0`,
@@ -2499,7 +2464,7 @@ theorem matching_monomial_falling_factorial_identity
       numMatchings N0 M k * (fallingNat k a * fallingNat (N0 - k) b * fallingNat (M - k) c) := by
   unfold monomialMatchingCount numMatchings
   by_cases hak : a ≤ k
-  · rw [htIte_pos hak]
+  · rw [ite_eq_left hak]
     have hfact_pos : 0 < htFact (k - a) := htFact_pos (k - a)
     apply Nat.eq_of_mul_eq_mul_right hfact_pos
     -- Collapse `fallingNat N0 (a + b) * fallingNat (N0 - a - b) (k - a) = fallingNat N0 k * fallingNat (N0 - k) b`
@@ -2535,7 +2500,7 @@ theorem matching_monomial_falling_factorial_identity
       _ = htChoose N0 k * fallingNat M k *
             (fallingNat k a * fallingNat (N0 - k) b * fallingNat (M - k) c) * htFact (k - a) := by
             ac_rfl
-  · rw [htIte_neg hak, Nat.zero_mul]
+  · rw [ite_eq_right hak, Nat.zero_mul]
     have hlt : k < a := by omega
     rw [fallingNat_eq_zero_of_lt hlt, Nat.zero_mul, Nat.zero_mul, Nat.mul_zero]
 
@@ -2754,8 +2719,8 @@ theorem mem_allMatchings_of_valid : ∀ (N0 M k : Nat) (m : Fin N0 → Option (F
               apply htFinSumNat_le
               intro u
               by_cases hu : u = i
-              · subst hu; rw [htIte_pos rfl]; exact Nat.le_refl _
-              · rw [htIte_neg hu]; exact Nat.zero_le _
+              · subst hu; rw [ite_eq_left rfl]; exact Nat.le_refl _
+              · rw [ite_eq_right hu]; exact Nat.zero_le _
             simp only [hmi, Option.isSome_some, ↓reduceIte] at hle
             exact Nat.lt_of_lt_of_le Nat.zero_lt_one hle
           rw [hv.2] at hpos
@@ -3152,24 +3117,6 @@ theorem diffPolyFromTerms_vanishes_at_N0 {R : Type} [CommRingOps R] (N0 M : Nat)
       rw [evalUniPoly_add, evalUniPoly_scale, monomialPoly_vanishes_at_N0 N0 M t.a t.b t.c t.hb,
         CommRingOps.mul_zero, diffPolyFromTerms_vanishes_at_N0 N0 M ts, CommRingOps.zero_add]
 
-/-- Strictly monotone natural casts `natCast m < natCast n` for `m < n` in any
-    `LinearOrderedCommRing R`. -/
-theorem htNatCast_strictMono {R : Type} [LinearOrderedCommRing R] :
-    ∀ {m n : Nat}, m < n → (CommRingOps.natCast m : R) < CommRingOps.natCast n
-  | m, n, h => by
-      obtain ⟨d, hd⟩ := Nat.exists_eq_add_of_le (Nat.succ_le_of_lt h)
-      have hpos : ∀ k : Nat, (0 : R) < CommRingOps.natCast (k + 1) := by
-        intro k
-        induction k with
-        | zero => rw [CommRingOps.natCast_one]; exact LinearOrderedCommRing.zero_lt_one
-        | succ k ih =>
-            rw [CommRingOps.natCast_succ]
-            exact LinearOrderedCommRing.add_pos ih LinearOrderedCommRing.zero_lt_one
-      have hadd : n = m + (d + 1) := by omega
-      rw [hadd, CommRingOps.natCast_add]
-      have hlt := LinearOrderedCommRing.add_lt_add_left (hpos d) (CommRingOps.natCast m : R)
-      rwa [CommRingOps.add_zero] at hlt
-
 /-- List `[natCast 0, natCast 1, ..., natCast M]` of `M + 1` pairwise distinct elements in `R`. -/
 def natCastRange {R : Type} [CommRingOps R] : Nat → List R
   | 0 => []
@@ -3201,7 +3148,7 @@ theorem natCastRange_pairwise {R : Type} [LinearOrderedCommRing R] :
       simp only [natCastRange, List.pairwise_cons]
       refine ⟨fun r hr => ?_, natCastRange_pairwise n⟩
       obtain ⟨k, hk, rfl⟩ := (mem_natCastRange_iff n r).mp hr
-      exact (LinearOrderedCommRing.ne_of_lt (htNatCast_strictMono hk)).symm
+      exact (LinearOrderedCommRing.ne_of_lt (natCast_lt hk)).symm
 
 /-- **Lemma 1.3 & Theorem 1.3 Degree Lower Bound (`eqp_oracle_degree_lower_bound`)**:
     Over ANY integral domain `[LinearOrderedCommRing R]`, let `D : UniPoly R` have degree
@@ -3429,7 +3376,7 @@ private theorem htFinXorSum_eq_finXor : ∀ {n : Nat} (f : Fin n → Bool), htFi
   | _ + 1, f => congrArg (xor · (f _)) (htFinXorSum_eq_finXor (fun i => f i.castSucc))
 
 theorem htFinXorSum_false {n : Nat} : htFinXorSum (fun _ : Fin n => false) = false := by
-  rw [htFinXorSum_eq_finXor]; exact f2Parity_false
+  rw [htFinXorSum_eq_finXor]; exact finXor_false
 
 theorem htFinXorSum_congr {n : Nat} {f g : Fin n → Bool} (h : ∀ i, f i = g i) :
     htFinXorSum f = htFinXorSum g :=
@@ -3437,24 +3384,24 @@ theorem htFinXorSum_congr {n : Nat} {f g : Fin n → Bool} (h : ∀ i, f i = g i
 
 theorem htFinXorSum_eq_false {n : Nat} {f : Fin n → Bool} (h : ∀ i, f i = false) :
     htFinXorSum f = false := by
-  rw [htFinXorSum_eq_finXor]; exact f2Parity_eq_false h
+  rw [htFinXorSum_eq_finXor]; exact finXor_eq_false h
 
 theorem htFinXorSum_xor {n : Nat} (f g : Fin n → Bool) :
     htFinXorSum (fun i => xor (f i) (g i)) = xor (htFinXorSum f) (htFinXorSum g) := by
-  rw [htFinXorSum_eq_finXor, htFinXorSum_eq_finXor, htFinXorSum_eq_finXor]; exact f2Parity_xor f g
+  rw [htFinXorSum_eq_finXor, htFinXorSum_eq_finXor, htFinXorSum_eq_finXor]; exact finXor_xor f g
 
 theorem htFinXorSum_and_left {n : Nat} (a : Bool) (f : Fin n → Bool) :
     htFinXorSum (fun i => a && f i) = (a && htFinXorSum f) := by
-  rw [htFinXorSum_eq_finXor, htFinXorSum_eq_finXor]; exact f2Parity_and_left a f
+  rw [htFinXorSum_eq_finXor, htFinXorSum_eq_finXor]; exact finXor_and_left a f
 
 theorem htFinXorSum_comm {m n : Nat} (f : Fin m → Fin n → Bool) :
     htFinXorSum (fun i => htFinXorSum (fun j => f i j)) =
       htFinXorSum (fun j => htFinXorSum (fun i => f i j)) := by
-  simp only [htFinXorSum_eq_finXor]; exact f2Parity_comm f
+  simp only [htFinXorSum_eq_finXor]; exact finXor_comm f
 
 theorem htFinXorSum_single {n : Nat} (k : Fin n) (v : Bool) :
     htFinXorSum (fun i : Fin n => if i = k then v else false) = v := by
-  rw [htFinXorSum_eq_finXor]; exact f2Parity_single k v
+  rw [htFinXorSum_eq_finXor]; exact finXor_single k v
 
 theorem htFinXorSum_single_decide {n : Nat} (k : Fin n) (v : Bool) :
     htFinXorSum (fun i : Fin n => decide (i = k) && v) = v := by
@@ -3483,23 +3430,23 @@ theorem htFinXorSum_split_at {n : Nat} (p : Fin (n + 1)) (f : Fin (n + 1) → Bo
             intro i
             by_cases hip : i = p
             · subst hip
-              rw [htIte_pos rfl]
+              rw [ite_eq_left rfl]
               apply htFinXorSum_eq_false
               intro j
-              exact htIte_neg (htSuccAbove_ne i j).symm
-            · rw [htIte_neg hip]
+              exact ite_eq_right (htSuccAbove_ne i j).symm
+            · rw [ite_eq_right hip]
               let j0 := htPredAbove p i hip
               rw [htFinXorSum_congr (g := fun j : Fin n => if j = j0 then f i else false)
                 (fun j => by
                   by_cases hj : j = j0
                   · subst hj
-                    rw [htIte_pos rfl, htIte_pos (htSuccAbove_predAbove p i hip).symm,
+                    rw [ite_eq_left rfl, ite_eq_left (htSuccAbove_predAbove p i hip).symm,
                       htSuccAbove_predAbove p i hip]
                   · have hne : i ≠ htSuccAbove p j := by
                       intro heq
                       have := htSuccAbove_injective p ((htSuccAbove_predAbove p i hip).trans heq)
                       exact hj this.symm
-                    rw [htIte_neg hne, htIte_neg hj])]
+                    rw [ite_eq_right hne, ite_eq_right hj])]
               exact htFinXorSum_single j0 (f i)
   rw [h1, ← htFinXorSum_single p (f p), ← htFinXorSum_xor]
   apply htFinXorSum_congr
@@ -3552,65 +3499,50 @@ theorem htFindTrueFin_none :
 /-- `𝔽₂`-vector type `Fin n → Bool`. -/
 abbrev BitVecF2 (n : Nat) := Fin n → Bool
 
-/-- Constructive `DecidableEq` on `BitVecF2 n` (`100%` Choice-free). -/
-instance instDecidableEqBitVecF2 {n : Nat} : DecidableEq (BitVecF2 n) := fun u v =>
-  if h : (List.finRange n).all (fun i => decide (u i = v i)) = true then
-    isTrue (funext fun i => of_decide_eq_true (List.all_eq_true.mp h i (List.mem_finRange i)))
-  else
-    isFalse (fun heq => by
-      apply h
-      apply List.all_eq_true.mpr
-      intro i _
-      rw [heq]; exact decide_eq_true rfl)
-
-def htF2Zero (n : Nat) : BitVecF2 n := fun _ => false
-
 def htF2Add {n : Nat} (u v : BitVecF2 n) : BitVecF2 n := fun i => xor (u i) (v i)
-
-def htF2Basis {n : Nat} (i : Fin n) : BitVecF2 n := fun j => decide (j = i)
 
 def htF2Dot {n : Nat} (u v : BitVecF2 n) : Bool := htFinXorSum (fun i => u i && v i)
 
 theorem htF2Add_comm {n : Nat} (u v : BitVecF2 n) : htF2Add u v = htF2Add v u :=
-  f2VecXor_comm u v
+  vecXor_comm u v
 
 theorem htF2Add_assoc {n : Nat} (u v w : BitVecF2 n) :
     htF2Add (htF2Add u v) w = htF2Add u (htF2Add v w) :=
-  f2VecXor_assoc u v w
+  vecXor_assoc u v w
 
-theorem htF2Add_self {n : Nat} (u : BitVecF2 n) : htF2Add u u = htF2Zero n :=
-  f2VecXor_self u
+theorem htF2Add_self {n : Nat} (u : BitVecF2 n) : htF2Add u u = (zeroVec (n := n)) :=
+  vecXor_self u
 
-theorem htF2Add_zero {n : Nat} (u : BitVecF2 n) : htF2Add u (htF2Zero n) = u :=
-  f2VecXor_zero_right u
+theorem htF2Add_zero {n : Nat} (u : BitVecF2 n) : htF2Add u (zeroVec (n := n)) = u :=
+  vecXor_zero_right u
 
 theorem htF2Dot_comm {n : Nat} (u v : BitVecF2 n) : htF2Dot u v = htF2Dot v u := by
-  unfold htF2Dot; rw [htFinXorSum_eq_finXor, htFinXorSum_eq_finXor]; exact f2DotVec_comm u v
+  unfold htF2Dot; rw [htFinXorSum_eq_finXor, htFinXorSum_eq_finXor]; exact bitVecDot_comm u v
 
-theorem htF2Dot_zero_left {n : Nat} (v : BitVecF2 n) : htF2Dot (htF2Zero n) v = false := by
-  unfold htF2Dot; rw [htFinXorSum_eq_finXor]; exact f2DotVec_zero_left v
+theorem htF2Dot_zero_left {n : Nat} (v : BitVecF2 n) : htF2Dot (zeroVec (n := n)) v = false := by
+  unfold htF2Dot; rw [htFinXorSum_eq_finXor]; exact bitVecDot_zero_left v
 
-theorem htF2Dot_zero_right {n : Nat} (u : BitVecF2 n) : htF2Dot u (htF2Zero n) = false := by
-  unfold htF2Dot; rw [htFinXorSum_eq_finXor]; exact f2DotVec_zero_right u
+theorem htF2Dot_zero_right {n : Nat} (u : BitVecF2 n) : htF2Dot u (zeroVec (n := n)) = false := by
+  unfold htF2Dot; rw [htFinXorSum_eq_finXor]; exact bitVecDot_zero_right u
 
 theorem htF2Dot_add_right {n : Nat} (u v w : BitVecF2 n) :
     htF2Dot u (htF2Add v w) = xor (htF2Dot u v) (htF2Dot u w) := by
   unfold htF2Dot; rw [htFinXorSum_eq_finXor, htFinXorSum_eq_finXor, htFinXorSum_eq_finXor]
-  exact f2DotVec_xor_right u v w
+  exact bitVecDot_xor_right u v w
 
 theorem htF2Dot_add_left {n : Nat} (u v w : BitVecF2 n) :
     htF2Dot (htF2Add u v) w = xor (htF2Dot u w) (htF2Dot v w) := by
   rw [htF2Dot_comm, htF2Dot_add_right, htF2Dot_comm w u, htF2Dot_comm w v]
 
 theorem htF2Dot_basis_left {n : Nat} (i : Fin n) (v : BitVecF2 n) :
-    htF2Dot (htF2Basis i) v = v i := by
-  unfold htF2Dot htF2Basis
+    htF2Dot (stdBasisBool i) v = v i := by
+  unfold htF2Dot stdBasisBool
   rw [htFinXorSum_congr (g := fun j => if j = i then v i else false)
     (fun j => by by_cases h : j = i <;> simp [h])]
   exact htFinXorSum_single i (v i)
 
 theorem htF2Dot_basis_right {n : Nat} (u : BitVecF2 n) (i : Fin n) :
-    htF2Dot u (htF2Basis i) = u i := by
+    htF2Dot u (stdBasisBool i) = u i := by
   rw [htF2Dot_comm]; exact htF2Dot_basis_left i u
 
 /-- Linear combination `∑_{j : Fin d} coeff j • B j` in `𝔽₂ⁿ`. -/
@@ -3627,9 +3559,9 @@ theorem htF2LinComb_add {d n : Nat} (c1 c2 : Fin d → Bool) (B : Fin d → BitV
   cases c1 j <;> cases c2 j <;> cases B j coord <;> rfl
 
 theorem htF2LinComb_basis {d n : Nat} (j : Fin d) (B : Fin d → BitVecF2 n) :
-    htF2LinComb (htF2Basis j) B = B j := by
+    htF2LinComb (stdBasisBool j) B = B j := by
   funext coord
-  unfold htF2LinComb htF2Basis
+  unfold htF2LinComb stdBasisBool
   rw [htFinXorSum_congr (g := fun i : Fin d => if i = j then B j coord else false)
     (fun i => by by_cases h : i = j <;> simp [h])]
   exact htFinXorSum_single j (B j coord)
@@ -3666,13 +3598,13 @@ theorem htF2Dot_linComb_left {d n : Nat} (coeff : Fin d → Bool)
 
 /-- Linear independence of `d` vectors in `𝔽₂ⁿ`. -/
 def htF2Indep {d n : Nat} (B : Fin d → BitVecF2 n) : Prop :=
-  ∀ coeff : Fin d → Bool, htF2LinComb coeff B = htF2Zero n → coeff = htF2Zero d
+  ∀ coeff : Fin d → Bool, htF2LinComb coeff B = (zeroVec (n := n)) → coeff = (zeroVec (n := d))
 
-theorem htF2Indep_standard (n : Nat) : htF2Indep (htF2Basis (n := n)) := by
+theorem htF2Indep_standard (n : Nat) : htF2Indep (stdBasisBool (n := n)) := by
   intro coeff hzero
   funext i
   have hi := congrFun hzero i
-  unfold htF2LinComb htF2Basis htF2Zero at hi
+  unfold htF2LinComb stdBasisBool zeroVec at hi
   rw [htFinXorSum_congr (g := fun j : Fin n => if j = i then coeff i else false)
     (fun j => by by_cases h : j = i <;> simp [h, Ne.symm])] at hi
   rwa [htFinXorSum_single] at hi
@@ -3695,7 +3627,7 @@ theorem htF2_hyperplane_restrict_indep {d n : Nat}
       refine ⟨fun j => B j.castSucc, ?_, fun j => hall0 j.castSucc, fun M _ hM j => hM j.castSucc⟩
       intro coeff hzero
       let cExt : Fin (d + 1) → Bool := htSnoc false coeff
-      have hcomb : htF2LinComb cExt B = htF2Zero n := by
+      have hcomb : htF2LinComb cExt B = (zeroVec (n := n)) := by
         funext coord
         have hc := congrFun hzero coord
         unfold htF2LinComb at hc ⊢
@@ -3705,7 +3637,7 @@ theorem htF2_hyperplane_restrict_indep {d n : Nat}
       have hcz := hind cExt hcomb
       funext j
       have hj := congrFun hcz j.castSucc
-      simpa [cExt, htF2Zero] using hj
+      simpa [cExt, zeroVec] using hj
   | some j0 =>
       have hj0_true : L (B j0) = true := htFindTrueFin_some hfind
       let B' : Fin d → BitVecF2 n := fun j =>
@@ -3716,7 +3648,7 @@ theorem htF2_hyperplane_restrict_indep {d n : Nat}
         let c0 : Bool := htFinXorSum (fun j : Fin d => coeff j && L (B (htSuccAbove j0 j)))
         let cExt : Fin (d + 1) → Bool := fun i =>
           if h : i = j0 then c0 else coeff (htPredAbove j0 i h)
-        have hcomb : htF2LinComb cExt B = htF2Zero n := by
+        have hcomb : htF2LinComb cExt B = (zeroVec (n := n)) := by
           funext coord
           have hc := congrFun hzero coord
           unfold htF2LinComb at hc ⊢
@@ -3728,7 +3660,7 @@ theorem htF2_hyperplane_restrict_indep {d n : Nat}
               htFinXorSum (fun j : Fin d => coeff j && B (htSuccAbove j0 j) coord) := by
             apply htFinXorSum_congr
             intro j
-            rw [htDite_neg (htSuccAbove_ne j0 j), htPredAbove_succAbove]
+            rw [dite_eq_right (htSuccAbove_ne j0 j), htPredAbove_succAbove]
           rw [htail]
           have hc0_mul : (c0 && B j0 coord) =
               htFinXorSum (fun j : Fin d => coeff j && (L (B (htSuccAbove j0 j)) && B j0 coord)) := by
@@ -3754,7 +3686,7 @@ theorem htF2_hyperplane_restrict_indep {d n : Nat}
         have hcz := hind cExt hcomb
         funext j
         have hj := congrFun hcz (htSuccAbove j0 j)
-        simp only [cExt, htDite_neg (htSuccAbove_ne j0 j), htPredAbove_succAbove, htF2Zero] at hj
+        simp only [cExt, dite_eq_right (htSuccAbove_ne j0 j), htPredAbove_succAbove, zeroVec] at hj
         exact hj
       · intro j
         simp only [B']
@@ -3810,7 +3742,7 @@ theorem htF2_kernel_indep_basis {n : Nat} :
             have hCpre'_ind : htF2Indep Cpre' := by
               intro coeff hzero
               let c2 : Fin (d - k) → Bool := fun idx => coeff ⟨idx.val, by omega⟩
-              have hcomb : htF2LinComb c2 Cpre = htF2Zero n := by
+              have hcomb : htF2LinComb c2 Cpre = (zeroVec (n := n)) := by
                 funext coord
                 have hc := congrFun hzero coord
                 have heq_sum : ∀ {a b : Nat} (hab : a = b) (f : Fin b → Bool),
@@ -3821,7 +3753,7 @@ theorem htF2_kernel_indep_basis {n : Nat} :
               have hcz := hCpre_ind c2 hcomb
               funext idx
               have := congrFun hcz ⟨idx.val, by omega⟩
-              simpa [c2, htF2Zero] using this
+              simpa [c2, zeroVec] using this
             obtain ⟨Cfin, hCfin_ind, hCfin_lastM, hCfin_pres⟩ :=
               htF2_hyperplane_restrict_indep Cpre' hCpre'_ind (Ms (Fin.last k)) (hMs (Fin.last k))
             refine ⟨Cfin, hCfin_ind, ?_, ?_⟩
@@ -3838,7 +3770,7 @@ theorem htF2_kernel_indep_basis {n : Nat} :
       refine ⟨Bfin', ?_, ?_⟩
       · intro coeff hzero
         let c2 : Fin (d - m) → Bool := fun j => coeff ⟨j.val, by omega⟩
-        have hcomb : htF2LinComb c2 Bfin = htF2Zero n := by
+        have hcomb : htF2LinComb c2 Bfin = (zeroVec (n := n)) := by
           funext coord
           have hc := congrFun hzero coord
           have heq_sum : ∀ {a b : Nat} (hab : a = b) (f : Fin b → Bool),
@@ -3849,7 +3781,7 @@ theorem htF2_kernel_indep_basis {n : Nat} :
         have hcz := hBfin_ind c2 hcomb
         funext j
         have := congrFun hcz ⟨j.val, by omega⟩
-        simpa [c2, htF2Zero] using this
+        simpa [c2, zeroVec] using this
       · intro i j
         refine Fin.lastCases (hBfin_last ⟨j.val, by omega⟩) (fun i' => hBfin_pre i' ⟨j.val, by omega⟩) i
 
@@ -3886,40 +3818,6 @@ theorem mem_allBitVecs : ∀ {n : Nat} (v : BitVecF2 n), v ∈ allBitVecs n
           refine Fin.lastCases ?_ (fun j => by simp) i
           simp [hlast]
 
-private theorem htList_nodup_map {α β : Type} {f : α → β} (hinj : Function.Injective f) :
-    ∀ {l : List α}, l.Nodup → (l.map f).Nodup
-  | [], _ => List.Pairwise.nil
-  | a :: tl, hnd => by
-      have hc := List.nodup_cons.mp hnd
-      simp only [List.map_cons, List.nodup_cons]
-      refine ⟨fun hmem => ?_, htList_nodup_map hinj hc.2⟩
-      obtain ⟨x, hx, hfx⟩ := List.mem_map.mp hmem
-      exact hc.1 (hinj hfx ▸ hx)
-
-private theorem htList_nodup_filter {α : Type} (p : α → Bool) :
-    ∀ {l : List α}, l.Nodup → (l.filter p).Nodup
-  | [], _ => List.Pairwise.nil
-  | a :: tl, hnd => by
-      have hc := List.nodup_cons.mp hnd
-      simp only [List.filter_cons]
-      cases p a with
-      | false => exact htList_nodup_filter p hc.2
-      | true =>
-          simp only [↓reduceIte, List.nodup_cons]
-          exact ⟨fun hmem => hc.1 (List.mem_filter.mp hmem).1, htList_nodup_filter p hc.2⟩
-
-private theorem htList_nodup_append {α : Type} :
-    ∀ {l1 l2 : List α}, l1.Nodup → l2.Nodup → (∀ a ∈ l1, a ∉ l2) → (l1 ++ l2).Nodup
-  | [], _, _, h2, _ => h2
-  | a :: tl, l2, h1, h2, hdisj => by
-      have hc := List.nodup_cons.mp h1
-      simp only [List.cons_append, List.nodup_cons, List.mem_append]
-      refine ⟨fun hmem => ?_,
-        htList_nodup_append hc.2 h2 (fun x hx => hdisj x (List.mem_cons_of_mem a hx))⟩
-      rcases hmem with htl | hl2
-      · exact hc.1 htl
-      · exact hdisj a List.mem_cons_self hl2
-
 theorem allBitVecs_nodup : ∀ n : Nat, (allBitVecs n).Nodup
   | 0 => List.nodup_cons.mpr ⟨by simp, List.Pairwise.nil⟩
   | n + 1 => by
@@ -3930,8 +3828,8 @@ theorem allBitVecs_nodup : ∀ n : Nat, (allBitVecs n).Nodup
         funext i
         have hi := congrFun heq i.castSucc
         simpa using hi
-      apply htList_nodup_append (htList_nodup_map (hinj false) (allBitVecs_nodup n))
-        (htList_nodup_map (hinj true) (allBitVecs_nodup n))
+      apply list_nodup_append (list_nodup_map (hinj false) (allBitVecs_nodup n))
+        (list_nodup_map (hinj true) (allBitVecs_nodup n))
       intro a ha1 ha2
       obtain ⟨v1, _, rfl⟩ := List.mem_map.mp ha1
       obtain ⟨v2, _, heq⟩ := List.mem_map.mp ha2
@@ -3953,7 +3851,7 @@ theorem htF2_exists_dual_basis {c : Nat} :
       have hind_pre : htF2Indep (fun i : Fin k => G i.castSucc) := by
         intro coeff hzero
         let cExt : Fin (k + 1) → Bool := htSnoc false coeff
-        have hcomb : htF2LinComb cExt G = htF2Zero c := by
+        have hcomb : htF2LinComb cExt G = (zeroVec (n := c)) := by
           funext coord
           have hc := congrFun hzero coord
           unfold htF2LinComb at hc ⊢
@@ -3963,15 +3861,15 @@ theorem htF2_exists_dual_basis {c : Nat} :
         have hcz := hind cExt hcomb
         funext i
         have hi := congrFun hcz i.castSucc
-        simpa [cExt, htF2Zero] using hi
+        simpa [cExt, zeroVec] using hi
       obtain ⟨Dpre, hDpre⟩ := htF2_exists_dual_basis k (fun i => G i.castSucc) hind_pre
       -- Construct `v = G(last k) ⊕ ∑_{j < k} ⟨G(last k), Dpre j⟩ • G j`, nonzero by independence.
       let a : Fin k → Bool := fun j => htF2Dot (G (Fin.last k)) (Dpre j)
       let v : BitVecF2 c := htF2Add (G (Fin.last k)) (htF2LinComb a (fun j => G j.castSucc))
-      have hv_ne : v ≠ htF2Zero c := by
+      have hv_ne : v ≠ (zeroVec (n := c)) := by
         intro hvz
         let cExt : Fin (k + 1) → Bool := htSnoc true a
-        have hcomb : htF2LinComb cExt G = htF2Zero c := by
+        have hcomb : htF2LinComb cExt G = (zeroVec (n := c)) := by
           funext coord
           have hc := congrFun hvz coord
           unfold htF2LinComb at hc ⊢
@@ -3980,7 +3878,7 @@ theorem htF2_exists_dual_basis {c : Nat} :
           exact hc
         have hcz := hind cExt hcomb
         have hlast := congrFun hcz (Fin.last k)
-        simp [cExt, htF2Zero] at hlast
+        simp [cExt, zeroVec] at hlast
       -- Constructively find a coordinate `coord : Fin c` where `v coord = true`.
       have hcoord : ∃ coord : Fin c, v coord = true := by
         cases hft : htFindTrueFin v with
@@ -3991,7 +3889,7 @@ theorem htF2_exists_dual_basis {c : Nat} :
             funext i
             exact htFindTrueFin_none hft i
       obtain ⟨coord, hvc⟩ := hcoord
-      let e : BitVecF2 c := htF2Basis coord
+      let e : BitVecF2 c := stdBasisBool coord
       let b : Fin k → Bool := fun j => htF2Dot (G j.castSucc) e
       let dLast : BitVecF2 c := htF2Add e (htF2LinComb b Dpre)
       have hdLast_pre : ∀ i : Fin k, htF2Dot (G i.castSucc) dLast = false := by
@@ -4067,13 +3965,13 @@ theorem htF2_kernel_count_eq {c k : Nat} (G : Fin k → BitVecF2 c) (hind : htF2
   -- Every fiber `{x | evalG x = y}` has the EXACT same cardinality as `ker(evalG)` via `x ↦ x ⊕ linComb y D`.
   have hfiber_eq : ∀ y : BitVecF2 k,
       ((allBitVecs c).filter (fun x => decide (evalG x = y))).length =
-      ((allBitVecs c).filter (fun x => decide (evalG x = htF2Zero k))).length := by
+      ((allBitVecs c).filter (fun x => decide (evalG x = (zeroVec (n := k))))).length := by
     intro y
     let shift : BitVecF2 c := htF2LinComb y D
     have hshift : evalG shift = y := hevalG_dual y
     apply htList_length_eq_of_bijection
-      (htList_nodup_filter _ (allBitVecs_nodup c))
-      (htList_nodup_filter _ (allBitVecs_nodup c))
+      (list_nodup_filter _ (allBitVecs_nodup c))
+      (list_nodup_filter _ (allBitVecs_nodup c))
       (fun x => htF2Add x shift) (fun x => htF2Add x shift)
     · intro x hx
       have hx_eq : evalG x = y := of_decide_eq_true (List.mem_filter.mp hx).2
@@ -4081,14 +3979,14 @@ theorem htF2_kernel_count_eq {c k : Nat} (G : Fin k → BitVecF2 c) (hind : htF2
       · rw [hevalG_add, hx_eq, hshift, htF2Add_self]
       · rw [htF2Add_assoc, htF2Add_self, htF2Add_zero]
     · intro x hx
-      have hx_eq : evalG x = htF2Zero k := of_decide_eq_true (List.mem_filter.mp hx).2
+      have hx_eq : evalG x = (zeroVec (n := k)) := of_decide_eq_true (List.mem_filter.mp hx).2
       refine ⟨List.mem_filter.mpr ⟨mem_allBitVecs _, decide_eq_true ?_⟩, ?_⟩
       · rw [hevalG_add, hx_eq, hshift, htF2Add_comm, htF2Add_zero]
       · rw [htF2Add_assoc, htF2Add_self, htF2Add_zero]
   -- Partition `allBitVecs c` across all `2^k` fibers `y ∈ allBitVecs k`:
   have hpart : ∀ (Ys : List (BitVecF2 k)), Ys.Nodup →
       (Ys.flatMap (fun y => (allBitVecs c).filter (fun x => decide (evalG x = y)))).length =
-        Ys.length * ((allBitVecs c).filter (fun x => decide (evalG x = htF2Zero k))).length := by
+        Ys.length * ((allBitVecs c).filter (fun x => decide (evalG x = (zeroVec (n := k))))).length := by
     intro Ys _
     exact htList_length_flatMap_const Ys _ _ hfiber_eq
   let allFibers := (allBitVecs k).flatMap (fun y => (allBitVecs c).filter (fun x => decide (evalG x = y)))
@@ -4102,7 +4000,7 @@ theorem htF2_kernel_count_eq {c k : Nat} (G : Fin k → BitVecF2 c) (hind : htF2
         | cons y tl ih =>
             have hc := List.nodup_cons.mp hnd
             simp only [List.flatMap_cons]
-            apply htList_nodup_append (htList_nodup_filter _ (allBitVecs_nodup c)) (ih hc.2)
+            apply list_nodup_append (list_nodup_filter _ (allBitVecs_nodup c)) (ih hc.2)
             intro x hx1 hx2
             have hxy : evalG x = y := of_decide_eq_true (List.mem_filter.mp hx1).2
             obtain ⟨y', hy', hxy'⟩ := List.mem_flatMap.mp hx2
@@ -4114,10 +4012,10 @@ theorem htF2_kernel_count_eq {c k : Nat} (G : Fin k → BitVecF2 c) (hind : htF2
     · intro x _
       refine ⟨List.mem_flatMap.mpr ⟨evalG x, mem_allBitVecs (evalG x),
         List.mem_filter.mpr ⟨mem_allBitVecs x, decide_eq_true rfl⟩⟩, rfl⟩
-  have hmul_eq : 2 ^ k * ((allBitVecs c).filter (fun x => decide (evalG x = htF2Zero k))).length = 2 ^ c := by
+  have hmul_eq : 2 ^ k * ((allBitVecs c).filter (fun x => decide (evalG x = (zeroVec (n := k))))).length = 2 ^ c := by
     rw [← allBitVecs_length k, ← hpart (allBitVecs k) (allBitVecs_nodup k), hall_eq, allBitVecs_length c]
-  have hker_pos : 0 < ((allBitVecs c).filter (fun x => decide (evalG x = htF2Zero k))).length := by
-    apply List.length_pos_of_mem (a := htF2Zero c)
+  have hker_pos : 0 < ((allBitVecs c).filter (fun x => decide (evalG x = (zeroVec (n := k))))).length := by
+    apply List.length_pos_of_mem (a := (zeroVec (n := c)))
     refine List.mem_filter.mpr ⟨mem_allBitVecs _, decide_eq_true ?_⟩
     funext i; exact htF2Dot_zero_right (G i)
   have hkc : k ≤ c := by
@@ -4127,17 +4025,17 @@ theorem htF2_kernel_count_eq {c k : Nat} (G : Fin k → BitVecF2 c) (hind : htF2
     by_cases hle : k ≤ c
     · exact hle
     · exfalso
-      have hgt : 2 ^ c < 2 ^ k := htTwoPow_lt_of_lt (by omega)
+      have hgt : 2 ^ c < 2 ^ k := two_pow_lt_two_pow (by omega)
       omega
   have hpred_eq : (fun x : BitVecF2 c => (List.finRange k).all (fun i => !(htF2Dot (G i) x))) =
-      (fun x : BitVecF2 c => decide (evalG x = htF2Zero k)) := by
+      (fun x : BitVecF2 c => decide (evalG x = (zeroVec (n := k)))) := by
     funext x
-    by_cases h : evalG x = htF2Zero k
+    by_cases h : evalG x = (zeroVec (n := k))
     · rw [decide_eq_true h]
       apply List.all_eq_true.mpr
       intro i _
       have hi := congrFun h i
-      simp [evalG, htF2Zero] at hi
+      simp [evalG, zeroVec] at hi
       simp [hi]
     · rw [decide_eq_false h]
       cases hall : (List.finRange k).all (fun i => !(htF2Dot (G i) x)) with
@@ -4163,7 +4061,7 @@ theorem htF2_kernel_count_eq {c k : Nat} (G : Fin k → BitVecF2 c) (hind : htF2
 /-- Symplectic phase-space vector `(x, z) ∈ 𝔽₂ᶜ × 𝔽₂ᶜ` representing a `c`-qubit Pauli operator. -/
 abbrev SympVec (c : Nat) := BitVecF2 c × BitVecF2 c
 
-def sympZero (c : Nat) : SympVec c := (htF2Zero c, htF2Zero c)
+def sympZero (c : Nat) : SympVec c := ((zeroVec (n := c)), (zeroVec (n := c)))
 
 def sympAdd {c : Nat} (u v : SympVec c) : SympVec c := (htF2Add u.1 v.1, htF2Add u.2 v.2)
 
@@ -4192,7 +4090,7 @@ theorem sympForm_add_left {c : Nat} (u v w : SympVec c) :
   rw [sympForm_symm, sympForm_add_right, sympForm_symm w u, sympForm_symm w v]
 
 /-- Membership in the computational-basis `Z`-Lagrangian `Z_0 = {(0, z) : z ∈ 𝔽₂ᶜ}`. -/
-def sympInZ0 {c : Nat} (u : SympVec c) : Prop := u.1 = htF2Zero c
+def sympInZ0 {c : Nat} (u : SympVec c) : Prop := u.1 = (zeroVec (n := c))
 
 theorem sympForm_eq_false_of_inZ0 {c : Nat} {u v : SympVec c}
     (hu : sympInZ0 u) (hv : sympInZ0 v) : sympForm u v = false := by
@@ -4212,7 +4110,7 @@ theorem flatToSymp_sympToFlat {c : Nat} (u : SympVec c) :
   · simp [flatToSymp, sympToFlat]
   · simp only [flatToSymp, sympToFlat]
     have hnot : ¬ (c + i.val < c) := by omega
-    rw [htDite_neg hnot]
+    rw [dite_eq_right hnot]
     exact congrArg u.2 (Fin.ext (by simp only; omega))
 
 theorem sympToFlat_flatToSymp {c : Nat} (v : BitVecF2 (c + c)) :
@@ -4220,8 +4118,8 @@ theorem sympToFlat_flatToSymp {c : Nat} (v : BitVecF2 (c + c)) :
   funext i
   simp only [sympToFlat, flatToSymp]
   by_cases h : i.val < c
-  · rw [htDite_pos h]
-  · rw [htDite_neg h]
+  · rw [dite_eq_left h]
+  · rw [dite_eq_right h]
     exact congrArg v (Fin.ext (by simp only; omega))
 
 theorem sympToFlat_add {c : Nat} (u v : SympVec c) :
@@ -4249,7 +4147,7 @@ theorem sympLinComb_add {d c : Nat} (c1 c2 : Fin d → Bool) (B : Fin d → Symp
   Prod.ext (htF2LinComb_add c1 c2 _) (htF2LinComb_add c1 c2 _)
 
 theorem sympLinComb_basis {d c : Nat} (j : Fin d) (B : Fin d → SympVec c) :
-    sympLinComb (htF2Basis j) B = B j :=
+    sympLinComb (stdBasisBool j) B = B j :=
   Prod.ext (htF2LinComb_basis j _) (htF2LinComb_basis j _)
 
 theorem sympForm_linComb_right {d c : Nat} (u : SympVec c) (coeff : Fin d → Bool)
@@ -4263,7 +4161,7 @@ theorem sympForm_linComb_right {d c : Nat} (u : SympVec c) (coeff : Fin d → Bo
 
 /-- Linear independence, span, and isotropy in `(𝔽₂²ᶜ, ω)`. -/
 def sympIndep {d c : Nat} (B : Fin d → SympVec c) : Prop :=
-  ∀ coeff : Fin d → Bool, sympLinComb coeff B = sympZero c → coeff = htF2Zero d
+  ∀ coeff : Fin d → Bool, sympLinComb coeff B = sympZero c → coeff = (zeroVec (n := d))
 
 def sympInSpan {d c : Nat} (B : Fin d → SympVec c) (w : SympVec c) : Prop :=
   ∃ coeff : Fin d → Bool, sympLinComb coeff B = w
@@ -4278,13 +4176,13 @@ theorem sympIndep_iff_flat {d c : Nat} (B : Fin d → SympVec c) :
     apply hind coeff
     have hflat : sympToFlat (sympLinComb coeff B) = sympToFlat (sympZero c) := by
       rw [sympToFlat_linComb, hzero]
-      funext i; simp only [sympToFlat, sympZero, htF2Zero]; split <;> rfl
+      funext i; simp only [sympToFlat, sympZero, zeroVec]; split <;> rfl
     have := congrArg flatToSymp hflat
     rwa [flatToSymp_sympToFlat, flatToSymp_sympToFlat] at this
   · intro hind coeff hzero
     apply hind coeff
     rw [← sympToFlat_linComb, hzero]
-    funext i; simp only [sympToFlat, sympZero, htF2Zero]; split <;> rfl
+    funext i; simp only [sympToFlat, sympZero, zeroVec]; split <;> rfl
 
 /-- A symplectic linear operator `M ∈ Sp(2c, 𝔽₂)` (the symplectic representation of ANY `c`-qubit
     Clifford unitary `C ∈ Cl_c`). -/
@@ -4298,7 +4196,7 @@ structure SympMap (c : Nat) where
 
 theorem SympMap.apply_zero {c : Nat} (M : SympMap c) : M.apply (sympZero c) = sympZero c := by
   have hz : sympAdd (sympZero c) (sympZero c) = sympZero c :=
-    Prod.ext (htF2Add_zero (htF2Zero c)) (htF2Add_zero (htF2Zero c))
+    Prod.ext (htF2Add_zero (zeroVec (n := c))) (htF2Add_zero (zeroVec (n := c)))
   have h := M.apply_add (sympZero c) (sympZero c)
   rw [hz] at h
   have hadd := congrArg (sympAdd (M.apply (sympZero c))) h
@@ -4456,7 +4354,7 @@ theorem symp_exists_outside_smaller_span {c d1 d2 : Nat} (hlt : d2 < d1)
           clear hlt hindA hfind
           induction d1 with
           | zero =>
-              refine ⟨htF2Zero d2, ?_⟩
+              refine ⟨(zeroVec (n := d2)), ?_⟩
               refine Prod.ext (funext fun _ => ?_) (funext fun _ => ?_) <;>
                 exact htFinXorSum_eq_false (fun _ => rfl)
           | succ d1 ih =>
@@ -4488,12 +4386,12 @@ theorem symp_exists_outside_smaller_span {c d1 d2 : Nat} (hlt : d2 < d1)
         have hadd0 := hindA (htF2Add c1 c2) hzero
         funext i
         have hi := congrFun hadd0 i
-        simp only [htF2Add, htF2Zero] at hi
+        simp only [htF2Add, zeroVec] at hi
         cases h1 : c1 i <;> cases h2 : c2 i <;> simp [h1, h2] at hi <;> rfl
       have hlen := htList_length_le_of_inj (allBitVecs_nodup d1)
         (fun coeff => sympLinComb coeff A) hinj_comb (fun coeff _ => hcomb_in coeff)
       rw [allBitVecs_length, List.length_map, allBitVecs_length] at hlen
-      have hpow_lt : 2 ^ d2 < 2 ^ d1 := htTwoPow_lt_of_lt hlt
+      have hpow_lt : 2 ^ d2 < 2 ^ d1 := two_pow_lt_two_pow hlt
       omega
 
 /-- Constructively extend ANY isotropic basis `B` of dimension `d ≤ c` in `(𝔽₂²ᶜ, ω)` to a
@@ -4506,7 +4404,7 @@ theorem htSymp_extend_isotropic_to_lagrangian {c : Nat} :
   | 0, d, hdc, B, hind, hiso => by
       have hEq : d = c := by omega
       subst hEq
-      exact ⟨B, hind, hiso, fun i => ⟨htF2Basis i, sympLinComb_basis i B⟩⟩
+      exact ⟨B, hind, hiso, fun i => ⟨stdBasisBool i, sympLinComb_basis i B⟩⟩
   | rem + 1, d, hdc, B, hind, hiso => by
       -- Build `B^⊥` in `𝔽₂^{2c}` via `htF2_kernel_indep_basis`: `2c - d` independent vectors.
       have hd2c : d ≤ c + c := by omega
@@ -4515,7 +4413,7 @@ theorem htSymp_extend_isotropic_to_lagrangian {c : Nat} :
         intro i u v
         simp only [Ls, flatToSymp_add, sympForm_add_right]
       obtain ⟨PerpFlat, hPerpInd, hPerpZero⟩ :=
-        htF2_kernel_indep_basis d (c + c) hd2c (htF2Basis (n := c + c))
+        htF2_kernel_indep_basis d (c + c) hd2c (stdBasisBool (n := c + c))
           (htF2Indep_standard (c + c)) Ls hL_add
       let Perp : Fin (c + c - d) → SympVec c := fun j => flatToSymp (PerpFlat j)
       have hPerpSympInd : sympIndep Perp := by
@@ -4560,7 +4458,7 @@ private theorem htSymp_merge_isotropic {c : Nat} :
         (∀ i : Fin d, sympInSpan B' (B i)) ∧
         (∀ j : Fin k2, sympInSpan B' (U2 j))
   | 0, d, B, hind, hiso, _, _, _ =>
-      ⟨d, B, Nat.le_refl d, hind, hiso, fun i => ⟨htF2Basis i, sympLinComb_basis i B⟩,
+      ⟨d, B, Nat.le_refl d, hind, hiso, fun i => ⟨stdBasisBool i, sympLinComb_basis i B⟩,
         fun j => Fin.elim0 j⟩
   | k2 + 1, d, B, hind, hiso, U2, hiso2, horth => by
       let w := U2 (Fin.last k2)
@@ -4578,7 +4476,7 @@ private theorem htSymp_merge_isotropic {c : Nat} :
         clear hw hd' hiso' hspPre horth hiso2 hind hiso hind' hdec
         induction d with
         | zero =>
-            refine ⟨htF2Zero d', ?_⟩
+            refine ⟨(zeroVec (n := d')), ?_⟩
             refine Prod.ext (funext fun _ => ?_) (funext fun _ => ?_) <;>
               exact htFinXorSum_eq_false (fun _ => rfl)
         | succ d ih =>
@@ -4644,14 +4542,14 @@ theorem symplectic_lagrangian_double_intersection (c : Nat) (M : SympMap c) :
   let k1 := c / 2
   have hk1 : k1 ≤ c := Nat.div_le_self c 2
   -- 1. Choose `U1 ⊂ Z_0` of dimension `k1 = ⌊c/2⌋`: `(0, e_0), ..., (0, e_{k1-1})`.
-  let U1 : Fin k1 → SympVec c := fun i => (htF2Zero c, htF2Basis ⟨i.val, by omega⟩)
+  let U1 : Fin k1 → SympVec c := fun i => ((zeroVec (n := c)), stdBasisBool ⟨i.val, by omega⟩)
   have hU1_Z0 : ∀ i, sympInZ0 (U1 i) := fun _ => rfl
   have hU1_ind : sympIndep U1 := by
     intro coeff hzero
     have h2 := congrArg Prod.snd hzero
     funext i
     have hi := congrFun h2 ⟨i.val, by omega⟩
-    simp only [sympLinComb, sympZero, htF2LinComb, htF2Zero, U1, htF2Basis] at hi
+    simp only [sympLinComb, sympZero, htF2LinComb, zeroVec, U1, stdBasisBool] at hi
     rw [htFinXorSum_congr (g := fun j : Fin k1 => if j = i then coeff i else false)
       (fun j => by
         by_cases h : j = i
@@ -4664,15 +4562,15 @@ theorem symplectic_lagrangian_double_intersection (c : Nat) (M : SympMap c) :
   have hU1_iso : sympIsIsotropic U1 := fun i j => sympForm_eq_false_of_inZ0 (hU1_Z0 i) (hU1_Z0 j)
   -- 2. Construct `k2 = c - k1 = ⌈c/2⌉` independent `α_r ∈ 𝔽₂ᶜ` in `ker(E)`, where
   --    `E_i(α) = ω(U1_i, M⁻¹(0, α))`.
-  let Ls : Fin k1 → (BitVecF2 c → Bool) := fun i alpha => sympForm (U1 i) (M.inv (htF2Zero c, alpha))
+  let Ls : Fin k1 → (BitVecF2 c → Bool) := fun i alpha => sympForm (U1 i) (M.inv ((zeroVec (n := c)), alpha))
   have hL_add : ∀ i a1 a2, Ls i (htF2Add a1 a2) = xor (Ls i a1) (Ls i a2) := by
     intro i a1 a2
-    have hpair : (htF2Zero c, htF2Add a1 a2) = sympAdd (htF2Zero c, a1) (htF2Zero c, a2) :=
+    have hpair : ((zeroVec (n := c)), htF2Add a1 a2) = sympAdd ((zeroVec (n := c)), a1) ((zeroVec (n := c)), a2) :=
       Prod.ext (htF2Add_zero _).symm rfl
     simp only [Ls, hpair, M.inv_add, sympForm_add_right]
   obtain ⟨alpha, halpha_ind, halpha_ker⟩ :=
-    htF2_kernel_indep_basis k1 c hk1 (htF2Basis (n := c)) (htF2Indep_standard c) Ls hL_add
-  let U2 : Fin (c - k1) → SympVec c := fun r => M.inv (htF2Zero c, alpha r)
+    htF2_kernel_indep_basis k1 c hk1 (stdBasisBool (n := c)) (htF2Indep_standard c) Ls hL_add
+  let U2 : Fin (c - k1) → SympVec c := fun r => M.inv ((zeroVec (n := c)), alpha r)
   have hU2_Z0 : ∀ r, sympInZ0 (M.apply (U2 r)) := by
     intro r; simp [U2, M.right_inv, sympInZ0]
   have hU2_ind : sympIndep U2 := by
@@ -4683,7 +4581,7 @@ theorem symplectic_lagrangian_double_intersection (c : Nat) (M : SympMap c) :
     apply halpha_ind coeff
     funext coord
     have hc := congrFun h2 coord
-    simpa [U2, M.right_inv, sympLinComb, sympZero, htF2LinComb, htF2Zero] using hc
+    simpa [U2, M.right_inv, sympLinComb, sympZero, htF2LinComb, zeroVec] using hc
   have hU2_iso : sympIsIsotropic U2 := by
     intro r1 r2
     rw [← M.preserves_form (U2 r1) (U2 r2)]
@@ -4703,7 +4601,7 @@ theorem symplectic_lagrangian_double_intersection (c : Nat) (M : SympMap c) :
     clear hw hd hB_ind hB_iso hB_U1 hB_U2 hdc hL_ind hL_iso
     induction d with
     | zero =>
-        refine ⟨htF2Zero c, ?_⟩
+        refine ⟨(zeroVec (n := c)), ?_⟩
         refine Prod.ext (funext fun _ => ?_) (funext fun _ => ?_) <;>
           exact htFinXorSum_eq_false (fun _ => rfl)
     | succ d ih =>
@@ -4768,9 +4666,9 @@ theorem symplectic_clifford_linked_isotropic_supports (c : Nat) (M : SympMap c) 
     ∃ (L : Fin c → SympVec c)
       (G1 : Fin (c / 2) → BitVecF2 c) (G2 : Fin (c - c / 2) → BitVecF2 c),
       sympIndep L ∧ sympIsIsotropic L ∧
-      htF2Indep G1 ∧ (∀ i : Fin (c / 2), sympInSpan L (htF2Zero c, G1 i)) ∧
+      htF2Indep G1 ∧ (∀ i : Fin (c / 2), sympInSpan L ((zeroVec (n := c)), G1 i)) ∧
       htF2Indep G2 ∧
-        (∀ r : Fin (c - c / 2), ∃ u, sympInSpan L u ∧ M.apply u = (htF2Zero c, G2 r)) ∧
+        (∀ r : Fin (c - c / 2), ∃ u, sympInSpan L u ∧ M.apply u = ((zeroVec (n := c)), G2 r)) ∧
       countBoolVecs c (fun x => (List.finRange (c / 2)).all (fun i => !(htF2Dot (G1 i) x))) =
         2 ^ (c - c / 2) ∧
       countBoolVecs c (fun x => (List.finRange (c - c / 2)).all (fun r => !(htF2Dot (G2 r) x))) =
@@ -4787,24 +4685,24 @@ theorem symplectic_clifford_linked_isotropic_supports (c : Nat) (M : SympMap c) 
     intro coeff hzero
     apply hU1_ind coeff
     refine Prod.ext (funext fun coord => ?_) hzero
-    simp only [sympLinComb, sympZero, htF2LinComb, htF2Zero]
-    exact htFinXorSum_eq_false (fun i => by rw [hU1_Z0 i]; simp [htF2Zero])
+    simp only [sympLinComb, sympZero, htF2LinComb, zeroVec]
+    exact htFinXorSum_eq_false (fun i => by rw [hU1_Z0 i]; simp [zeroVec])
   have hG2_ind : htF2Indep G2 := by
     intro coeff hzero
     apply hU2_ind coeff
     have happ : M.apply (sympLinComb coeff U2) = sympZero c := by
       rw [M.apply_linComb]
       refine Prod.ext (funext fun coord => ?_) hzero
-      simp only [sympLinComb, sympZero, htF2LinComb, htF2Zero]
-      exact htFinXorSum_eq_false (fun r => by rw [hU2_Z0 r]; simp [htF2Zero])
+      simp only [sympLinComb, sympZero, htF2LinComb, zeroVec]
+      exact htFinXorSum_eq_false (fun r => by rw [hU2_Z0 r]; simp [zeroVec])
     have hinv := congrArg M.inv happ
     rwa [M.left_inv, M.inv_zero] at hinv
-  have hG1_span : ∀ i : Fin (c / 2), sympInSpan L (htF2Zero c, G1 i) := by
+  have hG1_span : ∀ i : Fin (c / 2), sympInSpan L ((zeroVec (n := c)), G1 i) := by
     intro i
-    have hEq : ((htF2Zero c, G1 i) : SympVec c) = U1 i := Prod.ext (hU1_Z0 i).symm rfl
+    have hEq : (((zeroVec (n := c)), G1 i) : SympVec c) = U1 i := Prod.ext (hU1_Z0 i).symm rfl
     rw [hEq]; exact hU1_span i
   have hG2_img : ∀ r : Fin (c - c / 2),
-      ∃ u, sympInSpan L u ∧ M.apply u = (htF2Zero c, G2 r) :=
+      ∃ u, sympInSpan L u ∧ M.apply u = ((zeroVec (n := c)), G2 r) :=
     fun r => ⟨U2 r, hU2_span r, Prod.ext (hU2_Z0 r) rfl⟩
   let S1 : BitVecF2 c → Bool := fun x => (List.finRange (c / 2)).all (fun i => !(htF2Dot (G1 i) x))
   let S2 : BitVecF2 c → Bool := fun x => (List.finRange (c - c / 2)).all (fun r => !(htF2Dot (G2 r) x))
@@ -4894,7 +4792,7 @@ theorem htShift_shift {c : Nat} (k : Fin (2 ^ c)) (x y : BitVecF2 c) :
     htShift (htShift k x) y = htShift k (htF2Add x y) := by
   unfold htShift; rw [basisBits_basisIndex, htF2Add_assoc]
 
-theorem htShift_zero {c : Nat} (k : Fin (2 ^ c)) : htShift k (htF2Zero c) = k := by
+theorem htShift_zero {c : Nat} (k : Fin (2 ^ c)) : htShift k (zeroVec (n := c)) = k := by
   unfold htShift; rw [htF2Add_zero, basisIndex_basisBits]
 
 theorem htShift_self {c : Nat} (k : Fin (2 ^ c)) (x : BitVecF2 c) :
@@ -5045,9 +4943,9 @@ def htBasisIf {c : Nat} (b : Bool) (j : Fin c) : BitVecF2 c := fun t => b && dec
 theorem htF2Dot_basisIf_left {c : Nat} (b : Bool) (j : Fin c) (w : BitVecF2 c) :
     htF2Dot (htBasisIf b j) w = (b && w j) := by
   cases b
-  · have h0 : htBasisIf false j = htF2Zero c := funext (fun _ => rfl)
+  · have h0 : htBasisIf false j = (zeroVec (n := c)) := funext (fun _ => rfl)
     rw [h0, htF2Dot_zero_left]; rfl
-  · have h1 : htBasisIf true j = htF2Basis j := funext (fun _ => rfl)
+  · have h1 : htBasisIf true j = stdBasisBool j := funext (fun _ => rfl)
     rw [h1, htF2Dot_basis_left]; rfl
 
 theorem htF2Dot_basisIf_right {c : Nat} (w : BitVecF2 c) (b : Bool) (j : Fin c) :
@@ -5061,16 +4959,15 @@ theorem htSympAdd_comm {c : Nat} (u v : SympVec c) : sympAdd u v = sympAdd v u :
   Prod.ext (htF2Add_comm u.1 v.1) (htF2Add_comm u.2 v.2)
 
 /-- Pauli `X_j` and `Z_j` as symplectic vectors. -/
-def htSympX {c : Nat} (j : Fin c) : SympVec c := (htF2Basis j, htF2Zero c)
-def htSympZ {c : Nat} (j : Fin c) : SympVec c := (htF2Zero c, htF2Basis j)
+def htSympX {c : Nat} (j : Fin c) : SympVec c := (stdBasisBool j, (zeroVec (n := c)))
+def htSympZ {c : Nat} (j : Fin c) : SympVec c := ((zeroVec (n := c)), stdBasisBool j)
 
-/-- Exact scalars: `1/sqrt(2)`, `i`. -/
+/-- Exact scalar `1/sqrt(2)` over `HtCP`. -/
 def htInvSqrt2 : HtCP := ofReal DyadicQ.invSqrt2
-def htI : HtCP := ⟨0, 1⟩
 
 theorem htInvSqrt2_sq_two : htInvSqrt2 * htInvSqrt2 + htInvSqrt2 * htInvSqrt2 = 1 := by decide
-theorem htI_mul_htI : htI * htI = -1 := by decide
-theorem conj_htI_mul_htI : conj htI * htI = 1 := by decide
+theorem htI_mul_htI : (cImag : HtCP) * cImag = -1 := cImag_sq
+theorem conj_htI_mul_htI : conj (cImag : HtCP) * cImag = 1 := by decide
 theorem conj_htInvSqrt2 : conj htInvSqrt2 = htInvSqrt2 := by decide
 
 /-! ##### Clifford generators: matrices, symplectic action, unitarity, covariance -/
@@ -5092,7 +4989,7 @@ def htHadMat {c : Nat} (j : Fin c) : HtOp c :=
 
 /-- `S_j = diag(1, i)` on qubit `j`. -/
 def htPhaseSMat {c : Nat} (j : Fin c) : HtOp c :=
-  htMonoMat (fun k => k) (fun k => if basisBits k j then htI else 1)
+  htMonoMat (fun k => k) (fun k => if basisBits k j then cImag else 1)
 
 /-- `CNOT` with control `j` and target `t`: `|k⟩ ↦ |k ⊕ k_j e_t⟩`. -/
 def htCnotPerm {c : Nat} (j t : Fin c) (k : Fin (2 ^ c)) : Fin (2 ^ c) :=
@@ -5116,8 +5013,8 @@ theorem htHadMat_sq {c : Nat} (j : Fin c) : matMul (htHadMat j) (htHadMat j) = m
   unfold htHadMat
   rw [matMul_scale_left, matMul_scale_right, matMul_add_left, matMul_add_right, matMul_add_right,
     htWeyl_mul, htWeyl_mul, htWeyl_mul, htWeyl_mul]
-  have hjj : htF2Dot (htF2Basis j) (htF2Basis j) = true := by
-    rw [htF2Dot_basis_left]; simp [htF2Basis]
+  have hjj : htF2Dot (stdBasisBool j) (stdBasisBool j) = true := by
+    rw [htF2Dot_basis_left]; simp [stdBasisBool]
   rw [htSympAdd_self, htSympAdd_self, htSympAdd_comm (htSympZ j), htWeyl_zero]
   simp only [htSympX, htSympZ, htF2Dot_zero_left, htF2Dot_zero_right, hjj, htSgn_false, htSgn_true]
   funext i k
@@ -5264,7 +5161,7 @@ def htSympComp {c : Nat} (M N : SympMap c) : SympMap c where
 /-- Covariance phases `η(g, v)`. -/
 def htGatePhase {c : Nat} : HtCliffordGate c → SympVec c → HtCP
   | .had j, v => htSgn (v.1 j && v.2 j)
-  | .phaseS j, v => if v.1 j then htI else 1
+  | .phaseS j, v => if v.1 j then cImag else 1
   | .cnot _ _ _, _ => 1
   | .pauliX j, v => htSgn (v.2 j)
   | .pauliZ j, v => htSgn (v.1 j)
@@ -5276,9 +5173,9 @@ theorem htHadApply_add_X {c : Nat} (j : Fin c) (v : SympVec c) :
   · by_cases ht : t = j
     · subst ht
       cases h1 : v.1 t <;> cases h2 : v.2 t <;>
-        simp [htHadApply, sympAdd, htF2Add, htBasisIf, htSympX, htSympZ, htF2Basis, htF2Zero, h1, h2]
+        simp [htHadApply, sympAdd, htF2Add, htBasisIf, htSympX, htSympZ, stdBasisBool, zeroVec, h1, h2]
     · cases h1 : v.1 j <;> cases h2 : v.2 j <;>
-        simp [htHadApply, sympAdd, htF2Add, htBasisIf, htSympX, htSympZ, htF2Basis, htF2Zero, h1, h2, ht]
+        simp [htHadApply, sympAdd, htF2Add, htBasisIf, htSympX, htSympZ, stdBasisBool, zeroVec, h1, h2, ht]
 
 theorem htHadApply_add_Z {c : Nat} (j : Fin c) (v : SympVec c) :
     sympAdd (htHadApply j v) (htSympZ j) =
@@ -5287,9 +5184,9 @@ theorem htHadApply_add_Z {c : Nat} (j : Fin c) (v : SympVec c) :
   · by_cases ht : t = j
     · subst ht
       cases h1 : v.1 t <;> cases h2 : v.2 t <;>
-        simp [htHadApply, sympAdd, htF2Add, htBasisIf, htSympX, htSympZ, htF2Basis, htF2Zero, h1, h2]
+        simp [htHadApply, sympAdd, htF2Add, htBasisIf, htSympX, htSympZ, stdBasisBool, zeroVec, h1, h2]
     · cases h1 : v.1 j <;> cases h2 : v.2 j <;>
-        simp [htHadApply, sympAdd, htF2Add, htBasisIf, htSympX, htSympZ, htF2Basis, htF2Zero, h1, h2, ht]
+        simp [htHadApply, sympAdd, htF2Add, htBasisIf, htSympX, htSympZ, stdBasisBool, zeroVec, h1, h2, ht]
 
 /-- `H_j W(v) = (-1)^{x_j z_j} W(H_j v) H_j`. -/
 theorem htHad_covariance {c : Nat} (j : Fin c) (v : SympVec c) :
@@ -5311,7 +5208,7 @@ theorem htHad_covariance {c : Nat} (j : Fin c) (v : SympVec c) :
 /-- `S_j W(v) = i^{x_j} W(S_j v) S_j`. -/
 theorem htPhaseS_covariance {c : Nat} (j : Fin c) (v : SympVec c) :
     matMul (htPhaseSMat j) (htWeyl v) =
-      matScale (if v.1 j then htI else 1) (matMul (htWeyl (htPhaseSApply j v)) (htPhaseSMat j)) := by
+      matScale (if v.1 j then cImag else 1) (matMul (htWeyl (htPhaseSApply j v)) (htPhaseSMat j)) := by
   funext i k
   rw [htMul_weyl_right]
   simp only [matScale]
@@ -5328,7 +5225,7 @@ theorem htPhaseS_covariance {c : Nat} (j : Fin c) (v : SympVec c) :
     · poly_ring_r
     · poly_ring_r
     · poly_ring_r
-    · rw [show htI * (sg * -1 * htI) = -(htI * htI) * sg by poly_ring_r, htI_mul_htI]
+    · rw [show (cImag : HtCP) * (sg * -1 * cImag) = -((cImag : HtCP) * cImag) * sg by poly_ring_r, htI_mul_htI]
       poly_ring_r
   · have h' : ¬ htShift i v.1 = k := fun e => h ((htShift_eq_iff i k v.1).mpr e.symm)
     simp only [h, h', ↓reduceIte, zero_mul, mul_zero]
@@ -5431,7 +5328,7 @@ theorem htClifford_covariance {c : Nat} (C : HtCliffordCircuit c) (v : SympVec c
         matMul_scale_left, matMul_assoc, htMatScale_mul]
 
 /-- Phases in `{1, -1, i, -i}`. -/
-def htIsQuarterPhase (η : HtCP) : Prop := η = 1 ∨ η = -1 ∨ η = htI ∨ η = -htI
+def htIsQuarterPhase (η : HtCP) : Prop := η = 1 ∨ η = -1 ∨ η = cImag ∨ η = -cImag
 
 theorem htIsQuarterPhase_mul {a b : HtCP} (ha : htIsQuarterPhase a) (hb : htIsQuarterPhase b) :
     htIsQuarterPhase (a * b) := by
@@ -5452,7 +5349,7 @@ theorem htGatePhase_quarter {c : Nat} (g : HtCliffordGate c) (v : SympVec c) :
   cases g with
   | had j => exact htIsQuarterPhase_sgn _
   | phaseS j =>
-      show htIsQuarterPhase (if v.1 j then htI else 1)
+      show htIsQuarterPhase (if v.1 j then cImag else 1)
       cases v.1 j
       · exact Or.inl rfl
       · exact Or.inr (Or.inr (Or.inl rfl))
@@ -5605,7 +5502,7 @@ theorem htStab_eigen_unit {c : Nat} {φ : HtKet c} (hn : cNormSq φ = 1) {v : Sy
 /-! ##### Constructive unit-norm stabilizer states by sign filtering -/
 
 /-- Phase `μ(a)` making `μ(a) W(a)` an involution: `(μ W(a))² = I`. -/
-def htPhaseFix {c : Nat} (a : SympVec c) : HtCP := if htF2Dot a.2 a.1 then htI else 1
+def htPhaseFix {c : Nat} (a : SympVec c) : HtCP := if htF2Dot a.2 a.1 then cImag else 1
 
 theorem htPhaseFix_sq {c : Nat} (a : SympVec c) :
     htPhaseFix a * (htPhaseFix a * htSgn (htF2Dot a.2 a.1)) = 1 := by
@@ -5755,33 +5652,33 @@ theorem htStab_filter_step {c : Nat} (ψ : HtKet c) (hn : cNormSq ψ = 1) (hL : 
     · exact Or.inr ⟨a, hstab_a, hab⟩
 
 /-- `|0^c⟩`. -/
-def htZeroKet (c : Nat) : HtKet c := fun i => if i = basisIndex (htF2Zero c) then 1 else 0
+def htZeroKet (c : Nat) : HtKet c := fun i => if i = basisIndex (zeroVec (n := c)) then 1 else 0
 
 theorem htZeroKet_norm (c : Nat) : cNormSq (htZeroKet c) = 1 := by
   unfold cNormSq htZeroKet
-  rw [finSum_eq_single (basisIndex (htF2Zero c)) (fun l hl => by
+  rw [finSum_eq_single (basisIndex (zeroVec (n := c))) (fun l hl => by
     simp only [hl, ↓reduceIte]; decide)]
   simp only [↓reduceIte]; decide
 
-theorem htZeroKet_stabZ (c : Nat) (z : BitVecF2 c) : htStab (htZeroKet c) (htF2Zero c, z) := by
+theorem htZeroKet_stabZ (c : Nat) (z : BitVecF2 c) : htStab (htZeroKet c) ((zeroVec (n := c)), z) := by
   refine ⟨1, ?_⟩
   funext i
   rw [htCMatVec_weyl]
   simp only [htShift_zero]
   unfold htZeroKet
-  by_cases h : i = basisIndex (htF2Zero c)
+  by_cases h : i = basisIndex (zeroVec (n := c))
   · subst h
     simp only [basisBits_basisIndex, htF2Dot_zero_right, htSgn_false, ↓reduceIte]
   · simp only [h, ↓reduceIte, mul_zero]
 
 theorem htZeroKet_lagr (c : Nat) : htLagr (htZeroKet c) := by
   intro b
-  by_cases hb : b.1 = htF2Zero c
-  · have hbeq : b = (htF2Zero c, b.2) := Prod.ext hb rfl
+  by_cases hb : b.1 = (zeroVec (n := c))
+  · have hbeq : b = ((zeroVec (n := c)), b.2) := Prod.ext hb rfl
     rw [hbeq]
     exact Or.inl (htZeroKet_stabZ c b.2)
   · obtain ⟨j, hj⟩ := exists_bit_true_of_ne_zero (s := b.1) (fun h => hb h)
-    refine Or.inr ⟨htSympZ j, htZeroKet_stabZ c (htF2Basis j), ?_⟩
+    refine Or.inr ⟨htSympZ j, htZeroKet_stabZ c (stdBasisBool j), ?_⟩
     simp only [sympForm, htSympZ, htF2Dot_zero_left, htF2Dot_basis_left, hj, Bool.false_xor]
 
 /-- Every isotropic family has a joint unit-norm eigenvector (with the Lagrangian dichotomy). -/
@@ -5812,7 +5709,7 @@ theorem htLagrangian_stabilizer_state {c d : Nat} (L : Fin d → SympVec c)
 /-! ##### `Z`-eigenstate support confinement and bad-set retention -/
 
 theorem htCMatVec_weylZ {c : Nat} (z : BitVecF2 c) (φ : HtKet c) (i : Fin (2 ^ c)) :
-    cMatVec (htWeyl (htF2Zero c, z)) φ i = htSgn (htF2Dot z (basisBits i)) * φ i := by
+    cMatVec (htWeyl ((zeroVec (n := c)), z)) φ i = htSgn (htF2Dot z (basisBits i)) * φ i := by
   rw [htCMatVec_weyl]; simp only [htShift_zero]
 
 theorem htTwo_mul_eq_zero {w : HtCP} (h : (1 + 1) * w = 0) : w = 0 :=
@@ -5824,7 +5721,7 @@ theorem htTwo_mul_eq_zero {w : HtCP} (h : (1 + 1) * w = 0) : w = 0 :=
 /-- **`Z`-eigenstate support confinement (`htZ_eigen_support`)**: if `Z(z) ψ = (-1)^b ψ`, then
     `ψ u = 0` for every basis state `u` with `⟨z, u⟩ ≠ b`. -/
 theorem htZ_eigen_support {c : Nat} (ψ : HtKet c) (z : BitVecF2 c) (b : Bool)
-    (h : cMatVec (htWeyl (htF2Zero c, z)) ψ = fun i => htSgn b * ψ i) :
+    (h : cMatVec (htWeyl ((zeroVec (n := c)), z)) ψ = fun i => htSgn b * ψ i) :
     ∀ u, htF2Dot z (basisBits u) ≠ b → ψ u = 0 := by
   intro u hu
   have hu' := congrFun h u
@@ -5878,7 +5775,7 @@ theorem htSgn_inj {a b : Bool} (h : htSgn a = htSgn b) : a = b := by
 
 /-- A `Z(z)` eigenvalue is read off from any nonzero amplitude. -/
 theorem htZ_eigen_sign {c : Nat} {φ : HtKet c} {z : BitVecF2 c} {lam : HtCP}
-    (h : cMatVec (htWeyl (htF2Zero c, z)) φ = fun i => lam * φ i) {u : Fin (2 ^ c)}
+    (h : cMatVec (htWeyl ((zeroVec (n := c)), z)) φ = fun i => lam * φ i) {u : Fin (2 ^ c)}
     (hu : φ u ≠ 0) : lam = htSgn (htF2Dot z (basisBits u)) := by
   have hu' := congrFun h u
   rw [htCMatVec_weylZ] at hu'
@@ -5927,7 +5824,7 @@ theorem htBadProj_apply {c : Nat} (B : BitVecF2 c → Bool) (φ : HtKet c) :
 theorem htCountBoolVecs_shift_le {c : Nat} (P : BitVecF2 c → Bool) (u0 : BitVecF2 c) :
     countBoolVecs c (fun x => P (htF2Add x u0)) ≤ countBoolVecs c P := by
   unfold countBoolVecs
-  refine htList_length_le_of_inj (htList_nodup_filter _ (allBitVecs_nodup c))
+  refine htList_length_le_of_inj (list_nodup_filter _ (allBitVecs_nodup c))
     (fun x => htF2Add x u0) (fun x _ y _ hxy => ?_) (fun x hx => ?_)
   · have h := congrArg (fun w => htF2Add w u0) hxy
     simp only [htF2Add_assoc, htF2Add_self, htF2Add_zero] at h
@@ -5942,7 +5839,7 @@ theorem htShiftedKernel_count {c k : Nat} (G : Fin k → BitVecF2 c) (u0 : BitVe
 /-- A joint eigenvector of all `Z(G_i)` is supported inside the affine kernel through any of its
     nonzero amplitudes. -/
 theorem htZ_family_support {c k : Nat} (φ : HtKet c) (G : Fin k → BitVecF2 c)
-    (hZ : ∀ i, ∃ lam : HtCP, cMatVec (htWeyl (htF2Zero c, G i)) φ = fun j => lam * φ j)
+    (hZ : ∀ i, ∃ lam : HtCP, cMatVec (htWeyl ((zeroVec (n := c)), G i)) φ = fun j => lam * φ j)
     (u0 : Fin (2 ^ c)) (hu0 : φ u0 ≠ 0) :
     ∀ u, φ u ≠ 0 → htShiftedKernel G (basisBits u0) (basisBits u) = true := by
   intro u hu
@@ -5966,9 +5863,9 @@ theorem htClifford_stabilizer_unit_retention (c : Nat) (C : HtCliffordCircuit c)
     ∃ (L : Fin c → SympVec c) (G1 : Fin (c / 2) → BitVecF2 c) (G2 : Fin (c - c / 2) → BitVecF2 c)
       (ψ : HtKet c) (u0 u1 : BitVecF2 c),
       sympIndep L ∧ sympIsIsotropic L ∧
-      htF2Indep G1 ∧ (∀ i, sympInSpan L (htF2Zero c, G1 i)) ∧
+      htF2Indep G1 ∧ (∀ i, sympInSpan L ((zeroVec (n := c)), G1 i)) ∧
       htF2Indep G2 ∧
-        (∀ r, ∃ w, sympInSpan L w ∧ (htCliffordToSymp C).apply w = (htF2Zero c, G2 r)) ∧
+        (∀ r, ∃ w, sympInSpan L w ∧ (htCliffordToSymp C).apply w = ((zeroVec (n := c)), G2 r)) ∧
       cNormSq ψ = 1 ∧
       (∀ v, sympInSpan L v →
         ∃ lam : HtCP, normSq lam = 1 ∧ cMatVec (htWeyl v) ψ = fun i => lam * ψ i) ∧
@@ -5989,11 +5886,11 @@ theorem htClifford_stabilizer_unit_retention (c : Nat) (C : HtCliffordCircuit c)
     rw [cNormSq_cMatVec_of_unitary (htEvalCliffordMat_unitary C), hn]
   obtain ⟨u0, hu0⟩ := htExists_ne_zero ψ hn
   obtain ⟨u1, hu1⟩ := htExists_ne_zero φ hφn
-  have hZψ : ∀ i, ∃ lam : HtCP, cMatVec (htWeyl (htF2Zero c, G1 i)) ψ = fun j => lam * ψ j := by
+  have hZψ : ∀ i, ∃ lam : HtCP, cMatVec (htWeyl ((zeroVec (n := c)), G1 i)) ψ = fun j => lam * ψ j := by
     intro i
     obtain ⟨lam, _, hlam⟩ := hstab _ (hG1span i)
     exact ⟨lam, hlam⟩
-  have hZφ : ∀ r, ∃ lam : HtCP, cMatVec (htWeyl (htF2Zero c, G2 r)) φ = fun j => lam * φ j := by
+  have hZφ : ∀ r, ∃ lam : HtCP, cMatVec (htWeyl ((zeroVec (n := c)), G2 r)) φ = fun j => lam * φ j := by
     intro r
     obtain ⟨w, hw, hMw⟩ := hG2img r
     obtain ⟨κ, _, hκ⟩ := hstab w hw

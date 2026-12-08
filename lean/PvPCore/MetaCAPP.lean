@@ -24,6 +24,7 @@
 import PvPCore.ExactSpaceCollapse
 import PvPCore.Crystallographic
 import PvPCore.PositivMonotone
+import PvPCore.WAYCatalytic
 
 namespace PvPCore
 
@@ -34,20 +35,11 @@ section OrderedRingCalculus
 open CommRingOps LinearOrderedCommRing
 variable {R : Type} [LinearOrderedCommRing R]
 
-theorem le_iff_sub_nonneg (a b : R) : le a b ↔ le 0 (b - a) :=
-  ⟨sub_nonneg_of_le, fun h => h.elim
-    (fun hp => Or.inl ((sub_pos_iff b a).mp hp))
-    (fun hz => Or.inr ((sub_eq_zero_iff b a).mp hz.symm).symm)⟩
-
 theorem not_lt_of_le_ord {a b : R} (hab : le a b) : ¬ b < a :=
   fun hba => lt_irrefl b (lt_of_lt_of_le hba hab)
 
 theorem not_le_of_lt_ord {a b : R} (hab : a < b) : ¬ le b a :=
   fun hba => not_lt_of_le_ord hba hab
-
-theorem add_le_add_ord {a b c d : R} (h1 : le a b) (h2 : le c d) : le (a + c) (b + d) := by
-  rw [le_iff_sub_nonneg] at h1 h2 ⊢
-  rw [show (b + d) - (a + c) = (b - a) + (d - c) by poly_ring_r]; exact add_nonneg h1 h2
 
 theorem sub_le_sub_right_ord {a b : R} (h : le a b) (c : R) : le (a - c) (b - c) := by
   rw [le_iff_sub_nonneg] at h ⊢; rwa [show (b - c) - (a - c) = b - a by poly_ring_r]
@@ -55,10 +47,6 @@ theorem sub_le_sub_right_ord {a b : R} (h : le a b) (c : R) : le (a - c) (b - c)
 theorem mul_le_mul_of_nonneg_left_ord {c a b : R} (hc : le 0 c) (hab : le a b) :
     le (c * a) (c * b) := by
   rw [le_iff_sub_nonneg] at hab ⊢; rw [← mul_sub]; exact mul_nonneg hc hab
-
-theorem mul_le_mul_of_nonneg_right_ord {a b c : R} (hab : le a b) (hc : le 0 c) :
-    le (a * c) (b * c) := by
-  rw [mul_comm a c, mul_comm b c]; exact mul_le_mul_of_nonneg_left_ord hc hab
 
 theorem mul_lt_mul_of_pos_left_ord {c a b : R} (hc : 0 < c) (hab : a < b) : c * a < c * b := by
   rw [← sub_pos_iff, ← mul_sub]; exact mul_pos hc ((sub_pos_iff b a).mpr hab)
@@ -383,6 +371,8 @@ theorem ofReal_finSum : ∀ {n : Nat} (f : Fin n → R), ofReal (finSum f) = fin
   | 0, _ => rfl
   | _ + 1, _ => by simp only [finSum]; rw [ofReal_add, ofReal_finSum]
 
+theorem conj_zero : conj (0 : ComplexPair R) = 0 := by ext <;> simp <;> poly_ring_r
+theorem conj_one : conj (1 : ComplexPair R) = 1 := by ext <;> simp <;> poly_ring_r
 theorem conj_conj (z : ComplexPair R) : conj (conj z) = z := by ext <;> simp <;> poly_ring_r
 theorem conj_ofReal (r : R) : conj (ofReal r) = ofReal r := by ext <;> simp <;> poly_ring_r
 theorem conj_add (z w : ComplexPair R) : conj (z + w) = conj z + conj w := by ext <;> simp <;> poly_ring_r
@@ -392,6 +382,11 @@ theorem conj_mul (z w : ComplexPair R) : conj (z * w) = conj z * conj w := by ex
 theorem conj_finSum : ∀ {n : Nat} (f : Fin n → ComplexPair R), conj (finSum f) = finSum (fun i => conj (f i))
   | 0, _ => by ext <;> simp [finSum] <;> poly_ring_r
   | _ + 1, f => by simp only [finSum]; rw [conj_add, conj_finSum]
+
+theorem re_finSum : ∀ {n : Nat} (f : Fin n → ComplexPair R),
+    (finSum f).re = finSum (fun i : Fin n => (f i).re)
+  | 0, _ => rfl
+  | _ + 1, _ => by simp only [finSum, add_re, re_finSum]
 
 theorem mul_conj (z : ComplexPair R) : z * conj z = ofReal (normSq z) := by ext <;> simp [normSq] <;> poly_ring_r
 theorem conj_mul_self (z : ComplexPair R) : conj z * z = ofReal (normSq z) := by rw [mul_comm, mul_conj]
@@ -407,6 +402,16 @@ end ComplexPair
 section InnerAndContractions
 
 open CommRingOps ComplexPair
+
+/-- Imaginary unit `i = (0, 1) ∈ ComplexPair R`. -/
+def cImag {R : Type} [CommRingOps R] : ComplexPair R := ⟨0, 1⟩
+
+/-- Complex sign `(-1)^b ∈ ComplexPair R`. -/
+def cSign {R : Type} [CommRingOps R] (b : Bool) : ComplexPair R := if b then -1 else 1
+
+/-- Complex Frobenius norm squared `‖A‖_F² = ∑_{i, j} |A_{i,j}|²`. -/
+def cFrobNormSq {m n : Nat} {R : Type} [CommRingOps R] (A : Mat m n (ComplexPair R)) : R :=
+  finSum (fun i : Fin m => finSum (fun j : Fin n => ComplexPair.normSq (A i j)))
 
 def cInner {R : Type} [CommRingOps R] {D : Nat} (u v : Fin D → ComplexPair R) : ComplexPair R :=
   finSum (fun i => conj (u i) * v i)
@@ -426,14 +431,111 @@ def IsUnitaryMat {R : Type} [CommRingOps R] {D : Nat} (U : Mat D D (ComplexPair 
 section BasicInnerProps
 variable {R : Type} [CommRingOps R]
 
+theorem cImag_sq : (cImag : ComplexPair R) * cImag = -1 := by
+  ext <;> simp [cImag] <;> poly_ring_r
+
+theorem conj_cImag : conj (cImag : ComplexPair R) = -cImag := by
+  ext <;> simp [cImag] <;> poly_ring_r
+
+theorem normSq_cImag : normSq (cImag : ComplexPair R) = 1 := by
+  simp only [normSq, cImag]; poly_ring_r
+
+theorem cSign_xor (a b : Bool) : (cSign (Bool.xor a b) : ComplexPair R) = cSign a * cSign b := by
+  cases a <;> cases b <;> simp [cSign] <;> poly_ring_r
+
+theorem cSign_conj (b : Bool) : conj (cSign b : ComplexPair R) = cSign b := by
+  cases b <;> simp only [cSign, ↓reduceIte, Bool.false_eq_true] <;> ext <;> simp <;> poly_ring_r
+
+theorem cSign_normSq (b : Bool) : normSq (cSign b : ComplexPair R) = 1 := by
+  cases b <;>
+    simp only [cSign, normSq, ↓reduceIte, Bool.false_eq_true, neg_re, neg_im, one_re, one_im] <;>
+    poly_ring_r
+
+theorem cAdjoint_cAdjoint {m n : Nat} (A : Mat m n (ComplexPair R)) :
+    cAdjoint (cAdjoint A) = A :=
+  funext (fun i => funext (fun j => conj_conj (A i j)))
+
+theorem cAdjoint_matId (n : Nat) :
+    cAdjoint (matId n : Mat n n (ComplexPair R)) = matId n := by
+  funext i j; simp only [cAdjoint, matId]
+  by_cases h : j = i
+  · subst h; simp only [↓reduceIte]; exact conj_one
+  · have h' : i ≠ j := fun e => h e.symm
+    simp only [h, h', ↓reduceIte]; exact conj_zero
+
+theorem cAdjoint_matAdd {m n : Nat} (A B : Mat m n (ComplexPair R)) :
+    cAdjoint (matAdd A B) = matAdd (cAdjoint A) (cAdjoint B) :=
+  funext (fun i => funext (fun j => conj_add (A j i) (B j i)))
+
+theorem cAdjoint_matSub {m n : Nat} (A B : Mat m n (ComplexPair R)) :
+    cAdjoint (matSub A B) = matSub (cAdjoint A) (cAdjoint B) :=
+  funext (fun i => funext (fun j => conj_sub (A j i) (B j i)))
+
+theorem cAdjoint_matScale {m n : Nat} (α : ComplexPair R) (A : Mat m n (ComplexPair R)) :
+    cAdjoint (matScale α A) = matScale (conj α) (cAdjoint A) :=
+  funext (fun i => funext (fun j => conj_mul α (A j i)))
+
+theorem cAdjoint_matMul {m k n : Nat}
+    (A : Mat m k (ComplexPair R)) (B : Mat k n (ComplexPair R)) :
+    cAdjoint (matMul A B) = matMul (cAdjoint B) (cAdjoint A) := by
+  funext i j; simp only [cAdjoint, matMul]
+  rw [conj_finSum]
+  exact finSum_congr (fun l => by rw [conj_mul, mul_comm])
+
+theorem cAdjoint_matKron {mS nS mC nC : Nat}
+    (A : Mat mS nS (ComplexPair R)) (B : Mat mC nC (ComplexPair R)) :
+    cAdjoint (matKron A B) = matKron (cAdjoint A) (cAdjoint B) := by
+  apply mat_prod_ext; intro i t1 j t2
+  simp only [cAdjoint, matKron_encodePair, conj_mul]
+
 theorem isUnitaryMat_id (D : Nat) : IsUnitaryMat (matId D : Mat D D (ComplexPair R)) := by
-  have hadj : cAdjoint (matId D : Mat D D (ComplexPair R)) = matId D := by
-    funext i j; simp only [cAdjoint, matId]
-    by_cases h : j = i
-    · subst h; simp only [↓reduceIte]; ext <;> simp <;> poly_ring_r
-    · have h' : i ≠ j := fun e => h e.symm
-      simp only [h, h', ↓reduceIte]; ext <;> simp <;> poly_ring_r
-  unfold IsUnitaryMat; rw [hadj]; exact ⟨matMul_id_left _, matMul_id_left _⟩
+  unfold IsUnitaryMat; rw [cAdjoint_matId]; exact ⟨matMul_id_left _, matMul_id_left _⟩
+
+theorem isUnitaryMat_cAdjoint {D : Nat} {U : Mat D D (ComplexPair R)}
+    (hU : IsUnitaryMat U) : IsUnitaryMat (cAdjoint U) := by
+  unfold IsUnitaryMat; rw [cAdjoint_cAdjoint]; exact ⟨hU.2, hU.1⟩
+
+theorem isUnitaryMat_mul {D : Nat} {A B : Mat D D (ComplexPair R)}
+    (hA : IsUnitaryMat A) (hB : IsUnitaryMat B) : IsUnitaryMat (matMul A B) := by
+  refine ⟨?_, ?_⟩
+  · rw [cAdjoint_matMul, matMul_assoc, ← matMul_assoc (cAdjoint A) A B, hA.1, matMul_id_left, hB.1]
+  · rw [cAdjoint_matMul, matMul_assoc, ← matMul_assoc B (cAdjoint B) (cAdjoint A), hB.2,
+      matMul_id_left, hA.2]
+
+theorem isUnitaryMat_matKron {dS dC : Nat}
+    {A : Mat dS dS (ComplexPair R)} {B : Mat dC dC (ComplexPair R)}
+    (hA : IsUnitaryMat A) (hB : IsUnitaryMat B) : IsUnitaryMat (matKron A B) := by
+  refine ⟨?_, ?_⟩
+  · rw [cAdjoint_matKron, matKron_mul, hA.1, hB.1, matKron_id]
+  · rw [cAdjoint_matKron, matKron_mul, hA.2, hB.2, matKron_id]
+
+theorem cInner_zero_left {D : Nat} (v : Fin D → ComplexPair R) :
+    cInner (fun _ => 0) v = 0 :=
+  finSum_eq_zero (fun _ => by rw [conj_zero, zero_mul])
+
+theorem cInner_zero_right {D : Nat} (u : Fin D → ComplexPair R) :
+    cInner u (fun _ => 0) = 0 :=
+  finSum_eq_zero (fun _ => mul_zero _)
+
+theorem cInner_add_left {D : Nat} (u v w : Fin D → ComplexPair R) :
+    cInner (fun i => u i + v i) w = cInner u w + cInner v w := by
+  unfold cInner; rw [← finSum_add]
+  exact finSum_congr (fun _ => by rw [conj_add, right_distrib])
+
+theorem cInner_add_right {D : Nat} (u v w : Fin D → ComplexPair R) :
+    cInner u (fun i => v i + w i) = cInner u v + cInner u w := by
+  unfold cInner; rw [← finSum_add]
+  exact finSum_congr (fun _ => left_distrib _ _ _)
+
+theorem cInner_sub_left {D : Nat} (u v w : Fin D → ComplexPair R) :
+    cInner (fun i => u i - v i) w = cInner u w - cInner v w := by
+  unfold cInner; rw [← finSum_sub]
+  exact finSum_congr (fun _ => by rw [conj_sub, sub_mul])
+
+theorem cInner_sub_right {D : Nat} (u v w : Fin D → ComplexPair R) :
+    cInner u (fun i => v i - w i) = cInner u v - cInner u w := by
+  unfold cInner; rw [← finSum_sub]
+  exact finSum_congr (fun _ => mul_sub _ _ _)
 
 theorem conj_cInner {D : Nat} (u v : Fin D → ComplexPair R) : conj (cInner u v) = cInner v u := by
   unfold cInner; rw [conj_finSum]
@@ -451,6 +553,66 @@ theorem cNormSq_scale {D : Nat} (α : ComplexPair R) (v : Fin D → ComplexPair 
     cNormSq (fun i => α * v i) = normSq α * cNormSq v := by
   unfold cNormSq; rw [← finSum_mul_left]; exact finSum_congr (fun i => normSq_mul α (v i))
 
+theorem cMatVec_zero {D : Nat} (A : Mat D D (ComplexPair R)) :
+    cMatVec A (fun _ : Fin D => (0 : ComplexPair R)) = fun _ => 0 := by
+  funext i; unfold cMatVec; exact finSum_eq_zero (fun _ => mul_zero _)
+
+theorem cMatVec_id {D : Nat} (v : Fin D → ComplexPair R) :
+    cMatVec (matId D : Mat D D (ComplexPair R)) v = v := by
+  funext i; unfold cMatVec matId
+  rw [finSum_eq_single i (fun j hne => by simp [Ne.symm hne, zero_mul])]
+  simp [one_mul]
+
+theorem cMatVec_add {D : Nat} (A : Mat D D (ComplexPair R)) (u v : Fin D → ComplexPair R) :
+    cMatVec A (fun i => u i + v i) = fun i => cMatVec A u i + cMatVec A v i := by
+  funext i; unfold cMatVec; rw [← finSum_add]
+  exact finSum_congr (fun _ => left_distrib _ _ _)
+
+theorem cMatVec_sub {D : Nat} (A : Mat D D (ComplexPair R)) (u v : Fin D → ComplexPair R) :
+    cMatVec A (fun i => u i - v i) = fun i => cMatVec A u i - cMatVec A v i := by
+  funext i; unfold cMatVec; rw [← finSum_sub]
+  exact finSum_congr (fun _ => mul_sub _ _ _)
+
+theorem cMatVec_scale {D : Nat} (A : Mat D D (ComplexPair R))
+    (α : ComplexPair R) (v : Fin D → ComplexPair R) :
+    cMatVec A (fun i => α * v i) = fun i => α * cMatVec A v i := by
+  funext i; unfold cMatVec; rw [← finSum_mul_left]
+  exact finSum_congr (fun _ => mul_left_comm _ _ _)
+
+theorem cMatVec_add_mat {D : Nat} (A B : Mat D D (ComplexPair R))
+    (v : Fin D → ComplexPair R) :
+    cMatVec (matAdd A B) v = fun i => cMatVec A v i + cMatVec B v i := by
+  funext i; unfold cMatVec matAdd; rw [← finSum_add]
+  exact finSum_congr (fun _ => right_distrib _ _ _)
+
+theorem cMatVec_sub_mat {D : Nat} (A B : Mat D D (ComplexPair R))
+    (v : Fin D → ComplexPair R) :
+    cMatVec (matSub A B) v = fun i => cMatVec A v i - cMatVec B v i := by
+  funext i; unfold cMatVec matSub; rw [← finSum_sub]
+  exact finSum_congr (fun _ => sub_mul _ _ _)
+
+theorem cMatVec_scale_mat {D : Nat} (α : ComplexPair R) (A : Mat D D (ComplexPair R))
+    (v : Fin D → ComplexPair R) :
+    cMatVec (matScale α A) v = fun i => α * cMatVec A v i := by
+  funext i; unfold cMatVec matScale; rw [← finSum_mul_left]
+  exact finSum_congr (fun _ => mul_assoc _ _ _)
+
+theorem cMatVec_matMul {D : Nat} (A B : Mat D D (ComplexPair R)) (v : Fin D → ComplexPair R) :
+    cMatVec (matMul A B) v = cMatVec A (cMatVec B v) := by
+  funext i; unfold cMatVec matMul
+  calc finSum (fun k => finSum (fun l => A i l * B l k) * v k)
+      = finSum (fun k => finSum (fun l => A i l * (B l k * v k))) :=
+        finSum_congr (fun _ => by rw [← finSum_mul_right]; exact finSum_congr (fun _ => mul_assoc _ _ _))
+    _ = finSum (fun l => finSum (fun k => A i l * (B l k * v k))) := finSum_comm _
+    _ = finSum (fun l => A i l * finSum (fun k => B l k * v k)) :=
+        finSum_congr (fun _ => finSum_mul_left _ _)
+
+theorem cMatVec_stdKet {D : Nat} (A : Mat D D (ComplexPair R)) (j : Fin D) :
+    cMatVec A (basisVec j) = fun i => A i j := by
+  funext i; unfold cMatVec basisVec
+  rw [finSum_eq_single j (fun l hl => by simp [hl, mul_zero])]
+  simp [mul_one]
+
 theorem cQuadForm_eq_adjoint_left {D : Nat} (u : Fin D → ComplexPair R)
     (U : Mat D D (ComplexPair R)) (v : Fin D → ComplexPair R) :
     cQuadForm u U v = cInner (cMatVec (cAdjoint U) u) v := by
@@ -466,30 +628,14 @@ theorem cQuadForm_eq_adjoint_left {D : Nat} (u : Fin D → ComplexPair R)
 theorem cNormSq_cMatVec_of_unitary {D : Nat} {U : Mat D D (ComplexPair R)}
     (hU : IsUnitaryMat U) (v : Fin D → ComplexPair R) : cNormSq (cMatVec U v) = cNormSq v := by
   apply ofReal_injective; rw [← cInner_self_eq_ofReal_cNormSq, ← cInner_self_eq_ofReal_cNormSq]
-  have hid : cMatVec (matId D) v = v := by
-    funext i; unfold cMatVec matId
-    rw [finSum_congr (g := fun j => if i = j then v i else 0)
-      (fun j => by by_cases h : i = j <;> simp [h, one_mul, zero_mul])]
-    exact finSum_single_right i (v i)
   calc cInner (cMatVec U v) (cMatVec U v)
       = cInner (cMatVec (cAdjoint U) (cMatVec U v)) v := cQuadForm_eq_adjoint_left _ U v
-    _ = cInner v v := by
-          congr 1; funext k; unfold cMatVec
-          calc finSum (fun i => cAdjoint U k i * finSum (fun j => U i j * v j))
-              = finSum (fun i => finSum (fun j => cAdjoint U k i * (U i j * v j))) :=
-                  finSum_congr (fun _ => (finSum_mul_left _ _).symm)
-            _ = finSum (fun j => finSum (fun i => (cAdjoint U k i * U i j) * v j)) := by
-                  rw [finSum_comm]
-                  exact finSum_congr (fun _ => finSum_congr (fun _ => (mul_assoc _ _ _).symm))
-            _ = finSum (fun j => matMul (cAdjoint U) U k j * v j) :=
-                  finSum_congr (fun _ => finSum_mul_right _ _)
-            _ = v k := by rw [hU.1]; exact congrFun hid k
+    _ = cInner v v := by rw [← cMatVec_matMul, hU.1, cMatVec_id]
 
 theorem cNormSq_cMatVec_adjoint_of_unitary {D : Nat} {U : Mat D D (ComplexPair R)}
     (hU : IsUnitaryMat U) (u : Fin D → ComplexPair R) :
-    cNormSq (cMatVec (cAdjoint U) u) = cNormSq u := by
-  have hcc : cAdjoint (cAdjoint U) = U := funext fun i => funext fun j => conj_conj (U i j)
-  exact cNormSq_cMatVec_of_unitary ⟨by rw [hcc]; exact hU.2, by rw [hcc]; exact hU.1⟩ u
+    cNormSq (cMatVec (cAdjoint U) u) = cNormSq u :=
+  cNormSq_cMatVec_of_unitary (isUnitaryMat_cAdjoint hU) u
 
 end BasicInnerProps
 
@@ -499,6 +645,26 @@ variable {R : Type} [LinearOrderedCommRing R]
 
 theorem normSq_nonneg (z : ComplexPair R) : le 0 (normSq z) :=
   add_nonneg (mul_self_nonneg z.re) (mul_self_nonneg z.im)
+
+theorem normSq_eq_zero_iff (z : ComplexPair R) : normSq z = 0 ↔ z = 0 := by
+  refine ⟨fun hz => ?_, fun h => by rw [h]; simp only [normSq, zero_re, zero_im, mul_zero, add_zero]⟩
+  rcases lt_trichotomy z.re 0 with hre | hre | hre
+  · have hp := add_pos_of_nonneg_of_pos (mul_self_nonneg z.im) (mul_self_pos (ne_of_lt hre))
+    rw [add_comm, show z.re * z.re + z.im * z.im = normSq z from rfl, hz] at hp
+    exact absurd hp (lt_irrefl 0)
+  · rcases lt_trichotomy z.im 0 with him | him | him
+    · have hp := add_pos_of_nonneg_of_pos (mul_self_nonneg z.re) (mul_self_pos (ne_of_lt him))
+      rw [show z.re * z.re + z.im * z.im = normSq z from rfl, hz] at hp
+      exact absurd hp (lt_irrefl 0)
+    · exact ComplexPair.ext hre him
+    · have hp := add_pos_of_nonneg_of_pos (mul_self_nonneg z.re)
+        (mul_self_pos (fun e => ne_of_lt him e.symm))
+      rw [show z.re * z.re + z.im * z.im = normSq z from rfl, hz] at hp
+      exact absurd hp (lt_irrefl 0)
+  · have hp := add_pos_of_nonneg_of_pos (mul_self_nonneg z.im)
+      (mul_self_pos (fun e => ne_of_lt hre e.symm))
+    rw [add_comm, show z.re * z.re + z.im * z.im = normSq z from rfl, hz] at hp
+    exact absurd hp (lt_irrefl 0)
 
 theorem cNormSq_nonneg {D : Nat} (u : Fin D → ComplexPair R) : le 0 (cNormSq u) :=
   finSum_nonneg (fun i => normSq_nonneg (u i))

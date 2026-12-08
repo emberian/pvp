@@ -28,76 +28,8 @@ open CommRingOps
 /-- Integer-valued function on the Boolean cube `{0,1}^N`. -/
 abbrev BoolCubeFn (N : Nat) := (Fin N → Bool) → Int
 
-/-- `x ⊕ e_i`: flip coordinate `i`. -/
-def flipBit {N : Nat} (x : Fin N → Bool) (i : Fin N) : Fin N → Bool :=
-  fun k => if k = i then !x k else x k
-
-/-- The indicator mask of `{i}` (equivalently the cube point `e_i`). -/
-def singleMask {N : Nat} (i : Fin N) : Fin N → Bool := fun k => decide (k = i)
-
 /-- The indicator mask of `{i, j}`. -/
 def pairMask {N : Nat} (i j : Fin N) : Fin N → Bool := fun k => decide (k = i) || decide (k = j)
-
-theorem flipBit_flipBit {N : Nat} (x : Fin N → Bool) (i : Fin N) :
-    flipBit (flipBit x i) i = x := by
-  funext k
-  by_cases h : k = i <;> simp [flipBit, h]
-
-theorem flipBit_bsnoc_last {N : Nat} (y : Fin N → Bool) (b : Bool) :
-    flipBit (bsnoc y b) (Fin.last N) = bsnoc y (!b) := by
-  funext k
-  refine Fin.lastCases ?_ (fun j => ?_) k
-  · simp [flipBit, bsnoc_last]
-  · simp [flipBit, bsnoc_castSucc, Fin.castSucc_ne_last j]
-
-theorem flipBit_bsnoc_castSucc {N : Nat} (y : Fin N → Bool) (b : Bool) (j : Fin N) :
-    flipBit (bsnoc y b) j.castSucc = bsnoc (flipBit y j) b := by
-  funext k
-  refine Fin.lastCases ?_ (fun l => ?_) k
-  · simp [flipBit, bsnoc_last, (Fin.castSucc_ne_last j).symm]
-  · by_cases h : l = j
-    · subst h; simp [flipBit, bsnoc_castSucc]
-    · simp [flipBit, bsnoc_castSucc, h, Fin.castSucc_inj]
-
-section CubeSum
-
-variable {R : Type} [CommRingOps R]
-
-theorem cubeSum_neg {N : Nat} (f : (Fin N → Bool) → R) :
-    cubeSum (fun x => -f x) = -cubeSum f := by
-  induction N with
-  | zero => rfl
-  | succ N ih =>
-      simp only [cubeSum]
-      rw [ih, ih, neg_add_distrib]
-
-theorem cubeSum_sub {N : Nat} (f g : (Fin N → Bool) → R) :
-    cubeSum (fun x => f x - g x) = cubeSum f - cubeSum g := by
-  have h : (fun x => f x - g x) = (fun x => f x + -g x) := funext fun x => sub_eq_add_neg _ _
-  rw [h, cubeSum_add, cubeSum_neg, sub_eq_add_neg]
-
-theorem cubeSum_mul_left {N : Nat} (c : R) (f : (Fin N → Bool) → R) :
-    cubeSum (fun x => c * f x) = c * cubeSum f := by
-  induction N with
-  | zero => rfl
-  | succ N ih =>
-      simp only [cubeSum]
-      rw [ih, ih, left_distrib]
-
-/-- The cube sum is invariant under the involution `x ↦ x ⊕ e_i`. -/
-theorem cubeSum_flip {N : Nat} (g : (Fin N → Bool) → R) (i : Fin N) :
-    cubeSum (fun x => g (flipBit x i)) = cubeSum g := by
-  induction N with
-  | zero => exact i.elim0
-  | succ N ih =>
-      simp only [cubeSum]
-      refine Fin.lastCases ?_ (fun j => ?_) i
-      · simp only [flipBit_bsnoc_last, Bool.not_false, Bool.not_true]
-        exact add_comm _ _
-      · simp only [flipBit_bsnoc_castSucc]
-        rw [ih (fun y => g (bsnoc y false)) j, ih (fun y => g (bsnoc y true)) j]
-
-end CubeSum
 
 /-! ### Walsh characters -/
 
@@ -107,9 +39,6 @@ def andCount {N : Nat} (S x : Fin N → Bool) : Nat :=
 
 /-- Walsh character `χ_S(x) = (-1)^{|S ∧ x|}`. -/
 def walshChar {N : Nat} (S x : Fin N → Bool) : Int := (-1) ^ andCount S x
-
-/-- `(-1)^b` for a bit `b`. -/
-def bsign (b : Bool) : Int := if b then -1 else 1
 
 /-- Unnormalized Walsh-Fourier coefficient `Σ_x χ_S(x) f(x)` (equal to `2^N f̂(S)`). -/
 def walshCoeff {N : Nat} (f : BoolCubeFn N) (S : Fin N → Bool) : Int :=
@@ -178,27 +107,27 @@ theorem walshChar_mul {N : Nat} (S T x : Fin N → Bool) :
   rw [← Int.pow_add, andCount_add, neg_one_pow_add_two_mul]
 
 theorem walshChar_singleMask {N : Nat} (i : Fin N) (x : Fin N → Bool) :
-    walshChar (singleMask i) x = bsign (x i) := by
-  have hc : andCount (singleMask i) x = if x i then 1 else 0 := by
+    walshChar (stdBasisBool i) x = bsign (x i) := by
+  have hc : andCount (stdBasisBool i) x = if x i then 1 else 0 := by
     unfold andCount
     rw [← finSum_nat_single i (if x i then 1 else 0)]
     apply finSum_nat_congr
     intro k
     by_cases h : k = i
-    · subst h; simp [singleMask]
-    · simp [singleMask, h]
+    · subst h; simp [stdBasisBool]
+    · simp [stdBasisBool, h]
   unfold walshChar bsign
   rw [hc]
   cases x i <;> rfl
 
 theorem xor_singleMask {N : Nat} {i j : Fin N} (hij : i ≠ j) :
-    (fun k => xor (singleMask j k) (singleMask i k)) = pairMask i j := by
+    (fun k => xor (stdBasisBool j k) (stdBasisBool i k)) = pairMask i j := by
   funext k
   by_cases hi : k = i
-  · subst hi; simp [singleMask, pairMask, hij]
+  · subst hi; simp [stdBasisBool, pairMask, hij]
   · by_cases hj : k = j
-    · subst hj; simp [singleMask, pairMask, hi]
-    · simp [singleMask, pairMask, hi, hj]
+    · subst hj; simp [stdBasisBool, pairMask, hi]
+    · simp [stdBasisBool, pairMask, hi, hj]
 
 theorem pairMask_comm {N : Nat} (i j : Fin N) : pairMask i j = pairMask j i := by
   funext k
@@ -230,7 +159,7 @@ theorem walshCoeff_discDeriv_of_mem {N : Nat} (f : BoolCubeFn N) {i : Fin N}
   rw [walshCoeff_discDeriv, hS]; rfl
 
 /-- On a mask missing `i`, the edge difference has zero Walsh coefficient; in particular
-    `walshCoeff (discDeriv f i) (singleMask j) = 0` for `j ≠ i`. -/
+    `walshCoeff (discDeriv f i) (stdBasisBool j) = 0` for `j ≠ i`. -/
 theorem walshCoeff_discDeriv_of_not_mem {N : Nat} (f : BoolCubeFn N) {i : Fin N}
     {S : Fin N → Bool} (hS : S i = false) :
     walshCoeff (discDeriv f i) S = 0 := by
@@ -240,8 +169,8 @@ theorem walshCoeff_discDeriv_of_not_mem {N : Nat} (f : BoolCubeFn N) {i : Fin N}
     `{i, j}` onto the singleton `{j}`, with factor `-2`. -/
 theorem walsh_level2_derivative_identity {N : Nat} (f : BoolCubeFn N) {i j : Fin N}
     (hij : i ≠ j) :
-    walshCoeff (twistDeriv f i) (singleMask j) = -2 * walshCoeff f (pairMask i j) := by
-  have h : walshCoeff (twistDeriv f i) (singleMask j) = walshCoeff (discDeriv f i) (pairMask i j) := by
+    walshCoeff (twistDeriv f i) (stdBasisBool j) = -2 * walshCoeff f (pairMask i j) := by
+  have h : walshCoeff (twistDeriv f i) (stdBasisBool j) = walshCoeff (discDeriv f i) (pairMask i j) := by
     unfold walshCoeff twistDeriv
     congr 1
     funext x
@@ -278,11 +207,11 @@ theorem finSum_nat_offDiag_symm {n : Nat} (a : Fin n → Fin n → Nat)
     each appearance carries the factor `|-2| = 2` from `walsh_level2_derivative_identity`. -/
 theorem walsh_level2_derivative_double_count {N : Nat} (f : BoolCubeFn N) :
     finSum (fun i : Fin N => finSum (fun j : Fin N =>
-        if j = i then 0 else (walshCoeff (twistDeriv f i) (singleMask j)).natAbs)) =
+        if j = i then 0 else (walshCoeff (twistDeriv f i) (stdBasisBool j)).natAbs)) =
       4 * finSum (fun i : Fin N => finSum (fun j : Fin N =>
         if i < j then (walshCoeff f (pairMask i j)).natAbs else 0)) := by
   have hpt : ∀ i j : Fin N,
-      (if j = i then 0 else (walshCoeff (twistDeriv f i) (singleMask j)).natAbs) =
+      (if j = i then 0 else (walshCoeff (twistDeriv f i) (stdBasisBool j)).natAbs) =
         (if j = i then 0 else 2 * (walshCoeff f (pairMask i j)).natAbs) := by
     intro i j
     by_cases h : j = i
@@ -311,7 +240,7 @@ theorem walsh_level2_derivative_double_count {N : Nat} (f : BoolCubeFn N) :
     `4 · Σ_{i<j} |walshCoeff f {i, j}| ≤ Σ_i B i`, proved from the exact identities above. -/
 theorem shao_prop53_level2_bound {N : Nat} (f : BoolCubeFn N) (B : Fin N → Nat)
     (hB : ∀ i : Fin N, finSum (fun j : Fin N =>
-        if j = i then 0 else (walshCoeff (twistDeriv f i) (singleMask j)).natAbs) ≤ B i) :
+        if j = i then 0 else (walshCoeff (twistDeriv f i) (stdBasisBool j)).natAbs) ≤ B i) :
     4 * finSum (fun i : Fin N => finSum (fun j : Fin N =>
         if i < j then (walshCoeff f (pairMask i j)).natAbs else 0)) ≤ finSum B := by
   rw [← walsh_level2_derivative_double_count]
@@ -319,9 +248,9 @@ theorem shao_prop53_level2_bound {N : Nat} (f : BoolCubeFn N) (B : Fin N → Nat
 
 /-! ### The `OR_N` trade-off -/
 
-theorem flipBit_zero {N : Nat} (i : Fin N) : flipBit (fun _ => false) i = singleMask i := by
+theorem flipBit_zero {N : Nat} (i : Fin N) : flipBit (fun _ => false) i = stdBasisBool i := by
   funext k
-  by_cases h : k = i <;> simp [flipBit, singleMask, h]
+  by_cases h : k = i <;> simp [flipBit, stdBasisBool, h]
 
 /-- Bounded-error `OR_N` space-time trade-off, `N ≤ 12 · T · 2^s`.
     `f = D · p` is the scaled acceptance polynomial on the cube: `p(0) ≤ 1/3` (`h0`) and
@@ -331,23 +260,23 @@ theorem flipBit_zero {N : Nat} (i : Fin N) : flipBit (fun _ => false) i = single
 theorem boolean_or_sensitivity_tradeoff {N T s : Nat} {D : Int} (f : BoolCubeFn N)
     (hN : 0 < N) (hD : 0 < D)
     (h0 : 3 * f (fun _ => false) ≤ D)
-    (h1 : ∀ i : Fin N, 2 * D ≤ 3 * f (singleMask i))
+    (h1 : ∀ i : Fin N, 2 * D ≤ 3 * f (stdBasisBool i))
     (hedge : ∀ (x : Fin N → Bool) (i : Fin N),
       (N : Int) * ((f (flipBit x i) - f x).natAbs : Int) ≤ 4 * T * 2 ^ s * D) :
     N ≤ 12 * T * 2 ^ s := by
   let i0 : Fin N := ⟨0, hN⟩
   have he := hedge (fun _ => false) i0
   rw [flipBit_zero] at he
-  have hgap : D ≤ 3 * ((f (singleMask i0) - f (fun _ => false)).natAbs : Int) := by
-    have := Int.le_natAbs (a := f (singleMask i0) - f (fun _ => false))
+  have hgap : D ≤ 3 * ((f (stdBasisBool i0) - f (fun _ => false)).natAbs : Int) := by
+    have := Int.le_natAbs (a := f (stdBasisBool i0) - f (fun _ => false))
     have := h1 i0
     omega
   have hNn : (0 : Int) ≤ N := Int.natCast_nonneg N
   have hmul : (N : Int) * D ≤ ((12 * T * 2 ^ s : Nat) : Int) * D := by
     calc (N : Int) * D
-        ≤ (N : Int) * (3 * ((f (singleMask i0) - f (fun _ => false)).natAbs : Int)) :=
+        ≤ (N : Int) * (3 * ((f (stdBasisBool i0) - f (fun _ => false)).natAbs : Int)) :=
           Int.mul_le_mul_of_nonneg_left hgap hNn
-      _ = 3 * ((N : Int) * ((f (singleMask i0) - f (fun _ => false)).natAbs : Int)) := by
+      _ = 3 * ((N : Int) * ((f (stdBasisBool i0) - f (fun _ => false)).natAbs : Int)) := by
           poly_ring_r
       _ ≤ 3 * (4 * T * 2 ^ s * D) := Int.mul_le_mul_of_nonneg_left he (by decide)
       _ = ((12 * T * 2 ^ s : Nat) : Int) * D := by push_cast; poly_ring_r

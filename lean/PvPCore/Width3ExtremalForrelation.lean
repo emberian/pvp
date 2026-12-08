@@ -58,34 +58,9 @@ open CommRingOps
 
 /-! ### Section 0: Core Integer `L_1`, Cube Sums, Walsh-Fourier & ROBP Preliminaries -/
 
-/-- Constructive integer absolute value returning `Int` (alias for `PvPCore.intAbs`). -/
-abbrev w3ef_abs := intAbs
-
-theorem w3ef_abs_nonneg (z : Int) : 0 ≤ w3ef_abs z := intAbs_nonneg z
-theorem w3ef_abs_of_nonneg {z : Int} (h : 0 ≤ z) : w3ef_abs z = z := intAbs_of_nonneg h
-theorem w3ef_abs_of_nonpos {z : Int} (h : z ≤ 0) : w3ef_abs z = -z := intAbs_of_nonpos h
-theorem w3ef_abs_zero : w3ef_abs 0 = 0 := intAbs_zero
-theorem w3ef_abs_neg (z : Int) : w3ef_abs (-z) = w3ef_abs z := intAbs_neg z
-theorem w3ef_le_abs (z : Int) : z ≤ w3ef_abs z := le_intAbs z
-theorem w3ef_neg_le_abs (z : Int) : -z ≤ w3ef_abs z := neg_le_intAbs z
-theorem w3ef_abs_le_iff {z b : Int} : w3ef_abs z ≤ b ↔ (-b ≤ z ∧ z ≤ b) := intAbs_le_iff
-theorem w3ef_abs_add_le (a b : Int) : w3ef_abs (a + b) ≤ w3ef_abs a + w3ef_abs b := intAbs_add_le a b
-theorem w3ef_abs_sub_le (a b : Int) : w3ef_abs (a - b) ≤ w3ef_abs a + w3ef_abs b := intAbs_sub_le a b
-theorem w3ef_abs_mul (a b : Int) : w3ef_abs (a * b) = w3ef_abs a * w3ef_abs b := intAbs_mul a b
-theorem w3ef_abs_sq (z : Int) : w3ef_abs z * w3ef_abs z = z * z := intAbs_sq z
-
-theorem w3ef_abs_bsign (b : Bool) : w3ef_abs (bsign b) = 1 := by
-  cases b <;> rfl
-
-theorem w3ef_bsign_mul_self (b : Bool) : bsign b * bsign b = 1 := by
-  cases b <;> rfl
-
-theorem w3ef_bsign_xor (a b : Bool) : bsign (xor a b) = bsign a * bsign b := by
-  cases a <;> cases b <;> rfl
-
 theorem w3ef_abs_add_plus_abs_sub (a b : Int) :
-    w3ef_abs (a + b) + w3ef_abs (a - b) = 2 * max (w3ef_abs a) (w3ef_abs b) := by
-  unfold w3ef_abs intAbs
+    intAbs (a + b) + intAbs (a - b) = 2 * max (intAbs a) (intAbs b) := by
+  unfold intAbs
   split <;> split <;> split <;> split <;> omega
 
 /-- Structural finite product over `Fin N`. -/
@@ -138,31 +113,11 @@ theorem w3ef_finProd_const_two (N : Nat) :
       rw [Int.pow_succ]
 
 theorem w3ef_finProd_abs {N : Nat} (f : Fin N → Int) :
-    w3ef_abs (w3ef_finProd f) = w3ef_finProd (fun i => w3ef_abs (f i)) := by
+    intAbs (w3ef_finProd f) = w3ef_finProd (fun i => intAbs (f i)) := by
   induction N with
   | zero => rfl
   | succ n ih =>
-      simp only [w3ef_finProd, w3ef_abs_mul, ih]
-
-theorem w3ef_finSum_le_finSum {N : Nat} {f g : Fin N → Int} (h : ∀ i, f i ≤ g i) :
-    finSum f ≤ finSum g := by
-  induction N with
-  | zero => exact Int.le_refl 0
-  | succ n ih =>
-      simp only [finSum]
-      have h1 := ih (fun i => h i.castSucc)
-      have h2 := h (Fin.last n)
-      omega
-
-theorem w3ef_abs_finSum_le {N : Nat} (f : Fin N → Int) :
-    w3ef_abs (finSum f) ≤ finSum (fun i => w3ef_abs (f i)) := by
-  induction N with
-  | zero => exact Int.le_refl 0
-  | succ n ih =>
-      simp only [finSum]
-      have h1 := w3ef_abs_add_le (finSum (fun i : Fin n => f i.castSucc)) (f (Fin.last n))
-      have h2 := ih (fun i => f i.castSucc)
-      omega
+      simp only [w3ef_finProd, intAbs_mul, ih]
 
 theorem w3ef_finSum_const {N : Nat} (c : Int) :
     finSum (fun _ : Fin N => c) = (N : Int) * c := by
@@ -172,25 +127,6 @@ theorem w3ef_finSum_const {N : Nat} (c : Int) :
       simp only [finSum, ih]
       have h : ((n + 1 : Nat) : Int) = (n : Int) + 1 := by omega
       rw [h, Int.add_mul, Int.one_mul]
-
-theorem w3ef_cubeSum_congr {R : Type} [Zero R] [Add R] {N : Nat} {f g : (Fin N → Bool) → R}
-    (h : ∀ x, f x = g x) : cubeSum f = cubeSum g := by
-  rw [funext h]
-
-theorem w3ef_cubeSum_zero {R : Type} [CommRingOps R] {N : Nat} :
-    cubeSum (fun _ : Fin N → Bool => (0 : R)) = 0 := by
-  induction N with
-  | zero => rfl
-  | succ n ih => simp only [cubeSum, ih, add_zero]
-
-theorem w3ef_cubeSum_mul_right {R : Type} [CommRingOps R] {N : Nat}
-    (f : (Fin N → Bool) → R) (c : R) :
-    cubeSum (fun x => f x * c) = cubeSum f * c := by
-  induction N with
-  | zero => rfl
-  | succ n ih =>
-      simp only [cubeSum]
-      rw [ih (fun x => f (bsnoc x false)), ih (fun x => f (bsnoc x true)), right_distrib]
 
 theorem w3ef_cubeSum_const {R : Type} [CommRingOps R] {N : Nat} (c : R) :
     cubeSum (fun _ : Fin N → Bool => c) = CommRingOps.natCast (2 ^ N) * c := by
@@ -209,63 +145,6 @@ theorem w3ef_cubeSum_const_int {N : Nat} (c : Int) :
       have h : ((2 ^ (n + 1) : Nat) : Int) = ((2 ^ n : Nat) : Int) + ((2 ^ n : Nat) : Int) := by
         rw [Nat.pow_succ, Nat.mul_two]; omega
       rw [h, Int.add_mul]
-
-theorem w3ef_cubeSum_le_cubeSum {N : Nat} {f g : (Fin N → Bool) → Int}
-    (h : ∀ x, f x ≤ g x) : cubeSum f ≤ cubeSum g := by
-  induction N with
-  | zero => exact h _
-  | succ n ih =>
-      simp only [cubeSum]
-      have h1 := ih (fun x => h (bsnoc x false))
-      have h2 := ih (fun x => h (bsnoc x true))
-      omega
-
-theorem w3ef_abs_cubeSum_le {N : Nat} (f : (Fin N → Bool) → Int) :
-    w3ef_abs (cubeSum f) ≤ cubeSum (fun x => w3ef_abs (f x)) := by
-  induction N with
-  | zero => exact Int.le_refl _
-  | succ n ih =>
-      simp only [cubeSum]
-      have h0 := w3ef_abs_add_le
-        (cubeSum (fun x => f (bsnoc x false))) (cubeSum (fun x => f (bsnoc x true)))
-      have h1 := ih (fun x => f (bsnoc x false))
-      have h2 := ih (fun x => f (bsnoc x true))
-      omega
-
-theorem w3ef_cubeSum_comm {R : Type} [CommRingOps R] {m n : Nat}
-    (F : (Fin m → Bool) → (Fin n → Bool) → R) :
-    cubeSum (fun x => cubeSum (fun y => F x y)) = cubeSum (fun y => cubeSum (fun x => F x y)) := by
-  induction m with
-  | zero => rfl
-  | succ m ih =>
-      simp only [cubeSum]
-      rw [ih (fun x y => F (bsnoc x false) y), ih (fun x y => F (bsnoc x true) y), ← cubeSum_add]
-
-theorem w3ef_cubeSum_finSum_comm {R : Type} [CommRingOps R] {N K : Nat}
-    (F : (Fin N → Bool) → Fin K → R) :
-    cubeSum (fun x => finSum (fun k => F x k)) = finSum (fun k => cubeSum (fun x => F x k)) := by
-  induction K with
-  | zero =>
-      simp only [finSum]
-      exact w3ef_cubeSum_zero
-  | succ k ih =>
-      simp only [finSum]
-      rw [cubeSum_add, ih (fun x i => F x i.castSucc)]
-
-theorem w3ef_cubeSum_single {R : Type} [CommRingOps R] {N : Nat}
-    (x0 : Fin N → Bool) (v : R) :
-    cubeSum (fun x : Fin N → Bool => if x = x0 then v else 0) = v := by
-  rw [cubeSum_eq_finSum]
-  have hc : (fun idx : Fin (2 ^ N) => if decodeBits idx = x0 then v else (0 : R)) =
-      (fun idx : Fin (2 ^ N) => if idx = encodeBits x0 then v else 0) := by
-    funext idx
-    by_cases h : idx = encodeBits x0
-    · subst h; simp [decodeBits_encodeBits]
-    · have hne : decodeBits idx ≠ x0 := by
-        intro heq; apply h
-        rw [← heq, encodeBits_decodeBits]
-      simp [h, hne]
-  rw [hc, finSum_single]
 
 theorem w3ef_cubeSum_finProd {R : Type} [CommRingOps R] :
     {N : Nat} → (ψ : Fin N → Bool → R) →
@@ -288,85 +167,64 @@ theorem w3ef_cubeSum_finProd {R : Type} [CommRingOps R] :
             w3ef_finProd (fun j : Fin n => ψ j.castSucc (x j)) * ψ (Fin.last n) true) := by
         funext x
         simp only [bsnoc_castSucc, bsnoc_last]
-      rw [hf, ht, w3ef_cubeSum_mul_right, w3ef_cubeSum_mul_right,
+      rw [hf, ht, cubeSum_mul_right, cubeSum_mul_right,
           w3ef_cubeSum_finProd (fun j => ψ j.castSucc), ← left_distrib]
-
-theorem w3ef_bitVecDot_bsnoc {n : Nat} (x y : Fin n → Bool) (bx by_ : Bool) :
-    bitVecDot (bsnoc x bx) (bsnoc y by_) = xor (bitVecDot x y) (bx && by_) := by
-  unfold bitVecDot
-  simp only [finXor, bsnoc_castSucc, bsnoc_last]
-
-theorem w3ef_bitVecDot_xor_left {n : Nat} (x y z : Fin n → Bool) :
-    bitVecDot (vecXor x y) z = xor (bitVecDot x z) (bitVecDot y z) := by
-  unfold bitVecDot vecXor
-  rw [← finXor_xor]
-  apply finXor_congr; intro i
-  cases x i <;> cases y i <;> cases z i <;> rfl
-
-theorem w3ef_bitVecDot_xor_right {n : Nat} (x y z : Fin n → Bool) :
-    bitVecDot x (vecXor y z) = xor (bitVecDot x y) (bitVecDot x z) := by
-  rw [bitVecDot_comm, w3ef_bitVecDot_xor_left, bitVecDot_comm y x, bitVecDot_comm z x]
 
 /-- Orthogonality of Walsh characters over any `CommRingOps R`:
     `∑_{x ∈ F_2^N} (-1)^{x · y} = 2^N` if `y = 0` and `0` otherwise. -/
 theorem w3ef_cubeSum_phaseR_dot {R : Type} [CommRingOps R] :
     {N : Nat} → (y : Fin N → Bool) →
-    cubeSum (fun x : Fin N → Bool => (phaseR (bitVecDot x y) : R)) =
-      if y = vecZero then CommRingOps.natCast (2 ^ N) else 0
+    cubeSum (fun x : Fin N → Bool => (signR (bitVecDot x y) : R)) =
+      if y = zeroVec then CommRingOps.natCast (2 ^ N) else 0
   | 0, y => by
-      have hy : y = vecZero := funext (fun i => i.elim0)
+      have hy : y = zeroVec := funext (fun i => i.elim0)
       subst hy
-      simp only [cubeSum, bitVecDot_zero_right, phaseR_false, Nat.pow_zero, natCast_one, ↓reduceIte]
+      simp only [cubeSum, bitVecDot_zero_right, signR_false, Nat.pow_zero, natCast_one, ↓reduceIte]
   | n + 1, y => by
       simp only [cubeSum]
       have hsplit : ∀ b : Bool,
-          (fun x : Fin n → Bool => (phaseR (bitVecDot (bsnoc x b) y) : R)) =
+          (fun x : Fin n → Bool => (signR (bitVecDot (bsnoc x b) y) : R)) =
             (fun x : Fin n → Bool =>
-              phaseR (bitVecDot x (fun j => y j.castSucc)) * phaseR (b && y (Fin.last n))) := by
+              signR (bitVecDot x (fun j => y j.castSucc)) * signR (b && y (Fin.last n))) := by
         intro b; funext x
         conv => lhs; rw [← bsnoc_eta y]
-        rw [w3ef_bitVecDot_bsnoc, phaseR_xor]
-      rw [hsplit false, hsplit true, w3ef_cubeSum_mul_right, w3ef_cubeSum_mul_right,
+        rw [bitVecDot_bsnoc, signR_xor]
+      rw [hsplit false, hsplit true, cubeSum_mul_right, cubeSum_mul_right,
           ← left_distrib, w3ef_cubeSum_phaseR_dot (fun j : Fin n => y j.castSucc)]
       cases hlast : y (Fin.last n) with
       | true =>
-          have hne : y ≠ vecZero := by
+          have hne : y ≠ zeroVec := by
             intro heq
             have h0 := congrFun heq (Fin.last n)
             rw [hlast] at h0
             exact Bool.noConfusion h0
-          simp only [Bool.false_and, Bool.true_and, phaseR_false, phaseR_true, add_neg, mul_zero,
+          simp only [Bool.false_and, Bool.true_and, signR_false, signR_true, add_neg, mul_zero,
             hne, ↓reduceIte]
       | false =>
-          simp only [Bool.false_and, Bool.true_and, phaseR_false]
-          by_cases hpre : (fun j : Fin n => y j.castSucc) = vecZero
-          · have hy0 : y = vecZero := by
+          simp only [Bool.false_and, Bool.true_and, signR_false]
+          by_cases hpre : (fun j : Fin n => y j.castSucc) = zeroVec
+          · have hy0 : y = zeroVec := by
               funext k
               refine Fin.lastCases ?_ (fun j => ?_) k
               · exact hlast
               · exact congrFun hpre j
             simp only [hpre, ↓reduceIte]
-            have hite : (if y = vecZero then (CommRingOps.natCast (2 ^ (n + 1)) : R) else 0) =
+            have hite : (if y = zeroVec then (CommRingOps.natCast (2 ^ (n + 1)) : R) else 0) =
                 CommRingOps.natCast (2 ^ (n + 1)) := by simp [hy0]
             rw [hite, Nat.pow_succ, Nat.mul_two, natCast_add, left_distrib, mul_one]
-          · have hne : y ≠ vecZero := by
+          · have hne : y ≠ zeroVec := by
               intro heq; apply hpre
               funext j; exact congrFun heq j.castSucc
             simp only [hpre, hne, ↓reduceIte, zero_mul]
 
-theorem w3ef_natCast_int (k : Nat) : (CommRingOps.natCast k : Int) = (k : Int) := by
-  induction k with
-  | zero => rfl
-  | succ n ih => rw [CommRingOps.natCast_succ, ih]; omega
-
 theorem w3ef_cubeSum_bsign_dot {N : Nat} (y : Fin N → Bool) :
     cubeSum (fun x : Fin N → Bool => bsign (bitVecDot x y)) =
-      if y = vecZero then ((2 ^ N : Nat) : Int) else 0 := by
+      if y = zeroVec then ((2 ^ N : Nat) : Int) else 0 := by
   have h := w3ef_cubeSum_phaseR_dot (R := Int) y
-  have h1 : (fun x : Fin N → Bool => (phaseR (bitVecDot x y) : Int)) =
+  have h1 : (fun x : Fin N → Bool => (signR (bitVecDot x y) : Int)) =
       (fun x : Fin N → Bool => bsign (bitVecDot x y)) := by
     funext x; cases bitVecDot x y <;> rfl
-  rw [h1, w3ef_natCast_int] at h
+  rw [h1, CommRingOps.natCast_int] at h
   exact h
 
 /-- Unnormalized Walsh-Fourier transform `W_f(α) = ∑_x (-1)^{x · α} f(x)` (equals `2^N f̂(α)`). -/
@@ -375,7 +233,7 @@ def w3ef_walshUnnorm {N : Nat} (f : (Fin N → Bool) → Int) (α : Fin N → Bo
 
 /-- Scaled Fourier `L_1`-norm `∑_α |W_f(α)| = 2^N ‖f̂‖_1`. -/
 def w3ef_fourierL1Scaled {N : Nat} (f : (Fin N → Bool) → Int) : Int :=
-  cubeSum (fun α => w3ef_abs (w3ef_walshUnnorm f α))
+  cubeSum (fun α => intAbs (w3ef_walshUnnorm f α))
 
 /-- Unnormalized integer `2`-Forrelation sum `S(f, g) = ∑_{x, y} (-1)^{f(x) ⊕ x·y ⊕ g(y)}`. -/
 def w3ef_forrSum {N : Nat} (f g : (Fin N → Bool) → Bool) : Int :=
@@ -390,25 +248,25 @@ theorem w3ef_forrSum_eq_walsh_dot {N : Nat} (f g : (Fin N → Bool) → Bool) :
     w3ef_forrSum f g =
       cubeSum (fun y => w3ef_walshUnnorm (fun x => bsign (f x)) y * bsign (g y)) := by
   unfold w3ef_forrSum w3ef_walshUnnorm
-  rw [w3ef_cubeSum_comm]
-  apply w3ef_cubeSum_congr; intro y
-  rw [← w3ef_cubeSum_mul_right]
-  apply w3ef_cubeSum_congr; intro x
-  rw [w3ef_bsign_xor, w3ef_bsign_xor]
+  rw [cubeSum_comm]
+  apply cubeSum_congr; intro y
+  rw [← cubeSum_mul_right]
+  apply cubeSum_congr; intro x
+  rw [bsign_xor, bsign_xor]
   poly_ring_r
 
 /-- **Universal `L_1`-Forrelation Ceiling (Eq. 1)**: for every pair of Boolean functions `f, g`,
     `|S(f, g)| ≤ ∑_y |W_f(y)| = 2^N ‖(-1)^f̂‖_1`. -/
 theorem w3ef_forrSum_le_fourierL1 {N : Nat} (f g : (Fin N → Bool) → Bool) :
-    w3ef_abs (w3ef_forrSum f g) ≤ w3ef_fourierL1Scaled (fun x => bsign (f x)) := by
+    intAbs (w3ef_forrSum f g) ≤ w3ef_fourierL1Scaled (fun x => bsign (f x)) := by
   rw [w3ef_forrSum_eq_walsh_dot]
-  calc w3ef_abs (cubeSum (fun y => w3ef_walshUnnorm (fun x => bsign (f x)) y * bsign (g y)))
-      ≤ cubeSum (fun y => w3ef_abs (w3ef_walshUnnorm (fun x => bsign (f x)) y * bsign (g y))) :=
-        w3ef_abs_cubeSum_le _
+  calc intAbs (cubeSum (fun y => w3ef_walshUnnorm (fun x => bsign (f x)) y * bsign (g y)))
+      ≤ cubeSum (fun y => intAbs (w3ef_walshUnnorm (fun x => bsign (f x)) y * bsign (g y))) :=
+        intAbs_cubeSum_le _
     _ = w3ef_fourierL1Scaled (fun x => bsign (f x)) := by
         unfold w3ef_fourierL1Scaled
-        apply w3ef_cubeSum_congr; intro y
-        rw [w3ef_abs_mul, w3ef_abs_bsign, mul_one]
+        apply cubeSum_congr; intro y
+        rw [intAbs_mul, intAbs_bsign, mul_one]
 
 /-- Exact integer Parseval identity: `∑_α W_f(α)^2 = 2^N ∑_x f(x)^2`. -/
 theorem w3ef_parseval :
@@ -431,10 +289,10 @@ theorem w3ef_parseval :
         unfold w3ef_walshUnnorm
         simp only [cubeSum]
         congr 1
-        · apply w3ef_cubeSum_congr; intro x
-          rw [w3ef_bitVecDot_bsnoc]; simp [f0]
-        · apply w3ef_cubeSum_congr; intro x
-          rw [w3ef_bitVecDot_bsnoc]; simp [f1]
+        · apply cubeSum_congr; intro x
+          rw [bitVecDot_bsnoc]; simp [f0]
+        · apply cubeSum_congr; intro x
+          rw [bitVecDot_bsnoc]; simp [f1]
       have h1 : ∀ α : Fin n → Bool,
           w3ef_walshUnnorm f (bsnoc α true) = w3ef_walshUnnorm f0 α - w3ef_walshUnnorm f1 α := by
         intro α
@@ -442,13 +300,13 @@ theorem w3ef_parseval :
         simp only [cubeSum]
         have hf0 : cubeSum (fun x => bsign (bitVecDot (bsnoc x false) (bsnoc α true)) * f (bsnoc x false)) =
             cubeSum (fun x => bsign (bitVecDot x α) * f0 x) := by
-          apply w3ef_cubeSum_congr; intro x
-          rw [w3ef_bitVecDot_bsnoc]; simp [f0]
+          apply cubeSum_congr; intro x
+          rw [bitVecDot_bsnoc]; simp [f0]
         have hf1 : cubeSum (fun x => bsign (bitVecDot (bsnoc x true) (bsnoc α true)) * f (bsnoc x true)) =
             -cubeSum (fun x => bsign (bitVecDot x α) * f1 x) := by
           rw [← cubeSum_neg]
-          apply w3ef_cubeSum_congr; intro x
-          rw [w3ef_bitVecDot_bsnoc, Bool.true_and, w3ef_bsign_xor]
+          apply cubeSum_congr; intro x
+          rw [bitVecDot_bsnoc, Bool.true_and, bsign_xor]
           dsimp [f1]
           change bsign (bitVecDot x α) * (-1) * f (bsnoc x true) = -(bsign (bitVecDot x α) * f (bsnoc x true))
           poly_ring_r
@@ -497,21 +355,17 @@ theorem w3ef_evalState_bsnoc {n w : Nat} (s0 : Fin w) (step : Fin (n + 1) → Bo
 
 /-! ### Section 1: Part 1 — Width-2 ROBP Exact CP-Rank `≤ N + 1` Collapse (`Theorem 1.1`) -/
 
-/-- Sign encoding `(-1)^s ∈ {+1, -1}` of a width-2 state `s : Fin 2`. -/
-def w3ef_stateSign (s : Fin 2) : Int :=
-  if s.val = 0 then 1 else -1
-
 /-- Affine intercept `c(b) = ((-1)^{T_b(0)} + (-1)^{T_b(1)}) / 2 ∈ {-1, 0, +1}` of a width-2 layer. -/
 def w3ef_w2Const (T : Bool → Fin 2 → Fin 2) (b : Bool) : Int :=
-  (w3ef_stateSign (T b ⟨0, by decide⟩) + w3ef_stateSign (T b ⟨1, by decide⟩)) / 2
+  (width2Sign (T b ⟨0, by decide⟩) + width2Sign (T b ⟨1, by decide⟩)) / 2
 
 /-- Affine slope `m(b) = ((-1)^{T_b(0)} - (-1)^{T_b(1)}) / 2 ∈ {-1, 0, +1}` of a width-2 layer. -/
 def w3ef_w2Slope (T : Bool → Fin 2 → Fin 2) (b : Bool) : Int :=
-  (w3ef_stateSign (T b ⟨0, by decide⟩) - w3ef_stateSign (T b ⟨1, by decide⟩)) / 2
+  (width2Sign (T b ⟨0, by decide⟩) - width2Sign (T b ⟨1, by decide⟩)) / 2
 
 theorem w3ef_w2Const_abs_le_one (T : Bool → Fin 2 → Fin 2) (b : Bool) :
-    w3ef_abs (w3ef_w2Const T b) ≤ 1 := by
-  unfold w3ef_w2Const w3ef_stateSign w3ef_abs intAbs
+    intAbs (w3ef_w2Const T b) ≤ 1 := by
+  unfold w3ef_w2Const width2Sign intAbs
   rcases h0 : T b ⟨0, by decide⟩ with ⟨v0, hv0⟩
   rcases h1 : T b ⟨1, by decide⟩ with ⟨v1, hv1⟩
   have h0c : v0 = 0 ∨ v0 = 1 := by omega
@@ -519,8 +373,8 @@ theorem w3ef_w2Const_abs_le_one (T : Bool → Fin 2 → Fin 2) (b : Bool) :
   rcases h0c with rfl | rfl <;> rcases h1c with rfl | rfl <;> (show _ ≤ 1; omega)
 
 theorem w3ef_w2Slope_abs_le_one (T : Bool → Fin 2 → Fin 2) (b : Bool) :
-    w3ef_abs (w3ef_w2Slope T b) ≤ 1 := by
-  unfold w3ef_w2Slope w3ef_stateSign w3ef_abs intAbs
+    intAbs (w3ef_w2Slope T b) ≤ 1 := by
+  unfold w3ef_w2Slope width2Sign intAbs
   rcases h0 : T b ⟨0, by decide⟩ with ⟨v0, hv0⟩
   rcases h1 : T b ⟨1, by decide⟩ with ⟨v1, hv1⟩
   have h0c : v0 = 0 ∨ v0 = 1 := by omega
@@ -531,21 +385,21 @@ theorem w3ef_w2Slope_abs_le_one (T : Bool → Fin 2 → Fin 2) (b : Bool) :
     for every transition `T : Bool → Fin 2 → Fin 2`, input bit `b`, and previous state `s : Fin 2`,
     `(-1)^{T_b(s)} = c(b) + m(b) · (-1)^s`. -/
 theorem w3ef_width2_affine_recurrence (T : Bool → Fin 2 → Fin 2) (b : Bool) (s : Fin 2) :
-    w3ef_stateSign (T b s) = w3ef_w2Const T b + w3ef_w2Slope T b * w3ef_stateSign s := by
+    width2Sign (T b s) = w3ef_w2Const T b + w3ef_w2Slope T b * width2Sign s := by
   rcases s with ⟨vs, hvs⟩
   have hsv : vs = 0 ∨ vs = 1 := by omega
   rcases hsv with rfl | rfl
-  · change w3ef_stateSign (T b ⟨0, by decide⟩) =
+  · change width2Sign (T b ⟨0, by decide⟩) =
       w3ef_w2Const T b + w3ef_w2Slope T b * 1
-    unfold w3ef_w2Const w3ef_w2Slope w3ef_stateSign
+    unfold w3ef_w2Const w3ef_w2Slope width2Sign
     rcases h0 : T b ⟨0, by decide⟩ with ⟨v0, hv0⟩
     rcases h1 : T b ⟨1, by decide⟩ with ⟨v1, hv1⟩
     have h0c : v0 = 0 ∨ v0 = 1 := by omega
     have h1c : v1 = 0 ∨ v1 = 1 := by omega
     rcases h0c with rfl | rfl <;> rcases h1c with rfl | rfl <;> rfl
-  · change w3ef_stateSign (T b ⟨1, by decide⟩) =
+  · change width2Sign (T b ⟨1, by decide⟩) =
       w3ef_w2Const T b + w3ef_w2Slope T b * (-1)
-    unfold w3ef_w2Const w3ef_w2Slope w3ef_stateSign
+    unfold w3ef_w2Const w3ef_w2Slope width2Sign
     rcases h0 : T b ⟨0, by decide⟩ with ⟨v0, hv0⟩
     rcases h1 : T b ⟨1, by decide⟩ with ⟨v1, hv1⟩
     have h0c : v0 = 0 ∨ v0 = 1 := by omega
@@ -565,11 +419,11 @@ def w3ef_w2StateFactor {N : Nat} (step : Fin N → Bool → Fin 2 → Fin 2)
 
 /-- Outer sign coefficient `σ_k ∈ {-1, +1}` for the `k`-th CP term of `Z_N(x)`. -/
 def w3ef_w2StateCoeff {N : Nat} (s0 : Fin 2) (k : Fin (N + 1)) : Int :=
-  if k.val = 0 then w3ef_stateSign s0 else 1
+  if k.val = 0 then width2Sign s0 else 1
 
 theorem w3ef_w2StateFactor_abs_le_one {N : Nat} (step : Fin N → Bool → Fin 2 → Fin 2)
     (k : Fin (N + 1)) (j : Fin N) (b : Bool) :
-    w3ef_abs (w3ef_w2StateFactor step k j b) ≤ 1 := by
+    intAbs (w3ef_w2StateFactor step k j b) ≤ 1 := by
   unfold w3ef_w2StateFactor
   split
   · exact w3ef_w2Slope_abs_le_one (step j) b
@@ -580,8 +434,8 @@ theorem w3ef_w2StateFactor_abs_le_one {N : Nat} (step : Fin N → Bool → Fin 2
       · exact w3ef_w2Slope_abs_le_one (step j) b
 
 theorem w3ef_w2StateCoeff_abs_le_one {N : Nat} (s0 : Fin 2) (k : Fin (N + 1)) :
-    w3ef_abs (w3ef_w2StateCoeff s0 k) ≤ 1 := by
-  unfold w3ef_w2StateCoeff w3ef_stateSign w3ef_abs intAbs
+    intAbs (w3ef_w2StateCoeff s0 k) ≤ 1 := by
+  unfold w3ef_w2StateCoeff width2Sign intAbs
   split
   · rcases s0 with ⟨v, hv⟩
     have : v = 0 ∨ v = 1 := by omega
@@ -591,7 +445,7 @@ theorem w3ef_w2StateCoeff_abs_le_one {N : Nat} (s0 : Fin 2) (k : Fin (N + 1)) :
 /-- Exact unrolling of the width-2 affine recurrence into `N + 1` rank-1 tensor products. -/
 theorem w3ef_width2_stateSign_cp_decomp :
     {N : Nat} → (s0 : Fin 2) → (step : Fin N → Bool → Fin 2 → Fin 2) → (x : Fin N → Bool) →
-    w3ef_stateSign (w3ef_evalState s0 step x) =
+    width2Sign (w3ef_evalState s0 step x) =
       finSum (fun k : Fin (N + 1) =>
         w3ef_w2StateCoeff s0 k * w3ef_finProd (fun j : Fin N => w3ef_w2StateFactor step k j (x j)))
   | 0, s0, _, _ => by
@@ -657,7 +511,7 @@ theorem w3ef_width2_stateSign_cp_decomp :
 /-- Output decomposition `bsign (out s) = c_out + m_out * (-1)^s` for width 2. -/
 theorem w3ef_width2_out_cases (out : Fin 2 → Bool) :
     (∀ s : Fin 2, bsign (out s) = bsign (out ⟨0, by decide⟩)) ∨
-    (∀ s : Fin 2, bsign (out s) = bsign (out ⟨0, by decide⟩) * w3ef_stateSign s) := by
+    (∀ s : Fin 2, bsign (out s) = bsign (out ⟨0, by decide⟩) * width2Sign s) := by
   have hcase : ∀ s : Fin 2, s = ⟨0, by decide⟩ ∨ s = ⟨1, by decide⟩ := by
     intro ⟨v, hv⟩
     have : v = 0 ∨ v = 1 := by omega
@@ -683,15 +537,15 @@ theorem w3ef_width2_out_cases (out : Fin 2 → Bool) :
     `(-1)^{P(x)} = ∑_{k=0}^N σ_k ∏_{j=0}^{N-1} φ_{k, j}(x_j)` with `|σ_k| ≤ 1` and `|φ_{k, j}(b)| ≤ 1`. -/
 theorem w3ef_width2_cp_rank_le_succ {N : Nat} (P : W3efROBP N 2) :
     ∃ (σ : Fin (N + 1) → Int) (φ : Fin (N + 1) → Fin N → Bool → Int),
-      (∀ k, w3ef_abs (σ k) ≤ 1) ∧
-      (∀ k j b, w3ef_abs (φ k j b) ≤ 1) ∧
+      (∀ k, intAbs (σ k) ≤ 1) ∧
+      (∀ k j b, intAbs (φ k j b) ≤ 1) ∧
       (∀ x : Fin N → Bool,
         bsign (w3ef_eval P x) = finSum (fun k => σ k * w3ef_finProd (fun j => φ k j (x j)))) := by
   rcases w3ef_width2_out_cases P.out with hconst | hprop
   · refine ⟨fun k => if k.val = 0 then bsign (P.out ⟨0, by decide⟩) else 0,
             fun _ _ _ => 1, ?_, ?_, ?_⟩
     · intro k; dsimp only; split
-      · rw [w3ef_abs_bsign]; exact Int.le_refl 1
+      · rw [intAbs_bsign]; exact Int.le_refl 1
       · exact (by decide : (0 : Int) ≤ 1)
     · intro _ _ _; exact Int.le_refl 1
     · intro x
@@ -712,7 +566,7 @@ theorem w3ef_width2_cp_rank_le_succ {N : Nat} (P : W3efROBP N 2) :
   · refine ⟨fun k => bsign (P.out ⟨0, by decide⟩) * w3ef_w2StateCoeff P.init k,
             w3ef_w2StateFactor P.step, ?_, ?_, ?_⟩
     · intro k
-      rw [w3ef_abs_mul, w3ef_abs_bsign, one_mul]
+      rw [intAbs_mul, intAbs_bsign, one_mul]
       exact w3ef_w2StateCoeff_abs_le_one P.init k
     · intro k j b
       exact w3ef_w2StateFactor_abs_le_one P.step k j b
@@ -728,7 +582,7 @@ private theorem w3ef_bsign_finXor_mul_finProd :
     bsign (finXor p) * w3ef_finProd q = w3ef_finProd (fun i => bsign (p i) * q i)
   | 0, _, _ => by simp [finXor, w3ef_finProd, bsign]
   | k + 1, p, q => by
-      simp only [finXor, w3ef_finProd, w3ef_bsign_xor]
+      simp only [finXor, w3ef_finProd, bsign_xor]
       rw [← w3ef_bsign_finXor_mul_finProd (fun i : Fin k => p i.castSucc) (fun i : Fin k => q i.castSucc)]
       poly_ring_r
 
@@ -749,24 +603,24 @@ theorem w3ef_walshUnnorm_rank1 {N : Nat} (ψ : Fin N → Bool → Int) (α : Fin
 
 /-- Every rank-1 tensor product with `|ψ j b| ≤ 1` has scaled Fourier `L_1`-norm `≤ 2^N`. -/
 theorem w3ef_fourierL1Scaled_rank1_le {N : Nat} (ψ : Fin N → Bool → Int)
-    (hψ : ∀ j b, w3ef_abs (ψ j b) ≤ 1) :
+    (hψ : ∀ j b, intAbs (ψ j b) ≤ 1) :
     w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => ψ j (x j))) ≤ ((2 ^ N : Nat) : Int) := by
   unfold w3ef_fourierL1Scaled
   have h1 : (fun α : Fin N → Bool =>
-      w3ef_abs (w3ef_walshUnnorm (fun x => w3ef_finProd (fun j => ψ j (x j))) α)) =
+      intAbs (w3ef_walshUnnorm (fun x => w3ef_finProd (fun j => ψ j (x j))) α)) =
       (fun α : Fin N → Bool =>
-        w3ef_finProd (fun j => w3ef_abs (ψ j false + bsign (α j) * ψ j true))) := by
+        w3ef_finProd (fun j => intAbs (ψ j false + bsign (α j) * ψ j true))) := by
     funext α
     rw [w3ef_walshUnnorm_rank1, w3ef_finProd_abs]
-  rw [h1, w3ef_cubeSum_finProd (fun j b => w3ef_abs (ψ j false + bsign b * ψ j true))]
+  rw [h1, w3ef_cubeSum_finProd (fun j b => intAbs (ψ j false + bsign b * ψ j true))]
   have h2 : w3ef_finProd (fun j : Fin N =>
-      w3ef_abs (ψ j false + bsign false * ψ j true) +
-      w3ef_abs (ψ j false + bsign true * ψ j true)) ≤
+      intAbs (ψ j false + bsign false * ψ j true) +
+      intAbs (ψ j false + bsign true * ψ j true)) ≤
       w3ef_finProd (fun _ : Fin N => (2 : Int)) := by
     apply w3ef_finProd_le_finProd
     · intro j
-      have ha := w3ef_abs_nonneg (ψ j false + bsign false * ψ j true)
-      have hb := w3ef_abs_nonneg (ψ j false + bsign true * ψ j true)
+      have ha := intAbs_nonneg (ψ j false + bsign false * ψ j true)
+      have hb := intAbs_nonneg (ψ j false + bsign true * ψ j true)
       omega
     · intro j
       have h0 := hψ j false
@@ -805,36 +659,36 @@ theorem w3ef_width2_fourier_l1_le_succ {N : Nat} (P : W3efROBP N 2) :
       funext x
       rw [hdecomp x, ← finSum_mul_left]
       apply finSum_congr; intro k; poly_ring_r
-    rw [hpt, w3ef_cubeSum_finSum_comm]
+    rw [hpt, cubeSum_finSum_comm]
     apply finSum_congr; intro k
     rw [cubeSum_mul_left]
   calc w3ef_fourierL1Scaled (fun x => bsign (w3ef_eval P x))
-      = cubeSum (fun α => w3ef_abs (finSum (fun k : Fin (N + 1) =>
+      = cubeSum (fun α => intAbs (finSum (fun k : Fin (N + 1) =>
           σ k * w3ef_walshUnnorm (fun x => w3ef_finProd (fun j => φ k j (x j))) α))) := by
         unfold w3ef_fourierL1Scaled
-        apply w3ef_cubeSum_congr; intro α; rw [hwalsh α]
+        apply cubeSum_congr; intro α; rw [hwalsh α]
     _ ≤ cubeSum (fun α => finSum (fun k : Fin (N + 1) =>
-          w3ef_abs (σ k * w3ef_walshUnnorm (fun x => w3ef_finProd (fun j => φ k j (x j))) α))) := by
-        apply w3ef_cubeSum_le_cubeSum; intro α
-        exact w3ef_abs_finSum_le _
+          intAbs (σ k * w3ef_walshUnnorm (fun x => w3ef_finProd (fun j => φ k j (x j))) α))) := by
+        apply cubeSum_le_cubeSum_int; intro α
+        exact finSum_intAbs_le _
     _ = finSum (fun k : Fin (N + 1) =>
-          w3ef_abs (σ k) * w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => φ k j (x j)))) := by
-        rw [w3ef_cubeSum_finSum_comm]
+          intAbs (σ k) * w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => φ k j (x j)))) := by
+        rw [cubeSum_finSum_comm]
         apply finSum_congr; intro k
         unfold w3ef_fourierL1Scaled
         rw [← cubeSum_mul_left]
-        apply w3ef_cubeSum_congr; intro α
-        exact w3ef_abs_mul _ _
+        apply cubeSum_congr; intro α
+        exact intAbs_mul _ _
     _ ≤ finSum (fun _ : Fin (N + 1) => ((2 ^ N : Nat) : Int)) := by
-        apply w3ef_finSum_le_finSum; intro k
+        apply finSum_int_le_of_le; intro k
         have h1 := hσ k
         have h2 := w3ef_fourierL1Scaled_rank1_le (φ k) (hφ k)
         have h3 : 0 ≤ w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => φ k j (x j))) := by
           unfold w3ef_fourierL1Scaled
-          have hz : cubeSum (fun _ : Fin N → Bool => (0 : Int)) = 0 := w3ef_cubeSum_zero
+          have hz : cubeSum (fun _ : Fin N → Bool => (0 : Int)) = 0 := cubeSum_zero_const
           rw [← hz]
-          exact w3ef_cubeSum_le_cubeSum (fun α => w3ef_abs_nonneg _)
-        calc w3ef_abs (σ k) * w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => φ k j (x j)))
+          exact cubeSum_le_cubeSum_int (fun α => intAbs_nonneg _)
+        calc intAbs (σ k) * w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => φ k j (x j)))
             ≤ 1 * w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => φ k j (x j))) :=
               Int.mul_le_mul_of_nonneg_right h1 h3
           _ = w3ef_fourierL1Scaled (fun x => w3ef_finProd (fun j => φ k j (x j))) := one_mul _
@@ -845,7 +699,7 @@ theorem w3ef_width2_fourier_l1_le_succ {N : Nat} (P : W3efROBP N 2) :
     For every width-2 ROBP `P` and every Boolean function `g : (Fin N → Bool) → Bool` whatsoever,
     `|S(P, g)| ≤ (N + 1) · 2^N` (equivalently `|Φ(P, g)| ≤ (N + 1) · 2^{-N/2}`). -/
 theorem w3ef_width2_forrelation_bound {N : Nat} (P : W3efROBP N 2) (g : (Fin N → Bool) → Bool) :
-    w3ef_abs (w3ef_forrSum (w3ef_eval P) g) ≤ ((N + 1 : Nat) : Int) * ((2 ^ N : Nat) : Int) :=
+    intAbs (w3ef_forrSum (w3ef_eval P) g) ≤ ((N + 1 : Nat) : Int) * ((2 ^ N : Nat) : Int) :=
   Int.le_trans (w3ef_forrSum_le_fourierL1 (w3ef_eval P) g) (w3ef_width2_fourier_l1_le_succ P)
 
 /-- Transfer-vector propagation of a rank-1 weight vector `w : Fin N → Bool → Int` through a
@@ -932,19 +786,6 @@ theorem w3ef_weightedROBPVec_dot_eq :
       rw [hdist, finSum_add, finSum_single_right, finSum_single_right]
       poly_ring_r
 
-private def w3ef_swapFin {n : Nat} (a b x : Fin n) : Fin n :=
-  if x = a then b else if x = b then a else x
-
-private theorem w3ef_swapFin_involutive {n : Nat} (a b x : Fin n) :
-    w3ef_swapFin a b (w3ef_swapFin a b x) = x := by
-  unfold w3ef_swapFin
-  by_cases hxa : x = a
-  · subst hxa
-    by_cases hab : x = b <;> simp [hab, Ne.symm]
-  · by_cases hxb : x = b
-    · subst hxb; simp [hxa]
-    · simp [hxa, hxb]
-
 private theorem w3ef_finProd_replace_mul {R : Type} [CommRingOps R] :
     {n : Nat} → (f : Fin n → R) → (k : Fin n) → (c d : R) →
     w3ef_finProd (fun i => if i = k then c else f i) * d =
@@ -981,21 +822,21 @@ private theorem w3ef_finProd_replace_mul {R : Type} [CommRingOps R] :
 
 private theorem w3ef_finProd_swap_last {R : Type} [CommRingOps R] {n : Nat}
     (f : Fin (n + 1) → R) (p : Fin (n + 1)) :
-    w3ef_finProd (fun i => f (w3ef_swapFin p (Fin.last n) i)) = w3ef_finProd f := by
+    w3ef_finProd (fun i => f (swapFin p (Fin.last n) i)) = w3ef_finProd f := by
   refine Fin.lastCases ?_ (fun j => ?_) p
   · apply w3ef_finProd_congr; intro i
-    unfold w3ef_swapFin
+    unfold swapFin
     by_cases h : i = Fin.last n
     · subst h; simp
     · simp [h]
   · simp only [w3ef_finProd]
-    have hlast : w3ef_swapFin j.castSucc (Fin.last n) (Fin.last n) = j.castSucc := by
-      unfold w3ef_swapFin
+    have hlast : swapFin j.castSucc (Fin.last n) (Fin.last n) = j.castSucc := by
+      unfold swapFin
       simp [(Fin.castSucc_ne_last j).symm]
-    have hpre : (fun i : Fin n => f (w3ef_swapFin j.castSucc (Fin.last n) i.castSucc)) =
+    have hpre : (fun i : Fin n => f (swapFin j.castSucc (Fin.last n) i.castSucc)) =
         (fun i : Fin n => if i = j then f (Fin.last n) else f i.castSucc) := by
       funext i
-      unfold w3ef_swapFin
+      unfold swapFin
       by_cases hij : i = j
       · subst hij; simp
       · have hne1 : i.castSucc ≠ j.castSucc := fun h => hij (Fin.castSucc_inj.mp h)
@@ -1020,15 +861,15 @@ theorem w3ef_finProd_bijection {R : Type} [CommRingOps R] :
   | 0, _, _, _, _, _ => rfl
   | n + 1, π, πInv, hleft, hright, a => by
       let p : Fin (n + 1) := π (Fin.last n)
-      let σ : Fin (n + 1) → Fin (n + 1) := w3ef_swapFin p (Fin.last n)
+      let σ : Fin (n + 1) → Fin (n + 1) := swapFin p (Fin.last n)
       let π1 : Fin (n + 1) → Fin (n + 1) := fun i => σ (π i)
       let π1Inv : Fin (n + 1) → Fin (n + 1) := fun j => πInv (σ j)
       have hπ1_last : π1 (Fin.last n) = Fin.last n := by
-        dsimp [π1, σ, p, w3ef_swapFin]; simp
+        dsimp [π1, σ, p, swapFin]; simp
       have hπ1_left : ∀ i, π1Inv (π1 i) = i := by
-        intro i; dsimp [π1, π1Inv, σ]; rw [w3ef_swapFin_involutive, hleft]
+        intro i; dsimp [π1, π1Inv, σ]; rw [swapFin_involutive, hleft]
       have hπ1_right : ∀ j, π1 (π1Inv j) = j := by
-        intro j; dsimp [π1, π1Inv, σ]; rw [hright, w3ef_swapFin_involutive]
+        intro j; dsimp [π1, π1Inv, σ]; rw [hright, swapFin_involutive]
       have hπ1_lt : ∀ i : Fin n, (π1 i.castSucc).val < n := by
         intro i
         have hne : π1 i.castSucc ≠ Fin.last n := by
@@ -1065,7 +906,7 @@ theorem w3ef_finProd_bijection {R : Type} [CommRingOps R] :
         rw [hρ_cast, hρInv_cast, hπ1_right]
       let b : Fin (n + 1) → R := fun j => a (σ j)
       have ha_eq : (fun r : Fin (n + 1) => a (π r)) = (fun r : Fin (n + 1) => b (π1 r)) := by
-        funext r; dsimp [b, π1, σ]; rw [w3ef_swapFin_involutive]
+        funext r; dsimp [b, π1, σ]; rw [swapFin_involutive]
       rw [ha_eq]
       simp only [w3ef_finProd, hπ1_last]
       have hpre : (fun r : Fin n => b (π1 r.castSucc)) = (fun r : Fin n => b (ρ r).castSucc) := by
@@ -1114,123 +955,6 @@ theorem w3ef_rank1_permuted_forr_eq {N w : Nat}
     (fun r b => ψ (π r) false + bsign b * ψ (π r) true) (fun s => bsign (Q.out s))
 
 /-! ### Section 2: Part 2 — Width-`(3, 3)` Read-Once CNF `× V_copy^⊥` Exact `#SAT` / `GapP` Identity (`Theorem 1.2`) -/
-
-private theorem w3ef_finXor_replace_xor :
-    {n : Nat} → (f : Fin n → Bool) → (k : Fin n) → (c d : Bool) →
-    xor (finXor (fun i => if i = k then c else f i)) d =
-    xor (finXor (fun i => if i = k then d else f i)) c
-  | 0, _, k, _, _ => k.elim0
-  | n + 1, f, k, c, d => by
-      simp only [finXor]
-      refine Fin.lastCases ?_ (fun j => ?_) k
-      · simp only [↓reduceIte]
-        have h1 : (fun i : Fin n => if i.castSucc = Fin.last n then c else f i.castSucc) =
-            (fun i : Fin n => f i.castSucc) := by
-          funext i; simp [Fin.castSucc_ne_last i]
-        have h2 : (fun i : Fin n => if i.castSucc = Fin.last n then d else f i.castSucc) =
-            (fun i : Fin n => f i.castSucc) := by
-          funext i; simp [Fin.castSucc_ne_last i]
-        rw [h1, h2]
-        cases finXor (fun i : Fin n => f i.castSucc) <;> cases c <;> cases d <;> rfl
-      · simp only [(Fin.castSucc_ne_last j).symm, ↓reduceIte]
-        have h1 : (fun i : Fin n => if i.castSucc = j.castSucc then c else f i.castSucc) =
-            (fun i : Fin n => if i = j then c else f i.castSucc) := by
-          funext i; simp [Fin.castSucc_inj]
-        have h2 : (fun i : Fin n => if i.castSucc = j.castSucc then d else f i.castSucc) =
-            (fun i : Fin n => if i = j then d else f i.castSucc) := by
-          funext i; simp [Fin.castSucc_inj]
-        rw [h1, h2]
-        have ih := w3ef_finXor_replace_xor (fun i : Fin n => f i.castSucc) j c d
-        have hswap : ∀ a b e : Bool, xor (xor a b) e = xor (xor a e) b := by
-          intro a b e; cases a <;> cases b <;> cases e <;> rfl
-        rw [hswap _ (f (Fin.last n)) d, ih, hswap _ c (f (Fin.last n))]
-
-private theorem w3ef_finXor_swap_last {n : Nat} (f : Fin (n + 1) → Bool) (p : Fin (n + 1)) :
-    finXor (fun i => f (w3ef_swapFin p (Fin.last n) i)) = finXor f := by
-  refine Fin.lastCases ?_ (fun j => ?_) p
-  · apply finXor_congr; intro i
-    unfold w3ef_swapFin
-    by_cases h : i = Fin.last n
-    · subst h; simp
-    · simp [h]
-  · simp only [finXor]
-    have hlast : w3ef_swapFin j.castSucc (Fin.last n) (Fin.last n) = j.castSucc := by
-      unfold w3ef_swapFin; simp [(Fin.castSucc_ne_last j).symm]
-    have hpre : (fun i : Fin n => f (w3ef_swapFin j.castSucc (Fin.last n) i.castSucc)) =
-        (fun i : Fin n => if i = j then f (Fin.last n) else f i.castSucc) := by
-      funext i
-      unfold w3ef_swapFin
-      by_cases hij : i = j
-      · subst hij; simp
-      · have hne1 : i.castSucc ≠ j.castSucc := fun h => hij (Fin.castSucc_inj.mp h)
-        simp [hij, hne1, Fin.castSucc_ne_last i]
-    rw [hlast, hpre]
-    have hrep := w3ef_finXor_replace_xor (fun i : Fin n => f i.castSucc) j (f (Fin.last n)) (f j.castSucc)
-    have hsame : (fun i : Fin n => if i = j then f j.castSucc else f i.castSucc) =
-        (fun i : Fin n => f i.castSucc) := by
-      funext i
-      by_cases hij : i = j
-      · subst hij; simp
-      · simp [hij]
-    rw [hsame] at hrep
-    exact hrep
-
-/-- Bijection invariance of `finXor` (`Classical.choice`-free). -/
-theorem w3ef_finXor_bijection :
-    {N : Nat} → (π πInv : Fin N → Fin N) →
-    (∀ i, πInv (π i) = i) → (∀ j, π (πInv j) = j) →
-    (a : Fin N → Bool) →
-    finXor (fun r => a (π r)) = finXor a
-  | 0, _, _, _, _, _ => rfl
-  | n + 1, π, πInv, hleft, hright, a => by
-      let p : Fin (n + 1) := π (Fin.last n)
-      let σ : Fin (n + 1) → Fin (n + 1) := w3ef_swapFin p (Fin.last n)
-      let π1 : Fin (n + 1) → Fin (n + 1) := fun i => σ (π i)
-      let π1Inv : Fin (n + 1) → Fin (n + 1) := fun j => πInv (σ j)
-      have hπ1_last : π1 (Fin.last n) = Fin.last n := by
-        dsimp [π1, σ, p, w3ef_swapFin]; simp
-      have hπ1_left : ∀ i, π1Inv (π1 i) = i := by
-        intro i; dsimp [π1, π1Inv, σ]; rw [w3ef_swapFin_involutive, hleft]
-      have hπ1_right : ∀ j, π1 (π1Inv j) = j := by
-        intro j; dsimp [π1, π1Inv, σ]; rw [hright, w3ef_swapFin_involutive]
-      have hπ1_lt : ∀ i : Fin n, (π1 i.castSucc).val < n := by
-        intro i
-        have hne : π1 i.castSucc ≠ Fin.last n := by
-          intro h
-          have h1 := congrArg π1Inv h
-          rw [hπ1_left, ← hπ1_last, hπ1_left] at h1
-          exact Fin.castSucc_ne_last i h1
-        have hlt := (π1 i.castSucc).isLt
-        have hne_val : (π1 i.castSucc).val ≠ n := by intro hv; apply hne; ext; exact hv
-        omega
-      have hπ1Inv_lt : ∀ j : Fin n, (π1Inv j.castSucc).val < n := by
-        intro j
-        have hne : π1Inv j.castSucc ≠ Fin.last n := by
-          intro h
-          have h1 := congrArg π1 h
-          rw [hπ1_right, hπ1_last] at h1
-          exact Fin.castSucc_ne_last j h1
-        have hlt := (π1Inv j.castSucc).isLt
-        have hne_val : (π1Inv j.castSucc).val ≠ n := by intro hv; apply hne; ext; exact hv
-        omega
-      let ρ : Fin n → Fin n := fun i => ⟨(π1 i.castSucc).val, hπ1_lt i⟩
-      let ρInv : Fin n → Fin n := fun j => ⟨(π1Inv j.castSucc).val, hπ1Inv_lt j⟩
-      have hρ_cast : ∀ i : Fin n, (ρ i).castSucc = π1 i.castSucc := by intro i; ext; rfl
-      have hρInv_cast : ∀ j : Fin n, (ρInv j).castSucc = π1Inv j.castSucc := by intro j; ext; rfl
-      have hρ_left : ∀ i, ρInv (ρ i) = i := by
-        intro i; apply Fin.castSucc_inj.mp; rw [hρInv_cast, hρ_cast, hπ1_left]
-      have hρ_right : ∀ j, ρ (ρInv j) = j := by
-        intro j; apply Fin.castSucc_inj.mp; rw [hρ_cast, hρInv_cast, hπ1_right]
-      let b : Fin (n + 1) → Bool := fun j => a (σ j)
-      have ha_eq : (fun r : Fin (n + 1) => a (π r)) = (fun r : Fin (n + 1) => b (π1 r)) := by
-        funext r; dsimp [b, π1, σ]; rw [w3ef_swapFin_involutive]
-      rw [ha_eq]
-      simp only [finXor, hπ1_last]
-      have hpre : (fun r : Fin n => b (π1 r.castSucc)) = (fun r : Fin n => b (ρ r).castSucc) := by
-        funext r; rw [hρ_cast]
-      rw [hpre, w3ef_finXor_bijection ρ ρInv hρ_left hρ_right (fun j : Fin n => b j.castSucc)]
-      change finXor b = finXor a
-      exact w3ef_finXor_swap_last a p
 
 /-- Explicit width-3 ROBP computing an arbitrary read-once CNF in clause order.
     States: `0` = alive (current clause unsat), `1` = alive (current clause sat), `2` = dead.
@@ -1619,7 +1343,7 @@ theorem w3ef_evenParityGroupsROBP_state_spec :
                 have := hall (Fin.last n) (Nat.le_of_lt_succ j.isLt)
                 rw [hend] at this; exact Bool.noConfusion this
               rw [decide_eq_false hnot]; rfl
-            rw [hz, finXor_const_false]
+            rw [hz, finXor_false]
           have hlast_par : w3ef_closedGroupParity isGroupEnd y (Fin.last n) =
               xor (w3ef_openGroupParity end' y') (y (Fin.last n)) := by
             unfold w3ef_closedGroupParity w3ef_openGroupParity
@@ -1711,15 +1435,11 @@ theorem w3ef_evenParityGroupsROBP_eval {n : Nat} (isGroupEnd : Fin (n + 1) → B
         have := hall (Fin.last n) (Nat.le_of_lt_succ j.isLt)
         rw [hLast] at this; exact Bool.noConfusion this
       simp [hnot]
-    rw [hz, finXor_const_false]
+    rw [hz, finXor_false]
   unfold w3ef_eval w3ef_evenParityGroupsROBP
   dsimp only
   rw [decide_eq_true_iff, hspec.1]
   exact ⟨fun h => h.1, fun h => ⟨h, hopen_false⟩⟩
-
-/-- Copy-subspace embedding `z ↦ (z_{varOf(0)}, …, z_{varOf(N-1)}) ∈ V_copy ⊆ F_2^N`. -/
-def w3ef_replicate {N V : Nat} (varOf : Fin N → Fin V) (z : Fin V → Bool) : Fin N → Bool :=
-  fun i => z (varOf i)
 
 /-- Parity syndrome of `y` on variable `v`: `⨁_{i : varOf(i) = v} y_i`. -/
 def w3ef_varGroupParity {N V : Nat} (varOf : Fin N → Fin V) (y : Fin N → Bool) (v : Fin V) : Bool :=
@@ -1728,10 +1448,6 @@ def w3ef_varGroupParity {N V : Nat} (varOf : Fin N → Fin V) (y : Fin N → Boo
 /-- Membership indicator for the dual copy subspace `V_copy^⊥ = {y : ∀ v, ⨁_{varOf i = v} y_i = 0}`. -/
 def w3ef_inDualCopy {N V : Nat} (varOf : Fin N → Fin V) (y : Fin N → Bool) : Bool :=
   decide (∀ v : Fin V, w3ef_varGroupParity varOf y v = false)
-
-/-- Exact satisfying-assignment count `#SAT(Ψ)` of a Boolean formula `Ψ` on `V` variables. -/
-def w3ef_satCount {V : Nat} (Ψ : (Fin V → Bool) → Bool) : Int :=
-  cubeSum (fun z : Fin V → Bool => if Ψ z then 1 else 0)
 
 /-- Grouping wire permutation bridge: when `π` groups all literal slots of each variable `v` into
     a contiguous block marked by `isGroupEnd`, the width-3 even-parity ROBP on `y ∘ π` computes
@@ -1779,7 +1495,7 @@ theorem w3ef_grouped_evenParityROBP_eq_inDualCopy {n V : Nat}
           · rw [decide_eq_false h1]
             simp [h]
       rw [hc]
-      exact w3ef_finXor_bijection π πInv hleft hright (fun i => if varOf i = varOf (π e) then y i else false)
+      exact finXor_bijection π πInv hleft hright (fun i => if varOf i = varOf (π e) then y i else false)
     constructor
     · intro h v
       obtain ⟨e, he, hv⟩ := hEndOfVar v
@@ -1798,8 +1514,8 @@ theorem w3ef_grouped_evenParityROBP_eq_inDualCopy {n V : Nat}
 /-- Exact adjoint dot-product identity: `replicate(z) · y = z · varGroupParity(y)`. -/
 theorem w3ef_bitVecDot_replicate {N V : Nat} (varOf : Fin N → Fin V)
     (z : Fin V → Bool) (y : Fin N → Bool) :
-    bitVecDot (w3ef_replicate varOf z) y = bitVecDot z (w3ef_varGroupParity varOf y) := by
-  unfold bitVecDot w3ef_replicate w3ef_varGroupParity
+    bitVecDot (reindexBits varOf z) y = bitVecDot z (w3ef_varGroupParity varOf y) := by
+  unfold bitVecDot reindexBits w3ef_varGroupParity
   have h1 : (fun v : Fin V => z v && finXor (fun i : Fin N => if varOf i = v then y i else false)) =
       (fun v : Fin V => finXor (fun i : Fin N => if varOf i = v then z v && y i else false)) := by
     funext v
@@ -1822,12 +1538,12 @@ theorem w3ef_bitVecDot_replicate {N V : Nat} (varOf : Fin N → Fin V)
 theorem w3ef_inDualCopy_walsh_expansion {R : Type} [CommRingOps R] {N V : Nat}
     (varOf : Fin N → Fin V) (y : Fin N → Bool) :
     CommRingOps.natCast (2 ^ V) * (if w3ef_inDualCopy varOf y then (1 : R) else 0) =
-      cubeSum (fun z : Fin V → Bool => (phaseR (bitVecDot (w3ef_replicate varOf z) y) : R)) := by
-  have hc : (fun z : Fin V → Bool => (phaseR (bitVecDot (w3ef_replicate varOf z) y) : R)) =
-      (fun z : Fin V → Bool => (phaseR (bitVecDot z (w3ef_varGroupParity varOf y)) : R)) := by
+      cubeSum (fun z : Fin V → Bool => (signR (bitVecDot (reindexBits varOf z) y) : R)) := by
+  have hc : (fun z : Fin V → Bool => (signR (bitVecDot (reindexBits varOf z) y) : R)) =
+      (fun z : Fin V → Bool => (signR (bitVecDot z (w3ef_varGroupParity varOf y)) : R)) := by
     funext z; rw [w3ef_bitVecDot_replicate]
   rw [hc, w3ef_cubeSum_phaseR_dot]
-  have hiff : w3ef_varGroupParity varOf y = vecZero ↔ w3ef_inDualCopy varOf y = true := by
+  have hiff : w3ef_varGroupParity varOf y = zeroVec ↔ w3ef_inDualCopy varOf y = true := by
     unfold w3ef_inDualCopy
     rw [decide_eq_true_iff]
     constructor
@@ -1836,7 +1552,7 @@ theorem w3ef_inDualCopy_walsh_expansion {R : Type} [CommRingOps R] {N V : Nat}
   by_cases h : w3ef_inDualCopy varOf y = true
   · have h0 := hiff.mpr h
     simp only [h, h0, ↓reduceIte, mul_one]
-  · have h0 : w3ef_varGroupParity varOf y ≠ vecZero := fun heq => h (hiff.mp heq)
+  · have h0 : w3ef_varGroupParity varOf y ≠ zeroVec := fun heq => h (hiff.mp heq)
     simp only [h, h0, Bool.false_eq_true, ↓reduceIte, mul_zero]
 
 /-- **Theorem 1.2(1) Ring Form (`w3ef_width3_cnf_dualCopy_ring_identity`)**:
@@ -1849,164 +1565,164 @@ theorem w3ef_width3_cnf_dualCopy_ring_identity {R : Type} [CommRingOps R] {N V :
     (f : (Fin N → Bool) → Bool) :
     CommRingOps.natCast (2 ^ V) *
       cubeSum (fun x : Fin N → Bool => cubeSum (fun y : Fin N → Bool =>
-        (phaseR (xor (xor (f x) (bitVecDot x y)) (w3ef_inDualCopy varOf y)) : R))) =
+        (signR (xor (xor (f x) (bitVecDot x y)) (w3ef_inDualCopy varOf y)) : R))) =
     CommRingOps.natCast (4 * 2 ^ N) *
-      cubeSum (fun z : Fin V → Bool => if f (w3ef_replicate varOf z) then (1 : R) else 0) -
+      cubeSum (fun z : Fin V → Bool => if f (reindexBits varOf z) then (1 : R) else 0) -
     CommRingOps.natCast (2 ^ V * 2 ^ N) *
-      (1 + (if f (w3ef_replicate varOf vecZero) then (1 + 1 : R) else 0)) := by
+      (1 + (if f (reindexBits varOf zeroVec) then (1 + 1 : R) else 0)) := by
   let indA : (Fin N → Bool) → R := fun x => if f x then 1 else 0
   let indB : (Fin N → Bool) → R := fun y => if w3ef_inDualCopy varOf y then 1 else 0
-  have hphaseA : ∀ x : Fin N → Bool, (phaseR (f x) : R) = 1 - (1 + 1) * indA x := by
+  have hphaseA : ∀ x : Fin N → Bool, (signR (f x) : R) = 1 - (1 + 1) * indA x := by
     intro x; dsimp [indA]; cases f x
-    · simp only [phaseR_false, Bool.false_eq_true, ↓reduceIte, mul_zero, sub_zero]
-    · simp only [phaseR_true, ↓reduceIte, mul_one]
+    · simp only [signR_false, Bool.false_eq_true, ↓reduceIte, mul_zero, sub_zero]
+    · simp only [signR_true, ↓reduceIte, mul_one]
       have hsub : (1 : R) - (1 + 1) = -1 := by poly_ring_r
       exact hsub.symm
-  have hphaseB : ∀ y : Fin N → Bool, (phaseR (w3ef_inDualCopy varOf y) : R) = 1 - (1 + 1) * indB y := by
+  have hphaseB : ∀ y : Fin N → Bool, (signR (w3ef_inDualCopy varOf y) : R) = 1 - (1 + 1) * indB y := by
     intro y; dsimp [indB]; cases w3ef_inDualCopy varOf y
-    · simp only [phaseR_false, Bool.false_eq_true, ↓reduceIte, mul_zero, sub_zero]
-    · simp only [phaseR_true, ↓reduceIte, mul_one]
+    · simp only [signR_false, Bool.false_eq_true, ↓reduceIte, mul_zero, sub_zero]
+    · simp only [signR_true, ↓reduceIte, mul_one]
       have hsub : (1 : R) - (1 + 1) = -1 := by poly_ring_r
       exact hsub.symm
-  have hindB0 : indB vecZero = 1 := by
+  have hindB0 : indB zeroVec = 1 := by
     dsimp [indB]
-    have h0 : w3ef_inDualCopy varOf vecZero = true := by
+    have h0 : w3ef_inDualCopy varOf zeroVec = true := by
       unfold w3ef_inDualCopy w3ef_varGroupParity
       rw [decide_eq_true_iff]; intro v
-      have hz : (fun i : Fin N => if varOf i = v then vecZero i else false) = (fun _ => false) := by
-        funext i; by_cases h : varOf i = v <;> simp [h, vecZero, zeroVec]
-      rw [hz, finXor_const_false]
+      have hz : (fun i : Fin N => if varOf i = v then zeroVec i else false) = (fun _ => false) := by
+        funext i; by_cases h : varOf i = v <;> simp [h, zeroVec, zeroVec]
+      rw [hz, finXor_false]
     simp [h0]
-  have hrep0 : w3ef_replicate varOf vecZero = vecZero := by
+  have hrep0 : reindexBits varOf zeroVec = zeroVec := by
     funext i; rfl
   -- Expand the inner double sum using `(-1)^f = 1 - 2·1_A`, `(-1)^g = 1 - 2·1_B`
   have hexpand :
       cubeSum (fun x : Fin N → Bool => cubeSum (fun y : Fin N → Bool =>
-        (phaseR (xor (xor (f x) (bitVecDot x y)) (w3ef_inDualCopy varOf y)) : R))) =
+        (signR (xor (xor (f x) (bitVecDot x y)) (w3ef_inDualCopy varOf y)) : R))) =
       CommRingOps.natCast (2 ^ N) -
-      (1 + 1) * CommRingOps.natCast (2 ^ N) * indA vecZero -
+      (1 + 1) * CommRingOps.natCast (2 ^ N) * indA zeroVec -
       (1 + 1) * CommRingOps.natCast (2 ^ N) +
       (1 + 1) * (1 + 1) *
-        cubeSum (fun x => indA x * cubeSum (fun y => indB y * phaseR (bitVecDot x y))) := by
+        cubeSum (fun x => indA x * cubeSum (fun y => indB y * signR (bitVecDot x y))) := by
     have hpt : (fun x : Fin N → Bool => cubeSum (fun y : Fin N → Bool =>
-        (phaseR (xor (xor (f x) (bitVecDot x y)) (w3ef_inDualCopy varOf y)) : R))) =
+        (signR (xor (xor (f x) (bitVecDot x y)) (w3ef_inDualCopy varOf y)) : R))) =
         (fun x : Fin N → Bool =>
-          cubeSum (fun y => (phaseR (bitVecDot x y) : R)) -
-          (1 + 1) * indA x * cubeSum (fun y => (phaseR (bitVecDot x y) : R)) -
-          (1 + 1) * cubeSum (fun y => indB y * phaseR (bitVecDot x y)) +
-          (1 + 1) * (1 + 1) * (indA x * cubeSum (fun y => indB y * phaseR (bitVecDot x y)))) := by
+          cubeSum (fun y => (signR (bitVecDot x y) : R)) -
+          (1 + 1) * indA x * cubeSum (fun y => (signR (bitVecDot x y) : R)) -
+          (1 + 1) * cubeSum (fun y => indB y * signR (bitVecDot x y)) +
+          (1 + 1) * (1 + 1) * (indA x * cubeSum (fun y => indB y * signR (bitVecDot x y)))) := by
       funext x
       have hin : (fun y : Fin N → Bool =>
-          (phaseR (xor (xor (f x) (bitVecDot x y)) (w3ef_inDualCopy varOf y)) : R)) =
+          (signR (xor (xor (f x) (bitVecDot x y)) (w3ef_inDualCopy varOf y)) : R)) =
           (fun y : Fin N → Bool =>
-            (phaseR (bitVecDot x y) : R) -
-            (1 + 1) * indA x * phaseR (bitVecDot x y) -
-            (1 + 1) * (indB y * phaseR (bitVecDot x y)) +
-            (1 + 1) * (1 + 1) * (indA x * (indB y * phaseR (bitVecDot x y)))) := by
+            (signR (bitVecDot x y) : R) -
+            (1 + 1) * indA x * signR (bitVecDot x y) -
+            (1 + 1) * (indB y * signR (bitVecDot x y)) +
+            (1 + 1) * (1 + 1) * (indA x * (indB y * signR (bitVecDot x y)))) := by
         funext y
-        rw [phaseR_xor, phaseR_xor, hphaseA x, hphaseB y]
+        rw [signR_xor, signR_xor, hphaseA x, hphaseB y]
         poly_ring_r
       rw [hin, cubeSum_add, cubeSum_sub, cubeSum_sub, cubeSum_mul_left, cubeSum_mul_left,
           cubeSum_mul_left, cubeSum_mul_left]
     rw [hpt, cubeSum_add, cubeSum_sub, cubeSum_sub]
-    have hT1 : cubeSum (fun x : Fin N → Bool => cubeSum (fun y : Fin N → Bool => (phaseR (bitVecDot x y) : R))) =
+    have hT1 : cubeSum (fun x : Fin N → Bool => cubeSum (fun y : Fin N → Bool => (signR (bitVecDot x y) : R))) =
         CommRingOps.natCast (2 ^ N) := by
-      have h1 : (fun x : Fin N → Bool => cubeSum (fun y : Fin N → Bool => (phaseR (bitVecDot x y) : R))) =
-          (fun x : Fin N → Bool => if x = vecZero then CommRingOps.natCast (2 ^ N) else 0) := by
+      have h1 : (fun x : Fin N → Bool => cubeSum (fun y : Fin N → Bool => (signR (bitVecDot x y) : R))) =
+          (fun x : Fin N → Bool => if x = zeroVec then CommRingOps.natCast (2 ^ N) else 0) := by
         funext x
-        have hc : (fun y : Fin N → Bool => (phaseR (bitVecDot x y) : R)) =
-            (fun y : Fin N → Bool => (phaseR (bitVecDot y x) : R)) := by
+        have hc : (fun y : Fin N → Bool => (signR (bitVecDot x y) : R)) =
+            (fun y : Fin N → Bool => (signR (bitVecDot y x) : R)) := by
           funext y; rw [bitVecDot_comm]
         rw [hc, w3ef_cubeSum_phaseR_dot]
-      rw [h1, w3ef_cubeSum_single]
+      rw [h1, cubeSum_single]
     have hT2 : cubeSum (fun x : Fin N → Bool =>
-        (1 + 1) * indA x * cubeSum (fun y : Fin N → Bool => (phaseR (bitVecDot x y) : R))) =
-        (1 + 1) * CommRingOps.natCast (2 ^ N) * indA vecZero := by
+        (1 + 1) * indA x * cubeSum (fun y : Fin N → Bool => (signR (bitVecDot x y) : R))) =
+        (1 + 1) * CommRingOps.natCast (2 ^ N) * indA zeroVec := by
       have h1 : (fun x : Fin N → Bool =>
-          (1 + 1) * indA x * cubeSum (fun y : Fin N → Bool => (phaseR (bitVecDot x y) : R))) =
+          (1 + 1) * indA x * cubeSum (fun y : Fin N → Bool => (signR (bitVecDot x y) : R))) =
           (fun x : Fin N → Bool =>
-            if x = vecZero then (1 + 1) * CommRingOps.natCast (2 ^ N) * indA vecZero else 0) := by
+            if x = zeroVec then (1 + 1) * CommRingOps.natCast (2 ^ N) * indA zeroVec else 0) := by
         funext x
-        have hc : (fun y : Fin N → Bool => (phaseR (bitVecDot x y) : R)) =
-            (fun y : Fin N → Bool => (phaseR (bitVecDot y x) : R)) := by
+        have hc : (fun y : Fin N → Bool => (signR (bitVecDot x y) : R)) =
+            (fun y : Fin N → Bool => (signR (bitVecDot y x) : R)) := by
           funext y; rw [bitVecDot_comm]
         rw [hc, w3ef_cubeSum_phaseR_dot]
-        by_cases hx : x = vecZero
+        by_cases hx : x = zeroVec
         · subst hx; simp only [↓reduceIte]; poly_ring_r
         · simp only [hx, ↓reduceIte, mul_zero]
-      rw [h1, w3ef_cubeSum_single]
+      rw [h1, cubeSum_single]
     have hT3 : cubeSum (fun x : Fin N → Bool =>
-        (1 + 1) * cubeSum (fun y : Fin N → Bool => indB y * phaseR (bitVecDot x y))) =
+        (1 + 1) * cubeSum (fun y : Fin N → Bool => indB y * signR (bitVecDot x y))) =
         (1 + 1) * CommRingOps.natCast (2 ^ N) := by
-      rw [cubeSum_mul_left, w3ef_cubeSum_comm]
-      have h1 : (fun y : Fin N → Bool => cubeSum (fun x : Fin N → Bool => indB y * phaseR (bitVecDot x y))) =
-          (fun y : Fin N → Bool => if y = vecZero then CommRingOps.natCast (2 ^ N) else 0) := by
+      rw [cubeSum_mul_left, cubeSum_comm]
+      have h1 : (fun y : Fin N → Bool => cubeSum (fun x : Fin N → Bool => indB y * signR (bitVecDot x y))) =
+          (fun y : Fin N → Bool => if y = zeroVec then CommRingOps.natCast (2 ^ N) else 0) := by
         funext y
         rw [cubeSum_mul_left, w3ef_cubeSum_phaseR_dot]
-        by_cases hy : y = vecZero
+        by_cases hy : y = zeroVec
         · subst hy; simp only [↓reduceIte, hindB0, one_mul]
         · simp only [hy, ↓reduceIte, mul_zero]
-      rw [h1, w3ef_cubeSum_single]
+      rw [h1, cubeSum_single]
     rw [hT1, hT2, hT3, cubeSum_mul_left]
   -- Evaluate the cross term multiplied by `2^V` via `w3ef_inDualCopy_walsh_expansion`
   have hcross : CommRingOps.natCast (2 ^ V) *
-      cubeSum (fun x => indA x * cubeSum (fun y => indB y * phaseR (bitVecDot x y))) =
+      cubeSum (fun x => indA x * cubeSum (fun y => indB y * signR (bitVecDot x y))) =
       CommRingOps.natCast (2 ^ N) *
-        cubeSum (fun z : Fin V → Bool => indA (w3ef_replicate varOf z)) := by
+        cubeSum (fun z : Fin V → Bool => indA (reindexBits varOf z)) := by
     rw [← cubeSum_mul_left]
     have h1 : (fun x : Fin N → Bool => CommRingOps.natCast (2 ^ V) *
-        (indA x * cubeSum (fun y : Fin N → Bool => indB y * phaseR (bitVecDot x y)))) =
+        (indA x * cubeSum (fun y : Fin N → Bool => indB y * signR (bitVecDot x y)))) =
         (fun x : Fin N → Bool => indA x *
           cubeSum (fun z : Fin V → Bool =>
             cubeSum (fun y : Fin N → Bool =>
-              (phaseR (bitVecDot y (vecXor (w3ef_replicate varOf z) x)) : R)))) := by
+              (signR (bitVecDot y (vecXor (reindexBits varOf z) x)) : R)))) := by
       funext x
       rw [mul_left_comm, ← cubeSum_mul_left]
       congr 1
-      have h2 : (fun y : Fin N → Bool => CommRingOps.natCast (2 ^ V) * (indB y * phaseR (bitVecDot x y))) =
+      have h2 : (fun y : Fin N → Bool => CommRingOps.natCast (2 ^ V) * (indB y * signR (bitVecDot x y))) =
           (fun y : Fin N → Bool =>
             cubeSum (fun z : Fin V → Bool =>
-              (phaseR (bitVecDot y (vecXor (w3ef_replicate varOf z) x)) : R))) := by
+              (signR (bitVecDot y (vecXor (reindexBits varOf z) x)) : R))) := by
         funext y
-        rw [← mul_assoc, w3ef_inDualCopy_walsh_expansion (R := R) varOf y, ← w3ef_cubeSum_mul_right]
-        apply w3ef_cubeSum_congr; intro z
-        rw [← phaseR_xor, bitVecDot_comm (w3ef_replicate varOf z) y, bitVecDot_comm x y,
-            ← w3ef_bitVecDot_xor_right]
-      rw [h2, w3ef_cubeSum_comm]
+        rw [← mul_assoc, w3ef_inDualCopy_walsh_expansion (R := R) varOf y, ← cubeSum_mul_right]
+        apply cubeSum_congr; intro z
+        rw [← signR_xor, bitVecDot_comm (reindexBits varOf z) y, bitVecDot_comm x y,
+            ← bitVecDot_xor_right]
+      rw [h2, cubeSum_comm]
     rw [h1]
     have h2 : (fun x : Fin N → Bool => indA x *
         cubeSum (fun z : Fin V → Bool =>
           cubeSum (fun y : Fin N → Bool =>
-            (phaseR (bitVecDot y (vecXor (w3ef_replicate varOf z) x)) : R)))) =
+            (signR (bitVecDot y (vecXor (reindexBits varOf z) x)) : R)))) =
         (fun x : Fin N → Bool => cubeSum (fun z : Fin V → Bool =>
-          if x = w3ef_replicate varOf z then CommRingOps.natCast (2 ^ N) * indA x else 0)) := by
+          if x = reindexBits varOf z then CommRingOps.natCast (2 ^ N) * indA x else 0)) := by
       funext x
       rw [← cubeSum_mul_left]
-      apply w3ef_cubeSum_congr; intro z
+      apply cubeSum_congr; intro z
       rw [w3ef_cubeSum_phaseR_dot]
-      have hiff : vecXor (w3ef_replicate varOf z) x = vecZero ↔ x = w3ef_replicate varOf z := by
+      have hiff : vecXor (reindexBits varOf z) x = zeroVec ↔ x = reindexBits varOf z := by
         constructor
         · intro h; funext i
           have hi := congrFun h i
-          dsimp [vecXor, vecZero, zeroVec] at hi
-          cases hx : x i <;> cases hz : w3ef_replicate varOf z i <;> rw [hx, hz] at hi <;> first | rfl | exact Bool.noConfusion hi
-        · intro h; subst h; funext i; dsimp [vecXor, vecZero, zeroVec]; cases w3ef_replicate varOf z i <;> rfl
-      by_cases hx : x = w3ef_replicate varOf z
+          dsimp [vecXor, zeroVec, zeroVec] at hi
+          cases hx : x i <;> cases hz : reindexBits varOf z i <;> rw [hx, hz] at hi <;> first | rfl | exact Bool.noConfusion hi
+        · intro h; subst h; funext i; dsimp [vecXor, zeroVec, zeroVec]; cases reindexBits varOf z i <;> rfl
+      by_cases hx : x = reindexBits varOf z
       · have h0 := hiff.mpr hx
         rw [h0]
         simp only [hx, ↓reduceIte, mul_comm]
-      · have h0 : vecXor (w3ef_replicate varOf z) x ≠ vecZero := fun heq => hx (hiff.mp heq)
+      · have h0 : vecXor (reindexBits varOf z) x ≠ zeroVec := fun heq => hx (hiff.mp heq)
         simp only [hx, h0, ↓reduceIte, mul_zero]
-    rw [h2, w3ef_cubeSum_comm, ← cubeSum_mul_left]
-    apply w3ef_cubeSum_congr; intro z
+    rw [h2, cubeSum_comm, ← cubeSum_mul_left]
+    apply cubeSum_congr; intro z
     have h3 : (fun x : Fin N → Bool =>
-        if x = w3ef_replicate varOf z then CommRingOps.natCast (2 ^ N) * indA x else (0 : R)) =
+        if x = reindexBits varOf z then CommRingOps.natCast (2 ^ N) * indA x else (0 : R)) =
         (fun x : Fin N → Bool =>
-          if x = w3ef_replicate varOf z then CommRingOps.natCast (2 ^ N) * indA (w3ef_replicate varOf z) else 0) := by
+          if x = reindexBits varOf z then CommRingOps.natCast (2 ^ N) * indA (reindexBits varOf z) else 0) := by
       funext x; split
       · rename_i hx; rw [hx]
       · rfl
-    rw [h3, w3ef_cubeSum_single]
+    rw [h3, cubeSum_single]
   -- Combine with algebra.
   have _ := hrep -- surjectivity witness used in the `Int` specialization for `V ≤ N`
   rw [hexpand]
@@ -2018,61 +1734,25 @@ theorem w3ef_width3_cnf_dualCopy_ring_identity {R : Type} [CommRingOps R] {N V :
     rw [this]
   have hVN : (CommRingOps.natCast (2 ^ V * 2 ^ N) : R) =
       CommRingOps.natCast (2 ^ V) * CommRingOps.natCast (2 ^ N) := natCast_mul _ _
-  have h2R : (if f (w3ef_replicate varOf vecZero) then (1 + 1 : R) else 0) =
-      (1 + 1) * indA vecZero := by
+  have h2R : (if f (reindexBits varOf zeroVec) then (1 + 1 : R) else 0) =
+      (1 + 1) * indA zeroVec := by
     rw [hrep0]; dsimp [indA]
-    cases f vecZero
+    cases f zeroVec
     · simp only [Bool.false_eq_true, ↓reduceIte, mul_zero]
     · simp only [↓reduceIte, mul_one]
   rw [h4, hVN, h2R]
   calc CommRingOps.natCast (2 ^ V) *
-        (CommRingOps.natCast (2 ^ N) - (1 + 1) * CommRingOps.natCast (2 ^ N) * indA vecZero -
+        (CommRingOps.natCast (2 ^ N) - (1 + 1) * CommRingOps.natCast (2 ^ N) * indA zeroVec -
           (1 + 1) * CommRingOps.natCast (2 ^ N) +
-          (1 + 1) * (1 + 1) * cubeSum (fun x => indA x * cubeSum (fun y => indB y * phaseR (bitVecDot x y))))
+          (1 + 1) * (1 + 1) * cubeSum (fun x => indA x * cubeSum (fun y => indB y * signR (bitVecDot x y))))
       = ((1 + 1) * (1 + 1)) * (CommRingOps.natCast (2 ^ V) *
-          cubeSum (fun x => indA x * cubeSum (fun y => indB y * phaseR (bitVecDot x y)))) -
-        CommRingOps.natCast (2 ^ V) * CommRingOps.natCast (2 ^ N) * (1 + (1 + 1) * indA vecZero) := by
+          cubeSum (fun x => indA x * cubeSum (fun y => indB y * signR (bitVecDot x y)))) -
+        CommRingOps.natCast (2 ^ V) * CommRingOps.natCast (2 ^ N) * (1 + (1 + 1) * indA zeroVec) := by
         poly_ring_r
     _ = ((1 + 1) * (1 + 1)) * CommRingOps.natCast (2 ^ N) *
-          cubeSum (fun z : Fin V → Bool => indA (w3ef_replicate varOf z)) -
-        CommRingOps.natCast (2 ^ V) * CommRingOps.natCast (2 ^ N) * (1 + (1 + 1) * indA vecZero) := by
+          cubeSum (fun z : Fin V → Bool => indA (reindexBits varOf z)) -
+        CommRingOps.natCast (2 ^ V) * CommRingOps.natCast (2 ^ N) * (1 + (1 + 1) * indA zeroVec) := by
         rw [hcross]; poly_ring_r
-
-/-- Constructive cardinality bound from an injective map `Fin V → Fin N` (`Classical.choice`-free). -/
-private theorem w3ef_le_of_fin_inj :
-    {V N : Nat} → (rep : Fin V → Fin N) → (∀ a b, rep a = rep b → a = b) → V ≤ N
-  | 0, _, _, _ => Nat.zero_le _
-  | _ + 1, 0, rep, _ => (rep ⟨0, Nat.zero_lt_succ _⟩).elim0
-  | v + 1, n + 1, rep, hinj => by
-      let p : Fin (n + 1) := rep (Fin.last v)
-      let σ : Fin (n + 1) → Fin (n + 1) := w3ef_swapFin p (Fin.last n)
-      have hlt : ∀ i : Fin v, (σ (rep i.castSucc)).val < n := by
-        intro i
-        have hne : σ (rep i.castSucc) ≠ Fin.last n := by
-          intro h
-          have h1 : rep i.castSucc = p := by
-            have := congrArg σ h
-            dsimp [σ] at this
-            rw [w3ef_swapFin_involutive] at this
-            have hs : w3ef_swapFin p (Fin.last n) (Fin.last n) = p := by
-              unfold w3ef_swapFin; by_cases hp : Fin.last n = p <;> simp [hp]
-            rw [hs] at this
-            exact this
-          exact Fin.castSucc_ne_last i (hinj i.castSucc (Fin.last v) h1)
-        have h := (σ (rep i.castSucc)).isLt
-        have hval : (σ (rep i.castSucc)).val ≠ n := fun hv => hne (Fin.ext hv)
-        omega
-      let rep' : Fin v → Fin n := fun i => ⟨(σ (rep i.castSucc)).val, hlt i⟩
-      have hinj' : ∀ a b, rep' a = rep' b → a = b := by
-        intro a b hab
-        have hval : (σ (rep a.castSucc)).val = (σ (rep b.castSucc)).val :=
-          congrArg (fun x : Fin n => x.val) hab
-        have h1 : σ (rep a.castSucc) = σ (rep b.castSucc) := Fin.ext hval
-        have h2 := congrArg σ h1
-        dsimp [σ] at h2
-        rw [w3ef_swapFin_involutive, w3ef_swapFin_involutive] at h2
-        exact Fin.castSucc_inj.mp (hinj a.castSucc b.castSucc h2)
-      exact Nat.succ_le_succ (w3ef_le_of_fin_inj rep' hinj')
 
 /-- **Theorem 1.2(1) (`w3ef_width3_cnf_dualCopy_exact_identity`)**:
     For any read-once CNF `f` on `N` literal occurrences over `V` variables (every variable occurring
@@ -2084,37 +1764,37 @@ theorem w3ef_width3_cnf_dualCopy_exact_identity {N V : Nat}
     (f gPerm : (Fin N → Bool) → Bool)
     (hg : ∀ y, gPerm y = w3ef_inDualCopy varOf y) :
     w3ef_forrSum f gPerm =
-      ((2 ^ (N - V + 2) : Nat) : Int) * w3ef_satCount (fun z => f (w3ef_replicate varOf z)) -
-      ((2 ^ N : Nat) : Int) * (1 + 2 * (if f (w3ef_replicate varOf vecZero) then (1 : Int) else 0)) := by
-  have hVN : V ≤ N := w3ef_le_of_fin_inj rep (fun a b hab => by
+      ((2 ^ (N - V + 2) : Nat) : Int) * cubeCount (fun z => f (reindexBits varOf z)) -
+      ((2 ^ N : Nat) : Int) * (1 + 2 * (if f (reindexBits varOf zeroVec) then (1 : Int) else 0)) := by
+  have hVN : V ≤ N := fin_card_le_of_inj rep (fun a b hab => by
     have := congrArg varOf hab; rwa [hrep a, hrep b] at this)
   have hring := w3ef_width3_cnf_dualCopy_ring_identity (R := Int) varOf rep hrep f
   have hforr : w3ef_forrSum f gPerm =
       cubeSum (fun x : Fin N → Bool => cubeSum (fun y : Fin N → Bool =>
-        (phaseR (xor (xor (f x) (bitVecDot x y)) (w3ef_inDualCopy varOf y)) : Int))) := by
+        (signR (xor (xor (f x) (bitVecDot x y)) (w3ef_inDualCopy varOf y)) : Int))) := by
     unfold w3ef_forrSum
-    apply w3ef_cubeSum_congr; intro x
-    apply w3ef_cubeSum_congr; intro y
+    apply cubeSum_congr; intro x
+    apply cubeSum_congr; intro y
     rw [hg y]
     cases xor (xor (f x) (bitVecDot x y)) (w3ef_inDualCopy varOf y) <;> rfl
   rw [← hforr] at hring
-  simp only [w3ef_natCast_int] at hring
+  simp only [CommRingOps.natCast_int] at hring
   have hpow : 2 ^ V * 2 ^ (N - V + 2) = 4 * 2 ^ N := by
     rw [← Nat.pow_add]
     have hexp : V + (N - V + 2) = N + 2 := by omega
     rw [hexp, Nat.pow_add]; omega
   have hpos : (0 : Int) < ((2 ^ V : Nat) : Int) := by
     have := Nat.two_pow_pos V; omega
-  have hsat_eq : cubeSum (fun z : Fin V → Bool => if f (w3ef_replicate varOf z) then (1 : Int) else 0) =
-      w3ef_satCount (fun z => f (w3ef_replicate varOf z)) := rfl
-  have hzero_eq : (if f (w3ef_replicate varOf vecZero) then (1 + 1 : Int) else 0) =
-      2 * (if f (w3ef_replicate varOf vecZero) then (1 : Int) else 0) := by
-    cases f (w3ef_replicate varOf vecZero) <;> rfl
+  have hsat_eq : cubeSum (fun z : Fin V → Bool => if f (reindexBits varOf z) then (1 : Int) else 0) =
+      cubeCount (fun z => f (reindexBits varOf z)) := rfl
+  have hzero_eq : (if f (reindexBits varOf zeroVec) then (1 + 1 : Int) else 0) =
+      2 * (if f (reindexBits varOf zeroVec) then (1 : Int) else 0) := by
+    cases f (reindexBits varOf zeroVec) <;> rfl
   rw [hsat_eq, hzero_eq] at hring
   have hmul_eq : ((2 ^ V : Nat) : Int) * w3ef_forrSum f gPerm =
       ((2 ^ V : Nat) : Int) *
-        (((2 ^ (N - V + 2) : Nat) : Int) * w3ef_satCount (fun z => f (w3ef_replicate varOf z)) -
-         ((2 ^ N : Nat) : Int) * (1 + 2 * (if f (w3ef_replicate varOf vecZero) then (1 : Int) else 0))) := by
+        (((2 ^ (N - V + 2) : Nat) : Int) * cubeCount (fun z => f (reindexBits varOf z)) -
+         ((2 ^ N : Nat) : Int) * (1 + 2 * (if f (reindexBits varOf zeroVec) then (1 : Int) else 0))) := by
     rw [hring]
     have h1 : ((4 * 2 ^ N : Nat) : Int) = ((2 ^ V : Nat) : Int) * ((2 ^ (N - V + 2) : Nat) : Int) := by
       rw [← hpow]; exact Int.natCast_mul _ _
@@ -2132,10 +1812,10 @@ theorem w3ef_gapP_cnf_selector_identity {N V : Nat} (hV : 2 ≤ V)
     (varOf : Fin N → Fin V) (rep : Fin V → Fin N) (hrep : ∀ v, varOf (rep v) = v)
     (f gPerm : (Fin N → Bool) → Bool) (hg : ∀ y, gPerm y = w3ef_inDualCopy varOf y)
     (gap : Int)
-    (hZero : f (w3ef_replicate varOf vecZero) = false)
-    (hCount : w3ef_satCount (fun z => f (w3ef_replicate varOf z)) = ((2 ^ (V - 2) : Nat) : Int) + gap) :
+    (hZero : f (reindexBits varOf zeroVec) = false)
+    (hCount : cubeCount (fun z => f (reindexBits varOf z)) = ((2 ^ (V - 2) : Nat) : Int) + gap) :
     w3ef_forrSum f gPerm = ((2 ^ (N - V + 2) : Nat) : Int) * gap := by
-  have hVN : V ≤ N := w3ef_le_of_fin_inj rep (fun a b hab => by
+  have hVN : V ≤ N := fin_card_le_of_inj rep (fun a b hab => by
     have := congrArg varOf hab; rwa [hrep a, hrep b] at this)
   rw [w3ef_width3_cnf_dualCopy_exact_identity varOf rep hrep f gPerm hg, hZero, hCount]
   have hpow : ((2 ^ (N - V + 2) : Nat) : Int) * ((2 ^ (V - 2) : Nat) : Int) = ((2 ^ N : Nat) : Int) := by
@@ -2170,13 +1850,13 @@ def w3ef_even3ROBP (V : Nat) : W3efROBP (3 * V) 3 :=
 theorem w3ef_pure_perm_vertexCover_identity {V : Nat}
     (varOf : Fin (3 * V) → Fin V) (rep : Fin V → Fin (3 * V)) (hrep : ∀ v, varOf (rep v) = v)
     (fOR2 gPerm : (Fin (3 * V) → Bool) → Bool)
-    (hfZero : fOR2 vecZero = false)
+    (hfZero : fOR2 zeroVec = false)
     (hg : ∀ y, gPerm y = w3ef_inDualCopy varOf y) :
     w3ef_forrSum fOR2 gPerm =
-      ((2 ^ (2 * V + 2) : Nat) : Int) * w3ef_satCount (fun z => fOR2 (w3ef_replicate varOf z)) -
+      ((2 ^ (2 * V + 2) : Nat) : Int) * cubeCount (fun z => fOR2 (reindexBits varOf z)) -
       ((2 ^ (3 * V) : Nat) : Int) := by
   have h := w3ef_width3_cnf_dualCopy_exact_identity varOf rep hrep fOR2 gPerm hg
-  have hrep0 : w3ef_replicate varOf vecZero = vecZero := funext (fun _ => rfl)
+  have hrep0 : reindexBits varOf zeroVec = zeroVec := funext (fun _ => rfl)
   rw [hrep0, hfZero] at h
   have hexp : 3 * V - V + 2 = 2 * V + 2 := by omega
   rw [hexp] at h
@@ -2194,7 +1874,7 @@ structure W3efVec where
 
 /-- `L_1`-norm `‖u‖_1 = |u_0| + |u_1| + |u_2|` on `Z^3`. -/
 def W3efVec.l1 (u : W3efVec) : Int :=
-  w3ef_abs u.v0 + w3ef_abs u.v1 + w3ef_abs u.v2
+  intAbs u.v0 + intAbs u.v1 + intAbs u.v2
 
 /-- Zero-sum hyperplane `W = {u ∈ Z^3 : u_0 + u_1 + u_2 = 0}`. -/
 def W3efVec.inW (u : W3efVec) : Prop :=
@@ -2212,39 +1892,39 @@ def W3efVec.dot (u v : W3efVec) : Int := u.v0 * v.v0 + u.v1 * v.v1 + u.v2 * v.v2
 
 theorem W3efVec.l1_nonneg (u : W3efVec) : 0 ≤ u.l1 := by
   unfold W3efVec.l1
-  have h0 := w3ef_abs_nonneg u.v0
-  have h1 := w3ef_abs_nonneg u.v1
-  have h2 := w3ef_abs_nonneg u.v2
+  have h0 := intAbs_nonneg u.v0
+  have h1 := intAbs_nonneg u.v1
+  have h2 := intAbs_nonneg u.v2
   omega
 
 theorem W3efVec.l1_neg (u : W3efVec) : u.neg.l1 = u.l1 := by
   unfold W3efVec.l1 W3efVec.neg
-  rw [w3ef_abs_neg, w3ef_abs_neg, w3ef_abs_neg]
+  rw [intAbs_neg, intAbs_neg, intAbs_neg]
 
 theorem W3efVec.l1_add_le (u v : W3efVec) : (u.add v).l1 ≤ u.l1 + v.l1 := by
   unfold W3efVec.l1 W3efVec.add
   dsimp only
-  have h0 := w3ef_abs_add_le u.v0 v.v0
-  have h1 := w3ef_abs_add_le u.v1 v.v1
-  have h2 := w3ef_abs_add_le u.v2 v.v2
+  have h0 := intAbs_add_le u.v0 v.v0
+  have h1 := intAbs_add_le u.v1 v.v1
+  have h2 := intAbs_add_le u.v2 v.v2
   omega
 
 theorem W3efVec.l1_smul {c : Int} (hc : 0 ≤ c) (u : W3efVec) : (u.smul c).l1 = c * u.l1 := by
   unfold W3efVec.l1 W3efVec.smul
   dsimp only
-  rw [w3ef_abs_mul, w3ef_abs_mul, w3ef_abs_mul, w3ef_abs_of_nonneg hc]
+  rw [intAbs_mul, intAbs_mul, intAbs_mul, intAbs_of_nonneg hc]
   poly_ring_r
 
 theorem W3efVec.abs_dot_bsign_le_l1 (u : W3efVec) (out : Fin 3 → Bool) :
-    w3ef_abs (u.dot ⟨bsign (out ⟨0, by decide⟩), bsign (out ⟨1, by decide⟩), bsign (out ⟨2, by decide⟩)⟩) ≤
+    intAbs (u.dot ⟨bsign (out ⟨0, by decide⟩), bsign (out ⟨1, by decide⟩), bsign (out ⟨2, by decide⟩)⟩) ≤
       u.l1 := by
   unfold W3efVec.dot W3efVec.l1
   dsimp only
-  have h1 := w3ef_abs_add_le (u.v0 * bsign (out ⟨0, by decide⟩) + u.v1 * bsign (out ⟨1, by decide⟩))
+  have h1 := intAbs_add_le (u.v0 * bsign (out ⟨0, by decide⟩) + u.v1 * bsign (out ⟨1, by decide⟩))
     (u.v2 * bsign (out ⟨2, by decide⟩))
-  have h2 := w3ef_abs_add_le (u.v0 * bsign (out ⟨0, by decide⟩)) (u.v1 * bsign (out ⟨1, by decide⟩))
-  rw [w3ef_abs_mul u.v2, w3ef_abs_bsign, mul_one] at h1
-  rw [w3ef_abs_mul u.v0, w3ef_abs_mul u.v1, w3ef_abs_bsign, w3ef_abs_bsign, mul_one, mul_one] at h2
+  have h2 := intAbs_add_le (u.v0 * bsign (out ⟨0, by decide⟩)) (u.v1 * bsign (out ⟨1, by decide⟩))
+  rw [intAbs_mul u.v2, intAbs_bsign, mul_one] at h1
+  rw [intAbs_mul u.v0, intAbs_mul u.v1, intAbs_bsign, intAbs_bsign, mul_one, mul_one] at h2
   omega
 
 /-- The 6 elements of the symmetric group `S_3` acting on `Fin 3`. -/
@@ -2303,25 +1983,25 @@ theorem w3ef_hexagon_decomp (u : W3efVec) (hW : u.inW) :
   · by_cases hb : 0 ≤ b
     · refine ⟨a, b, .p021, .p201, ha, hb, ?_, ?_⟩
       · simp [W3efPerm3.permVec, w3ef_uA, W3efVec.smul, W3efVec.add]; omega
-      · unfold W3efVec.l1; dsimp only; rw [w3ef_abs_of_nonneg ha, w3ef_abs_of_nonneg hb, w3ef_abs_of_nonpos (by omega)]; omega
+      · unfold W3efVec.l1; dsimp only; rw [intAbs_of_nonneg ha, intAbs_of_nonneg hb, intAbs_of_nonpos (by omega)]; omega
     · by_cases hc : 0 ≤ c
       · refine ⟨a, c, .p012, .p210, ha, hc, ?_, ?_⟩
         · simp [W3efPerm3.permVec, w3ef_uA, W3efVec.smul, W3efVec.add]; omega
-        · unfold W3efVec.l1; dsimp only; rw [w3ef_abs_of_nonneg ha, w3ef_abs_of_nonpos (by omega), w3ef_abs_of_nonneg hc]; omega
+        · unfold W3efVec.l1; dsimp only; rw [intAbs_of_nonneg ha, intAbs_of_nonpos (by omega), intAbs_of_nonneg hc]; omega
       · refine ⟨-b, -c, .p012, .p021, by omega, by omega, ?_, ?_⟩
         · simp [W3efPerm3.permVec, w3ef_uA, W3efVec.smul, W3efVec.add]; omega
-        · unfold W3efVec.l1; dsimp only; rw [w3ef_abs_of_nonneg ha, w3ef_abs_of_nonpos (by omega), w3ef_abs_of_nonpos (by omega)]; omega
+        · unfold W3efVec.l1; dsimp only; rw [intAbs_of_nonneg ha, intAbs_of_nonpos (by omega), intAbs_of_nonpos (by omega)]; omega
   · by_cases hb : 0 ≤ b
     · by_cases hc : 0 ≤ c
       · refine ⟨b, c, .p102, .p120, hb, hc, ?_, ?_⟩
         · simp [W3efPerm3.permVec, w3ef_uA, W3efVec.smul, W3efVec.add]; omega
-        · unfold W3efVec.l1; dsimp only; rw [w3ef_abs_of_nonpos (by omega), w3ef_abs_of_nonneg hb, w3ef_abs_of_nonneg hc]; omega
+        · unfold W3efVec.l1; dsimp only; rw [intAbs_of_nonpos (by omega), intAbs_of_nonneg hb, intAbs_of_nonneg hc]; omega
       · refine ⟨-a, -c, .p102, .p201, by omega, by omega, ?_, ?_⟩
         · simp [W3efPerm3.permVec, w3ef_uA, W3efVec.smul, W3efVec.add]; omega
-        · unfold W3efVec.l1; dsimp only; rw [w3ef_abs_of_nonpos (by omega), w3ef_abs_of_nonneg hb, w3ef_abs_of_nonpos (by omega)]; omega
+        · unfold W3efVec.l1; dsimp only; rw [intAbs_of_nonpos (by omega), intAbs_of_nonneg hb, intAbs_of_nonpos (by omega)]; omega
     · refine ⟨-a, -b, .p120, .p210, by omega, by omega, ?_, ?_⟩
       · simp [W3efPerm3.permVec, w3ef_uA, W3efVec.smul, W3efVec.add]; omega
-      · unfold W3efVec.l1; dsimp only; rw [w3ef_abs_of_nonpos (by omega), w3ef_abs_of_nonpos (by omega), w3ef_abs_of_nonneg (by omega)]; omega
+      · unfold W3efVec.l1; dsimp only; rw [intAbs_of_nonpos (by omega), intAbs_of_nonpos (by omega), intAbs_of_nonneg (by omega)]; omega
 
 /-- Transition map `T : Fin 3 → Fin 3` represented explicitly by its 3 outputs (`|T_3| = 27`). -/
 structure W3efMap3 where
@@ -2479,8 +2159,8 @@ theorem w3ef_step0_nonneg_l1 (L : W3efLayer3) {u : W3efVec} (h : u.nonneg) :
   unfold W3efVec.nonneg at h hn
   unfold W3efVec.l1 w3ef_step0 W3efVec.add at *
   dsimp only at *
-  rw [w3ef_abs_of_nonneg hn.1, w3ef_abs_of_nonneg hn.2.1, w3ef_abs_of_nonneg hn.2.2,
-      w3ef_abs_of_nonneg h.1, w3ef_abs_of_nonneg h.2.1, w3ef_abs_of_nonneg h.2.2]
+  rw [intAbs_of_nonneg hn.1, intAbs_of_nonneg hn.2.1, intAbs_of_nonneg hn.2.2,
+      intAbs_of_nonneg h.1, intAbs_of_nonneg h.2.1, intAbs_of_nonneg h.2.2]
   omega
 
 theorem w3ef_step1_nonneg_l1_le (L : W3efLayer3) {u : W3efVec} (h : u.nonneg) :
@@ -2492,13 +2172,13 @@ theorem w3ef_step1_nonneg_l1_le (L : W3efLayer3) {u : W3efVec} (h : u.nonneg) :
   unfold W3efVec.nonneg at h h0n h1n
   unfold W3efVec.l1 w3ef_step1 W3efVec.sub
   dsimp only
-  have ha0 := w3ef_abs_sub_le (w3ef_applyMap L.m0 u).v0 (w3ef_applyMap L.m1 u).v0
-  have ha1 := w3ef_abs_sub_le (w3ef_applyMap L.m0 u).v1 (w3ef_applyMap L.m1 u).v1
-  have ha2 := w3ef_abs_sub_le (w3ef_applyMap L.m0 u).v2 (w3ef_applyMap L.m1 u).v2
-  rw [w3ef_abs_of_nonneg h0n.1, w3ef_abs_of_nonneg h1n.1] at ha0
-  rw [w3ef_abs_of_nonneg h0n.2.1, w3ef_abs_of_nonneg h1n.2.1] at ha1
-  rw [w3ef_abs_of_nonneg h0n.2.2, w3ef_abs_of_nonneg h1n.2.2] at ha2
-  rw [w3ef_abs_of_nonneg h.1, w3ef_abs_of_nonneg h.2.1, w3ef_abs_of_nonneg h.2.2]
+  have ha0 := intAbs_sub_le (w3ef_applyMap L.m0 u).v0 (w3ef_applyMap L.m1 u).v0
+  have ha1 := intAbs_sub_le (w3ef_applyMap L.m0 u).v1 (w3ef_applyMap L.m1 u).v1
+  have ha2 := intAbs_sub_le (w3ef_applyMap L.m0 u).v2 (w3ef_applyMap L.m1 u).v2
+  rw [intAbs_of_nonneg h0n.1, intAbs_of_nonneg h1n.1] at ha0
+  rw [intAbs_of_nonneg h0n.2.1, intAbs_of_nonneg h1n.2.1] at ha1
+  rw [intAbs_of_nonneg h0n.2.2, intAbs_of_nonneg h1n.2.2] at ha2
+  rw [intAbs_of_nonneg h.1, intAbs_of_nonneg h.2.1, intAbs_of_nonneg h.2.2]
   omega
 
 theorem w3ef_step0_add (L : W3efLayer3) (u v : W3efVec) :
@@ -3600,7 +3280,7 @@ theorem w3ef_walshUnnorm_robp_eq_dot :
           funext x
           rw [w3ef_evalState_bsnoc]
           conv => lhs; rw [← bsnoc_eta α]
-          rw [w3ef_bitVecDot_bsnoc]; simp [α', step']
+          rw [bitVecDot_bsnoc]; simp [α', step']
         rw [hc]
         exact w3ef_walshUnnorm_robp_eq_dot s0 step' (fun s => out (step (Fin.last n) false s)) α'
       have h1 : cubeSum (fun x : Fin n → Bool =>
@@ -3614,7 +3294,7 @@ theorem w3ef_walshUnnorm_robp_eq_dot :
           funext x
           rw [w3ef_evalState_bsnoc]
           conv => lhs; rw [← bsnoc_eta α]
-          rw [w3ef_bitVecDot_bsnoc, Bool.true_and, w3ef_bsign_xor]
+          rw [bitVecDot_bsnoc, Bool.true_and, bsign_xor]
           dsimp [α', step']
           poly_ring_r
         rw [hc, cubeSum_mul_left]
@@ -3774,22 +3454,13 @@ theorem w3ef_branchL1Sum_inW_bound :
                 (fun j : Fin 3 => layers' (Fin.natAdd (3 * q + r) j)))
           ≤ cubeSum (fun αL : Fin (3 * q + r) → Bool =>
               22 * (w3ef_robpWalshVec u (fun i => layers' (Fin.castAdd 3 i)) αL).l1) :=
-            w3ef_cubeSum_le_cubeSum hstep
+            cubeSum_le_cubeSum_int hstep
         _ = 22 * w3ef_branchL1Sum u (fun i => layers' (Fin.castAdd 3 i)) := cubeSum_mul_left _ _
         _ ≤ 22 * ((if r = 0 then (1 : Int) else if r = 1 then 3 else 8) * (22 : Int) ^ q * u.l1) :=
             Int.mul_le_mul_of_nonneg_left
               (w3ef_branchL1Sum_inW_bound q hr u hW (fun i => layers' (Fin.castAdd 3 i))) (by omega)
         _ = (if r = 0 then (1 : Int) else if r = 1 then 3 else 8) * (22 : Int) ^ (q + 1) * u.l1 := by
             rw [Int.pow_succ]; poly_ring_r
-
-/-- Peeling 1 layer from the front of `w3ef_branchL1Sum`. -/
-private theorem w3ef_branchL1Sum_peel1 {m : Nat} (p : W3efVec) (layers : Fin (1 + m) → W3efLayer3) :
-    w3ef_branchL1Sum p layers =
-      w3ef_branchL1Sum (w3ef_step0 (layers ⟨0, by omega⟩) p) (fun j : Fin m => layers (Fin.natAdd 1 j)) +
-      w3ef_branchL1Sum (w3ef_step1 (layers ⟨0, by omega⟩) p) (fun j : Fin m => layers (Fin.natAdd 1 j)) := by
-  rw [w3ef_branchL1Sum_split (m := 1) (k := m) p layers]
-  simp only [cubeSum, w3ef_robpWalshVec, bsnoc_last]
-  rfl
 
 /-- Peeling 3 layers from the front of a nonnegative vector `p`:
     branch `(0,0,0)` stays nonnegative with `l1 = 8 * p.l1`, while the 7 nonzero branches lie in `W`
@@ -3954,7 +3625,7 @@ theorem w3ef_width3_fourier_l1_le {Q R : Nat} (hR : R < 3) (P : W3efROBP (3 * Q 
   have hle : w3ef_fourierL1Scaled (fun x => bsign (w3ef_eval P x)) ≤
       w3ef_branchL1Sum (w3ef_basisVec P.init) (w3ef_robpLayers P) := by
     unfold w3ef_fourierL1Scaled w3ef_branchL1Sum w3ef_eval w3ef_robpLayers
-    apply w3ef_cubeSum_le_cubeSum; intro α
+    apply cubeSum_le_cubeSum_int; intro α
     rw [w3ef_walshUnnorm_robp_eq_dot]
     exact W3efVec.abs_dot_bsign_le_l1 _ P.out
   have hb := w3ef_branchL1Sum_nonneg_bound Q hR (w3ef_basisVec P.init) (w3ef_basisVec_nonneg P.init) (w3ef_robpLayers P)
@@ -3977,16 +3648,16 @@ theorem w3ef_width3_forrelation_sixth_pow_decay {Q R : Nat} (hR : R < 3)
     (P : W3efROBP (3 * Q + R) 3) (g : (Fin (3 * Q + R) → Bool) → Bool) :
     49 * (128 : Int) ^ Q * ((2 ^ R : Nat) : Int) * (w3ef_forrSum (w3ef_eval P) g * w3ef_forrSum (w3ef_eval P) g) ≤
       1296 * (121 : Int) ^ Q * ((2 ^ (3 * (3 * Q + R)) : Nat) : Int) := by
-  have h1 : 7 * w3ef_abs (w3ef_forrSum (w3ef_eval P) g) ≤ 36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int) := by
+  have h1 : 7 * intAbs (w3ef_forrSum (w3ef_eval P) g) ≤ 36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int) := by
     have ha := w3ef_forrSum_le_fourierL1 (w3ef_eval P) g
     have hb := w3ef_width3_fourier_l1_le hR P
     omega
-  have hnn : 0 ≤ 7 * w3ef_abs (w3ef_forrSum (w3ef_eval P) g) := by
-    have := w3ef_abs_nonneg (w3ef_forrSum (w3ef_eval P) g); omega
-  have hsq : (7 * w3ef_abs (w3ef_forrSum (w3ef_eval P) g)) * (7 * w3ef_abs (w3ef_forrSum (w3ef_eval P) g)) ≤
+  have hnn : 0 ≤ 7 * intAbs (w3ef_forrSum (w3ef_eval P) g) := by
+    have := intAbs_nonneg (w3ef_forrSum (w3ef_eval P) g); omega
+  have hsq : (7 * intAbs (w3ef_forrSum (w3ef_eval P) g)) * (7 * intAbs (w3ef_forrSum (w3ef_eval P) g)) ≤
       (36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int)) * (36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int)) := by
-    calc (7 * w3ef_abs (w3ef_forrSum (w3ef_eval P) g)) * (7 * w3ef_abs (w3ef_forrSum (w3ef_eval P) g))
-        ≤ (7 * w3ef_abs (w3ef_forrSum (w3ef_eval P) g)) * (36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int)) :=
+    calc (7 * intAbs (w3ef_forrSum (w3ef_eval P) g)) * (7 * intAbs (w3ef_forrSum (w3ef_eval P) g))
+        ≤ (7 * intAbs (w3ef_forrSum (w3ef_eval P) g)) * (36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int)) :=
           Int.mul_le_mul_of_nonneg_left h1 hnn
       _ ≤ (36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int)) * (36 * (22 : Int) ^ Q * ((2 ^ R : Nat) : Int)) :=
           Int.mul_le_mul_of_nonneg_right h1 (Int.le_trans hnn h1)
@@ -3994,9 +3665,9 @@ theorem w3ef_width3_forrelation_sixth_pow_decay {Q R : Nat} (hR : R < 3)
     Int.mul_nonneg (w3ef_int_pow_nonneg (by omega) Q) (Int.natCast_nonneg (2 ^ R))
   have hmul := Int.mul_le_mul_of_nonneg_left hsq h128_nn
   have hlhs : ((128 : Int) ^ Q * ((2 ^ R : Nat) : Int)) *
-      ((7 * w3ef_abs (w3ef_forrSum (w3ef_eval P) g)) * (7 * w3ef_abs (w3ef_forrSum (w3ef_eval P) g))) =
+      ((7 * intAbs (w3ef_forrSum (w3ef_eval P) g)) * (7 * intAbs (w3ef_forrSum (w3ef_eval P) g))) =
       49 * (128 : Int) ^ Q * ((2 ^ R : Nat) : Int) * (w3ef_forrSum (w3ef_eval P) g * w3ef_forrSum (w3ef_eval P) g) := by
-    have habs := w3ef_abs_sq (w3ef_forrSum (w3ef_eval P) g)
+    have habs := intAbs_sq (w3ef_forrSum (w3ef_eval P) g)
     have h49 : ∀ x y z : Int, (x * y) * ((7 * z) * (7 * z)) = 49 * x * y * (z * z) := fun x y z => by poly_ring_r
     rw [h49, habs]
   have hrhs_pow : ∀ q : Nat, (128 : Int) ^ q * ((22 : Int) ^ q * (22 : Int) ^ q) =
@@ -4077,28 +3748,28 @@ private theorem w3ef_sign_definite_bent_forces_n_eq_1 {n : Nat}
   have hpar := w3ef_parseval h
   have hlhs : cubeSum (fun α' : Fin n → Bool => w3ef_walshUnnorm h α' * w3ef_walshUnnorm h α') =
       ((2 ^ n : Nat) : Int) * ((2 ^ (n + 1) : Nat) : Int) := by
-    rw [w3ef_cubeSum_congr hbent, w3ef_cubeSum_const_int]
+    rw [cubeSum_congr hbent, w3ef_cubeSum_const_int]
   have hrhs : ((2 ^ n : Nat) : Int) * cubeSum (fun x' => h x' * h x') =
-      ((2 ^ n : Nat) : Int) * ((2 * sgn) * w3ef_walshUnnorm h vecZero) := by
+      ((2 ^ n : Nat) : Int) * ((2 * sgn) * w3ef_walshUnnorm h zeroVec) := by
     congr 1
-    rw [w3ef_cubeSum_congr hquad, cubeSum_mul_left]
+    rw [cubeSum_congr hquad, cubeSum_mul_left]
     congr 1
     unfold w3ef_walshUnnorm
-    apply w3ef_cubeSum_congr; intro x'
+    apply cubeSum_congr; intro x'
     rw [bitVecDot_zero_right]; simp [bsign]
   rw [hlhs, hrhs] at hpar
   -- Cancel `2^n` and square both sides: `(2^{n+1})^2 = 4 * W_h(0)^2 = 4 * 2^{n+1} = 2^{n+3}`
   have hpos : ((2 ^ n : Nat) : Int) ≠ 0 := by
     have := Nat.two_pow_pos n; omega
-  have hcancel : ((2 ^ (n + 1) : Nat) : Int) = (2 * sgn) * w3ef_walshUnnorm h vecZero :=
+  have hcancel : ((2 ^ (n + 1) : Nat) : Int) = (2 * sgn) * w3ef_walshUnnorm h zeroVec :=
     Int.eq_of_mul_eq_mul_left hpos hpar
   have hsq : ((2 ^ (n + 1) : Nat) : Int) * ((2 ^ (n + 1) : Nat) : Int) =
       4 * ((2 ^ (n + 1) : Nat) : Int) := by
     calc ((2 ^ (n + 1) : Nat) : Int) * ((2 ^ (n + 1) : Nat) : Int)
-        = ((2 * sgn) * w3ef_walshUnnorm h vecZero) * ((2 * sgn) * w3ef_walshUnnorm h vecZero) := by
+        = ((2 * sgn) * w3ef_walshUnnorm h zeroVec) * ((2 * sgn) * w3ef_walshUnnorm h zeroVec) := by
           rw [hcancel]
-      _ = 4 * (sgn * sgn) * (w3ef_walshUnnorm h vecZero * w3ef_walshUnnorm h vecZero) := by poly_ring_r
-      _ = 4 * ((2 ^ (n + 1) : Nat) : Int) := by rw [hsgn, hbent vecZero]; poly_ring_r
+      _ = 4 * (sgn * sgn) * (w3ef_walshUnnorm h zeroVec * w3ef_walshUnnorm h zeroVec) := by poly_ring_r
+      _ = 4 * ((2 ^ (n + 1) : Nat) : Int) := by rw [hsgn, hbent zeroVec]; poly_ring_r
   have hpos2 : ((2 ^ (n + 1) : Nat) : Int) ≠ 0 := by
     have := Nat.two_pow_pos (n + 1); omega
   have heq4 : ((2 ^ (n + 1) : Nat) : Int) = 4 := by
@@ -4145,8 +3816,8 @@ theorem w3ef_no_width3_bent_for_N_ge_3 {N : Nat} (hN : 3 ≤ N) (P : W3efROBP N 
         unfold w3ef_walshUnnorm hPlus
         simp only [cubeSum]
         rw [← cubeSum_add]
-        apply w3ef_cubeSum_congr; intro x'
-        rw [w3ef_bitVecDot_bsnoc, w3ef_bitVecDot_bsnoc]
+        apply cubeSum_congr; intro x'
+        rw [bitVecDot_bsnoc, bitVecDot_bsnoc]
         simp only [Bool.and_false, Bool.xor_false]
         dsimp [f0, f1]; poly_ring_r
       have hWMinus : ∀ α' : Fin n → Bool,
@@ -4155,9 +3826,9 @@ theorem w3ef_no_width3_bent_for_N_ge_3 {N : Nat} (hN : 3 ≤ N) (P : W3efROBP N 
         unfold w3ef_walshUnnorm hMinus
         simp only [cubeSum]
         rw [← cubeSum_add]
-        apply w3ef_cubeSum_congr; intro x'
-        rw [w3ef_bitVecDot_bsnoc, w3ef_bitVecDot_bsnoc, Bool.false_and, Bool.true_and,
-            Bool.xor_false, w3ef_bsign_xor]
+        apply cubeSum_congr; intro x'
+        rw [bitVecDot_bsnoc, bitVecDot_bsnoc, Bool.false_and, Bool.true_and,
+            Bool.xor_false, bsign_xor]
         dsimp [f0, f1]
         change bsign (bitVecDot x' α') * (bsign (w3ef_eval P (bsnoc x' false)) - bsign (w3ef_eval P (bsnoc x' true))) =
           bsign (bitVecDot x' α') * bsign (w3ef_eval P (bsnoc x' false)) +
@@ -4237,18 +3908,18 @@ theorem w3ef_extremal_single_point_sign {m : Nat}
     (hDual : ∀ y : Fin (2 * m) → Bool,
       bsign (fDual y) * ((2 ^ m : Nat) : Int) = w3ef_walshUnnorm (fun x => bsign (f x)) y)
     (hRel : ∀ y : Fin (2 * m) → Bool, g y = xor (fDual y) σ) :
-    bsign σ * ((2 ^ m : Nat) : Int) = bsign (g vecZero) * phaseSum f := by
-  have hW0 : w3ef_walshUnnorm (fun x => bsign (f x)) vecZero = phaseSum f := by
+    bsign σ * ((2 ^ m : Nat) : Int) = bsign (g zeroVec) * phaseSum f := by
+  have hW0 : w3ef_walshUnnorm (fun x => bsign (f x)) zeroVec = phaseSum f := by
     unfold w3ef_walshUnnorm phaseSum
-    apply w3ef_cubeSum_congr; intro x
+    apply cubeSum_congr; intro x
     rw [bitVecDot_zero_right]; simp [bsign]
-  have h0 := hDual vecZero
+  have h0 := hDual zeroVec
   rw [hW0] at h0
-  rw [hRel vecZero, w3ef_bsign_xor, ← h0]
+  rw [hRel zeroVec, bsign_xor, ← h0]
   calc bsign σ * ((2 ^ m : Nat) : Int)
-      = (bsign (fDual vecZero) * bsign (fDual vecZero)) * (bsign σ * ((2 ^ m : Nat) : Int)) := by
-        rw [w3ef_bsign_mul_self, one_mul]
-    _ = bsign (fDual vecZero) * bsign σ * (bsign (fDual vecZero) * ((2 ^ m : Nat) : Int)) := by
+      = (bsign (fDual zeroVec) * bsign (fDual zeroVec)) * (bsign σ * ((2 ^ m : Nat) : Int)) := by
+        rw [bsign_mul_self, one_mul]
+    _ = bsign (fDual zeroVec) * bsign σ * (bsign (fDual zeroVec) * ((2 ^ m : Nat) : Int)) := by
         poly_ring_r
 
 /-- Exact extremality identity: under the dual-bent relation `g = fDual ⊕ σ`, the `2`-Forrelation
@@ -4264,10 +3935,10 @@ theorem w3ef_extremal_forrSum_eq {m : Nat}
       w3ef_walshUnnorm (fun x => bsign (f x)) y * bsign (g y)) =
       (fun _ : Fin (2 * m) → Bool => bsign σ * ((2 ^ m : Nat) : Int)) := by
     funext y
-    rw [← hDual y, hRel y, w3ef_bsign_xor]
+    rw [← hDual y, hRel y, bsign_xor]
     calc bsign (fDual y) * ((2 ^ m : Nat) : Int) * (bsign (fDual y) * bsign σ)
         = (bsign (fDual y) * bsign (fDual y)) * (bsign σ * ((2 ^ m : Nat) : Int)) := by poly_ring_r
-      _ = bsign σ * ((2 ^ m : Nat) : Int) := by rw [w3ef_bsign_mul_self, one_mul]
+      _ = bsign σ * ((2 ^ m : Nat) : Int) := by rw [bsign_mul_self, one_mul]
   rw [hterm, w3ef_cubeSum_const_int]
   have hpow : ((2 ^ (2 * m) : Nat) : Int) * ((2 ^ m : Nat) : Int) = ((2 ^ (3 * m) : Nat) : Int) := by
     have hnat : 2 ^ (2 * m) * 2 ^ m = 2 ^ (3 * m) := by
@@ -4402,12 +4073,12 @@ theorem w3ef_top_degree_derivative_linear {n : Nat} (f : (Fin n → Bool) → Bo
     Every level `V_{k+1} = {u : deg(D_u f) ≤ k}` of the Linear-Derivative Chain is an exact
     `F_2`-linear subspace of `F_2^n` (`0 ∈ V_{k+1}` and closed under `vecXor`). -/
 theorem w3ef_linear_chain_subspace {n : Nat} (f : (Fin n → Bool) → Bool) (k : Nat) :
-    w3ef_derivSubspace f k vecZero ∧
+    w3ef_derivSubspace f k zeroVec ∧
     ∀ u v : Fin n → Bool, w3ef_derivSubspace f k u → w3ef_derivSubspace f k v →
       w3ef_derivSubspace f k (vecXor u v) := by
   constructor
   · intro dirs x
-    have h0 : deriv1 f vecZero = fun _ => false := funext (deriv1_zero_dir f)
+    have h0 : deriv1 f zeroVec = fun _ => false := funext (deriv1_zero_dir f)
     rw [h0]
     exact w3ef_iterDeriv_const_false (k + 1) dirs x
   · intro u v hu hv
@@ -4420,7 +4091,7 @@ theorem w3ef_linear_chain_subspace {n : Nat} (f : (Fin n → Bool) → Bool) (k 
     so `ker(A_2) ⊆ V_2` unconditionally. -/
 theorem w3ef_gs_kernel_in_V2 {m : Nat}
     (A1 A2 : Fin m → Fin (2 * m) → Bool) (a : Fin (2 * m) → Bool) (h : (Fin m → Bool) → Bool)
-    (u : Fin (2 * m) → Bool) (hu : matVecF2 A2 u = vecZero) :
+    (u : Fin (2 * m) → Bool) (hu : matVecF2 A2 u = zeroVec) :
     let f : (Fin (2 * m) → Bool) → Bool := fun x =>
       xor (xor (bitVecDot (matVecF2 A1 x) (matVecF2 A2 x)) (bitVecDot x a)) (h (matVecF2 A2 x))
     (∀ x, deriv1 f u x = xor (bitVecDot (matVecF2 A1 u) (matVecF2 A2 x)) (bitVecDot u a)) ∧
@@ -4432,8 +4103,8 @@ theorem w3ef_gs_kernel_in_V2 {m : Nat}
     unfold deriv1
     dsimp only [f]
     rw [matVecF2_xor A1 x u, matVecF2_xor A2 x u, hu, vecXor_zero_right,
-        w3ef_bitVecDot_xor_left (matVecF2 A1 x) (matVecF2 A1 u) (matVecF2 A2 x),
-        w3ef_bitVecDot_xor_left x u a]
+        bitVecDot_xor_left (matVecF2 A1 x) (matVecF2 A1 u) (matVecF2 A2 x),
+        bitVecDot_xor_left x u a]
     cases bitVecDot (matVecF2 A1 x) (matVecF2 A2 x) <;>
     cases bitVecDot (matVecF2 A1 u) (matVecF2 A2 x) <;>
     cases bitVecDot x a <;>
@@ -4448,7 +4119,7 @@ theorem w3ef_gs_kernel_in_V2 {m : Nat}
     change xor (deriv1 f u (vecXor z (dirs (Fin.last 1)))) (deriv1 f u z) =
       bitVecDot (matVecF2 A1 u) (matVecF2 A2 (dirs (Fin.last 1)))
     rw [hdu (vecXor z (dirs (Fin.last 1))), hdu z, matVecF2_xor A2 z _,
-        w3ef_bitVecDot_xor_right (matVecF2 A1 u)]
+        bitVecDot_xor_right (matVecF2 A1 u)]
     cases bitVecDot (matVecF2 A1 u) (matVecF2 A2 z) <;>
     cases bitVecDot (matVecF2 A1 u) (matVecF2 A2 (dirs (Fin.last 1))) <;>
     cases bitVecDot u a <;> rfl
@@ -4490,7 +4161,7 @@ theorem w3ef_char2_cubic_slice_singular {m : Nat}
     (hsymm : ∀ a i j, qsym a i j = qsym a j i)
     (hdiag : ∀ a i, qsym a i i = false)
     (r2 : Fin m → Bool) :
-    matVecF2 (w3ef_cubicSliceB qsym r2) r2 = vecZero := by
+    matVecF2 (w3ef_cubicSliceB qsym r2) r2 = zeroVec := by
   funext a
   unfold matVecF2 w3ef_cubicSliceB
   have hdist : (fun j : Fin m => finXor (fun i : Fin m => qsym a i j && r2 i) && r2 j) =
@@ -4543,60 +4214,60 @@ private theorem w3ef_finXor_split {a : Nat} :
 theorem w3ef_cubic_block_slice_kernel {m : Nat}
     (qsym : Fin m → Fin m → Fin m → Bool) (C : Fin m → Fin m → Bool) (r2 : Fin m → Bool) :
     (∀ u1 : Fin m → Bool,
-      matVecF2 (fun j a => w3ef_cubicSliceB qsym r2 a j) u1 = vecZero →
-      matVecF2 (w3ef_cubicBlockSlice qsym C r2) (appendVec u1 vecZero) = vecZero) ∧
+      matVecF2 (fun j a => w3ef_cubicSliceB qsym r2 a j) u1 = zeroVec →
+      matVecF2 (w3ef_cubicBlockSlice qsym C r2) (appendVec u1 zeroVec) = zeroVec) ∧
     (∀ v1 : Fin m → Bool,
-      matVecF2 (w3ef_cubicBlockSlice qsym C vecZero) (appendVec v1 vecZero) = vecZero) := by
+      matVecF2 (w3ef_cubicBlockSlice qsym C zeroVec) (appendVec v1 zeroVec) = zeroVec) := by
   have haux : ∀ (r2' u1 : Fin m → Bool),
-      matVecF2 (fun j a => w3ef_cubicSliceB qsym r2' a j) u1 = vecZero →
-      matVecF2 (w3ef_cubicBlockSlice qsym C r2') (appendVec u1 vecZero) = vecZero := by
+      matVecF2 (fun j a => w3ef_cubicSliceB qsym r2' a j) u1 = zeroVec →
+      matVecF2 (w3ef_cubicBlockSlice qsym C r2') (appendVec u1 zeroVec) = zeroVec := by
     intro r2' u1 hu1
     funext i
     unfold matVecF2
     rw [w3ef_finXor_split]
     have hright0 : finXor (fun k : Fin m =>
-        w3ef_cubicBlockSlice qsym C r2' i (Fin.natAdd m k) && appendVec u1 vecZero (Fin.natAdd m k)) = false := by
+        w3ef_cubicBlockSlice qsym C r2' i (Fin.natAdd m k) && appendVec u1 zeroVec (Fin.natAdd m k)) = false := by
       have hz : (fun k : Fin m =>
-          w3ef_cubicBlockSlice qsym C r2' i (Fin.natAdd m k) && appendVec u1 vecZero (Fin.natAdd m k)) =
+          w3ef_cubicBlockSlice qsym C r2' i (Fin.natAdd m k) && appendVec u1 zeroVec (Fin.natAdd m k)) =
           (fun _ => false) := by
         funext k
-        have : appendVec u1 vecZero (Fin.natAdd m k) = false := by
-          change splitRight (appendVec u1 vecZero) k = false
+        have : appendVec u1 zeroVec (Fin.natAdd m k) = false := by
+          change splitRight (appendVec u1 zeroVec) k = false
           rw [splitRight_appendVec]; rfl
         rw [this, Bool.and_false]
-      rw [hz, finXor_const_false]
+      rw [hz, finXor_false]
     rw [hright0]
     have hxf : ∀ b : Bool, xor b false = b := fun b => by cases b <;> rfl
     rw [hxf]
     by_cases hi : i.val < m
     · have hz : (fun k : Fin m =>
-          w3ef_cubicBlockSlice qsym C r2' i (Fin.castAdd m k) && appendVec u1 vecZero (Fin.castAdd m k)) =
+          w3ef_cubicBlockSlice qsym C r2' i (Fin.castAdd m k) && appendVec u1 zeroVec (Fin.castAdd m k)) =
           (fun _ => false) := by
         funext k
         unfold w3ef_cubicBlockSlice
         simp only [hi, Fin.val_castAdd, k.isLt, ↓reduceDIte, Bool.false_and]
-      rw [hz, finXor_const_false]; rfl
+      rw [hz, finXor_false]; rfl
     · have hleft_eq : (fun k : Fin m =>
-          w3ef_cubicBlockSlice qsym C r2' i (Fin.castAdd m k) && appendVec u1 vecZero (Fin.castAdd m k)) =
+          w3ef_cubicBlockSlice qsym C r2' i (Fin.castAdd m k) && appendVec u1 zeroVec (Fin.castAdd m k)) =
           (fun k : Fin m => w3ef_cubicSliceB qsym r2' k ⟨i.val - m, by omega⟩ && u1 k) := by
         funext k
         unfold w3ef_cubicBlockSlice
-        have hu : appendVec u1 vecZero (Fin.castAdd m k) = u1 k := by
-          change splitLeft (appendVec u1 vecZero) k = u1 k
+        have hu : appendVec u1 zeroVec (Fin.castAdd m k) = u1 k := by
+          change splitLeft (appendVec u1 zeroVec) k = u1 k
           rw [splitLeft_appendVec]
         simp only [hi, Fin.val_castAdd, k.isLt, ↓reduceDIte, hu]
       rw [hleft_eq]
       exact congrFun hu1 ⟨i.val - m, by omega⟩
-  refine ⟨haux r2, fun v1 => haux vecZero v1 ?_⟩
+  refine ⟨haux r2, fun v1 => haux zeroVec v1 ?_⟩
   funext j
   unfold matVecF2 w3ef_cubicSliceB
-  have hz : (fun a : Fin m => finXor (fun i : Fin m => qsym a i j && vecZero i) && v1 a) =
+  have hz : (fun a : Fin m => finXor (fun i : Fin m => qsym a i j && zeroVec i) && v1 a) =
       (fun _ => false) := by
     funext a
-    have hz1 : (fun i : Fin m => qsym a i j && vecZero i) = (fun _ => false) := by
-      funext i; simp [vecZero, zeroVec]
-    rw [hz1, finXor_const_false, Bool.false_and]
-  rw [hz, finXor_const_false]; rfl
+    have hz1 : (fun i : Fin m => qsym a i j && zeroVec i) = (fun _ => false) := by
+      funext i; simp [zeroVec, zeroVec]
+    rw [hz1, finXor_false, Bool.false_and]
+  rw [hz, finXor_false]; rfl
 
 /-- **Theorem 2.4(3) (`w3ef_mm_subspace_single_query_break`)**:
     Once the hidden subspace `K = {(x_1, 0)}` of a bent `M^#` function `f` is recovered and `y^*`
@@ -4609,13 +4280,13 @@ theorem w3ef_mm_subspace_single_query_break {m : Nat}
     (hRel : ∀ y : Fin (m + m) → Bool, g y = xor (fDual y) σ)
     (y1 : Fin m → Bool)
     (hAffineK : ∀ x1 : Fin m → Bool,
-      f (appendVec x1 vecZero) = xor (f vecZero) (bitVecDot x1 y1))
-    (hBalOther : ∀ x2 : Fin m → Bool, x2 ≠ vecZero →
+      f (appendVec x1 zeroVec) = xor (f zeroVec) (bitVecDot x1 y1))
+    (hBalOther : ∀ x2 : Fin m → Bool, x2 ≠ zeroVec →
       cubeSum (fun x1 : Fin m → Bool => bsign (xor (f (appendVec x1 x2)) (bitVecDot x1 y1))) = 0) :
-    σ = xor (f vecZero) (g (appendVec y1 vecZero)) := by
-  let yStar : Fin (m + m) → Bool := appendVec y1 vecZero
+    σ = xor (f zeroVec) (g (appendVec y1 zeroVec)) := by
+  let yStar : Fin (m + m) → Bool := appendVec y1 zeroVec
   have hW : w3ef_walshUnnorm (fun x => bsign (f x)) yStar =
-      bsign (f vecZero) * ((2 ^ m : Nat) : Int) := by
+      bsign (f zeroVec) * ((2 ^ m : Nat) : Int) := by
     unfold w3ef_walshUnnorm
     have hsplit : (fun x : Fin (m + m) → Bool => bsign (bitVecDot x yStar) * bsign (f x)) =
         (fun x : Fin (m + m) → Bool =>
@@ -4632,50 +4303,50 @@ theorem w3ef_mm_subspace_single_query_break {m : Nat}
           have hz : (fun k : Fin m => x (Fin.natAdd m k) && yStar (Fin.natAdd m k)) = (fun _ => false) := by
             funext k
             have : yStar (Fin.natAdd m k) = false := by
-              change splitRight (appendVec y1 vecZero) k = false
+              change splitRight (appendVec y1 zeroVec) k = false
               rw [splitRight_appendVec]; rfl
             rw [this, Bool.and_false]
-          rw [hz, finXor_const_false]
+          rw [hz, finXor_false]
         have hl : (fun k : Fin m => x (Fin.castAdd m k) && yStar (Fin.castAdd m k)) =
             (fun k : Fin m => splitLeft x k && y1 k) := by
           funext k
           have : yStar (Fin.castAdd m k) = y1 k := by
-            change splitLeft (appendVec y1 vecZero) k = y1 k
+            change splitLeft (appendVec y1 zeroVec) k = y1 k
             rw [splitLeft_appendVec]
           rw [this]; rfl
         rw [hr0, hl]
         cases finXor (fun k : Fin m => splitLeft x k && y1 k) <;> rfl
-      rw [hx, hdot, w3ef_bsign_xor, mul_comm]
+      rw [hx, hdot, bsign_xor, mul_comm]
     rw [hsplit,
         cubeSum_appendVec (fun x1 x2 => bsign (xor (f (appendVec x1 x2)) (bitVecDot x1 y1))),
-        w3ef_cubeSum_comm]
+        cubeSum_comm]
     have hcoset : (fun x2 : Fin m → Bool =>
         cubeSum (fun x1 : Fin m → Bool => bsign (xor (f (appendVec x1 x2)) (bitVecDot x1 y1)))) =
-        (fun x2 : Fin m → Bool => if x2 = vecZero then bsign (f vecZero) * ((2 ^ m : Nat) : Int) else 0) := by
+        (fun x2 : Fin m → Bool => if x2 = zeroVec then bsign (f zeroVec) * ((2 ^ m : Nat) : Int) else 0) := by
       funext x2
-      by_cases hx2 : x2 = vecZero
+      by_cases hx2 : x2 = zeroVec
       · subst hx2
         simp only [↓reduceIte]
-        have hc : (fun x1 : Fin m → Bool => bsign (xor (f (appendVec x1 vecZero)) (bitVecDot x1 y1))) =
-            (fun _ : Fin m → Bool => bsign (f vecZero)) := by
+        have hc : (fun x1 : Fin m → Bool => bsign (xor (f (appendVec x1 zeroVec)) (bitVecDot x1 y1))) =
+            (fun _ : Fin m → Bool => bsign (f zeroVec)) := by
           funext x1
           rw [hAffineK x1]
-          cases f vecZero <;> cases bitVecDot x1 y1 <;> rfl
+          cases f zeroVec <;> cases bitVecDot x1 y1 <;> rfl
         rw [hc, w3ef_cubeSum_const_int, mul_comm]
       · simp only [hx2, ↓reduceIte]
         exact hBalOther x2 hx2
-    rw [hcoset, w3ef_cubeSum_single]
+    rw [hcoset, cubeSum_single]
   have hd := hDual yStar
   rw [hW] at hd
   have hpos : ((2 ^ m : Nat) : Int) ≠ 0 := by have := Nat.two_pow_pos m; omega
-  have hbs : bsign (fDual yStar) = bsign (f vecZero) := by
-    have hmul : ((2 ^ m : Nat) : Int) * bsign (fDual yStar) = ((2 ^ m : Nat) : Int) * bsign (f vecZero) := by
+  have hbs : bsign (fDual yStar) = bsign (f zeroVec) := by
+    have hmul : ((2 ^ m : Nat) : Int) * bsign (fDual yStar) = ((2 ^ m : Nat) : Int) * bsign (f zeroVec) := by
       rw [mul_comm, hd, mul_comm]
     exact Int.eq_of_mul_eq_mul_left hpos hmul
-  have hfDual : fDual yStar = f vecZero := by
-    cases h1 : fDual yStar <;> cases h2 : f vecZero <;> rw [h1, h2] at hbs <;>
+  have hfDual : fDual yStar = f zeroVec := by
+    cases h1 : fDual yStar <;> cases h2 : f zeroVec <;> rw [h1, h2] at hbs <;>
       first | rfl | exact absurd hbs (by decide)
   rw [hRel yStar, hfDual]
-  cases f vecZero <;> cases σ <;> rfl
+  cases f zeroVec <;> cases σ <;> rfl
 
 end PvPCore

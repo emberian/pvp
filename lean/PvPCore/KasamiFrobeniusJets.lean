@@ -91,23 +91,6 @@ def kfj_jetMul {n : Nat} (f g : kfj_Jet2 n) : kfj_Jet2 n :=
 def kfj_jetBasis {n : Nat} (m0 : Fin (2 ^ n)) : kfj_Jet2 n :=
   fun m => decide (m = m0)
 
-/-- Constructive strict monotonicity of `2 ^ k` (avoids `Classical.choice` in `Nat.pow_lt_pow_right`). -/
-theorem kfj_two_pow_lt_two_pow {a b : Nat} (h : a < b) : 2 ^ a < 2 ^ b := by
-  induction b with
-  | zero => exact absurd h (Nat.not_lt_zero a)
-  | succ b ih =>
-      have hpow : 2 ^ (b + 1) = 2 ^ b + 2 ^ b := by rw [Nat.pow_succ, Nat.mul_two]
-      rw [hpow]
-      cases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ h) with
-      | inl hlt =>
-          have h1 := ih hlt
-          have hpos := Nat.two_pow_pos b
-          omega
-      | inr heq =>
-          subst heq
-          have hpos := Nat.two_pow_pos a
-          omega
-
 /-- Constructive `Nat` boolean inequality without `LawfulBEq`. -/
 theorem kfj_nat_beq_false_of_ne {a b : Nat} (h : a ≠ b) : (a == b) = false := by
   cases hb : (a == b) with
@@ -124,7 +107,7 @@ theorem kfj_nat_beq_self (a : Nat) : (a == a) = true :=
 
 /-- Coordinate generator `z_i` (bitmask `2 ^ i`) in `J_2(n)`. -/
 def kfj_jetVar {n : Nat} (i : Fin n) : kfj_Jet2 n :=
-  kfj_jetBasis ⟨2 ^ i.val, kfj_two_pow_lt_two_pow i.isLt⟩
+  kfj_jetBasis ⟨2 ^ i.val, two_pow_lt_two_pow i.isLt⟩
 
 /-- Homogeneous linear 1-jet `∑_i c_i z_i` in `J_2(n)`. -/
 def kfj_linearJet {n : Nat} (c : Fin n → Bool) : kfj_Jet2 n :=
@@ -185,8 +168,8 @@ theorem kfj_jetMul_zero_left {n : Nat} (g : kfj_Jet2 n) :
         if ((m1.val &&& m2.val) == 0 && (m1.val ||| m2.val) == m.val) = true
         then false && g m2 else false) = (fun _ => false) := by
       funext m2; split <;> rfl
-    rw [h2, finXor_const_false]
-  rw [finXor_congr h1, finXor_const_false]
+    rw [h2, finXor_false]
+  rw [finXor_congr h1, finXor_false]
 
 theorem kfj_jetMul_zero_right {n : Nat} (f : kfj_Jet2 n) :
     kfj_jetMul f kfj_jetZero = kfj_jetZero := by
@@ -238,7 +221,7 @@ theorem kfj_jetMul_one_left {n : Nat} (g : kfj_Jet2 n) :
           if ((m1.val &&& m2.val) == 0 && (m1.val ||| m2.val) == m.val) = true
           then false else false) = (fun _ => false) := by
         funext m2; split <;> rfl
-      rw [hzf, finXor_const_false]
+      rw [hzf, finXor_false]
   rw [houter, finXor_single]
 
 theorem kfj_jetMul_one_right {n : Nat} (f : kfj_Jet2 n) :
@@ -330,8 +313,8 @@ theorem kfj_jetMul_assoc {n : Nat} (f g h : kfj_Jet2 n) :
         cases hc : ((m12.val &&& m3.val) == 0 && (m12.val ||| m3.val) == m.val)
         · simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_and]
           have hz : ∀ m1 : Fin (2 ^ n),
-              finXor (fun _ : Fin (2 ^ n) => false) = false := fun _ => finXor_const_false
-          rw [finXor_congr hz, finXor_const_false]
+              finXor (fun _ : Fin (2 ^ n) => false) = false := fun _ => finXor_false
+          rw [finXor_congr hz, finXor_false]
         · simp only [↓reduceIte, Bool.true_and]
           rw [and_finXor_left]
           apply finXor_congr; intro m1
@@ -398,8 +381,8 @@ theorem kfj_jetMul_assoc {n : Nat} (f g h : kfj_Jet2 n) :
       cases hc : ((m1.val &&& m23.val) == 0 && (m1.val ||| m23.val) == m.val)
       · simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_and]
         have hz : ∀ m2 : Fin (2 ^ n),
-            finXor (fun _ : Fin (2 ^ n) => false) = false := fun _ => finXor_const_false
-        rw [finXor_congr hz, finXor_const_false]
+            finXor (fun _ : Fin (2 ^ n) => false) = false := fun _ => finXor_false
+        rw [finXor_congr hz, finXor_false]
       · simp only [↓reduceIte, Bool.true_and]
         rw [and_finXor_right]
         apply finXor_congr; intro m2
@@ -497,14 +480,14 @@ theorem kfj_linear_jet_sq_zero {n : Nat} (c : Fin n → Bool) :
   apply kfj_jet_sq_zero_of_const_false
   unfold kfj_linearJet kfj_jetVar kfj_jetBasis
   have h : (fun i : Fin n => c i && decide ((⟨0, Nat.two_pow_pos n⟩ : Fin (2 ^ n)) =
-      ⟨2 ^ i.val, kfj_two_pow_lt_two_pow i.isLt⟩)) = (fun _ => false) := by
+      ⟨2 ^ i.val, two_pow_lt_two_pow i.isLt⟩)) = (fun _ => false) := by
     funext i
     have hne : (0 : Nat) ≠ 2 ^ i.val := Nat.ne_of_lt (Nat.two_pow_pos i.val)
     have hneF : (⟨0, Nat.two_pow_pos n⟩ : Fin (2 ^ n)) ≠
-        ⟨2 ^ i.val, kfj_two_pow_lt_two_pow i.isLt⟩ :=
+        ⟨2 ^ i.val, two_pow_lt_two_pow i.isLt⟩ :=
       fun e => hne (congrArg Fin.val e)
     simp only [hneF, decide_false, Bool.and_false]
-  rw [h, finXor_const_false]
+  rw [h, finXor_false]
 
 /-- Product of two basis monomials in `J_2(n)`. -/
 theorem kfj_jetMul_basis {n : Nat} (m1 m2 : Fin (2 ^ n)) :
@@ -546,7 +529,7 @@ theorem kfj_jetMul_basis {n : Nat} (m1 m2 : Fin (2 ^ n)) :
           if ((a.val &&& b.val) == 0 && (a.val ||| b.val) == m.val) = true
           then false else false) = (fun _ => false) := by
         funext b; split <;> rfl
-      rw [hz, finXor_const_false]
+      rw [hz, finXor_false]
   rw [houter, finXor_single]
   cases hd : (m1.val &&& m2.val) == 0
   · simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_and]
@@ -572,7 +555,7 @@ theorem kfj_maskDeg_zero (n : Nat) :
 
 /-- Degree of a single coordinate bitmask `2 ^ i` is `1`. -/
 theorem kfj_maskDeg_pow2 {n : Nat} (i : Fin n) :
-    kfj_maskDeg (⟨2 ^ i.val, kfj_two_pow_lt_two_pow i.isLt⟩ : Fin (2 ^ n)) = 1 := by
+    kfj_maskDeg (⟨2 ^ i.val, two_pow_lt_two_pow i.isLt⟩ : Fin (2 ^ n)) = 1 := by
   unfold kfj_maskDeg
   have hsingle : ∀ {k : Nat} (j : Fin k),
       kfj_countBits (fun t : Fin k => decide (j.val = t.val)) = 1 := by
@@ -686,7 +669,7 @@ theorem kfj_linearJet_homog {n : Nat} (c : Fin n → Bool) :
   obtain ⟨i, hi⟩ := kfj_exists_true_of_finXor_true hm
   have hvar : kfj_jetVar i m = true := (Bool.and_eq_true_iff.mp hi).2
   unfold kfj_jetVar kfj_jetBasis at hvar
-  have hm_eq : m = ⟨2 ^ i.val, kfj_two_pow_lt_two_pow i.isLt⟩ := of_decide_eq_true hvar
+  have hm_eq : m = ⟨2 ^ i.val, two_pow_lt_two_pow i.isLt⟩ := of_decide_eq_true hvar
   rw [hm_eq]
   exact kfj_maskDeg_pow2 i
 
@@ -896,8 +879,8 @@ theorem kfj_jetSubst_mul {n : Nat} (L : Fin n → kfj_Jet2 n)
       cases hc : ((a.val &&& b.val) == 0 && (a.val ||| b.val) == m.val)
       · simp only [Bool.false_eq_true, ↓reduceIte, Bool.and_false]
         have hz : ∀ m1 : Fin (2 ^ n), finXor (fun _ : Fin (2 ^ n) => false) = false :=
-          fun _ => finXor_const_false
-        rw [finXor_congr hz, finXor_const_false]
+          fun _ => finXor_false
+        rw [finXor_congr hz, finXor_false]
       · simp only [↓reduceIte]
         rw [and_finXor_left]
         apply finXor_congr; intro m1
@@ -1341,7 +1324,7 @@ def kfj_matBracket {n : Nat} (X Y : Fin n → Fin n → Bool) : Fin n → Fin n 
 
 /-- Bilinear Lie action `Δ_B(Q) = B^T Q ⊕ Q B` on `n × n` matrices over `F_2`. -/
 def kfj_quadLieAct {n : Nat} (B Q : Fin n → Fin n → Bool) : Fin n → Fin n → Bool :=
-  kfj_matXor (matMulF2 (sek_matTranspose B) Q) (matMulF2 Q B)
+  kfj_matXor (matMulF2 (transposeF2 B) Q) (matMulF2 Q B)
 
 theorem kfj_matXor_comm {r c : Nat} (X Y : Fin r → Fin c → Bool) :
     kfj_matXor X Y = kfj_matXor Y X := by
@@ -1362,47 +1345,6 @@ theorem kfj_matXor_zero_left {r c : Nat} (X : Fin r → Fin c → Bool) :
 theorem kfj_matXor_zero_right {r c : Nat} (X : Fin r → Fin c → Bool) :
     kfj_matXor X (kfj_matZero r c) = X := by
   funext i j; unfold kfj_matXor kfj_matZero; cases X i j <;> rfl
-
-theorem kfj_matMul_assoc {a b c d : Nat}
-    (X : Fin a → Fin b → Bool) (Y : Fin b → Fin c → Bool) (Z : Fin c → Fin d → Bool) :
-    matMulF2 (matMulF2 X Y) Z = matMulF2 X (matMulF2 Y Z) := by
-  funext i j
-  unfold matMulF2
-  have hl : (fun l : Fin c => finXor (fun k : Fin b => X i k && Y k l) && Z l j) =
-      (fun l : Fin c => finXor (fun k : Fin b => (X i k && Y k l) && Z l j)) := by
-    funext l; exact and_finXor_left _ _
-  have hr : (fun k : Fin b => X i k && finXor (fun l : Fin c => Y k l && Z l j)) =
-      (fun k : Fin b => finXor (fun l : Fin c => X i k && (Y k l && Z l j))) := by
-    funext k; exact and_finXor_right _ _
-  rw [hl, hr, finXor_comm]
-  apply finXor_congr; intro k
-  apply finXor_congr; intro l
-  exact Bool.and_assoc (X i k) (Y k l) (Z l j)
-
-theorem kfj_matMul_id_left {m n : Nat} (X : Fin m → Fin n → Bool) :
-    matMulF2 (matIdF2 m) X = X := by
-  funext i j
-  unfold matMulF2 matIdF2
-  have h : (fun l : Fin m => decide (i = l) && X l j) =
-      (fun l : Fin m => if l = i then X i j else false) := by
-    funext l
-    by_cases hl : l = i
-    · subst hl; simp
-    · have hne : i ≠ l := fun e => hl e.symm
-      simp [hl, hne]
-  rw [h, finXor_single]
-
-theorem kfj_matMul_id_right {m n : Nat} (X : Fin m → Fin n → Bool) :
-    matMulF2 X (matIdF2 n) = X := by
-  funext i j
-  unfold matMulF2 matIdF2
-  have h : (fun l : Fin n => X i l && decide (l = j)) =
-      (fun l : Fin n => if l = j then X i j else false) := by
-    funext l
-    by_cases hl : l = j
-    · subst hl; simp
-    · simp [hl]
-  rw [h, finXor_single]
 
 theorem kfj_matMul_xor_left {a b c : Nat}
     (X Y : Fin a → Fin b → Bool) (Z : Fin b → Fin c → Bool) :
@@ -1426,38 +1368,34 @@ theorem kfj_matMul_zero_left {a b c : Nat} (Z : Fin b → Fin c → Bool) :
     matMulF2 (kfj_matZero a b) Z = kfj_matZero a c := by
   funext i j; unfold matMulF2 kfj_matZero
   have h : (fun l : Fin b => false && Z l j) = (fun _ => false) := by funext l; rfl
-  rw [h, finXor_const_false]
+  rw [h, finXor_false]
 
 theorem kfj_matMul_zero_right {a b c : Nat} (X : Fin a → Fin b → Bool) :
     matMulF2 X (kfj_matZero b c) = kfj_matZero a c := by
   funext i j; unfold matMulF2 kfj_matZero
   have h : (fun l : Fin b => X i l && false) = (fun _ => false) := by
     funext l; exact Bool.and_false _
-  rw [h, finXor_const_false]
+  rw [h, finXor_false]
 
 theorem kfj_matTranspose_mul {a b c : Nat}
     (X : Fin a → Fin b → Bool) (Y : Fin b → Fin c → Bool) :
-    sek_matTranspose (matMulF2 X Y) = matMulF2 (sek_matTranspose Y) (sek_matTranspose X) := by
+    transposeF2 (matMulF2 X Y) = matMulF2 (transposeF2 Y) (transposeF2 X) := by
   funext i j
-  unfold sek_matTranspose transposeF2 matMulF2
+  unfold transposeF2 matMulF2
   apply finXor_congr; intro l
   exact Bool.and_comm (X j l) (Y l i)
 
 theorem kfj_matTranspose_xor {a b : Nat} (X Y : Fin a → Fin b → Bool) :
-    sek_matTranspose (kfj_matXor X Y) = kfj_matXor (sek_matTranspose X) (sek_matTranspose Y) := by
+    transposeF2 (kfj_matXor X Y) = kfj_matXor (transposeF2 X) (transposeF2 Y) := by
   funext i j; rfl
 
 theorem kfj_matTranspose_id (n : Nat) :
-    sek_matTranspose (matIdF2 n) = matIdF2 n := by
-  funext i j; unfold sek_matTranspose transposeF2 matIdF2
+    transposeF2 (matIdF2 n) = matIdF2 n := by
+  funext i j; unfold transposeF2 matIdF2
   by_cases h : j = i
   · subst h; simp
   · have h' : i ≠ j := fun e => h e.symm
     simp [h, h']
-
-theorem kfj_matTranspose_involutive {a b : Nat} (X : Fin a → Fin b → Bool) :
-    sek_matTranspose (sek_matTranspose X) = X := by
-  funext i j; rfl
 
 /-- Equational matrix inverse law from vector inverse law over `F_2`. -/
 theorem kfj_matMul_eq_id_of_matVec {n : Nat}
@@ -1465,20 +1403,20 @@ theorem kfj_matMul_eq_id_of_matVec {n : Nat}
     (h : ∀ z : Fin n → Bool, matVecF2 A (matVecF2 B z) = z) :
     matMulF2 A B = matIdF2 n := by
   funext i j
-  have hv := congrFun (h (singleMask j)) i
+  have hv := congrFun (h (stdBasisBool j)) i
   rw [matVecF2_comp] at hv
   unfold matVecF2 at hv
-  have hl : finXor (fun k : Fin n => matMulF2 A B i k && singleMask j k) = matMulF2 A B i j := by
-    have hpt : (fun k : Fin n => matMulF2 A B i k && singleMask j k) =
+  have hl : finXor (fun k : Fin n => matMulF2 A B i k && stdBasisBool j k) = matMulF2 A B i j := by
+    have hpt : (fun k : Fin n => matMulF2 A B i k && stdBasisBool j k) =
         (fun k : Fin n => if k = j then matMulF2 A B i j else false) := by
-      funext k; unfold singleMask
+      funext k; unfold stdBasisBool
       by_cases hk : k = j
       · subst hk; simp
       · simp [hk]
     rw [hpt, finXor_single]
   rw [hl] at hv
   unfold matIdF2
-  unfold singleMask at hv
+  unfold stdBasisBool at hv
   exact hv
 
 /-- Constructive `F_2`-linear span of a predicate `S` on `n × n` matrices. -/
@@ -1500,7 +1438,7 @@ def kfj_append2 {n r : Nat} (dirs : Fin r → Fin n → Bool) (u v : Fin n → B
     `Q_{dirs}(e_i, e_j) = D_{dirs_0} ⋯ D_{dirs_{r-1}} D_{e_i} D_{e_j} F(0)`. -/
 def kfj_quadSlice {n : Nat} (r : Nat) (F : (Fin n → Bool) → Bool)
     (dirs : Fin r → Fin n → Bool) : Fin n → Fin n → Bool :=
-  fun i j => w3ef_iterDeriv (r + 2) F (kfj_append2 dirs (singleMask i) (singleMask j)) vecZero
+  fun i j => w3ef_iterDeriv (r + 2) F (kfj_append2 dirs (stdBasisBool i) (stdBasisBool j)) zeroVec
 
 /-- The quadratic derivative span `Q_F = span_{dirs}{ D_{dirs} F_top }` in `F_2^{n × n}`. -/
 def kfj_inQuadDerivSpan {n : Nat} (r : Nat) (F : (Fin n → Bool) → Bool) :
@@ -1595,21 +1533,21 @@ private theorem kfj_iterDeriv_top_linear_at {n : Nat} :
 /-- Zero argument annihilates a top-degree iterated derivative. -/
 private theorem kfj_iterDeriv_top_zero_at {n k : Nat} {f : (Fin n → Bool) → Bool}
     (hdeg : w3ef_degLe k f) (idx : Fin k) (dirs : Fin k → Fin n → Bool) (z : Fin n → Bool) :
-    w3ef_iterDeriv k f (fun t => if t = idx then vecZero else dirs t) z = false := by
-  have h := kfj_iterDeriv_top_linear_at k hdeg idx dirs vecZero vecZero z
+    w3ef_iterDeriv k f (fun t => if t = idx then zeroVec else dirs t) z = false := by
+  have h := kfj_iterDeriv_top_linear_at k hdeg idx dirs zeroVec zeroVec z
   rw [vecXor_zero_left] at h
-  cases hx : w3ef_iterDeriv k f (fun t => if t = idx then vecZero else dirs t) z
+  cases hx : w3ef_iterDeriv k f (fun t => if t = idx then zeroVec else dirs t) z
   · rfl
   · rw [hx] at h; exact Bool.noConfusion h
 
 /-- Expansion of a top-degree iterated derivative along a single coordinate vector `v` in the
-    standard basis `{singleMask i}`. -/
+    standard basis `{stdBasisBool i}`. -/
 private theorem kfj_iterDeriv_top_expand_vec {n k : Nat} {f : (Fin n → Bool) → Bool}
     (hdeg : w3ef_degLe k f) (idx : Fin k) (dirs : Fin k → Fin n → Bool)
     (v z : Fin n → Bool) :
     w3ef_iterDeriv k f (fun t => if t = idx then v else dirs t) z =
       finXor (fun i : Fin n =>
-        v i && w3ef_iterDeriv k f (fun t => if t = idx then singleMask i else dirs t) z) := by
+        v i && w3ef_iterDeriv k f (fun t => if t = idx then stdBasisBool i else dirs t) z) := by
   -- Express `v` as prefix XOR of masked basis vectors up to index `m ≤ n`.
   let pref : (m : Nat) → m ≤ n → Fin n → Bool := fun m _ j =>
     if j.val < m then v j else false
@@ -1618,20 +1556,20 @@ private theorem kfj_iterDeriv_top_expand_vec {n k : Nat} {f : (Fin n → Bool) �
       finXor (fun i : Fin m =>
         v ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩ &&
         w3ef_iterDeriv k f
-          (fun t => if t = idx then singleMask ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩ else dirs t) z) := by
+          (fun t => if t = idx then stdBasisBool ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩ else dirs t) z) := by
     intro m
     induction m with
     | zero =>
         intro hm
-        have h0 : pref 0 hm = vecZero := by funext j; simp [pref, vecZero, zeroVec]
+        have h0 : pref 0 hm = zeroVec := by funext j; simp [pref, zeroVec]
         rw [h0]; exact kfj_iterDeriv_top_zero_at hdeg idx dirs z
     | succ m ih =>
         intro hm
         let idxM : Fin n := ⟨m, hm⟩
         have hsplit : pref (m + 1) hm =
-            vecXor (pref m (by omega)) (if v idxM then singleMask idxM else vecZero) := by
+            vecXor (pref m (by omega)) (if v idxM then stdBasisBool idxM else zeroVec) := by
           funext j
-          unfold vecXor pref singleMask vecZero zeroVec
+          unfold vecXor pref stdBasisBool zeroVec
           by_cases hlt : j.val < m
           · have hlt1 : j.val < m + 1 := by omega
             have hne : j ≠ idxM := fun e => Nat.ne_of_lt hlt (congrArg Fin.val e)
@@ -1672,19 +1610,19 @@ theorem kfj_quadSlice_gl_congruence {n : Nat} (r : Nat)
     (A : Fin n → Fin n → Bool) (b c : Fin n → Bool) (d : Bool)
     (dirs : Fin r → Fin n → Bool) :
     kfj_quadSlice r (sek_scrambledFn f A b c d) dirs =
-      matMulF2 (sek_matTranspose A)
+      matMulF2 (transposeF2 A)
         (matMulF2 (kfj_quadSlice r f (fun t => matVecF2 A (dirs t))) A) := by
   funext i j
   unfold kfj_quadSlice
-  rw [sek_gl_iterDeriv_covariant_ge_2 r f A b c d _ vecZero,
+  rw [sek_gl_iterDeriv_covariant_ge_2 r f A b c d _ zeroVec,
       matVecF2_zero, vecXor_zero_left]
   have hshift := w3ef_iterDeriv_top_shift_invariant hdeg b
-    (fun k => matVecF2 A (kfj_append2 dirs (singleMask i) (singleMask j) k)) vecZero
+    (fun k => matVecF2 A (kfj_append2 dirs (stdBasisBool i) (stdBasisBool j) k)) zeroVec
   rw [w3ef_iterDeriv_translate, vecXor_zero_left] at hshift
   rw [hshift]
   -- Rewrite the `(r + 2)`-tuple as `kfj_append2 (A dirs) (A e_i) (A e_j)`.
-  have happ : (fun k : Fin (r + 2) => matVecF2 A (kfj_append2 dirs (singleMask i) (singleMask j) k)) =
-      kfj_append2 (fun t => matVecF2 A (dirs t)) (matVecF2 A (singleMask i)) (matVecF2 A (singleMask j)) := by
+  have happ : (fun k : Fin (r + 2) => matVecF2 A (kfj_append2 dirs (stdBasisBool i) (stdBasisBool j) k)) =
+      kfj_append2 (fun t => matVecF2 A (dirs t)) (matVecF2 A (stdBasisBool i)) (matVecF2 A (stdBasisBool j)) := by
     funext k; unfold kfj_append2
     split
     · rfl
@@ -1693,17 +1631,17 @@ theorem kfj_quadSlice_gl_congruence {n : Nat} (r : Nat)
   let idx0 : Fin (r + 2) := ⟨r, by omega⟩
   let idx1 : Fin (r + 2) := ⟨r + 1, by omega⟩
   have hrep0 : kfj_append2 (fun t => matVecF2 A (dirs t))
-        (matVecF2 A (singleMask i)) (matVecF2 A (singleMask j)) =
-      (fun t => if t = idx0 then matVecF2 A (singleMask i)
-        else kfj_append2 (fun s => matVecF2 A (dirs s)) vecZero (matVecF2 A (singleMask j)) t) := by
+        (matVecF2 A (stdBasisBool i)) (matVecF2 A (stdBasisBool j)) =
+      (fun t => if t = idx0 then matVecF2 A (stdBasisBool i)
+        else kfj_append2 (fun s => matVecF2 A (dirs s)) zeroVec (matVecF2 A (stdBasisBool j)) t) := by
     funext t; unfold kfj_append2
     by_cases ht : t = idx0
     · subst ht; simp [idx0]
     · have hne : t.val ≠ r := fun e => ht (Fin.ext e)
       simp [ht, hne]
   rw [hrep0, kfj_iterDeriv_top_expand_vec hdeg idx0]
-  have hcolA : ∀ (col row : Fin n), matVecF2 A (singleMask col) row = A row col := by
-    intro col row; unfold matVecF2 singleMask
+  have hcolA : ∀ (col row : Fin n), matVecF2 A (stdBasisBool col) row = A row col := by
+    intro col row; unfold matVecF2 stdBasisBool
     have hpt : (fun k : Fin n => A row k && decide (k = col)) =
         (fun k : Fin n => if k = col then A row col else false) := by
       funext k
@@ -1713,19 +1651,19 @@ theorem kfj_quadSlice_gl_congruence {n : Nat} (r : Nat)
     rw [hpt, finXor_single]
   have hinner : ∀ a : Fin n,
       w3ef_iterDeriv (r + 2) f
-        (fun t => if t = idx0 then singleMask a
-          else kfj_append2 (fun s => matVecF2 A (dirs s)) vecZero (matVecF2 A (singleMask j)) t)
-        vecZero =
+        (fun t => if t = idx0 then stdBasisBool a
+          else kfj_append2 (fun s => matVecF2 A (dirs s)) zeroVec (matVecF2 A (stdBasisBool j)) t)
+        zeroVec =
       finXor (fun bIdx : Fin n =>
         A bIdx j &&
           w3ef_iterDeriv (r + 2) f
-            (kfj_append2 (fun s => matVecF2 A (dirs s)) (singleMask a) (singleMask bIdx))
-            vecZero) := by
+            (kfj_append2 (fun s => matVecF2 A (dirs s)) (stdBasisBool a) (stdBasisBool bIdx))
+            zeroVec) := by
     intro a
-    have hrep1 : (fun t => if t = idx0 then singleMask a
-          else kfj_append2 (fun s => matVecF2 A (dirs s)) vecZero (matVecF2 A (singleMask j)) t) =
-        (fun t => if t = idx1 then matVecF2 A (singleMask j)
-          else kfj_append2 (fun s => matVecF2 A (dirs s)) (singleMask a) vecZero t) := by
+    have hrep1 : (fun t => if t = idx0 then stdBasisBool a
+          else kfj_append2 (fun s => matVecF2 A (dirs s)) zeroVec (matVecF2 A (stdBasisBool j)) t) =
+        (fun t => if t = idx1 then matVecF2 A (stdBasisBool j)
+          else kfj_append2 (fun s => matVecF2 A (dirs s)) (stdBasisBool a) zeroVec t) := by
       funext t; unfold kfj_append2
       by_cases h1 : t = idx1
       · subst h1
@@ -1766,7 +1704,7 @@ theorem kfj_quadSlice_gl_congruence {n : Nat} (r : Nat)
       · simp only [h1, hlt, ↓reduceIte, ↓reduceDIte]
       · have heq : t.val = r := by omega
         simp only [h1, heq, ↓reduceIte]
-  unfold matMulF2 sek_matTranspose transposeF2
+  unfold matMulF2 transposeF2
   apply finXor_congr; intro a
   rw [hcolA i a, hinner a]
   congr 1
@@ -1784,12 +1722,12 @@ theorem kfj_quadDerivSpan_gl_covariant {n : Nat} (r : Nat)
     (b c : Fin n → Bool) (d : Bool)
     (Q : Fin n → Fin n → Bool) :
     kfj_inQuadDerivSpan r (sek_scrambledFn f A b c d) Q ↔
-      kfj_inQuadDerivSpan r f (matMulF2 (sek_matTranspose Ainv) (matMulF2 Q Ainv)) := by
+      kfj_inQuadDerivSpan r f (matMulF2 (transposeF2 Ainv) (matMulF2 Q Ainv)) := by
   have hAA : matMulF2 A Ainv = matIdF2 n := kfj_matMul_eq_id_of_matVec A Ainv hRight
   have hAAinv : matMulF2 Ainv A = matIdF2 n := kfj_matMul_eq_id_of_matVec Ainv A hLeft
-  have hAT : matMulF2 (sek_matTranspose Ainv) (sek_matTranspose A) = matIdF2 n := by
+  have hAT : matMulF2 (transposeF2 Ainv) (transposeF2 A) = matIdF2 n := by
     rw [← kfj_matTranspose_mul, hAA, kfj_matTranspose_id]
-  have hATinv : matMulF2 (sek_matTranspose A) (sek_matTranspose Ainv) = matIdF2 n := by
+  have hATinv : matMulF2 (transposeF2 A) (transposeF2 Ainv) = matIdF2 n := by
     rw [← kfj_matTranspose_mul, hAAinv, kfj_matTranspose_id]
   constructor
   · intro hQ
@@ -1800,9 +1738,9 @@ theorem kfj_quadDerivSpan_gl_covariant {n : Nat} (r : Nat)
     | gen hgen =>
         obtain ⟨dirs, rfl⟩ := hgen
         rw [kfj_quadSlice_gl_congruence r f hdeg A b c d dirs]
-        rw [kfj_matMul_assoc (sek_matTranspose A) _ Ainv,
-            ← kfj_matMul_assoc (sek_matTranspose Ainv) (sek_matTranspose A),
-            hAT, kfj_matMul_id_left, kfj_matMul_assoc _ A Ainv, hAA, kfj_matMul_id_right]
+        rw [matMulF2_assoc (transposeF2 A) _ Ainv,
+            ← matMulF2_assoc (transposeF2 Ainv) (transposeF2 A),
+            hAT, matMulF2_id_left, matMulF2_assoc _ A Ainv, hAA, matMulF2_id_right]
         exact kfj_MatSpan.gen ⟨fun t => matVecF2 A (dirs t), rfl⟩
     | xor _ _ ih1 ih2 =>
         rw [kfj_matMul_xor_left, kfj_matMul_xor_right]
@@ -1811,7 +1749,7 @@ theorem kfj_quadDerivSpan_gl_covariant {n : Nat} (r : Nat)
     have hconj_back : ∀ Q0,
         kfj_inQuadDerivSpan r f Q0 →
         kfj_inQuadDerivSpan r (sek_scrambledFn f A b c d)
-          (matMulF2 (sek_matTranspose A) (matMulF2 Q0 A)) := by
+          (matMulF2 (transposeF2 A) (matMulF2 Q0 A)) := by
       intro Q0 hQ0
       induction hQ0 with
       | zero =>
@@ -1830,9 +1768,9 @@ theorem kfj_quadDerivSpan_gl_covariant {n : Nat} (r : Nat)
           rw [kfj_matMul_xor_left, kfj_matMul_xor_right]
           exact kfj_MatSpan.xor ih1 ih2
     have h1 := hconj_back _ hQf
-    rw [kfj_matMul_assoc (sek_matTranspose Ainv) _ A,
-        ← kfj_matMul_assoc (sek_matTranspose A) (sek_matTranspose Ainv),
-        hATinv, kfj_matMul_id_left, kfj_matMul_assoc Q Ainv A, hAAinv, kfj_matMul_id_right] at h1
+    rw [matMulF2_assoc (transposeF2 Ainv) _ A,
+        ← matMulF2_assoc (transposeF2 A) (transposeF2 Ainv),
+        hATinv, matMulF2_id_left, matMulF2_assoc Q Ainv A, hAAinv, matMulF2_id_right] at h1
     exact h1
 
 /-- Linear Lie stabilizer of a subspace `P` of bilinear forms:
@@ -1847,24 +1785,24 @@ theorem kfj_quadLieAct_conjugate {n : Nat}
     (A Ainv B Q : Fin n → Fin n → Bool)
     (hLeft : matMulF2 Ainv A = matIdF2 n)
     (_hRight : matMulF2 A Ainv = matIdF2 n) :
-    matMulF2 (sek_matTranspose Ainv) (matMulF2 (kfj_quadLieAct B Q) Ainv) =
+    matMulF2 (transposeF2 Ainv) (matMulF2 (kfj_quadLieAct B Q) Ainv) =
       kfj_quadLieAct (matMulF2 A (matMulF2 B Ainv))
-        (matMulF2 (sek_matTranspose Ainv) (matMulF2 Q Ainv)) := by
-  have hAT : matMulF2 (sek_matTranspose A) (sek_matTranspose Ainv) = matIdF2 n := by
+        (matMulF2 (transposeF2 Ainv) (matMulF2 Q Ainv)) := by
+  have hAT : matMulF2 (transposeF2 A) (transposeF2 Ainv) = matIdF2 n := by
     rw [← kfj_matTranspose_mul, hLeft, kfj_matTranspose_id]
   unfold kfj_quadLieAct
   rw [kfj_matMul_xor_left, kfj_matMul_xor_right]
   congr 1
   · rw [kfj_matTranspose_mul, kfj_matTranspose_mul]
-    rw [kfj_matMul_assoc (sek_matTranspose Ainv) (sek_matTranspose B) (sek_matTranspose A),
-        kfj_matMul_assoc (sek_matTranspose Ainv) (matMulF2 (sek_matTranspose B) (sek_matTranspose A)),
-        kfj_matMul_assoc (sek_matTranspose B) (sek_matTranspose A),
-        ← kfj_matMul_assoc (sek_matTranspose A) (sek_matTranspose Ainv),
-        hAT, kfj_matMul_id_left, kfj_matMul_assoc (sek_matTranspose B) Q Ainv]
-  · rw [kfj_matMul_assoc (sek_matTranspose Ainv) (matMulF2 Q Ainv),
-        kfj_matMul_assoc Q Ainv (matMulF2 A (matMulF2 B Ainv)),
-        ← kfj_matMul_assoc Ainv A (matMulF2 B Ainv),
-        hLeft, kfj_matMul_id_left, ← kfj_matMul_assoc Q B Ainv]
+    rw [matMulF2_assoc (transposeF2 Ainv) (transposeF2 B) (transposeF2 A),
+        matMulF2_assoc (transposeF2 Ainv) (matMulF2 (transposeF2 B) (transposeF2 A)),
+        matMulF2_assoc (transposeF2 B) (transposeF2 A),
+        ← matMulF2_assoc (transposeF2 A) (transposeF2 Ainv),
+        hAT, matMulF2_id_left, matMulF2_assoc (transposeF2 B) Q Ainv]
+  · rw [matMulF2_assoc (transposeF2 Ainv) (matMulF2 Q Ainv),
+        matMulF2_assoc Q Ainv (matMulF2 A (matMulF2 B Ainv)),
+        ← matMulF2_assoc Ainv A (matMulF2 B Ainv),
+        hLeft, matMulF2_id_left, ← matMulF2_assoc Q B Ainv]
 
 /-- **`GL(n, F_2)` Conjugation Covariance of the Lie Stabilizer (`kfj_stabLie_gl_conjugate`)**:
     For any bilinear-form subspace `P` and its congruent image `P_A(Q) := P(A^{-T} Q A^{-1})`,
@@ -1875,18 +1813,18 @@ theorem kfj_stabLie_gl_conjugate {n : Nat}
     (hLeft : matMulF2 Ainv A = matIdF2 n)
     (hRight : matMulF2 A Ainv = matIdF2 n)
     (B : Fin n → Fin n → Bool) :
-    kfj_inStabLie (fun Q => P (matMulF2 (sek_matTranspose Ainv) (matMulF2 Q Ainv))) B ↔
+    kfj_inStabLie (fun Q => P (matMulF2 (transposeF2 Ainv) (matMulF2 Q Ainv))) B ↔
       kfj_inStabLie P (matMulF2 A (matMulF2 B Ainv)) := by
-  have hAT : matMulF2 (sek_matTranspose Ainv) (sek_matTranspose A) = matIdF2 n := by
+  have hAT : matMulF2 (transposeF2 Ainv) (transposeF2 A) = matIdF2 n := by
     rw [← kfj_matTranspose_mul, hRight, kfj_matTranspose_id]
   constructor
   · intro hB Q0 hQ0
-    let Q := matMulF2 (sek_matTranspose A) (matMulF2 Q0 A)
-    have hQ : matMulF2 (sek_matTranspose Ainv) (matMulF2 Q Ainv) = Q0 := by
+    let Q := matMulF2 (transposeF2 A) (matMulF2 Q0 A)
+    have hQ : matMulF2 (transposeF2 Ainv) (matMulF2 Q Ainv) = Q0 := by
       dsimp only [Q]
-      rw [kfj_matMul_assoc (sek_matTranspose A) (matMulF2 Q0 A) Ainv,
-          ← kfj_matMul_assoc (sek_matTranspose Ainv) (sek_matTranspose A),
-          hAT, kfj_matMul_id_left, kfj_matMul_assoc Q0 A Ainv, hRight, kfj_matMul_id_right]
+      rw [matMulF2_assoc (transposeF2 A) (matMulF2 Q0 A) Ainv,
+          ← matMulF2_assoc (transposeF2 Ainv) (transposeF2 A),
+          hAT, matMulF2_id_left, matMulF2_assoc Q0 A Ainv, hRight, matMulF2_id_right]
     have h1 := hB Q (by dsimp only; rw [hQ]; exact hQ0)
     dsimp only at h1
     rw [kfj_quadLieAct_conjugate A Ainv B Q hLeft hRight, hQ] at h1
@@ -1907,7 +1845,7 @@ theorem kfj_quadDerivSpan_stabLie_gl_conjugate {n : Nat} (r : Nat)
     kfj_inStabLie (kfj_inQuadDerivSpan r (sek_scrambledFn f A b c d)) B ↔
       kfj_inStabLie (kfj_inQuadDerivSpan r f) (matMulF2 A (matMulF2 B Ainv)) := by
   have heq : kfj_inQuadDerivSpan r (sek_scrambledFn f A b c d) =
-      fun Q => kfj_inQuadDerivSpan r f (matMulF2 (sek_matTranspose Ainv) (matMulF2 Q Ainv)) := by
+      fun Q => kfj_inQuadDerivSpan r f (matMulF2 (transposeF2 Ainv) (matMulF2 Q Ainv)) := by
     funext Q
     exact propext (kfj_quadDerivSpan_gl_covariant r f hdeg A Ainv hLeft hRight b c d Q)
   rw [heq]
@@ -1922,8 +1860,8 @@ theorem kfj_quadLieAct_xor_left {n : Nat} (B1 B2 Q : Fin n → Fin n → Bool) :
   unfold kfj_quadLieAct
   rw [kfj_matTranspose_xor, kfj_matMul_xor_left, kfj_matMul_xor_right]
   unfold kfj_matXor
-  cases matMulF2 (sek_matTranspose B1) Q i j <;>
-  cases matMulF2 (sek_matTranspose B2) Q i j <;>
+  cases matMulF2 (transposeF2 B1) Q i j <;>
+  cases matMulF2 (transposeF2 B2) Q i j <;>
   cases matMulF2 Q B1 i j <;>
   cases matMulF2 Q B2 i j <;> rfl
 
@@ -1935,8 +1873,8 @@ theorem kfj_quadLieAct_xor_right {n : Nat} (B Q1 Q2 : Fin n → Fin n → Bool) 
   unfold kfj_quadLieAct
   rw [kfj_matMul_xor_right, kfj_matMul_xor_left]
   unfold kfj_matXor
-  cases matMulF2 (sek_matTranspose B) Q1 i j <;>
-  cases matMulF2 (sek_matTranspose B) Q2 i j <;>
+  cases matMulF2 (transposeF2 B) Q1 i j <;>
+  cases matMulF2 (transposeF2 B) Q2 i j <;>
   cases matMulF2 Q1 B i j <;>
   cases matMulF2 Q2 B i j <;> rfl
 
@@ -1952,16 +1890,16 @@ theorem kfj_quadLieAct_bracket {n : Nat} (B1 B2 Q : Fin n → Fin n → Bool) :
       kfj_matMul_xor_left, kfj_matMul_xor_right,
       kfj_matMul_xor_right, kfj_matMul_xor_left,
       kfj_matMul_xor_right, kfj_matMul_xor_left]
-  rw [kfj_matMul_assoc (sek_matTranspose B2) (sek_matTranspose B1) Q,
-      kfj_matMul_assoc (sek_matTranspose B1) (sek_matTranspose B2) Q,
-      kfj_matMul_assoc Q B1 B2, kfj_matMul_assoc Q B2 B1,
-      kfj_matMul_assoc (sek_matTranspose B2) Q B1,
-      kfj_matMul_assoc (sek_matTranspose B1) Q B2]
+  rw [matMulF2_assoc (transposeF2 B2) (transposeF2 B1) Q,
+      matMulF2_assoc (transposeF2 B1) (transposeF2 B2) Q,
+      matMulF2_assoc Q B1 B2, matMulF2_assoc Q B2 B1,
+      matMulF2_assoc (transposeF2 B2) Q B1,
+      matMulF2_assoc (transposeF2 B1) Q B2]
   unfold kfj_matXor
-  cases matMulF2 (sek_matTranspose B2) (matMulF2 (sek_matTranspose B1) Q) i j <;>
-  cases matMulF2 (sek_matTranspose B1) (matMulF2 (sek_matTranspose B2) Q) i j <;>
-  cases matMulF2 (sek_matTranspose B2) (matMulF2 Q B1) i j <;>
-  cases matMulF2 (sek_matTranspose B1) (matMulF2 Q B2) i j <;>
+  cases matMulF2 (transposeF2 B2) (matMulF2 (transposeF2 B1) Q) i j <;>
+  cases matMulF2 (transposeF2 B1) (matMulF2 (transposeF2 B2) Q) i j <;>
+  cases matMulF2 (transposeF2 B2) (matMulF2 Q B1) i j <;>
+  cases matMulF2 (transposeF2 B1) (matMulF2 Q B2) i j <;>
   cases matMulF2 Q (matMulF2 B1 B2) i j <;>
   cases matMulF2 Q (matMulF2 B2 B1) i j <;> rfl
 
@@ -1972,19 +1910,19 @@ theorem kfj_quadLieAct_sq {n : Nat} (B Q : Fin n → Fin n → Bool) :
   funext i j
   unfold kfj_quadLieAct
   rw [kfj_matTranspose_mul, kfj_matMul_xor_right, kfj_matMul_xor_left,
-      kfj_matMul_assoc (sek_matTranspose B) (sek_matTranspose B) Q,
-      kfj_matMul_assoc (sek_matTranspose B) Q B,
-      kfj_matMul_assoc Q B B]
+      matMulF2_assoc (transposeF2 B) (transposeF2 B) Q,
+      matMulF2_assoc (transposeF2 B) Q B,
+      matMulF2_assoc Q B B]
   unfold kfj_matXor
-  cases matMulF2 (sek_matTranspose B) (matMulF2 (sek_matTranspose B) Q) i j <;>
-  cases matMulF2 (sek_matTranspose B) (matMulF2 Q B) i j <;>
+  cases matMulF2 (transposeF2 B) (matMulF2 (transposeF2 B) Q) i j <;>
+  cases matMulF2 (transposeF2 B) (matMulF2 Q B) i j <;>
   cases matMulF2 Q (matMulF2 B B) i j <;> rfl
 
 /-- Identity matrix acts trivially: `Δ_I(Q) = Q ⊕ Q = 0`. -/
 theorem kfj_quadLieAct_id {n : Nat} (Q : Fin n → Fin n → Bool) :
     kfj_quadLieAct (matIdF2 n) Q = kfj_matZero n n := by
   unfold kfj_quadLieAct
-  rw [kfj_matTranspose_id, kfj_matMul_id_left, kfj_matMul_id_right, kfj_matXor_self]
+  rw [kfj_matTranspose_id, matMulF2_id_left, matMulF2_id_right, kfj_matXor_self]
 
 /-- `stab(P)` is closed under XOR addition whenever `P` is XOR-closed. -/
 theorem kfj_stabLie_add_closed {n : Nat} {P : (Fin n → Fin n → Bool) → Prop}
@@ -2056,47 +1994,47 @@ theorem kfj_f4_even_quadSpan_gl_covariant {n : Nat}
     (hRight : matMulF2 A Ainv = matIdF2 n)
     (Q : Fin n → Fin n → Bool) :
     let MA := matMulF2 Ainv (matMulF2 M A)
-    let PA := fun X => P (matMulF2 (sek_matTranspose Ainv) (matMulF2 X Ainv))
+    let PA := fun X => P (matMulF2 (transposeF2 Ainv) (matMulF2 X Ainv))
     (∃ X, PA X ∧ Q = kfj_f4EvenProj MA X) ↔
-      (∃ X0, P X0 ∧ matMulF2 (sek_matTranspose Ainv) (matMulF2 Q Ainv) = kfj_f4EvenProj M X0) := by
+      (∃ X0, P X0 ∧ matMulF2 (transposeF2 Ainv) (matMulF2 Q Ainv) = kfj_f4EvenProj M X0) := by
   intro MA PA
-  have hAT : matMulF2 (sek_matTranspose Ainv) (sek_matTranspose A) = matIdF2 n := by
+  have hAT : matMulF2 (transposeF2 Ainv) (transposeF2 A) = matIdF2 n := by
     rw [← kfj_matTranspose_mul, hRight, kfj_matTranspose_id]
-  have hATinv : matMulF2 (sek_matTranspose A) (sek_matTranspose Ainv) = matIdF2 n := by
+  have hATinv : matMulF2 (transposeF2 A) (transposeF2 Ainv) = matIdF2 n := by
     rw [← kfj_matTranspose_mul, hLeft, kfj_matTranspose_id]
   have hconjM : matMulF2 A (matMulF2 MA Ainv) = M := by
     dsimp only [MA]
-    rw [kfj_matMul_assoc Ainv (matMulF2 M A) Ainv,
-        ← kfj_matMul_assoc A Ainv, hRight, kfj_matMul_id_left,
-        kfj_matMul_assoc M A Ainv, hRight, kfj_matMul_id_right]
+    rw [matMulF2_assoc Ainv (matMulF2 M A) Ainv,
+        ← matMulF2_assoc A Ainv, hRight, matMulF2_id_left,
+        matMulF2_assoc M A Ainv, hRight, matMulF2_id_right]
   constructor
   · rintro ⟨X, hX, rfl⟩
-    refine ⟨matMulF2 (sek_matTranspose Ainv) (matMulF2 X Ainv), hX, ?_⟩
+    refine ⟨matMulF2 (transposeF2 Ainv) (matMulF2 X Ainv), hX, ?_⟩
     unfold kfj_f4EvenProj
     rw [kfj_matMul_xor_left, kfj_matMul_xor_right,
         kfj_quadLieAct_conjugate A Ainv MA X hLeft hRight, hconjM]
   · rintro ⟨X0, hX0, hQ⟩
-    let X := matMulF2 (sek_matTranspose A) (matMulF2 X0 A)
-    have hX : matMulF2 (sek_matTranspose Ainv) (matMulF2 X Ainv) = X0 := by
+    let X := matMulF2 (transposeF2 A) (matMulF2 X0 A)
+    have hX : matMulF2 (transposeF2 Ainv) (matMulF2 X Ainv) = X0 := by
       dsimp only [X]
-      rw [kfj_matMul_assoc (sek_matTranspose A) (matMulF2 X0 A) Ainv,
-          ← kfj_matMul_assoc (sek_matTranspose Ainv) (sek_matTranspose A),
-          hAT, kfj_matMul_id_left, kfj_matMul_assoc X0 A Ainv, hRight, kfj_matMul_id_right]
+      rw [matMulF2_assoc (transposeF2 A) (matMulF2 X0 A) Ainv,
+          ← matMulF2_assoc (transposeF2 Ainv) (transposeF2 A),
+          hAT, matMulF2_id_left, matMulF2_assoc X0 A Ainv, hRight, matMulF2_id_right]
     refine ⟨X, by dsimp only [PA]; rw [hX]; exact hX0, ?_⟩
-    have hproj : matMulF2 (sek_matTranspose Ainv) (matMulF2 (kfj_f4EvenProj MA X) Ainv) =
+    have hproj : matMulF2 (transposeF2 Ainv) (matMulF2 (kfj_f4EvenProj MA X) Ainv) =
         kfj_f4EvenProj M X0 := by
       unfold kfj_f4EvenProj
       rw [kfj_matMul_xor_left, kfj_matMul_xor_right,
           kfj_quadLieAct_conjugate A Ainv MA X hLeft hRight, hconjM, hX]
     have heq := hQ.trans hproj.symm
-    have hback := congrArg (fun Z => matMulF2 (sek_matTranspose A) (matMulF2 Z A)) heq
-    rw [kfj_matMul_assoc (sek_matTranspose Ainv) (matMulF2 Q Ainv) A,
-        ← kfj_matMul_assoc (sek_matTranspose A) (sek_matTranspose Ainv),
-        hATinv, kfj_matMul_id_left, kfj_matMul_assoc Q Ainv A, hLeft, kfj_matMul_id_right,
-        kfj_matMul_assoc (sek_matTranspose Ainv) (matMulF2 (kfj_f4EvenProj MA X) Ainv) A,
-        ← kfj_matMul_assoc (sek_matTranspose A) (sek_matTranspose Ainv),
-        hATinv, kfj_matMul_id_left,
-        kfj_matMul_assoc (kfj_f4EvenProj MA X) Ainv A, hLeft, kfj_matMul_id_right] at hback
+    have hback := congrArg (fun Z => matMulF2 (transposeF2 A) (matMulF2 Z A)) heq
+    rw [matMulF2_assoc (transposeF2 Ainv) (matMulF2 Q Ainv) A,
+        ← matMulF2_assoc (transposeF2 A) (transposeF2 Ainv),
+        hATinv, matMulF2_id_left, matMulF2_assoc Q Ainv A, hLeft, matMulF2_id_right,
+        matMulF2_assoc (transposeF2 Ainv) (matMulF2 (kfj_f4EvenProj MA X) Ainv) A,
+        ← matMulF2_assoc (transposeF2 A) (transposeF2 Ainv),
+        hATinv, matMulF2_id_left,
+        matMulF2_assoc (kfj_f4EvenProj MA X) Ainv A, hLeft, matMulF2_id_right] at hback
     exact hback
 
 /-! ### Section 3: Trace-Bilinear Multiplier Cancellation & `F_4`-Shift Eigenspace Separation -/
@@ -2410,46 +2348,46 @@ theorem kfj_known_primal_up_to_affine_single_query_break {m : Nat}
       G w = xor (sek_scrambledDual fDual Ainv b c d w) σ) :
     let F := sek_scrambledFn f A b c d
     let fAb := fun z : Fin (m + m) → Bool => f (vecXor (matVecF2 A z) b)
-    let dRec := xor (F vecZero) (fAb vecZero)
-    let cRec : Fin (m + m) → Bool := fun i => xor (xor (F (singleMask i)) (fAb (singleMask i))) dRec
+    let dRec := xor (F zeroVec) (fAb zeroVec)
+    let cRec : Fin (m + m) → Bool := fun i => xor (xor (F (stdBasisBool i)) (fAb (stdBasisBool i))) dRec
     (∀ w, w3ef_walshUnnorm (fun z => bsign (F z)) w =
       bsign (sek_scrambledDual fDual Ainv b c d w) * ((2 ^ m : Nat) : Int)) ∧
     dRec = d ∧
     cRec = c ∧
-    σ = xor (sek_scrambledDual fDual Ainv b cRec dRec vecZero) (G vecZero) ∧
-    σ = xor (xor (fDual vecZero) dRec) (G cRec) := by
+    σ = xor (sek_scrambledDual fDual Ainv b cRec dRec zeroVec) (G zeroVec) ∧
+    σ = xor (xor (fDual zeroVec) dRec) (G cRec) := by
   intro F fAb dRec cRec
   have hFdual := sek_affine_scrambled_bent_dual f fDual hDual A Ainv hLeft hRight b c d
   have hd : dRec = d := by
     dsimp only [dRec, F, fAb, sek_scrambledFn]
     rw [bitVecDot_zero_right]
-    cases f (vecXor (matVecF2 A vecZero) b) <;> cases d <;> rfl
+    cases f (vecXor (matVecF2 A zeroVec) b) <;> cases d <;> rfl
   have hc : cRec = c := by
     funext i
     dsimp only [cRec]
     rw [hd]
     dsimp only [F, fAb, sek_scrambledFn]
-    rw [bitVecDot_comm c (singleMask i), bitVecDot_singleMask_left i c]
-    cases f (vecXor (matVecF2 A (singleMask i)) b) <;> cases c i <;> cases d <;> rfl
+    rw [bitVecDot_comm c (stdBasisBool i), bitVecDot_stdBasis_left i c]
+    cases f (vecXor (matVecF2 A (stdBasisBool i)) b) <;> cases c i <;> cases d <;> rfl
   refine ⟨hFdual, hd, hc, ?_, ?_⟩
-  · rw [hc, hd, hRel vecZero]
-    cases sek_scrambledDual fDual Ainv b c d vecZero <;> cases σ <;> rfl
+  · rw [hc, hd, hRel zeroVec]
+    cases sek_scrambledDual fDual Ainv b c d zeroVec <;> cases σ <;> rfl
   · rw [hc, hd, hRel c]
     unfold sek_scrambledDual
     dsimp only
     rw [vecXor_self, matVecF2_zero, bitVecDot_zero_right]
-    cases fDual vecZero <;> cases d <;> cases σ <;> rfl
+    cases fDual zeroVec <;> cases d <;> cases σ <;> rfl
 
 /-- Observable shift-difference vector `v_i := F(z_0 ⊕ M_A e_i) ⊕ F(z_0 ⊕ e_i)`, computed from
     oracle access to `F` and the attacker-held pair `(M_A, z_0)`. -/
 def kfj_f4ObsShiftDiff {n : Nat} (F : (Fin n → Bool) → Bool)
     (MA : Fin n → Fin n → Bool) (z0 : Fin n → Bool) : Fin n → Bool :=
-  fun i => xor (F (vecXor z0 (matVecF2 MA (singleMask i)))) (F (vecXor z0 (singleMask i)))
+  fun i => xor (F (vecXor z0 (matVecF2 MA (stdBasisBool i)))) (F (vecXor z0 (stdBasisBool i)))
 
 /-- Recovered linear mask `cRec := M_A^T v`. -/
 def kfj_f4ObsMaskRec {n : Nat} (F : (Fin n → Bool) → Bool)
     (MA : Fin n → Fin n → Bool) (z0 : Fin n → Bool) : Fin n → Bool :=
-  matVecF2 (sek_matTranspose MA) (kfj_f4ObsShiftDiff F MA z0)
+  matVecF2 (transposeF2 MA) (kfj_f4ObsShiftDiff F MA z0)
 
 /-- Recovered constant `dRec := F(z_0) ⊕ <cRec, z_0>`. -/
 def kfj_f4ObsConstRec {n : Nat} (F : (Fin n → Bool) → Bool)
@@ -2488,22 +2426,22 @@ theorem kfj_observable_f4_single_query_break {n : Nat}
     unfold kfj_matXor
     cases h1 : matMulF2 MA MA i j <;> cases h2 : MA i j <;> cases h3 : matIdF2 n i j <;> simp_all
   have hInv : matMulF2 (kfj_matXor MA (matIdF2 n)) MA = matIdF2 n := by
-    rw [kfj_matMul_xor_left, kfj_matMul_id_left]; exact hMM
+    rw [kfj_matMul_xor_left, matMulF2_id_left]; exact hMM
   -- `v = (M_A ⊕ I)^T c`.
   have hv_eq : kfj_f4ObsShiftDiff F MA z0 =
-      matVecF2 (sek_matTranspose (kfj_matXor MA (matIdF2 n))) c := by
+      matVecF2 (transposeF2 (kfj_matXor MA (matIdF2 n))) c := by
     funext i
     unfold kfj_f4ObsShiftDiff
-    rw [hCenteredAff (singleMask i)]
-    have hvec2 : vecXor (matVecF2 MA (singleMask i)) (singleMask i) =
-        matVecF2 (kfj_matXor MA (matIdF2 n)) (singleMask i) := by
+    rw [hCenteredAff (stdBasisBool i)]
+    have hvec2 : vecXor (matVecF2 MA (stdBasisBool i)) (stdBasisBool i) =
+        matVecF2 (kfj_matXor MA (matIdF2 n)) (stdBasisBool i) := by
       funext r
-      conv => lhs; arg 2; rw [← matVecF2_id (singleMask i)]
+      conv => lhs; arg 2; rw [← matVecF2_id (stdBasisBool i)]
       unfold vecXor matVecF2 kfj_matXor
       rw [← finXor_xor]
       apply finXor_congr; intro j
-      cases MA r j <;> cases matIdF2 n r j <;> cases singleMask i j <;> rfl
-    rw [hvec2, bitVecDot_comm, sek_bitVecDot_matVecF2, bitVecDot_singleMask_left]
+      cases MA r j <;> cases matIdF2 n r j <;> cases stdBasisBool i j <;> rfl
+    rw [hvec2, bitVecDot_comm, matVecF2_transpose_dot, bitVecDot_stdBasis_left]
   have hc : kfj_f4ObsMaskRec F MA z0 = c := by
     unfold kfj_f4ObsMaskRec
     rw [hv_eq, matVecF2_comp, ← kfj_matTranspose_mul, hInv, kfj_matTranspose_id, matVecF2_id]
@@ -2523,7 +2461,7 @@ theorem kfj_observable_f4_single_query_break {n : Nat}
     `kfj_observable_f4_single_query_break` with `fDual0 := fDual(0)`. -/
 theorem kfj_f4_secret_structure_observable {n : Nat}
     (f fDual G : (Fin n → Bool) → Bool)
-    (hf0 : f vecZero = false)
+    (hf0 : f zeroVec = false)
     (M A Ainv : Fin n → Fin n → Bool)
     (hLeft : ∀ z, matVecF2 Ainv (matVecF2 A z) = z)
     (hRight : ∀ z, matVecF2 A (matVecF2 Ainv z) = z)
@@ -2538,19 +2476,19 @@ theorem kfj_f4_secret_structure_observable {n : Nat}
     (∀ u, xor (F (vecXor z0 (matVecF2 MA u))) (F (vecXor z0 u)) =
       bitVecDot c (vecXor (matVecF2 MA u) u)) ∧
     F z0 = xor (bitVecDot c z0) d ∧
-    G c = xor (xor (fDual vecZero) d) σ := by
+    G c = xor (xor (fDual zeroVec) d) σ := by
   intro F MA z0
   have hAA : matMulF2 A Ainv = matIdF2 n := kfj_matMul_eq_id_of_matVec A Ainv hRight
   have hAAinv : matMulF2 Ainv A = matIdF2 n := kfj_matMul_eq_id_of_matVec Ainv A hLeft
   refine ⟨?_, ?_, ?_, ?_⟩
   · have hMA2 : matMulF2 MA MA = matMulF2 Ainv (matMulF2 (matMulF2 M M) A) := by
       dsimp only [MA]
-      rw [kfj_matMul_assoc Ainv (matMulF2 M A),
-          kfj_matMul_assoc M A (matMulF2 Ainv (matMulF2 M A)),
-          ← kfj_matMul_assoc A Ainv (matMulF2 M A),
-          hAA, kfj_matMul_id_left, ← kfj_matMul_assoc M M A]
+      rw [matMulF2_assoc Ainv (matMulF2 M A),
+          matMulF2_assoc M A (matMulF2 Ainv (matMulF2 M A)),
+          ← matMulF2_assoc A Ainv (matMulF2 M A),
+          hAA, matMulF2_id_left, ← matMulF2_assoc M M A]
     have hI : matIdF2 n = matMulF2 Ainv (matMulF2 (matIdF2 n) A) := by
-      rw [kfj_matMul_id_left, hAAinv]
+      rw [matMulF2_id_left, hAAinv]
     rw [hMA2, hI]
     dsimp only [MA]
     rw [← kfj_matMul_xor_right, ← kfj_matMul_xor_left, ← kfj_matMul_xor_right,
@@ -2564,7 +2502,7 @@ theorem kfj_f4_secret_structure_observable {n : Nat}
     unfold sek_scrambledDual
     dsimp only
     rw [vecXor_self, matVecF2_zero, bitVecDot_zero_right]
-    cases fDual vecZero <;> cases d <;> rfl
+    cases fDual zeroVec <;> cases d <;> rfl
 
 /-- **Universal `F_4`-Symmetry Single-Query Break (`kfj_f4_symmetry_single_query_break`)**:
     Let `f` be ANY bent function on `m + m` bits with `f(0) = false` and an `F_4` linear symmetry
@@ -2584,7 +2522,7 @@ theorem kfj_f4_symmetry_single_query_break {m : Nat}
     (f fDual G : (Fin (m + m) → Bool) → Bool)
     (hDual : ∀ y : Fin (m + m) → Bool,
       w3ef_walshUnnorm (fun x => bsign (f x)) y = bsign (fDual y) * ((2 ^ m : Nat) : Int))
-    (hf0 : f vecZero = false)
+    (hf0 : f zeroVec = false)
     (M A Ainv : Fin (m + m) → Fin (m + m) → Bool)
     (hLeft : ∀ z, matVecF2 Ainv (matVecF2 A z) = z)
     (hRight : ∀ z, matVecF2 A (matVecF2 Ainv z) = z)
@@ -2597,20 +2535,20 @@ theorem kfj_f4_symmetry_single_query_break {m : Nat}
     let MA := matMulF2 Ainv (matMulF2 M A)
     let z0 := matVecF2 Ainv b
     let v : Fin (m + m) → Bool := fun i =>
-      xor (F (vecXor z0 (matVecF2 MA (singleMask i)))) (F (vecXor z0 (singleMask i)))
-    let cRec := matVecF2 (sek_matTranspose MA) v
+      xor (F (vecXor z0 (matVecF2 MA (stdBasisBool i)))) (F (vecXor z0 (stdBasisBool i)))
+    let cRec := matVecF2 (transposeF2 MA) v
     let dRec := xor (F z0) (bitVecDot cRec z0)
     (∀ w, w3ef_walshUnnorm (fun z => bsign (F z)) w =
       bsign (sek_scrambledDual fDual Ainv b c d w) * ((2 ^ m : Nat) : Int)) ∧
     cRec = c ∧
     dRec = d ∧
-    σ = xor (xor (fDual vecZero) dRec) (G cRec) := by
+    σ = xor (xor (fDual zeroVec) dRec) (G cRec) := by
   intro F MA z0 v cRec dRec
   have hFdual := sek_affine_scrambled_bent_dual f fDual hDual A Ainv hLeft hRight b c d
   obtain ⟨hMA_f4, hCenteredAff, hAnchor, hQuery⟩ :=
     kfj_f4_secret_structure_observable f fDual G hf0 M A Ainv hLeft hRight hSym hF4 b c d σ hRel
   obtain ⟨hc, hd, hs⟩ :=
-    kfj_observable_f4_single_query_break F G MA z0 c d σ (fDual vecZero)
+    kfj_observable_f4_single_query_break F G MA z0 c d σ (fDual zeroVec)
       hMA_f4 hCenteredAff hAnchor hQuery
   exact ⟨hFdual, hc, hd, hs.symm⟩
 

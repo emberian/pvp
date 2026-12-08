@@ -331,10 +331,7 @@ def hpw_finNatProd : {n : Nat} → (Fin n → Nat) → Nat
   | 0, _ => 1
   | n + 1, f => hpw_finNatProd (fun i : Fin n => f i.castSucc) * f (Fin.last n)
 
-/-- Structural `F_2` (`Bool` XOR) sum over `Fin n` (alias for `finXor`). -/
-abbrev hpw_finXor : {n : Nat} → (Fin n → Bool) → Bool := @finXor
-
-/-! #### Basic Lemmas for `hpw_finNatSum`, `hpw_finNatProd`, and `hpw_finXor` -/
+/-! #### Basic Lemmas for `hpw_finNatSum`, `hpw_finNatProd`, and `finXor` -/
 
 theorem hpw_finNatSum_zero {n : Nat} : hpw_finNatSum (fun _ : Fin n => 0) = 0 := by
   induction n with
@@ -492,43 +489,15 @@ theorem hpw_finNatProd_single_replace {n : Nat} (j : Fin n) (a b : Nat) :
         have hn : (n - 1).succ = n := by omega
         rw [Nat.mul_assoc, ← Nat.pow_succ, hn]
 
-theorem hpw_finXor_false {n : Nat} : hpw_finXor (fun _ : Fin n => false) = false :=
-  f2Parity_false
-
-theorem hpw_finXor_congr {n : Nat} {f g : Fin n → Bool} (h : ∀ i, f i = g i) :
-    hpw_finXor f = hpw_finXor g :=
-  f2Parity_congr h
-
-theorem hpw_finXor_xor {n : Nat} (f g : Fin n → Bool) :
-    hpw_finXor (fun i => xor (f i) (g i)) = xor (hpw_finXor f) (hpw_finXor g) :=
-  f2Parity_xor f g
-
-theorem hpw_finXor_and_left {n : Nat} (a : Bool) (f : Fin n → Bool) :
-    hpw_finXor (fun i => a && f i) = (a && hpw_finXor f) :=
-  f2Parity_and_left a f
-
-theorem hpw_finXor_and_right {n : Nat} (f : Fin n → Bool) (a : Bool) :
-    hpw_finXor (fun i => f i && a) = (hpw_finXor f && a) :=
-  f2Parity_and_right f a
-
-theorem hpw_finXor_single {n : Nat} (j : Fin n) (b : Bool) :
-    hpw_finXor (fun i : Fin n => if i = j then b else false) = b :=
-  f2Parity_single j b
-
-theorem hpw_finXor_swap {m n : Nat} (f : Fin m → Fin n → Bool) :
-    hpw_finXor (fun i => hpw_finXor (fun j => f i j)) =
-    hpw_finXor (fun j => hpw_finXor (fun i => f i j)) :=
-  f2Parity_comm f
-
 /-- Key algebraic core for `∂^2 = 0`: any symmetric zero-diagonal `F_2` double sum vanishes identically. -/
 theorem hpw_finXor_symm_zero_diag {n : Nat} (f : Fin n → Fin n → Bool)
     (hdiag : ∀ i, f i i = false) (hsymm : ∀ i j, f i j = f j i) :
-    hpw_finXor (fun i => hpw_finXor (fun j => f i j)) = false := by
+    finXor (fun i => finXor (fun j => f i j)) = false := by
   induction n with
   | zero => rfl
   | succ n ih =>
       simp only [finXor]
-      rw [f2Parity_xor]
+      rw [finXor_xor]
       have hsub : finXor (fun i : Fin n => finXor (fun j : Fin n => f i.castSucc j.castSucc)) =
           false :=
         ih (fun i j => f i.castSucc j.castSucc)
@@ -537,28 +506,24 @@ theorem hpw_finXor_symm_zero_diag {n : Nat} (f : Fin n → Fin n → Bool)
       have hlastDiag : f (Fin.last n) (Fin.last n) = false := hdiag (Fin.last n)
       have hpair : finXor (fun i : Fin n => f i.castSucc (Fin.last n)) =
           finXor (fun j : Fin n => f (Fin.last n) j.castSucc) :=
-        f2Parity_congr (fun i => hsymm i.castSucc (Fin.last n))
+        finXor_congr (fun i => hsymm i.castSucc (Fin.last n))
       rw [hsub, hlastDiag, hpair, Bool.false_xor, Bool.xor_false, Bool.xor_self]
-
-theorem hpw_finXor_eq_false_of_all_false {n : Nat} {f : Fin n → Bool} (h : ∀ i, f i = false) :
-    hpw_finXor f = false :=
-  f2Parity_eq_false h
 
 /-- Constructive even-degree parity lemma: if an `F_2` sum vanishes and one term is `true`,
     there exists a distinct index whose term is also `true`. -/
 theorem hpw_exists_other_true_of_xor_false :
     ∀ {n : Nat} (f : Fin n → Bool) (a : Fin n),
-      hpw_finXor f = false → f a = true → ∃ b : Fin n, b ≠ a ∧ f b = true
+      finXor f = false → f a = true → ∃ b : Fin n, b ≠ a ∧ f b = true
   | 0, _, a, _, _ => Fin.elim0 a
   | n + 1, f, a, hxor, ha => by
       simp only [finXor] at hxor
       by_cases hlast : a = Fin.last n
       · subst hlast
         rw [ha] at hxor
-        have hprev : hpw_finXor (fun i : Fin n => f i.castSucc) = true := by
+        have hprev : finXor (fun i : Fin n => f i.castSucc) = true := by
           cases h : finXor (fun i : Fin n => f i.castSucc) <;> simp [h] at hxor ⊢
         -- Find a `true` entry in `Fin n` constructively
-        have hfind : ∀ {m : Nat} (g : Fin m → Bool), hpw_finXor g = true → ∃ i : Fin m, g i = true := by
+        have hfind : ∀ {m : Nat} (g : Fin m → Bool), finXor g = true → ∃ i : Fin m, g i = true := by
           intro m
           induction m with
           | zero => intro g hg; simp at hg
@@ -590,7 +555,7 @@ theorem hpw_exists_other_true_of_xor_false :
           simpa [a'] using this
         · exact ⟨Fin.last n, fun h => hlast h.symm, hfl⟩
 
-/-! #### Bijection Invariance for `hpw_finNatSum` and `hpw_finXor` (Choice-Free) -/
+/-! #### Bijection Invariance for `hpw_finNatSum` and `finXor` (Choice-Free) -/
 
 /-- Skip index `k` in `Fin (n + 1)`. -/
 def hpw_skip {n : Nat} (k : Fin (n + 1)) (i : Fin n) : Fin (n + 1) :=
@@ -671,7 +636,7 @@ theorem hpw_finNatSum_skip :
 
 theorem hpw_finXor_skip :
     ∀ {n : Nat} (f : Fin (n + 1) → Bool) (k : Fin (n + 1)),
-      hpw_finXor f = xor (f k) (hpw_finXor (fun i : Fin n => f (hpw_skip k i)))
+      finXor f = xor (f k) (finXor (fun i : Fin n => f (hpw_skip k i)))
   | 0, f, k => by
       have hk : k = Fin.last 0 := Fin.ext (by omega)
       subst hk; simp [finXor]
@@ -681,8 +646,7 @@ theorem hpw_finXor_skip :
         have hskip : ∀ i : Fin (n + 1), hpw_skip (Fin.last (n + 1)) i = i.castSucc := by
           intro i; apply Fin.ext; unfold hpw_skip
           simp [i.isLt]
-        unfold hpw_finXor
-        rw [f2Parity_succ, ← f2Parity_congr (fun i => congrArg f (hskip i)), Bool.xor_comm]
+        rw [finXor_succ, ← finXor_congr (fun i => congrArg f (hskip i)), Bool.xor_comm]
       · have hk : k.val < n + 1 := by
           have := k.isLt
           have hne : k.val ≠ n + 1 := fun hv => hlast (Fin.ext hv)
@@ -698,11 +662,11 @@ theorem hpw_finXor_skip :
           by_cases h : i.val < k.val
           · simp [h, k']
           · simp [h, k']
-        have hLstep : hpw_finXor f = xor (hpw_finXor (fun i : Fin (n + 1) => f i.castSucc)) (f (Fin.last (n + 1))) := rfl
-        have hRstep : hpw_finXor (fun i : Fin (n + 1) => f (hpw_skip k i)) =
-            xor (hpw_finXor (fun i : Fin n => f (hpw_skip k i.castSucc))) (f (hpw_skip k (Fin.last n))) := rfl
+        have hLstep : finXor f = xor (finXor (fun i : Fin (n + 1) => f i.castSucc)) (f (Fin.last (n + 1))) := rfl
+        have hRstep : finXor (fun i : Fin (n + 1) => f (hpw_skip k i)) =
+            xor (finXor (fun i : Fin n => f (hpw_skip k i.castSucc))) (f (hpw_skip k (Fin.last n))) := rfl
         rw [hLstep, hRstep, hpw_finXor_skip (fun i : Fin (n + 1) => f i.castSucc) k', hkeq, hskip_last,
-            hpw_finXor_congr (fun i => congrArg f (hskip_cast i)), Bool.xor_assoc]
+            finXor_congr (fun i => congrArg f (hskip_cast i)), Bool.xor_assoc]
 
 theorem hpw_finNatSum_bijection :
     ∀ {n : Nat} (e eInv : Fin n → Fin n),
@@ -749,53 +713,6 @@ theorem hpw_finNatSum_bijection :
           hpw_finNatSum_bijection e' eInv' hL' hR' (fun j => f (hpw_skip k j)),
           Nat.add_comm]
 
-theorem hpw_finXor_bijection :
-    ∀ {n : Nat} (e eInv : Fin n → Fin n),
-      (∀ i, eInv (e i) = i) → (∀ j, e (eInv j) = j) → ∀ (f : Fin n → Bool),
-      hpw_finXor (fun i => f (e i)) = hpw_finXor f
-  | 0, _, _, _, _, _ => rfl
-  | n + 1, e, eInv, hL, hR, f => by
-      let k := e (Fin.last n)
-      have he_ne : ∀ i : Fin n, e i.castSucc ≠ k := by
-        intro i h
-        have := congrArg eInv h
-        rw [hL, hL] at this
-        exact Fin.castSucc_ne_last i this
-      have heInv_lt : ∀ j : Fin n, (eInv (hpw_skip k j)).val < n := by
-        intro j
-        have hne : eInv (hpw_skip k j) ≠ Fin.last n := by
-          intro h
-          have := congrArg e h
-          rw [hR] at this
-          exact hpw_skip_ne k j this
-        have hlt := (eInv (hpw_skip k j)).isLt
-        have hval : (eInv (hpw_skip k j)).val ≠ n := fun hv => hne (Fin.ext hv)
-        omega
-      let e' : Fin n → Fin n := fun i => hpw_unskip k (e i.castSucc) (he_ne i)
-      let eInv' : Fin n → Fin n := fun j => ⟨(eInv (hpw_skip k j)).val, heInv_lt j⟩
-      have hL' : ∀ i : Fin n, eInv' (e' i) = i := by
-        intro i; apply Fin.ext
-        change (eInv (hpw_skip k (hpw_unskip k (e i.castSucc) (he_ne i)))).val = i.val
-        rw [hpw_skip_unskip, hL]; rfl
-      have hR' : ∀ j : Fin n, e' (eInv' j) = j := by
-        intro j
-        have hcast : (eInv' j).castSucc = eInv (hpw_skip k j) := Fin.ext rfl
-        show hpw_unskip k (e (eInv' j).castSucc) (he_ne (eInv' j)) = j
-        have heq : e (eInv' j).castSucc = hpw_skip k j := by rw [hcast, hR]
-        have hsub : ∀ (x y : Fin (n + 1)) (hx : x ≠ k) (hy : y ≠ k), x = y →
-            hpw_unskip k x hx = hpw_unskip k y hy := by
-          intro x y _ _ hxy; subst hxy; rfl
-        rw [hsub _ _ _ (hpw_skip_ne k j) heq, hpw_unskip_skip]
-      have hcomp : ∀ i : Fin n, f (e i.castSucc) = f (hpw_skip k (e' i)) := by
-        intro i; rw [hpw_skip_unskip]
-      rw [hpw_finXor_skip f k]
-      unfold hpw_finXor
-      simp only [finXor]
-      rw [f2Parity_congr hcomp]
-      have hbij : finXor (fun i => f (hpw_skip k (e' i))) = finXor (fun j => f (hpw_skip k j)) :=
-        hpw_finXor_bijection e' eInv' hL' hR' (fun j => f (hpw_skip k j))
-      rw [hbij, Bool.xor_comm]
-
 /-! #### Structural Sums over the `d`-Torus `(Fin ℓ)^d` and Direction Masks `(Fin d → Bool)` -/
 
 /-- Structural `Nat` sum over all coordinate tuples `x : Fin d → Fin ℓ`. -/
@@ -807,7 +724,7 @@ def hpw_torusNatSum (ℓ : Nat) : {d : Nat} → ((Fin d → Fin ℓ) → Nat) �
 /-- Structural `F_2` XOR sum over all coordinate tuples `x : Fin d → Fin ℓ`. -/
 def hpw_torusXor (ℓ : Nat) : {d : Nat} → ((Fin d → Fin ℓ) → Bool) → Bool
   | 0, f => f Fin.elim0
-  | d + 1, f => hpw_finXor (fun a : Fin ℓ =>
+  | d + 1, f => finXor (fun a : Fin ℓ =>
       hpw_torusXor ℓ (fun rest : Fin d → Fin ℓ => f (hpw_cons a rest)))
 
 /-- Structural `Nat` sum over all direction masks `m : Fin d → Bool`. -/
@@ -1074,17 +991,17 @@ theorem hpw_torusXor_xor {d ℓ : Nat} (f g : (Fin d → Fin ℓ) → Bool) :
   | zero => rfl
   | succ d ih =>
       simp only [hpw_torusXor]
-      rw [hpw_finXor_congr (fun a => ih (fun r => f (hpw_cons a r)) (fun r => g (hpw_cons a r))),
-          hpw_finXor_xor]
+      rw [finXor_congr (fun a => ih (fun r => f (hpw_cons a r)) (fun r => g (hpw_cons a r))),
+          finXor_xor]
 
 theorem hpw_torusXor_swap_fin {d ℓ n : Nat} (f : (Fin d → Fin ℓ) → Fin n → Bool) :
-    hpw_torusXor ℓ (fun x => hpw_finXor (fun i => f x i)) =
-    hpw_finXor (fun i => hpw_torusXor ℓ (fun x => f x i)) := by
+    hpw_torusXor ℓ (fun x => finXor (fun i => f x i)) =
+    finXor (fun i => hpw_torusXor ℓ (fun x => f x i)) := by
   induction d with
   | zero => rfl
   | succ d ih =>
       simp only [hpw_torusXor]
-      rw [hpw_finXor_congr (fun a => ih (fun r i => f (hpw_cons a r) i)), hpw_finXor_swap]
+      rw [finXor_congr (fun a => ih (fun r i => f (hpw_cons a r) i)), finXor_comm]
 
 theorem hpw_torusXor_shiftPlus {d ℓ : Nat} (i : Fin d) (f : (Fin d → Fin ℓ) → Bool) :
     hpw_torusXor ℓ (fun x => f (hpw_shiftPlus x i)) = hpw_torusXor ℓ f := by
@@ -1095,13 +1012,13 @@ theorem hpw_torusXor_shiftPlus {d ℓ : Nat} (i : Fin d) (f : (Fin d → Fin ℓ
       | zero =>
           simp only [hpw_torusXor]
           have h0 : (0 : Fin (d + 1)) = ⟨0, Nat.zero_lt_succ d⟩ := rfl
-          rw [hpw_finXor_congr (fun a =>
+          rw [finXor_congr (fun a =>
                 hpw_torusXor_congr (fun rest => by rw [h0, hpw_shiftPlus_cons_zero a rest]))]
-          exact hpw_finXor_bijection hpw_incFin hpw_decFin hpw_decFin_incFin hpw_incFin_decFin
+          exact finXor_bijection hpw_incFin hpw_decFin hpw_decFin_incFin hpw_incFin_decFin
             (fun a => hpw_torusXor ℓ (fun rest => f (hpw_cons a rest)))
       | succ i' =>
           simp only [hpw_torusXor]
-          exact hpw_finXor_congr (fun a => by
+          exact finXor_congr (fun a => by
             rw [hpw_torusXor_congr (fun rest => congrArg f (hpw_shiftPlus_cons_succ a rest i'))]
             exact ih i' (fun rest => f (hpw_cons a rest)))
 
@@ -1114,10 +1031,10 @@ theorem hpw_torusXor_revVec {d ℓ : Nat} (f : (Fin d → Fin ℓ) → Bool) :
       rw [h]
   | succ d ih =>
       simp only [hpw_torusXor]
-      rw [hpw_finXor_congr (fun a => by
+      rw [finXor_congr (fun a => by
             rw [hpw_torusXor_congr (fun rest => congrArg f (hpw_revVec_cons a rest)),
                 ih (fun rest => f (hpw_cons (hpw_revFin a) rest))])]
-      exact hpw_finXor_bijection hpw_revFin hpw_revFin hpw_revFin_revFin hpw_revFin_revFin
+      exact finXor_bijection hpw_revFin hpw_revFin hpw_revFin_revFin hpw_revFin_revFin
         (fun a => hpw_torusXor ℓ (fun rest => f (hpw_cons a rest)))
 
 theorem hpw_torusXor_single {d ℓ : Nat} (x₀ : Fin d → Fin ℓ) (b : Bool) :
@@ -1165,7 +1082,7 @@ theorem hpw_torusXor_single {d ℓ : Nat} (x₀ : Fin d → Fin ℓ) (b : Bool) 
               exact absurd h0 ha
           rw [hpw_torusXor_congr (g := fun _ => false) (fun rest => by simp [hzero rest]), hpw_torusXor_false]
           simp [ha]
-      rw [hpw_finXor_congr hstep, hpw_finXor_single]
+      rw [finXor_congr hstep, finXor_single]
 
 theorem hpw_maskNatSum_congr {d : Nat} {f g : (Fin d → Bool) → Nat} (h : ∀ m, f m = g m) :
     hpw_maskNatSum f = hpw_maskNatSum g := by
@@ -1302,15 +1219,15 @@ theorem hpw_maskXor_xor {d : Nat} (f g : (Fin d → Bool) → Bool) :
       cases hpw_maskXor (fun r => g (hpw_cons true r)) <;> rfl
 
 theorem hpw_maskXor_swap_fin {d n : Nat} (f : (Fin d → Bool) → Fin n → Bool) :
-    hpw_maskXor (fun m => hpw_finXor (fun i => f m i)) =
-    hpw_finXor (fun i => hpw_maskXor (fun m => f m i)) := by
+    hpw_maskXor (fun m => finXor (fun i => f m i)) =
+    finXor (fun i => hpw_maskXor (fun m => f m i)) := by
   induction d with
   | zero => rfl
   | succ d ih =>
       simp only [hpw_maskXor]
       rw [ih (fun r i => f (hpw_cons false r) i),
           ih (fun r i => f (hpw_cons true r) i),
-          ← hpw_finXor_xor]
+          ← finXor_xor]
 
 theorem hpw_maskXor_flipMask {d : Nat} (i : Fin d) (f : (Fin d → Bool) → Bool) :
     hpw_maskXor (fun m => f (hpw_flipMask m i)) = hpw_maskXor f := by
@@ -1424,13 +1341,6 @@ theorem hpw_cellBeq_eq_true_iff {d ℓ : Nat} (c₁ c₂ : HpwCell d ℓ) :
 def hpw_cellDim {d : Nat} (mask : Fin d → Bool) : Nat :=
   hpw_finNatSum (fun i => if mask i then 1 else 0)
 
-/-- The all-false 0-cell mask. -/
-def hpw_allFalse (d : Nat) : Fin d → Bool := fun _ => false
-
-/-- The 1-cell unit mask along axis `i`. -/
-def hpw_unitMask {d : Nat} (i : Fin d) : Fin d → Bool :=
-  fun j => decide (j = i)
-
 /-- The 2-cell plaquette mask in the plane spanned by axes `i` and `j`. -/
 def hpw_pairMask {d : Nat} (i j : Fin d) : Fin d → Bool :=
   fun r => decide (r = i ∨ r = j)
@@ -1473,7 +1383,7 @@ def hpw_inner {d ℓ : Nat} (c₁ c₂ : HpwChain d ℓ) : Bool :=
     On basis cells, `∂(1_{(m, y)}) = ∑_{i : m i = true} (1_{(m \ {i}, y)} + 1_{(m \ {i}, y + e_i)})`. -/
 def hpw_boundary {d ℓ : Nat} (c : HpwChain d ℓ) : HpwChain d ℓ :=
   fun cell =>
-    hpw_finXor (fun i : Fin d =>
+    finXor (fun i : Fin d =>
       if cell.mask i = false then
         xor (c ⟨hpw_update cell.mask i true, cell.base⟩)
             (c ⟨hpw_update cell.mask i true, hpw_shiftMinus cell.base i⟩)
@@ -1483,7 +1393,7 @@ def hpw_boundary {d ℓ : Nat} (c : HpwChain d ℓ) : HpwChain d ℓ :=
     On basis cells, `δ(1_{(m, x)}) = ∑_{i : m i = false} (1_{(m ∪ {i}, x)} + 1_{(m ∪ {i}, x - e_i)})`. -/
 def hpw_coboundary {d ℓ : Nat} (c : HpwChain d ℓ) : HpwChain d ℓ :=
   fun cell =>
-    hpw_finXor (fun i : Fin d =>
+    finXor (fun i : Fin d =>
       if cell.mask i = true then
         xor (c ⟨hpw_update cell.mask i false, cell.base⟩)
             (c ⟨hpw_update cell.mask i false, hpw_shiftPlus cell.base i⟩)
@@ -1499,12 +1409,12 @@ def hpw_dualChain {d ℓ : Nat} (c : HpwChain d ℓ) : HpwChain d ℓ :=
 
 /-! #### Cell-Dimension & Mask Classification Lemmas -/
 
-theorem hpw_cellDim_allFalse (d : Nat) : hpw_cellDim (hpw_allFalse d) = 0 := by
-  unfold hpw_cellDim hpw_allFalse
+theorem hpw_cellDim_allFalse (d : Nat) : hpw_cellDim (zeroVec (n := d)) = 0 := by
+  unfold hpw_cellDim zeroVec
   simp [hpw_finNatSum_zero]
 
-theorem hpw_cellDim_unitMask {d : Nat} (i : Fin d) : hpw_cellDim (hpw_unitMask i) = 1 := by
-  unfold hpw_cellDim hpw_unitMask
+theorem hpw_cellDim_unitMask {d : Nat} (i : Fin d) : hpw_cellDim (stdBasisBool i) = 1 := by
+  unfold hpw_cellDim stdBasisBool
   rw [hpw_finNatSum_congr (g := fun j => if j = i then 1 else 0) (fun j => by by_cases h : j = i <;> simp [h])]
   exact hpw_finNatSum_single i 1
 
@@ -1552,8 +1462,8 @@ theorem hpw_cellDim_notMask {d : Nat} (m : Fin d → Bool) :
   have := hpw_cellDim_add_notMask m; omega
 
 theorem hpw_cellDim_eq_zero_iff {d : Nat} (m : Fin d → Bool) :
-    hpw_cellDim m = 0 ↔ m = hpw_allFalse d := by
-  unfold hpw_cellDim hpw_allFalse
+    hpw_cellDim m = 0 ↔ m = (zeroVec (n := d)) := by
+  unfold hpw_cellDim zeroVec
   rw [hpw_finNatSum_eq_zero_iff]
   constructor
   · intro h; funext i
@@ -1564,12 +1474,12 @@ theorem hpw_cellDim_eq_zero_iff {d : Nat} (m : Fin d → Bool) :
   · intro h i; rw [h]; rfl
 
 theorem hpw_cellDim_eq_one_iff {d : Nat} (m : Fin d → Bool) :
-    hpw_cellDim m = 1 ↔ ∃ i : Fin d, m = hpw_unitMask i := by
+    hpw_cellDim m = 1 ↔ ∃ i : Fin d, m = stdBasisBool i := by
   constructor
   · intro h
     -- Constructively find the unique index `i` with `m i = true`
     have hex : ∀ {n : Nat} (g : Fin n → Bool),
-        hpw_finNatSum (fun j => if g j then 1 else 0) = 1 → ∃ i : Fin n, g = hpw_unitMask i := by
+        hpw_finNatSum (fun j => if g j then 1 else 0) = 1 → ∃ i : Fin n, g = stdBasisBool i := by
       intro n
       induction n with
       | zero => intro g hg; simp [hpw_finNatSum] at hg
@@ -1585,7 +1495,7 @@ theorem hpw_cellDim_eq_one_iff {d : Nat} (m : Fin d → Bool) :
             · have hfl : (⟨k, hk⟩ : Fin (n + 1)) = Fin.last n := Fin.ext hkn
               rw [hfl]
               have hne : Fin.last n ≠ i.castSucc := fun heq => Fin.castSucc_ne_last i heq.symm
-              simp [hpw_unitMask, hne, hgl]
+              simp [stdBasisBool, hne, hgl]
             · let j : Fin n := ⟨k, by omega⟩
               have hj := congrFun hi j
               have hiff : (j.castSucc = i.castSucc) ↔ (j = i) := by
@@ -1593,7 +1503,7 @@ theorem hpw_cellDim_eq_one_iff {d : Nat} (m : Fin d → Bool) :
                 · intro h'; exact Fin.ext (by simpa using congrArg Fin.val h')
                 · intro h'; subst h'; rfl
               show g j.castSucc = decide (j.castSucc = i.castSucc)
-              rw [hj]; unfold hpw_unitMask
+              rw [hj]; unfold stdBasisBool
               by_cases hji : j = i <;> simp [hji, hiff]
           · simp only [hgl, ↓reduceIte] at hg
             have h0 : hpw_finNatSum (fun j : Fin n => if g j.castSucc then 1 else 0) = 0 := by omega
@@ -1602,7 +1512,7 @@ theorem hpw_cellDim_eq_one_iff {d : Nat} (m : Fin d → Bool) :
             funext ⟨k, hk⟩
             by_cases hkn : k = n
             · have hfl : (⟨k, hk⟩ : Fin (n + 1)) = Fin.last n := Fin.ext hkn
-              rw [hfl]; simp [hpw_unitMask, hgl]
+              rw [hfl]; simp [stdBasisBool, hgl]
             · let j : Fin n := ⟨k, by omega⟩
               have hj := hall0 j
               have hne : j.castSucc ≠ Fin.last n := Fin.castSucc_ne_last j
@@ -1616,14 +1526,14 @@ theorem hpw_cellDim_eq_one_iff {d : Nat} (m : Fin d → Bool) :
   · rintro ⟨i, rfl⟩
     exact hpw_cellDim_unitMask i
 
-theorem hpw_unitMask_inj {d : Nat} {i j : Fin d} (h : hpw_unitMask i = hpw_unitMask j) : i = j := by
+theorem hpw_unitMask_inj {d : Nat} {i j : Fin d} (h : stdBasisBool i = stdBasisBool j) : i = j := by
   have hi := congrFun h i
-  simp [hpw_unitMask] at hi
+  simp [stdBasisBool] at hi
   exact hi
 
 theorem hpw_maskNatSum_unit_supported {d : Nat} (f : (Fin d → Bool) → Nat)
     (hsupp : ∀ m, hpw_cellDim m ≠ 1 → f m = 0) :
-    hpw_maskNatSum f = hpw_finNatSum (fun i : Fin d => f (hpw_unitMask i)) := by
+    hpw_maskNatSum f = hpw_finNatSum (fun i : Fin d => f (stdBasisBool i)) := by
   induction d with
   | zero =>
       simp only [hpw_maskNatSum, hpw_finNatSum]
@@ -1638,9 +1548,9 @@ theorem hpw_maskNatSum_unit_supported {d : Nat} (f : (Fin d → Bool) → Nat)
         rw [hpw_finNatSum_succ_zero]
         rfl
       have hF : hpw_maskNatSum (fun r => f (hpw_cons false r)) =
-          hpw_finNatSum (fun i : Fin d => f (hpw_unitMask i.succ)) := by
+          hpw_finNatSum (fun i : Fin d => f (stdBasisBool i.succ)) := by
         have hsub : hpw_maskNatSum (fun r => f (hpw_cons false r)) =
-            hpw_finNatSum (fun i : Fin d => f (hpw_cons false (hpw_unitMask i))) :=
+            hpw_finNatSum (fun i : Fin d => f (hpw_cons false (stdBasisBool i))) :=
           ih (fun r => f (hpw_cons false r)) (fun r hr => hsupp (hpw_cons false r) (by
             rw [hdim_cons]; simp [hr]))
         rw [hsub]
@@ -1654,7 +1564,7 @@ theorem hpw_maskNatSum_unit_supported {d : Nat} (f : (Fin d → Bool) → Nat)
             show false = decide ((⟨0, hk⟩ : Fin (d + 1)) = i.succ)
             rw [decide_eq_false hne]
         | succ k =>
-            simp only [hpw_cons, hpw_unitMask]
+            simp only [hpw_cons, stdBasisBool]
             have hiff : (⟨k, Nat.lt_of_succ_lt_succ hk⟩ : Fin d) = i ↔
                 (⟨k + 1, hk⟩ : Fin (d + 1)) = i.succ := by
               constructor
@@ -1664,14 +1574,14 @@ theorem hpw_maskNatSum_unit_supported {d : Nat} (f : (Fin d → Bool) → Nat)
             · rw [decide_eq_true h, decide_eq_true (hiff.mp h)]
             · rw [decide_eq_false h, decide_eq_false (fun heq => h (hiff.mpr heq))]
       have hT : hpw_maskNatSum (fun r => f (hpw_cons true r)) =
-          f (hpw_unitMask ⟨0, Nat.zero_lt_succ d⟩) := by
+          f (stdBasisBool ⟨0, Nat.zero_lt_succ d⟩) := by
         have hzero : ∀ r : Fin d → Bool,
             f (hpw_cons true r) =
-            if hpw_finFunBeq r (hpw_allFalse d) then f (hpw_unitMask ⟨0, Nat.zero_lt_succ d⟩) else 0 := by
+            if hpw_finFunBeq r (zeroVec (n := d)) then f (stdBasisBool ⟨0, Nat.zero_lt_succ d⟩) else 0 := by
           intro r
-          cases hbeq : hpw_finFunBeq r (hpw_allFalse d)
+          cases hbeq : hpw_finFunBeq r (zeroVec (n := d))
           · simp only [Bool.false_eq_true, ↓reduceIte]
-            have hne : r ≠ hpw_allFalse d := fun heq => by
+            have hne : r ≠ (zeroVec (n := d)) := fun heq => by
               have := (hpw_finFunBeq_eq_true_iff r _).mpr heq; rw [this] at hbeq; cases hbeq
             have hdim_ne : hpw_cellDim r ≠ 0 := fun h0 => hne ((hpw_cellDim_eq_zero_iff r).mp h0)
             exact hsupp (hpw_cons true r) (by rw [hdim_cons]; simp only [↓reduceIte]; omega)
@@ -1680,7 +1590,7 @@ theorem hpw_maskNatSum_unit_supported {d : Nat} (f : (Fin d → Bool) → Nat)
             rw [hr]; congr 1
             funext ⟨k, hk⟩
             cases k with
-            | zero => simp [hpw_cons, hpw_unitMask]
+            | zero => simp [hpw_cons, stdBasisBool]
             | succ k =>
                 have hne : (⟨k + 1, hk⟩ : Fin (d + 1)) ≠ ⟨0, Nat.zero_lt_succ d⟩ := by
                   intro h; have hv : k + 1 = 0 := congrArg Fin.val h; omega
@@ -1944,20 +1854,20 @@ theorem hpw_boundary_zero {d ℓ : Nat} :
     hpw_boundary (hpw_zeroChain (d := d) (ℓ := ℓ)) = hpw_zeroChain := by
   funext cell
   unfold hpw_boundary hpw_zeroChain
-  exact hpw_finXor_eq_false_of_all_false (fun i => by split <;> rfl)
+  exact finXor_eq_false (fun i => by split <;> rfl)
 
 theorem hpw_coboundary_zero {d ℓ : Nat} :
     hpw_coboundary (hpw_zeroChain (d := d) (ℓ := ℓ)) = hpw_zeroChain := by
   funext cell
   unfold hpw_coboundary hpw_zeroChain
-  exact hpw_finXor_eq_false_of_all_false (fun i => by split <;> rfl)
+  exact finXor_eq_false (fun i => by split <;> rfl)
 
 theorem hpw_boundary_add {d ℓ : Nat} (c₁ c₂ : HpwChain d ℓ) :
     hpw_boundary (hpw_chainAdd c₁ c₂) = hpw_chainAdd (hpw_boundary c₁) (hpw_boundary c₂) := by
   funext cell
   unfold hpw_boundary hpw_chainAdd
-  rw [← hpw_finXor_xor]
-  apply hpw_finXor_congr
+  rw [← finXor_xor]
+  apply finXor_congr
   intro i
   split
   · cases c₁ ⟨hpw_update cell.mask i true, cell.base⟩ <;>
@@ -1970,8 +1880,8 @@ theorem hpw_coboundary_add {d ℓ : Nat} (c₁ c₂ : HpwChain d ℓ) :
     hpw_coboundary (hpw_chainAdd c₁ c₂) = hpw_chainAdd (hpw_coboundary c₁) (hpw_coboundary c₂) := by
   funext cell
   unfold hpw_coboundary hpw_chainAdd
-  rw [← hpw_finXor_xor]
-  apply hpw_finXor_congr
+  rw [← finXor_xor]
+  apply finXor_congr
   intro i
   split
   · cases c₁ ⟨hpw_update cell.mask i false, cell.base⟩ <;>
@@ -2009,7 +1919,7 @@ theorem hpw_boundary_isKChain {d ℓ k : Nat} (c : HpwChain d ℓ) (hc : hpw_isK
         simp [h1, h2]
       · rfl
     unfold hpw_boundary at hcell
-    rw [hpw_finXor_eq_false_of_all_false hall] at hcell
+    rw [finXor_eq_false hall] at hcell
     cases hcell
 
 /-- Coboundary raises cell degree by 1: `c ∈ C_k → δ c ∈ C_{k+1}`. -/
@@ -2040,7 +1950,7 @@ theorem hpw_coboundary_isKChain {d ℓ k : Nat} (c : HpwChain d ℓ) (hc : hpw_i
         simp [h1, h2]
       · rfl
     unfold hpw_coboundary at hcell
-    rw [hpw_finXor_eq_false_of_all_false hall] at hcell
+    rw [finXor_eq_false hall] at hcell
     cases hcell
 
 /-- **Theorem 1.1 — Exact Adjointness (`hpw_inner_boundary_eq_coboundary`)**:
@@ -2049,31 +1959,31 @@ theorem hpw_coboundary_isKChain {d ℓ k : Nat} (c : HpwChain d ℓ) (hc : hpw_i
 theorem hpw_inner_boundary_eq_coboundary {d ℓ : Nat} (c c' : HpwChain d ℓ) :
     hpw_inner (hpw_boundary c) c' = hpw_inner c (hpw_coboundary c') := by
   unfold hpw_inner hpw_chainXor hpw_boundary hpw_coboundary
-  -- Pull `hpw_finXor` over `i : Fin d` to the outside on both sides
+  -- Pull `finXor` over `i : Fin d` to the outside on both sides
   have hL :
       hpw_maskXor (fun m => hpw_torusXor ℓ (fun x =>
-        hpw_finXor (fun i : Fin d =>
+        finXor (fun i : Fin d =>
           if m i = false then
             xor (c ⟨hpw_update m i true, x⟩) (c ⟨hpw_update m i true, hpw_shiftMinus x i⟩)
           else false) && c' ⟨m, x⟩)) =
-      hpw_finXor (fun i : Fin d =>
+      finXor (fun i : Fin d =>
         hpw_maskXor (fun m => hpw_torusXor ℓ (fun x =>
           (if m i = false then
             xor (c ⟨hpw_update m i true, x⟩) (c ⟨hpw_update m i true, hpw_shiftMinus x i⟩)
           else false) && c' ⟨m, x⟩))) := by
     calc
       hpw_maskXor (fun m => hpw_torusXor ℓ (fun x =>
-        hpw_finXor (fun i : Fin d =>
+        finXor (fun i : Fin d =>
           if m i = false then
             xor (c ⟨hpw_update m i true, x⟩) (c ⟨hpw_update m i true, hpw_shiftMinus x i⟩)
           else false) && c' ⟨m, x⟩))
       _ = hpw_maskXor (fun m => hpw_torusXor ℓ (fun x =>
-            hpw_finXor (fun i : Fin d =>
+            finXor (fun i : Fin d =>
               (if m i = false then
                 xor (c ⟨hpw_update m i true, x⟩) (c ⟨hpw_update m i true, hpw_shiftMinus x i⟩)
               else false) && c' ⟨m, x⟩))) :=
-        hpw_maskXor_congr (fun m => hpw_torusXor_congr (fun x => (hpw_finXor_and_right _ (c' ⟨m, x⟩)).symm))
-      _ = hpw_maskXor (fun m => hpw_finXor (fun i : Fin d =>
+        hpw_maskXor_congr (fun m => hpw_torusXor_congr (fun x => (finXor_and_right _ (c' ⟨m, x⟩)).symm))
+      _ = hpw_maskXor (fun m => finXor (fun i : Fin d =>
             hpw_torusXor ℓ (fun x =>
               (if m i = false then
                 xor (c ⟨hpw_update m i true, x⟩) (c ⟨hpw_update m i true, hpw_shiftMinus x i⟩)
@@ -2082,28 +1992,28 @@ theorem hpw_inner_boundary_eq_coboundary {d ℓ : Nat} (c c' : HpwChain d ℓ) :
       _ = _ := hpw_maskXor_swap_fin _
   have hR :
       hpw_maskXor (fun m => hpw_torusXor ℓ (fun x =>
-        c ⟨m, x⟩ && hpw_finXor (fun i : Fin d =>
+        c ⟨m, x⟩ && finXor (fun i : Fin d =>
           if m i = true then
             xor (c' ⟨hpw_update m i false, x⟩) (c' ⟨hpw_update m i false, hpw_shiftPlus x i⟩)
           else false))) =
-      hpw_finXor (fun i : Fin d =>
+      finXor (fun i : Fin d =>
         hpw_maskXor (fun m => hpw_torusXor ℓ (fun x =>
           c ⟨m, x⟩ && (if m i = true then
             xor (c' ⟨hpw_update m i false, x⟩) (c' ⟨hpw_update m i false, hpw_shiftPlus x i⟩)
           else false)))) := by
     calc
       hpw_maskXor (fun m => hpw_torusXor ℓ (fun x =>
-        c ⟨m, x⟩ && hpw_finXor (fun i : Fin d =>
+        c ⟨m, x⟩ && finXor (fun i : Fin d =>
           if m i = true then
             xor (c' ⟨hpw_update m i false, x⟩) (c' ⟨hpw_update m i false, hpw_shiftPlus x i⟩)
           else false)))
       _ = hpw_maskXor (fun m => hpw_torusXor ℓ (fun x =>
-            hpw_finXor (fun i : Fin d =>
+            finXor (fun i : Fin d =>
               c ⟨m, x⟩ && (if m i = true then
                 xor (c' ⟨hpw_update m i false, x⟩) (c' ⟨hpw_update m i false, hpw_shiftPlus x i⟩)
               else false)))) :=
-        hpw_maskXor_congr (fun m => hpw_torusXor_congr (fun x => (hpw_finXor_and_left (c ⟨m, x⟩) _).symm))
-      _ = hpw_maskXor (fun m => hpw_finXor (fun i : Fin d =>
+        hpw_maskXor_congr (fun m => hpw_torusXor_congr (fun x => (finXor_and_left (c ⟨m, x⟩) _).symm))
+      _ = hpw_maskXor (fun m => finXor (fun i : Fin d =>
             hpw_torusXor ℓ (fun x =>
               c ⟨m, x⟩ && (if m i = true then
                 xor (c' ⟨hpw_update m i false, x⟩) (c' ⟨hpw_update m i false, hpw_shiftPlus x i⟩)
@@ -2111,7 +2021,7 @@ theorem hpw_inner_boundary_eq_coboundary {d ℓ : Nat} (c c' : HpwChain d ℓ) :
         hpw_maskXor_congr (fun m => hpw_torusXor_swap_fin _)
       _ = _ := hpw_maskXor_swap_fin _
   rw [hL, hR]
-  apply hpw_finXor_congr
+  apply finXor_congr
   intro i
   -- Split each side into back-face XOR front-face, then apply `flipMask i` (+ `shiftPlus i` on front)
   have hsplitL : ∀ (m : Fin d → Bool) (x : Fin d → Fin ℓ),
@@ -2216,30 +2126,30 @@ theorem hpw_cubical_boundary_sq_zero {d ℓ : Nat} (c : HpwChain d ℓ) :
       else false
     else false
   have hrewrite :
-      hpw_finXor (fun i : Fin d =>
+      finXor (fun i : Fin d =>
         if m i = false then
           let m' := hpw_update m i true
-          xor (hpw_finXor (fun j : Fin d =>
+          xor (finXor (fun j : Fin d =>
                 if m' j = false then
                   let m'' := hpw_update m' j true
                   xor (c ⟨m'', x⟩) (c ⟨m'', hpw_shiftMinus x j⟩)
                 else false))
-              (hpw_finXor (fun j : Fin d =>
+              (finXor (fun j : Fin d =>
                 if m' j = false then
                   let m'' := hpw_update m' j true
                   xor (c ⟨m'', hpw_shiftMinus x i⟩) (c ⟨m'', hpw_shiftMinus (hpw_shiftMinus x i) j⟩)
                 else false))
         else false) =
-      hpw_finXor (fun i : Fin d => hpw_finXor (fun j : Fin d => T i j)) := by
-    apply hpw_finXor_congr; intro i
+      finXor (fun i : Fin d => finXor (fun j : Fin d => T i j)) := by
+    apply finXor_congr; intro i
     dsimp only [T]
     by_cases hmi : m i = false
     · simp only [hmi, ↓reduceIte]
-      rw [← hpw_finXor_xor]
-      apply hpw_finXor_congr; intro j
+      rw [← finXor_xor]
+      apply finXor_congr; intro j
       by_cases hmj : hpw_update m i true j = false <;> simp [hmj]
     · simp only [hmi]
-      exact hpw_finXor_false.symm
+      exact finXor_false.symm
   rw [hrewrite]
   apply hpw_finXor_symm_zero_diag T
   · -- Diagonal `T i i = false`: `(update m i true) i = true ≠ false`
@@ -2367,7 +2277,7 @@ theorem hpw_dual_boundary_eq_coboundary {d ℓ : Nat} (c : HpwChain d ℓ) :
   funext ⟨m, x⟩
   unfold hpw_dualChain hpw_dualCell hpw_boundary hpw_coboundary
   dsimp only
-  apply hpw_finXor_congr; intro i
+  apply finXor_congr; intro i
   by_cases hmi : m i = true
   · have hnot : hpw_notMask m i = false := by simp [hpw_notMask, hmi]
     simp only [hnot, hmi, ↓reduceIte]
@@ -2501,9 +2411,9 @@ theorem hpw_single_kcell_boundary_weight {d ℓ : Nat} (hℓ : 2 ≤ ℓ) (σ : 
         rw [hpw_update_other σ.mask (fun h => hij h.symm), hpw_update_same, hσj] at hval
         cases hval
     unfold hpw_boundary
-    rw [hpw_finXor_congr hterm]
+    rw [finXor_congr hterm]
     -- Case split: does there exist `i` with `σ.mask i = true` and `m = hpw_update σ.mask i false`?
-    -- Compute directly by testing all `i` using `hpw_finNatSum` and `hpw_finXor`
+    -- Compute directly by testing all `i` using `hpw_finNatSum` and `finXor`
     have haux : ∀ (i : Fin d),
         (if σ.mask i = true then
           xor (hpw_cellBeq ⟨m, x⟩ ⟨hpw_update σ.mask i false, σ.base⟩)
@@ -2575,7 +2485,7 @@ theorem hpw_single_kcell_boundary_weight {d ℓ : Nat} (hℓ : 2 ≤ ℓ) (σ : 
     -- For any `f : Fin d → Bool` with at most one `true`, `(if finXor f then 1 else 0) = finNatSum (if f then 1 else 0)`
     have hxor_eq_sum : ∀ {n : Nat} (p : Fin n → Bool),
         (∀ i j, p i = true → p j = true → i = j) →
-        (if hpw_finXor p then 1 else 0) = hpw_finNatSum (fun i => if p i then 1 else 0) := by
+        (if finXor p then 1 else 0) = hpw_finNatSum (fun i => if p i then 1 else 0) := by
       intro n
       induction n with
       | zero => intro _ _; rfl
@@ -2590,13 +2500,13 @@ theorem hpw_single_kcell_boundary_weight {d ℓ : Nat} (hℓ : 2 ≤ ℓ) (σ : 
               · exact absurd (hp i.castSucc (Fin.last n) hpi hpl) (Fin.castSucc_ne_last i)
             have hsum0 : hpw_finNatSum (fun i : Fin n => if p i.castSucc = true then 1 else 0) = 0 := by
               rw [hpw_finNatSum_congr (g := fun _ => 0) (fun i => by rw [hallF i]; rfl), hpw_finNatSum_zero]
-            simp only [hpl, f2Parity_eq_false hallF, Bool.false_xor, hsum0, ↓reduceIte, Nat.zero_add]
+            simp only [hpl, finXor_eq_false hallF, Bool.false_xor, hsum0, ↓reduceIte, Nat.zero_add]
           · have hpf : p (Fin.last n) = false := by cases hv : p (Fin.last n) <;> simp_all
             simp only [hpf, Bool.xor_false, Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
             exact ih (fun i => p i.castSucc) (fun i j hi hj => by
               have := hp i.castSucc j.castSucc hi hj
               exact Fin.ext (by simpa using congrArg Fin.val this))
-    change (if hpw_finXor f then 1 else 0) = hpw_finNatSum g
+    change (if finXor f then 1 else 0) = hpw_finNatSum g
     rw [hpw_finNatSum_congr hfg]
     exact hxor_eq_sum f hf_atmost1
   -- Swap `hpw_chainNatSum` and `hpw_finNatSum`
@@ -2662,7 +2572,7 @@ theorem hpw_single_kcell_coboundary_weight {d ℓ : Nat} (hℓ : 2 ≤ ℓ) (σ 
     active on 0-cells `(allFalse, x)` satisfying `(x i).val < m` for every coordinate `i : Fin d`. -/
 def hpw_isingDroplet (d ℓ m : Nat) : HpwChain d ℓ :=
   fun cell =>
-    hpw_finFunBeq cell.mask (hpw_allFalse d) &&
+    hpw_finFunBeq cell.mask (zeroVec (n := d)) &&
     hpw_allFin (fun i : Fin d => decide ((cell.base i).val < m))
 
 theorem hpw_isingDroplet_is0Chain (d ℓ m : Nat) :
@@ -2740,11 +2650,11 @@ theorem hpw_ising_droplet_volume_weight {d ℓ m : Nat} (hm : m ≤ ℓ) :
   unfold hpw_weight hpw_chainNatSum hpw_isingDroplet
   have hmask : ∀ mask : Fin d → Bool,
       hpw_torusNatSum ℓ (fun x =>
-        if hpw_finFunBeq mask (hpw_allFalse d) &&
+        if hpw_finFunBeq mask (zeroVec (n := d)) &&
            hpw_allFin (fun i : Fin d => decide ((x i).val < m)) then 1 else 0) =
-      if hpw_finFunBeq mask (hpw_allFalse d) then m ^ d else 0 := by
+      if hpw_finFunBeq mask (zeroVec (n := d)) then m ^ d else 0 := by
     intro mask
-    cases hb : hpw_finFunBeq mask (hpw_allFalse d)
+    cases hb : hpw_finFunBeq mask (zeroVec (n := d))
     · simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte]
       exact hpw_torusNatSum_zero
     · simp only [Bool.true_and, ↓reduceIte]
@@ -2790,19 +2700,19 @@ theorem hpw_ising_droplet_boundary_weight {d ℓ m : Nat} (_hd : 1 ≤ d) (hm1 :
   -- For each unit direction `j : Fin d`, evaluate `(δ D)(unitMask j, x)` as a separable product.
   have hper_j : ∀ j : Fin d,
       hpw_torusNatSum ℓ (fun x =>
-        if hpw_coboundary (hpw_isingDroplet d ℓ m) ⟨hpw_unitMask j, x⟩ then 1 else 0) =
+        if hpw_coboundary (hpw_isingDroplet d ℓ m) ⟨stdBasisBool j, x⟩ then 1 else 0) =
       2 * m ^ (d - 1) := by
     intro j
-    -- Simplify `hpw_coboundary (hpw_isingDroplet d ℓ m) ⟨hpw_unitMask j, x⟩`
+    -- Simplify `hpw_coboundary (hpw_isingDroplet d ℓ m) ⟨stdBasisBool j, x⟩`
     have heval_edge : ∀ x : Fin d → Fin ℓ,
-        hpw_coboundary (hpw_isingDroplet d ℓ m) ⟨hpw_unitMask j, x⟩ =
+        hpw_coboundary (hpw_isingDroplet d ℓ m) ⟨stdBasisBool j, x⟩ =
         (hpw_allFin (fun i : Fin d => if i = j then true else decide ((x i).val < m)) &&
          xor (decide ((x j).val < m)) (decide ((hpw_incFin (x j)).val < m))) := by
       intro x
       unfold hpw_coboundary
       have hterm : ∀ i : Fin d,
-          (if hpw_unitMask j i = true then
-            let m' := hpw_update (hpw_unitMask j) i false
+          (if stdBasisBool j i = true then
+            let m' := hpw_update (stdBasisBool j) i false
             xor (hpw_isingDroplet d ℓ m ⟨m', x⟩) (hpw_isingDroplet d ℓ m ⟨m', hpw_shiftPlus x i⟩)
           else false) =
           if i = j then
@@ -2810,18 +2720,18 @@ theorem hpw_ising_droplet_boundary_weight {d ℓ m : Nat} (_hd : 1 ≤ d) (hm1 :
                 (hpw_allFin (fun r => decide ((hpw_shiftPlus x j r).val < m)))
           else false := by
         intro i
-        unfold hpw_unitMask
+        unfold stdBasisBool
         by_cases hij : i = j
         · subst hij
           simp only [decide_true, ↓reduceIte]
-          have hallF : hpw_update (fun r : Fin d => decide (r = i)) i false = hpw_allFalse d := by
-            funext r; unfold hpw_update hpw_allFalse
+          have hallF : hpw_update (fun r : Fin d => decide (r = i)) i false = (zeroVec (n := d)) := by
+            funext r; unfold hpw_update zeroVec
             by_cases hr : r = i <;> simp [hr]
-          have hbeq : hpw_finFunBeq (hpw_allFalse d) (hpw_allFalse d) = true :=
+          have hbeq : hpw_finFunBeq (zeroVec (n := d)) (zeroVec (n := d)) = true :=
             (hpw_finFunBeq_eq_true_iff _ _).mpr rfl
           simp [hpw_isingDroplet, hallF, hbeq]
         · simp [hij]
-      rw [hpw_finXor_congr hterm, hpw_finXor_single]
+      rw [finXor_congr hterm, finXor_single]
       -- Factor out the coordinates `r ≠ j` (which are unchanged by `shiftPlus x j`).
       have hfactor : ∀ (p : Fin d → Bool),
           hpw_allFin p = (hpw_allFin (fun r => if r = j then true else p r) && p j) := by
@@ -2859,7 +2769,7 @@ theorem hpw_ising_droplet_boundary_weight {d ℓ m : Nat} (_hd : 1 ≤ d) (hm1 :
       else
         if a.val < m then 1 else 0
     have hprod : ∀ x : Fin d → Fin ℓ,
-        (if hpw_coboundary (hpw_isingDroplet d ℓ m) ⟨hpw_unitMask j, x⟩ then 1 else 0) =
+        (if hpw_coboundary (hpw_isingDroplet d ℓ m) ⟨stdBasisBool j, x⟩ then 1 else 0) =
         hpw_finNatProd (fun i : Fin d => g i (x i)) := by
       intro x
       rw [heval_edge x]
@@ -2977,14 +2887,14 @@ theorem hpw_ising_unbounded_iff {d : Nat} (hd : 1 ≤ d) :
 /-- Open `k = 1` string `γ_m ∈ C_1(T_ℓ^d)` of length `m` along axis `0` (all other coordinates `0`). -/
 def hpw_openString (d ℓ : Nat) (hd : 0 < d) (m : Nat) : HpwChain d ℓ :=
   fun cell =>
-    hpw_finFunBeq cell.mask (hpw_unitMask ⟨0, hd⟩) &&
+    hpw_finFunBeq cell.mask (stdBasisBool ⟨0, hd⟩) &&
     decide ((cell.base ⟨0, hd⟩).val < m) &&
     hpw_allFin (fun i : Fin d => if i = ⟨0, hd⟩ then true else decide ((cell.base i).val = 0))
 
 /-- Dual `(d-1)`-dimensional sheet cocycle `S_0^* ∈ C_1(T_ℓ^d)`: all axis-`0` edges at `x_0 = 0`. -/
 def hpw_dualSheet (d ℓ : Nat) (hd : 0 < d) : HpwChain d ℓ :=
   fun cell =>
-    hpw_finFunBeq cell.mask (hpw_unitMask ⟨0, hd⟩) &&
+    hpw_finFunBeq cell.mask (stdBasisBool ⟨0, hd⟩) &&
     decide ((cell.base ⟨0, hd⟩).val = 0)
 
 theorem hpw_openString_is1Chain (d ℓ : Nat) (hd : 0 < d) (m : Nat) :
@@ -3010,17 +2920,17 @@ theorem hpw_toric_k1_string_step_weight_one {d ℓ m : Nat} (hd : 0 < d) (hℓ :
     hpw_weight (hpw_chainAdd (hpw_openString d ℓ hd (m + 1)) (hpw_openString d ℓ hd m)) = 1 := by
   let x_m : Fin d → Fin ℓ := fun i =>
     if i = ⟨0, hd⟩ then ⟨m, hml⟩ else ⟨0, hℓ⟩
-  let σ : HpwCell d ℓ := ⟨hpw_unitMask ⟨0, hd⟩, x_m⟩
+  let σ : HpwCell d ℓ := ⟨stdBasisBool ⟨0, hd⟩, x_m⟩
   have hstep : hpw_chainAdd (hpw_openString d ℓ hd (m + 1)) (hpw_openString d ℓ hd m) =
       hpw_deltaChain σ := by
     funext ⟨mask, x⟩
     unfold hpw_chainAdd hpw_openString hpw_deltaChain
     apply Bool.eq_iff_iff.mpr
     rw [hpw_cellBeq_eq_true_iff]
-    cases hm : hpw_finFunBeq mask (hpw_unitMask ⟨0, hd⟩)
+    cases hm : hpw_finFunBeq mask (stdBasisBool ⟨0, hd⟩)
     · simp only [Bool.false_and, Bool.xor_self, Bool.false_eq_true, false_iff]
       intro heq
-      have hmeq : mask = hpw_unitMask ⟨0, hd⟩ := congrArg HpwCell.mask heq
+      have hmeq : mask = stdBasisBool ⟨0, hd⟩ := congrArg HpwCell.mask heq
       have := (hpw_finFunBeq_eq_true_iff _ _).mpr hmeq
       rw [this] at hm; cases hm
     · have hmeq := (hpw_finFunBeq_eq_true_iff _ _).mp hm
@@ -3067,13 +2977,13 @@ theorem hpw_toric_k1_string_step_weight_one {d ℓ m : Nat} (hd : 0 < d) (hℓ :
     where `(x_0 < m) ^^ (decFin x_0 < m)` holds. -/
 theorem hpw_boundary_openString_eval {d ℓ m : Nat} (hd : 0 < d) (cell : HpwCell d ℓ) :
     hpw_boundary (hpw_openString d ℓ hd m) cell =
-    (hpw_finFunBeq cell.mask (hpw_allFalse d) &&
+    (hpw_finFunBeq cell.mask (zeroVec (n := d)) &&
      hpw_allFin (fun i : Fin d => if i = ⟨0, hd⟩ then true else decide ((cell.base i).val = 0)) &&
      xor (decide ((cell.base ⟨0, hd⟩).val < m))
          (decide ((hpw_decFin (cell.base ⟨0, hd⟩)).val < m))) := by
   have h0chain : hpw_isKChain 0 (hpw_boundary (hpw_openString d ℓ hd m)) :=
     hpw_boundary_isKChain _ (hpw_openString_is1Chain d ℓ hd m)
-  cases hmask : hpw_finFunBeq cell.mask (hpw_allFalse d)
+  cases hmask : hpw_finFunBeq cell.mask (zeroVec (n := d))
   · simp only [Bool.false_and]
     cases hv : hpw_boundary (hpw_openString d ℓ hd m) cell
     · rfl
@@ -3088,30 +2998,30 @@ theorem hpw_boundary_openString_eval {d ℓ m : Nat} (hd : 0 < d) (cell : HpwCel
     subst hmEq
     unfold hpw_boundary
     have hterm : ∀ i : Fin d,
-        (if hpw_allFalse d i = false then
-          let m' := hpw_update (hpw_allFalse d) i true
+        (if (zeroVec (n := d)) i = false then
+          let m' := hpw_update (zeroVec (n := d)) i true
           xor (hpw_openString d ℓ hd m ⟨m', x⟩)
               (hpw_openString d ℓ hd m ⟨m', hpw_shiftMinus x i⟩)
         else false) =
         if i = ⟨0, hd⟩ then
-          xor (hpw_openString d ℓ hd m ⟨hpw_unitMask ⟨0, hd⟩, x⟩)
-              (hpw_openString d ℓ hd m ⟨hpw_unitMask ⟨0, hd⟩, hpw_shiftMinus x ⟨0, hd⟩⟩)
+          xor (hpw_openString d ℓ hd m ⟨stdBasisBool ⟨0, hd⟩, x⟩)
+              (hpw_openString d ℓ hd m ⟨stdBasisBool ⟨0, hd⟩, hpw_shiftMinus x ⟨0, hd⟩⟩)
         else false := by
       intro i
-      have hupd : hpw_update (hpw_allFalse d) i true = hpw_unitMask i := by
-        funext j; unfold hpw_update hpw_allFalse hpw_unitMask
+      have hupd : hpw_update (zeroVec (n := d)) i true = stdBasisBool i := by
+        funext j; unfold hpw_update zeroVec stdBasisBool
         by_cases hj : j = i <;> simp [hj]
-      simp only [hpw_allFalse, ↓reduceIte, hupd]
+      simp only [zeroVec, ↓reduceIte, hupd]
       by_cases hi : i = ⟨0, hd⟩
       · subst hi; simp
-      · have hne : hpw_finFunBeq (hpw_unitMask i) (hpw_unitMask ⟨0, hd⟩) = false := by
-          cases hb : hpw_finFunBeq (hpw_unitMask i) (hpw_unitMask ⟨0, hd⟩)
+      · have hne : hpw_finFunBeq (stdBasisBool i) (stdBasisBool ⟨0, hd⟩) = false := by
+          cases hb : hpw_finFunBeq (stdBasisBool i) (stdBasisBool ⟨0, hd⟩)
           · rfl
           · exact absurd (hpw_unitMask_inj ((hpw_finFunBeq_eq_true_iff _ _).mp hb)) hi
         simp [hi, hpw_openString, hne]
-    rw [hpw_finXor_congr hterm, hpw_finXor_single]
+    rw [finXor_congr hterm, finXor_single]
     unfold hpw_openString
-    have hbeq1 : hpw_finFunBeq (hpw_unitMask ⟨0, hd⟩) (hpw_unitMask ⟨0, hd⟩) = true :=
+    have hbeq1 : hpw_finFunBeq (stdBasisBool ⟨0, hd⟩) (stdBasisBool ⟨0, hd⟩) = true :=
       (hpw_finFunBeq_eq_true_iff _ _).mpr rfl
     have hother_eq :
         hpw_allFin (fun i : Fin d => if i = ⟨0, hd⟩ then true else decide ((hpw_shiftMinus x ⟨0, hd⟩ i).val = 0)) =
@@ -3135,8 +3045,8 @@ theorem hpw_toric_k1_string_constant_energy_two {d ℓ m : Nat} (hd : 0 < d) (hm
   have hℓ : 0 < ℓ := by omega
   let xA : Fin d → Fin ℓ := fun i => if i = ⟨0, hd⟩ then ⟨0, hℓ⟩ else ⟨0, hℓ⟩
   let xB : Fin d → Fin ℓ := fun i => if i = ⟨0, hd⟩ then ⟨m, hml⟩ else ⟨0, hℓ⟩
-  let σA : HpwCell d ℓ := ⟨hpw_allFalse d, xA⟩
-  let σB : HpwCell d ℓ := ⟨hpw_allFalse d, xB⟩
+  let σA : HpwCell d ℓ := ⟨(zeroVec (n := d)), xA⟩
+  let σB : HpwCell d ℓ := ⟨(zeroVec (n := d)), xB⟩
   have hne : σA ≠ σB := by
     intro h
     have hv := congrArg (fun c : HpwCell d ℓ => (c.base ⟨0, hd⟩).val) h
@@ -3147,7 +3057,7 @@ theorem hpw_toric_k1_string_constant_energy_two {d ℓ m : Nat} (hd : 0 < d) (hm
       (if hpw_cellBeq cell σA then 1 else 0) + (if hpw_cellBeq cell σB then 1 else 0) := by
     intro ⟨mask, x⟩
     rw [hpw_boundary_openString_eval hd]
-    cases hmask : hpw_finFunBeq mask (hpw_allFalse d)
+    cases hmask : hpw_finFunBeq mask (zeroVec (n := d))
     · simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte]
       have hneA : hpw_cellBeq ⟨mask, x⟩ σA = false := by simp [hpw_cellBeq, σA, hmask]
       have hneB : hpw_cellBeq ⟨mask, x⟩ σB = false := by simp [hpw_cellBeq, σB, hmask]
@@ -3157,16 +3067,16 @@ theorem hpw_toric_k1_string_constant_energy_two {d ℓ m : Nat} (hd : 0 < d) (hm
       simp only [Bool.true_and]
       cases hother : hpw_allFin (fun i : Fin d => if i = ⟨0, hd⟩ then true else decide ((x i).val = 0))
       · simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte]
-        have hneA : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σA = false := by
-          cases hb : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σA
+        have hneA : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σA = false := by
+          cases hb : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σA
           · rfl
           · have hxeq : x = xA := congrArg HpwCell.base ((hpw_cellBeq_eq_true_iff _ _).mp hb)
             have hall : hpw_allFin (fun i : Fin d => if i = ⟨0, hd⟩ then true else decide ((x i).val = 0)) = true := by
               rw [hpw_allFin_eq_true_iff]; intro i
               by_cases hi : i = ⟨0, hd⟩ <;> simp [hi, hxeq, xA]
             rw [hall] at hother; cases hother
-        have hneB : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σB = false := by
-          cases hb : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σB
+        have hneB : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σB = false := by
+          cases hb : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σB
           · rfl
           · have hxeq : x = xB := congrArg HpwCell.base ((hpw_cellBeq_eq_true_iff _ _).mp hb)
             have hall : hpw_allFin (fun i : Fin d => if i = ⟨0, hd⟩ then true else decide ((x i).val = 0)) = true := by
@@ -3176,7 +3086,7 @@ theorem hpw_toric_k1_string_constant_energy_two {d ℓ m : Nat} (hd : 0 < d) (hm
         simp [hneA, hneB]
       · simp only [Bool.true_and]
         have hall_other := (hpw_allFin_eq_true_iff _).mp hother
-        have hxA_iff : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σA = true ↔ (x ⟨0, hd⟩).val = 0 := by
+        have hxA_iff : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σA = true ↔ (x ⟨0, hd⟩).val = 0 := by
           rw [hpw_cellBeq_eq_true_iff]
           constructor
           · intro h; have := congrArg (fun c : HpwCell d ℓ => (c.base ⟨0, hd⟩).val) h
@@ -3186,7 +3096,7 @@ theorem hpw_toric_k1_string_constant_energy_two {d ℓ m : Nat} (hd : 0 < d) (hm
             · subst hi; exact Fin.ext (by simpa [xA] using h0)
             · have hi0 := hall_other i; simp only [hi, ↓reduceIte, decide_eq_true_eq] at hi0
               exact Fin.ext (by simpa [xA, hi] using hi0)
-        have hxB_iff : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σB = true ↔ (x ⟨0, hd⟩).val = m := by
+        have hxB_iff : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σB = true ↔ (x ⟨0, hd⟩).val = m := by
           rw [hpw_cellBeq_eq_true_iff]
           constructor
           · intro h; have := congrArg (fun c : HpwCell d ℓ => (c.base ⟨0, hd⟩).val) h
@@ -3200,17 +3110,17 @@ theorem hpw_toric_k1_string_constant_energy_two {d ℓ m : Nat} (hd : 0 < d) (hm
         unfold hpw_decFin
         by_cases hpos : 0 < (x ⟨0, hd⟩).val
         · simp only [hpos, ↓reduceDIte]
-          have hA : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σA = false := by
-            cases hb : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σA
+          have hA : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σA = false := by
+            cases hb : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σA
             · rfl
             · have := hxA_iff.mp hb; omega
           by_cases hxm : (x ⟨0, hd⟩).val = m
-          · have hB : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σB = true := hxB_iff.mpr hxm
+          · have hB : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σB = true := hxB_iff.mpr hxm
             have h1 : ¬ ((x ⟨0, hd⟩).val < m) := by omega
             have h2 : (x ⟨0, hd⟩).val - 1 < m := by omega
             simp [hA, hB, h1, h2]
-          · have hB : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σB = false := by
-              cases hb : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σB
+          · have hB : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σB = false := by
+              cases hb : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σB
               · rfl
               · exact absurd (hxB_iff.mp hb) hxm
             by_cases h1 : (x ⟨0, hd⟩).val < m
@@ -3220,9 +3130,9 @@ theorem hpw_toric_k1_string_constant_energy_two {d ℓ m : Nat} (hd : 0 < d) (hm
               simp [hA, hB, h1, h2]
         · simp only [hpos, ↓reduceDIte]
           have h0 : (x ⟨0, hd⟩).val = 0 := by omega
-          have hA : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σA = true := hxA_iff.mpr h0
-          have hB : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σB = false := by
-            cases hb : hpw_cellBeq ⟨hpw_allFalse d, x⟩ σB
+          have hA : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σA = true := hxA_iff.mpr h0
+          have hB : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σB = false := by
+            cases hb : hpw_cellBeq ⟨(zeroVec (n := d)), x⟩ σB
             · rfl
             · have := hxB_iff.mp hb; omega
           have h1 : (x ⟨0, hd⟩).val < m := by omega
@@ -3246,16 +3156,16 @@ theorem hpw_dualSheet_cocycle {d ℓ : Nat} (hd : 0 < d) :
     hpw_coboundary (hpw_dualSheet d ℓ hd) = hpw_zeroChain := by
   funext ⟨mask, x⟩
   unfold hpw_coboundary hpw_zeroChain
-  apply hpw_finXor_eq_false_of_all_false
+  apply finXor_eq_false
   intro i
   split
   · by_cases hi : i = ⟨0, hd⟩
     · subst hi
-      have hne : hpw_finFunBeq (hpw_update mask ⟨0, hd⟩ false) (hpw_unitMask ⟨0, hd⟩) = false := by
-        cases hb : hpw_finFunBeq (hpw_update mask ⟨0, hd⟩ false) (hpw_unitMask ⟨0, hd⟩)
+      have hne : hpw_finFunBeq (hpw_update mask ⟨0, hd⟩ false) (stdBasisBool ⟨0, hd⟩) = false := by
+        cases hb : hpw_finFunBeq (hpw_update mask ⟨0, hd⟩ false) (stdBasisBool ⟨0, hd⟩)
         · rfl
         · have heq := congrFun ((hpw_finFunBeq_eq_true_iff _ _).mp hb) ⟨0, hd⟩
-          simp [hpw_update, hpw_unitMask] at heq
+          simp [hpw_update, stdBasisBool] at heq
       simp [hpw_dualSheet, hne]
     · have h0 : hpw_shiftPlus x i ⟨0, hd⟩ = x ⟨0, hd⟩ := by
         unfold hpw_shiftPlus; exact hpw_update_other x (fun h => hi h.symm) _
@@ -3266,7 +3176,7 @@ theorem hpw_dualSheet_cocycle {d ℓ : Nat} (hd : 0 < d) :
 theorem hpw_openString_inner_dualSheet {d ℓ : Nat} (hd : 0 < d) (hℓ : 0 < ℓ) :
     hpw_inner (hpw_openString d ℓ hd ℓ) (hpw_dualSheet d ℓ hd) = true := by
   let x₀ : Fin d → Fin ℓ := fun _ => ⟨0, hℓ⟩
-  let σ₀ : HpwCell d ℓ := ⟨hpw_unitMask ⟨0, hd⟩, x₀⟩
+  let σ₀ : HpwCell d ℓ := ⟨stdBasisBool ⟨0, hd⟩, x₀⟩
   have hsingle : ∀ cell : HpwCell d ℓ,
       (hpw_openString d ℓ hd ℓ cell && hpw_dualSheet d ℓ hd cell) =
       if hpw_cellBeq cell σ₀ then true else false := by
@@ -3504,7 +3414,7 @@ theorem hpw_dualSheet4D_cocycle (ℓ : Nat) :
     hpw_coboundary (hpw_dualSheet4D ℓ) = hpw_zeroChain := by
   funext ⟨mask, x⟩
   unfold hpw_coboundary hpw_zeroChain
-  apply hpw_finXor_eq_false_of_all_false
+  apply finXor_eq_false
   intro i
   split
   · match i with
@@ -3539,19 +3449,19 @@ theorem hpw_dualSheet4D_cocycle (ℓ : Nat) :
 /-- Exact evaluation of `∂_2(M_m)` on 1-cells of `T_ℓ^4`:
     horizontal edges along axis `0` (top/bottom of square) + vertical edges along axis `1` (left/right). -/
 theorem hpw_boundary_membrane4D_eval (ℓ m : Nat) (x : Fin 4 → Fin ℓ) :
-    (hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (0 : Fin 4), x⟩ =
+    (hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (0 : Fin 4), x⟩ =
       (decide ((x 0).val < m) &&
        xor (decide ((x 1).val < m)) (decide ((hpw_decFin (x 1)).val < m)) &&
        decide ((x 2).val = 0) && decide ((x 3).val = 0))) ∧
-    (hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (1 : Fin 4), x⟩ =
+    (hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (1 : Fin 4), x⟩ =
       (xor (decide ((x 0).val < m)) (decide ((hpw_decFin (x 0)).val < m)) &&
        decide ((x 1).val < m) &&
        decide ((x 2).val = 0) && decide ((x 3).val = 0))) ∧
-    (hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (2 : Fin 4), x⟩ = false) ∧
-    (hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (3 : Fin 4), x⟩ = false) := by
-  have hupd01 : hpw_update (hpw_unitMask (0 : Fin 4)) 1 true = hpw_pairMask (0 : Fin 4) 1 := by
+    (hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (2 : Fin 4), x⟩ = false) ∧
+    (hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (3 : Fin 4), x⟩ = false) := by
+  have hupd01 : hpw_update (stdBasisBool (0 : Fin 4)) 1 true = hpw_pairMask (0 : Fin 4) 1 := by
     funext j; match j with | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ => rfl
-  have hupd10 : hpw_update (hpw_unitMask (1 : Fin 4)) 0 true = hpw_pairMask (0 : Fin 4) 1 := by
+  have hupd10 : hpw_update (stdBasisBool (1 : Fin 4)) 0 true = hpw_pairMask (0 : Fin 4) 1 := by
     funext j; match j with | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ => rfl
   have hneq_p : ∀ (m' : Fin 4 → Bool), (∃ r : Fin 4, m' r ≠ hpw_pairMask (0 : Fin 4) 1 r) →
       hpw_finFunBeq m' (hpw_pairMask (0 : Fin 4) 1) = false := by
@@ -3565,9 +3475,9 @@ theorem hpw_boundary_membrane4D_eval (ℓ m : Nat) (x : Fin 4 → Fin ℓ) :
   · -- `mask = unitMask 0`: only `i = 1` produces `pairMask 0 1`
     unfold hpw_boundary
     have hterm : ∀ i : Fin 4,
-        (if hpw_unitMask (0 : Fin 4) i = false then
-          xor (hpw_membrane4D ℓ m ⟨hpw_update (hpw_unitMask (0 : Fin 4)) i true, x⟩)
-              (hpw_membrane4D ℓ m ⟨hpw_update (hpw_unitMask (0 : Fin 4)) i true, hpw_shiftMinus x i⟩)
+        (if stdBasisBool (0 : Fin 4) i = false then
+          xor (hpw_membrane4D ℓ m ⟨hpw_update (stdBasisBool (0 : Fin 4)) i true, x⟩)
+              (hpw_membrane4D ℓ m ⟨hpw_update (stdBasisBool (0 : Fin 4)) i true, hpw_shiftMinus x i⟩)
         else false) =
         if i = 1 then
           xor (hpw_membrane4D ℓ m ⟨hpw_pairMask 0 1, x⟩)
@@ -3576,14 +3486,14 @@ theorem hpw_boundary_membrane4D_eval (ℓ m : Nat) (x : Fin 4 → Fin ℓ) :
       intro i
       match i with
       | ⟨0, _⟩ => rfl
-      | ⟨1, _⟩ => simp [hpw_unitMask, hupd01]
+      | ⟨1, _⟩ => simp [stdBasisBool, hupd01]
       | ⟨2, _⟩ =>
-        have hne := hneq_p (hpw_update (hpw_unitMask (0 : Fin 4)) 2 true) ⟨2, by decide⟩
-        simp [hpw_unitMask, hpw_membrane4D, hne]
+        have hne := hneq_p (hpw_update (stdBasisBool (0 : Fin 4)) 2 true) ⟨2, by decide⟩
+        simp [stdBasisBool, hpw_membrane4D, hne]
       | ⟨3, _⟩ =>
-        have hne := hneq_p (hpw_update (hpw_unitMask (0 : Fin 4)) 3 true) ⟨3, by decide⟩
-        simp [hpw_unitMask, hpw_membrane4D, hne]
-    rw [hpw_finXor_congr hterm, hpw_finXor_single]
+        have hne := hneq_p (hpw_update (stdBasisBool (0 : Fin 4)) 3 true) ⟨3, by decide⟩
+        simp [stdBasisBool, hpw_membrane4D, hne]
+    rw [finXor_congr hterm, finXor_single]
     unfold hpw_membrane4D
     have s0 : hpw_shiftMinus x 1 0 = x 0 := by unfold hpw_shiftMinus; exact hpw_update_other x (by decide) _
     have s1 : hpw_shiftMinus x 1 1 = hpw_decFin (x 1) := by unfold hpw_shiftMinus; exact hpw_update_same _ _ _
@@ -3596,9 +3506,9 @@ theorem hpw_boundary_membrane4D_eval (ℓ m : Nat) (x : Fin 4 → Fin ℓ) :
   · -- `mask = unitMask 1`: only `i = 0` produces `pairMask 0 1`
     unfold hpw_boundary
     have hterm : ∀ i : Fin 4,
-        (if hpw_unitMask (1 : Fin 4) i = false then
-          xor (hpw_membrane4D ℓ m ⟨hpw_update (hpw_unitMask (1 : Fin 4)) i true, x⟩)
-              (hpw_membrane4D ℓ m ⟨hpw_update (hpw_unitMask (1 : Fin 4)) i true, hpw_shiftMinus x i⟩)
+        (if stdBasisBool (1 : Fin 4) i = false then
+          xor (hpw_membrane4D ℓ m ⟨hpw_update (stdBasisBool (1 : Fin 4)) i true, x⟩)
+              (hpw_membrane4D ℓ m ⟨hpw_update (stdBasisBool (1 : Fin 4)) i true, hpw_shiftMinus x i⟩)
         else false) =
         if i = 0 then
           xor (hpw_membrane4D ℓ m ⟨hpw_pairMask 0 1, x⟩)
@@ -3606,15 +3516,15 @@ theorem hpw_boundary_membrane4D_eval (ℓ m : Nat) (x : Fin 4 → Fin ℓ) :
         else false := by
       intro i
       match i with
-      | ⟨0, _⟩ => simp [hpw_unitMask, hupd10]
+      | ⟨0, _⟩ => simp [stdBasisBool, hupd10]
       | ⟨1, _⟩ => rfl
       | ⟨2, _⟩ =>
-        have hne := hneq_p (hpw_update (hpw_unitMask (1 : Fin 4)) 2 true) ⟨2, by decide⟩
-        simp [hpw_unitMask, hpw_membrane4D, hne]
+        have hne := hneq_p (hpw_update (stdBasisBool (1 : Fin 4)) 2 true) ⟨2, by decide⟩
+        simp [stdBasisBool, hpw_membrane4D, hne]
       | ⟨3, _⟩ =>
-        have hne := hneq_p (hpw_update (hpw_unitMask (1 : Fin 4)) 3 true) ⟨3, by decide⟩
-        simp [hpw_unitMask, hpw_membrane4D, hne]
-    rw [hpw_finXor_congr hterm, hpw_finXor_single]
+        have hne := hneq_p (hpw_update (stdBasisBool (1 : Fin 4)) 3 true) ⟨3, by decide⟩
+        simp [stdBasisBool, hpw_membrane4D, hne]
+    rw [finXor_congr hterm, finXor_single]
     unfold hpw_membrane4D
     have s0 : hpw_shiftMinus x 0 0 = hpw_decFin (x 0) := by unfold hpw_shiftMinus; exact hpw_update_same _ _ _
     have s1 : hpw_shiftMinus x 0 1 = x 1 := by unfold hpw_shiftMinus; exact hpw_update_other x (by decide) _
@@ -3626,31 +3536,31 @@ theorem hpw_boundary_membrane4D_eval (ℓ m : Nat) (x : Fin 4 → Fin ℓ) :
     cases decide ((x 3).val = 0) <;> rfl
   · -- `mask = unitMask 2`: no `i` produces `pairMask 0 1`
     unfold hpw_boundary
-    apply hpw_finXor_eq_false_of_all_false; intro i
+    apply finXor_eq_false; intro i
     match i with
     | ⟨0, _⟩ =>
-      have hne := hneq_p (hpw_update (hpw_unitMask (2 : Fin 4)) 0 true) ⟨2, by decide⟩
-      simp [hpw_unitMask, hpw_membrane4D, hne]
+      have hne := hneq_p (hpw_update (stdBasisBool (2 : Fin 4)) 0 true) ⟨2, by decide⟩
+      simp [stdBasisBool, hpw_membrane4D, hne]
     | ⟨1, _⟩ =>
-      have hne := hneq_p (hpw_update (hpw_unitMask (2 : Fin 4)) 1 true) ⟨2, by decide⟩
-      simp [hpw_unitMask, hpw_membrane4D, hne]
+      have hne := hneq_p (hpw_update (stdBasisBool (2 : Fin 4)) 1 true) ⟨2, by decide⟩
+      simp [stdBasisBool, hpw_membrane4D, hne]
     | ⟨2, _⟩ => rfl
     | ⟨3, _⟩ =>
-      have hne := hneq_p (hpw_update (hpw_unitMask (2 : Fin 4)) 3 true) ⟨2, by decide⟩
-      simp [hpw_unitMask, hpw_membrane4D, hne]
+      have hne := hneq_p (hpw_update (stdBasisBool (2 : Fin 4)) 3 true) ⟨2, by decide⟩
+      simp [stdBasisBool, hpw_membrane4D, hne]
   · -- `mask = unitMask 3`: no `i` produces `pairMask 0 1`
     unfold hpw_boundary
-    apply hpw_finXor_eq_false_of_all_false; intro i
+    apply finXor_eq_false; intro i
     match i with
     | ⟨0, _⟩ =>
-      have hne := hneq_p (hpw_update (hpw_unitMask (3 : Fin 4)) 0 true) ⟨3, by decide⟩
-      simp [hpw_unitMask, hpw_membrane4D, hne]
+      have hne := hneq_p (hpw_update (stdBasisBool (3 : Fin 4)) 0 true) ⟨3, by decide⟩
+      simp [stdBasisBool, hpw_membrane4D, hne]
     | ⟨1, _⟩ =>
-      have hne := hneq_p (hpw_update (hpw_unitMask (3 : Fin 4)) 1 true) ⟨3, by decide⟩
-      simp [hpw_unitMask, hpw_membrane4D, hne]
+      have hne := hneq_p (hpw_update (stdBasisBool (3 : Fin 4)) 1 true) ⟨3, by decide⟩
+      simp [stdBasisBool, hpw_membrane4D, hne]
     | ⟨2, _⟩ =>
-      have hne := hneq_p (hpw_update (hpw_unitMask (3 : Fin 4)) 2 true) ⟨3, by decide⟩
-      simp [hpw_unitMask, hpw_membrane4D, hne]
+      have hne := hneq_p (hpw_update (stdBasisBool (3 : Fin 4)) 2 true) ⟨3, by decide⟩
+      simp [stdBasisBool, hpw_membrane4D, hne]
     | ⟨3, _⟩ => rfl
 
 /-- Helper: `(a.val < m) ^^ ((decFin a).val < m)` holds at exactly TWO sites (`a = 0` and `a = m`)
@@ -3700,7 +3610,7 @@ theorem hpw_toric4d_membrane_perimeter_4m {ℓ m : Nat} (hm1 : 1 ≤ m) (hml : m
             · simp [hv]
             · exact absurd (h1chain ⟨mask, x⟩ hv) hdim), hpw_torusNatSum_zero])]
     have h0 : hpw_torusNatSum ℓ (fun x =>
-        if hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (0 : Fin 4), x⟩ then 1 else 0) = 2 * m := by
+        if hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (0 : Fin 4), x⟩ then 1 else 0) = 2 * m := by
       let g : Fin 4 → Fin ℓ → Nat := fun i a =>
         match i with
         | ⟨0, _⟩ => if a.val < m then 1 else 0
@@ -3708,7 +3618,7 @@ theorem hpw_toric4d_membrane_perimeter_4m {ℓ m : Nat} (hm1 : 1 ≤ m) (hml : m
         | ⟨2, _⟩ => if a.val = 0 then 1 else 0
         | ⟨3, _⟩ => if a.val = 0 then 1 else 0
       have hprod : ∀ x : Fin 4 → Fin ℓ,
-          (if hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (0 : Fin 4), x⟩ then 1 else 0) =
+          (if hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (0 : Fin 4), x⟩ then 1 else 0) =
           hpw_finNatProd (fun i : Fin 4 => g i (x i)) := by
         intro x
         rw [(hpw_boundary_membrane4D_eval ℓ m x).1, hprod4]
@@ -3722,7 +3632,7 @@ theorem hpw_toric4d_membrane_perimeter_4m {ℓ m : Nat} (hm1 : 1 ≤ m) (hml : m
       rw [hpw_count_lt_in_fin hm_le, hpw_count_dec_cross_in_fin hm1 hml, hcount0]
       omega
     have h1 : hpw_torusNatSum ℓ (fun x =>
-        if hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (1 : Fin 4), x⟩ then 1 else 0) = 2 * m := by
+        if hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (1 : Fin 4), x⟩ then 1 else 0) = 2 * m := by
       let g : Fin 4 → Fin ℓ → Nat := fun i a =>
         match i with
         | ⟨0, _⟩ => if xor (decide (a.val < m)) (decide ((hpw_decFin a).val < m)) then 1 else 0
@@ -3730,7 +3640,7 @@ theorem hpw_toric4d_membrane_perimeter_4m {ℓ m : Nat} (hm1 : 1 ≤ m) (hml : m
         | ⟨2, _⟩ => if a.val = 0 then 1 else 0
         | ⟨3, _⟩ => if a.val = 0 then 1 else 0
       have hprod : ∀ x : Fin 4 → Fin ℓ,
-          (if hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (1 : Fin 4), x⟩ then 1 else 0) =
+          (if hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (1 : Fin 4), x⟩ then 1 else 0) =
           hpw_finNatProd (fun i : Fin 4 => g i (x i)) := by
         intro x
         rw [(hpw_boundary_membrane4D_eval ℓ m x).2.1, hprod4]
@@ -3744,22 +3654,22 @@ theorem hpw_toric4d_membrane_perimeter_4m {ℓ m : Nat} (hm1 : 1 ≤ m) (hml : m
       rw [hpw_count_dec_cross_in_fin hm1 hml, hpw_count_lt_in_fin hm_le, hcount0]
       omega
     have h2 : hpw_torusNatSum ℓ (fun x =>
-        if hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (2 : Fin 4), x⟩ then 1 else 0) = 0 := by
+        if hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (2 : Fin 4), x⟩ then 1 else 0) = 0 := by
       rw [hpw_torusNatSum_congr (g := fun _ => 0) (fun x => by simp [(hpw_boundary_membrane4D_eval ℓ m x).2.2.1]),
           hpw_torusNatSum_zero]
     have h3 : hpw_torusNatSum ℓ (fun x =>
-        if hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (3 : Fin 4), x⟩ then 1 else 0) = 0 := by
+        if hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (3 : Fin 4), x⟩ then 1 else 0) = 0 := by
       rw [hpw_torusNatSum_congr (g := fun _ => 0) (fun x => by simp [(hpw_boundary_membrane4D_eval ℓ m x).2.2.2]),
           hpw_torusNatSum_zero]
     simp only [hpw_finNatSum, Fin.castSucc, Fin.last]
     change 0 + hpw_torusNatSum ℓ (fun x =>
-        if hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (0 : Fin 4), x⟩ then 1 else 0) +
+        if hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (0 : Fin 4), x⟩ then 1 else 0) +
       hpw_torusNatSum ℓ (fun x =>
-        if hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (1 : Fin 4), x⟩ then 1 else 0) +
+        if hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (1 : Fin 4), x⟩ then 1 else 0) +
       hpw_torusNatSum ℓ (fun x =>
-        if hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (2 : Fin 4), x⟩ then 1 else 0) +
+        if hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (2 : Fin 4), x⟩ then 1 else 0) +
       hpw_torusNatSum ℓ (fun x =>
-        if hpw_boundary (hpw_membrane4D ℓ m) ⟨hpw_unitMask (3 : Fin 4), x⟩ then 1 else 0) = 4 * m
+        if hpw_boundary (hpw_membrane4D ℓ m) ⟨stdBasisBool (3 : Fin 4), x⟩ then 1 else 0) = 4 * m
     rw [h0, h1, h2, h3]; omega
   refine ⟨hX, ?_⟩
   rw [← hpw_dual_boundary_eq_coboundary, hpw_dualChain_weight, hX]
@@ -3778,13 +3688,13 @@ theorem hpw_toric4d_closed_membrane_logical_nontrivial {ℓ : Nat} (hℓ : 0 < �
     · obtain ⟨i, rfl⟩ := (hpw_cellDim_eq_one_iff mask).mp hdim
       match i with
       | ⟨0, _⟩ =>
-        change hpw_boundary (hpw_membrane4D ℓ ℓ) ⟨hpw_unitMask (0 : Fin 4), x⟩ = hpw_zeroChain _
+        change hpw_boundary (hpw_membrane4D ℓ ℓ) ⟨stdBasisBool (0 : Fin 4), x⟩ = hpw_zeroChain _
         rw [(hpw_boundary_membrane4D_eval ℓ ℓ x).1]
         have ha : (x 1).val < ℓ := (x 1).isLt
         have hb : (hpw_decFin (x 1)).val < ℓ := (hpw_decFin (x 1)).isLt
         simp [ha, hb, hpw_zeroChain]
       | ⟨1, _⟩ =>
-        change hpw_boundary (hpw_membrane4D ℓ ℓ) ⟨hpw_unitMask (1 : Fin 4), x⟩ = hpw_zeroChain _
+        change hpw_boundary (hpw_membrane4D ℓ ℓ) ⟨stdBasisBool (1 : Fin 4), x⟩ = hpw_zeroChain _
         rw [(hpw_boundary_membrane4D_eval ℓ ℓ x).2.1]
         have ha : (x 0).val < ℓ := (x 0).isLt
         have hb : (hpw_decFin (x 0)).val < ℓ := (hpw_decFin (x 0)).isLt
@@ -3841,66 +3751,66 @@ theorem hpw_toric4d_metacheck_loop_conservation {ℓ : Nat} (eX eZ : HpwChain 4 
 theorem hpw_1cycle_exists_other_incident_edge {d ℓ : Nat} (_hℓ : 3 ≤ ℓ)
     (s : HpwChain d ℓ) (hcyc : hpw_boundary s = hpw_zeroChain)
     (w : Fin d → Fin ℓ) (i₀ : Fin d) (dir₀ : Bool)
-    (hinc : s (if dir₀ then ⟨hpw_unitMask i₀, w⟩ else ⟨hpw_unitMask i₀, hpw_shiftMinus w i₀⟩) = true) :
+    (hinc : s (if dir₀ then ⟨stdBasisBool i₀, w⟩ else ⟨stdBasisBool i₀, hpw_shiftMinus w i₀⟩) = true) :
     ∃ (i₁ : Fin d) (dir₁ : Bool),
       (i₁ ≠ i₀ ∨ dir₁ ≠ dir₀) ∧
-      s (if dir₁ then ⟨hpw_unitMask i₁, w⟩ else ⟨hpw_unitMask i₁, hpw_shiftMinus w i₁⟩) = true := by
-  have hw_eq : hpw_boundary s ⟨hpw_allFalse d, w⟩ = false := congrFun hcyc ⟨hpw_allFalse d, w⟩
+      s (if dir₁ then ⟨stdBasisBool i₁, w⟩ else ⟨stdBasisBool i₁, hpw_shiftMinus w i₁⟩) = true := by
+  have hw_eq : hpw_boundary s ⟨(zeroVec (n := d)), w⟩ = false := congrFun hcyc ⟨(zeroVec (n := d)), w⟩
   unfold hpw_boundary at hw_eq
   -- Rewrite the `Fin d` XOR of `dir=true ^^ dir=false` as a single `Fin (2 * d)` XOR
   let slotEdge : Fin (d + d) → HpwCell d ℓ := fun r =>
-    if h : r.val < d then ⟨hpw_unitMask ⟨r.val, h⟩, w⟩
-    else ⟨hpw_unitMask ⟨r.val - d, by have := r.isLt; omega⟩,
+    if h : r.val < d then ⟨stdBasisBool ⟨r.val, h⟩, w⟩
+    else ⟨stdBasisBool ⟨r.val - d, by have := r.isLt; omega⟩,
           hpw_shiftMinus w ⟨r.val - d, by have := r.isLt; omega⟩⟩
   have hfin_split : ∀ {n : Nat} (f g : Fin n → Bool),
-      xor (hpw_finXor f) (hpw_finXor g) =
-      hpw_finXor (fun r : Fin (n + n) =>
+      xor (finXor f) (finXor g) =
+      finXor (fun r : Fin (n + n) =>
         if h : r.val < n then f ⟨r.val, h⟩ else g ⟨r.val - n, by have := r.isLt; omega⟩) := by
     intro n f g
     -- Express `finXor` on `Fin (a + b)` as `xor (finXor left) (finXor right)`
     have hadd : ∀ {a b : Nat} (p : Fin (a + b) → Bool),
-        hpw_finXor p =
-        xor (hpw_finXor (fun i : Fin a => p ⟨i.val, by have := i.isLt; omega⟩))
-            (hpw_finXor (fun j : Fin b => p ⟨a + j.val, by have := j.isLt; omega⟩)) := by
+        finXor p =
+        xor (finXor (fun i : Fin a => p ⟨i.val, by have := i.isLt; omega⟩))
+            (finXor (fun j : Fin b => p ⟨a + j.val, by have := j.isLt; omega⟩)) := by
       intro a b
       induction b with
       | zero =>
-          intro p; simp only [f2Parity_zero, Bool.xor_false]
-          exact hpw_finXor_congr (fun i => rfl)
+          intro p; simp only [finXor_zero, Bool.xor_false]
+          exact finXor_congr (fun i => rfl)
       | succ b ih =>
           intro p
-          have hL : hpw_finXor p = xor (hpw_finXor (fun i : Fin (a + b) => p i.castSucc)) (p (Fin.last (a + b))) := rfl
-          have hR : hpw_finXor (fun j : Fin (b + 1) => p ⟨a + j.val, by have := j.isLt; omega⟩) =
-              xor (hpw_finXor (fun j : Fin b => p ⟨a + j.castSucc.val, by have := j.isLt; omega⟩))
+          have hL : finXor p = xor (finXor (fun i : Fin (a + b) => p i.castSucc)) (p (Fin.last (a + b))) := rfl
+          have hR : finXor (fun j : Fin (b + 1) => p ⟨a + j.val, by have := j.isLt; omega⟩) =
+              xor (finXor (fun j : Fin b => p ⟨a + j.castSucc.val, by have := j.isLt; omega⟩))
                   (p ⟨a + (Fin.last b).val, by simp [Fin.last]⟩) := rfl
           rw [hL, hR, ih (fun i : Fin (a + b) => p i.castSucc), Bool.xor_assoc]
           rfl
     rw [hadd]
     congr 1
-    · apply hpw_finXor_congr; intro i
+    · apply finXor_congr; intro i
       simp [i.isLt]
-    · apply hpw_finXor_congr; intro j
+    · apply finXor_congr; intro j
       have hnot : ¬ (n + j.val < n) := by omega
       simp only [hnot, ↓reduceDIte]
       have hsub : j = ⟨n + j.val - n, by have := j.isLt; omega⟩ := Fin.ext (by show j.val = n + j.val - n; omega)
       exact congrArg g hsub
-  have hupd_allF : ∀ i : Fin d, hpw_update (hpw_allFalse d) i true = hpw_unitMask i := by
-    intro i; funext j; unfold hpw_update hpw_allFalse hpw_unitMask
+  have hupd_allF : ∀ i : Fin d, hpw_update (zeroVec (n := d)) i true = stdBasisBool i := by
+    intro i; funext j; unfold hpw_update zeroVec stdBasisBool
     by_cases h : j = i <;> simp [h]
-  have hflat : hpw_finXor (fun r : Fin (d + d) => s (slotEdge r)) = false := by
+  have hflat : finXor (fun r : Fin (d + d) => s (slotEdge r)) = false := by
     rw [← hw_eq]
-    have h1 : hpw_finXor (fun i : Fin d =>
-        if hpw_allFalse d i = false then
-          xor (s ⟨hpw_update (hpw_allFalse d) i true, w⟩)
-              (s ⟨hpw_update (hpw_allFalse d) i true, hpw_shiftMinus w i⟩)
+    have h1 : finXor (fun i : Fin d =>
+        if (zeroVec (n := d)) i = false then
+          xor (s ⟨hpw_update (zeroVec (n := d)) i true, w⟩)
+              (s ⟨hpw_update (zeroVec (n := d)) i true, hpw_shiftMinus w i⟩)
         else false) =
-      xor (hpw_finXor (fun i : Fin d => s ⟨hpw_unitMask i, w⟩))
-          (hpw_finXor (fun i : Fin d => s ⟨hpw_unitMask i, hpw_shiftMinus w i⟩)) := by
-      rw [← hpw_finXor_xor]
-      apply hpw_finXor_congr; intro i
-      simp [hpw_allFalse, hupd_allF i]
+      xor (finXor (fun i : Fin d => s ⟨stdBasisBool i, w⟩))
+          (finXor (fun i : Fin d => s ⟨stdBasisBool i, hpw_shiftMinus w i⟩)) := by
+      rw [← finXor_xor]
+      apply finXor_congr; intro i
+      simp [zeroVec, hupd_allF i]
     rw [h1, hfin_split]
-    apply hpw_finXor_congr; intro r
+    apply finXor_congr; intro r
     dsimp only [slotEdge]
     split <;> rfl
   let r₀ : Fin (d + d) :=
@@ -3953,33 +3863,33 @@ theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
   obtain ⟨i₀, hmask₀⟩ := (hpw_cellDim_eq_one_iff σ₀.mask).mp (hs1 σ₀ hσ₀)
   let u := σ₀.base
   let v := hpw_shiftPlus u i₀
-  have hσ₀_eq : σ₀ = ⟨hpw_unitMask i₀, u⟩ := by
+  have hσ₀_eq : σ₀ = ⟨stdBasisBool i₀, u⟩ := by
     cases σ₀ with
     | mk m b => exact congrArg (fun m' => HpwCell.mk m' b) hmask₀
-  have hs0 : s ⟨hpw_unitMask i₀, u⟩ = true := by rwa [← hσ₀_eq]
+  have hs0 : s ⟨stdBasisBool i₀, u⟩ = true := by rwa [← hσ₀_eq]
   -- 1. Find a second edge `σ₁ ≠ σ₀` incident to `u`
   obtain ⟨i₁, dir₁, hne1, hs1_true⟩ :=
     hpw_1cycle_exists_other_incident_edge hℓ3 s hcyc u i₀ true (by simpa using hs0)
   let σ₁ : HpwCell d ℓ :=
-    if dir₁ then ⟨hpw_unitMask i₁, u⟩ else ⟨hpw_unitMask i₁, hpw_shiftMinus u i₁⟩
+    if dir₁ then ⟨stdBasisBool i₁, u⟩ else ⟨stdBasisBool i₁, hpw_shiftMinus u i₁⟩
   let w₁ : Fin d → Fin ℓ := if dir₁ then hpw_shiftPlus u i₁ else hpw_shiftMinus u i₁
   -- 2. Find a third edge `σ₂ ≠ σ₀` incident to `v = shiftPlus u i₀`
-  have hs0_at_v : s ⟨hpw_unitMask i₀, hpw_shiftMinus v i₀⟩ = true := by
+  have hs0_at_v : s ⟨stdBasisBool i₀, hpw_shiftMinus v i₀⟩ = true := by
     rwa [hpw_shiftMinus_shiftPlus]
   obtain ⟨i₂, dir₂, hne2, hs2_true⟩ :=
     hpw_1cycle_exists_other_incident_edge hℓ3 s hcyc v i₀ false (by simpa using hs0_at_v)
   let σ₂ : HpwCell d ℓ :=
-    if dir₂ then ⟨hpw_unitMask i₂, v⟩ else ⟨hpw_unitMask i₂, hpw_shiftMinus v i₂⟩
+    if dir₂ then ⟨stdBasisBool i₂, v⟩ else ⟨stdBasisBool i₂, hpw_shiftMinus v i₂⟩
   -- 3. Find a fourth edge `σ₃ ≠ σ₁` incident to `w₁` (other endpoint of `σ₁`)
   have hσ₁_at_w1 :
-      (if !dir₁ then ⟨hpw_unitMask i₁, w₁⟩ else ⟨hpw_unitMask i₁, hpw_shiftMinus w₁ i₁⟩) = σ₁ := by
+      (if !dir₁ then ⟨stdBasisBool i₁, w₁⟩ else ⟨stdBasisBool i₁, hpw_shiftMinus w₁ i₁⟩) = σ₁ := by
     cases dir₁
     · simp [σ₁, w₁]
     · simp [σ₁, w₁, hpw_shiftMinus_shiftPlus]
   obtain ⟨i₃, dir₃, hne3, hs3_true⟩ :=
     hpw_1cycle_exists_other_incident_edge hℓ3 s hcyc w₁ i₁ (!dir₁) (by rw [hσ₁_at_w1]; exact hs1_true)
   let σ₃ : HpwCell d ℓ :=
-    if dir₃ then ⟨hpw_unitMask i₃, w₁⟩ else ⟨hpw_unitMask i₃, hpw_shiftMinus w₁ i₃⟩
+    if dir₃ then ⟨stdBasisBool i₃, w₁⟩ else ⟨stdBasisBool i₃, hpw_shiftMinus w₁ i₃⟩
   -- Helper: check two vertices at distance 1 along `(a, dA)` and `(b, dB)` from a base `p`
   have hshift_ne_self : ∀ (p : Fin d → Fin ℓ) (a : Fin d),
       hpw_shiftPlus p a ≠ p ∧ hpw_shiftMinus p a ≠ p := by
@@ -3987,7 +3897,7 @@ theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
     refine ⟨fun h => hpw_incFin_ne_self hℓ2 (p a) (by simpa [hpw_shiftPlus] using congrFun h a),
             fun h => hpw_decFin_ne_self hℓ2 (p a) (by simpa [hpw_shiftMinus] using congrFun h a)⟩
   -- Helper: `σ₁ ≠ σ₀`
-  have h01 : ⟨hpw_unitMask i₀, u⟩ ≠ σ₁ := by
+  have h01 : ⟨stdBasisBool i₀, u⟩ ≠ σ₁ := by
     intro h
     cases dir₁
     · dsimp only [σ₁] at h
@@ -4001,7 +3911,7 @@ theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
       · exact hne hm.symm
       · exact hne rfl
   -- Helper: `σ₂ ≠ σ₀`
-  have h02 : ⟨hpw_unitMask i₀, u⟩ ≠ σ₂ := by
+  have h02 : ⟨stdBasisBool i₀, u⟩ ≠ σ₂ := by
     intro h
     cases dir₂
     · dsimp only [σ₂] at h
@@ -4100,7 +4010,7 @@ theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
         dsimp only [σ₁, σ₃, w₁] at hbase13
         exact (hshift_ne_self u i₁).1 hbase13.symm
   -- Show `σ₃ ≠ σ₀`: `w₁` is an endpoint of `σ₃`, whereas endpoints of `σ₀` are `{u, v}` and `w₁ ∉ {u, v}`.
-  have h03 : ⟨hpw_unitMask i₀, u⟩ ≠ σ₃ := by
+  have h03 : ⟨stdBasisBool i₀, u⟩ ≠ σ₃ := by
     intro h
     have hmask03 : i₀ = i₃ := by
       have hm := congrArg HpwCell.mask h
@@ -4212,7 +4122,7 @@ theorem hpw_toric_1cycle_min_weight_ge_4 {d ℓ : Nat} (hℓ : 4 ≤ ℓ)
             unfold hpw_shiftMinus; rw [hpw_update_other v (fun h => hi20 h.symm), hv_i0]
           rw [hrhs] at hc
           exact hpw_incFin_ne_self hℓ2 (u i₀) hc.symm
-  exact hpw_weight_ge_of_four_distinct s ⟨hpw_unitMask i₀, u⟩ σ₁ σ₂ σ₃
+  exact hpw_weight_ge_of_four_distinct s ⟨stdBasisBool i₀, u⟩ σ₁ σ₂ σ₃
     h01 h02 h03 h12 h13 h23 hs0 hs1_true hs2_true hs3_true
 
 /-- **Theorem 3.9 — 4D Toric Code Girth-4 Minimum Nonzero Syndrome Bound
@@ -4361,7 +4271,7 @@ theorem hpw_parameterized_rescaling_desitter_refutation {R : Type} [LinearOrdere
     (hRescale : LinearOrderedCommRing.le (CommRingOps.natCast ((lam_step ^ d) ^ r_steps)) n) :
     False := by
   have hR_lt : (CommRingOps.natCast S_cap : R) < n :=
-    LinearOrderedCommRing.lt_of_lt_of_le (natCast_lt_natCast_bp hExceedNat) hRescale
+    LinearOrderedCommRing.lt_of_lt_of_le (LinearOrderedCommRing.natCast_lt hExceedNat) hRescale
   have hcoeff_pos : (0 : R) < CommRingOps.natCast 2 * G * m_B :=
     LinearOrderedCommRing.mul_pos (LinearOrderedCommRing.mul_pos zero_lt_two_bp hG) hmB
   have hmul_lt : CommRingOps.natCast 2 * G * m_B * CommRingOps.natCast S_cap <

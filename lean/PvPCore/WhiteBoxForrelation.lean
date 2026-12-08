@@ -102,25 +102,6 @@ theorem basisBits_eq_rev_decodeBits {n : Nat} (idx : Fin (2 ^ n)) :
     basisBits idx = revBits (decodeBits idx) := by
   rw [decodeBits_eq_rev_basisBits, revBits_involutive]
 
-private theorem finXor_succ_front {n : Nat} (f : Fin (n + 1) → Bool) :
-    finXor f = xor (f 0) (finXor (fun j : Fin n => f j.succ)) := by
-  induction n with
-  | zero =>
-      simp only [finXor]
-      have h0 : Fin.last 0 = (0 : Fin 1) := rfl
-      rw [h0]; cases f 0 <;> rfl
-  | succ n ih =>
-      conv => lhs; unfold finXor
-      rw [ih (fun i : Fin (n + 1) => f i.castSucc)]
-      conv => rhs; rhs; unfold finXor
-      have h0 : f (0 : Fin (n + 1)).castSucc = f 0 := rfl
-      have hlast : f (Fin.last (n + 1)) = f (Fin.last n).succ := rfl
-      have hmid : (fun j : Fin n => f j.succ.castSucc) = (fun j : Fin n => f j.castSucc.succ) := by
-        funext j; rfl
-      dsimp only
-      rw [h0, hlast, hmid]
-      cases f 0 <;> cases finXor (fun j : Fin n => f j.castSucc.succ) <;> cases f (Fin.last n).succ <;> rfl
-
 theorem finXor_rev : {n : Nat} → (f : Fin n → Bool) → finXor (fun i => f i.rev) = finXor f
   | 0, _ => rfl
   | n + 1, f => by
@@ -140,12 +121,12 @@ theorem bitVecDot_revBits {n : Nat} (x y : Fin n → Bool) :
 
 /-- `CubicPhase.walshMat n` equals `(-1)^{basisBits i · basisBits j}` in big-endian `Syntax` order. -/
 theorem walshMat_eq_basisBits {R : Type} [CommRingOps R] (n : Nat) (i j : Fin (2 ^ n)) :
-    (walshMat n i j : R) = phaseR (bitVecDot (basisBits i) (basisBits j)) := by
+    (walshMat n i j : R) = signR (bitVecDot (basisBits i) (basisBits j)) := by
   unfold walshMat
   rw [decodeBits_eq_rev_basisBits, decodeBits_eq_rev_basisBits, bitVecDot_revBits]
 
 theorem hadamardCubeQ_entry (n : Nat) (i j : Fin (2 ^ n)) :
-    hadamardCubeQ n i j = npow invSqrt2Q n * phaseR (bitVecDot (basisBits i) (basisBits j)) := by
+    hadamardCubeQ n i j = npow invSqrt2Q n * signR (bitVecDot (basisBits i) (basisBits j)) := by
   unfold hadamardCubeQ matScale
   rw [walshMat_eq_basisBits]
 
@@ -182,7 +163,7 @@ private theorem prefixDot_zero {n : Nat} (x y : Fin n → Bool) : prefixDot 0 x 
   unfold prefixDot
   have h : (fun q : Fin n => if q.val < 0 then x q && y q else false) = (fun _ => false) := by
     funext q; simp
-  rw [h, finXor_const_false]
+  rw [h, finXor_false]
 
 private theorem prefixDot_succ {n : Nat} {k : Nat} (hk : k < n) (x y : Fin n → Bool) :
     prefixDot (k + 1) x y = xor (prefixDot k x y) (x ⟨k, hk⟩ && y ⟨k, hk⟩) := by
@@ -211,10 +192,10 @@ private theorem evalCircuitMat_hadamardPrefix {n : Nat} :
     (k : Nat) → (hk : k ≤ n) → (i j : Fin (2 ^ n)) →
     evalCircuitMat (hadamardPrefixCircuit k hk) i j =
       if ∀ q : Fin n, k ≤ q.val → basisBits i q = basisBits j q then
-        npow invSqrt2Q k * phaseR (prefixDot k (basisBits i) (basisBits j))
+        npow invSqrt2Q k * signR (prefixDot k (basisBits i) (basisBits j))
       else 0
   | 0, _, i, j => by
-      simp only [hadamardPrefixCircuit, evalCircuitMat, matId, npow, prefixDot_zero, phaseR_false,
+      simp only [hadamardPrefixCircuit, evalCircuitMat, matId, npow, prefixDot_zero, signR_false,
         one_mul]
       by_cases hij : i = j
       · subst hij; simp
@@ -240,7 +221,7 @@ private theorem evalCircuitMat_hadamardPrefix {n : Nat} :
         rw [hz, zero_mul]
       rw [finSum_pair_distinct (toggleBasisWire_ne qk i).symm hsupp]
       have hdiag : evalGateMat (.hadamard qk) i i =
-          invSqrt2Q * phaseR (basisBits i qk) := by
+          invSqrt2Q * signR (basisBits i qk) := by
         unfold evalGateMat matScale intCastMat gateIntMat hadamardIntMat
         simp only [GateCode.isHadamard, ↓reduceIte]
         cases basisBits i qk
@@ -262,7 +243,7 @@ private theorem evalCircuitMat_hadamardPrefix {n : Nat} :
         apply finXor_congr; intro q
         by_cases hq : q.val < k
         · have hnq : q ≠ qk := fun h => by have hv := congrArg Fin.val h; dsimp [qk] at hv; omega
-          simp only [hq, ↓reduceIte, basisBits_toggleBasisWire, toggleWireBit, hnq]
+          simp only [hq, ↓reduceIte, basisBits_toggleBasisWire, flipBit, hnq]
         · simp only [hq, ↓reduceIte]
       by_cases htail : ∀ q : Fin n, k + 1 ≤ q.val → basisBits i q = basisBits j q
       · rw [ite_eq_left htail]
@@ -277,13 +258,13 @@ private theorem evalCircuitMat_hadamardPrefix {n : Nat} :
               basisBits (toggleBasisWire qk i) q = basisBits j q) := by
             intro hall
             have h1 := hall qk (Nat.le_refl k)
-            rw [basisBits_toggleBasisWire, toggleWireBit] at h1
+            rw [basisBits_toggleBasisWire, flipBit] at h1
             simp only [↓reduceIte] at h1
             rw [hqk] at h1
             cases hbj : basisBits j qk <;> rw [hbj] at h1 <;> cases h1
           rw [ite_eq_left htail_k, ite_eq_right hntail_tog, mul_zero, add_zero]
-          rw [prefixDot_succ hk, phaseR_xor]
-          change invSqrt2Q * phaseR (basisBits i qk) * (npow invSqrt2Q k * _) =
+          rw [prefixDot_succ hk, signR_xor]
+          change invSqrt2Q * signR (basisBits i qk) * (npow invSqrt2Q k * _) =
             (npow invSqrt2Q k * invSqrt2Q) * _
           have hbi : (basisBits i qk && basisBits j qk) = basisBits i qk := by
             rw [← hqk]; cases basisBits i qk <;> rfl
@@ -293,7 +274,7 @@ private theorem evalCircuitMat_hadamardPrefix {n : Nat} :
           have htail_tog : ∀ q : Fin n, k ≤ q.val →
               basisBits (toggleBasisWire qk i) q = basisBits j q := by
             intro q hq
-            rw [basisBits_toggleBasisWire, toggleWireBit]
+            rw [basisBits_toggleBasisWire, flipBit]
             by_cases heq : q = qk
             · subst heq; simp only [↓reduceIte]
               cases h1 : basisBits i qk <;> cases h2 : basisBits j qk
@@ -306,14 +287,14 @@ private theorem evalCircuitMat_hadamardPrefix {n : Nat} :
               have : q.val ≠ k := fun hv => heq (by ext; exact hv)
               omega
           rw [ite_eq_right hntail_k, ite_eq_left htail_tog, mul_zero, zero_add, hpref_tog]
-          rw [prefixDot_succ hk, phaseR_xor]
+          rw [prefixDot_succ hk, signR_xor]
           have hbi : (basisBits i qk && basisBits j qk) = false := by
             cases h1 : basisBits i qk <;> cases h2 : basisBits j qk
             · rfl
             · rfl
             · rfl
             · exact absurd (h1.trans h2.symm) hqk
-          rw [hbi, phaseR_false]
+          rw [hbi, signR_false]
           change invSqrt2Q * (npow invSqrt2Q k * _) = (npow invSqrt2Q k * invSqrt2Q) * _
           poly_ring_r
       · simp only [htail, ↓reduceIte]
@@ -324,7 +305,7 @@ private theorem evalCircuitMat_hadamardPrefix {n : Nat} :
           intro hall; apply htail; intro q hq
           have hne : q ≠ qk := fun h => by have hv := congrArg Fin.val h; dsimp [qk] at hv; omega
           have h1 := hall q (by omega)
-          rw [basisBits_toggleBasisWire, toggleWireBit] at h1
+          rw [basisBits_toggleBasisWire, flipBit] at h1
           simpa [hne] using h1
         simp only [hn1, hn2, ↓reduceIte, mul_zero, add_zero]
 
@@ -442,14 +423,14 @@ theorem evalCircuitMat_echoCircuit_eq_diff {n : Nat} (c : CircuitCode n) (q : Fi
       (if basisBits r q then evalCircuitMat c r (zeroBasis n) * evalCircuitMat c r (zeroBasis n) else 0) := by
     intro r
     have hZ : matMul (evalGateMat (.pauliZ q)) (evalCircuitMat c) r (zeroBasis n) =
-        phaseR (basisBits r q) * evalCircuitMat c r (zeroBasis n) := by
+        signR (basisBits r q) * evalCircuitMat c r (zeroBasis n) := by
       unfold matMul evalGateMat matScale intCastMat gateIntMat diagSignIntMat
       simp only [GateCode.isHadamard, Bool.false_eq_true, ↓reduceIte, one_mul]
       rw [finSum_eq_single r (fun l hl => by
         have hrl : r ≠ l := Ne.symm hl
         simp [hrl, intCast_zero, zero_mul])]
       simp only [↓reduceIte]
-      have hsign : ∀ b : Bool, (intCast (if b = true then -1 else 1) : DyadicQ) = phaseR b := by
+      have hsign : ∀ b : Bool, (intCast (if b = true then -1 else 1) : DyadicQ) = signR b := by
         intro b; cases b
         · simp only [Bool.false_eq_true, ↓reduceIte, intCast_one]; rfl
         · simp only [↓reduceIte]
@@ -459,10 +440,10 @@ theorem evalCircuitMat_echoCircuit_eq_diff {n : Nat} (c : CircuitCode n) (q : Fi
     simp only [transpose]
     cases basisBits r q with
     | false =>
-        simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, phaseR_false]
+        simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, signR_false]
         poly_ring_r
     | true =>
-        simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, phaseR_true]
+        simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, signR_true]
         poly_ring_r
   rw [finSum_congr hterm]
   unfold bornRejectProb bornAcceptProb
@@ -522,7 +503,7 @@ theorem bornAcceptProb_eq_scaled_mass {n : Nat} (c : CircuitCode n) (q : Fin n) 
 theorem pathGapMat_echoCircuit_eq_scaled_mass {n : Nat} (c : CircuitCode n) (q : Fin n) :
     pathGapMat (echoCircuit c q) (zeroBasis n) (zeroBasis n) =
       ((2 ^ hadamardCount c : Nat) : Int) - 2 * bornAcceptScaledMass c q := by
-  apply intCast_dyadicQ_inj
+  apply DyadicQ.intCast_injective
   have hscale := evalCircuitMat_eq_scaled_intPathGap (echoCircuit c q) (zeroBasis n) (zeroBasis n)
   rw [hadamardCount_echoCircuit] at hscale
   have h2pow : DyadicQ.sqrt2 ^ (2 * hadamardCount c) =
@@ -533,10 +514,6 @@ theorem pathGapMat_echoCircuit_eq_scaled_mass {n : Nat} (c : CircuitCode n) (q :
   rw [← hscale, evalCircuitMat_echoCircuit_eq_one_sub_two_born,
       intCast_sub, intCast_mul, ← bornAcceptProb_eq_scaled_mass c q]
   poly_ring_r
-where
-  intCast_dyadicQ_inj {a b : Int} (hab : (intCast a : DyadicQ) = intCast b) : a = b := by
-    rw [intCast_dyadicQ a, intCast_dyadicQ b, DyadicQ.mk_eq_mk_iff, Dyadic.equiv_ofInt_iff] at hab
-    exact hab
 
 /-- **Exact `PromiseBQP` Echo Gap Equivalence (`promiseBQP_iff_echo_amplitude_gap`)**:
     over `LinearOrderedCommRing DyadicQ`:
@@ -634,9 +611,9 @@ theorem evalClassicalCircuitBits_prepInput {n a : Nat} (x : Fin n → Bool) :
               · simp only [hi, hi', ↓reduceDIte]
         | true =>
             simp only [↓reduceIte]
-            change toggleWireBit (evalClassicalCircuitBits (prepInputPrefix x k (Nat.le_of_succ_le hk))
+            change flipBit (evalClassicalCircuitBits (prepInputPrefix x k (Nat.le_of_succ_le hk))
               (fun _ => false)) ⟨k, by omega⟩ i = _
-            unfold toggleWireBit
+            unfold flipBit
             by_cases heq : i = ⟨k, by omega⟩
             · subst heq
               simp only [↓reduceIte, ih (Nat.le_of_succ_le hk)]
@@ -799,14 +776,14 @@ theorem evalHDiagCircuitMat_eq_pathGap {n : Nat} (gs : List (HDiagGate n)) :
 /-- Universal multi-qubit Hadamard conjugation law:
     `H_q · diag((-1)^{cond(x) ∧ x_q}) · H_q = ctrlX(cond, q)` whenever `cond` does not depend on wire `q`. -/
 theorem h_diag_h_eq_ctrlX {n : Nat} (q : Fin n) (cond : (Fin n → Bool) → Bool)
-    (hindep : ∀ x : Fin n → Bool, cond (toggleWireBit x q) = cond x) :
+    (hindep : ∀ x : Fin n → Bool, cond (flipBit x q) = cond x) :
     matMul (evalGateMat (.hadamard q))
       (matMul (diagBasisQ (fun x => cond x && x q)) (evalGateMat (.hadamard q))) =
       intCastMat (involIntMat (fun idx =>
-        basisIndex (if cond (basisBits idx) then toggleWireBit (basisBits idx) q else basisBits idx))) := by
+        basisIndex (if cond (basisBits idx) then flipBit (basisBits idx) q else basisBits idx))) := by
   have h1 : ∀ M : Mat (2 ^ n) (2 ^ n) DyadicQ,
       matMul (diagBasisQ (fun x => cond x && x q)) M =
-        fun i j => phaseR (cond (basisBits i) && basisBits i q) * M i j := by
+        fun i j => signR (cond (basisBits i) && basisBits i q) * M i j := by
     intro M; funext i j
     rw [diagBasisQ_eq_diagPhaseQ, diagPhaseQ, matMul_diagPhaseMat_left]
     rw [← basisBits_eq_rev_decodeBits i]
@@ -814,10 +791,10 @@ theorem h_diag_h_eq_ctrlX {n : Nat} (q : Fin n) (cond : (Fin n → Bool) → Boo
   funext i j
   change finSum (fun l : Fin (2 ^ n) =>
     evalGateMat (.hadamard q) i l *
-      (phaseR (cond (basisBits l) && basisBits l q) * evalGateMat (.hadamard q) l j)) = _
+      (signR (cond (basisBits l) && basisBits l q) * evalGateMat (.hadamard q) l j)) = _
   have hsupp : ∀ l : Fin (2 ^ n), l ≠ i → l ≠ toggleBasisWire q i →
       evalGateMat (.hadamard q) i l *
-        (phaseR (cond (basisBits l) && basisBits l q) * evalGateMat (.hadamard q) l j) = 0 := by
+        (signR (cond (basisBits l) && basisBits l q) * evalGateMat (.hadamard q) l j) = 0 := by
     intro l hli hltog
     have hil : i ≠ l := Ne.symm hli
     have hit : i ≠ toggleBasisWire q l := fun h => hltog (by rw [h, toggleBasisWire_involutive])
@@ -827,7 +804,7 @@ theorem h_diag_h_eq_ctrlX {n : Nat} (q : Fin n) (cond : (Fin n → Bool) → Boo
     rw [hz, zero_mul]
   rw [finSum_pair_distinct (toggleBasisWire_ne q i).symm hsupp]
   have hEntry : ∀ a b : Fin (2 ^ n), evalGateMat (.hadamard q) a b =
-      if a = b then invSqrt2Q * phaseR (basisBits a q)
+      if a = b then invSqrt2Q * signR (basisBits a q)
       else if a = toggleBasisWire q b then invSqrt2Q else 0 := by
     intro a b
     unfold evalGateMat matScale intCastMat gateIntMat hadamardIntMat
@@ -846,9 +823,9 @@ theorem h_diag_h_eq_ctrlX {n : Nat} (q : Fin n) (cond : (Fin n → Bool) → Boo
   have hcond_tog : cond (basisBits (toggleBasisWire q i)) = cond (basisBits i) := by
     rw [basisBits_toggleBasisWire]; exact hindep _
   have hbit_tog : basisBits (toggleBasisWire q i) q = !(basisBits i q) := by
-    rw [basisBits_toggleBasisWire]; unfold toggleWireBit; simp
+    rw [basisBits_toggleBasisWire]; unfold flipBit; simp
   have hne_it : i ≠ toggleBasisWire q i := (toggleBasisWire_ne q i).symm
-  have hhi : evalGateMat (.hadamard q) i i = invSqrt2Q * phaseR (basisBits i q) := by
+  have hhi : evalGateMat (.hadamard q) i i = invSqrt2Q * signR (basisBits i q) := by
     rw [hEntry]; simp
   have hht : evalGateMat (.hadamard q) i (toggleBasisWire q i) = invSqrt2Q := by
     rw [hEntry, ite_eq_right hne_it, ite_eq_left (toggleBasisWire_involutive q i).symm]
@@ -859,7 +836,7 @@ theorem h_diag_h_eq_ctrlX {n : Nat} (q : Fin n) (cond : (Fin n → Bool) → Boo
     rw [← DyadicQ.mk_add, ← DyadicQ.mk_one]
     exact Quotient.sound (by decide)
   have hcond_j : cond (basisBits i) = true →
-      (if i = basisIndex (if cond (basisBits j) then toggleWireBit (basisBits j) q else basisBits j)
+      (if i = basisIndex (if cond (basisBits j) then flipBit (basisBits j) q else basisBits j)
        then (1 : Int) else 0) = if i = toggleBasisWire q j then 1 else 0 := by
     intro hci
     by_cases hij : i = toggleBasisWire q j
@@ -867,7 +844,7 @@ theorem h_diag_h_eq_ctrlX {n : Nat} (q : Fin n) (cond : (Fin n → Bool) → Boo
       have hcj : cond (basisBits j) = true := by
         rw [basisBits_toggleBasisWire, hindep] at hci; exact hci
       simp only [hcj, ↓reduceIte, toggleBasisWire]
-    · have hne2 : i ≠ basisIndex (if cond (basisBits j) then toggleWireBit (basisBits j) q else basisBits j) := by
+    · have hne2 : i ≠ basisIndex (if cond (basisBits j) then flipBit (basisBits j) q else basisBits j) := by
         intro heq
         cases hcj : cond (basisBits j) with
         | true => simp only [hcj, ↓reduceIte] at heq; exact hij heq
@@ -876,12 +853,12 @@ theorem h_diag_h_eq_ctrlX {n : Nat} (q : Fin n) (cond : (Fin n → Bool) → Boo
             subst heq; rw [hcj] at hci; cases hci
       simp only [hij, hne2, ↓reduceIte]
   have hcond_j_false : cond (basisBits i) = false →
-      (if i = basisIndex (if cond (basisBits j) then toggleWireBit (basisBits j) q else basisBits j)
+      (if i = basisIndex (if cond (basisBits j) then flipBit (basisBits j) q else basisBits j)
        then (1 : Int) else 0) = if i = j then 1 else 0 := by
     intro hci
     by_cases hij : i = j
     · subst hij; simp only [hci, Bool.false_eq_true, ↓reduceIte, basisIndex_basisBits]
-    · have hne2 : i ≠ basisIndex (if cond (basisBits j) then toggleWireBit (basisBits j) q else basisBits j) := by
+    · have hne2 : i ≠ basisIndex (if cond (basisBits j) then flipBit (basisBits j) q else basisBits j) := by
         intro heq
         cases hcj : cond (basisBits j) with
         | false =>
@@ -897,12 +874,12 @@ theorem h_diag_h_eq_ctrlX {n : Nat} (q : Fin n) (cond : (Fin n → Bool) → Boo
   cases hci : cond (basisBits i) with
   | false =>
       rw [hcond_j_false hci]
-      simp only [Bool.false_and, phaseR_false, one_mul]
+      simp only [Bool.false_and, signR_false, one_mul]
       by_cases hij : i = j
       · subst hij
         have h1' : toggleBasisWire q i ≠ i := toggleBasisWire_ne q i
         simp only [↓reduceIte, h1', intCast_one]
-        cases basisBits i q <;> simp only [phaseR_false, phaseR_true]
+        cases basisBits i q <;> simp only [signR_false, signR_true]
         · calc invSqrt2Q * 1 * (invSqrt2Q * 1) + invSqrt2Q * invSqrt2Q
               = (invSqrt2Q * invSqrt2Q) + (invSqrt2Q * invSqrt2Q) := by poly_ring_r
             _ = 1 := by rw [hinv2, h2half]
@@ -915,9 +892,9 @@ theorem h_diag_h_eq_ctrlX {n : Nat} (q : Fin n) (cond : (Fin n → Bool) → Boo
           have h1' : toggleBasisWire q (toggleBasisWire q j) = j := toggleBasisWire_involutive q j
           simp only [h1', ↓reduceIte]
           have hbit_j : basisBits (toggleBasisWire q j) q = !(basisBits j q) := by
-            rw [basisBits_toggleBasisWire]; unfold toggleWireBit; simp
+            rw [basisBits_toggleBasisWire]; unfold flipBit; simp
           rw [hbit_j]
-          cases basisBits j q <;> simp only [Bool.not_false, Bool.not_true, phaseR_false, phaseR_true] <;> poly_ring_r
+          cases basisBits j q <;> simp only [Bool.not_false, Bool.not_true, signR_false, signR_true] <;> poly_ring_r
         · have h2' : toggleBasisWire q i ≠ j := fun h => ht (by rw [← h, toggleBasisWire_involutive])
           have h3' : toggleBasisWire q i ≠ toggleBasisWire q j := fun h =>
             hij (by rw [← toggleBasisWire_involutive q i, h, toggleBasisWire_involutive])
@@ -929,16 +906,16 @@ theorem h_diag_h_eq_ctrlX {n : Nat} (q : Fin n) (cond : (Fin n → Bool) → Boo
       · subst hij
         have h1' : toggleBasisWire q i ≠ i := toggleBasisWire_ne q i
         simp only [↓reduceIte, h1', hne_it, intCast_zero]
-        cases basisBits i q <;> simp only [Bool.not_false, Bool.not_true, phaseR_false, phaseR_true] <;> poly_ring_r
+        cases basisBits i q <;> simp only [Bool.not_false, Bool.not_true, signR_false, signR_true] <;> poly_ring_r
       · simp only [hij, ↓reduceIte]
         by_cases ht : i = toggleBasisWire q j
         · subst ht
           have h1' : toggleBasisWire q (toggleBasisWire q j) = j := toggleBasisWire_involutive q j
           simp only [h1', ↓reduceIte, intCast_one]
           have hbit_j : basisBits (toggleBasisWire q j) q = !(basisBits j q) := by
-            rw [basisBits_toggleBasisWire]; unfold toggleWireBit; simp
+            rw [basisBits_toggleBasisWire]; unfold flipBit; simp
           rw [hbit_j]
-          cases basisBits j q <;> simp only [Bool.not_false, Bool.not_true, phaseR_false, phaseR_true]
+          cases basisBits j q <;> simp only [Bool.not_false, Bool.not_true, signR_false, signR_true]
           · calc invSqrt2Q * -1 * (-1 * invSqrt2Q) + invSqrt2Q * (1 * (invSqrt2Q * 1))
                 = (invSqrt2Q * invSqrt2Q) + (invSqrt2Q * invSqrt2Q) := by poly_ring_r
               _ = 1 := by rw [hinv2, h2half]
@@ -1030,7 +1007,7 @@ theorem evalHDiagCircuitMat_rewriteGate {n : Nat} (g : GateCode n) :
         unfold evalHDiagGateMat HDiagGate.isH hDiagGateIntMat diagBasisQ
         simp only [Bool.false_eq_true, ↓reduceIte, h1]
       rw [hH, hCZ, matMul_assoc,
-          h_diag_h_eq_ctrlX t (fun x => x c) (fun x => by unfold toggleWireBit; simp [hne])]
+          h_diag_h_eq_ctrlX t (fun x => x c) (fun x => by unfold flipBit; simp [hne])]
       unfold evalGateMat GateCode.isHadamard gateIntMat
       simp only [Bool.false_eq_true, ↓reduceIte, h1]
       rfl
@@ -1042,7 +1019,7 @@ theorem evalHDiagCircuitMat_rewriteGate {n : Nat} (g : GateCode n) :
         simp only [Bool.false_eq_true, ↓reduceIte, h1]
       rw [hH, hCCZ, matMul_assoc,
           h_diag_h_eq_ctrlX t (fun x => x c1 && x c2)
-            (fun x => by unfold toggleWireBit; simp [h1t, h2t])]
+            (fun x => by unfold flipBit; simp [h1t, h2t])]
       unfold evalGateMat GateCode.isHadamard gateIntMat
       simp only [Bool.false_eq_true, ↓reduceIte, h1]
       rfl
@@ -1095,7 +1072,7 @@ def liftCubicHypergraph {v : Nat} (H : CubicHypergraph v) : CubicHypergraph (v +
 
 theorem liftCubicHypergraph_eval {v : Nat} (H : CubicHypergraph v) (y : Fin v → Bool) (b : Bool) :
     (liftCubicHypergraph H).eval (bsnoc y b) = H.eval y := by
-  unfold liftCubicHypergraph CubicHypergraph.eval evalCubic evalLin evalQuad evalCubHomog
+  unfold liftCubicHypergraph CubicHypergraph.eval evalCubic bitVecDot evalQuad evalCubHomog
   dsimp only
   have hlast_nlt : ¬ ((Fin.last v).val < v) := Nat.lt_irrefl v
   have hcast_lt : ∀ i : Fin v, i.castSucc.val < v := fun i => i.isLt
@@ -1112,7 +1089,7 @@ theorem liftCubicHypergraph_eval {v : Nat} (H : CubicHypergraph v) (y : Fin v �
       finXor (fun i : Fin v => finXor (fun j : Fin v => H.quad i j && y i && y j)) := by
     conv => lhs; unfold finXor
     simp only [hlast_nlt, hcast_lt, ↓reduceDIte, bsnoc_castSucc, Bool.false_and,
-      finXor_const_false, Bool.xor_false]
+      finXor_false, Bool.xor_false]
     apply finXor_congr; intro i
     conv => lhs; unfold finXor
     simp only [hlast_nlt, hcast_lt, ↓reduceDIte, bsnoc_castSucc, Bool.false_and, Bool.xor_false]
@@ -1127,11 +1104,11 @@ theorem liftCubicHypergraph_eval {v : Nat} (H : CubicHypergraph v) (y : Fin v �
         H.cub i j k && y i && y j && y k))) := by
     conv => lhs; unfold finXor
     simp only [hlast_nlt, hcast_lt, ↓reduceDIte, bsnoc_castSucc, Bool.false_and,
-      finXor_const_false, Bool.xor_false]
+      finXor_false, Bool.xor_false]
     apply finXor_congr; intro i
     conv => lhs; unfold finXor
     simp only [hlast_nlt, hcast_lt, ↓reduceDIte, bsnoc_castSucc, Bool.false_and,
-      finXor_const_false, Bool.xor_false]
+      finXor_false, Bool.xor_false]
     apply finXor_congr; intro j
     conv => lhs; unfold finXor
     simp only [hlast_nlt, hcast_lt, ↓reduceDIte, bsnoc_castSucc, Bool.false_and, Bool.xor_false]
@@ -1194,20 +1171,12 @@ def pathVec {n v : Nat} (st : PathCubicState n v) : Fin (2 ^ n) → Int :=
   fun idx => cubeSum (fun y : Fin v → Bool =>
     if evalWireVec st.wireVar y = basisBits idx then bsign (st.poly.eval y) else 0)
 
-/-- Integer matrix-vector multiplication on `Fin N → Int`. -/
-abbrev matVecInt {N : Nat} (M : Mat N N Int) (u : Fin N → Int) : Fin N → Int :=
-  rectMatVec (R := Int) M u
-
-theorem matVecInt_mul {N : Nat} (A B : Mat N N Int) (u : Fin N → Int) :
-    matVecInt (matMul A B) u = matVecInt A (matVecInt B u) :=
-  rectMatVec_matMul A B u
-
 theorem pathVec_init (n : Nat) (idx : Fin (2 ^ n)) :
     pathVec (PathCubicState.init n) idx = if idx = zeroBasis n then 1 else 0 := by
   unfold pathVec PathCubicState.init
   simp only [cubeSum]
   have hpoly : (CubicHypergraph.empty 0).eval (fun i : Fin 0 => i.elim0) = false := by
-    unfold CubicHypergraph.empty CubicHypergraph.eval evalCubic evalLin evalQuad evalCubHomog
+    unfold CubicHypergraph.empty CubicHypergraph.eval evalCubic bitVecDot evalQuad evalCubHomog
     rfl
   rw [hpoly]
   have hw : evalWireVec (fun _ : Fin n => (none : Option (Fin 0))) (fun i => i.elim0) =
@@ -1250,9 +1219,9 @@ theorem finSum_pathVec {n v : Nat} (st : PathCubicState n v) :
 private theorem pathVec_step_diag {n v : Nat} (p : (Fin n → Bool) → Bool)
     (st st' : PathCubicState n v) (hw : st'.wireVar = st.wireVar)
     (hp : ∀ y : Fin v → Bool, st'.poly.eval y = xor (p (evalWireVec st.wireVar y)) (st.poly.eval y)) :
-    matVecInt (diagBasisIntMat p) (pathVec st) = pathVec st' := by
+    rectMatVec (diagBasisIntMat p) (pathVec st) = pathVec st' := by
   funext idx
-  unfold matVecInt rectMatVec diagBasisIntMat diagSignIntMat pathVec
+  unfold rectMatVec diagBasisIntMat diagSignIntMat pathVec
   rw [finSum_eq_single idx (fun l hl => by
     have hil : idx ≠ l := Ne.symm hl; simp [hil])]
   simp only [↓reduceIte, hw]
@@ -1264,7 +1233,7 @@ private theorem pathVec_step_diag {n v : Nat} (p : (Fin n → Bool) → Bool)
   · simp only [hy, ↓reduceIte, Int.mul_zero]
 
 private theorem stepPathCubic_sound {n v : Nat} (g : HDiagGate n) (st : PathCubicState n v) :
-    matVecInt (hDiagGateIntMat g) (pathVec st) = pathVec (stepPathCubic g st) := by
+    rectMatVec (hDiagGateIntMat g) (pathVec st) = pathVec (stepPathCubic g st) := by
   cases g with
   | z a =>
       apply pathVec_step_diag (fun x => x a) st (stepPathCubic (.z a) st) rfl
@@ -1289,7 +1258,7 @@ private theorem stepPathCubic_sound {n v : Nat} (g : HDiagGate n) (st : PathCubi
       exact stepDiagHypergraph_eval (.ccz _ _ _) st.poly y
   | h q =>
       funext idx
-      unfold matVecInt rectMatVec hDiagGateIntMat hadamardIntMat
+      unfold rectMatVec hDiagGateIntMat hadamardIntMat
       have hsupp : ∀ l : Fin (2 ^ n), l ≠ idx → l ≠ toggleBasisWire q idx →
           (if idx = l then (if basisBits l q = true then -1 else 1)
            else if idx = toggleBasisWire q l then 1 else 0) * pathVec st l = 0 := by
@@ -1363,7 +1332,7 @@ private theorem stepPathCubic_sound {n v : Nat} (g : HDiagGate n) (st : PathCubi
               · have := congrFun heq r; simpa [hr] using this
           | false =>
               right; funext r
-              rw [basisBits_toggleBasisWire]; unfold toggleWireBit
+              rw [basisBits_toggleBasisWire]; unfold flipBit
               by_cases hr : r = q
               · subst hr; simp only [↓reduceIte]
                 cases h1 : evalWireVec st.wireVar y r <;> cases h2 : basisBits idx r <;>
@@ -1379,7 +1348,7 @@ private theorem stepPathCubic_sound {n v : Nat} (g : HDiagGate n) (st : PathCubi
             by_cases hr : r = q
             · subst hr; simp [hb]
             · have hr2 := congrFun h2 r
-              rw [basisBits_toggleBasisWire] at hr2; unfold toggleWireBit at hr2
+              rw [basisBits_toggleBasisWire] at hr2; unfold flipBit at hr2
               simp [hr] at hr2 ⊢; exact hr2
       rw [← cubeSum_mul_left, ← cubeSum_add]
       -- Combine the two `b = false / true` sums on the RHS into one `cubeSum` over `y`
@@ -1414,7 +1383,7 @@ private theorem stepPathCubic_sound {n v : Nat} (g : HDiagGate n) (st : PathCubi
       · by_cases hy2 : evalWireVec st.wireVar y = basisBits (toggleBasisWire q idx)
         · have hqval : evalWireOpt (st.wireVar q) y = !(basisBits idx q) := by
             have := congrFun hy2 q
-            rw [basisBits_toggleBasisWire] at this; unfold toggleWireBit at this
+            rw [basisBits_toggleBasisWire] at this; unfold flipBit at this
             simpa [evalWireVec] using this
           rw [ite_eq_right hy1, ite_eq_left hy2, Int.mul_zero, Int.zero_add]
           have hf_iff : ((fun r => if r = q then false else evalWireVec st.wireVar y r) = basisBits idx) ↔
@@ -1450,10 +1419,10 @@ private theorem stepPathCubic_sound {n v : Nat} (g : HDiagGate n) (st : PathCubi
 
 theorem compileHDiagAcc_sound {n v : Nat} (st : PathCubicState n v) :
     (gs : List (HDiagGate n)) →
-    matVecInt (hDiagPathGapMat gs) (pathVec st) = pathVec (compileHDiagAcc st gs)
+    rectMatVec (hDiagPathGapMat gs) (pathVec st) = pathVec (compileHDiagAcc st gs)
   | [] => rectMatVec_id (pathVec st)
   | g :: gs => by
-      simp only [hDiagPathGapMat, compileHDiagAcc, matVecInt_mul, stepPathCubic_sound]
+      simp only [hDiagPathGapMat, compileHDiagAcc, rectMatVec_matMul, stepPathCubic_sound]
       exact compileHDiagAcc_sound (stepPathCubic g st) gs
 
 /-- Transversal Hadamard layer `H^{⊗n}` as a list of `n` `HDiagGate`s. -/
@@ -1515,7 +1484,7 @@ theorem circuit_reduces_to_cubic_phase_sum {n : Nat} (c : CircuitCode n) :
     apply finSum_congr; intro r
     rw [hadamardCubeQ_entry, basisBits_zeroBasis]
     have hdot : bitVecDot (fun _ : Fin n => false) (basisBits r) = false := bitVecDot_zero_left _
-    rw [hdot, phaseR_false, mul_one]
+    rw [hdot, signR_false, mul_one]
   rw [h00, evalHDiagCircuitMat_eq_pathGap gs]
   have hsum_scale : finSum (fun r : Fin (2 ^ n) =>
       matScale (npow invSqrt2Q (hDiagHCount gs)) (intCastMat (hDiagPathGapMat gs)) r (zeroBasis n)) =
@@ -1525,8 +1494,8 @@ theorem circuit_reduces_to_cubic_phase_sum {n : Nat} (c : CircuitCode n) :
     rw [finSum_mul_left, finSum_intCast]
   rw [hsum_scale]
   have hcol : (fun r : Fin (2 ^ n) => hDiagPathGapMat gs r (zeroBasis n)) =
-      matVecInt (hDiagPathGapMat gs) (pathVec (PathCubicState.init n)) := by
-    funext r; unfold matVecInt rectMatVec
+      rectMatVec (hDiagPathGapMat gs) (pathVec (PathCubicState.init n)) := by
+    funext r; unfold rectMatVec
     rw [finSum_eq_single (zeroBasis n) (fun l hl => by
       rw [pathVec_init, ite_eq_right hl, Int.mul_zero])]
     rw [pathVec_init, ite_eq_left rfl, Int.mul_one]
@@ -1751,7 +1720,7 @@ theorem kForrMat_eq_walsh {m : Nat} (fs : List ((Fin m → Bool) → Bool)) :
       funext i j
       unfold hadamardCubeQ matScale intCastMat walshMat
       rw [phaseR_eq_intCast]
-      have hphase : (phaseR (bitVecDot (decodeBits i) (decodeBits j)) : Int) =
+      have hphase : (signR (bitVecDot (decodeBits i) (decodeBits j)) : Int) =
           bsign (bitVecDot (decodeBits i) (decodeBits j)) := by
         cases bitVecDot (decodeBits i) (decodeBits j) <;> rfl
       rw [hphase]
@@ -1761,7 +1730,7 @@ theorem kForrMat_eq_walsh {m : Nat} (fs : List ((Fin m → Bool) → Bool)) :
       have hH : hadamardCubeQ m = matScale (npow invSqrt2Q m) (intCastMat (walshMat m)) := by
         funext i j; unfold hadamardCubeQ matScale intCastMat walshMat
         rw [phaseR_eq_intCast]
-        have hphase : (phaseR (bitVecDot (decodeBits i) (decodeBits j)) : Int) =
+        have hphase : (signR (bitVecDot (decodeBits i) (decodeBits j)) : Int) =
             bsign (bitVecDot (decodeBits i) (decodeBits j)) := by
           cases bitVecDot (decodeBits i) (decodeBits j) <;> rfl
         rw [hphase]
@@ -1778,7 +1747,7 @@ theorem kForrAmplitude_two_eq_twoForr {m : Nat} (f g : (Fin m → Bool) → Bool
   simp only [kForrAmplitude, kForrMat, twoForrAmplitude]
   rw [diagBasisQ_eq_diagPhaseQ, diagBasisQ_eq_diagPhaseQ,
       ← matMul_assoc, ← matMul_assoc]
-  have h0 : zeroBasis m = zeroIdx m := rfl
+  have h0 : zeroBasis m = zeroBasis m := rfl
   rw [h0, two_sandwich_cubic_forrelation (fun x => f (revBits x)) (fun y => g (revBits y))]
   congr 2
   have hrev_inv : ∀ z : Fin (m + m) → Bool,
@@ -1893,13 +1862,13 @@ private theorem phaseSum_cz_shift_eval {m : Nat} {a b : Fin m} (hab : a ≠ b)
           · simp [hqa, hqb, hout q hqa hqb]
       rw [hsplit, finXor_xor, finXor_single, finXor_single]
     rw [hdot]
-  let fa : (Fin m → Bool) → (Fin m → Bool) := fun x => toggleWireBit x a
-  let fb : (Fin m → Bool) → (Fin m → Bool) := fun x => toggleWireBit x b
-  let fab : (Fin m → Bool) → (Fin m → Bool) := fun x => toggleWireBit (toggleWireBit x a) b
-  have hfa : ∀ x, fa (fa x) = x := fun x => toggleWireBit_involutive x a
-  have hfb : ∀ x, fb (fb x) = x := fun x => toggleWireBit_involutive x b
-  have hfab_comm : ∀ x, toggleWireBit (toggleWireBit x a) b = toggleWireBit (toggleWireBit x b) a := by
-    intro x; funext q; unfold toggleWireBit
+  let fa : (Fin m → Bool) → (Fin m → Bool) := fun x => flipBit x a
+  let fb : (Fin m → Bool) → (Fin m → Bool) := fun x => flipBit x b
+  let fab : (Fin m → Bool) → (Fin m → Bool) := fun x => flipBit (flipBit x a) b
+  have hfa : ∀ x, fa (fa x) = x := fun x => flipBit_flipBit x a
+  have hfb : ∀ x, fb (fb x) = x := fun x => flipBit_flipBit x b
+  have hfab_comm : ∀ x, flipBit (flipBit x a) b = flipBit (flipBit x b) a := by
+    intro x; funext q; unfold flipBit
     by_cases hqa : q = a
     · subst hqa; simp [hab]
     · by_cases hqb : q = b
@@ -1907,7 +1876,7 @@ private theorem phaseSum_cz_shift_eval {m : Nat} {a b : Fin m} (hab : a ≠ b)
       · simp [hqa, hqb]
   have hfab : ∀ x, fab (fab x) = x := by
     intro x; dsimp only [fab]
-    rw [hfab_comm (toggleWireBit (toggleWireBit x a) b), toggleWireBit_involutive, toggleWireBit_involutive]
+    rw [hfab_comm (flipBit (flipBit x a) b), flipBit_flipBit, flipBit_flipBit]
   have h4 : 4 * phaseSum P =
       cubeSum (fun x : Fin m → Bool =>
         bsign (P x) + bsign (P (fa x)) + bsign (P (fb x)) + bsign (P (fab x))) := by
@@ -1922,12 +1891,12 @@ private theorem phaseSum_cz_shift_eval {m : Nat} {a b : Fin m} (hab : a ≠ b)
         2 * bsign (d a && d b) := by
     intro x
     rw [hP_eq x, hP_eq (fa x), hP_eq (fb x), hP_eq (fab x)]
-    have hfa_a : fa x a = !(x a) := by simp [fa, toggleWireBit]
-    have hfa_b : fa x b = x b := by simp [fa, toggleWireBit, Ne.symm hab]
-    have hfb_a : fb x a = x a := by simp [fb, toggleWireBit, hab]
-    have hfb_b : fb x b = !(x b) := by simp [fb, toggleWireBit]
-    have hfab_a : fab x a = !(x a) := by simp [fab, toggleWireBit, hab]
-    have hfab_b : fab x b = !(x b) := by simp [fab, toggleWireBit, Ne.symm hab]
+    have hfa_a : fa x a = !(x a) := by simp [fa, flipBit]
+    have hfa_b : fa x b = x b := by simp [fa, flipBit, Ne.symm hab]
+    have hfb_a : fb x a = x a := by simp [fb, flipBit, hab]
+    have hfb_b : fb x b = !(x b) := by simp [fb, flipBit]
+    have hfab_a : fab x a = !(x a) := by simp [fab, flipBit, hab]
+    have hfab_b : fab x b = !(x b) := by simp [fab, flipBit, Ne.symm hab]
     rw [hfa_a, hfa_b, hfb_a, hfb_b, hfab_a, hfab_b]
     cases x a <;> cases x b <;> cases d a <;> cases d b <;> rfl
   have hsum_const : cubeSum (fun _ : Fin m → Bool => 2 * bsign (d a && d b)) =
@@ -1949,7 +1918,7 @@ private theorem phaseSum_cz_shift_eval {m : Nat} {a b : Fin m} (hab : a ≠ b)
 theorem hadamardCubeQ_cz_hadamardCubeQ {m : Nat} {a b : Fin m} (hab : a ≠ b) (i j : Fin (2 ^ m)) :
     matMul (hadamardCubeQ m) (matMul (diagBasisQ (fun x => x a && x b)) (hadamardCubeQ m)) i j =
       if ∀ q : Fin m, q ≠ a → q ≠ b → basisBits i q = basisBits j q then
-        halfQ * phaseR (xor (basisBits i a) (basisBits j a) && xor (basisBits i b) (basisBits j b))
+        halfQ * signR (xor (basisBits i a) (basisBits j a) && xor (basisBits i b) (basisBits j b))
       else 0 := by
   have hsum_eq :
       matMul (hadamardCubeQ m) (matMul (diagBasisQ (fun x => x a && x b)) (hadamardCubeQ m)) i j =
@@ -1961,29 +1930,29 @@ theorem hadamardCubeQ_cz_hadamardCubeQ {m : Nat} {a b : Fin m} (hab : a ≠ b) (
         matMul (diagBasisQ (fun x => x a && x b)) (hadamardCubeQ m) l j) = _
     have hdiag_l : ∀ l : Fin (2 ^ m),
         matMul (diagBasisQ (fun x => x a && x b)) (hadamardCubeQ m) l j =
-          phaseR (basisBits l a && basisBits l b) * hadamardCubeQ m l j := by
+          signR (basisBits l a && basisBits l b) * hadamardCubeQ m l j := by
       intro l
       rw [diagBasisQ_eq_diagPhaseQ, diagPhaseQ, matMul_diagPhaseMat_left]
       rw [← basisBits_eq_rev_decodeBits l]
     have hterm : ∀ l : Fin (2 ^ m),
         hadamardCubeQ m i l * matMul (diagBasisQ (fun x => x a && x b)) (hadamardCubeQ m) l j =
           npow halfQ m *
-            phaseR (xor (basisBits l a && basisBits l b)
+            signR (xor (basisBits l a && basisBits l b)
               (bitVecDot (basisBits l) (vecXor (basisBits i) (basisBits j)))) := by
       intro l
       rw [hdiag_l l, hadamardCubeQ_entry, hadamardCubeQ_entry,
           bitVecDot_xor_right, bitVecDot_comm (basisBits l) (basisBits i),
-          phaseR_xor, phaseR_xor, ← invSqrt2Q_npow_sq]
+          signR_xor, signR_xor, ← invSqrt2Q_npow_sq]
       poly_ring_r
     rw [finSum_congr hterm, finSum_mul_left]
     congr 1
     have hfin_cube : finSum (fun l : Fin (2 ^ m) =>
-        (phaseR (xor (basisBits l a && basisBits l b)
+        (signR (xor (basisBits l a && basisBits l b)
           (bitVecDot (basisBits l) (vecXor (basisBits i) (basisBits j)))) : DyadicQ)) =
         intCast (phaseSum (fun x : Fin m → Bool =>
           xor (x a && x b) (bitVecDot x (vecXor (basisBits i) (basisBits j))))) := by
       have hcast : (fun l : Fin (2 ^ m) =>
-          (phaseR (xor (basisBits l a && basisBits l b)
+          (signR (xor (basisBits l a && basisBits l b)
             (bitVecDot (basisBits l) (vecXor (basisBits i) (basisBits j)))) : DyadicQ)) =
           (fun l : Fin (2 ^ m) =>
             (intCast (bsign (xor (basisBits l a && basisBits l b)
@@ -2044,9 +2013,9 @@ theorem hadamardCubeQ_cz_hadamardCubeQ {m : Nat} {a b : Fin m} (hab : a ≠ b) (
             calc _ = (intCast 2 * halfQ) * (npow halfQ m * intCast (phaseSum (fun x => xor (x a && x b) (bitVecDot x d)))) := by
                       rw [h2h, one_mul]
               _ = _ := by poly_ring_r
-      _ = halfQ * (npow halfQ m * (phaseR (d a && d b) * intCast ((2 ^ m : Nat) : Int))) := by rw [hcast]
-      _ = halfQ * (phaseR (d a && d b) * ((intCast ((2 ^ m : Nat) : Int) : DyadicQ) * npow halfQ m)) := by poly_ring_r
-      _ = halfQ * phaseR (d a && d b) := by rw [h2pow_half, mul_one]
+      _ = halfQ * (npow halfQ m * (signR (d a && d b) * intCast ((2 ^ m : Nat) : Int))) := by rw [hcast]
+      _ = halfQ * (signR (d a && d b) * ((intCast ((2 ^ m : Nat) : Int) : DyadicQ) * npow halfQ m)) := by poly_ring_r
+      _ = halfQ * signR (d a && d b) := by rw [h2pow_half, mul_one]
   · rw [ite_eq_right hagree]
     have hex : ∃ q : Fin m, q ≠ a ∧ q ≠ b ∧ d q = true := by
       have hdec : ¬ (∀ q : Fin m, (q ≠ a → q ≠ b → basisBits i q = basisBits j q)) := hagree
@@ -2086,13 +2055,13 @@ theorem hadamardCubeQ_cz_hadamardCubeQ {m : Nat} {a b : Fin m} (hab : a ≠ b) (
       · exact absurd (h1.trans h2.symm) hpq.2
     obtain ⟨q, hqa, hqb, hdq⟩ := hex
     have hzero : phaseSum (fun x : Fin m → Bool => xor (x a && x b) (bitVecDot x d)) = 0 := by
-      apply phaseSum_eq_zero_of_shift_flip (singleMask q)
+      apply phaseSum_eq_zero_of_shift_flip (stdBasisBool q)
       intro x
-      have hxa : vecXor x (singleMask q) a = x a := by
-        unfold vecXor singleMask; simp [Ne.symm hqa]
-      have hxb : vecXor x (singleMask q) b = x b := by
-        unfold vecXor singleMask; simp [Ne.symm hqb]
-      rw [hxa, hxb, bitVecDot_xor_left, bitVecDot_singleMask_left, hdq]
+      have hxa : vecXor x (stdBasisBool q) a = x a := by
+        unfold vecXor stdBasisBool; simp [Ne.symm hqa]
+      have hxb : vecXor x (stdBasisBool q) b = x b := by
+        unfold vecXor stdBasisBool; simp [Ne.symm hqb]
+      rw [hxa, hxb, bitVecDot_xor_left, bitVecDot_stdBasis_left, hdq]
       cases (x a && x b) <;> cases bitVecDot x d <;> rfl
     rw [hzero, intCast_zero, mul_zero]
 
@@ -2134,7 +2103,7 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
     simp only [matMul_assoc]
   rw [hlhs_decomp]
   have hdiag_G : ∀ l j : Fin (2 ^ m),
-      matMul (diagBasisQ cz) G l j = phaseR (basisBits l a && basisBits l b) * G l j := by
+      matMul (diagBasisQ cz) G l j = signR (basisBits l a && basisBits l b) * G l j := by
     intro l j
     rw [diagBasisQ_eq_diagPhaseQ, diagPhaseQ, matMul_diagPhaseMat_left]
     rw [← basisBits_eq_rev_decodeBits l]
@@ -2142,7 +2111,7 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
   have hrhs_entry : ∀ i j : Fin (2 ^ m),
       matMul (swapBasisMat a b) (matMul (evalGateMat (.hadamard a)) (evalGateMat (.hadamard b))) i j =
         if ∀ q : Fin m, q ≠ a → q ≠ b → basisBits i q = basisBits j q then
-          halfQ * phaseR (xor (basisBits i b && basisBits j a) (basisBits i a && basisBits j b))
+          halfQ * signR (xor (basisBits i b && basisBits j a) (basisBits i a && basisBits j b))
         else 0 := by
     intro i j
     let s := swapBasisIdx a b i
@@ -2157,7 +2126,7 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
         rw [ite_eq_right hne, intCast_zero, zero_mul]
     rw [hsw]
     have hEntryH : ∀ (q : Fin m) (u v : Fin (2 ^ m)), evalGateMat (.hadamard q) u v =
-        if u = v then invSqrt2Q * phaseR (basisBits u q)
+        if u = v then invSqrt2Q * signR (basisBits u q)
         else if u = toggleBasisWire q v then invSqrt2Q else 0 := by
       intro q u v
       unfold evalGateMat matScale intCastMat gateIntMat hadamardIntMat
@@ -2172,7 +2141,7 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
     have hHb : ∀ (u v : Fin (2 ^ m)),
         matMul (evalGateMat (.hadamard a)) (evalGateMat (.hadamard b)) u v =
           if ∀ q : Fin m, q ≠ a → q ≠ b → basisBits u q = basisBits v q then
-            halfQ * phaseR (xor (basisBits u a && basisBits v a) (basisBits u b && basisBits v b))
+            halfQ * signR (xor (basisBits u a && basisBits v a) (basisBits u b && basisBits v b))
           else 0 := by
       intro u v
       change finSum (fun l => evalGateMat (.hadamard a) u l * evalGateMat (.hadamard b) l v) = _
@@ -2189,16 +2158,16 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
       by_cases hagree : ∀ q : Fin m, q ≠ a → q ≠ b → basisBits u q = basisBits v q
       · rw [ite_eq_left hagree]
         have hba : basisBits (toggleBasisWire a u) a = !(basisBits u a) := by
-          rw [basisBits_toggleBasisWire]; simp [toggleWireBit]
+          rw [basisBits_toggleBasisWire]; simp [flipBit]
         have hbb : basisBits (toggleBasisWire a u) b = basisBits u b := by
-          rw [basisBits_toggleBasisWire]; simp [toggleWireBit, Ne.symm hab]
+          rw [basisBits_toggleBasisWire]; simp [flipBit, Ne.symm hab]
         by_cases ha_eq : basisBits u a = basisBits v a
         · have hne2 : toggleBasisWire a u ≠ v := fun h => by
             have := congrFun (congrArg basisBits h) a
             rw [hba, ha_eq] at this; cases hbv : basisBits v a <;> rw [hbv] at this <;> cases this
           have hne3 : toggleBasisWire a u ≠ toggleBasisWire b v := fun h => by
             have := congrFun (congrArg basisBits h) a
-            rw [hba, basisBits_toggleBasisWire] at this; simp only [toggleWireBit, hab, ↓reduceIte] at this
+            rw [hba, basisBits_toggleBasisWire] at this; simp only [flipBit, hab, ↓reduceIte] at this
             rw [ha_eq] at this; cases hbv : basisBits v a <;> rw [hbv] at this <;> cases this
           rw [ite_eq_right hne2, ite_eq_right hne3, mul_zero, add_zero]
           by_cases hb_eq : basisBits u b = basisBits v b
@@ -2208,7 +2177,7 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
               · by_cases hqb : q = b
                 · subst hqb; exact hb_eq
                 · exact hagree q hqa hqb)
-            rw [ite_eq_left huv, ← invSqrt2Q_sq, phaseR_xor]
+            rw [ite_eq_left huv, ← invSqrt2Q_sq, signR_xor]
             have h1 : (basisBits u a && basisBits v a) = basisBits u a := by
               rw [← ha_eq]; cases basisBits u a <;> rfl
             have h2 : (basisBits u b && basisBits v b) = basisBits u b := by
@@ -2216,7 +2185,7 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
             rw [h1, h2]; poly_ring_r
           · have huv : u ≠ v := fun h => hb_eq (by rw [h])
             have htog : u = toggleBasisWire b v := basisBits_injective (funext fun q => by
-              rw [basisBits_toggleBasisWire]; unfold toggleWireBit
+              rw [basisBits_toggleBasisWire]; unfold flipBit
               by_cases hqb : q = b
               · subst hqb; simp only [↓reduceIte]
                 cases h1 : basisBits u q <;> cases h2 : basisBits v q
@@ -2228,7 +2197,7 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
                 by_cases hqa : q = a
                 · subst hqa; exact ha_eq
                 · exact hagree q hqa hqb)
-            rw [ite_eq_right huv, ite_eq_left htog, ← invSqrt2Q_sq, phaseR_xor]
+            rw [ite_eq_right huv, ite_eq_left htog, ← invSqrt2Q_sq, signR_xor]
             have h1 : (basisBits u a && basisBits v a) = basisBits u a := by
               rw [← ha_eq]; cases basisBits u a <;> rfl
             have h2 : (basisBits u b && basisBits v b) = false := by
@@ -2237,11 +2206,11 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
               · rfl
               · rfl
               · exact absurd (h1'.trans h2'.symm) hb_eq
-            rw [h1, h2, phaseR_false]; poly_ring_r
+            rw [h1, h2, signR_false]; poly_ring_r
         · have hne0 : u ≠ v := fun h => ha_eq (by rw [h])
           have hne1 : u ≠ toggleBasisWire b v := fun h => by
             have := congrFun (congrArg basisBits h) a
-            rw [basisBits_toggleBasisWire] at this; simp only [toggleWireBit, hab, ↓reduceIte] at this
+            rw [basisBits_toggleBasisWire] at this; simp only [flipBit, hab, ↓reduceIte] at this
             exact ha_eq this
           rw [ite_eq_right hne0, ite_eq_right hne1, mul_zero, zero_add]
           have h1 : (basisBits u a && basisBits v a) = false := by
@@ -2252,7 +2221,7 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
             · exact absurd (h1'.trans h2'.symm) ha_eq
           by_cases hb_eq : basisBits u b = basisBits v b
           · have htu : toggleBasisWire a u = v := basisBits_injective (funext fun q => by
-              rw [basisBits_toggleBasisWire]; unfold toggleWireBit
+              rw [basisBits_toggleBasisWire]; unfold flipBit
               by_cases hqa : q = a
               · subst hqa; simp only [↓reduceIte]
                 cases h1' : basisBits u q <;> cases h2' : basisBits v q
@@ -2264,13 +2233,13 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
                 by_cases hqb : q = b
                 · subst hqb; exact hb_eq
                 · exact hagree q hqa hqb)
-            rw [ite_eq_left htu, hbb, ← invSqrt2Q_sq, phaseR_xor, h1, phaseR_false]
+            rw [ite_eq_left htu, hbb, ← invSqrt2Q_sq, signR_xor, h1, signR_false]
             have h2 : (basisBits u b && basisBits v b) = basisBits u b := by
               rw [← hb_eq]; cases basisBits u b <;> rfl
             rw [h2]; poly_ring_r
           · have htu : toggleBasisWire a u ≠ v := fun h => hb_eq (by rw [← h, hbb])
             have htog : toggleBasisWire a u = toggleBasisWire b v := basisBits_injective (funext fun q => by
-              rw [basisBits_toggleBasisWire, basisBits_toggleBasisWire]; unfold toggleWireBit
+              rw [basisBits_toggleBasisWire, basisBits_toggleBasisWire]; unfold flipBit
               by_cases hqa : q = a
               · subst hqa; simp only [hab, ↓reduceIte]
                 cases h1' : basisBits u q <;> cases h2' : basisBits v q
@@ -2286,14 +2255,14 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
                   · rfl
                   · exact absurd (h1'.trans h2'.symm) hb_eq
                 · simp only [hqa, hqb, ↓reduceIte]; exact hagree q hqa hqb)
-            rw [ite_eq_right htu, ite_eq_left htog, ← invSqrt2Q_sq, phaseR_xor, h1, phaseR_false]
+            rw [ite_eq_right htu, ite_eq_left htog, ← invSqrt2Q_sq, signR_xor, h1, signR_false]
             have h2 : (basisBits u b && basisBits v b) = false := by
               cases h1' : basisBits u b <;> cases h2' : basisBits v b
               · rfl
               · rfl
               · rfl
               · exact absurd (h1'.trans h2'.symm) hb_eq
-            rw [h2, phaseR_false]; poly_ring_r
+            rw [h2, signR_false]; poly_ring_r
       · rw [ite_eq_right hagree]
         have hfail : ∀ (w : Fin (2 ^ m)),
             (∀ q : Fin m, q ≠ a → q ≠ b → basisBits w q = basisBits u q) →
@@ -2302,10 +2271,10 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
           constructor
           · intro h; apply hagree; intro q hqa hqb; rw [← hw q hqa hqb, h]
           · intro h; apply hagree; intro q hqa hqb
-            rw [← hw q hqa hqb, h, basisBits_toggleBasisWire]; unfold toggleWireBit; simp [hqb]
+            rw [← hw q hqa hqb, h, basisBits_toggleBasisWire]; unfold flipBit; simp [hqb]
         have hf1 := hfail u (fun _ _ _ => rfl)
         have hf2 := hfail (toggleBasisWire a u) (fun q hqa _ => by
-          rw [basisBits_toggleBasisWire]; unfold toggleWireBit; simp [hqa])
+          rw [basisBits_toggleBasisWire]; unfold flipBit; simp [hqa])
         rw [ite_eq_right hf1.1, ite_eq_right hf1.2, ite_eq_right hf2.1, ite_eq_right hf2.2,
             mul_zero, mul_zero, add_zero]
     rw [hHb s j]
@@ -2333,19 +2302,19 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
   let l2 : Fin (2 ^ m) := toggleBasisWire b i
   let l3 : Fin (2 ^ m) := toggleBasisWire b (toggleBasisWire a i)
   have hbit_l1_a : basisBits l1 a = !(basisBits i a) := by
-    dsimp only [l1]; rw [basisBits_toggleBasisWire]; simp [toggleWireBit]
+    dsimp only [l1]; rw [basisBits_toggleBasisWire]; simp [flipBit]
   have hbit_l1_b : basisBits l1 b = basisBits i b := by
-    dsimp only [l1]; rw [basisBits_toggleBasisWire]; simp [toggleWireBit, Ne.symm hab]
+    dsimp only [l1]; rw [basisBits_toggleBasisWire]; simp [flipBit, Ne.symm hab]
   have hbit_l2_a : basisBits l2 a = basisBits i a := by
-    dsimp only [l2]; rw [basisBits_toggleBasisWire]; simp [toggleWireBit, hab]
+    dsimp only [l2]; rw [basisBits_toggleBasisWire]; simp [flipBit, hab]
   have hbit_l2_b : basisBits l2 b = !(basisBits i b) := by
-    dsimp only [l2]; rw [basisBits_toggleBasisWire]; simp [toggleWireBit]
+    dsimp only [l2]; rw [basisBits_toggleBasisWire]; simp [flipBit]
   have hbit_l3_a : basisBits l3 a = !(basisBits i a) := by
     dsimp only [l3]; rw [basisBits_toggleBasisWire, basisBits_toggleBasisWire]
-    simp [toggleWireBit, hab]
+    simp [flipBit, hab]
   have hbit_l3_b : basisBits l3 b = !(basisBits i b) := by
     dsimp only [l3]; rw [basisBits_toggleBasisWire, basisBits_toggleBasisWire]
-    simp [toggleWireBit, Ne.symm hab]
+    simp [flipBit, Ne.symm hab]
   have hd01 : l0 ≠ l1 := (toggleBasisWire_ne a i).symm
   have hd02 : l0 ≠ l2 := (toggleBasisWire_ne b i).symm
   have hd03 : l0 ≠ l3 := fun h => by
@@ -2372,21 +2341,21 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
           · by_cases hqb : q = b
             · subst hqb; rw [hbit_l3_b, hlb]; cases h1' : bb <;> cases h2' : basisBits i q <;> simp [h1', h2'] at hb ⊢
             · dsimp only [l3]; rw [basisBits_toggleBasisWire, basisBits_toggleBasisWire]
-              simp only [toggleWireBit, hqa, hqb, ↓reduceIte]; exact (hall q hqa hqb).symm
+              simp only [flipBit, hqa, hqb, ↓reduceIte]; exact (hall q hqa hqb).symm
         · apply h1; apply basisBits_injective; funext q
           by_cases hqa : q = a
           · subst hqa; rw [hbit_l1_a, hla]; cases h1' : ba <;> cases h2' : basisBits i q <;> simp [h1', h2'] at ha ⊢
           · by_cases hqb : q = b
             · subst hqb; rw [hbit_l1_b, hlb]; exact eq_of_beq hb
             · dsimp only [l1]; rw [basisBits_toggleBasisWire]
-              simp only [toggleWireBit, hqa, ↓reduceIte]; exact (hall q hqa hqb).symm
+              simp only [flipBit, hqa, ↓reduceIte]; exact (hall q hqa hqb).symm
         · apply h2; apply basisBits_injective; funext q
           by_cases hqa : q = a
           · subst hqa; rw [hbit_l2_a, hla]; exact eq_of_beq ha
           · by_cases hqb : q = b
             · subst hqb; rw [hbit_l2_b, hlb]; cases h1' : bb <;> cases h2' : basisBits i q <;> simp [h1', h2'] at hb ⊢
             · dsimp only [l2]; rw [basisBits_toggleBasisWire]
-              simp only [toggleWireBit, hqb, ↓reduceIte]; exact (hall q hqa hqb).symm
+              simp only [flipBit, hqb, ↓reduceIte]; exact (hall q hqa hqb).symm
         · apply h0; apply basisBits_injective; funext q
           by_cases hqa : q = a
           · subst hqa; rw [hla]; exact eq_of_beq ha
@@ -2398,11 +2367,11 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
   rw [finSum_quad_distinct hd01 hd02 hd03 hd12 hd13 hd23 hsupp]
   have hout0 : ∀ q : Fin m, q ≠ a → q ≠ b → basisBits i q = basisBits l0 q := fun _ _ _ => rfl
   have hout1 : ∀ q : Fin m, q ≠ a → q ≠ b → basisBits i q = basisBits l1 q := fun q hqa _ => by
-    dsimp only [l1]; rw [basisBits_toggleBasisWire]; simp [toggleWireBit, hqa]
+    dsimp only [l1]; rw [basisBits_toggleBasisWire]; simp [flipBit, hqa]
   have hout2 : ∀ q : Fin m, q ≠ a → q ≠ b → basisBits i q = basisBits l2 q := fun q _ hqb => by
-    dsimp only [l2]; rw [basisBits_toggleBasisWire]; simp [toggleWireBit, hqb]
+    dsimp only [l2]; rw [basisBits_toggleBasisWire]; simp [flipBit, hqb]
   have hout3 : ∀ q : Fin m, q ≠ a → q ≠ b → basisBits i q = basisBits l3 q := fun q hqa hqb => by
-    dsimp only [l3]; rw [basisBits_toggleBasisWire, basisBits_toggleBasisWire]; simp [toggleWireBit, hqa, hqb]
+    dsimp only [l3]; rw [basisBits_toggleBasisWire, basisBits_toggleBasisWire]; simp [flipBit, hqa, hqb]
   by_cases hagree : ∀ q : Fin m, q ≠ a → q ≠ b → basisBits i q = basisBits j q
   · rw [ite_eq_left hagree]
     have ha0 : ∀ q : Fin m, q ≠ a → q ≠ b → basisBits l0 q = basisBits j q := hagree
@@ -2430,23 +2399,23 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
       exact Quotient.sound (by decide)
     have h4 : ∀ (s0 s1 s2 s3 s : Bool),
         (bsign s0 + bsign s1 + bsign s2 + bsign s3 = 2 * bsign s) →
-        halfQ * phaseR s0 * (halfQ * 1) + halfQ * phaseR s1 * (halfQ * 1) +
-        halfQ * phaseR s2 * (halfQ * 1) + halfQ * phaseR s3 * (halfQ * 1) =
-        halfQ * phaseR s := by
+        halfQ * signR s0 * (halfQ * 1) + halfQ * signR s1 * (halfQ * 1) +
+        halfQ * signR s2 * (halfQ * 1) + halfQ * signR s3 * (halfQ * 1) =
+        halfQ * signR s := by
       intro s0 s1 s2 s3 s hs
       cases s0 <;> cases s1 <;> cases s2 <;> cases s3 <;> cases s <;>
         simp only [bsign] at hs <;> try omega
       all_goals
-        simp only [phaseR_false, phaseR_true]
+        simp only [signR_false, signR_true]
         first
         | (calc _ = (halfQ * halfQ + halfQ * halfQ) := by poly_ring_r
                 _ = halfQ * 1 := by rw [h2h, mul_one])
         | (calc _ = -(halfQ * halfQ + halfQ * halfQ) := by poly_ring_r
                 _ = halfQ * -1 := by rw [h2h]; poly_ring_r)
     have hrew : ∀ (p q r : Bool),
-        halfQ * phaseR p * (phaseR q * (halfQ * phaseR r)) =
-          halfQ * phaseR (xor (xor p q) r) * (halfQ * 1) := by
-      intro p q r; rw [phaseR_xor, phaseR_xor]; poly_ring_r
+        halfQ * signR p * (signR q * (halfQ * signR r)) =
+          halfQ * signR (xor (xor p q) r) * (halfQ * 1) := by
+      intro p q r; rw [signR_xor, signR_xor]; poly_ring_r
     rw [hrew, hrew, hrew, hrew]
     apply h4
     cases basisBits i a <;> cases basisBits i b <;> cases basisBits j a <;> cases basisBits j b <;> rfl
@@ -2599,21 +2568,21 @@ private theorem basisBits_packCleanIdx_last {n : Nat} (x : Fin (2 ^ n)) (d : Fin
 private theorem toggleBasisWire_packCleanIdx_left {n : Nat} (q : Fin n) (x : Fin (2 ^ n)) (d : Fin (2 ^ 1)) :
     toggleBasisWire q.castSucc (packCleanIdx x d) = packCleanIdx (toggleBasisWire q x) d := by
   apply basisBits_injective; funext i
-  rw [basisBits_toggleBasisWire]; unfold toggleWireBit
+  rw [basisBits_toggleBasisWire]; unfold flipBit
   refine Fin.lastCases ?_ (fun j => ?_) i
   · simp only [(Fin.castSucc_ne_last q).symm, ↓reduceIte, basisBits_packCleanIdx_last]
   · simp only [basisBits_packCleanIdx_left]
     by_cases hj : j = q
-    · subst hj; simp only [↓reduceIte, basisBits_toggleBasisWire, toggleWireBit]
+    · subst hj; simp only [↓reduceIte, basisBits_toggleBasisWire, flipBit]
     · have hne : j.castSucc ≠ q.castSucc := fun h => hj (Fin.castSucc_inj.mp h)
-      simp only [hne, ↓reduceIte, basisBits_toggleBasisWire, toggleWireBit, hj]
+      simp only [hne, ↓reduceIte, basisBits_toggleBasisWire, flipBit, hj]
 
 private theorem toggleBasisWire_packCleanIdx_last {n : Nat} (x : Fin (2 ^ n)) (d : Fin (2 ^ 1)) :
     toggleBasisWire (Fin.last n) (packCleanIdx x d) = packCleanIdx x (toggleBasisWire (0 : Fin 1) d) := by
   apply basisBits_injective; funext i
-  rw [basisBits_toggleBasisWire]; unfold toggleWireBit
+  rw [basisBits_toggleBasisWire]; unfold flipBit
   refine Fin.lastCases ?_ (fun j => ?_) i
-  · simp only [↓reduceIte, basisBits_packCleanIdx_last, basisBits_toggleBasisWire, toggleWireBit]
+  · simp only [↓reduceIte, basisBits_packCleanIdx_last, basisBits_toggleBasisWire, flipBit]
   · simp only [Fin.castSucc_ne_last j, ↓reduceIte, basisBits_packCleanIdx_left]
 
 private theorem diagBasisQ_conj_wirePermMat {m : Nat} (σ : WirePerm m) (p : (Fin m → Bool) → Bool) :
@@ -2663,7 +2632,7 @@ private theorem hadamard_conj_wirePermMat {m : Nat} (σ : WirePerm m) (q : Fin m
       apply basisBits_injective; funext p
       rw [basisBits_toggleBasisWire]; unfold permBasisIdx
       rw [basisBits_basisIndex, basisBits_basisIndex, basisBits_toggleBasisWire]
-      unfold toggleWireBit
+      unfold flipBit
       by_cases hp : p = σ.toFun q
       · subst hp; simp [σ.left_inv]
       · have hne : σ.invFun p ≠ q := fun h => hp (by rw [← h, σ.right_inv])
@@ -3311,12 +3280,12 @@ theorem selfDualBent_hadamard_eigenstate (r : Nat) (i : Fin (2 ^ (2 * r))) :
     matMul (diagBasisQ (selfDualBent r)) (hadamardCubeQ (2 * r)) i (zeroBasis (2 * r)) := by
   have hdiag_col : ∀ l : Fin (2 ^ (2 * r)),
       matMul (diagBasisQ (selfDualBent r)) (hadamardCubeQ (2 * r)) l (zeroBasis (2 * r)) =
-        npow invSqrt2Q (2 * r) * phaseR (selfDualBent r (basisBits l)) := by
+        npow invSqrt2Q (2 * r) * signR (selfDualBent r (basisBits l)) := by
     intro l
     rw [diagBasisQ_eq_diagPhaseQ, diagPhaseQ, matMul_diagPhaseMat_left,
         ← basisBits_eq_rev_decodeBits l, hadamardCubeQ_entry, basisBits_zeroBasis]
     have hdot : bitVecDot (basisBits l) (fun _ : Fin (2 * r) => false) = false := bitVecDot_zero_right _
-    rw [hdot, phaseR_false, mul_one, mul_comm]
+    rw [hdot, signR_false, mul_one, mul_comm]
   rw [hdiag_col i]
   change finSum (fun l : Fin (2 ^ (2 * r)) =>
     hadamardCubeQ (2 * r) i l *
@@ -3328,7 +3297,7 @@ theorem selfDualBent_hadamard_eigenstate (r : Nat) (i : Fin (2 ^ (2 * r))) :
         intCast (bsign (xor (selfDualBent r (basisBits l)) (bitVecDot (basisBits l) (basisBits i)))) := by
     intro l
     rw [hdiag_col l, hadamardCubeQ_entry, bitVecDot_comm (basisBits i) (basisBits l),
-        ← invSqrt2Q_npow_sq, ← phaseR_eq_intCast, phaseR_xor]
+        ← invSqrt2Q_npow_sq, ← phaseR_eq_intCast, signR_xor]
     poly_ring_r
   rw [finSum_congr hterm, finSum_mul_left, ← finSum_intCast]
   have hfin_cube : finSum (fun l : Fin (2 ^ (2 * r)) =>
@@ -3367,9 +3336,9 @@ theorem selfDualBent_hadamard_eigenstate (r : Nat) (i : Fin (2 ^ (2 * r))) :
             = (npow halfQ (2 * k) * intCast ((2 ^ k : Nat) : Int)) * (npow halfQ 2 * intCast ((2 : Nat) : Int)) := by
                 poly_ring_r
           _ = npow invSqrt2Q (2 * k) * npow invSqrt2Q 2 := by rw [ih, h2h]
-  calc npow halfQ (2 * r) * (intCast ((2 ^ r : Nat) : Int) * phaseR (selfDualBent r (basisBits i)))
-      = (npow halfQ (2 * r) * intCast ((2 ^ r : Nat) : Int)) * phaseR (selfDualBent r (basisBits i)) := by poly_ring_r
-    _ = npow invSqrt2Q (2 * r) * phaseR (selfDualBent r (basisBits i)) := by rw [hscale]
+  calc npow halfQ (2 * r) * (intCast ((2 ^ r : Nat) : Int) * signR (selfDualBent r (basisBits i)))
+      = (npow halfQ (2 * r) * intCast ((2 ^ r : Nat) : Int)) * signR (selfDualBent r (basisBits i)) := by poly_ring_r
+    _ = npow invSqrt2Q (2 * r) * signR (selfDualBent r (basisBits i)) := by rw [hscale]
 
 /-- **Exact `k ↦ k + 1` Bent Parity-Flip Theorem (`kForr_bent_parity_flip`)**:
     prepending `selfDualBent r` and XORing `selfDualBent r` into `f0` increases the fold count
@@ -3400,7 +3369,7 @@ theorem kForr_bent_parity_flip (r : Nat)
       selfDualBent_hadamard_eigenstate r l,
       diagBasisQ_eq_diagPhaseQ, diagPhaseQ, matMul_diagPhaseMat_left,
       diagBasisQ_eq_diagPhaseQ, diagPhaseQ, matMul_diagPhaseMat_left,
-      ← mul_assoc, ← phaseR_xor]
+      ← mul_assoc, ← signR_xor]
   congr 1
   congr 1
   rw [← basisBits_eq_rev_decodeBits l]
@@ -3430,7 +3399,7 @@ private theorem hadamardCubeQ_succ_pack {m : Nat} (x1 x2 : Fin (2 ^ m)) (d1 d2 :
       rw [h0]; cases (basisBits d1 0 && basisBits d2 0) <;> rfl
     dsimp only
     rw [h1, h2]
-  rw [hdot, phaseR_xor, npow_add]
+  rw [hdot, signR_xor, npow_add]
   poly_ring_r
 
 private theorem kForrMat_padFn1 {m : Nat} (fs : List ((Fin m → Bool) → Bool)) :
@@ -3615,11 +3584,11 @@ def adjXorWithY {m K : Nat} (w : Fin (m * K) → Bool) (y : Fin m → Bool) : Fi
       have hlt := idx.isLt; omega⟩)
 
 theorem adjXorWithY_zero {m K : Nat} (w : Fin (m * K) → Bool) :
-    adjXorWithY w vecZero = adjXor w := by
+    adjXorWithY w zeroVec = adjXor w := by
   funext idx; unfold adjXorWithY adjXor
   by_cases h : idx.val + m < m * K
   · simp [h]
-  · simp [h, vecZero, zeroVec]
+  · simp [h, zeroVec]
 
 private theorem kForrWalshMat_snoc {m : Nat} (fs : List ((Fin m → Bool) → Bool))
     (f : (Fin m → Bool) → Bool) :
@@ -3652,43 +3621,6 @@ def foldOddRaw {m : Nat} : (K : Nat) → List ((Fin m → Bool) → Bool) → (F
 def foldOddG {m : Nat} (K : Nat) (fs : List ((Fin m → Bool) → Bool))
     (w : Fin (m * K) → Bool) : Bool :=
   foldOddRaw K fs (suffixXor w)
-
-private theorem bitVecDot_appendVec {m n : Nat} (u1 w1 : Fin m → Bool) (u2 w2 : Fin n → Bool) :
-    bitVecDot (appendVec u1 u2) (appendVec w1 w2) =
-      xor (bitVecDot u1 w1) (bitVecDot u2 w2) := by
-  unfold bitVecDot
-  induction n with
-  | zero =>
-      have h1 : (fun i : Fin (m + 0) => appendVec u1 u2 i && appendVec w1 w2 i) =
-          (fun i : Fin m => u1 i && w1 i) := by
-        funext i; unfold appendVec; simp
-      rw [h1]; simp [finXor]
-  | succ n ih =>
-      conv => lhs; unfold finXor
-      conv => rhs; rhs; unfold finXor
-      have hlast : (appendVec u1 u2 (Fin.last (m + n)) && appendVec w1 w2 (Fin.last (m + n))) =
-          (u2 (Fin.last n) && w2 (Fin.last n)) := by
-        unfold appendVec
-        have hn : ¬ ((Fin.last (m + n)).val < m) := by simp [Fin.val_last]
-        simp only [hn, ↓reduceDIte]
-        have heq : (⟨(Fin.last (m + n)).val - m, by simp [Fin.val_last]⟩ : Fin (n + 1)) = Fin.last n := by
-          ext; simp [Fin.val_last]
-        rw [heq]
-      have hpref : (fun i : Fin (m + n) => appendVec u1 u2 i.castSucc && appendVec w1 w2 i.castSucc) =
-          (fun i : Fin (m + n) =>
-            appendVec u1 (fun j : Fin n => u2 j.castSucc) i &&
-            appendVec w1 (fun j : Fin n => w2 j.castSucc) i) := by
-        funext i; unfold appendVec
-        by_cases hi : i.val < m
-        · simp only [Fin.val_castSucc, hi, ↓reduceDIte]
-        · simp only [Fin.val_castSucc, hi, ↓reduceDIte]; rfl
-      dsimp only
-      change (finXor (fun i : Fin (m + n) => appendVec u1 u2 i.castSucc && appendVec w1 w2 i.castSucc) ^^
-          (appendVec u1 u2 (Fin.last (m + n)) && appendVec w1 w2 (Fin.last (m + n)))) = _
-      rw [hlast, hpref, ih (fun j => u2 j.castSucc) (fun j => w2 j.castSucc)]
-      cases finXor (fun i : Fin m => u1 i && w1 i) <;>
-        cases finXor (fun j : Fin n => u2 j.castSucc && w2 j.castSucc) <;>
-        cases (u2 (Fin.last n) && w2 (Fin.last n)) <;> rfl
 
 private theorem adjXorWithY_appendVec {m K : Nat} (wPrev : Fin (m * K) → Bool) (wLast y : Fin m → Bool) :
     adjXorWithY (m := m) (K := K + 1) (appendVec wPrev wLast) y =
@@ -3723,7 +3655,7 @@ private theorem kForrWalshMat_even_with_y {m : Nat} :
           simp only [kForrWalshMat, walshMat_eq_basisBits, basisBits_zeroBasis]
           have hdot : bitVecDot (basisBits (basisIndex y)) (fun _ : Fin m => false) = false :=
             bitVecDot_zero_right _
-          rw [hdot, phaseR_false]
+          rw [hdot, signR_false]
           change (1 : Int) = cubeSum (fun _ : Fin 0 → Bool => cubeSum (fun _ : Fin 0 → Bool => bsign false))
           rfl
       | cons _ _ => simp at hlen
@@ -3802,14 +3734,14 @@ private theorem kForrWalshMat_even_with_y {m : Nat} :
                   kForrWalshMat prev (basisIndex wLast) (zeroBasis m))) := by
           funext iu
           rw [hdiag_int, walshMat_eq_basisBits, basisBits_basisIndex]
-          change phaseR (bitVecDot y (basisBits iu)) *
+          change signR (bitVecDot y (basisBits iu)) *
               (bsign (fEven (basisBits iu)) *
                 finSum (fun iw : Fin (2 ^ m) =>
                   walshMat m iu iw *
                     matMul (diagBasisIntMat fOdd) (kForrWalshMat prev) iw (zeroBasis m))) = _
           rw [← Int.mul_assoc, ← finSum_mul_left]
           have hinner : (fun iw : Fin (2 ^ m) =>
-              (phaseR (bitVecDot y (basisBits iu)) * bsign (fEven (basisBits iu))) *
+              (signR (bitVecDot y (basisBits iu)) * bsign (fEven (basisBits iu))) *
                 (walshMat m iu iw * matMul (diagBasisIntMat fOdd) (kForrWalshMat prev) iw (zeroBasis m))) =
               (fun iw : Fin (2 ^ m) =>
                 bsign (xor (xor (fEven (basisBits iu)) (bitVecDot (basisBits iu) (vecXor (basisBits iw) y)))
@@ -3818,7 +3750,7 @@ private theorem kForrWalshMat_even_with_y {m : Nat} :
             funext iw
             rw [hdiag_int, walshMat_eq_basisBits, basisIndex_basisBits,
                 bitVecDot_xor_right, bitVecDot_comm y (basisBits iu), bsign_xor, bsign_xor, bsign_xor]
-            have hp_eq : ∀ b : Bool, (phaseR b : Int) = bsign b := fun b => by cases b <;> rfl
+            have hp_eq : ∀ b : Bool, (signR b : Int) = bsign b := fun b => by cases b <;> rfl
             rw [hp_eq, hp_eq]; poly_ring_r
           rw [hinner]
           exact hfin_cube (fun wLast =>
@@ -3920,15 +3852,15 @@ theorem kForrWalshMat_even_eq_twoForr_phaseSum {m K : Nat}
     (fs : List ((Fin m → Bool) → Bool)) (hlen : fs.length = 2 * K) :
     kForrWalshMat fs (zeroBasis m) (zeroBasis m) =
       phaseSum (forrelationPhase (foldEvenF K fs) (foldOddG K fs)) := by
-  have hz : basisIndex (vecZero (v := m)) = zeroBasis m := by
-    unfold vecZero zeroVec
+  have hz : basisIndex (zeroVec (n := m)) = zeroBasis m := by
+    unfold zeroVec
     rw [← basisBits_zeroBasis (n := m), basisIndex_basisBits]
-  have hmain : kForrWalshMat fs (basisIndex (vecZero (v := m))) (zeroBasis m) =
+  have hmain : kForrWalshMat fs (basisIndex (zeroVec (n := m))) (zeroBasis m) =
       cubeSum (fun u : Fin (m * K) → Bool =>
         cubeSum (fun w : Fin (m * K) → Bool =>
-          bsign (xor (xor (foldEvenF K fs u) (bitVecDot u (adjXorWithY w vecZero)))
+          bsign (xor (xor (foldEvenF K fs u) (bitVecDot u (adjXorWithY w zeroVec)))
                      (foldOddRaw K fs w)))) :=
-    kForrWalshMat_even_with_y K fs hlen vecZero
+    kForrWalshMat_even_with_y K fs hlen zeroVec
   rw [hz] at hmain
   rw [hmain]
   unfold phaseSum
@@ -3943,7 +3875,7 @@ theorem kForrWalshMat_even_eq_twoForr_phaseSum {m K : Nat}
   congr 1; funext u
   rw [← cubeSum_bijection (suffixXor (m := m) (K := K)) (adjXor (m := m) (K := K))
       adjXor_suffixXor suffixXor_adjXor
-      (fun w => bsign (xor (xor (foldEvenF K fs u) (bitVecDot u (adjXorWithY w vecZero))) (foldOddRaw K fs w)))]
+      (fun w => bsign (xor (xor (foldEvenF K fs u) (bitVecDot u (adjXorWithY w zeroVec))) (foldOddRaw K fs w)))]
   congr 1; funext wtilde
   rw [adjXorWithY_zero, adjXor_suffixXor]
   rfl
@@ -4173,11 +4105,6 @@ theorem echo_2forrelation_gap_iff {n : Nat} (c : CircuitCode n) (q : Fin n) :
 
 /-! #### Exact Contragredient `GL(M, F_2)` Affine-Mask Invariance of `2`-Forrelation -/
 
-theorem bitVecDot_matVecF2_transpose {m n : Nat} (A : Fin m → Fin n → Bool)
-    (x : Fin n → Bool) (y : Fin m → Bool) :
-    bitVecDot (matVecF2 A x) y = bitVecDot x (matVecF2 (transposeF2 A) y) :=
-  matVecF2_transpose_dot A x y
-
 /-- **Exact Contragredient `GL(M, F_2)` Affine-Mask Invariance Theorem (`forrelation_contragredient_invariance`)**:
     for any invertible `M × M` `F_2` matrix pair `(A, A_inv)` (`A · A_inv = I`, `A_inv · A = I`),
     affine shifts `c, a : Fin M → Bool`, global phase bit `α : Bool`, and Boolean functions `f, g`:
@@ -4245,11 +4172,11 @@ theorem forrelation_contragredient_invariance {M : Nat}
       bitVecDot_xor_right _ _ _
     have hdot2 : bitVecDot (ρz x) (matVecF2 (transposeF2 A) y) =
         xor (bitVecDot x y) (bitVecDot c y) := by
-      rw [← bitVecDot_matVecF2_transpose A (ρz x) y]
+      rw [← matVecF2_transpose_dot A (ρz x) y]
       dsimp only [ρz]
       rw [matVecF2_comp, hR, matVecF2_id, bitVecDot_xor_left]
     have hdot3 : bitVecDot (matVecF2 (transposeF2 A) y) (matVecF2 A_inv c) = bitVecDot c y := by
-      rw [bitVecDot_comm, ← bitVecDot_matVecF2_transpose A (matVecF2 A_inv c) y,
+      rw [bitVecDot_comm, ← matVecF2_transpose_dot A (matVecF2 A_inv c) y,
           matVecF2_comp, hR, matVecF2_id]
     have hdot4 : bitVecDot a (ρz x) = bitVecDot (ρz x) a := bitVecDot_comm _ _
     rw [hdot1, hdot2, hdot3, hdot4]

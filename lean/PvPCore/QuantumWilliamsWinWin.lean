@@ -69,27 +69,9 @@ section GroverAlgebra
 
 variable {R : Type} [CommRingOps R]
 
-/-- Euclidean inner product `∑_i u_i v_i` on `Fin N → R`. -/
-abbrev groverDot := @ringVecDot
-
-/-- Squared Euclidean norm `∑_i u_i^2` on `Fin N → R`. -/
-def groverNormSq {N : Nat} (u : Fin N → R) : R :=
-  groverDot u u
-
-/-- Matrix-vector product `(M v)_i = ∑_j M_{i,j} v_j`. -/
-abbrev groverMatVec := @rectMatVec
-
-theorem groverMatVec_matId {N : Nat} (v : Fin N → R) :
-    groverMatVec (matId N) v = v :=
-  rectMatVec_id v
-
-theorem groverMatVec_matMul {a b c : Nat} (A : Mat a b R) (B : Mat b c R) (v : Fin c → R) :
-    groverMatVec (matMul A B) v = groverMatVec A (groverMatVec B v) :=
-  rectMatVec_matMul A B v
-
 theorem groverMatVec_matPow_succ {N : Nat} (A : Mat N N R) (t : Nat) (v : Fin N → R) :
-    groverMatVec (matPow A (t + 1)) v = groverMatVec A (groverMatVec (matPow A t) v) := by
-  rw [matPow_succ_left, groverMatVec_matMul]
+    rectMatVec (matPow A (t + 1)) v = rectMatVec A (rectMatVec (matPow A t) v) := by
+  rw [matPow_succ_left, rectMatVec_matMul]
 
 /-- Diagonal projector `P_good` onto the marked subset `{i | good i = true}`. -/
 def groverProjGood {N : Nat} (good : Fin N → Bool) : Mat N N R :=
@@ -151,7 +133,7 @@ theorem groverDiffusion_symm {N : Nat} (u : Fin N → R) :
   · simp only [hij, Ne.symm hij, ↓reduceIte]
     rw [mul_comm (u j) (u i)]
 
-theorem groverDiffusion_sq {N : Nat} (u : Fin N → R) (hunit : groverNormSq u = 1) :
+theorem groverDiffusion_sq {N : Nat} (u : Fin N → R) (hunit : ringVecNormSq u = 1) :
     matMul (groverDiffusion u) (groverDiffusion u) = matId N := by
   funext i j
   simp only [matMul, groverDiffusion]
@@ -186,13 +168,13 @@ theorem groverDiffusion_sq {N : Nat} (u : Fin N → R) (hunit : groverNormSq u =
   rw [hs1, hs2, hs3]
   poly_ring_r
 
-theorem groverDiffusion_orthogonal {N : Nat} (u : Fin N → R) (hunit : groverNormSq u = 1) :
+theorem groverDiffusion_orthogonal {N : Nat} (u : Fin N → R) (hunit : ringVecNormSq u = 1) :
     IsOrthogonalMat (groverDiffusion u) := by
   rw [IsOrthogonalMat, groverDiffusion_symm]
   exact ⟨groverDiffusion_sq u hunit, groverDiffusion_sq u hunit⟩
 
 theorem groverIterate_orthogonal {N : Nat} (u : Fin N → R) (good : Fin N → Bool)
-    (hunit : groverNormSq u = 1) :
+    (hunit : ringVecNormSq u = 1) :
     IsOrthogonalMat (groverIterate u good) := by
   unfold groverIterate IsOrthogonalMat
   rw [transpose_matMul, groverDiffusion_symm, groverOracle_symm]
@@ -211,8 +193,8 @@ def groverBadWeight {N : Nat} (u : Fin N → R) (good : Fin N → Bool) : R :=
   finSum (fun i : Fin N => if good i then 0 else u i * u i)
 
 theorem groverAcceptWeight_add_badWeight {N : Nat} (u : Fin N → R) (good : Fin N → Bool) :
-    groverAcceptWeight u good + groverBadWeight u good = groverNormSq u := by
-  unfold groverAcceptWeight groverBadWeight groverNormSq groverDot ringVecDot
+    groverAcceptWeight u good + groverBadWeight u good = ringVecNormSq u := by
+  unfold groverAcceptWeight groverBadWeight ringVecNormSq ringVecDot
   rw [← finSum_add]
   apply finSum_congr
   intro i
@@ -221,7 +203,7 @@ theorem groverAcceptWeight_add_badWeight {N : Nat} (u : Fin N → R) (good : Fin
   · simp [add_zero]
 
 theorem groverBadWeight_eq_one_sub {N : Nat} (u : Fin N → R) (good : Fin N → Bool)
-    (hunit : groverNormSq u = 1) :
+    (hunit : ringVecNormSq u = 1) :
     groverBadWeight u good = 1 - groverAcceptWeight u good := by
   have h := groverAcceptWeight_add_badWeight u good
   rw [hunit] at h
@@ -250,7 +232,7 @@ theorem groverSubVec_goodNormSq {N : Nat} (u : Fin N → R) (good : Fin N → Bo
 
 /-- Exact unmarked squared norm of `groverSubVec u good a b` equals `(b * b) * (1 - p)`. -/
 theorem groverSubVec_badNormSq {N : Nat} (u : Fin N → R) (good : Fin N → Bool)
-    (hunit : groverNormSq u = 1) (a b : R) :
+    (hunit : ringVecNormSq u = 1) (a b : R) :
     groverBadWeight (groverSubVec u good a b) good = (b * b) * (1 - groverAcceptWeight u good) := by
   rw [← groverBadWeight_eq_one_sub u good hunit]
   unfold groverBadWeight groverSubVec
@@ -262,15 +244,15 @@ theorem groverSubVec_badNormSq {N : Nat} (u : Fin N → R) (good : Fin N → Boo
   · simp [mul_zero]
 
 theorem groverSubVec_normSq {N : Nat} (u : Fin N → R) (good : Fin N → Bool)
-    (hunit : groverNormSq u = 1) (a b : R) :
-    groverNormSq (groverSubVec u good a b) =
+    (hunit : ringVecNormSq u = 1) (a b : R) :
+    ringVecNormSq (groverSubVec u good a b) =
       groverAcceptWeight u good * (a * a) + (1 - groverAcceptWeight u good) * (b * b) := by
   rw [← groverAcceptWeight_add_badWeight, groverSubVec_goodNormSq, groverSubVec_badNormSq u good hunit]
   poly_ring_r
 
 /-- Exact action of `O_good` on `groverSubVec u good a b`: negates the marked coordinate `a`. -/
 theorem groverOracle_subVec {N : Nat} (u : Fin N → R) (good : Fin N → Bool) (a b : R) :
-    groverMatVec (groverOracle good) (groverSubVec u good a b) =
+    rectMatVec (groverOracle good) (groverSubVec u good a b) =
       groverSubVec u good (-a) b := by
   funext i
   simp only [rectMatVec, groverOracle, groverSubVec]
@@ -281,11 +263,11 @@ theorem groverOracle_subVec {N : Nat} (u : Fin N → R) (good : Fin N → Bool) 
 
 /-- Exact inner product `⟨u, groverSubVec u good a b⟩ = a * p + b * (1 - p)`. -/
 theorem groverDot_subVec {N : Nat} (u : Fin N → R) (good : Fin N → Bool)
-    (hunit : groverNormSq u = 1) (a b : R) :
-    groverDot u (groverSubVec u good a b) =
+    (hunit : ringVecNormSq u = 1) (a b : R) :
+    ringVecDot u (groverSubVec u good a b) =
       a * groverAcceptWeight u good + b * (1 - groverAcceptWeight u good) := by
   rw [← groverBadWeight_eq_one_sub u good hunit]
-  unfold groverDot ringVecDot groverSubVec groverAcceptWeight groverBadWeight
+  unfold ringVecDot groverSubVec groverAcceptWeight groverBadWeight
   rw [← finSum_mul_left, ← finSum_mul_left, ← finSum_add]
   apply finSum_congr
   intro i
@@ -295,7 +277,7 @@ theorem groverDot_subVec {N : Nat} (u : Fin N → R) (good : Fin N → Bool)
 
 /-- Exact action of `D_u = 2|u⟩⟨u| - I` on any vector `v`: `(D_u v)_i = 2 ⟨u, v⟩ u_i - v_i`. -/
 theorem groverDiffusion_matVec {N : Nat} (u v : Fin N → R) (i : Fin N) :
-    groverMatVec (groverDiffusion u) v i = natCast 2 * groverDot u v * u i - v i := by
+    rectMatVec (groverDiffusion u) v i = natCast 2 * ringVecDot u v * u i - v i := by
   simp only [rectMatVec, groverDiffusion, ringVecDot]
   have h1 : finSum (fun j : Fin N => (natCast 2 * (u i * u j) - matId N i j) * v j) =
       finSum (fun j : Fin N => natCast 2 * u i * (u j * v j)) -
@@ -315,15 +297,15 @@ theorem groverDiffusion_matVec {N : Nat} (u v : Fin N → R) (i : Fin N) :
     subspace `span{|u_good⟩, |u_bad⟩}` via the exact unimodular matrix
     `[[1 - 2p, 2(1 - p)], [-2p, 1 - 2p]]`. -/
 theorem grover_2d_subspace_closure {N : Nat} (u : Fin N → R) (good : Fin N → Bool)
-    (hunit : groverNormSq u = 1) (a b : R) :
+    (hunit : ringVecNormSq u = 1) (a b : R) :
     let p := groverAcceptWeight u good
-    groverMatVec (groverIterate u good) (groverSubVec u good a b) =
+    rectMatVec (groverIterate u good) (groverSubVec u good a b) =
       groverSubVec u good
         ((1 - natCast 2 * p) * a + natCast 2 * (1 - p) * b)
         (-(natCast 2 * p) * a + (1 - natCast 2 * p) * b) := by
   dsimp only
   unfold groverIterate
-  rw [groverMatVec_matMul, groverOracle_subVec]
+  rw [rectMatVec_matMul, groverOracle_subVec]
   funext i
   rw [groverDiffusion_matVec, groverDot_subVec u good hunit (-a) b]
   unfold groverSubVec
@@ -344,9 +326,6 @@ theorem groverStepMat_det_one (p : R) :
     groverStepMat p 0 0 * groverStepMat p 1 1 - groverStepMat p 0 1 * groverStepMat p 1 0 = 1 := by
   simp only [groverStepMat, Fin.val_zero, Fin.val_one]; poly_ring_r
 
-private theorem fin2_sum_gv {f : Fin 2 → R} : finSum f = f 0 + f 1 := by
-  show (0 + f 0) + f 1 = f 0 + f 1; rw [zero_add]
-
 /-- Cayley–Hamilton identity for the Grover rotation matrix:
     `M(p)^2 - 2(1 - 2p) M(p) + I_2 = 0`. -/
 theorem groverStepMat_cayley_hamilton (p : R) :
@@ -356,17 +335,17 @@ theorem groverStepMat_cayley_hamilton (p : R) :
   funext ⟨i, hi⟩ ⟨j, hj⟩
   match i, j with
   | 0, 0 | 1, 1 =>
-      simp only [matAdd, matSub, matMul, matScale, matId, matZero, fin2_sum_gv,
+      simp only [matAdd, matSub, matMul, matScale, matId, matZero, finSum2_eq,
         groverStepMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
       poly_ring_r
   | 0, 1 =>
       have hne : (⟨0, hi⟩ : Fin 2) ≠ ⟨1, hj⟩ := fun h => by cases h
-      simp only [matAdd, matSub, matMul, matScale, matId, matZero, fin2_sum_gv,
+      simp only [matAdd, matSub, matMul, matScale, matId, matZero, finSum2_eq,
         groverStepMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
       poly_ring_r
   | 1, 0 =>
       have hne : (⟨1, hi⟩ : Fin 2) ≠ ⟨0, hj⟩ := fun h => by cases h
-      simp only [matAdd, matSub, matMul, matScale, matId, matZero, fin2_sum_gv,
+      simp only [matAdd, matSub, matMul, matScale, matId, matZero, finSum2_eq,
         groverStepMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
       poly_ring_r
   | n + 2, _ => exact False.elim (Nat.not_lt_zero n (Nat.lt_of_add_lt_add_right hi))
@@ -474,22 +453,22 @@ theorem grover_iterate_chebyshev (p : R) (t : Nat) :
     exact coordinates `(groverCoeffA p t, groverCoeffB p t)`, preserves `p * a_t^2 + (1 - p) * b_t^2 = 1`,
     and has exact marked acceptance weight `p * a_t^2`. -/
 theorem grover_step_recurrence {N : Nat} (u : Fin N → R) (good : Fin N → Bool)
-    (hunit : groverNormSq u = 1) (t : Nat) :
+    (hunit : ringVecNormSq u = 1) (t : Nat) :
     let p := groverAcceptWeight u good
-    groverMatVec (matPow (groverIterate u good) t) u =
+    rectMatVec (matPow (groverIterate u good) t) u =
       groverSubVec u good (groverCoeffA p t) (groverCoeffB p t) ∧
-    groverAcceptWeight (groverMatVec (matPow (groverIterate u good) t) u) good =
+    groverAcceptWeight (rectMatVec (matPow (groverIterate u good) t) u) good =
       p * (groverCoeffA p t * groverCoeffA p t) ∧
     p * (groverCoeffA p t * groverCoeffA p t) +
       (1 - p) * (groverCoeffB p t * groverCoeffB p t) = 1 := by
   dsimp only
-  have hvec : groverMatVec (matPow (groverIterate u good) t) u =
+  have hvec : rectMatVec (matPow (groverIterate u good) t) u =
       groverSubVec u good (groverCoeffA (groverAcceptWeight u good) t)
         (groverCoeffB (groverAcceptWeight u good) t) := by
     induction t with
     | zero =>
-        change groverMatVec (matId N) u = groverSubVec u good 1 1
-        rw [groverMatVec_matId, groverSubVec_init]
+        change rectMatVec (matId N) u = groverSubVec u good 1 1
+        rw [rectMatVec_id, groverSubVec_init]
     | succ t ih =>
         rw [groverMatVec_matPow_succ, ih]
         exact grover_2d_subspace_closure u good hunit _ _
@@ -509,14 +488,14 @@ theorem grover_step1_matches_chebyshev_T3 (α β : R) :
     At `p = 1/4` (`4 * p = 1`, e.g. `1` marked item out of `N = 4`), `1` Grover iterate boosts
     acceptance weight from `1/4` to **`1` (`100%` exact, `0` unmarked leakage)**. -/
 theorem grover_one_step_quarter_exact {N : Nat} (u : Fin N → R) (good : Fin N → Bool)
-    (hunit : groverNormSq u = 1)
+    (hunit : ringVecNormSq u = 1)
     (hquarter : natCast 4 * groverAcceptWeight u good = 1) :
     let p := groverAcceptWeight u good
     groverCoeffA p 1 = natCast 2 ∧
     groverCoeffB p 1 = 0 ∧
     p * (groverCoeffA p 1 * groverCoeffA p 1) = 1 ∧
-    groverMatVec (groverIterate u good) u = (fun i => if good i then natCast 2 * u i else 0) ∧
-    groverAcceptWeight (groverMatVec (groverIterate u good) u) good = 1 := by
+    rectMatVec (groverIterate u good) u = (fun i => if good i then natCast 2 * u i else 0) ∧
+    groverAcceptWeight (rectMatVec (groverIterate u good) u) good = 1 := by
   dsimp only
   have hA : groverCoeffA (groverAcceptWeight u good) 1 = natCast 2 := by
     rw [groverCoeffA_one, hquarter]; poly_ring_r
@@ -533,7 +512,7 @@ theorem grover_one_step_quarter_exact {N : Nat} (u : Fin N → R) (good : Fin N 
     show matMul (matId N) (groverIterate u good) = groverIterate u good
     exact matMul_id_left _
   rw [hpow1] at hstep
-  have hvec : groverMatVec (groverIterate u good) u =
+  have hvec : rectMatVec (groverIterate u good) u =
       (fun i => if good i then natCast 2 * u i else 0) := by
     rw [hstep.1, hA, hB]
     funext i; unfold groverSubVec; cases good i <;> simp [zero_mul]
@@ -611,7 +590,7 @@ private theorem eval_grover2QubitDiffusion :
     `-groverIterate grover2QubitUniform groverMark11`, and starting from `|00⟩` it lands on `|11⟩`
     with amplitude `-1` and exact Born probability `1` (`0` error) in a single oracle query. -/
 theorem grover_2qubit_concrete_circuit_exact :
-    groverNormSq grover2QubitUniform = 1 ∧
+    ringVecNormSq grover2QubitUniform = 1 ∧
     natCast 4 * groverAcceptWeight grover2QubitUniform groverMark11 = 1 ∧
     IsOrthogonalMat (evalCircuitMat grover2QubitCircuit) ∧
     evalCircuitMat (grover2QubitOracle ++ grover2QubitDiffusion) =
@@ -619,7 +598,7 @@ theorem grover_2qubit_concrete_circuit_exact :
     (∀ i : Fin 4, evalCircuitMat grover2QubitCircuit i ⟨0, by decide⟩ =
       if i.val = 3 then (-1 : DyadicQ) else 0) ∧
     groverAcceptWeight (fun i => evalCircuitMat grover2QubitCircuit i ⟨0, by decide⟩) groverMark11 = 1 := by
-  have hnorm : groverNormSq grover2QubitUniform = 1 := by decide
+  have hnorm : ringVecNormSq grover2QubitUniform = 1 := by decide
   have hqtr : natCast 4 * groverAcceptWeight grover2QubitUniform groverMark11 = 1 := by decide
   have hiter : evalCircuitMat (grover2QubitOracle ++ grover2QubitDiffusion) =
       matNeg (groverIterate grover2QubitUniform groverMark11) := by
@@ -644,9 +623,9 @@ theorem grover_2qubit_concrete_circuit_exact :
       h2MatDyadic k ⟨0, by decide⟩) = _
     have hneg : finSum (fun k : Fin 4 => matNeg (groverIterate grover2QubitUniform groverMark11) i k *
         h2MatDyadic k ⟨0, by decide⟩) =
-        -(groverMatVec (groverIterate grover2QubitUniform groverMark11) grover2QubitUniform i) := by
+        -(rectMatVec (groverIterate grover2QubitUniform groverMark11) grover2QubitUniform i) := by
       rw [← hinit0]
-      unfold groverMatVec rectMatVec matNeg
+      unfold rectMatVec matNeg
       rw [← finSum_neg]
       exact finSum_congr (fun k => neg_mul _ _)
     rw [hneg, hexact]
@@ -669,20 +648,6 @@ variable {R : Type} [LinearOrderedCommRing R]
 private theorem le_of_sub_nonneg_gv {a b : R} (h : le 0 (b - a)) : le a b :=
   (le_iff_sub_nonneg a b).mpr h
 
-private theorem le_of_sq_le_sq_nonneg {a b : R} (ha : le 0 a) (hb : le 0 b)
-    (hsq : le (a * a) (b * b)) : le a b := by
-  rcases lt_trichotomy a b with hlt | heq | hgt
-  · exact Or.inl hlt
-  · exact Or.inr heq
-  · exfalso
-    have hpos1 : 0 < a - b := (sub_pos_iff a b).mpr hgt
-    have hpos2 : 0 < a + b := add_pos_of_nonneg_of_pos ha (lt_of_le_of_lt hb hgt) |> fun h => by
-      rw [add_comm]; exact add_pos_of_nonneg_of_pos hb (lt_of_le_of_lt hb hgt)
-    have hdiff : 0 < a * a - b * b := by
-      rw [show a * a - b * b = (a - b) * (a + b) by poly_ring_r]
-      exact mul_pos hpos1 hpos2
-    exact not_lt_of_le_ord hsq ((sub_pos_iff _ _).mp hdiff)
-
 private theorem lt_of_sq_lt_sq_nonneg {a b : R} (hb : le 0 b) (hsq : a * a < b * b) : a < b := by
   rcases lt_trichotomy a b with hlt | heq | hgt
   · exact hlt
@@ -695,11 +660,6 @@ private theorem lt_of_sq_lt_sq_nonneg {a b : R} (hb : le 0 b) (hsq : a * a < b *
       rw [show a * a - b * b = (a - b) * (a + b) by poly_ring_r]
       exact mul_pos hpos1 hpos2
     exact lt_asymm hsq ((sub_pos_iff _ _).mp hdiff)
-
-private theorem natCast_le_natCast {m n : Nat} (h : m ≤ n) : le (natCast m : R) (natCast n) := by
-  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le h
-  rw [natCast_add, le_iff_sub_nonneg, show (natCast m + natCast d : R) - natCast m = natCast d by poly_ring_r]
-  exact natCast_nonneg d
 
 /-- **`grover_quadratic_slope_lower_bound`**:
     Over any `[LinearOrderedCommRing R]` with `0 ≤ p`, throughout the monotone window
@@ -730,7 +690,7 @@ theorem grover_quadratic_slope_lower_bound {p : R} (hp : le 0 p) :
               rw [Nat.mul_add, ← Nat.mul_assoc, ← Nat.mul_assoc]
       have hmono_nat : 2 * t * (t + 1) ≤ 2 * (t + 1) * (t + 2) := by omega
       have hwin_t : le (natCast (2 * t * (t + 1)) * p) 1 :=
-        le_trans (mul_le_mul_of_nonneg_right_ord (natCast_le_natCast hmono_nat) hp) hwin
+        le_trans (mul_le_mul_of_nonneg_right_ord (natCast_le hmono_nat) hp) hwin
       obtain ⟨hb0, hb1, hblo, ha0, ha1, halo⟩ := grover_quadratic_slope_lower_bound hp t hwin_t
       have hab_nonneg : le 0 (groverCoeffA p t + groverCoeffB p t) := add_nonneg ha0 hb0
       have hab_le : le (groverCoeffA p t + groverCoeffB p t) (natCast (2 * (t + 1))) := by
@@ -782,7 +742,7 @@ theorem grover_quadratic_slope_lower_bound {p : R} (hp : le 0 p) :
         rw [le_iff_sub_nonneg, show (1 - natCast (2 * t * (t + 1)) * p) -
             (1 - natCast (2 * (t + 1) * (t + 2)) * p) =
             (natCast (2 * (t + 1) * (t + 2)) - natCast (2 * t * (t + 1))) * p by poly_ring_r]
-        exact mul_nonneg (sub_nonneg_of_le (natCast_le_natCast hmono_nat)) hp
+        exact mul_nonneg (sub_nonneg_of_le (natCast_le hmono_nat)) hp
       have halo' : le (natCast (2 * (t + 1) + 1) * (1 - natCast (2 * (t + 1) * (t + 2)) * p))
           (groverCoeffA p (t + 1)) := by
         rw [ha_eq]
@@ -807,7 +767,7 @@ theorem grover_half_window_linear_amplitude {p : R} (hp : le 0 p) (t : Nat)
     le (natCast ((2 * t + 1) * (2 * t + 1)) * p)
       (natCast 4 * (p * (groverCoeffA p t * groverCoeffA p t))) := by
   have hwin2 : le (natCast (2 * t * (t + 1)) * p) 1 := by
-    refine le_trans (mul_le_mul_of_nonneg_right_ord (natCast_le_natCast ?_) hp) hwin
+    refine le_trans (mul_le_mul_of_nonneg_right_ord (natCast_le ?_) hp) hwin
     exact Nat.mul_le_mul_right (t + 1) (by omega)
   have hslope := (grover_quadratic_slope_lower_bound hp t hwin2).2.2.2.2.2
   have h1 : le (1 : R) (natCast 2 * (1 - natCast (2 * t * (t + 1)) * p)) := by
@@ -1212,7 +1172,7 @@ theorem grover_vs_classical_or_quadratic_gap (m : Nat) :
     (∀ (T : Nat) (D : Int) (f : BoolCubeFn (4 ^ m)),
       0 < D →
       3 * f (fun _ => false) ≤ D →
-      (∀ i : Fin (4 ^ m), 2 * D ≤ 3 * f (singleMask i)) →
+      (∀ i : Fin (4 ^ m), 2 * D ≤ 3 * f (stdBasisBool i)) →
       (∀ (x : Fin (4 ^ m) → Bool) (i : Fin (4 ^ m)),
         ((4 ^ m : Nat) : Int) * ((f (flipBit x i) - f x).natAbs : Int) ≤ 4 * T * 2 ^ 0 * D) →
       4 ^ m ≤ 12 * T) := by
@@ -1269,7 +1229,7 @@ theorem grover_vs_classical_or_quadratic_gap_pos_steps (m : Nat) (hm : 1 ≤ m) 
     (∀ (T : Nat) (D : Int) (f : BoolCubeFn (4 ^ m)),
       0 < D →
       3 * f (fun _ => false) ≤ D →
-      (∀ i : Fin (4 ^ m), 2 * D ≤ 3 * f (singleMask i)) →
+      (∀ i : Fin (4 ^ m), 2 * D ≤ 3 * f (stdBasisBool i)) →
       (∀ (x : Fin (4 ^ m) → Bool) (i : Fin (4 ^ m)),
         ((4 ^ m : Nat) : Int) * ((f (flipBit x i) - f x).natAbs : Int) ≤ 4 * T * 2 ^ 0 * D) →
       4 ^ m ≤ 12 * T) := by
@@ -1581,13 +1541,6 @@ theorem subquadratic_capp_oracle_derandomizes_and_separates
   ⟨hderand.1, hderand.2.1, (subquadratic_bqp_disallow_or_circuit_lower_bound hW).1 hsim⟩
 
 /-! ### Part 2B: Tseitin Variable-Blowup Ceiling on `#k-SAT` -/
-
-/-- Constructive zero-axiom strict monotonicity of `2 ^ ·`. -/
-private theorem two_pow_lt_two_pow {a b : Nat} (h : a < b) : 2 ^ a < 2 ^ b := by
-  have h1 : 2 ^ (a + 1) ≤ 2 ^ b := Nat.pow_le_pow_right (by decide) (Nat.succ_le_of_lt h)
-  have h2 : 2 ^ a < 2 ^ (a + 1) := by
-    rw [Nat.pow_succ]; have := Nat.two_pow_pos a; omega
-  exact Nat.lt_of_lt_of_le h2 h1
 
 /-- Constructive integer floor square root `⌊√k⌋` (`Classical.choice`-free):
     returns the largest `r ≤ k` with `r * r ≤ k`. -/
@@ -2965,37 +2918,6 @@ theorem quantum_hypothesis_approx_count_bound (N d t : Nat) (ht : 1 ≤ t)
       2 ^ (t / (2 * k)) * (q * D) ^ N ≤ 2 ^ N * (q * D) ^ N := by
     simpa only [Nat.mul_assoc, Nat.mul_comm (2 ^ (t / (2 * k))), Nat.mul_left_comm] using hnat
   exact Nat.le_of_mul_le_mul_right hreord hqDN_pos
-
-/-- Union-bound helper for `List.filter (fun v => H.any (P · v))`. -/
-private theorem filter_any_length_le_sum {α β : Type} (L : List β) (H : List α) (P : α → β → Bool)
-    (B : Nat) (hB : ∀ h ∈ H, (L.filter (P h)).length ≤ B) :
-    (L.filter (fun v => H.any (fun h => P h v))).length ≤ H.length * B := by
-  induction H with
-  | nil =>
-      have : L.filter (fun _ => false) = [] := by
-        induction L with
-        | nil => rfl
-        | cons _ _ ih => simp [List.filter, ih]
-      simp [this]
-  | cons h hs ih =>
-      have hpred : (fun v => (h :: hs).any (fun h' => P h' v)) =
-          (fun v => P h v || hs.any (fun h' => P h' v)) :=
-        funext (fun _ => List.any_cons)
-      rw [hpred]
-      have hsplit : ∀ U : List β,
-          (U.filter (fun v => P h v || hs.any (fun h' => P h' v))).length ≤
-            (U.filter (P h)).length + (U.filter (fun v => hs.any (fun h' => P h' v))).length := by
-        intro U
-        induction U with
-        | nil => simp
-        | cons u us ihu =>
-            cases hp1 : P h u <;> cases hp2 : hs.any (fun h' => P h' u) <;>
-              simp [List.filter, hp1, hp2] <;> omega
-      have h1 := hB h (List.mem_cons_self ..)
-      have h2 := ih (fun h' hh' => hB h' (List.mem_cons_of_mem h hh'))
-      simp only [List.length_cons, Nat.succ_mul]
-      have := hsplit L
-      omega
 
 /-- **`agg_theorem_3_1_union_bound_density`** (`AGG+21` Theorem 3.1 Largeness / Density Core):
     Given any list `H` of candidate Boolean hypotheses on `N = 2^n` points and advantage count `t ≥ 1`

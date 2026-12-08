@@ -498,8 +498,8 @@ theorem dyadic_efi_marginals_matrix_bridge :
       (Matrix.diagonal d * Matrix.of PvPCore.rhoPlus0).trace =
       (Matrix.diagonal d * Matrix.of PvPCore.rhoBell1).trace := by
     intro d
-    have hd_mat : Matrix.diagonal d = Matrix.of (PvPCore.diagObsMat d) := by
-      ext i j; simp [Matrix.diagonal, PvPCore.diagObsMat]
+    have hd_mat : Matrix.diagonal d = Matrix.of (PvPCore.diagMat d) := by
+      ext i j; simp [Matrix.diagonal, PvPCore.diagMat]
     rw [hd_mat, ← pvp_matMul_eq_matrix_mul, ← pvp_matMul_eq_matrix_mul,
         ← pvp_matTrace_eq_matrix_trace, ← pvp_matTrace_eq_matrix_trace,
         PvPCore.matTrace_mul_diagObsMat, PvPCore.matTrace_mul_diagObsMat]

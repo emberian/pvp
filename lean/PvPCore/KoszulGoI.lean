@@ -13,14 +13,6 @@ namespace PvPCore
 
 open CommRingOps
 
-private theorem matMul_neg_left {m k n : Nat} {R : Type} [CommRingOps R]
-    (A : Mat m k R) (B : Mat k n R) : matMul (matNeg A) B = matNeg (matMul A B) := by
-  funext i j; simp only [matMul, matNeg, ← finSum_neg]; exact finSum_congr (fun _ => neg_mul _ _)
-
-private theorem matMul_neg_right {m k n : Nat} {R : Type} [CommRingOps R]
-    (A : Mat m k R) (B : Mat k n R) : matMul A (matNeg B) = matNeg (matMul A B) := by
-  funext i j; simp only [matMul, matNeg, ← finSum_neg]; exact finSum_congr (fun _ => mul_neg _ _)
-
 /-! ### Section 1: `Z_2`-Graded Super-Matrices, Parity Involution, Supercommutator, & Supertrace -/
 
 /-- Parity sign `(-1)^b` (`false = +1`, `true = -1`). -/
@@ -139,26 +131,16 @@ end GradedMatrixAlgebra
 
 section OrderedParityIff
 variable {R : Type} [LinearOrderedCommRing R]
-private theorem noTwoTorsion_ordered (x : R) (hx : x + x = 0) : x = 0 := by
-  rcases LinearOrderedCommRing.lt_trichotomy x 0 with hn | h0 | hp
-  · have hpos := (LinearOrderedCommRing.neg_pos_iff x).mpr hn
-    have hsum := LinearOrderedCommRing.add_pos hpos hpos
-    have hneg0 : -x + -x = 0 := by calc -x + -x = -(x + x) := by poly_ring_r
-      _ = 0 := by rw [hx, neg_zero]
-    rw [hneg0] at hsum; exact absurd hsum (LinearOrderedCommRing.lt_irrefl 0)
-  · exact h0
-  · have hsum := LinearOrderedCommRing.add_pos hp hp
-    rw [hx] at hsum; exact absurd hsum (LinearOrderedCommRing.lt_irrefl 0)
 
 /-- Exact parity-involution characterization `IsEvenMat π A ↔ P A = A P` over any `LinearOrderedCommRing`. -/
 theorem isEvenMat_iff_comm_parityDiag {m : Nat} (π : Fin m → Bool) (A : Mat m m R) :
     IsEvenMat π A ↔ matMul (parityDiag π) A = matMul A (parityDiag π) :=
-  isEvenMat_iff_comm_parityDiag_of_noTwoTorsion noTwoTorsion_ordered π A
+  isEvenMat_iff_comm_parityDiag_of_noTwoTorsion (fun _ => eq_zero_of_add_self_eq_zero) π A
 
 /-- Exact parity-involution characterization `IsOddMat π A ↔ P A = -A P` over any `LinearOrderedCommRing`. -/
 theorem isOddMat_iff_anticomm_parityDiag {m : Nat} (π : Fin m → Bool) (A : Mat m m R) :
     IsOddMat π A ↔ matMul (parityDiag π) A = matNeg (matMul A (parityDiag π)) :=
-  isOddMat_iff_anticomm_parityDiag_of_noTwoTorsion noTwoTorsion_ordered π A
+  isOddMat_iff_anticomm_parityDiag_of_noTwoTorsion (fun _ => eq_zero_of_add_self_eq_zero) π A
 end OrderedParityIff
 
 section GradingClosureAndSuperTrace
@@ -316,16 +298,13 @@ private theorem mat_prod_ext {m1 m2 n1 n2 : Nat} {α : Type} {M N : Mat (m1 * m2
       N (encodePair (i, j)) (encodePair (i', j'))) : M = N := by
   funext r c; rw [← encodePair_splitFinProd r, ← encodePair_splitFinProd c]; exact h _ _ _ _
 
-private theorem finSum_cast_eq {a b : Nat} {R : Type} [Zero R] [Add R]
-    (h : a = b) (g : Fin b → R) : finSum g = finSum (fun x : Fin a => g (Fin.cast h x)) := by subst h; rfl
-
 private theorem finSum_prod {m1 m2 : Nat} {R : Type} [CommRingOps R] (f : Fin (m1 * m2) → R) :
     finSum f = finSum (fun i : Fin m1 => finSum (fun j : Fin m2 => f (encodePair (i, j)))) := by
   induction m1 with
   | zero => exact finSum_eq_zero (fun idx => Fin.elim0 (Fin.cast (Nat.zero_mul m2) idx))
   | succ m1 ih =>
       have hmul : m1 * m2 + m2 = (m1 + 1) * m2 := (Nat.succ_mul m1 m2).symm
-      rw [finSum_cast_eq hmul f, finSum_split]; simp only [finSum]
+      rw [← finSum_cast_eq hmul f, finSum_split]; simp only [finSum]
       rw [ih (fun x : Fin (m1 * m2) => f (Fin.cast hmul (Fin.castAdd m2 x)))]; congr 1
 
 def tensorParity {m1 m2 : Nat} (π1 : Fin m1 → Bool) (π2 : Fin m2 → Bool) (idx : Fin (m1 * m2)) : Bool :=
@@ -781,12 +760,6 @@ local macro "gauss_ring" : tactic =>
       try simp only [Gauss.zero_re, Gauss.zero_im, Gauss.one_re, Gauss.one_im, Gauss.add_re, Gauss.add_im,
         Gauss.neg_re, Gauss.neg_im, Gauss.sub_re, Gauss.sub_im, Gauss.mul_re, Gauss.mul_im];
       try poly_ring_r))))
-private theorem finSum2_eq {R : Type} [CommRingOps R] (f : Fin 2 → R) : finSum f = f 0 + f 1 := by
-  rw [finSum_succ, finSum_succ]; change f 0 + (f 1 + 0) = f 0 + f 1; poly_ring_r
-private theorem finSum4_eq {R : Type} [CommRingOps R] (f : Fin 4 → R) :
-    finSum f = f ⟨0, by decide⟩ + f ⟨1, by decide⟩ + f ⟨2, by decide⟩ + f ⟨3, by decide⟩ := by
-  rw [finSum_succ, finSum_succ, finSum_succ, finSum_succ]
-  change f ⟨0, by decide⟩ + (f ⟨1, by decide⟩ + (f ⟨2, by decide⟩ + (f ⟨3, by decide⟩ + 0))) = _; poly_ring_r
 
 /-! #### 2-Mode Fock Parity, 4-Majorana Jordan-Wigner Algebra, & 4-Majorana Logical Qubit -/
 

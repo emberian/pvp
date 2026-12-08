@@ -522,7 +522,7 @@ def gva_ip2Tau0_case1 : Fin 4 → Bool := gva_bitVec4OfMask 11
 
 /-- **Subsystem 7 Golden Vectors (`gva_catalytic_ip2_vectors`)**:
     Locks the exact `(τ, acc)` state after Pass 1 (`CNOT`), Pass 2 (`Toffoli`), Pass 3 (`CNOT`),
-    and Pass 4 (`Toffoli`), plus `tci_fourPassCatIP2` and `tci_ip2`, across two `N = 4`
+    and Pass 4 (`Toffoli`), plus `tci_fourPassCatIP2` and `bitVecDot`, across two `N = 4`
     trajectories (`IP_2 = false` and `IP_2 = true`). -/
 theorem gva_catalytic_ip2_vectors :
     let s1_0 := tci_passCNOT gva_ip2X_case0 (gva_ip2Tau0_case0, false)
@@ -542,7 +542,7 @@ theorem gva_catalytic_ip2_vectors :
     gva_maskOfBitVec4 s4_0.1 = 6 ∧ s4_0.2 = false ∧
     s4_0.1 = gva_ip2Tau0_case0 ∧
     sfull_0 = s4_0 ∧
-    tci_ip2 gva_ip2X_case0 gva_ip2Y_case0 = false ∧
+    bitVecDot gva_ip2X_case0 gva_ip2Y_case0 = false ∧
     -- Case 1: P1=(8, false), P2=(8, true), P3=(11, true), P4=(11, true), ip2=true
     gva_maskOfBitVec4 s1_1.1 = 8 ∧ s1_1.2 = false ∧
     gva_maskOfBitVec4 s2_1.1 = 8 ∧ s2_1.2 = true ∧
@@ -550,7 +550,7 @@ theorem gva_catalytic_ip2_vectors :
     gva_maskOfBitVec4 s4_1.1 = 11 ∧ s4_1.2 = true ∧
     s4_1.1 = gva_ip2Tau0_case1 ∧
     sfull_1 = s4_1 ∧
-    tci_ip2 gva_ip2X_case1 gva_ip2Y_case1 = true := by
+    bitVecDot gva_ip2X_case1 gva_ip2Y_case1 = true := by
   decide
 
 /-! ### Section 8: Umbrella Golden-Vector Assurance Conjunction -/
@@ -569,8 +569,8 @@ theorem gva_all_golden_vectors_assured :
      gva_packJet4 (kfj_jetAction gva_glMatA4 gva_jetF4) = 5191) ∧
     (hpw_weight (hpw_isingDroplet 3 4 2) = 8 ∧
      hpw_weight (hpw_coboundary (hpw_isingDroplet 3 4 2)) = 24) ∧
-    (tci_ip2 gva_ip2X_case0 gva_ip2Y_case0 = false ∧
-     tci_ip2 gva_ip2X_case1 gva_ip2Y_case1 = true) :=
+    (bitVecDot gva_ip2X_case0 gva_ip2Y_case0 = false ∧
+     bitVecDot gva_ip2X_case1 gva_ip2Y_case1 = true) :=
   ⟨⟨gva_gf16_gf32_kloosterman_vectors.2.2.2.2.2.2.2.2.2.1,
     gva_gf16_gf32_kloosterman_vectors.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩,
    ⟨gva_permuted_robp_convention_vector.2.2.2.1,

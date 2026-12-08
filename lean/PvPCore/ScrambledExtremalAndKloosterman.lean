@@ -47,100 +47,36 @@ open CommRingOps
 
 /-! ### Section 1: F_2 Matrix Transposes, Cube-Sum Bijections, and Non-Negative Sum Helpers -/
 
-/-- Matrix transpose over `F_2`. -/
-abbrev sek_matTranspose := @transposeF2
-
-/-- Adjoint identity `<A x, y> = <x, A^T y>` over `F_2`. -/
-theorem sek_bitVecDot_matVecF2 {r c : Nat} (A : Fin r → Fin c → Bool)
-    (x : Fin c → Bool) (y : Fin r → Bool) :
-    bitVecDot (matVecF2 A x) y = bitVecDot x (matVecF2 (sek_matTranspose A) y) :=
-  matVecF2_transpose_dot A x y
-
 /-- Left and right inverses of an `n x n` matrix over `F_2` transpose to mutually inverse
     matrices `(A^T, A_inv^T)`. -/
 theorem sek_matVecF2_comp_transpose {n : Nat}
     (A Ainv : Fin n → Fin n → Bool)
     (hLeft : ∀ z, matVecF2 Ainv (matVecF2 A z) = z)
     (hRight : ∀ z, matVecF2 A (matVecF2 Ainv z) = z) :
-    (∀ w, matVecF2 (sek_matTranspose A) (matVecF2 (sek_matTranspose Ainv) w) = w) ∧
-    (∀ w, matVecF2 (sek_matTranspose Ainv) (matVecF2 (sek_matTranspose A) w) = w) := by
+    (∀ w, matVecF2 (transposeF2 A) (matVecF2 (transposeF2 Ainv) w) = w) ∧
+    (∀ w, matVecF2 (transposeF2 Ainv) (matVecF2 (transposeF2 A) w) = w) := by
   constructor
   · intro w
     funext i
-    rw [← bitVecDot_singleMask_left i (matVecF2 (sek_matTranspose A) (matVecF2 (sek_matTranspose Ainv) w)),
-        ← bitVecDot_singleMask_left i w]
-    rw [← sek_bitVecDot_matVecF2, ← sek_bitVecDot_matVecF2, hLeft]
+    rw [← bitVecDot_stdBasis_left i (matVecF2 (transposeF2 A) (matVecF2 (transposeF2 Ainv) w)),
+        ← bitVecDot_stdBasis_left i w]
+    rw [← matVecF2_transpose_dot, ← matVecF2_transpose_dot, hLeft]
   · intro w
     funext i
-    rw [← bitVecDot_singleMask_left i (matVecF2 (sek_matTranspose Ainv) (matVecF2 (sek_matTranspose A) w)),
-        ← bitVecDot_singleMask_left i w]
-    rw [← sek_bitVecDot_matVecF2, ← sek_bitVecDot_matVecF2, hRight]
-
-/-- Constructive bijection invariance of `cubeSum` over any `CommRingOps R`, using only
-    Kronecker-delta double summation (no `Classical.choice`). -/
-theorem sek_cubeSum_bijection {R : Type} [CommRingOps R] {N : Nat}
-    (φ φInv : (Fin N → Bool) → (Fin N → Bool))
-    (hL : ∀ x, φInv (φ x) = x) (hR : ∀ y, φ (φInv y) = y)
-    (g : (Fin N → Bool) → R) :
-    cubeSum (fun x => g (φ x)) = cubeSum g := by
-  have h1 : cubeSum (fun x => g (φ x)) =
-      cubeSum (fun x => cubeSum (fun y => if y = φ x then g y else 0)) := by
-    apply w3ef_cubeSum_congr; intro x
-    have hpt : (fun y : Fin N → Bool => if y = φ x then g y else 0) =
-        (fun y : Fin N → Bool => if y = φ x then g (φ x) else 0) := by
-      funext y
-      by_cases hy : y = φ x
-      · subst hy; rfl
-      · simp only [hy, ↓reduceIte]
-    rw [hpt, w3ef_cubeSum_single]
-  rw [h1, w3ef_cubeSum_comm]
-  apply w3ef_cubeSum_congr; intro y
-  have h2 : (fun x : Fin N → Bool => if y = φ x then g y else 0) =
-      (fun x : Fin N → Bool => if x = φInv y then g y else 0) := by
-    funext x
-    by_cases hxy : x = φInv y
-    · subst hxy
-      simp only [hR y, ↓reduceIte]
-    · have hne : y ≠ φ x := by
-        intro heq; apply hxy
-        rw [heq, hL x]
-      simp only [hxy, hne, ↓reduceIte]
-  rw [h2, w3ef_cubeSum_single]
-
-/-- Non-negativity of an integer square `x * x`. -/
-theorem sek_int_mul_self_nonneg (x : Int) : 0 ≤ x * x := by
-  by_cases h : 0 ≤ x
-  · exact Int.mul_nonneg h h
-  · have hn : 0 ≤ -x := by omega
-    have hm := Int.mul_nonneg hn hn
-    rw [Int.neg_mul_neg] at hm
-    exact hm
+    rw [← bitVecDot_stdBasis_left i (matVecF2 (transposeF2 Ainv) (matVecF2 (transposeF2 A) w)),
+        ← bitVecDot_stdBasis_left i w]
+    rw [← matVecF2_transpose_dot, ← matVecF2_transpose_dot, hRight]
 
 /-- An integer square vanishes iff the integer vanishes. -/
 theorem sek_int_mul_self_eq_zero {x : Int} (h : x * x = 0) : x = 0 := by
   rcases Int.mul_eq_zero.mp h with hx | hx <;> exact hx
 
-/-- Translation invariance of `cubeSum` under `x ↦ x ⊕ b`. -/
-theorem sek_cubeSum_translate {R : Type} [CommRingOps R] {N : Nat}
-    (b : Fin N → Bool) (g : (Fin N → Bool) → R) :
-    cubeSum (fun x => g (vecXor x b)) = cubeSum g :=
-  sek_cubeSum_bijection (fun x => vecXor x b) (fun x => vecXor x b)
-    (fun x => vecXor_cancel_right x b) (fun y => vecXor_cancel_right y b) g
-
-/-- Left scalar multiplication distributes out of `cubeSum`. -/
-theorem sek_cubeSum_mul_left {R : Type} [CommRingOps R] {N : Nat}
-    (c : R) (f : (Fin N → Bool) → R) :
-    cubeSum (fun x => c * f x) = c * cubeSum f := by
-  have hc : (fun x => c * f x) = (fun x => f x * c) := by
-    funext x; exact mul_comm c (f x)
-  rw [hc, w3ef_cubeSum_mul_right, mul_comm]
-
 /-- Non-negativity of `cubeSum` for pointwise non-negative integer functions. -/
 theorem sek_cubeSum_nonneg {N : Nat} {f : (Fin N → Bool) → Int}
     (h : ∀ x, 0 ≤ f x) : 0 ≤ cubeSum f := by
-  have h0 : cubeSum (fun _ : Fin N → Bool => (0 : Int)) = 0 := w3ef_cubeSum_zero
+  have h0 : cubeSum (fun _ : Fin N → Bool => (0 : Int)) = 0 := cubeSum_zero_const
   rw [← h0]
-  exact w3ef_cubeSum_le_cubeSum h
+  exact cubeSum_le_cubeSum_int h
 
 /-- If a pointwise non-negative integer `cubeSum` vanishes, every summand vanishes. -/
 theorem sek_eq_zero_of_cubeSum_nonneg_eq_zero :
@@ -245,7 +181,7 @@ def sek_scrambledFn {n : Nat} (f : (Fin n → Bool) → Bool)
 def sek_scrambledDual {n : Nat} (fDual : (Fin n → Bool) → Bool)
     (Ainv : Fin n → Fin n → Bool) (b c : Fin n → Bool) (d : Bool) : (Fin n → Bool) → Bool :=
   fun w =>
-    let y := matVecF2 (sek_matTranspose Ainv) (vecXor w c)
+    let y := matVecF2 (transposeF2 Ainv) (vecXor w c)
     xor (xor (fDual y) (bitVecDot b y)) d
 
 /-- **General Affine-Scrambled + Affine-Modulated Bent Dual Transformation**:
@@ -271,9 +207,9 @@ theorem sek_affine_scrambled_bent_dual {m : Nat}
     intro x; simp only [φ, φInv, hRight, vecXor_cancel_right]
   have hφR : ∀ z, φ (φInv z) = z := by
     intro z; simp only [φ, φInv, vecXor_cancel_right, hLeft]
-  let y : Fin (m + m) → Bool := matVecF2 (sek_matTranspose Ainv) (vecXor w c)
+  let y : Fin (m + m) → Bool := matVecF2 (transposeF2 Ainv) (vecXor w c)
   unfold w3ef_walshUnnorm
-  rw [← sek_cubeSum_bijection φ φInv hφL hφR]
+  rw [← cubeSum_bijection φ φInv hφL hφR]
   have hterm : (fun x : Fin (m + m) → Bool =>
       bsign (bitVecDot (φ x) w) * bsign (sek_scrambledFn f A b c d (φ x))) =
       (fun x : Fin (m + m) → Bool =>
@@ -286,11 +222,11 @@ theorem sek_affine_scrambled_bent_dual {m : Nat}
         xor (bitVecDot x y) (bitVecDot b y) := by
       rw [bitVecDot_comm c (φ x), ← bitVecDot_xor_right (φ x) w c]
       dsimp only [φ, y]
-      rw [sek_bitVecDot_matVecF2, bitVecDot_xor_left]
-    rw [w3ef_bsign_xor, w3ef_bsign_xor, w3ef_bsign_xor]
+      rw [matVecF2_transpose_dot, bitVecDot_xor_left]
+    rw [bsign_xor, bsign_xor, bsign_xor]
     have hcombine : bsign (bitVecDot (φ x) w) * bsign (bitVecDot c (φ x)) =
         bsign (bitVecDot x y) * bsign (bitVecDot b y) := by
-      rw [← w3ef_bsign_xor, hdot, w3ef_bsign_xor]
+      rw [← bsign_xor, hdot, bsign_xor]
     calc bsign (bitVecDot (φ x) w) * (bsign (f x) * bsign (bitVecDot c (φ x)) * bsign d)
         = (bsign (bitVecDot (φ x) w) * bsign (bitVecDot c (φ x))) * (bsign (f x) * bsign d) := by
             poly_ring_r
@@ -298,14 +234,14 @@ theorem sek_affine_scrambled_bent_dual {m : Nat}
             rw [hcombine]
       _ = bsign (bitVecDot b y) * bsign d * (bsign (bitVecDot x y) * bsign (f x)) := by
             poly_ring_r
-  rw [hterm, sek_cubeSum_mul_left]
+  rw [hterm, cubeSum_mul_left]
   change bsign (xor (bitVecDot b y) d) * w3ef_walshUnnorm (fun x => bsign (f x)) y = _
   rw [hDual y]
   unfold sek_scrambledDual
   dsimp only
   change bsign (xor (bitVecDot b y) d) * (bsign (fDual y) * ((2 ^ m : Nat) : Int)) =
     bsign (xor (xor (fDual y) (bitVecDot b y)) d) * ((2 ^ m : Nat) : Int)
-  rw [w3ef_bsign_xor, w3ef_bsign_xor, w3ef_bsign_xor]
+  rw [bsign_xor, bsign_xor, bsign_xor]
   poly_ring_r
 
 /-! ### Section 3: Automatic Parseval Coset-Balance and Coordinate-Free Single-Query Break -/
@@ -325,7 +261,7 @@ theorem sek_walsh_on_dual_plane {m : Nat} (F : (Fin (m + m) → Bool) → Bool)
     (hLeft : ∀ z, matVecF2 Einv (matVecF2 E z) = z)
     (hRight : ∀ z, matVecF2 E (matVecF2 Einv z) = z)
     (z0 : Fin (m + m) → Bool) (l t : Fin m → Bool) :
-    let w := matVecF2 (sek_matTranspose Einv) (appendVec l t)
+    let w := matVecF2 (transposeF2 Einv) (appendVec l t)
     w3ef_walshUnnorm (fun z => bsign (F z)) w =
       bsign (bitVecDot z0 w) *
         cubeSum (fun v : Fin m → Bool => bsign (bitVecDot v t) * sek_planeCosetSum F E z0 l v) := by
@@ -337,7 +273,7 @@ theorem sek_walsh_on_dual_plane {m : Nat} (F : (Fin (m + m) → Bool) → Bool)
   have hφR : ∀ z, φ (φInv z) = z := by
     intro z; simp only [φ, φInv, hRight, vecXor_cancel_left]
   unfold w3ef_walshUnnorm
-  rw [← sek_cubeSum_bijection φ φInv hφL hφR]
+  rw [← cubeSum_bijection φ φInv hφL hφR]
   have hsplit : (fun uv : Fin (m + m) → Bool => bsign (bitVecDot (φ uv) w) * bsign (F (φ uv))) =
       (fun uv : Fin (m + m) → Bool =>
         bsign (bitVecDot z0 w) *
@@ -349,7 +285,7 @@ theorem sek_walsh_on_dual_plane {m : Nat} (F : (Fin (m + m) → Bool) → Bool)
     have hdot : bitVecDot (φ uv) w =
         xor (bitVecDot z0 w) (xor (bitVecDot l (splitLeft uv)) (bitVecDot (splitRight uv) t)) := by
       dsimp only [φ, w]
-      rw [bitVecDot_xor_left, sek_bitVecDot_matVecF2]
+      rw [bitVecDot_xor_left, matVecF2_transpose_dot]
       have htrans := (sek_matVecF2_comp_transpose E Einv hLeft hRight).1 (appendVec l t)
       rw [htrans]
       have hd2 : bitVecDot uv (appendVec l t) =
@@ -357,16 +293,16 @@ theorem sek_walsh_on_dual_plane {m : Nat} (F : (Fin (m + m) → Bool) → Bool)
         conv => lhs; rw [← huv]
         rw [sek_bitVecDot_appendVec, bitVecDot_comm (splitLeft uv) l]
       rw [hd2]
-    rw [huv, hdot, w3ef_bsign_xor, w3ef_bsign_xor, w3ef_bsign_xor]
+    rw [huv, hdot, bsign_xor, bsign_xor, bsign_xor]
     poly_ring_r
-  rw [hsplit, sek_cubeSum_mul_left,
+  rw [hsplit, cubeSum_mul_left,
       cubeSum_appendVec (fun u v =>
         bsign (bitVecDot v t) *
           bsign (xor (F (vecXor z0 (matVecF2 E (appendVec u v)))) (bitVecDot l u))),
-      w3ef_cubeSum_comm]
+      cubeSum_comm]
   congr 1
-  apply w3ef_cubeSum_congr; intro v
-  rw [sek_cubeSum_mul_left]
+  apply cubeSum_congr; intro v
+  rw [cubeSum_mul_left]
   rfl
 
 /-- **Automatic Parseval Coset-Balance Lemma**:
@@ -383,35 +319,35 @@ theorem sek_bent_affine_on_m_plane_forces_other_cosets_balanced {m : Nat}
     (hRight : ∀ z, matVecF2 E (matVecF2 Einv z) = z)
     (z0 : Fin (m + m) → Bool) (α : Bool) (l : Fin m → Bool)
     (hAff : ∀ u : Fin m → Bool,
-      F (vecXor z0 (matVecF2 E (appendVec u vecZero))) = xor α (bitVecDot l u)) :
-    ∀ v : Fin m → Bool, v ≠ vecZero → sek_planeCosetSum F E z0 l v = 0 := by
+      F (vecXor z0 (matVecF2 E (appendVec u zeroVec))) = xor α (bitVecDot l u)) :
+    ∀ v : Fin m → Bool, v ≠ zeroVec → sek_planeCosetSum F E z0 l v = 0 := by
   let C : (Fin m → Bool) → Int := sek_planeCosetSum F E z0 l
   -- Step 1: Compute ∑_{t ∈ F_2^m} W_F(E^{-T}(l, t))^2 = 2^m * 2^{2m} directly from bentness.
   have hRHS : cubeSum (fun t : Fin m → Bool =>
-      w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (sek_matTranspose Einv) (appendVec l t)) *
-      w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (sek_matTranspose Einv) (appendVec l t))) =
+      w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (transposeF2 Einv) (appendVec l t)) *
+      w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (transposeF2 Einv) (appendVec l t))) =
       ((2 ^ m : Nat) : Int) * (((2 ^ m : Nat) : Int) * ((2 ^ m : Nat) : Int)) := by
     have hsq : (fun t : Fin m → Bool =>
-        w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (sek_matTranspose Einv) (appendVec l t)) *
-        w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (sek_matTranspose Einv) (appendVec l t))) =
+        w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (transposeF2 Einv) (appendVec l t)) *
+        w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (transposeF2 Einv) (appendVec l t))) =
         (fun _ : Fin m → Bool => ((2 ^ m : Nat) : Int) * ((2 ^ m : Nat) : Int)) := by
       funext t
       rw [hDual]
-      calc bsign (fDual (matVecF2 (sek_matTranspose Einv) (appendVec l t))) * ((2 ^ m : Nat) : Int) *
-            (bsign (fDual (matVecF2 (sek_matTranspose Einv) (appendVec l t))) * ((2 ^ m : Nat) : Int))
-          = (bsign (fDual (matVecF2 (sek_matTranspose Einv) (appendVec l t))) *
-              bsign (fDual (matVecF2 (sek_matTranspose Einv) (appendVec l t)))) *
+      calc bsign (fDual (matVecF2 (transposeF2 Einv) (appendVec l t))) * ((2 ^ m : Nat) : Int) *
+            (bsign (fDual (matVecF2 (transposeF2 Einv) (appendVec l t))) * ((2 ^ m : Nat) : Int))
+          = (bsign (fDual (matVecF2 (transposeF2 Einv) (appendVec l t))) *
+              bsign (fDual (matVecF2 (transposeF2 Einv) (appendVec l t)))) *
             (((2 ^ m : Nat) : Int) * ((2 ^ m : Nat) : Int)) := by poly_ring_r
-        _ = ((2 ^ m : Nat) : Int) * ((2 ^ m : Nat) : Int) := by rw [w3ef_bsign_mul_self, one_mul]
+        _ = ((2 ^ m : Nat) : Int) * ((2 ^ m : Nat) : Int) := by rw [bsign_mul_self, one_mul]
     rw [hsq, w3ef_cubeSum_const_int]
   -- Step 2: Evaluate the same sum by Parseval orthogonality on `t`: it equals `2^m * ∑_v C(v)^2`.
   have hLHS : cubeSum (fun t : Fin m → Bool =>
-      w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (sek_matTranspose Einv) (appendVec l t)) *
-      w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (sek_matTranspose Einv) (appendVec l t))) =
+      w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (transposeF2 Einv) (appendVec l t)) *
+      w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (transposeF2 Einv) (appendVec l t))) =
       ((2 ^ m : Nat) : Int) * cubeSum (fun v : Fin m → Bool => C v * C v) := by
     have hexp : (fun t : Fin m → Bool =>
-        w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (sek_matTranspose Einv) (appendVec l t)) *
-        w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (sek_matTranspose Einv) (appendVec l t))) =
+        w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (transposeF2 Einv) (appendVec l t)) *
+        w3ef_walshUnnorm (fun z => bsign (F z)) (matVecF2 (transposeF2 Einv) (appendVec l t))) =
         (fun t : Fin m → Bool =>
           cubeSum (fun v1 : Fin m → Bool =>
             cubeSum (fun v2 : Fin m → Bool =>
@@ -419,49 +355,49 @@ theorem sek_bent_affine_on_m_plane_forces_other_cosets_balanced {m : Nat}
       funext t
       rw [sek_walsh_on_dual_plane F E Einv hLeft hRight z0 l t]
       let s := cubeSum (fun v : Fin m → Bool => bsign (bitVecDot v t) * C v)
-      have hsign : (bsign (bitVecDot z0 (matVecF2 (sek_matTranspose Einv) (appendVec l t))) * s) *
-          (bsign (bitVecDot z0 (matVecF2 (sek_matTranspose Einv) (appendVec l t))) * s) = s * s := by
-        calc (bsign (bitVecDot z0 (matVecF2 (sek_matTranspose Einv) (appendVec l t))) * s) *
-              (bsign (bitVecDot z0 (matVecF2 (sek_matTranspose Einv) (appendVec l t))) * s)
-            = (bsign (bitVecDot z0 (matVecF2 (sek_matTranspose Einv) (appendVec l t))) *
-                bsign (bitVecDot z0 (matVecF2 (sek_matTranspose Einv) (appendVec l t)))) * (s * s) := by
+      have hsign : (bsign (bitVecDot z0 (matVecF2 (transposeF2 Einv) (appendVec l t))) * s) *
+          (bsign (bitVecDot z0 (matVecF2 (transposeF2 Einv) (appendVec l t))) * s) = s * s := by
+        calc (bsign (bitVecDot z0 (matVecF2 (transposeF2 Einv) (appendVec l t))) * s) *
+              (bsign (bitVecDot z0 (matVecF2 (transposeF2 Einv) (appendVec l t))) * s)
+            = (bsign (bitVecDot z0 (matVecF2 (transposeF2 Einv) (appendVec l t))) *
+                bsign (bitVecDot z0 (matVecF2 (transposeF2 Einv) (appendVec l t)))) * (s * s) := by
                   poly_ring_r
-          _ = s * s := by rw [w3ef_bsign_mul_self, one_mul]
-      change (bsign (bitVecDot z0 (matVecF2 (sek_matTranspose Einv) (appendVec l t))) * s) *
-          (bsign (bitVecDot z0 (matVecF2 (sek_matTranspose Einv) (appendVec l t))) * s) = _
+          _ = s * s := by rw [bsign_mul_self, one_mul]
+      change (bsign (bitVecDot z0 (matVecF2 (transposeF2 Einv) (appendVec l t))) * s) *
+          (bsign (bitVecDot z0 (matVecF2 (transposeF2 Einv) (appendVec l t))) * s) = _
       rw [hsign]
       dsimp only [s]
-      rw [← w3ef_cubeSum_mul_right]
-      apply w3ef_cubeSum_congr; intro v1
-      rw [← sek_cubeSum_mul_left]
-      apply w3ef_cubeSum_congr; intro v2
-      rw [bitVecDot_xor_right, w3ef_bsign_xor, bitVecDot_comm t v1, bitVecDot_comm t v2]
+      rw [← cubeSum_mul_right]
+      apply cubeSum_congr; intro v1
+      rw [← cubeSum_mul_left]
+      apply cubeSum_congr; intro v2
+      rw [bitVecDot_xor_right, bsign_xor, bitVecDot_comm t v1, bitVecDot_comm t v2]
       poly_ring_r
-    rw [hexp, w3ef_cubeSum_comm]
+    rw [hexp, cubeSum_comm]
     have hinner : (fun v1 : Fin m → Bool =>
         cubeSum (fun t : Fin m → Bool =>
           cubeSum (fun v2 : Fin m → Bool =>
             bsign (bitVecDot t (vecXor v1 v2)) * (C v1 * C v2)))) =
         (fun v1 : Fin m → Bool => ((2 ^ m : Nat) : Int) * (C v1 * C v1)) := by
       funext v1
-      rw [w3ef_cubeSum_comm]
+      rw [cubeSum_comm]
       have horth : (fun v2 : Fin m → Bool =>
           cubeSum (fun t : Fin m → Bool => bsign (bitVecDot t (vecXor v1 v2)) * (C v1 * C v2))) =
           (fun v2 : Fin m → Bool => if v2 = v1 then ((2 ^ m : Nat) : Int) * (C v1 * C v1) else 0) := by
         funext v2
-        rw [w3ef_cubeSum_mul_right, w3ef_cubeSum_bsign_dot]
+        rw [cubeSum_mul_right, w3ef_cubeSum_bsign_dot]
         by_cases h12 : v2 = v1
         · subst h12
           rw [vecXor_self]
           simp only [↓reduceIte]
-        · have hne : vecXor v1 v2 ≠ vecZero := by
+        · have hne : vecXor v1 v2 ≠ zeroVec := by
             intro hz; apply h12
             have := congrArg (fun q => vecXor v1 q) hz
             rw [vecXor_cancel_left, vecXor_zero_right] at this
             exact this
           simp only [h12, hne, ↓reduceIte, zero_mul]
-      rw [horth, w3ef_cubeSum_single]
-    rw [hinner, sek_cubeSum_mul_left]
+      rw [horth, cubeSum_single]
+    rw [hinner, cubeSum_mul_left]
   -- Step 3: Cancel `2^m > 0` to obtain `∑_v C(v)^2 = (2^m)^2`.
   have hsum_sq : cubeSum (fun v : Fin m → Bool => C v * C v) =
       ((2 ^ m : Nat) : Int) * ((2 ^ m : Nat) : Int) := by
@@ -472,46 +408,46 @@ theorem sek_bent_affine_on_m_plane_forces_other_cosets_balanced {m : Nat}
       rw [← hLHS, hRHS]
     exact Int.eq_of_mul_eq_mul_left hpos heq
   -- Step 4: The `v = 0` coset already contributes `C(0)^2 = (2^m)^2`.
-  have hC0 : C vecZero = bsign α * ((2 ^ m : Nat) : Int) := by
+  have hC0 : C zeroVec = bsign α * ((2 ^ m : Nat) : Int) := by
     dsimp only [C]
     unfold sek_planeCosetSum
     have hc : (fun u : Fin m → Bool =>
-        bsign (xor (F (vecXor z0 (matVecF2 E (appendVec u vecZero)))) (bitVecDot l u))) =
+        bsign (xor (F (vecXor z0 (matVecF2 E (appendVec u zeroVec)))) (bitVecDot l u))) =
         (fun _ : Fin m → Bool => bsign α) := by
       funext u
       rw [hAff u]
       cases α <;> cases bitVecDot l u <;> rfl
     rw [hc, w3ef_cubeSum_const_int, mul_comm]
-  have hC0_sq : C vecZero * C vecZero = ((2 ^ m : Nat) : Int) * ((2 ^ m : Nat) : Int) := by
+  have hC0_sq : C zeroVec * C zeroVec = ((2 ^ m : Nat) : Int) * ((2 ^ m : Nat) : Int) := by
     rw [hC0]
     calc bsign α * ((2 ^ m : Nat) : Int) * (bsign α * ((2 ^ m : Nat) : Int))
         = (bsign α * bsign α) * (((2 ^ m : Nat) : Int) * ((2 ^ m : Nat) : Int)) := by poly_ring_r
-      _ = ((2 ^ m : Nat) : Int) * ((2 ^ m : Nat) : Int) := by rw [w3ef_bsign_mul_self, one_mul]
+      _ = ((2 ^ m : Nat) : Int) * ((2 ^ m : Nat) : Int) := by rw [bsign_mul_self, one_mul]
   -- Step 5: Split out `v = 0` and deduce `C(v)^2 = 0`, hence `C(v) = 0`, for all `v ≠ 0`.
   have hsplit_zero : cubeSum (fun v : Fin m → Bool => C v * C v) =
-      C vecZero * C vecZero +
-      cubeSum (fun v : Fin m → Bool => if v = vecZero then 0 else C v * C v) := by
+      C zeroVec * C zeroVec +
+      cubeSum (fun v : Fin m → Bool => if v = zeroVec then 0 else C v * C v) := by
     have hpt : (fun v : Fin m → Bool => C v * C v) =
         (fun v : Fin m → Bool =>
-          (if v = vecZero then C vecZero * C vecZero else 0) +
-          (if v = vecZero then 0 else C v * C v)) := by
+          (if v = zeroVec then C zeroVec * C zeroVec else 0) +
+          (if v = zeroVec then 0 else C v * C v)) := by
       funext v
-      by_cases hv : v = vecZero
+      by_cases hv : v = zeroVec
       · subst hv; simp only [↓reduceIte, Int.add_zero]
       · simp only [hv, ↓reduceIte, Int.zero_add]
-    rw [hpt, cubeSum_add, w3ef_cubeSum_single]
-  have hrest_zero : cubeSum (fun v : Fin m → Bool => if v = vecZero then 0 else C v * C v) = 0 := by
-    have h1 : C vecZero * C vecZero +
-        cubeSum (fun v : Fin m → Bool => if v = vecZero then 0 else C v * C v) =
-        C vecZero * C vecZero + 0 := by
+    rw [hpt, cubeSum_add, cubeSum_single]
+  have hrest_zero : cubeSum (fun v : Fin m → Bool => if v = zeroVec then 0 else C v * C v) = 0 := by
+    have h1 : C zeroVec * C zeroVec +
+        cubeSum (fun v : Fin m → Bool => if v = zeroVec then 0 else C v * C v) =
+        C zeroVec * C zeroVec + 0 := by
       rw [← hsplit_zero, hsum_sq, ← hC0_sq, Int.add_zero]
     exact Int.add_left_cancel h1
   intro v hv
-  have hnn : ∀ x : Fin m → Bool, 0 ≤ (if x = vecZero then (0 : Int) else C x * C x) := by
+  have hnn : ∀ x : Fin m → Bool, 0 ≤ (if x = zeroVec then (0 : Int) else C x * C x) := by
     intro x
-    by_cases hx : x = vecZero
+    by_cases hx : x = zeroVec
     · simp only [hx, ↓reduceIte]; exact Int.le_refl 0
-    · simp only [hx, ↓reduceIte]; exact sek_int_mul_self_nonneg (C x)
+    · simp only [hx, ↓reduceIte]; exact int_mul_self_nonneg (C x)
   have hterm0 := sek_eq_zero_of_cubeSum_nonneg_eq_zero hnn hrest_zero v
   simp only [hv, ↓reduceIte] at hterm0
   exact sek_int_mul_self_eq_zero hterm0
@@ -533,8 +469,8 @@ theorem sek_secret_flat_m_plane_single_query_break {m : Nat}
     (hRight : ∀ z, matVecF2 E (matVecF2 Einv z) = z)
     (z0 : Fin (m + m) → Bool) (α : Bool) (l : Fin m → Bool)
     (hAff : ∀ u : Fin m → Bool,
-      F (vecXor z0 (matVecF2 E (appendVec u vecZero))) = xor α (bitVecDot l u)) :
-    let yStar := matVecF2 (sek_matTranspose Einv) (appendVec l vecZero)
+      F (vecXor z0 (matVecF2 E (appendVec u zeroVec))) = xor α (bitVecDot l u)) :
+    let yStar := matVecF2 (transposeF2 Einv) (appendVec l zeroVec)
     fDual yStar = xor α (bitVecDot z0 yStar) ∧
     σ = xor (xor α (bitVecDot z0 yStar)) (G yStar) := by
   intro yStar
@@ -542,30 +478,30 @@ theorem sek_secret_flat_m_plane_single_query_break {m : Nat}
     F fDual hDual E Einv hLeft hRight z0 α l hAff
   have hW : w3ef_walshUnnorm (fun z => bsign (F z)) yStar =
       bsign (xor α (bitVecDot z0 yStar)) * ((2 ^ m : Nat) : Int) := by
-    have h0 := sek_walsh_on_dual_plane F E Einv hLeft hRight z0 l vecZero
+    have h0 := sek_walsh_on_dual_plane F E Einv hLeft hRight z0 l zeroVec
     dsimp only at h0
     change w3ef_walshUnnorm (fun z => bsign (F z)) yStar = _ at h0
     rw [h0]
     have hcos : (fun v : Fin m → Bool =>
-        bsign (bitVecDot v vecZero) * sek_planeCosetSum F E z0 l v) =
+        bsign (bitVecDot v zeroVec) * sek_planeCosetSum F E z0 l v) =
         (fun v : Fin m → Bool =>
-          if v = vecZero then bsign α * ((2 ^ m : Nat) : Int) else 0) := by
+          if v = zeroVec then bsign α * ((2 ^ m : Nat) : Int) else 0) := by
       funext v
-      by_cases hv : v = vecZero
+      by_cases hv : v = zeroVec
       · subst hv
-        have hb0 : bsign (bitVecDot (vecZero (v := m)) vecZero) = 1 := by
+        have hb0 : bsign (bitVecDot (zeroVec (n := m)) zeroVec) = 1 := by
           rw [bitVecDot_zero_right]; rfl
         simp only [↓reduceIte, hb0, one_mul]
         unfold sek_planeCosetSum
         have hc : (fun u : Fin m → Bool =>
-            bsign (xor (F (vecXor z0 (matVecF2 E (appendVec u vecZero)))) (bitVecDot l u))) =
+            bsign (xor (F (vecXor z0 (matVecF2 E (appendVec u zeroVec)))) (bitVecDot l u))) =
             (fun _ : Fin m → Bool => bsign α) := by
           funext u
           rw [hAff u]
           cases α <;> cases bitVecDot l u <;> rfl
         rw [hc, w3ef_cubeSum_const_int, mul_comm]
       · simp only [hv, ↓reduceIte, hbal v hv, mul_zero]
-    rw [hcos, w3ef_cubeSum_single, w3ef_bsign_xor]
+    rw [hcos, cubeSum_single, bsign_xor]
     poly_ring_r
   have hd := hDual yStar
   rw [hW] at hd
@@ -734,10 +670,10 @@ theorem sek_gl_second_derivative_kernel_covariance {n : Nat} (f : (Fin n → Boo
     (w3ef_degLe 3 f →
       (∀ r u v z : Fin n → Bool,
         deriv3 (sek_scrambledFn f A b c d) r u v z =
-          deriv3 f (matVecF2 A r) (matVecF2 A u) (matVecF2 A v) vecZero) ∧
+          deriv3 f (matVecF2 A r) (matVecF2 A u) (matVecF2 A v) zeroVec) ∧
       (∀ r u : Fin n → Bool,
-        (∀ v : Fin n → Bool, deriv3 (sek_scrambledFn f A b c d) r u v vecZero = false) ↔
-        (∀ v' : Fin n → Bool, deriv3 f (matVecF2 A r) (matVecF2 A u) v' vecZero = false))) := by
+        (∀ v : Fin n → Bool, deriv3 (sek_scrambledFn f A b c d) r u v zeroVec = false) ↔
+        (∀ v' : Fin n → Bool, deriv3 f (matVecF2 A r) (matVecF2 A u) v' zeroVec = false))) := by
   have h2 : ∀ u v z : Fin n → Bool,
       deriv2 (sek_scrambledFn f A b c d) u v z =
         deriv2 f (matVecF2 A u) (matVecF2 A v) (vecXor (matVecF2 A z) b) := by
@@ -749,7 +685,7 @@ theorem sek_gl_second_derivative_kernel_covariance {n : Nat} (f : (Fin n → Boo
   intro hdeg3
   have h3 : ∀ r u v z : Fin n → Bool,
       deriv3 (sek_scrambledFn f A b c d) r u v z =
-        deriv3 f (matVecF2 A r) (matVecF2 A u) (matVecF2 A v) vecZero := by
+        deriv3 f (matVecF2 A r) (matVecF2 A u) (matVecF2 A v) zeroVec := by
     intro r u v z
     let dirs : Fin 3 → Fin n → Bool := fun i =>
       match i.val with
@@ -758,10 +694,10 @@ theorem sek_gl_second_derivative_kernel_covariance {n : Nat} (f : (Fin n → Boo
       | _ => r
     have hcov := sek_gl_iterDeriv_covariant_ge_2 1 f A b c d dirs z
     have hshift := w3ef_iterDeriv_top_shift_invariant hdeg3 (vecXor (matVecF2 A z) b)
-      (fun i => matVecF2 A (dirs i)) vecZero
+      (fun i => matVecF2 A (dirs i)) zeroVec
     rw [w3ef_iterDeriv_translate, vecXor_zero_left] at hshift
     change w3ef_iterDeriv 3 (sek_scrambledFn f A b c d) dirs z =
-      w3ef_iterDeriv 3 f (fun i => matVecF2 A (dirs i)) vecZero
+      w3ef_iterDeriv 3 f (fun i => matVecF2 A (dirs i)) zeroVec
     rw [hcov, hshift]
   refine ⟨h3, ?_⟩
   intro r u
@@ -777,7 +713,7 @@ theorem sek_gl_second_derivative_kernel_covariance {n : Nat} (f : (Fin n → Boo
 /-- Top-degree `m`-linear derivative form `T_F(v_0, ..., v_{m-1}) = D_{v_0} ⋯ D_{v_{m-1}} F(0)`. -/
 def sek_topForm {n : Nat} (m : Nat) (F : (Fin n → Bool) → Bool)
     (dirs : Fin m → Fin n → Bool) : Bool :=
-  w3ef_iterDeriv m F dirs vecZero
+  w3ef_iterDeriv m F dirs zeroVec
 
 /-- Extended derivation algebra predicate on an `m`-form `T`:
     `⨁_{j : Fin m} T(v_0, ..., B v_j, ..., v_{m-1}) = c ∧ T(v_0, ..., v_{m-1})`. -/
@@ -807,9 +743,9 @@ theorem sek_gl_extDerivAlgebra_covariance {n m : Nat} (hm : 2 ≤ m)
         sek_topForm (r + 2) f (fun i => matVecF2 A (dirs i)) := by
     intro dirs
     unfold sek_topForm
-    rw [sek_gl_iterDeriv_covariant_ge_2 r f A b cMask d dirs vecZero,
+    rw [sek_gl_iterDeriv_covariant_ge_2 r f A b cMask d dirs zeroVec,
         matVecF2_zero, vecXor_zero_left]
-    have hshift := w3ef_iterDeriv_top_shift_invariant hdeg b (fun i => matVecF2 A (dirs i)) vecZero
+    have hshift := w3ef_iterDeriv_top_shift_invariant hdeg b (fun i => matVecF2 A (dirs i)) zeroVec
     rw [w3ef_iterDeriv_translate, vecXor_zero_left] at hshift
     exact hshift
   have hconj : ∀ v : Fin n → Bool,
@@ -1107,7 +1043,7 @@ theorem sek_kloosterman16_pure_weil_bound :
         if i = j then 16 else 0) ∧
     (∀ α u v : Fin 16,
       (u ≠ sek_traceVec16 α ∨ v.val ≠ 0) →
-      w3ef_abs (sek_kloosterman16_pure α u v) ≤ 8) := by
+      intAbs (sek_kloosterman16_pure α u v) ≤ 8) := by
   have h1 : ∀ i j : Fin 16,
       finSum (fun k : Fin 16 => sek_k16_base4_tab i k * sek_k16_base4_tab j k) =
         if i = j then 16 else 0 := by decide
@@ -1115,11 +1051,11 @@ theorem sek_kloosterman16_pure_weil_bound :
       finSum (fun k : Fin 16 => sek_k16_bent4_tab i k * sek_k16_bent4_tab j k) =
         if i = j then 16 else 0 := by decide
   have hbase_weil : ∀ u v : Fin 16, (u.val ≠ 0 ∨ v.val ≠ 0) →
-      w3ef_abs (sek_k16_base4_tab u v) ≤ 2 := by decide
+      intAbs (sek_k16_base4_tab u v) ≤ 2 := by decide
   refine ⟨h1, h2, ?_⟩
   intro α u v hne
-  rw [sek_kloosterman16_pure_eq_shift, sek_kloosterman16_base_eq_tab, w3ef_abs_mul]
-  have h4 : w3ef_abs 4 = 4 := rfl
+  rw [sek_kloosterman16_pure_eq_shift, sek_kloosterman16_base_eq_tab, intAbs_mul]
+  have h4 : intAbs 4 = 4 := rfl
   rw [h4]
   have hne' : (sek_xor16 u (sek_traceVec16 α)).val ≠ 0 ∨ v.val ≠ 0 := by
     cases hne with
@@ -1220,8 +1156,8 @@ theorem sek_quad4_nonneg_of_sylvester {M : Fin 4 → Fin 4 → Int}
     poly_ring_r
   have hQ2_nn : 0 ≤ Q2 := by
     have hrhs : 0 ≤ L2 * L2 + p3 * (v3 * v3) := by
-      have h1 := sek_int_mul_self_nonneg L2
-      have h2 := Int.mul_nonneg (show 0 ≤ p3 by omega) (sek_int_mul_self_nonneg v3)
+      have h1 := int_mul_self_nonneg L2
+      have h2 := Int.mul_nonneg (show 0 ≤ p3 by omega) (int_mul_self_nonneg v3)
       omega
     have hmul : 0 ≤ r22 * Q2 := by rw [hstep3]; exact hrhs
     by_cases h : 0 ≤ Q2
@@ -1230,7 +1166,7 @@ theorem sek_quad4_nonneg_of_sylvester {M : Fin 4 → Fin 4 → Int}
       rw [Int.mul_neg] at hneg; omega
   have hQ1_nn : 0 ≤ Q1 := by
     have hrhs : 0 ≤ L1 * L1 + Q2 := by
-      have h1 := sek_int_mul_self_nonneg L1
+      have h1 := int_mul_self_nonneg L1
       omega
     have hmul : 0 ≤ q11 * Q1 := by rw [hstep2]; exact hrhs
     by_cases h : 0 ≤ Q1
@@ -1239,7 +1175,7 @@ theorem sek_quad4_nonneg_of_sylvester {M : Fin 4 → Fin 4 → Int}
       rw [Int.mul_neg] at hneg; omega
   have hQ0_mul : 0 ≤ m00 * sek_quad4 M v := by
     rw [hstep1]
-    have h1 := sek_int_mul_self_nonneg L0
+    have h1 := int_mul_self_nonneg L0
     omega
   by_cases h : 0 ≤ sek_quad4 M v
   · exact h

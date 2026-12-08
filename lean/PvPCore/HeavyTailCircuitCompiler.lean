@@ -97,7 +97,7 @@ theorem hadamardCount_eq_zero_of_toffoliOnly {n : Nat} {c : CircuitCode n}
 
 /-- Computational-basis bit-vector action of a single `{X, CNOT, Toffoli}` gate. -/
 def toffoliGateAction {n : Nat} : GateCode n → (Fin n → Bool) → (Fin n → Bool)
-  | .pauliX q, x => toggleWireBit x q
+  | .pauliX q, x => flipBit x q
   | .cnot c t _, x => cnotBits c t x
   | .toffoli c1 c2 t _ _ _, x => toffoliBits c1 c2 t x
   | .hadamard _, x => x
@@ -111,7 +111,7 @@ def toffoliCircuitAction {n : Nat} : CircuitCode n → (Fin n → Bool) → (Fin
 theorem toffoliGateAction_involutive {n : Nat} (g : GateCode n) (x : Fin n → Bool) :
     toffoliGateAction g (toffoliGateAction g x) = x := by
   cases g with
-  | pauliX q => exact toggleWireBit_involutive x q
+  | pauliX q => exact flipBit_flipBit x q
   | cnot c t hne => exact cnotBits_involutive c t hne x
   | toffoli c1 c2 t _ h1t h2t => exact toffoliBits_involutive c1 c2 t h1t h2t x
   | hadamard _ => rfl
@@ -262,10 +262,10 @@ theorem boolXorMat_entry (b : Bool) (y x : Fin (2 ^ 1)) :
         rw [hf, basisIndex_basisBits]
       simp only [boolXorMat, Bool.false_eq_true, ↓reduceIte, matId, harg]
   | true =>
-      have harg : basisIndex (toggleWireBit (basisBits x) 0) =
+      have harg : basisIndex (flipBit (basisBits x) 0) =
           basisIndex (fun _ : Fin 1 => xor (basisBits x 0) true) := by
         apply congrArg basisIndex; funext i
-        have hi : i = 0 := Fin.ext (by omega); subst hi; simp [toggleWireBit]
+        have hi : i = 0 := Fin.ext (by omega); subst hi; simp [flipBit]
       have hgate := evalGateMat_of_toffoliGate (g := .pauliX (0 : Fin 1)) rfl
       simp only [boolXorMat, ↓reduceIte, hgate, intCastMat, involIntMat, toffoliGateAction, harg]
       by_cases hy : y = basisIndex (fun _ : Fin 1 => !(basisBits x 0))
@@ -329,17 +329,6 @@ theorem repeatCircuit_action {n : Nat} (k : Nat) (c : CircuitCode n) (x : Fin n 
   induction k generalizing x with
   | zero => rfl
   | succ k ih => simp only [repeatCircuit, toffoliCircuitAction_append, ih, htIter_succ_inside]
-
-theorem flatMap_length_le {α β : Type} (l : List α) (f : α → List β) (B : Nat)
-    (hB : ∀ a ∈ l, (f a).length ≤ B) :
-    (l.flatMap f).length ≤ l.length * B := by
-  induction l with
-  | nil => simp
-  | cons a tl ih =>
-      simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.succ_mul]
-      have ha := hB a List.mem_cons_self
-      have htl := ih (fun a' h => hB a' (List.mem_cons_of_mem a h))
-      omega
 
 /-- Master dispatch theorem for `List.flatMap` reversible lookup sweeps. -/
 theorem flatMap_dispatch_action {α : Type} [DecidableEq α] {n : Nat}
@@ -445,7 +434,7 @@ theorem mcxPosWires_action_on_zero_scratch {n : Nat} :
       (cs ++ sc ++ [t]).Nodup →
       (∀ s ∈ sc, x s = false) →
       toffoliCircuitAction (mcxPosWires cs sc t) x =
-        if cs.all x then toggleWireBit x t else x
+        if cs.all x then flipBit x t else x
   | [], _, t, x, _, _, _ => by simp [mcxPosWires, toffoliCircuitAction, toffoliGateAction]
   | [c0], sc, t, x, _, hnd, _ => by
       have hct : c0 ≠ t := by
@@ -490,9 +479,9 @@ theorem mcxPosWires_action_on_zero_scratch {n : Nat} :
       have hs0_ne_t : s0 ≠ t := fun heq => hs0_c.1 (heq ▸ by simp)
       let x1 := toffoliBits c0 c1 s0 x
       have hx1_s0 : x1 s0 = (x c0 && x c1) := by
-        unfold x1 toffoliBits; cases (x c0 && x c1) <;> simp [toggleWireBit, hs0_zero]
+        unfold x1 toffoliBits; cases (x c0 && x c1) <;> simp [flipBit, hs0_zero]
       have hx1_ne : ∀ w, w ≠ s0 → x1 w = x w := by
-        intro w hw; unfold x1 toffoliBits; cases (x c0 && x c1) <;> simp [toggleWireBit, hw]
+        intro w hw; unfold x1 toffoliBits; cases (x c0 && x c1) <;> simp [flipBit, hw]
       have hx1_zero : ∀ s ∈ srest, x1 s = false := fun s hs => by
         have hne : s ≠ s0 := fun heq => hs0_c.1 (heq ▸ by simp [hs])
         rw [hx1_ne s hne]; exact hzero s (List.mem_cons_of_mem s0 hs)
@@ -525,15 +514,15 @@ theorem mcxPosWires_action_on_zero_scratch {n : Nat} :
           have h01_true : (x c0 && x c1) = true := by
             simp only [List.all_cons, Bool.and_eq_true] at hall
             exact Bool.and_eq_true_iff.mpr ⟨hall.1, hall.2.1⟩
-          have htog_c0 : toggleWireBit x1 t c0 = x c0 := by
-            simp only [toggleWireBit, h0t, ↓reduceIte, hx1_ne c0 h0s]
-          have htog_c1 : toggleWireBit x1 t c1 = x c1 := by
-            simp only [toggleWireBit, h1t, ↓reduceIte, hx1_ne c1 h1s]
+          have htog_c0 : flipBit x1 t c0 = x c0 := by
+            simp only [flipBit, h0t, ↓reduceIte, hx1_ne c0 h0s]
+          have htog_c1 : flipBit x1 t c1 = x c1 := by
+            simp only [flipBit, h1t, ↓reduceIte, hx1_ne c1 h1s]
           simp only [toffoliBits, htog_c0, htog_c1, h01_true, ↓reduceIte]
           by_cases hws : w = s0
           · subst hws
-            simp only [toggleWireBit, hs0_ne_t, ↓reduceIte, hx1_s0, h01_true, Bool.not_true, hs0_zero]
-          · simp only [toggleWireBit, hws, ↓reduceIte]
+            simp only [flipBit, hs0_ne_t, ↓reduceIte, hx1_s0, h01_true, Bool.not_true, hs0_zero]
+          · simp only [flipBit, hws, ↓reduceIte]
             by_cases hwt : w = t
             · subst hwt; simp [hx1_ne w hws]
             · simp [hwt, hx1_ne w hws]
@@ -648,14 +637,14 @@ theorem polarityMaskWires_action {n : Nat} :
       have hnd_c := List.nodup_cons.mp hnd
       simp only [polarityMaskWires, Bool.false_eq_true, ↓reduceIte, toffoliCircuitAction,
         toffoliGateAction, hasNegCtrlBool, Bool.not_false, Bool.true_or]
-      rw [polarityMaskWires_action rest hnd_c.2 (toggleWireBit x w) u]
+      rw [polarityMaskWires_action rest hnd_c.2 (flipBit x w) u]
       by_cases huw : u = w
       · subst huw
         have hnotmem : ¬ ((u, false) ∈ rest) := fun hm =>
           hnd_c.1 (List.mem_map.mpr ⟨(u, false), hm, rfl⟩)
         rw [hasNegCtrlBool_eq_false_of_not_mem hnotmem]
-        simp [toggleWireBit]
-      · simp only [toggleWireBit, huw, ↓reduceIte]
+        simp [flipBit]
+      · simp only [flipBit, huw, ↓reduceIte]
 
 /-- Wire-level Barenco clean-ancilla Multi-Controlled NOT (`mcxCleanWires`). -/
 def mcxCleanWires {n : Nat} (ctrls : List (Fin n × Bool)) (scratch : List (Fin n)) (target : Fin n) :
@@ -690,7 +679,7 @@ theorem mcxCleanWires_action_on_zero_scratch {n : Nat}
     (hnd : (ctrls.map Prod.fst ++ scratch ++ [target]).Nodup)
     (hzero : ∀ s ∈ scratch, x s = false) :
     toffoliCircuitAction (mcxCleanWires ctrls scratch target) x =
-      if ctrlsMatchWires ctrls x then toggleWireBit x target else x := by
+      if ctrlsMatchWires ctrls x then flipBit x target else x := by
   have hnd_split := List.nodup_append.mp (by simpa [List.append_assoc] using hnd :
     (ctrls.map Prod.fst ++ (scratch ++ [target])).Nodup)
   have hnd_cs : (ctrls.map Prod.fst).Nodup := hnd_split.1
@@ -744,24 +733,24 @@ theorem mcxCleanWires_action_on_zero_scratch {n : Nat}
       simp only [↓reduceIte]
       have hcomm : ∀ (m : CircuitCode n) (z : Fin n → Bool),
           (∀ g ∈ m, ∃ q, g = .pauliX q ∧ q ≠ target) →
-          toffoliCircuitAction m (toggleWireBit z target) =
-            toggleWireBit (toffoliCircuitAction m z) target := by
+          toffoliCircuitAction m (flipBit z target) =
+            flipBit (toffoliCircuitAction m z) target := by
         intro m; induction m with
         | nil => intro _ _; rfl
         | cons g gs ihm =>
             intro z hpx
             obtain ⟨q, rfl, hqt⟩ := hpx g List.mem_cons_self
             simp only [toffoliCircuitAction, toffoliGateAction]
-            have hswap : toggleWireBit (toggleWireBit z target) q =
-                toggleWireBit (toggleWireBit z q) target := by
-              funext u; unfold toggleWireBit
+            have hswap : flipBit (flipBit z target) q =
+                flipBit (flipBit z q) target := by
+              funext u; unfold flipBit
               by_cases huq : u = q <;> by_cases hut : u = target
               · exact absurd (huq.symm.trans hut) hqt
               · subst huq; simp [hqt]
               · subst hut; simp [hqt.symm]
               · simp [huq, hut]
             rw [hswap]
-            exact ihm (toggleWireBit z q) (fun g' hg' => hpx g' (List.mem_cons_of_mem _ hg'))
+            exact ihm (flipBit z q) (fun g' hg' => hpx g' (List.mem_cons_of_mem _ hg'))
       rw [hcomm mask.reverse x1 (fun g hg => by
         obtain ⟨q, hq, hqmem⟩ := mem_polarityMaskWires ctrls g (List.mem_reverse.mp hg)
         exact ⟨q, hq, hdisj q hqmem target (List.mem_append_right scratch List.mem_cons_self)⟩)]
@@ -798,7 +787,7 @@ theorem mcxClean_action_on_zero_scratch {n : Nat}
     (hnd : (ctrls.map (fun rb => rb.1.wires 0) ++ scratch.map (fun r => r.wires 0) ++ [target.wires 0]).Nodup)
     (hzero : ∀ r ∈ scratch, x (r.wires 0) = false) :
     toffoliCircuitAction (mcxClean ctrls scratch target) x =
-      if ctrls.all (fun rb => x (rb.1.wires 0) == rb.2) then toggleWireBit x (target.wires 0) else x := by
+      if ctrls.all (fun rb => x (rb.1.wires 0) == rb.2) then flipBit x (target.wires 0) else x := by
   have hlen' : (ctrls.map (fun rb => (rb.1.wires 0, rb.2))).length ≤
       (scratch.map (fun r => r.wires 0)).length + 2 := by simp only [List.length_map]; omega
   have hmap : (ctrls.map (fun rb => (rb.1.wires 0, rb.2))).map Prod.fst =
@@ -819,9 +808,6 @@ theorem mcxClean_action_on_zero_scratch {n : Nat}
 
 /-! #### Reversible Register Reading, Swapping, Constant XOR, & Lookup-Table (`compileLutXor`) Primitives -/
 
-def readRegBits {k n : Nat} (reg : Fin k → Fin n) (x : Fin n → Bool) : Fin k → Bool :=
-  fun i => x (reg i)
-
 def regMatchPattern {k n : Nat} (reg : Fin k → Fin n) (pat : Fin k → Bool) : List (Fin n × Bool) :=
   (List.finRange k).map (fun i => (reg i, pat i))
 
@@ -834,12 +820,12 @@ theorem regMatchPattern_fst {k n : Nat} (reg : Fin k → Fin n) (pat : Fin k →
 
 theorem ctrlsMatchWires_regMatchPattern {k n : Nat} (reg : Fin k → Fin n)
     (pat : Fin k → Bool) (x : Fin n → Bool) :
-    ctrlsMatchWires (regMatchPattern reg pat) x = decide (readRegBits reg x = pat) := by
+    ctrlsMatchWires (regMatchPattern reg pat) x = decide (reindexBits reg x = pat) := by
   unfold ctrlsMatchWires regMatchPattern
-  by_cases h : readRegBits reg x = pat
+  by_cases h : reindexBits reg x = pat
   · rw [decide_eq_true h, List.all_eq_true]
     intro wb hwb; obtain ⟨i, _, rfl⟩ := List.mem_map.mp hwb
-    have hi := congrFun h i; simp [readRegBits] at hi; simp [hi]
+    have hi := congrFun h i; simp [reindexBits] at hi; simp [hi]
   · rw [decide_eq_false h]
     cases ha : ((List.finRange k).map (fun i => (reg i, pat i))).all (fun wb => x wb.1 == wb.2) with
     | false => rfl
@@ -909,22 +895,22 @@ theorem setRegBits_outside {m n : Nat} {reg : Fin m → Fin n} (val : Fin m → 
 
 theorem readRegBits_xorRegBits {m n : Nat} {reg : Fin m → Fin n} (hinj : Function.Injective reg)
     (val : Fin m → Bool) (x : Fin n → Bool) :
-    readRegBits reg (xorRegBits reg val x) = fun j => xor (readRegBits reg x j) (val j) :=
+    reindexBits reg (xorRegBits reg val x) = fun j => xor (reindexBits reg x j) (val j) :=
   funext (fun j => xorRegBits_apply hinj val x j)
 
 theorem readRegBits_xorRegBits_disjoint {k m n : Nat} {r1 : Fin k → Fin n} {r2 : Fin m → Fin n}
     (hdisj : ∀ i j, r2 j ≠ r1 i) (val : Fin m → Bool) (x : Fin n → Bool) :
-    readRegBits r1 (xorRegBits r2 val x) = readRegBits r1 x :=
+    reindexBits r1 (xorRegBits r2 val x) = reindexBits r1 x :=
   funext (fun i => xorRegBits_outside val x (fun j => hdisj i j))
 
 theorem readRegBits_setRegBits {m n : Nat} {reg : Fin m → Fin n} (hinj : Function.Injective reg)
     (val : Fin m → Bool) (x : Fin n → Bool) :
-    readRegBits reg (setRegBits reg val x) = val :=
+    reindexBits reg (setRegBits reg val x) = val :=
   funext (fun j => setRegBits_apply hinj val x j)
 
 theorem readRegBits_setRegBits_disjoint {k m n : Nat} {r1 : Fin k → Fin n} {r2 : Fin m → Fin n}
     (hdisj : ∀ i j, r2 j ≠ r1 i) (val : Fin m → Bool) (x : Fin n → Bool) :
-    readRegBits r1 (setRegBits r2 val x) = readRegBits r1 x :=
+    reindexBits r1 (setRegBits r2 val x) = reindexBits r1 x :=
   funext (fun i => setRegBits_outside val x (fun j => hdisj i j))
 
 theorem xorRegBits_involutive {m n : Nat} (reg : Fin m → Fin n)
@@ -967,7 +953,7 @@ theorem compileControlledXorMask_toffoliOnly {m n : Nat} (flag : Fin n)
 theorem compileControlledXorMask_length_le {m n : Nat} (flag : Fin n)
     (outReg : Fin m → Fin n) (val : Fin m → Bool) :
     (compileControlledXorMask flag outReg val).length ≤ m := by
-  have h := flatMap_length_le (List.finRange m)
+  have h := length_flatMap_le (List.finRange m)
     (fun j => if val j then mkCnot flag (outReg j) else []) 1
     (fun j _ => by
       cases val j
@@ -998,7 +984,7 @@ private theorem cnot_flatMap_action {m n : Nat} (flag : Fin n) (outReg : Fin m �
         | false => rfl
         | true =>
             simp only [↓reduceIte, mkCnot_action (hdisj j), cnotBits]
-            cases hf : x flag <;> simp [hf, toggleWireBit, hdisj j]
+            cases hf : x flag <;> simp [hf, flipBit, hdisj j]
       have hx1_w : ∀ u, x1 u =
           if u = outReg j then (if x flag then xor (x u) (val j) else x u) else x u := by
         intro u; dsimp only [x1]
@@ -1008,7 +994,7 @@ private theorem cnot_flatMap_action {m n : Nat} (flag : Fin n) (outReg : Fin m �
             by_cases hu : u = outReg j <;> cases x flag <;> simp [hu]
         | true =>
             simp only [↓reduceIte, mkCnot_action (hdisj j), cnotBits]
-            by_cases hu : u = outReg j <;> cases x flag <;> simp [hu, toggleWireBit]
+            by_cases hu : u = outReg j <;> cases x flag <;> simp [hu, flipBit]
       rw [cnot_flatMap_action flag outReg val hinj hdisj js hnd_c.2 x1 w, hx1_flag]
       cases hf : x flag with
       | false =>
@@ -1058,7 +1044,7 @@ theorem compileXorConst_toffoliOnly {m n : Nat} (outReg : Fin m → Fin n) (val 
 
 theorem compileXorConst_length_le {m n : Nat} (outReg : Fin m → Fin n) (val : Fin m → Bool) :
     (compileXorConst outReg val).length ≤ m := by
-  have h := flatMap_length_le (List.finRange m)
+  have h := length_flatMap_le (List.finRange m)
     (fun j => if val j then [GateCode.pauliX (outReg j)] else []) 1
     (fun j _ => by cases val j <;> simp)
   simpa [compileXorConst] using h
@@ -1084,7 +1070,7 @@ private theorem pauliX_flatMap_action {m n : Nat} (outReg : Fin m → Fin n)
             simp only [Bool.false_eq_true, ↓reduceIte, toffoliCircuitAction, Bool.bne_false]
             by_cases hu : u = outReg j <;> simp [hu]
         | true =>
-            simp only [↓reduceIte, toffoliCircuitAction, toffoliGateAction, toggleWireBit]
+            simp only [↓reduceIte, toffoliCircuitAction, toffoliGateAction, flipBit]
             by_cases hu : u = outReg j <;> simp [hu]
       rw [pauliX_flatMap_action outReg val hinj js hnd_c.2 x1 w]
       cases hfind : findRegIndex outReg w with
@@ -1130,10 +1116,10 @@ theorem compileSwapWire_action {n : Nat} {a b : Fin n} (hne : a ≠ b) (x : Fin 
   simp only [compileSwapWire, toffoliCircuitAction_append, mkCnot_action hne, mkCnot_action hne.symm]
   funext w
   by_cases hwa : w = a
-  · subst hwa; cases ha : x w <;> cases hb : x b <;> simp [cnotBits, toggleWireBit, ha, hb, hne]
+  · subst hwa; cases ha : x w <;> cases hb : x b <;> simp [cnotBits, flipBit, ha, hb, hne]
   · by_cases hwb : w = b
-    · subst hwb; cases ha : x a <;> cases hb : x w <;> simp [cnotBits, toggleWireBit, ha, hb, hne, hne.symm]
-    · cases ha : x a <;> cases hb : x b <;> simp [cnotBits, toggleWireBit, ha, hb, hwa, hwb, hne]
+    · subst hwb; cases ha : x a <;> cases hb : x w <;> simp [cnotBits, flipBit, ha, hb, hne, hne.symm]
+    · cases ha : x a <;> cases hb : x b <;> simp [cnotBits, flipBit, ha, hb, hwa, hwb, hne]
 
 /-- Register-wide SWAP of two disjoint `m`-bit registers `r1, r2` in `≤ 3 * m` CNOT gates. -/
 def compileSwapReg {m n : Nat} (r1 r2 : Fin m → Fin n) : CircuitCode n :=
@@ -1145,7 +1131,7 @@ theorem compileSwapReg_toffoliOnly {m n : Nat} (r1 r2 : Fin m → Fin n) :
 
 theorem compileSwapReg_length_le {m n : Nat} (r1 r2 : Fin m → Fin n) :
     (compileSwapReg r1 r2).length ≤ 3 * m := by
-  have h := flatMap_length_le (List.finRange m) (fun j => compileSwapWire (r1 j) (r2 j)) 3
+  have h := length_flatMap_le (List.finRange m) (fun j => compileSwapWire (r1 j) (r2 j)) 3
     (fun j _ => compileSwapWire_length_le (r1 j) (r2 j))
   simpa [compileSwapReg, Nat.mul_comm] using h
 
@@ -1200,10 +1186,10 @@ theorem compileSwapReg_action {m n : Nat} (r1 r2 : Fin m → Fin n)
     (h1 : Function.Injective r1) (h2 : Function.Injective r2)
     (hdisj : ∀ i j : Fin m, r1 i ≠ r2 j) (x : Fin n → Bool) :
     toffoliCircuitAction (compileSwapReg r1 r2) x =
-      setRegBits r1 (readRegBits r2 x) (setRegBits r2 (readRegBits r1 x) x) := by
+      setRegBits r1 (reindexBits r2 x) (setRegBits r2 (reindexBits r1 x) x) := by
   funext w; unfold compileSwapReg
   rw [swap_flatMap_action r1 r2 h1 h2 hdisj (List.finRange m) (List.nodup_finRange m) x w]
-  unfold setRegBits readRegBits
+  unfold setRegBits reindexBits
   cases findRegIndex r1 w with
   | some j => simp [memFinBool_finRange j]
   | none =>
@@ -1236,7 +1222,7 @@ theorem compileLutXor_toffoliOnly {k m n : Nat} (inReg : Fin k → Fin n) (outRe
 theorem compileLutXor_length_le {k m n : Nat} (inReg : Fin k → Fin n) (outReg : Fin m → Fin n)
     (flag : Fin n) (scratch : List (Fin n)) (F : (Fin k → Bool) → (Fin m → Bool)) :
     (compileLutXor inReg outReg flag scratch F).length ≤ 2 ^ k * (8 * k + m + 2) := by
-  have h := flatMap_length_le (List.finRange (2 ^ k))
+  have h := length_flatMap_le (List.finRange (2 ^ k))
     (fun idx =>
       let pat := basisBits idx
       let matchCirc := mcxCleanWires (regMatchPattern inReg pat) scratch flag
@@ -1262,9 +1248,9 @@ theorem compileLutXor_action {k m n : Nat} (inReg : Fin k → Fin n) (outReg : F
     (hflag0 : x flag = false)
     (hzero : ∀ s ∈ scratch, x s = false) :
     toffoliCircuitAction (compileLutXor inReg outReg flag scratch F) x =
-      xorRegBits outReg (F (readRegBits inReg x)) x := by
+      xorRegBits outReg (F (reindexBits inReg x)) x := by
   let Inv : (Fin n → Bool) → Prop := fun z => z flag = false ∧ ∀ s ∈ scratch, z s = false
-  let key : (Fin n → Bool) → Fin (2 ^ k) := fun z => basisIndex (readRegBits inReg z)
+  let key : (Fin n → Bool) → Fin (2 ^ k) := fun z => basisIndex (reindexBits inReg z)
   let body : Fin (2 ^ k) → CircuitCode n := fun idx =>
     let pat := basisBits idx
     let matchCirc := mcxCleanWires (regMatchPattern inReg pat) scratch flag
@@ -1283,36 +1269,36 @@ theorem compileLutXor_action {k m n : Nat} (inReg : Fin k → Fin n) (outReg : F
     body Inv key (fun idx z => xorRegBits outReg (F (basisBits idx)) z)
     (by
       intro idx _ z hz hkey
-      have hread : readRegBits inReg z = basisBits idx := by
+      have hread : reindexBits inReg z = basisBits idx := by
         rw [← hkey]; exact (basisBits_basisIndex _).symm
       dsimp only [body]
       simp only [toffoliCircuitAction_append]
       rw [mcxCleanWires_action_on_zero_scratch _ _ _ z (hbody_len _) (hbody_nd _) hz.2,
         ctrlsMatchWires_regMatchPattern, decide_eq_true hread]
       simp only [↓reduceIte]
-      have htf : toggleWireBit z flag flag = true := by simp [toggleWireBit, hz.1]
+      have htf : flipBit z flag flag = true := by simp [flipBit, hz.1]
       rw [compileControlledXorMask_action flag outReg (F (basisBits idx))
-        (toggleWireBit z flag) hout_inj hdisj_flag_out, htf]
+        (flipBit z flag) hout_inj hdisj_flag_out, htf]
       simp only [↓reduceIte]
-      let z2 := xorRegBits outReg (F (basisBits idx)) (toggleWireBit z flag)
+      let z2 := xorRegBits outReg (F (basisBits idx)) (flipBit z flag)
       have hz2_sc : ∀ s ∈ scratch, z2 s = false := fun s hs => by
         have hne : s ≠ flag := fun h => hflag_notin_sc (h ▸ hs)
         dsimp only [z2]; rw [xorRegBits_outside _ _ (fun j => hdisj_sc_out s hs j)]
-        simp [toggleWireBit, hne, hz.2 s hs]
-      have hz2_in : readRegBits inReg z2 = basisBits idx := by
+        simp [flipBit, hne, hz.2 s hs]
+      have hz2_in : reindexBits inReg z2 = basisBits idx := by
         dsimp only [z2]; rw [readRegBits_xorRegBits_disjoint hdisj_in_out]
-        funext i; simp [readRegBits, toggleWireBit, hflag_ne_in i, ← hread]
+        funext i; simp [reindexBits, flipBit, hflag_ne_in i, ← hread]
       rw [mcxCleanWires_action_on_zero_scratch _ _ _ z2 (hbody_len _) (hbody_nd _) hz2_sc,
         ctrlsMatchWires_regMatchPattern, decide_eq_true hz2_in]
       simp only [↓reduceIte]
-      have hfinal : toggleWireBit z2 flag = xorRegBits outReg (F (basisBits idx)) z := by
+      have hfinal : flipBit z2 flag = xorRegBits outReg (F (basisBits idx)) z := by
         funext w; dsimp only [z2]
         by_cases hwf : w = flag
         · subst hwf
-          simp only [toggleWireBit, ↓reduceIte,
+          simp only [flipBit, ↓reduceIte,
             xorRegBits_outside _ _ (fun j => (hdisj_flag_out j).symm)]
           simp [hz.1]
-        · simp only [toggleWireBit, hwf, ↓reduceIte, xorRegBits]
+        · simp only [flipBit, hwf, ↓reduceIte, xorRegBits]
       rw [hfinal]
       refine ⟨rfl, ⟨?_, ?_⟩, ?_⟩
       · rw [xorRegBits_outside _ _ (fun j => (hdisj_flag_out j).symm)]; exact hz.1
@@ -1321,7 +1307,7 @@ theorem compileLutXor_action {k m n : Nat} (inReg : Fin k → Fin n) (outReg : F
         rw [readRegBits_xorRegBits_disjoint hdisj_in_out, hread, basisIndex_basisBits])
     (by
       intro idx _ z hz hkey
-      have hne_read : readRegBits inReg z ≠ basisBits idx := fun heq =>
+      have hne_read : reindexBits inReg z ≠ basisBits idx := fun heq =>
         hkey (by dsimp only [key]; rw [heq, basisIndex_basisBits])
       dsimp only [body]
       simp only [toffoliCircuitAction_append]
@@ -1387,7 +1373,7 @@ theorem compileLocalBijection_action {k n : Nat} (reg tmpReg : Fin k → Fin n)
     (hflag0 : x flag = false)
     (hzero : ∀ s ∈ scratch, x s = false) :
     toffoliCircuitAction (compileLocalBijection reg tmpReg flag scratch f fInv) x =
-      setRegBits reg (f (readRegBits reg x)) x := by
+      setRegBits reg (f (reindexBits reg x)) x := by
   have hflag_ne_reg : ∀ i : Fin k, reg i ≠ flag := fun i heq =>
     (List.nodup_append.mp hnd_in).2.2 (reg i) (List.mem_append_left scratch (by simp [regWireList]))
       flag List.mem_cons_self heq
@@ -1399,12 +1385,12 @@ theorem compileLocalBijection_action {k n : Nat} (reg tmpReg : Fin k → Fin n)
     hdisj_reg_tmp hdisj_flag_tmp hdisj_sc_tmp hflag0 hzero,
     xorRegBits_eq_setRegBits_of_zero _ x htmp0,
     compileSwapReg_action reg tmpReg hreg_inj htmp_inj (fun i j => (hdisj_reg_tmp i j).symm)]
-  let x2 := setRegBits reg (readRegBits tmpReg (setRegBits tmpReg (f (readRegBits reg x)) x))
-      (setRegBits tmpReg (readRegBits reg (setRegBits tmpReg (f (readRegBits reg x)) x))
-        (setRegBits tmpReg (f (readRegBits reg x)) x))
-  have hx2_reg : readRegBits reg x2 = f (readRegBits reg x) := by
+  let x2 := setRegBits reg (reindexBits tmpReg (setRegBits tmpReg (f (reindexBits reg x)) x))
+      (setRegBits tmpReg (reindexBits reg (setRegBits tmpReg (f (reindexBits reg x)) x))
+        (setRegBits tmpReg (f (reindexBits reg x)) x))
+  have hx2_reg : reindexBits reg x2 = f (reindexBits reg x) := by
     dsimp only [x2]; rw [readRegBits_setRegBits hreg_inj, readRegBits_setRegBits htmp_inj]
-  have hx2_tmp : ∀ j : Fin k, x2 (tmpReg j) = readRegBits reg x j := fun j => by
+  have hx2_tmp : ∀ j : Fin k, x2 (tmpReg j) = reindexBits reg x j := fun j => by
     dsimp only [x2]
     rw [setRegBits_outside _ _ (fun i => (hdisj_reg_tmp i j).symm),
       setRegBits_apply htmp_inj, readRegBits_setRegBits_disjoint hdisj_reg_tmp]
@@ -1454,12 +1440,12 @@ def consReg {k n : Nat} (w : Fin n) (r : Fin k → Fin n) : Fin (k + 1) → Fin 
 
 theorem readRegBits_concatReg {k1 k2 n : Nat} (r1 : Fin k1 → Fin n) (r2 : Fin k2 → Fin n)
     (x : Fin n → Bool) :
-    readRegBits (concatReg r1 r2) x = joinBits (readRegBits r1 x) (readRegBits r2 x) := by
-  funext i; unfold readRegBits concatReg joinBits
+    reindexBits (concatReg r1 r2) x = joinBits (reindexBits r1 x) (reindexBits r2 x) := by
+  funext i; unfold reindexBits concatReg joinBits
   by_cases h : i.val < k1 <;> simp [h]
 
 theorem readRegBits_consReg {k n : Nat} (w : Fin n) (r : Fin k → Fin n) (x : Fin n → Bool) :
-    readRegBits (consReg w r) x = Fin.cases (x w) (readRegBits r x) := by
+    reindexBits (consReg w r) x = Fin.cases (x w) (reindexBits r x) := by
   funext i; refine Fin.cases rfl (fun j => rfl) i
 
 private theorem finRange_append_eq (k1 k2 : Nat) :
@@ -1596,24 +1582,24 @@ def readWindow3 {hBits c : Nat} (head : Fin hBits → Bool) (tau : Fin c → Boo
       | _ => match rightNeighborIdx c ⟨h, hh⟩ with | some j => tau j | none => false
   else fun _ => false
 
-/-- Flip bit `flipAddr` of catalytic tape `tau` iff `flipBit = true` and `flipAddr < c`. -/
+/-- Flip bit `flipAddr` of catalytic tape `tau` iff `doFlip = true` and `flipAddr < c`. -/
 def applyFlipBit {hBits c : Nat} (tau : Fin c → Bool)
-    (flipAddr : Fin hBits → Bool) (flipBit : Bool) : Fin c → Bool :=
-  if flipBit then
+    (flipAddr : Fin hBits → Bool) (doFlip : Bool) : Fin c → Bool :=
+  if doFlip then
     let idx := (basisIndex flipAddr).val
-    if h : idx < c then toggleWireBit tau ⟨idx, h⟩ else tau
+    if h : idx < c then flipBit tau ⟨idx, h⟩ else tau
   else tau
 
 theorem applyFlipBit_involutive {hBits c : Nat} (tau : Fin c → Bool)
-    (flipAddr : Fin hBits → Bool) (flipBit : Bool) :
-    applyFlipBit (applyFlipBit tau flipAddr flipBit) flipAddr flipBit = tau := by
+    (flipAddr : Fin hBits → Bool) (doFlip : Bool) :
+    applyFlipBit (applyFlipBit tau flipAddr doFlip) flipAddr doFlip = tau := by
   unfold applyFlipBit
-  cases flipBit with
+  cases doFlip with
   | false => rfl
   | true =>
       simp only [↓reduceIte]
       by_cases h : (basisIndex flipAddr).val < c
-      · simp only [h, ↓reduceDIte, toggleWireBit_involutive]
+      · simp only [h, ↓reduceDIte, flipBit_flipBit]
       · simp only [h, ↓reduceDIte]
 
 /-- **Oblivious Single-Bit Catalytic Read (`obliviousReadBit`)**:
@@ -1644,7 +1630,7 @@ theorem obliviousReadBit_length_le {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     (addrReg : Fin hBits → Fin n) (catReg : Fin c → Fin n)
     (idxMap : Fin c → Option (Fin c)) (dst : Fin n) (scratch : List (Fin n)) :
     (obliviousReadBit hc addrReg catReg idxMap dst scratch).length ≤ c * (4 * hBits + 5) := by
-  have h := flatMap_length_le (List.finRange c)
+  have h := length_flatMap_le (List.finRange c)
     (fun i =>
       match idxMap i with
       | none => []
@@ -1677,10 +1663,10 @@ theorem obliviousReadBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     (hdisj_cat_dst : ∀ j : Fin c, catReg j ≠ dst)
     (hzero : ∀ s ∈ scratch, x s = false) :
     toffoliCircuitAction (obliviousReadBit hc addrReg catReg idxMap dst scratch) x =
-      let h := (basisIndex (readRegBits addrReg x)).val
+      let h := (basisIndex (reindexBits addrReg x)).val
       if hh : h < c then
         match idxMap ⟨h, hh⟩ with
-        | some j => if x (catReg j) then toggleWireBit x dst else x
+        | some j => if x (catReg j) then flipBit x dst else x
         | none => x
       else x := by
   have hdst_ne_addr : ∀ k : Fin hBits, addrReg k ≠ dst := fun k heq =>
@@ -1697,9 +1683,9 @@ theorem obliviousReadBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
   have hbody_step : ∀ (i : Fin c) (z : Fin n → Bool),
       (∀ s ∈ scratch, z s = false) →
       toffoliCircuitAction (body i) z =
-        if (basisIndex (readRegBits addrReg z)).val = i.val then
+        if (basisIndex (reindexBits addrReg z)).val = i.val then
           match idxMap i with
-          | some j => if z (catReg j) then toggleWireBit z dst else z
+          | some j => if z (catReg j) then flipBit z dst else z
           | none => z
         else z := by
     intro i z hz
@@ -1724,30 +1710,30 @@ theorem obliviousReadBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
             exact hdisj_cat_dst j hmR
         rw [mcxCleanWires_action_on_zero_scratch ctrls scratch dst z hclen hcnd hz]
         have hcm : ctrlsMatchWires ctrls z =
-            (z (catReg j) && decide (readRegBits addrReg z = basisBits idxH)) := by
+            (z (catReg j) && decide (reindexBits addrReg z = basisBits idxH)) := by
           unfold ctrlsMatchWires; simp only [ctrls, List.all_cons, beq_true]
           congr 1; exact ctrlsMatchWires_regMatchPattern addrReg (basisBits idxH) z
         rw [hcm]
-        have heq_iff : (readRegBits addrReg z = basisBits idxH) ↔
-            (basisIndex (readRegBits addrReg z)).val = i.val := by
+        have heq_iff : (reindexBits addrReg z = basisBits idxH) ↔
+            (basisIndex (reindexBits addrReg z)).val = i.val := by
           constructor
           · intro h; rw [h, basisIndex_basisBits]
           · intro h
-            have hf : basisIndex (readRegBits addrReg z) = idxH := Fin.ext h
-            rw [← basisBits_basisIndex (readRegBits addrReg z), hf]
-        by_cases hi : (basisIndex (readRegBits addrReg z)).val = i.val
+            have hf : basisIndex (reindexBits addrReg z) = idxH := Fin.ext h
+            rw [← basisBits_basisIndex (reindexBits addrReg z), hf]
+        by_cases hi : (basisIndex (reindexBits addrReg z)).val = i.val
         · rw [decide_eq_true (heq_iff.mpr hi), Bool.and_true]; simp [hi]
         · rw [decide_eq_false (fun h => hi (heq_iff.mp h)), Bool.and_false]; simp [hi]
-  -- Dispatch over `L = List.finRange c` using `key z := (basisIndex (readRegBits addrReg z)).val`
+  -- Dispatch over `L = List.finRange c` using `key z := (basisIndex (reindexBits addrReg z)).val`
   let L : List (Fin c) := List.finRange c
   have hdisp : ∀ (M : List (Fin c)), M.Nodup → ∀ (z : Fin n → Bool),
       (∀ s ∈ scratch, z s = false) →
       toffoliCircuitAction (M.flatMap body) z =
-        let h := (basisIndex (readRegBits addrReg z)).val
+        let h := (basisIndex (reindexBits addrReg z)).val
         if hh : h < c then
           if memFinBool (⟨h, hh⟩ : Fin c) M then
             match idxMap ⟨h, hh⟩ with
-            | some j => if z (catReg j) then toggleWireBit z dst else z
+            | some j => if z (catReg j) then flipBit z dst else z
             | none => z
           else z
         else z := by
@@ -1758,29 +1744,29 @@ theorem obliviousReadBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
         intro z hz
         have hnc := List.nodup_cons.mp hndM
         simp only [List.flatMap_cons, toffoliCircuitAction_append, hbody_step a z hz]
-        by_cases ha : (basisIndex (readRegBits addrReg z)).val = a.val
+        by_cases ha : (basisIndex (reindexBits addrReg z)).val = a.val
         · simp only [ha, ↓reduceIte]
-          have hha : (basisIndex (readRegBits addrReg z)).val < c := ha ▸ a.isLt
-          have hfin_eq : (⟨(basisIndex (readRegBits addrReg z)).val, hha⟩ : Fin c) = a := Fin.ext ha
-          let z1 := match idxMap a with | some j => if z (catReg j) then toggleWireBit z dst else z | none => z
+          have hha : (basisIndex (reindexBits addrReg z)).val < c := ha ▸ a.isLt
+          have hfin_eq : (⟨(basisIndex (reindexBits addrReg z)).val, hha⟩ : Fin c) = a := Fin.ext ha
+          let z1 := match idxMap a with | some j => if z (catReg j) then flipBit z dst else z | none => z
           have hz1_sc : ∀ s ∈ scratch, z1 s = false := fun s hs => by
             have hne : s ≠ dst := fun h => hdst_notin_sc (h ▸ hs)
             dsimp only [z1]; cases idxMap a with
             | none => exact hz s hs
-            | some j => cases hc : z (catReg j) <;> simp [hc, toggleWireBit, hne, hz s hs]
-          have hz1_addr : readRegBits addrReg z1 = readRegBits addrReg z := by
-            funext k; dsimp only [readRegBits, z1]
+            | some j => cases hc : z (catReg j) <;> simp [hc, flipBit, hne, hz s hs]
+          have hz1_addr : reindexBits addrReg z1 = reindexBits addrReg z := by
+            funext k; dsimp only [reindexBits, z1]
             cases idxMap a with
             | none => rfl
-            | some j => cases hc : z (catReg j) <;> simp [hc, toggleWireBit, hdst_ne_addr k]
+            | some j => cases hc : z (catReg j) <;> simp [hc, flipBit, hdst_ne_addr k]
           rw [ih hnc.2 z1 hz1_sc, hz1_addr]
           simp only [hha, ↓reduceDIte, hfin_eq, memFinBool_eq_false_of_not_mem hnc.1,
             memFinBool, Bool.false_eq_true, ↓reduceIte, a.isLt]
           rfl
         · simp only [ha, ↓reduceIte]
           rw [ih hnc.2 z hz]
-          by_cases hh : (basisIndex (readRegBits addrReg z)).val < c
-          · have hne : (⟨(basisIndex (readRegBits addrReg z)).val, hh⟩ : Fin c) ≠ a :=
+          by_cases hh : (basisIndex (reindexBits addrReg z)).val < c
+          · have hne : (⟨(basisIndex (reindexBits addrReg z)).val, hh⟩ : Fin c) ≠ a :=
               fun heq => ha (congrArg Fin.val heq)
             simp only [hh, ↓reduceDIte, memFinBool, hne, ↓reduceIte]
           · simp only [hh, ↓reduceDIte]
@@ -1788,7 +1774,7 @@ theorem obliviousReadBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
   change toffoliCircuitAction (L.flatMap body) x = _
   rw [hdisp L (List.nodup_finRange c) x hzero]
   dsimp only
-  by_cases hh : (basisIndex (readRegBits addrReg x)).val < c
+  by_cases hh : (basisIndex (reindexBits addrReg x)).val < c
   · simp only [hh, ↓reduceDIte, L, memFinBool_finRange, ↓reduceIte]
   · simp only [hh, ↓reduceDIte]
 
@@ -1837,7 +1823,7 @@ theorem obliviousReadWindow_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     (hdisj_cat_win : ∀ j : Fin c, ∀ k : Fin 3, catReg j ≠ winReg k)
     (hzero : ∀ s ∈ scratch, x s = false) :
     toffoliCircuitAction (obliviousReadWindow hc addrReg catReg winReg scratch) x =
-      xorRegBits winReg (readWindow3 (readRegBits addrReg x) (readRegBits catReg x)) x := by
+      xorRegBits winReg (readWindow3 (reindexBits addrReg x) (reindexBits catReg x)) x := by
   have hnd_dst : ∀ k : Fin 3, (regWireList addrReg ++ scratch ++ [winReg k]).Nodup := fun k => by
     rw [List.nodup_append]
     refine ⟨hnd_addr_sc, nodup_single _, fun a ha b hb => ?_⟩
@@ -1845,79 +1831,79 @@ theorem obliviousReadWindow_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     rcases List.mem_append.mp ha with haA | haS
     · obtain ⟨i, _, hi⟩ := List.mem_map.mp haA; exact hi ▸ (hdisj_win_addr k i).symm
     · exact (hdisj_win_sc k a haS).symm
-  let w0 := readWindow3 (readRegBits addrReg x) (readRegBits catReg x) 0
-  let w1 := readWindow3 (readRegBits addrReg x) (readRegBits catReg x) 1
-  let w2 := readWindow3 (readRegBits addrReg x) (readRegBits catReg x) 2
+  let w0 := readWindow3 (reindexBits addrReg x) (reindexBits catReg x) 0
+  let w1 := readWindow3 (reindexBits addrReg x) (reindexBits catReg x) 1
+  let w2 := readWindow3 (reindexBits addrReg x) (reindexBits catReg x) 2
   have hstep_toggle : ∀ (k : Fin 3) (b : Bool) (z : Fin n → Bool),
-      readRegBits addrReg (if b then toggleWireBit z (winReg k) else z) = readRegBits addrReg z ∧
-      readRegBits catReg (if b then toggleWireBit z (winReg k) else z) = readRegBits catReg z ∧
-      (∀ s ∈ scratch, (if b then toggleWireBit z (winReg k) else z) s = z s) := fun k b z => by
+      reindexBits addrReg (if b then flipBit z (winReg k) else z) = reindexBits addrReg z ∧
+      reindexBits catReg (if b then flipBit z (winReg k) else z) = reindexBits catReg z ∧
+      (∀ s ∈ scratch, (if b then flipBit z (winReg k) else z) s = z s) := fun k b z => by
     refine ⟨funext (fun i => ?_), funext (fun j => ?_), fun s hs => ?_⟩
-    · cases b <;> simp [readRegBits, toggleWireBit, (hdisj_win_addr k i).symm]
-    · cases b <;> simp [readRegBits, toggleWireBit, hdisj_cat_win j k]
-    · cases b <;> simp [toggleWireBit, (hdisj_win_sc k s hs).symm]
+    · cases b <;> simp [reindexBits, flipBit, (hdisj_win_addr k i).symm]
+    · cases b <;> simp [reindexBits, flipBit, hdisj_cat_win j k]
+    · cases b <;> simp [flipBit, (hdisj_win_sc k s hs).symm]
   unfold obliviousReadWindow
   simp only [toffoliCircuitAction_append]
   -- Bit 0
   rw [obliviousReadBit_action hc addrReg catReg (leftNeighborIdx c) (winReg 0) scratch x
     hlen (hnd_dst 0) hdisj_cat_addr hdisj_cat_sc (fun j => hdisj_cat_win j 0) hzero]
   have hx1_eq :
-      (let h := (basisIndex (readRegBits addrReg x)).val
+      (let h := (basisIndex (reindexBits addrReg x)).val
        if hh : h < c then
          match leftNeighborIdx c ⟨h, hh⟩ with
-         | some j => if x (catReg j) then toggleWireBit x (winReg 0) else x
+         | some j => if x (catReg j) then flipBit x (winReg 0) else x
          | none => x
-       else x) = (if w0 then toggleWireBit x (winReg 0) else x) := by
+       else x) = (if w0 then flipBit x (winReg 0) else x) := by
     dsimp only [w0, readWindow3]
-    by_cases hh : (basisIndex (readRegBits addrReg x)).val < c
+    by_cases hh : (basisIndex (reindexBits addrReg x)).val < c
     · simp only [hh, ↓reduceDIte]
-      cases leftNeighborIdx c ⟨(basisIndex (readRegBits addrReg x)).val, hh⟩ with
+      cases leftNeighborIdx c ⟨(basisIndex (reindexBits addrReg x)).val, hh⟩ with
       | none => rfl
       | some j => rfl
     · simp only [hh, ↓reduceDIte]; rfl
   rw [hx1_eq]
-  let x1 := if w0 then toggleWireBit x (winReg 0) else x
+  let x1 := if w0 then flipBit x (winReg 0) else x
   have h1 := hstep_toggle 0 w0 x
   -- Bit 1
   rw [obliviousReadBit_action hc addrReg catReg (centerIdx c) (winReg 1) scratch x1
     hlen (hnd_dst 1) hdisj_cat_addr hdisj_cat_sc (fun j => hdisj_cat_win j 1)
     (fun s hs => by dsimp only [x1]; rw [h1.2.2 s hs, hzero s hs])]
   have hx2_eq :
-      (let h := (basisIndex (readRegBits addrReg x1)).val
+      (let h := (basisIndex (reindexBits addrReg x1)).val
        if hh : h < c then
          match centerIdx c ⟨h, hh⟩ with
-         | some j => if x1 (catReg j) then toggleWireBit x1 (winReg 1) else x1
+         | some j => if x1 (catReg j) then flipBit x1 (winReg 1) else x1
          | none => x1
-       else x1) = (if w1 then toggleWireBit x1 (winReg 1) else x1) := by
+       else x1) = (if w1 then flipBit x1 (winReg 1) else x1) := by
     have hcat1 : ∀ j, x1 (catReg j) = x (catReg j) := fun j => congrFun h1.2.1 j
     dsimp only [w1, readWindow3, centerIdx]
-    have haddr1 : readRegBits addrReg x1 = readRegBits addrReg x := h1.1
+    have haddr1 : reindexBits addrReg x1 = reindexBits addrReg x := h1.1
     rw [haddr1]
-    by_cases hh : (basisIndex (readRegBits addrReg x)).val < c
+    by_cases hh : (basisIndex (reindexBits addrReg x)).val < c
     · simp only [hh, ↓reduceDIte, hcat1]; rfl
     · simp only [hh, ↓reduceDIte]; rfl
   rw [hx2_eq]
-  let x2 := if w1 then toggleWireBit x1 (winReg 1) else x1
+  let x2 := if w1 then flipBit x1 (winReg 1) else x1
   have h2 := hstep_toggle 1 w1 x1
   -- Bit 2
   rw [obliviousReadBit_action hc addrReg catReg (rightNeighborIdx c) (winReg 2) scratch x2
     hlen (hnd_dst 2) hdisj_cat_addr hdisj_cat_sc (fun j => hdisj_cat_win j 2)
     (fun s hs => by dsimp only [x2]; rw [h2.2.2 s hs]; dsimp only [x1]; rw [h1.2.2 s hs, hzero s hs])]
   have hx3_eq :
-      (let h := (basisIndex (readRegBits addrReg x2)).val
+      (let h := (basisIndex (reindexBits addrReg x2)).val
        if hh : h < c then
          match rightNeighborIdx c ⟨h, hh⟩ with
-         | some j => if x2 (catReg j) then toggleWireBit x2 (winReg 2) else x2
+         | some j => if x2 (catReg j) then flipBit x2 (winReg 2) else x2
          | none => x2
-       else x2) = (if w2 then toggleWireBit x2 (winReg 2) else x2) := by
+       else x2) = (if w2 then flipBit x2 (winReg 2) else x2) := by
     have hcat2 : ∀ j, x2 (catReg j) = x (catReg j) := fun j =>
       (congrFun h2.2.1 j).trans (congrFun h1.2.1 j)
     dsimp only [w2, readWindow3]
-    have haddr2 : readRegBits addrReg x2 = readRegBits addrReg x := h2.1.trans h1.1
+    have haddr2 : reindexBits addrReg x2 = reindexBits addrReg x := h2.1.trans h1.1
     rw [haddr2]
-    by_cases hh : (basisIndex (readRegBits addrReg x)).val < c
+    by_cases hh : (basisIndex (reindexBits addrReg x)).val < c
     · simp only [hh, ↓reduceDIte]
-      cases rightNeighborIdx c ⟨(basisIndex (readRegBits addrReg x)).val, hh⟩ with
+      cases rightNeighborIdx c ⟨(basisIndex (reindexBits addrReg x)).val, hh⟩ with
       | none => rfl
       | some j => simp only [hcat2 j]; rfl
     · simp only [hh, ↓reduceDIte]; rfl
@@ -1929,25 +1915,25 @@ theorem obliviousReadWindow_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     have h01 : winReg 0 ≠ winReg 1 := fun h => by have := hwin_inj h; cases this
     have h02 : winReg 0 ≠ winReg 2 := fun h => by have := hwin_inj h; cases this
     rw [xorRegBits_apply hwin_inj]
-    change (if w2 then toggleWireBit x2 (winReg 2) else x2) (winReg 0) = xor (x (winReg 0)) w0
+    change (if w2 then flipBit x2 (winReg 2) else x2) (winReg 0) = xor (x (winReg 0)) w0
     dsimp only [x2, x1]
-    cases w0 <;> cases w1 <;> cases w2 <;> simp [toggleWireBit, h01, h02]
+    cases w0 <;> cases w1 <;> cases w2 <;> simp [flipBit, h01, h02]
   · by_cases hu1 : u = winReg 1
     · subst hu1
       have h10 : winReg 1 ≠ winReg 0 := fun h => by have := hwin_inj h; cases this
       have h12 : winReg 1 ≠ winReg 2 := fun h => by have := hwin_inj h; cases this
       rw [xorRegBits_apply hwin_inj]
-      change (if w2 then toggleWireBit x2 (winReg 2) else x2) (winReg 1) = xor (x (winReg 1)) w1
+      change (if w2 then flipBit x2 (winReg 2) else x2) (winReg 1) = xor (x (winReg 1)) w1
       dsimp only [x2, x1]
-      cases w0 <;> cases w1 <;> cases w2 <;> simp [toggleWireBit, h10, h12]
+      cases w0 <;> cases w1 <;> cases w2 <;> simp [flipBit, h10, h12]
     · by_cases hu2 : u = winReg 2
       · subst hu2
         have h20 : winReg 2 ≠ winReg 0 := fun h => by have := hwin_inj h; cases this
         have h21 : winReg 2 ≠ winReg 1 := fun h => by have := hwin_inj h; cases this
         rw [xorRegBits_apply hwin_inj]
-        change (if w2 then toggleWireBit x2 (winReg 2) else x2) (winReg 2) = xor (x (winReg 2)) w2
+        change (if w2 then flipBit x2 (winReg 2) else x2) (winReg 2) = xor (x (winReg 2)) w2
         dsimp only [x2, x1]
-        cases w0 <;> cases w1 <;> cases w2 <;> simp [toggleWireBit, h20, h21]
+        cases w0 <;> cases w1 <;> cases w2 <;> simp [flipBit, h20, h21]
       · have hne : ∀ k : Fin 3, winReg k ≠ u := fun k => by
           match k with
           | ⟨0, _⟩ => exact Ne.symm hu0
@@ -1955,7 +1941,7 @@ theorem obliviousReadWindow_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
           | ⟨2, _⟩ => exact Ne.symm hu2
         rw [xorRegBits_outside _ _ hne]
         dsimp only [x2, x1]
-        cases w0 <;> cases w1 <;> cases w2 <;> simp [toggleWireBit, hu0, hu1, hu2]
+        cases w0 <;> cases w1 <;> cases w2 <;> simp [flipBit, hu0, hu1, hu2]
 
 /-- **Oblivious Catalytic-Tape Bit XOR (`obliviousXorCatBit`)**:
     Sweeps `i ∈ Fin c`, flipping `catReg i` iff `flipBitWire = true` and `flipAddrReg == i`,
@@ -1977,7 +1963,7 @@ theorem obliviousXorCatBit_length_le {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     (flipAddrReg : Fin hBits → Fin n) (flipBitWire : Fin n)
     (catReg : Fin c → Fin n) (scratch : List (Fin n)) :
     (obliviousXorCatBit hc flipAddrReg flipBitWire catReg scratch).length ≤ c * (4 * hBits + 5) := by
-  have h := flatMap_length_le (List.finRange c)
+  have h := length_flatMap_le (List.finRange c)
     (fun i =>
       let pat := basisBits (⟨i.val, Nat.lt_of_lt_of_le i.isLt hc⟩ : Fin (2 ^ hBits))
       mcxCleanWires ((flipBitWire, true) :: regMatchPattern flipAddrReg pat) scratch (catReg i))
@@ -2003,15 +1989,15 @@ theorem obliviousXorCatBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
     (hzero : ∀ s ∈ scratch, x s = false) :
     toffoliCircuitAction (obliviousXorCatBit hc flipAddrReg flipBitWire catReg scratch) x =
       setRegBits catReg
-        (applyFlipBit (readRegBits catReg x) (readRegBits flipAddrReg x) (x flipBitWire)) x := by
+        (applyFlipBit (reindexBits catReg x) (reindexBits flipAddrReg x) (x flipBitWire)) x := by
   let body : Fin c → CircuitCode n := fun i =>
     let pat := basisBits (⟨i.val, Nat.lt_of_lt_of_le i.isLt hc⟩ : Fin (2 ^ hBits))
     mcxCleanWires ((flipBitWire, true) :: regMatchPattern flipAddrReg pat) scratch (catReg i)
   have hbody_step : ∀ (i : Fin c) (z : Fin n → Bool),
       (∀ s ∈ scratch, z s = false) →
       toffoliCircuitAction (body i) z =
-        if z flipBitWire && decide ((basisIndex (readRegBits flipAddrReg z)).val = i.val) then
-          toggleWireBit z (catReg i)
+        if z flipBitWire && decide ((basisIndex (reindexBits flipAddrReg z)).val = i.val) then
+          flipBit z (catReg i)
         else z := by
     intro i z hz
     dsimp only [body]
@@ -2032,25 +2018,25 @@ theorem obliviousXorCatBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
       · exact (hdisj_cat_sc i a haS).symm
     rw [mcxCleanWires_action_on_zero_scratch ctrls scratch (catReg i) z hclen hcnd hz]
     have hcm : ctrlsMatchWires ctrls z =
-        (z flipBitWire && decide (readRegBits flipAddrReg z = basisBits idxH)) := by
+        (z flipBitWire && decide (reindexBits flipAddrReg z = basisBits idxH)) := by
       unfold ctrlsMatchWires; simp only [ctrls, List.all_cons, beq_true]
       congr 1; exact ctrlsMatchWires_regMatchPattern flipAddrReg (basisBits idxH) z
-    have heq_iff : (readRegBits flipAddrReg z = basisBits idxH) ↔
-        (basisIndex (readRegBits flipAddrReg z)).val = i.val := by
+    have heq_iff : (reindexBits flipAddrReg z = basisBits idxH) ↔
+        (basisIndex (reindexBits flipAddrReg z)).val = i.val := by
       constructor
       · intro h; rw [h, basisIndex_basisBits]
-      · intro h; rw [← basisBits_basisIndex (readRegBits flipAddrReg z), show basisIndex (readRegBits flipAddrReg z) = idxH from Fin.ext h]
+      · intro h; rw [← basisBits_basisIndex (reindexBits flipAddrReg z), show basisIndex (reindexBits flipAddrReg z) = idxH from Fin.ext h]
     rw [hcm]
-    by_cases hi : (basisIndex (readRegBits flipAddrReg z)).val = i.val
+    by_cases hi : (basisIndex (reindexBits flipAddrReg z)).val = i.val
     · rw [decide_eq_true (heq_iff.mpr hi), decide_eq_true hi]
     · rw [decide_eq_false (fun h => hi (heq_iff.mp h)), decide_eq_false hi]
   have hdisp : ∀ (M : List (Fin c)), M.Nodup → ∀ (z : Fin n → Bool),
       (∀ s ∈ scratch, z s = false) →
       toffoliCircuitAction (M.flatMap body) z =
         if z flipBitWire then
-          let h := (basisIndex (readRegBits flipAddrReg z)).val
+          let h := (basisIndex (reindexBits flipAddrReg z)).val
           if hh : h < c then
-            if memFinBool (⟨h, hh⟩ : Fin c) M then toggleWireBit z (catReg ⟨h, hh⟩) else z
+            if memFinBool (⟨h, hh⟩ : Fin c) M then flipBit z (catReg ⟨h, hh⟩) else z
           else z
         else z := by
     intro M hndM
@@ -2066,25 +2052,25 @@ theorem obliviousXorCatBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
             rw [ih hnc.2 z hz, hfb]; simp
         | true =>
             simp only [Bool.true_and]
-            by_cases ha : (basisIndex (readRegBits flipAddrReg z)).val = a.val
+            by_cases ha : (basisIndex (reindexBits flipAddrReg z)).val = a.val
             · rw [decide_eq_true ha]; simp only [↓reduceIte]
-              have hha : (basisIndex (readRegBits flipAddrReg z)).val < c := ha ▸ a.isLt
-              have hfin : (⟨(basisIndex (readRegBits flipAddrReg z)).val, hha⟩ : Fin c) = a := Fin.ext ha
-              let z1 := toggleWireBit z (catReg a)
+              have hha : (basisIndex (reindexBits flipAddrReg z)).val < c := ha ▸ a.isLt
+              have hfin : (⟨(basisIndex (reindexBits flipAddrReg z)).val, hha⟩ : Fin c) = a := Fin.ext ha
+              let z1 := flipBit z (catReg a)
               have hz1_sc : ∀ s ∈ scratch, z1 s = false := fun s hs => by
-                simp [z1, toggleWireBit, (hdisj_cat_sc a s hs).symm, hz s hs]
+                simp [z1, flipBit, (hdisj_cat_sc a s hs).symm, hz s hs]
               have hz1_fb : z1 flipBitWire = true := by
-                simp [z1, toggleWireBit, (hdisj_cat_fb a).symm, hfb]
-              have hz1_addr : readRegBits flipAddrReg z1 = readRegBits flipAddrReg z :=
-                funext (fun k => by simp [readRegBits, z1, toggleWireBit, (hdisj_cat_addr a k).symm])
+                simp [z1, flipBit, (hdisj_cat_fb a).symm, hfb]
+              have hz1_addr : reindexBits flipAddrReg z1 = reindexBits flipAddrReg z :=
+                funext (fun k => by simp [reindexBits, z1, flipBit, (hdisj_cat_addr a k).symm])
               rw [ih hnc.2 z1 hz1_sc, hz1_fb, hz1_addr]
               simp only [↓reduceIte, hha, ↓reduceDIte, hfin, memFinBool_eq_false_of_not_mem hnc.1,
                 memFinBool, Bool.false_eq_true]
               rfl
             · rw [decide_eq_false ha]; simp only [Bool.false_eq_true, ↓reduceIte]
               rw [ih hnc.2 z hz, hfb]; simp only [↓reduceIte]
-              by_cases hh : (basisIndex (readRegBits flipAddrReg z)).val < c
-              · have hne : (⟨(basisIndex (readRegBits flipAddrReg z)).val, hh⟩ : Fin c) ≠ a :=
+              by_cases hh : (basisIndex (reindexBits flipAddrReg z)).val < c
+              · have hne : (⟨(basisIndex (reindexBits flipAddrReg z)).val, hh⟩ : Fin c) ≠ a :=
                   fun h => ha (congrArg Fin.val h)
                 simp only [hh, ↓reduceDIte, memFinBool, hne, ↓reduceIte]
               · simp only [hh, ↓reduceDIte]
@@ -2101,19 +2087,19 @@ theorem obliviousXorCatBit_action {hBits c n : Nat} (hc : c ≤ 2 ^ hBits)
       · rw [setRegBits_outside _ _ (fun j h => hm ⟨j, h⟩)]
   | true =>
       simp only [↓reduceIte]
-      by_cases hh : (basisIndex (readRegBits flipAddrReg x)).val < c
+      by_cases hh : (basisIndex (reindexBits flipAddrReg x)).val < c
       · simp only [hh, ↓reduceDIte, memFinBool_finRange, ↓reduceIte]
         by_cases hm : ∃ j : Fin c, catReg j = w
         · obtain ⟨j, rfl⟩ := hm
           rw [setRegBits_apply hcat_inj]
-          by_cases hj : j = ⟨(basisIndex (readRegBits flipAddrReg x)).val, hh⟩
-          · subst hj; simp [toggleWireBit, readRegBits]
-          · have hne : catReg j ≠ catReg ⟨(basisIndex (readRegBits flipAddrReg x)).val, hh⟩ :=
+          by_cases hj : j = ⟨(basisIndex (reindexBits flipAddrReg x)).val, hh⟩
+          · subst hj; simp [flipBit, reindexBits]
+          · have hne : catReg j ≠ catReg ⟨(basisIndex (reindexBits flipAddrReg x)).val, hh⟩ :=
               fun heq => hj (hcat_inj heq)
-            simp [toggleWireBit, readRegBits, hj, hne]
+            simp [flipBit, reindexBits, hj, hne]
         · have hne : ∀ j : Fin c, catReg j ≠ w := fun j h => hm ⟨j, h⟩
           rw [setRegBits_outside _ _ hne]
-          simp [toggleWireBit, (hne _).symm]
+          simp [flipBit, (hne _).symm]
       · simp only [hh, ↓reduceDIte]
         by_cases hm : ∃ j : Fin c, catReg j = w
         · obtain ⟨j, rfl⟩ := hm; rw [setRegBits_apply hcat_inj]; rfl
@@ -2375,7 +2361,7 @@ private theorem nodup_split_blocks {α : Type} {A B C D E F G : List α}
 theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
     (R : ObliviousStepRegs N s hBits c) (hV : R.Valid)
     (inv : LocalCatInvolution s hBits c) (x : Fin N → Bool) (hZ : R.ScratchZero x) :
-    let st' := evalLocalCatInvolution inv (readRegBits R.cfg x, readRegBits R.cat x)
+    let st' := evalLocalCatInvolution inv (reindexBits R.cfg x, reindexBits R.cat x)
     toffoliCircuitAction (compileObliviousInvolution hc R inv) x =
       setRegBits R.cfg st'.1 (setRegBits R.cat st'.2 x) := by
   obtain ⟨hndAll, hscS, hscH⟩ := hV
@@ -2413,8 +2399,8 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     List.nodup_append.mpr ⟨regWireList_nodup_of_inj hHeadNextInj, hndSc, fun a ha b hb => by
       obtain ⟨j, _, rfl⟩ := List.mem_map.mp ha; exact hNextSc _ (mNext _) b hb⟩
   -- Abbreviations for semantic values
-  let cfg0 := readRegBits R.cfg x
-  let tau0 := readRegBits R.cat x
+  let cfg0 := reindexBits R.cfg x
+  let tau0 := reindexBits R.cat x
   let win0 := readWindow3 (fun j => cfg0 (inv.headReg.wires j)) tau0
   let res := inv.localStep cfg0 win0
   let cfg1 := res.1
@@ -2518,7 +2504,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     (fun j i => (hCfgCat _ (mCfg _) _ (mCat j)).symm)
     (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0)
     (fun j k => hCatWin _ (mCat j) _ (mWin k)) hZ.2.2.2.2.2]
-  have hwin0_eq : readWindow3 (readRegBits headCfg x) (readRegBits R.cat x) = win0 := rfl
+  have hwin0_eq : readWindow3 (reindexBits headCfg x) (reindexBits R.cat x) = win0 := rfl
   rw [hwin0_eq, xorRegBits_eq_setRegBits_of_zero win0 x hZ.1]
   let x1 := setRegBits R.win win0 x
   -- Step 2: compute `(cfg1, fa1, fb1)` into `out1`
@@ -2528,7 +2514,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     dsimp only [x1]; rw [setRegBits_outside _ _ (fun k => hWinSc _ (mWin k) s0 hs0), hZ.2.2.2.2.2 s0 hs0]
   rw [compileLutXor_action (concatReg R.cfg R.win) out1 R.lutFlag R.mcxScratch
     (packLocalStep inv.localStep) x1 hscS hndIn1 hOut1Inj hOut1_ne_in1 hOut1_ne_lf hOut1_ne_sc hx1_lf hx1_sc]
-  have hx1_in1 : readRegBits (concatReg R.cfg R.win) x1 = joinBits cfg0 win0 := by
+  have hx1_in1 : reindexBits (concatReg R.cfg R.win) x1 = joinBits cfg0 win0 := by
     rw [readRegBits_concatReg]
     congr 1
     · exact readRegBits_setRegBits_disjoint (fun i k => (hCfgWin _ (mCfg i) _ (mWin k)).symm) win0 x
@@ -2551,16 +2537,16 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     (fun j i => (hCfgCat _ (mCfg _) _ (mCat j)).symm)
     (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0)
     (fun j k => hCatWin _ (mCat j) _ (mWin k)) hx2_sc]
-  have hx2_head : readRegBits headCfg x2 = fun j => cfg0 (inv.headReg.wires j) := by
-    funext j; dsimp only [readRegBits, headCfg, x2, x1]
+  have hx2_head : reindexBits headCfg x2 = fun j => cfg0 (inv.headReg.wires j) := by
+    funext j; dsimp only [reindexBits, headCfg, x2, x1]
     rw [setRegBits_outside _ _ (fun l => by
           unfold out1 concatReg; split
           · split; exact (hCfgNext _ (mCfg _) _ (mNext _)).symm; exact (hCfgFA _ (mCfg _) _ (mFA _)).symm
           · exact (hCfgF _ (mCfg _) _ mFB).symm),
       setRegBits_outside _ _ (fun k => (hCfgWin _ (mCfg _) _ (mWin k)).symm)]
     rfl
-  have hx2_cat : readRegBits R.cat x2 = tau0 := by
-    funext j; dsimp only [readRegBits, x2, x1]
+  have hx2_cat : reindexBits R.cat x2 = tau0 := by
+    funext j; dsimp only [reindexBits, x2, x1]
     rw [setRegBits_outside _ _ (fun l => by
           unfold out1 concatReg; split
           · split; exact (hCatNext _ (mCat j) _ (mNext _)).symm; exact (hCatFA _ (mCat j) _ (mFA _)).symm
@@ -2584,10 +2570,10 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     (fun j k => hCatFA _ (mCat j) _ (mFA k))
     (fun j => hCatF _ (mCat j) _ mFB)
     (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0) hx3_sc]
-  have hx3_cat : readRegBits R.cat x3 = tau0 := by
+  have hx3_cat : reindexBits R.cat x3 = tau0 := by
     rw [readRegBits_setRegBits_disjoint (fun j k => (hCatWin _ (mCat j) _ (mWin k)).symm), hx2_cat]
-  have hx3_fa : readRegBits R.flipAddr x3 = fa1 := by
-    funext j; dsimp only [readRegBits, x3, x2]
+  have hx3_fa : reindexBits R.flipAddr x3 = fa1 := by
+    funext j; dsimp only [reindexBits, x3, x2]
     rw [setRegBits_outside _ _ (fun k => hWinFA _ (mWin k) _ (mFA j))]
     have hidx : out1 (Fin.castAdd 1 (Fin.natAdd s j)) = R.flipAddr j := by
       simp only [out1, concatReg, Fin.val_castAdd, Fin.val_natAdd,
@@ -2617,17 +2603,17 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     (fun j i => hCatNext _ (mCat j) _ (mNext _))
     (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0)
     (fun j k => hCatWin _ (mCat j) _ (mWin k)) hx4_sc]
-  have hx4_next : readRegBits R.cfgNext x4 = cfg1 := by
-    funext i; dsimp only [readRegBits, x4, x3, x2]
+  have hx4_next : reindexBits R.cfgNext x4 = cfg1 := by
+    funext i; dsimp only [reindexBits, x4, x3, x2]
     rw [setRegBits_outside _ _ (fun j => hCatNext _ (mCat j) _ (mNext i)),
       setRegBits_outside _ _ (fun k => hWinNext _ (mWin k) _ (mNext i))]
     have hidx : out1 (Fin.castAdd 1 (Fin.castAdd hBits i)) = R.cfgNext i := by
       simp [out1, concatReg, i.isLt, show i.val < s + hBits by omega]
     rw [← hidx, setRegBits_apply hOut1Inj]
     simp [packLocalStepOut, joinBits, i.isLt, show i.val < s + hBits by omega]; rfl
-  have hx4_headNext : readRegBits headNext x4 = fun j => cfg1 (inv.headReg.wires j) :=
+  have hx4_headNext : reindexBits headNext x4 = fun j => cfg1 (inv.headReg.wires j) :=
     funext (fun j => congrFun hx4_next (inv.headReg.wires j))
-  have hx4_cat : readRegBits R.cat x4 = tau1 := readRegBits_setRegBits hCatInj tau1 x3
+  have hx4_cat : reindexBits R.cat x4 = tau1 := readRegBits_setRegBits hCatInj tau1 x3
   have hx4_win0 : ∀ k : Fin 3, x4 (R.win k) = false := fun k => by
     dsimp only [x4, x3]
     rw [setRegBits_outside _ _ (fun j => hCatWin _ (mCat j) _ (mWin k)), setRegBits_apply hWinInj]
@@ -2645,7 +2631,7 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     dsimp only [x5]; rw [setRegBits_outside _ _ (fun k => hWinSc _ (mWin k) s0 hs0), hx4_sc s0 hs0]
   rw [compileLutXor_action (concatReg R.cfgNext R.win) out2 R.lutFlag R.mcxScratch
     (packLocalStep inv.localStep) x5 hscS hndIn2 hOut2Inj hOut2_ne_in2 hOut2_ne_lf hOut2_ne_sc hx5_lf hx5_sc]
-  have hx5_in2 : readRegBits (concatReg R.cfgNext R.win) x5 = joinBits cfg1 win1 := by
+  have hx5_in2 : reindexBits (concatReg R.cfgNext R.win) x5 = joinBits cfg1 win1 := by
     rw [readRegBits_concatReg]
     congr 1
     · rw [readRegBits_setRegBits_disjoint (fun i k => hWinNext _ (mWin k) _ (mNext i)), hx4_next]
@@ -2685,18 +2671,18 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
     (fun j i => hCatNext _ (mCat j) _ (mNext _))
     (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0)
     (fun j k => hCatWin _ (mCat j) _ (mWin k)) hx6_sc]
-  have hx6_next : readRegBits R.cfgNext x6 = cfg1 := by
-    funext i; dsimp only [readRegBits, x6, x5]
+  have hx6_next : reindexBits R.cfgNext x6 = cfg1 := by
+    funext i; dsimp only [reindexBits, x6, x5]
     rw [setRegBits_outside _ _ (fun l => by
           unfold out2 concatReg; split
           · split; exact hCfgNext _ (mCfg _) _ (mNext i); exact (hNextFA _ (mNext i) _ (mFA _)).symm
           · exact (hNextF _ (mNext i) _ mFB).symm),
       setRegBits_outside _ _ (fun k => hWinNext _ (mWin k) _ (mNext i))]
     exact congrFun hx4_next i
-  have hx6_headNext : readRegBits headNext x6 = fun j => cfg1 (inv.headReg.wires j) :=
+  have hx6_headNext : reindexBits headNext x6 = fun j => cfg1 (inv.headReg.wires j) :=
     funext (fun j => congrFun hx6_next (inv.headReg.wires j))
-  have hx6_cat : readRegBits R.cat x6 = tau1 := by
-    funext j; dsimp only [readRegBits, x6, x5]
+  have hx6_cat : reindexBits R.cat x6 = tau1 := by
+    funext j; dsimp only [reindexBits, x6, x5]
     rw [setRegBits_outside _ _ (fun l => by
           unfold out2 concatReg; split
           · split; exact (hCfgCat _ (mCfg _) _ (mCat j)); exact (hCatFA _ (mCat j) _ (mFA _)).symm
@@ -2715,10 +2701,10 @@ theorem compileObliviousInvolution_exact_action {N s hBits c : Nat} (hc : c ≤ 
   let x7 := setRegBits R.win (fun _ => false) x6
   -- Step 8: swap `R.cfg` (`0`) and `R.cfgNext` (`cfg1`).
   rw [compileSwapReg_action R.cfg R.cfgNext hCfgInj hNextInj (fun i j => hCfgNext _ (mCfg i) _ (mNext j))]
-  have hx7_next : readRegBits R.cfgNext x7 = cfg1 := by
+  have hx7_next : reindexBits R.cfgNext x7 = cfg1 := by
     rw [readRegBits_setRegBits_disjoint (fun i k => hWinNext _ (mWin k) _ (mNext i)), hx6_next]
-  have hx7_cfg : readRegBits R.cfg x7 = fun _ => false := by
-    funext i; dsimp only [readRegBits, x7, x6]
+  have hx7_cfg : reindexBits R.cfg x7 = fun _ => false := by
+    funext i; dsimp only [reindexBits, x7, x6]
     rw [setRegBits_outside _ _ (fun k => (hCfgWin _ (mCfg i) _ (mWin k)).symm)]
     have hidx : out2 (Fin.castAdd 1 (Fin.castAdd hBits i)) = R.cfg i := by
       simp [out2, concatReg, i.isLt, show i.val < s + hBits by omega]
@@ -2853,8 +2839,8 @@ theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (h
     (en : Fin N) (R : ObliviousStepRegs N s hBits c) (hV : R.Valid)
     (hen_notin : en ∉ R.allWires) (hscEn : s + 4 ≤ R.mcxScratch.length + 2)
     (inv : LocalCatInvolution s hBits c) (x : Fin N → Bool) (hZ : R.ScratchZero x) :
-    let st' := if x en then evalLocalCatInvolution inv (readRegBits R.cfg x, readRegBits R.cat x)
-               else (readRegBits R.cfg x, readRegBits R.cat x)
+    let st' := if x en then evalLocalCatInvolution inv (reindexBits R.cfg x, reindexBits R.cat x)
+               else (reindexBits R.cfg x, reindexBits R.cat x)
     toffoliCircuitAction (compileControlledObliviousInvolution hc en R inv) x =
       setRegBits R.cfg st'.1 (setRegBits R.cat st'.2 x) := by
   obtain ⟨hndAll, _, hscH⟩ := hV
@@ -2899,8 +2885,8 @@ theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (h
   have hndHeadNextSc : (regWireList headNext ++ R.mcxScratch).Nodup :=
     List.nodup_append.mpr ⟨regWireList_nodup_of_inj (fun a b h => inv.headReg.inj a b (hNextInj h)), hndSc,
       fun a ha b hb => by obtain ⟨j, _, rfl⟩ := List.mem_map.mp ha; exact hNextSc _ (mNext _) b hb⟩
-  let cfg0 := readRegBits R.cfg x
-  let tau0 := readRegBits R.cat x
+  let cfg0 := reindexBits R.cfg x
+  let tau0 := reindexBits R.cat x
   let win0 := readWindow3 (fun j => cfg0 (inv.headReg.wires j)) tau0
   let res : (Fin s → Bool) × (Fin hBits → Bool) × Bool :=
     if x en then inv.localStep cfg0 win0 else (cfg0, fun _ => false, false)
@@ -3042,7 +3028,7 @@ theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (h
     (fun j i => (hCfgCat _ (mCfg _) _ (mCat j)).symm)
     (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0)
     (fun j k => hCatWin _ (mCat j) _ (mWin k)) hZ.2.2.2.2.2]
-  have hwin0_eq : readWindow3 (readRegBits headCfg x) (readRegBits R.cat x) = win0 := rfl
+  have hwin0_eq : readWindow3 (reindexBits headCfg x) (reindexBits R.cat x) = win0 := rfl
   rw [hwin0_eq, xorRegBits_eq_setRegBits_of_zero win0 x hZ.1]
   let x1 := setRegBits R.win win0 x
   -- Step 2
@@ -3053,7 +3039,7 @@ theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (h
   rw [compileLutXor_action (consReg en (concatReg R.cfg R.win)) out1 R.lutFlag R.mcxScratch
     (packControlledLocalStep inv.localStep) x1 hscEn hndIn1 hOut1Inj hOut1_ne_in1 hOut1_ne_lf hOut1_ne_sc hx1_lf hx1_sc]
   have hx1_en : x1 en = x en := setRegBits_outside _ _ (fun k => (hEnWin k).symm)
-  have hx1_in1 : readRegBits (consReg en (concatReg R.cfg R.win)) x1 =
+  have hx1_in1 : reindexBits (consReg en (concatReg R.cfg R.win)) x1 =
       Fin.cases (x en) (joinBits cfg0 win0) := by
     rw [readRegBits_consReg, hx1_en, readRegBits_concatReg]
     congr 1
@@ -3082,16 +3068,16 @@ theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (h
     (fun j i => (hCfgCat _ (mCfg _) _ (mCat j)).symm)
     (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0)
     (fun j k => hCatWin _ (mCat j) _ (mWin k)) hx2_sc]
-  have hx2_head : readRegBits headCfg x2 = fun j => cfg0 (inv.headReg.wires j) := by
-    funext j; dsimp only [readRegBits, headCfg, x2, x1]
+  have hx2_head : reindexBits headCfg x2 = fun j => cfg0 (inv.headReg.wires j) := by
+    funext j; dsimp only [reindexBits, headCfg, x2, x1]
     rw [setRegBits_outside _ _ (fun l => by
           unfold out1 concatReg; split
           · split; exact (hCfgNext _ (mCfg _) _ (mNext _)).symm; exact (hCfgFA _ (mCfg _) _ (mFA _)).symm
           · exact (hCfgF _ (mCfg _) _ mFB).symm),
       setRegBits_outside _ _ (fun k => (hCfgWin _ (mCfg _) _ (mWin k)).symm)]
     rfl
-  have hx2_cat : readRegBits R.cat x2 = tau0 := by
-    funext j; dsimp only [readRegBits, x2, x1]
+  have hx2_cat : reindexBits R.cat x2 = tau0 := by
+    funext j; dsimp only [reindexBits, x2, x1]
     rw [setRegBits_outside _ _ (fun l => by
           unfold out1 concatReg; split
           · split; exact (hCatNext _ (mCat j) _ (mNext _)).symm; exact (hCatFA _ (mCat j) _ (mFA _)).symm
@@ -3115,10 +3101,10 @@ theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (h
     (fun j k => hCatFA _ (mCat j) _ (mFA k))
     (fun j => hCatF _ (mCat j) _ mFB)
     (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0) hx3_sc]
-  have hx3_cat : readRegBits R.cat x3 = tau0 := by
+  have hx3_cat : reindexBits R.cat x3 = tau0 := by
     rw [readRegBits_setRegBits_disjoint (fun j k => (hCatWin _ (mCat j) _ (mWin k)).symm), hx2_cat]
-  have hx3_fa : readRegBits R.flipAddr x3 = fa1 := by
-    funext j; dsimp only [readRegBits, x3, x2]
+  have hx3_fa : reindexBits R.flipAddr x3 = fa1 := by
+    funext j; dsimp only [reindexBits, x3, x2]
     rw [setRegBits_outside _ _ (fun k => hWinFA _ (mWin k) _ (mFA j))]
     have hidx : out1 (Fin.castAdd 1 (Fin.natAdd s j)) = R.flipAddr j := by
       simp only [out1, concatReg, Fin.val_castAdd, Fin.val_natAdd,
@@ -3148,17 +3134,17 @@ theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (h
     (fun j i => hCatNext _ (mCat j) _ (mNext _))
     (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0)
     (fun j k => hCatWin _ (mCat j) _ (mWin k)) hx4_sc]
-  have hx4_next : readRegBits R.cfgNext x4 = cfg1 := by
-    funext i; dsimp only [readRegBits, x4, x3, x2]
+  have hx4_next : reindexBits R.cfgNext x4 = cfg1 := by
+    funext i; dsimp only [reindexBits, x4, x3, x2]
     rw [setRegBits_outside _ _ (fun j => hCatNext _ (mCat j) _ (mNext i)),
       setRegBits_outside _ _ (fun k => hWinNext _ (mWin k) _ (mNext i))]
     have hidx : out1 (Fin.castAdd 1 (Fin.castAdd hBits i)) = R.cfgNext i := by
       simp [out1, concatReg, i.isLt, show i.val < s + hBits by omega]
     rw [← hidx, setRegBits_apply hOut1Inj]
     simp [packLocalStepOut, joinBits, i.isLt, show i.val < s + hBits by omega]; rfl
-  have hx4_headNext : readRegBits headNext x4 = fun j => cfg1 (inv.headReg.wires j) :=
+  have hx4_headNext : reindexBits headNext x4 = fun j => cfg1 (inv.headReg.wires j) :=
     funext (fun j => congrFun hx4_next (inv.headReg.wires j))
-  have hx4_cat : readRegBits R.cat x4 = tau1 := readRegBits_setRegBits hCatInj tau1 x3
+  have hx4_cat : reindexBits R.cat x4 = tau1 := readRegBits_setRegBits hCatInj tau1 x3
   have hx4_win0 : ∀ k : Fin 3, x4 (R.win k) = false := fun k => by
     dsimp only [x4, x3]
     rw [setRegBits_outside _ _ (fun j => hCatWin _ (mCat j) _ (mWin k)), setRegBits_apply hWinInj]
@@ -3186,7 +3172,7 @@ theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (h
         · exact (hEnNext _).symm
         · exact (hEnFA _).symm
         · exact hEnFB.symm), hx1_en]
-  have hx5_in2 : readRegBits (consReg en (concatReg R.cfgNext R.win)) x5 =
+  have hx5_in2 : reindexBits (consReg en (concatReg R.cfgNext R.win)) x5 =
       Fin.cases (x en) (joinBits cfg1 win1) := by
     rw [readRegBits_consReg, hx5_en, readRegBits_concatReg]
     congr 1
@@ -3227,18 +3213,18 @@ theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (h
     (fun j i => hCatNext _ (mCat j) _ (mNext _))
     (fun j s0 hs0 => hCatSc _ (mCat j) s0 hs0)
     (fun j k => hCatWin _ (mCat j) _ (mWin k)) hx6_sc]
-  have hx6_next : readRegBits R.cfgNext x6 = cfg1 := by
-    funext i; dsimp only [readRegBits, x6, x5]
+  have hx6_next : reindexBits R.cfgNext x6 = cfg1 := by
+    funext i; dsimp only [reindexBits, x6, x5]
     rw [setRegBits_outside _ _ (fun l => by
           unfold out2 concatReg; split
           · split; exact hCfgNext _ (mCfg _) _ (mNext i); exact (hNextFA _ (mNext i) _ (mFA _)).symm
           · exact (hNextF _ (mNext i) _ mFB).symm),
       setRegBits_outside _ _ (fun k => hWinNext _ (mWin k) _ (mNext i))]
     exact congrFun hx4_next i
-  have hx6_headNext : readRegBits headNext x6 = fun j => cfg1 (inv.headReg.wires j) :=
+  have hx6_headNext : reindexBits headNext x6 = fun j => cfg1 (inv.headReg.wires j) :=
     funext (fun j => congrFun hx6_next (inv.headReg.wires j))
-  have hx6_cat : readRegBits R.cat x6 = tau1 := by
-    funext j; dsimp only [readRegBits, x6, x5]
+  have hx6_cat : reindexBits R.cat x6 = tau1 := by
+    funext j; dsimp only [reindexBits, x6, x5]
     rw [setRegBits_outside _ _ (fun l => by
           unfold out2 concatReg; split
           · split; exact (hCfgCat _ (mCfg _) _ (mCat j)); exact (hCatFA _ (mCat j) _ (mFA _)).symm
@@ -3257,10 +3243,10 @@ theorem compileControlledObliviousInvolution_exact_action {N s hBits c : Nat} (h
   let x7 := setRegBits R.win (fun _ => false) x6
   -- Step 8
   rw [compileSwapReg_action R.cfg R.cfgNext hCfgInj hNextInj (fun i j => hCfgNext _ (mCfg i) _ (mNext j))]
-  have hx7_next : readRegBits R.cfgNext x7 = cfg1 := by
+  have hx7_next : reindexBits R.cfgNext x7 = cfg1 := by
     rw [readRegBits_setRegBits_disjoint (fun i k => hWinNext _ (mWin k) _ (mNext i)), hx6_next]
-  have hx7_cfg : readRegBits R.cfg x7 = fun _ => false := by
-    funext i; dsimp only [readRegBits, x7, x6]
+  have hx7_cfg : reindexBits R.cfg x7 = fun _ => false := by
+    funext i; dsimp only [reindexBits, x7, x6]
     rw [setRegBits_outside _ _ (fun k => (hCfgWin _ (mCfg i) _ (mWin k)).symm)]
     have hidx : out2 (Fin.castAdd 1 (Fin.castAdd hBits i)) = R.cfg i := by
       simp [out2, concatReg, i.isLt, show i.val < s + hBits by omega]
@@ -3337,7 +3323,7 @@ theorem compileLocalPortRotation_exact_action {N s hBits c : Nat}
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) (hleft : ∀ a, rhoInv (rho a) = a)
     (x : Fin N → Bool) (hZ : R.ScratchZero x) :
     toffoliCircuitAction (compileLocalPortRotation R rho rhoInv) x =
-      setRegBits R.cfg (rho (readRegBits R.cfg x)) x := by
+      setRegBits R.cfg (rho (reindexBits R.cfg x)) x := by
   obtain ⟨hndAll, hscS, _⟩ := hV
   have hB := nodup_split_blocks (A := regWireList R.cfg) (B := regWireList R.cat)
     (C := regWireList R.win) (D := regWireList R.cfgNext) (E := regWireList R.flipAddr)
@@ -3412,7 +3398,7 @@ theorem compileControlledLocalPortRotation_exact_action {N s hBits c : Nat} (en 
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) (hleft : ∀ a, rhoInv (rho a) = a)
     (x : Fin N → Bool) (hZ : R.ScratchZero x) :
     toffoliCircuitAction (compileControlledLocalPortRotation en R rho rhoInv) x =
-      setRegBits R.cfg (if x en then rho (readRegBits R.cfg x) else readRegBits R.cfg x) x := by
+      setRegBits R.cfg (if x en then rho (reindexBits R.cfg x) else reindexBits R.cfg x) x := by
   obtain ⟨hndAll, hscS, _⟩ := hV
   have hB := nodup_split_blocks (A := regWireList R.cfg) (B := regWireList R.cat)
     (C := regWireList R.win) (D := regWireList R.cfgNext) (E := regWireList R.flipAddr)
@@ -3452,23 +3438,23 @@ theorem compileControlledLocalPortRotation_exact_action {N s hBits c : Nat} (en 
   simp only [toffoliCircuitAction_append]
   rw [compileLutXor_action (consReg en R.cfg) R.cfgNext R.lutFlag R.mcxScratch _ x (by omega)
     hndIn hNextInj hDisjInOut hDisjLFOut hDisjScOut hZ.2.2.2.2.1 hZ.2.2.2.2.2]
-  have hread1 : (if readRegBits (consReg en R.cfg) x 0 then rho (fun i => readRegBits (consReg en R.cfg) x i.succ)
-      else fun i => readRegBits (consReg en R.cfg) x i.succ) =
-      if x en then rho (readRegBits R.cfg x) else readRegBits R.cfg x := rfl
-  let targetCfg := if x en then rho (readRegBits R.cfg x) else readRegBits R.cfg x
+  have hread1 : (if reindexBits (consReg en R.cfg) x 0 then rho (fun i => reindexBits (consReg en R.cfg) x i.succ)
+      else fun i => reindexBits (consReg en R.cfg) x i.succ) =
+      if x en then rho (reindexBits R.cfg x) else reindexBits R.cfg x := rfl
+  let targetCfg := if x en then rho (reindexBits R.cfg x) else reindexBits R.cfg x
   rw [hread1, xorRegBits_eq_setRegBits_of_zero targetCfg x hZ.2.1,
     compileSwapReg_action R.cfg R.cfgNext hCfgInj hNextInj (fun i j => hCfgNext _ (mCfg i) _ (mNext j))]
-  let x2 := setRegBits R.cfg (readRegBits R.cfgNext (setRegBits R.cfgNext targetCfg x))
-      (setRegBits R.cfgNext (readRegBits R.cfg (setRegBits R.cfgNext targetCfg x))
+  let x2 := setRegBits R.cfg (reindexBits R.cfgNext (setRegBits R.cfgNext targetCfg x))
+      (setRegBits R.cfgNext (reindexBits R.cfg (setRegBits R.cfgNext targetCfg x))
         (setRegBits R.cfgNext targetCfg x))
   have hx2_en : x2 en = x en := by
     dsimp only [x2]
     rw [setRegBits_outside _ _ (fun i => (hEnCfg i).symm),
       setRegBits_outside _ _ (fun j => (hEnNext j).symm),
       setRegBits_outside _ _ (fun j => (hEnNext j).symm)]
-  have hx2_cfg : readRegBits R.cfg x2 = targetCfg := by
+  have hx2_cfg : reindexBits R.cfg x2 = targetCfg := by
     dsimp only [x2]; rw [readRegBits_setRegBits hCfgInj, readRegBits_setRegBits hNextInj]
-  have hx2_next : ∀ j, x2 (R.cfgNext j) = readRegBits R.cfg x j := fun j => by
+  have hx2_next : ∀ j, x2 (R.cfgNext j) = reindexBits R.cfg x j := fun j => by
     dsimp only [x2]
     rw [setRegBits_outside _ _ (fun i => hCfgNext _ (mCfg i) _ (mNext j)),
       setRegBits_apply hNextInj,
@@ -3486,10 +3472,10 @@ theorem compileControlledLocalPortRotation_exact_action {N s hBits c : Nat} (en 
   rw [compileLutXor_action (consReg en R.cfg) R.cfgNext R.lutFlag R.mcxScratch _ x2 (by omega)
     hndIn hNextInj hDisjInOut hDisjLFOut hDisjScOut hx2_lf hx2_sc]
   have hinv_eq :
-      (if readRegBits (consReg en R.cfg) x2 0 then rhoInv (fun i => readRegBits (consReg en R.cfg) x2 i.succ)
-       else fun i => readRegBits (consReg en R.cfg) x2 i.succ) = readRegBits R.cfg x := by
-    have h0 : readRegBits (consReg en R.cfg) x2 0 = x en := hx2_en
-    have h1 : (fun i => readRegBits (consReg en R.cfg) x2 i.succ) = targetCfg := hx2_cfg
+      (if reindexBits (consReg en R.cfg) x2 0 then rhoInv (fun i => reindexBits (consReg en R.cfg) x2 i.succ)
+       else fun i => reindexBits (consReg en R.cfg) x2 i.succ) = reindexBits R.cfg x := by
+    have h0 : reindexBits (consReg en R.cfg) x2 0 = x en := hx2_en
+    have h1 : (fun i => reindexBits (consReg en R.cfg) x2 i.succ) = targetCfg := hx2_cfg
     rw [h0, h1]
     cases hen : x en <;> simp [targetCfg, hen, hleft]
   rw [hinv_eq, xorRegBits_eq_zero_of_eq _ x2 hx2_next]
@@ -3571,7 +3557,7 @@ theorem compileLMTPhi_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
     (inv : LocalCatInvolution s hBits c)
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) (hleft : ∀ a, rhoInv (rho a) = a)
     (x : Fin N → Bool) (hZ : R.ScratchZero x) :
-    let st' := evalObliviousLMTPhi inv rho (readRegBits R.cfg x, readRegBits R.cat x)
+    let st' := evalObliviousLMTPhi inv rho (reindexBits R.cfg x, reindexBits R.cat x)
     toffoliCircuitAction (compileLMTPhi hc R inv rho rhoInv) x =
       setRegBits R.cfg st'.1 (setRegBits R.cat st'.2 x) := by
   have hB := nodup_split_blocks (A := regWireList R.cfg) (B := regWireList R.cat)
@@ -3590,7 +3576,7 @@ theorem compileLMTPhi_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
   have mLF : R.lutFlag ∈ ([R.flipBit, R.lutFlag] : List (Fin N)) := by simp
   unfold compileLMTPhi; simp only [toffoliCircuitAction_append]
   rw [compileObliviousInvolution_exact_action hc R hV inv x hZ]
-  let st1 := evalLocalCatInvolution inv (readRegBits R.cfg x, readRegBits R.cat x)
+  let st1 := evalLocalCatInvolution inv (reindexBits R.cfg x, reindexBits R.cat x)
   let x1 := setRegBits R.cfg st1.1 (setRegBits R.cat st1.2 x)
   have hx1Z : R.ScratchZero x1 := by
     refine ⟨fun k => ?_, fun i => ?_, fun j => ?_, ?_, ?_, fun s0 hs0 => ?_⟩
@@ -3613,7 +3599,7 @@ theorem compileLMTPhi_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^ hBits)
       rw [setRegBits_outside _ _ (fun i => hCfgSc _ (mCfg i) s0 hs0),
         setRegBits_outside _ _ (fun j => hCatSc _ (mCat j) s0 hs0), hZ.2.2.2.2.2 s0 hs0]
   rw [compileLocalPortRotation_exact_action R hV rho rhoInv hleft x1 hx1Z]
-  have hx1_cfg : readRegBits R.cfg x1 = st1.1 := readRegBits_setRegBits hCfgInj st1.1 _
+  have hx1_cfg : reindexBits R.cfg x1 = st1.1 := readRegBits_setRegBits hCfgInj st1.1 _
   rw [hx1_cfg]
   funext w
   by_cases hm : ∃ i : Fin s, R.cfg i = w
@@ -3652,8 +3638,8 @@ theorem compileControlledLMTPhi_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^
     (inv : LocalCatInvolution s hBits c)
     (rho rhoInv : (Fin s → Bool) → (Fin s → Bool)) (hleft : ∀ a, rhoInv (rho a) = a)
     (x : Fin N → Bool) (hZ : R.ScratchZero x) :
-    let st' := if x en then evalObliviousLMTPhi inv rho (readRegBits R.cfg x, readRegBits R.cat x)
-               else (readRegBits R.cfg x, readRegBits R.cat x)
+    let st' := if x en then evalObliviousLMTPhi inv rho (reindexBits R.cfg x, reindexBits R.cat x)
+               else (reindexBits R.cfg x, reindexBits R.cat x)
     toffoliCircuitAction (compileControlledLMTPhi hc en R inv rho rhoInv) x =
       setRegBits R.cfg st'.1 (setRegBits R.cat st'.2 x) := by
   have hB := nodup_split_blocks (A := regWireList R.cfg) (B := regWireList R.cat)
@@ -3675,8 +3661,8 @@ theorem compileControlledLMTPhi_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^
   have hEnCat : ∀ j, en ≠ R.cat j := fun j => hEn_ne _ (by simp [ObliviousStepRegs.allWires, mCat j])
   unfold compileControlledLMTPhi; simp only [toffoliCircuitAction_append]
   rw [compileControlledObliviousInvolution_exact_action hc en R hV hen_notin hscEn inv x hZ]
-  let st1 := if x en then evalLocalCatInvolution inv (readRegBits R.cfg x, readRegBits R.cat x)
-             else (readRegBits R.cfg x, readRegBits R.cat x)
+  let st1 := if x en then evalLocalCatInvolution inv (reindexBits R.cfg x, reindexBits R.cat x)
+             else (reindexBits R.cfg x, reindexBits R.cat x)
   let x1 := setRegBits R.cfg st1.1 (setRegBits R.cat st1.2 x)
   have hx1Z : R.ScratchZero x1 := by
     refine ⟨fun k => ?_, fun i => ?_, fun j => ?_, ?_, ?_, fun s0 hs0 => ?_⟩
@@ -3697,7 +3683,7 @@ theorem compileControlledLMTPhi_exact_action {N s hBits c : Nat} (hc : c ≤ 2 ^
     dsimp only [x1]
     rw [setRegBits_outside _ _ (fun i => (hEnCfg i).symm),
       setRegBits_outside _ _ (fun j => (hEnCat j).symm)]
-  have hx1_cfg : readRegBits R.cfg x1 = st1.1 := readRegBits_setRegBits hCfgInj st1.1 _
+  have hx1_cfg : reindexBits R.cfg x1 = st1.1 := readRegBits_setRegBits hCfgInj st1.1 _
   rw [hx1_en, hx1_cfg]
   funext w
   cases hen : x en with
@@ -3839,7 +3825,7 @@ theorem compileControlledBinInc_action {n : Nat} :
       (en :: regWireList reg ++ scratch).Nodup →
       (∀ s ∈ scratch, x s = false) →
       toffoliCircuitAction (compileControlledBinInc en reg scratch) x =
-        if x en then setRegBits reg (basisBits (binIncFin (basisIndex (readRegBits reg x)))) x else x
+        if x en then setRegBits reg (basisBits (binIncFin (basisIndex (reindexBits reg x)))) x else x
   | 0, en, reg, _, x, _, _, _ => by
       simp only [compileControlledBinInc, toffoliCircuitAction]
       cases x en with
@@ -3888,25 +3874,25 @@ theorem compileControlledBinInc_action {n : Nat} :
       simp only [compileControlledBinInc, toffoliCircuitAction_append]
       rw [mcxCleanWires_action_on_zero_scratch loCtrls scratch (reg 0) x hlo_len hlo_nd hzero, hlo_match]
       let allLo := (List.finRange k).all (fun i : Fin k => x (reg i.succ))
-      let x1 := if x en && allLo then toggleWireBit x (reg 0) else x
+      let x1 := if x en && allLo then flipBit x (reg 0) else x
       have hx1_sc : ∀ s ∈ scratch, x1 s = false := fun s hs => by
         have hne : s ≠ reg 0 := fun h => hnd_0.1 (h ▸ List.mem_append_right _ hs)
-        dsimp only [x1]; cases (x en && allLo) <;> simp [toggleWireBit, hne, hzero s hs]
+        dsimp only [x1]; cases (x en && allLo) <;> simp [flipBit, hne, hzero s hs]
       have hx1_en : x1 en = x en := by
-        dsimp only [x1]; cases (x en && allLo) <;> simp [toggleWireBit, hne_en0]
-      have hx1_tail : readRegBits regTail x1 = readRegBits regTail x := by
-        funext i; dsimp only [readRegBits, regTail, x1]
+        dsimp only [x1]; cases (x en && allLo) <;> simp [flipBit, hne_en0]
+      have hx1_tail : reindexBits regTail x1 = reindexBits regTail x := by
+        funext i; dsimp only [reindexBits, regTail, x1]
         have hne : reg i.succ ≠ reg 0 := fun h => by have := hreg_inj h; exact Fin.succ_ne_zero i this
-        cases (x en && allLo) <;> simp [toggleWireBit, hne]
+        cases (x en && allLo) <;> simp [flipBit, hne]
       rw [compileControlledBinInc_action en regTail scratch x1 (by omega) hnd_tail hx1_sc, hx1_en, hx1_tail]
       cases hen : x en with
       | false =>
           simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte, x1, hen]
       | true =>
           simp only [↓reduceIte]
-          -- Show bit-vector after incrementing equals `basisBits (binIncFin (basisIndex (readRegBits reg x)))`
-          let bAll := readRegBits reg x
-          let bLo := readRegBits regTail x
+          -- Show bit-vector after incrementing equals `basisBits (binIncFin (basisIndex (reindexBits reg x)))`
+          let bAll := reindexBits reg x
+          let bLo := reindexBits regTail x
           have hall_iff : (allLo = true) ↔ (basisIndex bLo).val + 1 = 2 ^ k :=
             all_true_iff_basisIndex_max bLo
           let targetBits : Fin (k + 1) → Bool := Fin.cases (xor (bAll 0) allLo) (basisBits (binIncFin (basisIndex bLo)))
@@ -3965,9 +3951,9 @@ theorem compileControlledBinInc_action {n : Nat} :
           · subst hw0
             rw [setRegBits_outside _ _ (fun i h => Fin.succ_ne_zero i (hreg_inj h)),
               setRegBits_apply hreg_inj]
-            dsimp only [x1, targetBits, bAll, readRegBits]
+            dsimp only [x1, targetBits, bAll, reindexBits]
             simp only [hen, Bool.true_and, Fin.cases_zero]
-            cases allLo <;> simp [toggleWireBit]
+            cases allLo <;> simp [flipBit]
           · by_cases hwt : ∃ i : Fin k, regTail i = w
             · obtain ⟨i, rfl⟩ := hwt
               rw [setRegBits_apply htail_inj]
@@ -3977,7 +3963,7 @@ theorem compileControlledBinInc_action {n : Nat} :
               have hneR : ∀ i : Fin (k + 1), reg i ≠ w := fun i =>
                 Fin.cases (Ne.symm hw0) (fun j => hneT j) i
               rw [setRegBits_outside _ _ hneT, setRegBits_outside _ _ hneR]
-              dsimp only [x1]; cases (x en && allLo) <;> simp [toggleWireBit, hw0]
+              dsimp only [x1]; cases (x en && allLo) <;> simp [flipBit, hw0]
 
 /-- **Clean `O(k^2)` Controlled Modular Increment (`compileControlledInc`)**:
     Given `M` with `M + 1 < 2^k`, increments `cntReg` modulo `M + 1` (`HeavyTailQCL.modInc`) iff
@@ -4021,7 +4007,7 @@ theorem compileControlledInc_length_le {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k
 theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
     (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n))
     (x : Fin n → Bool) (cnt : Fin (M + 1))
-    (hcnt : readRegBits cntReg x = basisBits (⟨cnt.val, by omega⟩ : Fin (2 ^ k)))
+    (hcnt : reindexBits cntReg x = basisBits (⟨cnt.val, by omega⟩ : Fin (2 ^ k)))
     (hlen : k + 1 ≤ scratch.length + 2)
     (hnd : (en :: regWireList cntReg ++ scratch ++ [wrapFlag]).Nodup)
     (hwf0 : x wrapFlag = false)
@@ -4077,7 +4063,7 @@ theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
       rw [hcm2]; simp only [Bool.false_eq_true, ↓reduceIte]
   | true =>
       simp only [↓reduceIte]
-      have hcnt1_val : binIncFin (basisIndex (readRegBits cntReg x)) = ⟨cnt.val + 1, by omega⟩ := by
+      have hcnt1_val : binIncFin (basisIndex (reindexBits cntReg x)) = ⟨cnt.val + 1, by omega⟩ := by
         rw [hcnt, basisIndex_basisBits]
         apply Fin.ext; simp only [binIncFin]
         exact Nat.mod_eq_of_lt (by omega)
@@ -4089,7 +4075,7 @@ theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
         dsimp only [x1]; rw [setRegBits_outside _ _ (fun j => (hne_wf_cnt j).symm), hwf0]
       have hx1_sc : ∀ s ∈ scratch, x1 s = false := fun s hs => by
         dsimp only [x1]; rw [setRegBits_outside _ _ (hne_sc_cnt s hs), hzero s hs]
-      have hx1_cnt : readRegBits cntReg x1 = basisBits (⟨cnt.val + 1, by omega⟩ : Fin (2 ^ k)) :=
+      have hx1_cnt : reindexBits cntReg x1 = basisBits (⟨cnt.val + 1, by omega⟩ : Fin (2 ^ k)) :=
         readRegBits_setRegBits hcnt_inj _ x
       rw [mcxCleanWires_action_on_zero_scratch _ _ _ x1 (hlen_pat _) (hnd_pat _) hx1_sc]
       have hcm1 : ctrlsMatchWires ((en, true) :: regMatchPattern cntReg patM1) x1 =
@@ -4107,22 +4093,22 @@ theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
       by_cases hwrap : cnt.val = M
       · -- Wrap case: `cnt = M`, so `cnt + 1 = M + 1 ↦ 0 = modInc cnt`.
         rw [decide_eq_true hwrap]; simp only [↓reduceIte]
-        have htf : toggleWireBit x1 wrapFlag wrapFlag = true := by simp [toggleWireBit, hx1_wf]
-        rw [compileControlledXorMask_action wrapFlag cntReg patM1 (toggleWireBit x1 wrapFlag) hcnt_inj hne_wf_cnt,
+        have htf : flipBit x1 wrapFlag wrapFlag = true := by simp [flipBit, hx1_wf]
+        rw [compileControlledXorMask_action wrapFlag cntReg patM1 (flipBit x1 wrapFlag) hcnt_inj hne_wf_cnt,
           htf]; simp only [↓reduceIte]
-        let x2 := xorRegBits cntReg patM1 (toggleWireBit x1 wrapFlag)
+        let x2 := xorRegBits cntReg patM1 (flipBit x1 wrapFlag)
         have hx2_en : x2 en = true := by
           dsimp only [x2]; rw [xorRegBits_outside _ _ hne_en_cnt]
-          simp [toggleWireBit, hne_wf_en.symm, hx1_en]
+          simp [flipBit, hne_wf_en.symm, hx1_en]
         have hx2_sc : ∀ s ∈ scratch, x2 s = false := fun s hs => by
           dsimp only [x2]; rw [xorRegBits_outside _ _ (hne_sc_cnt s hs)]
-          simp [toggleWireBit, (hne_wf_sc s hs).symm, hx1_sc s hs]
-        have hx2_cnt : readRegBits cntReg x2 = pat0 := by
-          funext j; dsimp only [readRegBits, x2]
+          simp [flipBit, (hne_wf_sc s hs).symm, hx1_sc s hs]
+        have hx2_cnt : reindexBits cntReg x2 = pat0 := by
+          funext j; dsimp only [reindexBits, x2]
           rw [xorRegBits_apply hcnt_inj]
-          simp only [toggleWireBit, (hne_wf_cnt j).symm, ↓reduceIte]
+          simp only [flipBit, (hne_wf_cnt j).symm, ↓reduceIte]
           have hj1 : x1 (cntReg j) = patM1 j := by
-            have := congrFun hx1_cnt j; simp only [readRegBits] at this; rw [this]
+            have := congrFun hx1_cnt j; simp only [reindexBits] at this; rw [this]
             exact congrFun (congrArg basisBits (Fin.ext (by simp [hwrap]))) j
           rw [hj1]; simp only [pat0, basisBits_zeroBasis]; cases patM1 j <;> rfl
         rw [mcxCleanWires_action_on_zero_scratch _ _ _ x2 (hlen_pat _) (hnd_pat _) hx2_sc]
@@ -4138,16 +4124,16 @@ theorem compileControlledInc_action {k n : Nat} (M : Nat) (hM : M + 1 < 2 ^ k)
         by_cases hmw : ∃ j : Fin k, cntReg j = w
         · obtain ⟨j, rfl⟩ := hmw
           rw [setRegBits_apply hcnt_inj]
-          simp only [toggleWireBit, (hne_wf_cnt j).symm, ↓reduceIte]
-          have := congrFun hx2_cnt j; simp only [readRegBits] at this; rw [this]
+          simp only [flipBit, (hne_wf_cnt j).symm, ↓reduceIte]
+          have := congrFun hx2_cnt j; simp only [reindexBits] at this; rw [this]
           exact congrFun (congrArg basisBits (Fin.ext (by simp [zeroBasis, hmod]))) j
         · have hneC : ∀ j : Fin k, cntReg j ≠ w := fun j h => hmw ⟨j, h⟩
           rw [setRegBits_outside _ _ hneC]
           by_cases hwf : w = wrapFlag
           · subst hwf
-            simp only [toggleWireBit, ↓reduceIte, x2, xorRegBits_outside _ _ hneC, hx1_wf,
+            simp only [flipBit, ↓reduceIte, x2, xorRegBits_outside _ _ hneC, hx1_wf,
               Bool.not_false, Bool.not_true, hwf0]
-          · simp only [toggleWireBit, hwf, ↓reduceIte, x2, xorRegBits_outside _ _ hneC, x1,
+          · simp only [flipBit, hwf, ↓reduceIte, x2, xorRegBits_outside _ _ hneC, x1,
               setRegBits_outside _ _ hneC]
       · -- Non-wrap case: `cnt < M`, so `cnt + 1 ∈ {1, ..., M} = modInc cnt`.
         rw [decide_eq_false hwrap]; simp only [Bool.false_eq_true, ↓reduceIte]
@@ -4205,7 +4191,7 @@ theorem compileControlledIncLe_length_le {k n : Nat} (M : Nat) (hM : M + 1 ≤ 2
 theorem compileControlledIncLe_action {k n : Nat} (M : Nat) (hM : M + 1 ≤ 2 ^ k)
     (en : Fin n) (cntReg : Fin k → Fin n) (wrapFlag : Fin n) (scratch : List (Fin n))
     (x : Fin n → Bool) (cnt : Fin (M + 1))
-    (hcnt : readRegBits cntReg x = basisBits (⟨cnt.val, by omega⟩ : Fin (2 ^ k)))
+    (hcnt : reindexBits cntReg x = basisBits (⟨cnt.val, by omega⟩ : Fin (2 ^ k)))
     (hlen : k + 1 ≤ scratch.length + 2)
     (hnd : (en :: regWireList cntReg ++ scratch ++ [wrapFlag]).Nodup)
     (hwf0 : x wrapFlag = false)
@@ -4254,14 +4240,6 @@ theorem mem_regWireList_sliceFin {N base len : Nat} (h : base + len ≤ N) (w : 
   constructor
   · rintro ⟨i, rfl⟩; exact ⟨by dsimp only; omega, by have := i.isLt; dsimp only; omega⟩
   · rintro ⟨h1, h2⟩; exact ⟨⟨w.val - base, by omega⟩, Fin.ext (by dsimp only; omega)⟩
-
-/-- Helper proving a concatenation of contiguous non-overlapping `Fin N` ranges is `Nodup`. -/
-private theorem nodup_of_val_range {N : Nat} {A B : List (Fin N)} {cut : Nat}
-    (hA : A.Nodup) (hB : B.Nodup)
-    (hAlt : ∀ w ∈ A, w.val < cut) (hBge : ∀ w ∈ B, cut ≤ w.val) :
-    (A ++ B).Nodup :=
-  List.nodup_append.mpr ⟨hA, hB, fun a ha b hb heq => by
-    have := hAlt a ha; have := hBge b hb; subst heq; omega⟩
 
 -- Concrete register projections in `Fin (htTotalWires s hBits c kStall kShift)`
 def htOutWire (s hBits c kStall kShift : Nat) : Fin (htTotalWires s hBits c kStall kShift) :=
@@ -4611,27 +4589,21 @@ theorem applyCircuitTensor_of_realizesCatalytic {a c_cat Rdim : Nat}
 
 /-! #### `encodeHTState` Accessor & Update Algebra -/
 
-private theorem encodeHTState_out (s hBits c kStall kShift : Nat)
-    (out : Bool) (cfg : Fin s → Bool) (sc : Fin (2 ^ kStall)) (sh : Fin (2 ^ kShift))
-    (tau : Fin c → Bool) :
-    encodeHTState s hBits c kStall kShift out cfg sc sh tau (htOutWire s hBits c kStall kShift) = out := by
-  simp [encodeHTState, htOutWire]
-
 private theorem encodeHTState_cfg (s hBits c kStall kShift : Nat)
     (out : Bool) (cfg : Fin s → Bool) (sc : Fin (2 ^ kStall)) (sh : Fin (2 ^ kShift))
     (tau : Fin c → Bool) :
-    readRegBits (htCfgReg s hBits c kStall kShift)
+    reindexBits (htCfgReg s hBits c kStall kShift)
       (encodeHTState s hBits c kStall kShift out cfg sc sh tau) = cfg := by
-  funext i; unfold readRegBits encodeHTState htCfgReg sliceFin
+  funext i; unfold reindexBits encodeHTState htCfgReg sliceFin
   simp only [show 1 + i.val ≠ 0 by omega, show 1 + i.val < 1 + s by omega, ↓reduceDIte]
   exact congrArg cfg (Fin.ext (by dsimp only; omega))
 
 private theorem encodeHTState_stall (s hBits c kStall kShift : Nat)
     (out : Bool) (cfg : Fin s → Bool) (sc : Fin (2 ^ kStall)) (sh : Fin (2 ^ kShift))
     (tau : Fin c → Bool) :
-    readRegBits (htStallReg s hBits c kStall kShift)
+    reindexBits (htStallReg s hBits c kStall kShift)
       (encodeHTState s hBits c kStall kShift out cfg sc sh tau) = basisBits sc := by
-  funext i; unfold readRegBits encodeHTState htStallReg sliceFin
+  funext i; unfold reindexBits encodeHTState htStallReg sliceFin
   simp only [show 1 + s + i.val ≠ 0 by omega, show ¬ (1 + s + i.val < 1 + s) by omega,
     show 1 + s + i.val < 1 + s + kStall by omega, ↓reduceDIte]
   exact congrArg (basisBits sc) (Fin.ext (by dsimp only; omega))
@@ -4639,9 +4611,9 @@ private theorem encodeHTState_stall (s hBits c kStall kShift : Nat)
 private theorem encodeHTState_shift (s hBits c kStall kShift : Nat)
     (out : Bool) (cfg : Fin s → Bool) (sc : Fin (2 ^ kStall)) (sh : Fin (2 ^ kShift))
     (tau : Fin c → Bool) :
-    readRegBits (htShiftReg s hBits c kStall kShift)
+    reindexBits (htShiftReg s hBits c kStall kShift)
       (encodeHTState s hBits c kStall kShift out cfg sc sh tau) = basisBits sh := by
-  funext i; unfold readRegBits encodeHTState htShiftReg sliceFin
+  funext i; unfold reindexBits encodeHTState htShiftReg sliceFin
   simp only [show 1 + s + kStall + i.val ≠ 0 by omega, show ¬ (1 + s + kStall + i.val < 1 + s) by omega,
     show ¬ (1 + s + kStall + i.val < 1 + s + kStall) by omega,
     show 1 + s + kStall + i.val < 1 + s + kStall + kShift by omega, ↓reduceDIte]
@@ -4650,9 +4622,9 @@ private theorem encodeHTState_shift (s hBits c kStall kShift : Nat)
 private theorem encodeHTState_cat (s hBits c kStall kShift : Nat)
     (out : Bool) (cfg : Fin s → Bool) (sc : Fin (2 ^ kStall)) (sh : Fin (2 ^ kShift))
     (tau : Fin c → Bool) :
-    readRegBits (htCatReg s hBits c kStall kShift)
+    reindexBits (htCatReg s hBits c kStall kShift)
       (encodeHTState s hBits c kStall kShift out cfg sc sh tau) = tau := by
-  funext j; unfold readRegBits encodeHTState htCatReg sliceFin
+  funext j; unfold reindexBits encodeHTState htCatReg sliceFin
   simp only [show 1 + htCleanWidth s hBits kStall kShift + j.val ≠ 0 by omega,
     show ¬ (1 + htCleanWidth s hBits kStall kShift + j.val < 1 + s) by unfold htCleanWidth; omega,
     show ¬ (1 + htCleanWidth s hBits kStall kShift + j.val < 1 + s + kStall) by unfold htCleanWidth; omega,
@@ -4860,7 +4832,7 @@ private theorem xorRegBits_cat_encodeHTState (s hBits c kStall kShift : Nat)
       ⟨w.val - (1 + htCleanWidth s hBits kStall kShift), hlt⟩
     have h2 := congrFun (encodeHTState_cat s hBits c kStall kShift out cfg sc sh (fun j => xor (tau j) (mask j)))
       ⟨w.val - (1 + htCleanWidth s hBits kStall kShift), hlt⟩
-    dsimp only [readRegBits] at h1 h2
+    dsimp only [reindexBits] at h1 h2
     rw [h1, h2]
   · have hne : ∀ j : Fin c, htCatReg s hBits c kStall kShift j ≠ w := fun j heq => by
       have := congrArg Fin.val heq; simp [htCatReg, sliceFin] at this; omega
@@ -5157,7 +5129,7 @@ theorem compileStallStepLe_exact_action {s hBits c kStall kShift : Nat}
   have hx1_en : x1 en = M.atRootClean cfg := by
     have h := xorRegBits_apply hEnInj (fun _ => M.atRootClean cfg) x0 0
     simp only [enReg, hx0_en, Bool.false_bne] at h; exact h
-  have hx1_stall : readRegBits stallR x1 = basisBits ⟨cnt.val, by have := cnt.isLt; omega⟩ := by
+  have hx1_stall : reindexBits stallR x1 = basisBits ⟨cnt.val, by have := cnt.isLt; omega⟩ := by
     rw [readRegBits_xorRegBits_disjoint (fun i _ => (hDisjStallEn i).symm)]
     exact encodeHTState_stall _ _ _ _ _ _ _ _ _ _
   have hx1_wf : x1 wf = false := by
@@ -5239,12 +5211,12 @@ theorem compileStallStepLe_exact_action {s hBits c kStall kShift : Nat}
     · rw [decide_eq_true (hzero_iff.mpr h0), decide_eq_true h0]
     · rw [decide_eq_false (fun h => h0 (hzero_iff.mp h)), decide_eq_false h0]
   rw [hdec0]
-  let x3 := if decide (cnt1.val = 0) then toggleWireBit x2_base en else x2_base
+  let x3 := if decide (cnt1.val = 0) then flipBit x2_base en else x2_base
   have hx3Z : (htStepRegs s hBits c kStall kShift).ScratchZero x3 := by
     have hen_not : ∀ w ∈ (htStepRegs s hBits c kStall kShift).allWires, w ≠ en := fun w hw h =>
       htEnFlag_notin_stepRegs s hBits c kStall kShift (by dsimp only [en] at h; rw [← h]; exact hw)
     have hkeep : ∀ w ∈ (htStepRegs s hBits c kStall kShift).allWires, x3 w = x2_base w := fun w hw => by
-      dsimp only [x3]; cases decide (cnt1.val = 0) <;> simp [toggleWireBit, hen_not w hw]
+      dsimp only [x3]; cases decide (cnt1.val = 0) <;> simp [flipBit, hen_not w hw]
     refine ⟨fun k => (hkeep _ (by simp [ObliviousStepRegs.allWires, htStepRegs, regWireList])).trans (hx2Z.1 k),
       fun i => (hkeep _ (by simp [ObliviousStepRegs.allWires, htStepRegs, regWireList])).trans (hx2Z.2.1 i),
       fun j => (hkeep _ (by simp [ObliviousStepRegs.allWires, htStepRegs, regWireList])).trans (hx2Z.2.2.1 j),
@@ -5257,17 +5229,17 @@ theorem compileStallStepLe_exact_action {s hBits c kStall kShift : Nat}
     (by unfold htStepRegs; dsimp only; rw [htMcxScratch_length]; omega)
     M.inv M.rho M.rhoInv M.rho_left_inv x3 hx3Z]
   have hx3_en : x3 en = decide (cnt1.val = 0) := by
-    dsimp only [x3, x2_base, en]; cases decide (cnt1.val = 0) <;> simp [toggleWireBit, encodeHTState_enFlag]
-  have hx3_cfg : readRegBits (htStepRegs s hBits c kStall kShift).cfg x3 = cfg := by
-    funext i; dsimp only [readRegBits, htStepRegs, x3]
+    dsimp only [x3, x2_base, en]; cases decide (cnt1.val = 0) <;> simp [flipBit, encodeHTState_enFlag]
+  have hx3_cfg : reindexBits (htStepRegs s hBits c kStall kShift).cfg x3 = cfg := by
+    funext i; dsimp only [reindexBits, htStepRegs, x3]
     have hne : htCfgReg s hBits c kStall kShift i ≠ en := (hDisjCfgEn i 0).symm
-    cases decide (cnt1.val = 0) <;> simp [toggleWireBit, hne]
+    cases decide (cnt1.val = 0) <;> simp [flipBit, hne]
     all_goals exact congrFun (encodeHTState_cfg s hBits c kStall kShift out cfg _ sh tau) i
-  have hx3_cat : readRegBits (htStepRegs s hBits c kStall kShift).cat x3 = tau := by
-    funext j; dsimp only [readRegBits, htStepRegs, x3]
+  have hx3_cat : reindexBits (htStepRegs s hBits c kStall kShift).cat x3 = tau := by
+    funext j; dsimp only [reindexBits, htStepRegs, x3]
     have hne : htCatReg s hBits c kStall kShift j ≠ en := fun h => by
       have := congrArg Fin.val h; simp [htCatReg, sliceFin, en, htEnFlagWire, htCleanWidth] at this; omega
-    cases decide (cnt1.val = 0) <;> simp [toggleWireBit, hne]
+    cases decide (cnt1.val = 0) <;> simp [flipBit, hne]
     all_goals exact congrFun (encodeHTState_cat s hBits c kStall kShift out cfg _ sh tau) j
   rw [hx3_en, hx3_cfg, hx3_cat]
   let st' := if decide (cnt1.val = 0) then M.phiBits (cfg, tau) else (cfg, tau)
@@ -5275,7 +5247,7 @@ theorem compileStallStepLe_exact_action {s hBits c kStall kShift : Nat}
   have hx4_eq :
       setRegBits (htStepRegs s hBits c kStall kShift).cfg st'.1
         (setRegBits (htStepRegs s hBits c kStall kShift).cat st'.2 x3) =
-      if decide (cnt1.val = 0) then toggleWireBit x4_base en else x4_base := by
+      if decide (cnt1.val = 0) then flipBit x4_base en else x4_base := by
     dsimp only [htStepRegs]
     cases h0 : decide (cnt1.val = 0) with
     | false =>
@@ -5290,8 +5262,8 @@ theorem compileStallStepLe_exact_action {s hBits c kStall kShift : Nat}
           have hneCat : ∀ j, htCatReg s hBits c kStall kShift j ≠ en := fun j h => by
             have := congrArg Fin.val h; simp [htCatReg, sliceFin, en, htEnFlagWire, htCleanWidth] at this; omega
           rw [setRegBits_outside _ _ hneCfg, setRegBits_outside _ _ hneCat]
-          simp [toggleWireBit, x4_base, x2_base, en, encodeHTState_enFlag]
-        · simp only [toggleWireBit, hwe, ↓reduceIte]
+          simp [flipBit, x4_base, x2_base, en, encodeHTState_enFlag]
+        · simp only [flipBit, hwe, ↓reduceIte]
           dsimp only [x4_base]
           rw [← setRegBits_cfg_cat_encodeHTState s hBits c kStall kShift out cfg st'.1
             ⟨cnt1.val, by have := cnt1.isLt; omega⟩ sh tau st'.2]
@@ -5307,30 +5279,30 @@ theorem compileStallStepLe_exact_action {s hBits c kStall kShift : Nat}
               rw [setRegBits_apply hCatInj, setRegBits_apply hCatInj]
             · have hneCat : ∀ j, htCatReg s hBits c kStall kShift j ≠ w := fun j h => hmcat ⟨j, h⟩
               rw [setRegBits_outside _ _ hneCat, setRegBits_outside _ _ hneCat]
-              simp [toggleWireBit, hwe, x2_base]
+              simp [flipBit, hwe, x2_base]
   change toffoliCircuitAction _ (setRegBits (htStepRegs s hBits c kStall kShift).cfg st'.1
       (setRegBits (htStepRegs s hBits c kStall kShift).cat st'.2 x3)) = _
   rw [hx4_eq]
   -- Phase B, Step 6: uncompute `en ← 0`.
   have hx4Z := encodeHTState_scratchZero s hBits c kStall kShift out st'.1 ⟨cnt1.val, by have := cnt1.isLt; omega⟩ sh st'.2
-  have hx4_sc : ∀ s0 ∈ sc, (if decide (cnt1.val = 0) then toggleWireBit x4_base en else x4_base) s0 = false :=
+  have hx4_sc : ∀ s0 ∈ sc, (if decide (cnt1.val = 0) then flipBit x4_base en else x4_base) s0 = false :=
     fun s0 hs0 => by
       have hne : s0 ≠ en := (hDisjScEn s0 hs0 0).symm
-      cases decide (cnt1.val = 0) <;> simp [toggleWireBit, hne]
+      cases decide (cnt1.val = 0) <;> simp [flipBit, hne]
       all_goals exact hx4Z.2.2.2.2.2 s0 hs0
   rw [mcxCleanWires_action_on_zero_scratch _ sc en _
     (by rw [regMatchPattern_length, htMcxScratch_length]; omega) hndCheck0 hx4_sc,
     ctrlsMatchWires_regMatchPattern]
-  have hx4_stall : readRegBits stallR (if decide (cnt1.val = 0) then toggleWireBit x4_base en else x4_base) =
+  have hx4_stall : reindexBits stallR (if decide (cnt1.val = 0) then flipBit x4_base en else x4_base) =
       basisBits ⟨cnt1.val, by have := cnt1.isLt; omega⟩ := by
-    funext i; dsimp only [readRegBits]
-    cases decide (cnt1.val = 0) <;> simp [toggleWireBit, hDisjStallEn i]
+    funext i; dsimp only [reindexBits]
+    cases decide (cnt1.val = 0) <;> simp [flipBit, hDisjStallEn i]
     all_goals exact congrFun (encodeHTState_stall s hBits c kStall kShift out st'.1 _ sh st'.2) i
   rw [hx4_stall, hdec0]
   have hx4_clean : (if decide (cnt1.val = 0) then
-      toggleWireBit (if decide (cnt1.val = 0) then toggleWireBit x4_base en else x4_base) en
-    else if decide (cnt1.val = 0) then toggleWireBit x4_base en else x4_base) = x4_base := by
-    cases decide (cnt1.val = 0) <;> simp [toggleWireBit_involutive]
+      flipBit (if decide (cnt1.val = 0) then flipBit x4_base en else x4_base) en
+    else if decide (cnt1.val = 0) then flipBit x4_base en else x4_base) = x4_base := by
+    cases decide (cnt1.val = 0) <;> simp [flipBit_flipBit]
   rw [hx4_clean]
   -- Match `(st', cnt1)` with the 4-case definition of `HeavyTailQCL.stallStep`.
   have h4case : (st', cnt1) = stallStep M.phiBits M.atRootBits T_cut ((cfg, tau), cnt) := by
@@ -5878,7 +5850,7 @@ theorem compileShiftedProbeInc_exact_action {s hBits c kStall kShift : Nat}
     dsimp only [enReg, xMid] at h
     rw [encodeHTState_enFlag, Bool.false_xor] at h
     exact h
-  have hx1_shift : readRegBits (htShiftReg s hBits c kStall kShift) x1 =
+  have hx1_shift : reindexBits (htShiftReg s hBits c kStall kShift) x1 =
       basisBits ⟨cnt.val, by have := cnt.isLt; omega⟩ := by
     rw [readRegBits_xorRegBits_disjoint (fun i _ => (hDisjShiftEn i).symm)]
     exact encodeHTState_shift _ _ _ _ _ _ _ _ _ _
@@ -6023,7 +5995,7 @@ theorem compileShiftCounterCircuit_length_le {s hBits c kStall kShift : Nat}
       2 * (rs.length * shiftedProbeGateBound s hBits c kStall kShift T_cut) + 4 * kShift + 2 := by
   unfold compileShiftCounterCircuit compileShiftSweepFwd compileReadoutNonZeroCnt
   simp only [List.length_append, List.length_reverse, List.length_singleton]
-  have hfwd := flatMap_length_le rs
+  have hfwd := length_flatMap_le rs
     (fun r => compileShiftedProbeInc M clean0 T_cut hT M_cnt hM (basisBits r))
     (shiftedProbeGateBound s hBits c kStall kShift T_cut)
     (fun r _ => compileShiftedProbeInc_length_le M clean0 T_cut hT M_cnt hM (basisBits r))
@@ -6206,13 +6178,13 @@ theorem compiled_shiftCounter_realizesCatalytic {s hBits c kStall kShift Rdim : 
     -- 2. Non-zero counter readout flipping `outWire` iff `cntOut ≠ 0` (= `f_x`).
     unfold compileReadoutNonZeroCnt
     simp only [toffoliCircuitAction_append, toffoliCircuitAction, toffoliGateAction]
-    have htog_out : ∀ o, toggleWireBit
+    have htog_out : ∀ o, flipBit
         (encodeHTState s hBits c kStall kShift o (fun _ => false) (zeroBasis kStall)
           ⟨cntOut.val, by have := cntOut.isLt; omega⟩ (basisBits tau))
         (htOutWire s hBits c kStall kShift) =
         encodeHTState s hBits c kStall kShift (!o) (fun _ => false) (zeroBasis kStall)
           ⟨cntOut.val, by have := cntOut.isLt; omega⟩ (basisBits tau) := fun o => by
-      funext w; unfold toggleWireBit encodeHTState htOutWire
+      funext w; unfold flipBit encodeHTState htOutWire
       by_cases h0 : w.val = 0
       · have hw : w = ⟨0, by unfold htTotalWires htCleanWidth; omega⟩ := Fin.ext h0
         simp [hw]
@@ -6235,7 +6207,7 @@ theorem compiled_shiftCounter_realizesCatalytic {s hBits c kStall kShift Rdim : 
           basisBits_zeroBasis]
     have hro_eq :
         (if decide (basisBits (⟨cntOut.val, by have := cntOut.isLt; omega⟩ : Fin (2 ^ kShift)) = fun _ => false) then
-           toggleWireBit (encodeHTState s hBits c kStall kShift (!b) (fun _ => false) (zeroBasis kStall)
+           flipBit (encodeHTState s hBits c kStall kShift (!b) (fun _ => false) (zeroBasis kStall)
              ⟨cntOut.val, by have := cntOut.isLt; omega⟩ (basisBits tau)) (htOutWire s hBits c kStall kShift)
          else encodeHTState s hBits c kStall kShift (!b) (fun _ => false) (zeroBasis kStall)
            ⟨cntOut.val, by have := cntOut.isLt; omega⟩ (basisBits tau)) =

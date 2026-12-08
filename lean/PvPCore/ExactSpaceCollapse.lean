@@ -17,7 +17,7 @@
      satisfies `(f_hat y)² = 1` for all `y` (bentness), then the phase-shifted dual
      `g_s(y) = (-1)^{s · y} f_hat(y)` has exact Forrelation sum `2^m` at `s = 0^m` and `0`
      for every nonzero shift `s ≠ 0^m`, together with the XOR-translation Fourier identity
-     `walshCoeff (fun x => f (xorVec x t)) y = walshChar y t * walshCoeff f y`.
+     `walshCoeff (fun x => f (vecXor x t)) y = walshChar y t * walshCoeff f y`.
   3. Exact-to-Exact (`δ = 0, δ' = 0`) Catalytic Convexity & Degree-1 DJ Obstruction:
      Over any `LinearOrderedCommRing R`, if `0 ≤ p_τ ≤ 1` for all `τ : Fin M`, then
      `∑_τ p_τ = M ↔ ∀ τ, p_τ = 1` and `∑_τ p_τ = 0 ↔ ∀ τ, p_τ = 0`; moreover no degree-1
@@ -42,7 +42,7 @@
        restoration `ctrlDiag_clean_zero_exact` on all `{-1, 1}^N` vs. `N ≤ 12 T · 2^s`
        catalytic lower bound `dictator_sensitivity_tradeoff`.
      - Directional-derivative bent Walsh hyperplane vanishing `bent_deriv_walsh_vanishes_off_hyperplane`:
-       whenever `dotBool z w = true`, `∑_x χ_w(x) f(x ⊕ z) f(x) = 0`.
+       whenever `bitVecDot z w = true`, `∑_x χ_w(x) f(x ⊕ z) f(x) = 0`.
      - 4-query `DQC₁` self-dual trace identity `dqc1_four_query_self_dual_trace` &
        `dqc1_self_dual_bent_shift_leak`: for flat-magnitude symmetric Hadamard `H` with `H² = cN · I`
        and `V = H D_g H D_f H`, `Tr(V²) = cN² h_sq (∑_x f(x) g(x))²`, certifying why unmasked
@@ -127,14 +127,6 @@ def chebyshevT3Mat (α β : R) : Mat 2 2 R :=
   matNeg (matMul (wSubMat α β)
     (matMul r0SubMat (matMul (transpose (wSubMat α β)) (matMul r0SubMat (wSubMat α β)))))
 
-private theorem fin2_sum {f : Fin 2 → R} : finSum f = f 0 + f 1 := by
-  show (0 + f 0) + f 1 = f 0 + f 1
-  rw [zero_add]
-
-private theorem fin4_sum {f : Fin 4 → R} : finSum f = ((f 0 + f 1) + f 2) + f 3 := by
-  show ((((0 + f 0) + f 1) + f 2) + f 3) = ((f 0 + f 1) + f 2) + f 3
-  rw [zero_add]
-
 /-- Exact column-0 decomposition of `Q = -W R₀ Wᵀ R₀ W`: whenever `α² + β² = 1`,
     `Q |0^m⟩ = ((3 - 4α²)α) |0^m⟩ + ((1 - 4α²)β) |⊥⟩`. -/
 theorem chebyshevT3Mat_col0_decomp {α β : R} (hunit : α * α + β * β = 1) :
@@ -142,7 +134,7 @@ theorem chebyshevT3Mat_col0_decomp {α β : R} (hunit : α * α + β * β = 1) :
       chebyshevT3Mat α β 1 0 = chebyshev_T3_orth_coeff α β := by
   have hβ : β * β = 1 - α * α := by rw [← hunit]; poly_ring_r
   unfold chebyshevT3Mat chebyshev_T3_amp_coeff chebyshev_T3_orth_coeff
-  simp only [matNeg, matMul, transpose, fin2_sum, wSubMat, r0SubMat, Fin.val_zero, Fin.val_one]
+  simp only [matNeg, matMul, transpose, finSum2_eq, wSubMat, r0SubMat, Fin.val_zero, Fin.val_one]
   refine ⟨?_, ?_⟩
   · calc -(α * (1 * (α * (1 * α + 0 * β) + β * (0 * α + -1 * β)) +
           0 * (-β * (1 * α + 0 * β) + α * (0 * α + -1 * β))) +
@@ -163,15 +155,15 @@ theorem r0SubMat_orthogonal : matMul (transpose (r0SubMat (R := R))) r0SubMat = 
   funext ⟨i, hi⟩ ⟨j, hj⟩
   match i, j with
   | 0, 0 | 1, 1 =>
-      simp only [matMul, transpose, matId, fin2_sum, r0SubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
+      simp only [matMul, transpose, matId, finSum2_eq, r0SubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
       poly_ring_r
   | 0, 1 =>
       have hne : (⟨0, hi⟩ : Fin 2) ≠ ⟨1, hj⟩ := fun h => by cases h
-      simp only [matMul, transpose, matId, fin2_sum, r0SubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
+      simp only [matMul, transpose, matId, finSum2_eq, r0SubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
       poly_ring_r
   | 1, 0 =>
       have hne : (⟨1, hi⟩ : Fin 2) ≠ ⟨0, hj⟩ := fun h => by cases h
-      simp only [matMul, transpose, matId, fin2_sum, r0SubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
+      simp only [matMul, transpose, matId, finSum2_eq, r0SubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
       poly_ring_r
   | n + 2, _ => exact False.elim (Nat.not_lt_zero n (Nat.lt_of_add_lt_add_right hi))
   | _, n + 2 => exact False.elim (Nat.not_lt_zero n (Nat.lt_of_add_lt_add_right hj))
@@ -181,18 +173,18 @@ theorem wSubMat_orthogonal {α β : R} (hunit : α * α + β * β = 1) :
   funext ⟨i, hi⟩ ⟨j, hj⟩
   match i, j with
   | 0, 0 =>
-      simp only [matMul, transpose, matId, fin2_sum, wSubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
+      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
       exact hunit
   | 0, 1 =>
       have hne : (⟨0, hi⟩ : Fin 2) ≠ ⟨1, hj⟩ := fun h => by cases h
-      simp only [matMul, transpose, matId, fin2_sum, wSubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
+      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
       poly_ring_r
   | 1, 0 =>
       have hne : (⟨1, hi⟩ : Fin 2) ≠ ⟨0, hj⟩ := fun h => by cases h
-      simp only [matMul, transpose, matId, fin2_sum, wSubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
+      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
       poly_ring_r
   | 1, 1 =>
-      simp only [matMul, transpose, matId, fin2_sum, wSubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
+      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
       calc -β * -β + α * α = α * α + β * β := by poly_ring_r
         _ = 1 := hunit
   | n + 2, _ => exact False.elim (Nat.not_lt_zero n (Nat.lt_of_add_lt_add_right hi))
@@ -203,19 +195,19 @@ theorem wSubMat_transpose_orthogonal {α β : R} (hunit : α * α + β * β = 1)
   funext ⟨i, hi⟩ ⟨j, hj⟩
   match i, j with
   | 0, 0 =>
-      simp only [matMul, transpose, matId, fin2_sum, wSubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
+      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
       calc α * α + -β * -β = α * α + β * β := by poly_ring_r
         _ = 1 := hunit
   | 0, 1 =>
       have hne : (⟨0, hi⟩ : Fin 2) ≠ ⟨1, hj⟩ := fun h => by cases h
-      simp only [matMul, transpose, matId, fin2_sum, wSubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
+      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
       poly_ring_r
   | 1, 0 =>
       have hne : (⟨1, hi⟩ : Fin 2) ≠ ⟨0, hj⟩ := fun h => by cases h
-      simp only [matMul, transpose, matId, fin2_sum, wSubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
+      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, hne, ↓reduceIte]
       poly_ring_r
   | 1, 1 =>
-      simp only [matMul, transpose, matId, fin2_sum, wSubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
+      simp only [matMul, transpose, matId, finSum2_eq, wSubMat, Fin.val_zero, Fin.val_one, ↓reduceIte]
       calc β * β + α * α = α * α + β * β := by poly_ring_r
         _ = 1 := hunit
   | n + 2, _ => exact False.elim (Nat.not_lt_zero n (Nat.lt_of_add_lt_add_right hi))
@@ -289,7 +281,7 @@ theorem cleanConjZ4_exact_phase_cancel {U : Mat 2 2 R}
       cleanConjZ4 U 2 0 = 0 ∧ cleanConjZ4 U 3 0 = 0 ∧
       cleanConjZ4 U 0 2 = 0 ∧ cleanConjZ4 U 1 2 = 0 ∧
       cleanConjZ4 U 2 2 = -1 ∧ cleanConjZ4 U 3 2 = 0 := by
-  simp only [matMul, transpose, fin2_sum, horth] at hunit01
+  simp only [matMul, transpose, finSum2_eq, horth] at hunit01
   have hu01 : U 0 1 = 0 := by
     calc U 0 1 = 1 * U 0 1 := (one_mul _).symm
       _ = (U 0 0 * U 0 0) * U 0 1 := by rw [hsq]
@@ -297,7 +289,7 @@ theorem cleanConjZ4_exact_phase_cancel {U : Mat 2 2 R}
       _ = U 0 0 * 0 := by rw [hunit01]
       _ = 0 := mul_zero _
   unfold cleanConjZ4
-  simp only [matMul, transpose, fin4_sum, kronId2Left, ctrlZeroZ4,
+  simp only [matMul, transpose, finSum4_eq, kronId2Left, ctrlZeroZ4,
     show (0 : Fin 4).val = 0 from rfl, show (1 : Fin 4).val = 1 from rfl,
     show (2 : Fin 4).val = 2 from rfl, show (3 : Fin 4).val = 3 from rfl, horth, hu01]
   refine ⟨?_, by poly_ring_r, by poly_ring_r, by poly_ring_r,
@@ -325,9 +317,9 @@ theorem cleanConjZ4_exact_orth_identity {U : Mat 2 2 R}
       cleanConjZ4 U 2 0 = 0 ∧ cleanConjZ4 U 3 0 = 0 ∧
       cleanConjZ4 U 0 2 = 0 ∧ cleanConjZ4 U 1 2 = 0 ∧
       cleanConjZ4 U 2 2 = 1 ∧ cleanConjZ4 U 3 2 = 0 := by
-  simp only [matMul, transpose, fin2_sum, hz] at hunit00 hunit10
+  simp only [matMul, transpose, finSum2_eq, hz] at hunit00 hunit10
   unfold cleanConjZ4
-  simp only [matMul, transpose, fin4_sum, kronId2Left, ctrlZeroZ4,
+  simp only [matMul, transpose, finSum4_eq, kronId2Left, ctrlZeroZ4,
     show (0 : Fin 4).val = 0 from rfl, show (1 : Fin 4).val = 1 from rfl,
     show (2 : Fin 4).val = 2 from rfl, show (3 : Fin 4).val = 3 from rfl, hz]
   refine ⟨?_, ?_, by poly_ring_r, by poly_ring_r, by poly_ring_r, by poly_ring_r, ?_, ?_⟩
@@ -441,15 +433,11 @@ theorem cubeSum_walshChar_eq_zero_of_ne_zero {m : Nat} {s : Fin m → Bool}
   obtain ⟨i, hi⟩ := exists_bit_true_of_ne_zero hne
   exact cubeSum_walshChar_eq_zero_of_bit_true s hi
 
-private theorem finSum_nat_const_zero : ∀ m : Nat, finSum (fun _ : Fin m => (0 : Nat)) = 0
-  | 0 => rfl
-  | m + 1 => by simp only [finSum, finSum_nat_const_zero m]
-
 theorem walshChar_zero_left {m : Nat} (y : Fin m → Bool) :
     walshChar (fun _ => false) y = 1 := by
   unfold walshChar andCount
   have hz : finSum (fun k : Fin m => if (false && y k) then 1 else 0) = 0 :=
-    finSum_nat_const_zero m
+    finSum_nat_zero
   rw [hz]; rfl
 
 theorem cubeSum_const_one : ∀ m : Nat, cubeSum (fun _ : Fin m → Bool => (1 : Int)) = 2 ^ m
@@ -493,43 +481,6 @@ theorem bent_shift_forrelation_yes {m : Nat} (f_hat : BoolCubeFn m)
     rw [walshChar_zero_left, Int.one_mul, hbent y]
   rw [hcongr, cubeSum_const_one]
 
-/-- Pointwise XOR shift `x ⊕ t` on `{0,1}^m` (alias for `vecXor`). -/
-abbrev xorVec {m : Nat} (x t : Fin m → Bool) : Fin m → Bool :=
-  vecXor x t
-
-theorem xorVec_bsnoc {m : Nat} (x t : Fin m → Bool) (bx bt : Bool) :
-    xorVec (bsnoc x bx) (bsnoc t bt) = bsnoc (xorVec x t) (xor bx bt) := by
-  funext k
-  refine Fin.lastCases ?_ (fun j => ?_) k
-  · simp [vecXor, bsnoc_last]
-  · simp [vecXor, bsnoc_castSucc]
-
-/-- Reindexing `cubeSum` by any XOR translation `x ↦ x ⊕ t` leaves the sum unchanged. -/
-theorem cubeSum_xorShift {R : Type} [CommRingOps R] :
-    ∀ {m : Nat} (g : (Fin m → Bool) → R) (t : Fin m → Bool),
-      cubeSum (fun x => g (xorVec x t)) = cubeSum g
-  | 0, g, t => by
-      show g (xorVec (fun k => k.elim0) t) = g (fun k => k.elim0)
-      congr 1; funext k; exact k.elim0
-  | m + 1, g, t => by
-      let t' : Fin m → Bool := fun j => t j.castSucc
-      have ht : t = bsnoc t' (t (Fin.last m)) := (bsnoc_eta t).symm
-      rw [ht]
-      simp only [cubeSum, xorVec_bsnoc]
-      cases t (Fin.last m) with
-      | false =>
-          simp only [Bool.xor_false]
-          rw [cubeSum_xorShift (fun x => g (bsnoc x false)) t',
-            cubeSum_xorShift (fun x => g (bsnoc x true)) t']
-      | true =>
-          simp only [Bool.xor_true, Bool.not_false, Bool.not_true]
-          rw [cubeSum_xorShift (fun x => g (bsnoc x true)) t',
-            cubeSum_xorShift (fun x => g (bsnoc x false)) t', CommRingOps.add_comm]
-
-theorem xorVec_involutive {m : Nat} (x t : Fin m → Bool) :
-    xorVec (xorVec x t) t = x :=
-  f2VecXor_cancel_right x t
-
 theorem andCount_symm {m : Nat} (S x : Fin m → Bool) :
     andCount S x = andCount x S := by
   unfold andCount
@@ -540,19 +491,19 @@ theorem walshChar_symm {m : Nat} (S x : Fin m → Bool) :
   unfold walshChar; rw [andCount_symm]
 
 theorem walshChar_xor_right {m : Nat} (y x t : Fin m → Bool) :
-    walshChar y (xorVec x t) = walshChar y x * walshChar y t := by
-  rw [walshChar_symm y (xorVec x t), walshChar_symm y x, walshChar_symm y t]
+    walshChar y (vecXor x t) = walshChar y x * walshChar y t := by
+  rw [walshChar_symm y (vecXor x t), walshChar_symm y x, walshChar_symm y t]
   exact (walshChar_mul x t y).symm
 
 /-- **Translation-Phase Duality**: translating a Boolean function `f` by `t` multiplies its
     Walsh-Fourier transform by `(-1)^{y · t}`, turning `(F_t, F̂_t) = (F_t, G_t)` YES instances
     into `(F_0, G_t)` NO instances by an input translation on `F` alone. -/
 theorem walshCoeff_xorShift {m : Nat} (f : BoolCubeFn m) (t y : Fin m → Bool) :
-    walshCoeff (fun x => f (xorVec x t)) y = walshChar y t * walshCoeff f y := by
+    walshCoeff (fun x => f (vecXor x t)) y = walshChar y t * walshCoeff f y := by
   unfold walshCoeff
   dsimp only
-  have h := cubeSum_xorShift (fun u => walshChar y (xorVec u t) * f u) t
-  simp only [xorVec_involutive] at h
+  have h := cubeSum_vecXor_right (fun u => walshChar y (vecXor u t) * f u) t
+  simp only [vecXor_cancel_right] at h
   rw [h, ← cubeSum_mul_left]
   congr 1
   funext u
@@ -587,11 +538,6 @@ theorem finSum_eq_zero_iff_forall_eq_zero_of_nonneg {M : Nat} {f : Fin M → R}
       exact absurd hgt (lt_irrefl 0)
     · exact hz.symm
   · exact finSum_eq_zero
-
-private theorem sub_nonneg_of_le {a b : R} (hab : le a b) : le 0 (b - a) := by
-  rcases hab with hlt | heq
-  · exact Or.inl ((sub_pos_iff b a).mpr hlt)
-  · right; rw [heq, sub_self]
 
 /-- **Exact Catalytic / `DQC_s` Basis-State Convexity (`URASC(0, 0)`)**:
     When each computational-basis catalyst state `|τ⟩` (`τ : Fin M`, `M = 2^c`) produces an
@@ -963,40 +909,40 @@ theorem ctrlDiag_clean_zero_exact {N : Nat} {R : Type} [CommRingOps R]
 private theorem neg_one_pow_finSum_ite :
     ∀ {m : Nat} (g : Fin m → Bool),
       (-1 : Int) ^ finSum (fun k : Fin m => if g k then 1 else 0) =
-        if boolParity g then -1 else 1
+        if finXor g then -1 else 1
   | 0, _ => rfl
   | m + 1, g => by
-      simp only [finSum, boolParity]
+      simp only [finSum, finXor]
       rw [Int.pow_add, neg_one_pow_finSum_ite (fun j : Fin m => g j.castSucc)]
       have hstep : ∀ b1 b2 : Bool,
           (if b1 then (-1 : Int) else 1) * (-1) ^ (if b2 then 1 else 0) =
             if xor b1 b2 then -1 else 1 := by decide
-      exact hstep (boolParity (fun j : Fin m => g j.castSucc)) (g (Fin.last m))
+      exact hstep (finXor (fun j : Fin m => g j.castSucc)) (g (Fin.last m))
 
 theorem walshChar_eq_if_dotBool {m : Nat} (w z : Fin m → Bool) :
-    walshChar w z = if dotBool z w then -1 else 1 := by
-  rw [dotBool_comm z w]
-  unfold walshChar andCount dotBool
+    walshChar w z = if bitVecDot z w then -1 else 1 := by
+  rw [bitVecDot_comm z w]
+  unfold walshChar andCount bitVecDot
   exact neg_one_pow_finSum_ite (fun k => w k && z k)
 
 /-- **Directional-Derivative Bent Hyperplane Vanishing (`bent_deriv_walsh_vanishes_off_hyperplane`)**:
     For **every** `f : (Fin m → Bool) → Int` and **every** shift `z` and frequency `w` with
-    `dotBool z w = true` (`z · w = 1 mod 2`), the Walsh coefficient of the autocorrelation
+    `bitVecDot z w = true` (`z · w = 1 mod 2`), the Walsh coefficient of the autocorrelation
     slice `x ↦ f(x ⊕ z) f(x)` at `w` vanishes identically:
     `∑_x (-1)^{w · x} f(x ⊕ z) f(x) = 0` (via the involution `x ↦ x ⊕ z` negating `χ_w(x)`
     while leaving `f(x ⊕ z) f(x)` invariant). -/
 theorem bent_deriv_walsh_vanishes_off_hyperplane {m : Nat}
-    (f : BoolCubeFn m) {z w : Fin m → Bool} (hzw : dotBool z w = true) :
-    cubeSum (fun x => walshChar w x * (f (xorVec x z) * f x)) = 0 := by
+    (f : BoolCubeFn m) {z w : Fin m → Bool} (hzw : bitVecDot z w = true) :
+    cubeSum (fun x => walshChar w x * (f (vecXor x z) * f x)) = 0 := by
   have hwz : walshChar w z = -1 := by
     rw [walshChar_eq_if_dotBool, hzw]
     rfl
-  let term : BoolCubeFn m := fun x => walshChar w x * (f (xorVec x z) * f x)
-  have hshift := cubeSum_xorShift term z
-  have hneg : (fun x => term (xorVec x z)) = (fun x => -term x) := by
+  let term : BoolCubeFn m := fun x => walshChar w x * (f (vecXor x z) * f x)
+  have hshift := cubeSum_vecXor_right term z
+  have hneg : (fun x => term (vecXor x z)) = (fun x => -term x) := by
     funext x
     dsimp only [term]
-    rw [walshChar_xor_right, hwz, xorVec_involutive]
+    rw [walshChar_xor_right, hwz, vecXor_cancel_right]
     poly_ring_r
   rw [hneg, cubeSum_neg] at hshift
   have hdouble : cubeSum term + cubeSum term = 0 := by
@@ -1004,10 +950,6 @@ theorem bent_deriv_walsh_vanishes_off_hyperplane {m : Nat}
         = -cubeSum term + cubeSum term := by conv => lhs; arg 1; rw [← hshift]
       _ = 0 := CommRingOps.neg_add _
   exact eq_zero_of_add_self_eq_zero hdouble
-
-/-- Diagonal `M × M` matrix `diagMat d` with diagonal entries `d : Fin M → R`. -/
-def diagMat {M : Nat} {R : Type} [Zero R] (d : Fin M → R) : Mat M M R :=
-  fun i j => if i = j then d i else 0
 
 section DQC1FourQueryTrace
 
@@ -1019,11 +961,6 @@ theorem matTrace_mul_comm {M K : Nat} (A : Mat M K R) (B : Mat K M R) :
   unfold matTrace matMul
   rw [finSum_comm]
   exact finSum_congr (fun l => finSum_congr (fun i => mul_comm (A i l) (B l i)))
-
-private theorem matTrace_scale {M : Nat} (c : R) (A : Mat M M R) :
-    matTrace (matScale c A) = c * matTrace A := by
-  unfold matTrace matScale
-  exact finSum_mul_left c (fun i => A i i)
 
 private theorem diagMat_mul_left {M K : Nat} (d : Fin M → R) (A : Mat M K R) :
     matMul (diagMat d) A = fun i j => d i * A i j := by

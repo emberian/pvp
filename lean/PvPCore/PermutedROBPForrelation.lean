@@ -66,20 +66,15 @@ def pairFin {w1 w2 : Nat} (a : Fin w1) (b : Fin w2) : Fin (w1 * w2) :=
     rw [Nat.add_mul, Nat.one_mul] at h1
     omega⟩
 
-private theorem pos_of_fin_mul_right {w1 w2 : Nat} (k : Fin (w1 * w2)) : 0 < w2 := by
-  by_cases h : w2 = 0
-  · subst h; rw [Nat.mul_zero] at k; exact k.elim0
-  · omega
-
 /-- Left projection `Fin (w1 * w2) → Fin w1`. -/
 def fstFin {w1 w2 : Nat} (k : Fin (w1 * w2)) : Fin w1 :=
   ⟨k.val / w2, by
-    have hw2 : 0 < w2 := pos_of_fin_mul_right k
+    have hw2 : 0 < w2 := finProd_pos_right k
     exact (Nat.div_lt_iff_lt_mul hw2).mpr k.isLt⟩
 
 /-- Right projection `Fin (w1 * w2) → Fin w2`. -/
 def sndFin {w1 w2 : Nat} (k : Fin (w1 * w2)) : Fin w2 :=
-  ⟨k.val % w2, Nat.mod_lt k.val (pos_of_fin_mul_right k)⟩
+  ⟨k.val % w2, Nat.mod_lt k.val (finProd_pos_right k)⟩
 
 theorem fstFin_pairFin {w1 w2 : Nat} (a : Fin w1) (b : Fin w2) :
     fstFin (pairFin a b) = a := by
@@ -269,14 +264,6 @@ def forrTransferProd {R : Type} [CommRingOps R] :
   | _ + 1, _, _, P, Q =>
       matMul (forrTransferProd P.dropLast Q.dropLast) (forrLayerMat P Q (Fin.last _))
 
-private theorem bitVecDot_bsnoc {n : Nat} (x y : Fin n → Bool) (a b : Bool) :
-    bitVecDot (bsnoc x a) (bsnoc y b) = xor (bitVecDot x y) (a && b) := by
-  unfold bitVecDot
-  simp only [finXor, bsnoc_last]
-  congr 1
-  apply finXor_congr; intro j
-  rw [bsnoc_castSucc, bsnoc_castSucc]
-
 private theorem forrLayerMat_entry_expand {n w1 w2 : Nat} {R : Type} [CommRingOps R]
     (P : ROBP n w1) (Q : ROBP n w2) (i : Fin n)
     (s1 t1 : Fin w1) (s2 t2 : Fin w2) :
@@ -294,15 +281,6 @@ private theorem forrLayerMat_entry_expand {n w1 w2 : Nat} {R : Type} [CommRingOp
     by_cases hp : p <;> by_cases hq : q <;> simp [hp, hq, one_mul, zero_mul, mul_zero]
   rw [hite, hite, hite, hite]
 
-private theorem cubeSum_finSum_comm {R : Type} [CommRingOps R] {m : Nat} :
-    {n : Nat} → (F : (Fin n → Bool) → Fin m → R) →
-    cubeSum (fun x => finSum (fun k => F x k)) = finSum (fun k => cubeSum (fun x => F x k))
-  | 0, _ => rfl
-  | _ + 1, F => by
-      simp only [cubeSum]
-      rw [cubeSum_finSum_comm (fun x k => F (bsnoc x false) k),
-          cubeSum_finSum_comm (fun x k => F (bsnoc x true) k), ← finSum_add]
-
 /-- **Exact Transfer-Matrix Entry Theorem**: for any same-order ROBPs `P : ROBP n w1` and
     `Q : ROBP n w2` over any `CommRingOps R`, the `((s1, s2), (t1, t2))` entry of
     `∏_{i=0}^{n-1} M^{(i)}` equals the exact partial Forrelation sum over all `(x, y)` driving
@@ -313,12 +291,12 @@ theorem forrTransferProd_entry {R : Type} [CommRingOps R] :
     forrTransferProd (R := R) P Q (pairFin s1 s2) (pairFin t1 t2) =
       cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
         if P.runFrom s1 x = t1 ∧ Q.runFrom s2 y = t2 then
-          (phaseR (bitVecDot x y) : R)
+          (signR (bitVecDot x y) : R)
         else 0))
   | 0, w1, w2, P, Q, s1, t1, s2, t2 => by
       simp only [forrTransferProd, matId, cubeSum, ROBP.runFrom]
       have hdot : bitVecDot (fun k : Fin 0 => k.elim0) (fun k : Fin 0 => k.elim0) = false := rfl
-      rw [hdot, phaseR_false]
+      rw [hdot, signR_false]
       by_cases h1 : s1 = t1 <;> by_cases h2 : s2 = t2
       · subst h1; subst h2; simp
       · have hne : pairFin s1 s2 ≠ pairFin t1 t2 := fun h => h2 (pairFin_inj h).2
@@ -335,7 +313,7 @@ theorem forrTransferProd_entry {R : Type} [CommRingOps R] :
             forrLayerMat (R := R) P Q (Fin.last n) (pairFin m1 m2) (pairFin t1 t2) =
           cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
             (if P.dropLast.runFrom s1 x = m1 ∧ Q.dropLast.runFrom s2 y = m2 then
-              (phaseR (bitVecDot x y) : R)
+              (signR (bitVecDot x y) : R)
             else 0) * forrLayerMat (R := R) P Q (Fin.last n) (pairFin m1 m2) (pairFin t1 t2))) := by
         intro m1 m2
         rw [forrTransferProd_entry P.dropLast Q.dropLast s1 m1 s2 m2, ← cubeSum_mul_right]
@@ -346,22 +324,22 @@ theorem forrTransferProd_entry {R : Type} [CommRingOps R] :
           finSum (fun m1 : Fin w1 => finSum (fun m2 : Fin w2 =>
             cubeSum (fun y : Fin n → Bool =>
               (if P.dropLast.runFrom s1 x = m1 ∧ Q.dropLast.runFrom s2 y = m2 then
-                (phaseR (bitVecDot x y) : R)
+                (signR (bitVecDot x y) : R)
               else 0) * forrLayerMat (R := R) P Q (Fin.last n) (pairFin m1 m2) (pairFin t1 t2)))) =
           cubeSum (fun y : Fin n → Bool =>
             finSum (fun m1 : Fin w1 => finSum (fun m2 : Fin w2 =>
               (if P.dropLast.runFrom s1 x = m1 ∧ Q.dropLast.runFrom s2 y = m2 then
-                (phaseR (bitVecDot x y) : R)
+                (signR (bitVecDot x y) : R)
               else 0) * forrLayerMat (R := R) P Q (Fin.last n) (pairFin m1 m2) (pairFin t1 t2)))) := by
         intro x
         have hinner : ∀ m1 : Fin w1,
             finSum (fun m2 : Fin w2 => cubeSum (fun y : Fin n → Bool =>
               (if P.dropLast.runFrom s1 x = m1 ∧ Q.dropLast.runFrom s2 y = m2 then
-                (phaseR (bitVecDot x y) : R)
+                (signR (bitVecDot x y) : R)
               else 0) * forrLayerMat (R := R) P Q (Fin.last n) (pairFin m1 m2) (pairFin t1 t2))) =
             cubeSum (fun y : Fin n → Bool => finSum (fun m2 : Fin w2 =>
               (if P.dropLast.runFrom s1 x = m1 ∧ Q.dropLast.runFrom s2 y = m2 then
-                (phaseR (bitVecDot x y) : R)
+                (signR (bitVecDot x y) : R)
               else 0) * forrLayerMat (R := R) P Q (Fin.last n) (pairFin m1 m2) (pairFin t1 t2))) :=
           fun m1 => (cubeSum_finSum_comm _).symm
         simp only [hinner]
@@ -370,12 +348,12 @@ theorem forrTransferProd_entry {R : Type} [CommRingOps R] :
             cubeSum (fun x : Fin n → Bool => finSum (fun m2 : Fin w2 =>
               cubeSum (fun y : Fin n → Bool =>
                 (if P.dropLast.runFrom s1 x = m1 ∧ Q.dropLast.runFrom s2 y = m2 then
-                  (phaseR (bitVecDot x y) : R)
+                  (signR (bitVecDot x y) : R)
                 else 0) * forrLayerMat (R := R) P Q (Fin.last n) (pairFin m1 m2) (pairFin t1 t2))))) =
           cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
             finSum (fun m1 : Fin w1 => finSum (fun m2 : Fin w2 =>
               (if P.dropLast.runFrom s1 x = m1 ∧ Q.dropLast.runFrom s2 y = m2 then
-                (phaseR (bitVecDot x y) : R)
+                (signR (bitVecDot x y) : R)
               else 0) * forrLayerMat (R := R) P Q (Fin.last n) (pairFin m1 m2) (pairFin t1 t2))))) := by
         rw [← cubeSum_finSum_comm]
         congr 1; funext x
@@ -383,12 +361,12 @@ theorem forrTransferProd_entry {R : Type} [CommRingOps R] :
       have hstep0 : finSum (fun m1 : Fin w1 => finSum (fun m2 : Fin w2 =>
             cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
               (if P.dropLast.runFrom s1 x = m1 ∧ Q.dropLast.runFrom s2 y = m2 then
-                (phaseR (bitVecDot x y) : R)
+                (signR (bitVecDot x y) : R)
               else 0) * forrLayerMat (R := R) P Q (Fin.last n) (pairFin m1 m2) (pairFin t1 t2))))) =
           cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
             finSum (fun m1 : Fin w1 => finSum (fun m2 : Fin w2 =>
               (if P.dropLast.runFrom s1 x = m1 ∧ Q.dropLast.runFrom s2 y = m2 then
-                (phaseR (bitVecDot x y) : R)
+                (signR (bitVecDot x y) : R)
               else 0) * forrLayerMat (R := R) P Q (Fin.last n) (pairFin m1 m2) (pairFin t1 t2))))) := by
         rw [← houter]
         apply finSum_congr; intro m1
@@ -396,10 +374,10 @@ theorem forrTransferProd_entry {R : Type} [CommRingOps R] :
       have hmain : finSum (fun a : Fin w1 => finSum (fun b : Fin w2 =>
             cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
               (if P.dropLast.runFrom s1 x = a ∧ Q.dropLast.runFrom s2 y = b then
-                (phaseR (bitVecDot x y) : R)
+                (signR (bitVecDot x y) : R)
               else 0) * forrLayerMat (R := R) P Q (Fin.last n) (pairFin a b) (pairFin t1 t2))))) =
           cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
-            phaseR (bitVecDot x y) *
+            signR (bitVecDot x y) *
               forrLayerMat (R := R) P Q (Fin.last n)
                 (pairFin (P.dropLast.runFrom s1 x) (Q.dropLast.runFrom s2 y))
                 (pairFin t1 t2))) := by
@@ -417,9 +395,9 @@ theorem forrTransferProd_entry {R : Type} [CommRingOps R] :
           simp only [hne, and_false, ↓reduceIte, zero_mul])]
         simp [mx, my]
       have hrhs : cubeSum (fun x : Fin (n + 1) → Bool => cubeSum (fun y : Fin (n + 1) → Bool =>
-            if P.runFrom s1 x = t1 ∧ Q.runFrom s2 y = t2 then (phaseR (bitVecDot x y) : R) else 0)) =
+            if P.runFrom s1 x = t1 ∧ Q.runFrom s2 y = t2 then (signR (bitVecDot x y) : R) else 0)) =
           cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
-            phaseR (bitVecDot x y) *
+            signR (bitVecDot x y) *
               forrLayerMat (R := R) P Q (Fin.last n)
                 (pairFin (P.dropLast.runFrom s1 x) (Q.dropLast.runFrom s2 y))
                 (pairFin t1 t2))) := by
@@ -429,7 +407,7 @@ theorem forrTransferProd_entry {R : Type} [CommRingOps R] :
             Q.runFrom_bsnoc, Q.runFrom_bsnoc,
             bitVecDot_bsnoc, bitVecDot_bsnoc, bitVecDot_bsnoc, bitVecDot_bsnoc]
         simp only [Bool.false_and, Bool.and_false, Bool.true_and, Bool.xor_false]
-        rw [phaseR_xor, phaseR_true]
+        rw [signR_xor, signR_true]
         have hterm : ∀ (p : Prop) [Decidable p] (c : R),
             c * (if p then (1 : R) else 0) = if p then c else 0 := by
           intro p _ c; by_cases hp : p <;> simp [hp, mul_one, mul_zero]
@@ -450,17 +428,17 @@ theorem sameOrder_robp_2forr_eq_transfer_product {R : Type} [CommRingOps R] {n w
         finSum (fun c : Fin (w1 * w2) =>
           (if r = pairFin P.start Q.start then (1 : R) else 0) *
             forrTransferProd (R := R) P Q r c *
-            (phaseR (P.accept (fstFin c)) * phaseR (Q.accept (sndFin c))))) := by
+            (signR (P.accept (fstFin c)) * signR (Q.accept (sndFin c))))) := by
   rw [finSum_eq_single (pairFin P.start Q.start) (fun r hr => by
     apply finSum_eq_zero; intro c; simp [hr, zero_mul])]
   simp only [↓reduceIte, one_mul]
   rw [robpFinSum_prod]
   have hterm : ∀ (t1 : Fin w1) (t2 : Fin w2),
       forrTransferProd (R := R) P Q (pairFin P.start Q.start) (pairFin t1 t2) *
-        (phaseR (P.accept (fstFin (pairFin t1 t2))) * phaseR (Q.accept (sndFin (pairFin t1 t2)))) =
+        (signR (P.accept (fstFin (pairFin t1 t2))) * signR (Q.accept (sndFin (pairFin t1 t2)))) =
       cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
         if P.run x = t1 ∧ Q.run y = t2 then
-          (phaseR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
+          (signR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
         else 0)) := by
     intro t1 t2
     rw [fstFin_pairFin, sndFin_pairFin,
@@ -471,7 +449,7 @@ theorem sameOrder_robp_2forr_eq_transfer_product {R : Type} [CommRingOps R] {n w
     · rcases h with ⟨h1, h2⟩
       simp only [ROBP.run] at h1 h2
       simp only [h1, h2, and_self, ↓reduceIte, ROBP.eval, ROBP.run]
-      rw [phaseR_xor, phaseR_xor]
+      rw [signR_xor, signR_xor]
       poly_ring_r
     · have h' : ¬ (P.runFrom P.start x = t1 ∧ Q.runFrom Q.start y = t2) := h
       simp [h, h', zero_mul]
@@ -479,21 +457,21 @@ theorem sameOrder_robp_2forr_eq_transfer_product {R : Type} [CommRingOps R] {n w
   have hcomm : finSum (fun t1 : Fin w1 => finSum (fun t2 : Fin w2 =>
       cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
         if P.run x = t1 ∧ Q.run y = t2 then
-          (phaseR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
+          (signR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
         else 0)))) =
       cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
         finSum (fun t1 : Fin w1 => finSum (fun t2 : Fin w2 =>
           if P.run x = t1 ∧ Q.run y = t2 then
-            (phaseR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
+            (signR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
           else 0)))) := by
     have h1 : ∀ t1 : Fin w1,
         finSum (fun t2 : Fin w2 => cubeSum (fun x : Fin n → Bool => cubeSum (fun y : Fin n → Bool =>
           if P.run x = t1 ∧ Q.run y = t2 then
-            (phaseR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
+            (signR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
           else 0))) =
         cubeSum (fun x : Fin n → Bool => finSum (fun t2 : Fin w2 => cubeSum (fun y : Fin n → Bool =>
           if P.run x = t1 ∧ Q.run y = t2 then
-            (phaseR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
+            (signR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
           else 0))) := fun t1 => (cubeSum_finSum_comm _).symm
     simp only [h1]
     rw [← cubeSum_finSum_comm]
@@ -501,11 +479,11 @@ theorem sameOrder_robp_2forr_eq_transfer_product {R : Type} [CommRingOps R] {n w
     have h2 : ∀ t1 : Fin w1,
         finSum (fun t2 : Fin w2 => cubeSum (fun y : Fin n → Bool =>
           if P.run x = t1 ∧ Q.run y = t2 then
-            (phaseR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
+            (signR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
           else 0)) =
         cubeSum (fun y : Fin n → Bool => finSum (fun t2 : Fin w2 =>
           if P.run x = t1 ∧ Q.run y = t2 then
-            (phaseR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
+            (signR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
           else 0)) := fun t1 => (cubeSum_finSum_comm _).symm
     simp only [h2]
     exact (cubeSum_finSum_comm _).symm
@@ -513,9 +491,9 @@ theorem sameOrder_robp_2forr_eq_transfer_product {R : Type} [CommRingOps R] {n w
   have hcol : ∀ (x y : Fin n → Bool),
       finSum (fun t1 : Fin w1 => finSum (fun t2 : Fin w2 =>
         if P.run x = t1 ∧ Q.run y = t2 then
-          (phaseR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
+          (signR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R)
         else 0)) =
-      phaseR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) := by
+      signR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) := by
     intro x y
     rw [finSum_eq_single (P.run x) (fun t1 ht1 => by
       apply finSum_eq_zero; intro t2
@@ -526,7 +504,7 @@ theorem sameOrder_robp_2forr_eq_transfer_product {R : Type} [CommRingOps R] {n w
       simp only [hne, and_false, ↓reduceIte])]
     simp
   simp only [hcol]
-  rw [← cubeSum_appendVec (fun x y => (phaseR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R))]
+  rw [← cubeSum_appendVec (fun x y => (signR (xor (xor (P.eval x) (bitVecDot x y)) (Q.eval y)) : R))]
   exact (cubeSum_phaseR_eq_intCast (forrelationPhase P.eval Q.eval)).symm
 
 /-- Direct start-row dot-product form of `sameOrder_robp_2forr_eq_transfer_product`. -/
@@ -535,7 +513,7 @@ theorem sameOrder_robp_2forr_eq_start_row_dot {R : Type} [CommRingOps R] {n w1 w
     (CommRingOps.intCast (phaseSum (forrelationPhase P.eval Q.eval)) : R) =
       finSum (fun c : Fin (w1 * w2) =>
         forrTransferProd (R := R) P Q (pairFin P.start Q.start) c *
-          (phaseR (P.accept (fstFin c)) * phaseR (Q.accept (sndFin c)))) := by
+          (signR (P.accept (fstFin c)) * signR (Q.accept (sndFin c)))) := by
   rw [sameOrder_robp_2forr_eq_transfer_product P Q]
   rw [finSum_eq_single (pairFin P.start Q.start) (fun r hr => by
     apply finSum_eq_zero; intro c; simp [hr, zero_mul])]
@@ -604,11 +582,11 @@ theorem walsh_parseval_int {n : Nat} (f : (Fin n → Bool) → Bool) :
       rw [hcomm, phaseSum_bitVecDot]
       by_cases hyx : y = x
       · subst hyx
-        simp [vecZero, bsign]
-      · have hne : vecXor x y ≠ vecZero := fun h => hyx (by
+        simp [bsign]
+      · have hne : vecXor x y ≠ zeroVec := fun h => hyx (by
           funext i
           have hi := congrFun h i
-          unfold vecXor vecZero zeroVec at hi
+          unfold vecXor zeroVec at hi
           cases hx : x i <;> cases hy : y i <;> simp [hx, hy] at hi ⊢)
         simp [hyx, hne]
     simp only [horth]
@@ -666,72 +644,12 @@ theorem walsh_parseval_int {n : Nat} (f : (Fin n → Bool) → Bool) :
   rw [hconst, ← Int.pow_add]
   congr 1; omega
 
-/-- Helper: `cubeSum` of a single delta `if x = x0 then c else 0` equals `c` over any `CommRingOps R`. -/
-theorem cubeSum_single {R : Type} [CommRingOps R] :
-    {v : Nat} → (x0 : Fin v → Bool) → (c : R) →
-    cubeSum (fun y : Fin v → Bool => if y = x0 then c else 0) = c
-  | 0, x0, c => by
-      simp only [cubeSum]
-      have heq : (fun k : Fin 0 => k.elim0) = x0 := funext (fun k => k.elim0)
-      simp [heq]
-  | v + 1, x0, c => by
-      simp only [cubeSum]
-      cases hx : x0 (Fin.last v)
-      · have h1 : (fun y : Fin v → Bool => if bsnoc y false = x0 then c else 0) =
-            (fun y => if y = (fun j => x0 j.castSucc) then c else 0) := by
-          funext y
-          by_cases hy : y = fun j => x0 j.castSucc
-          · subst hy
-            have hfull : bsnoc (fun j => x0 j.castSucc) false = x0 := by rw [← hx, bsnoc_eta]
-            simp [hfull]
-          · have hne : bsnoc y false ≠ x0 := fun h => hy (by
-              funext j; have hj := congrFun h j.castSucc; rwa [bsnoc_castSucc] at hj)
-            simp [hy, hne]
-        have h2 : (fun y : Fin v → Bool => if bsnoc y true = x0 then c else 0) = (fun _ => 0) := by
-          funext y
-          have hne : bsnoc y true ≠ x0 := fun h => by
-            have hl := congrFun h (Fin.last v); rw [bsnoc_last, hx] at hl; exact Bool.noConfusion hl
-          simp [hne]
-        rw [h1, h2, cubeSum_single, cubeSum_zero_const, add_zero]
-      · have h1 : (fun y : Fin v → Bool => if bsnoc y false = x0 then c else 0) = (fun _ => 0) := by
-          funext y
-          have hne : bsnoc y false ≠ x0 := fun h => by
-            have hl := congrFun h (Fin.last v); rw [bsnoc_last, hx] at hl; exact Bool.noConfusion hl
-          simp [hne]
-        have h2 : (fun y : Fin v → Bool => if bsnoc y true = x0 then c else 0) =
-            (fun y => if y = (fun j => x0 j.castSucc) then c else 0) := by
-          funext y
-          by_cases hy : y = fun j => x0 j.castSucc
-          · subst hy
-            have hfull : bsnoc (fun j => x0 j.castSucc) true = x0 := by rw [← hx, bsnoc_eta]
-            simp [hfull]
-          · have hne : bsnoc y true ≠ x0 := fun h => hy (by
-              funext j; have hj := congrFun h j.castSucc; rwa [bsnoc_castSucc] at hj)
-            simp [hy, hne]
-        rw [h1, h2, cubeSum_single, cubeSum_zero_const, zero_add]
-
 theorem cubeSum_const_int : (v : Nat) → (c : Int) →
     cubeSum (fun _ : Fin v → Bool => c) = (2 ^ v : Int) * c
   | 0, c => by simp [cubeSum]
   | v + 1, c => by
       simp only [cubeSum, cubeSum_const_int v c, Int.pow_succ]
       poly_ring_r
-
-theorem cubeSum_le_cubeSum_int : {v : Nat} → {f g : (Fin v → Bool) → Int} →
-    (∀ x, f x ≤ g x) → cubeSum f ≤ cubeSum g
-  | 0, _, _, h => h _
-  | _ + 1, _, _, h => Int.add_le_add
-      (cubeSum_le_cubeSum_int (fun x => h (bsnoc x false)))
-      (cubeSum_le_cubeSum_int (fun x => h (bsnoc x true)))
-
-theorem intAbs_bsign (b : Bool) : intAbs (bsign b) = 1 := by cases b <;> rfl
-theorem intAbs_cubeSum_le : {v : Nat} → (f : (Fin v → Bool) → Int) →
-    intAbs (cubeSum f) ≤ cubeSum (fun x => intAbs (f x))
-  | 0, _ => Int.le_refl _
-  | _ + 1, f => by
-      simp only [cubeSum]
-      exact Int.le_trans (intAbs_add_le _ _)
-        (Int.add_le_add (intAbs_cubeSum_le _) (intAbs_cubeSum_le _))
 
 /-- Exact integer Cauchy–Schwarz inequality on `cubeSum`:
     `(∑_x a(x) b(x))^2 ≤ (∑_x a(x)^2) (∑_x b(x)^2)`. -/
@@ -854,10 +772,6 @@ theorem forrelation_heavy_fourier_parseval_approx {n : Nat}
 
 /-! #### Width-2 ROBP Affine-Sign Recurrence, Exact `L_1 ≤ n + 1` Bound, & Permuted Rank-1 Collapse -/
 
-/-- Sign encoding of a width-2 state `s : Fin 2`: `0 ↦ +1`, `1 ↦ -1`. -/
-def width2Sign (s : Fin 2) : Int :=
-  if s.val = 0 then 1 else -1
-
 /-- Affine decomposition `(c, d)` of any map `t : Fin 2 → Fin 2` in the `width2Sign` basis:
     `width2Sign (t s) = c + d * width2Sign s`, with `(c, d) ∈ {(±1, 0), (0, ±1)}`. -/
 def width2CoeffC (t : Fin 2 → Fin 2) : Int :=
@@ -926,7 +840,7 @@ theorem width2_robp_state_fourier_l1_le :
       let Fprev : (Fin n → Bool) → Int := fun x => width2Sign (P.dropLast.run x)
       have hwalsh : ∀ (α : Fin n → Bool) (β : Bool),
           walshIntFn (fun x => width2Sign (P.run x)) (bsnoc α β) =
-            (c0 + bsign β * c1) * (if α = vecZero then (2 ^ n : Int) else 0) +
+            (c0 + bsign β * c1) * (if α = zeroVec then (2 ^ n : Int) else 0) +
             (d0 + bsign β * d1) * walshIntFn Fprev α := by
         intro α β
         unfold walshIntFn
@@ -947,13 +861,13 @@ theorem width2_robp_state_fourier_l1_le :
           rw [width2_affine_spec (P.step (Fin.last n) true) (P.dropLast.run x)]
           dsimp only [c1, d1, Fprev]; poly_ring_r
         have hdot0 : cubeSum (fun x : Fin n → Bool => bsign (bitVecDot x α)) =
-            if α = vecZero then (2 ^ n : Int) else 0 := phaseSum_bitVecDot α
+            if α = zeroVec then (2 ^ n : Int) else 0 := phaseSum_bitVecDot α
         simp only [hstep0, hstep1, cubeSum_add, cubeSum_mul_left, hdot0]
         poly_ring_r
       have hbound : ∀ α : Fin n → Bool,
           intAbs (walshIntFn (fun x => width2Sign (P.run x)) (bsnoc α false)) +
           intAbs (walshIntFn (fun x => width2Sign (P.run x)) (bsnoc α true)) ≤
-            2 * (if α = vecZero then (2 ^ n : Int) else 0) +
+            2 * (if α = zeroVec then (2 ^ n : Int) else 0) +
             2 * intAbs (walshIntFn Fprev α) := by
         intro α
         rw [hwalsh α false, hwalsh α true]
@@ -985,39 +899,39 @@ theorem width2_robp_state_fourier_l1_le :
         have hd_sum : intAbs (d0 + d1) + intAbs (d0 + -d1) ≤ 2 := by
           rw [← Int.sub_eq_add_neg]; exact intAbs_pair_sum_diff_le_two hd0 hd1
         have htri1 := intAbs_add_le
-          ((c0 + c1) * (if α = vecZero then (2 ^ n : Int) else 0))
+          ((c0 + c1) * (if α = zeroVec then (2 ^ n : Int) else 0))
           ((d0 + d1) * walshIntFn Fprev α)
         have htri2 := intAbs_add_le
-          ((c0 + -c1) * (if α = vecZero then (2 ^ n : Int) else 0))
+          ((c0 + -c1) * (if α = zeroVec then (2 ^ n : Int) else 0))
           ((d0 + -d1) * walshIntFn Fprev α)
         rw [intAbs_mul, intAbs_mul] at htri1 htri2
-        have hdelta_abs : intAbs (if α = vecZero then (2 ^ n : Int) else 0) =
-            if α = vecZero then (2 ^ n : Int) else 0 := by
-          by_cases hα : α = vecZero
+        have hdelta_abs : intAbs (if α = zeroVec then (2 ^ n : Int) else 0) =
+            if α = zeroVec then (2 ^ n : Int) else 0 := by
+          by_cases hα : α = zeroVec
           · subst hα; rw [ite_eq_left rfl]
             have h2 : (2 ^ n : Int) = ((2 ^ n : Nat) : Int) := by norm_cast
             rw [h2]; rfl
           · rw [ite_eq_right hα]; rfl
         rw [hdelta_abs] at htri1 htri2
-        have hdelta_nn : 0 ≤ (if α = vecZero then (2 ^ n : Int) else 0) := by
-          by_cases hα : α = vecZero
+        have hdelta_nn : 0 ≤ (if α = zeroVec then (2 ^ n : Int) else 0) := by
+          by_cases hα : α = zeroVec
           · rw [ite_eq_left hα]; exact Int.pow_nonneg (by decide)
           · rw [ite_eq_right hα]; exact Int.le_refl 0
         have hW_nn : 0 ≤ intAbs (walshIntFn Fprev α) := intAbs_nonneg _
         have hmc : (intAbs (c0 + c1) + intAbs (c0 + -c1)) *
-            (if α = vecZero then (2 ^ n : Int) else 0) ≤
-            2 * (if α = vecZero then (2 ^ n : Int) else 0) :=
+            (if α = zeroVec then (2 ^ n : Int) else 0) ≤
+            2 * (if α = zeroVec then (2 ^ n : Int) else 0) :=
           Int.mul_le_mul_of_nonneg_right hc_sum hdelta_nn
         have hmd : (intAbs (d0 + d1) + intAbs (d0 + -d1)) * intAbs (walshIntFn Fprev α) ≤
             2 * intAbs (walshIntFn Fprev α) :=
           Int.mul_le_mul_of_nonneg_right hd_sum hW_nn
         have hcomb := Int.add_le_add htri1 htri2
         have hrearr1 :
-            intAbs (c0 + c1) * (if α = vecZero then (2 ^ n : Int) else 0) +
+            intAbs (c0 + c1) * (if α = zeroVec then (2 ^ n : Int) else 0) +
             intAbs (d0 + d1) * intAbs (walshIntFn Fprev α) +
-            (intAbs (c0 + -c1) * (if α = vecZero then (2 ^ n : Int) else 0) +
+            (intAbs (c0 + -c1) * (if α = zeroVec then (2 ^ n : Int) else 0) +
              intAbs (d0 + -d1) * intAbs (walshIntFn Fprev α)) =
-            (intAbs (c0 + c1) + intAbs (c0 + -c1)) * (if α = vecZero then (2 ^ n : Int) else 0) +
+            (intAbs (c0 + c1) + intAbs (c0 + -c1)) * (if α = zeroVec then (2 ^ n : Int) else 0) +
             (intAbs (d0 + d1) + intAbs (d0 + -d1)) * intAbs (walshIntFn Fprev α) := by poly_ring_r
         rw [hrearr1] at hcomb
         exact Int.le_trans hcomb (Int.add_le_add hmc hmd)
@@ -1068,7 +982,7 @@ theorem width2_robp_fourier_l1_le {n : Nat} (P : ROBP n 2) :
       · change bsign (P.accept ⟨1, by decide⟩) = -1; rw [h1]; rfl
   rcases hout with hconst | hconst | hsame | hneg
   · have hw : ∀ α : Fin n → Bool,
-        intAbs (boolWalshInt P.eval α) = if α = vecZero then (2 ^ n : Int) else 0 := by
+        intAbs (boolWalshInt P.eval α) = if α = zeroVec then (2 ^ n : Int) else 0 := by
       intro α
       rw [boolWalshInt_eq_walshIntFn]
       unfold walshIntFn ROBP.eval
@@ -1077,9 +991,9 @@ theorem width2_robp_fourier_l1_le {n : Nat} (P : ROBP n 2) :
         funext x; rw [hconst (P.run x), Int.one_mul]
       rw [hf]
       have hsum : cubeSum (fun x : Fin n → Bool => bsign (bitVecDot x α)) =
-          if α = vecZero then (2 ^ n : Int) else 0 := phaseSum_bitVecDot α
+          if α = zeroVec then (2 ^ n : Int) else 0 := phaseSum_bitVecDot α
       rw [hsum]
-      by_cases hα : α = vecZero
+      by_cases hα : α = zeroVec
       · subst hα
         rw [ite_eq_left rfl]
         exact intAbs_of_nonneg (Int.pow_nonneg (by decide))
@@ -1090,7 +1004,7 @@ theorem width2_robp_fourier_l1_le {n : Nat} (P : ROBP n 2) :
     have hm := Int.mul_le_mul_of_nonneg_right h1 hp
     rwa [Int.one_mul] at hm
   · have hw : ∀ α : Fin n → Bool,
-        intAbs (boolWalshInt P.eval α) = if α = vecZero then (2 ^ n : Int) else 0 := by
+        intAbs (boolWalshInt P.eval α) = if α = zeroVec then (2 ^ n : Int) else 0 := by
       intro α
       rw [boolWalshInt_eq_walshIntFn]
       unfold walshIntFn ROBP.eval
@@ -1099,9 +1013,9 @@ theorem width2_robp_fourier_l1_le {n : Nat} (P : ROBP n 2) :
         funext x; rw [hconst (P.run x)]; poly_ring_r
       rw [hf, cubeSum_neg]
       have hsum : cubeSum (fun x : Fin n → Bool => bsign (bitVecDot x α)) =
-          if α = vecZero then (2 ^ n : Int) else 0 := phaseSum_bitVecDot α
+          if α = zeroVec then (2 ^ n : Int) else 0 := phaseSum_bitVecDot α
       rw [hsum]
-      by_cases hα : α = vecZero
+      by_cases hα : α = zeroVec
       · subst hα
         rw [ite_eq_left rfl, intAbs_neg]
         exact intAbs_of_nonneg (Int.pow_nonneg (by decide))
@@ -1125,34 +1039,6 @@ theorem width2_robp_fourier_l1_le {n : Nat} (P : ROBP n 2) :
       rw [h1, cubeSum_neg, intAbs_neg]
     simp only [hw]
     exact width2_robp_state_fourier_l1_le P
-
-/-- Invariance of `finXor` under any bijection `π` on `Fin n`. -/
-theorem finXor_bijection {n : Nat} (π π_inv : Fin n → Fin n)
-    (hL : ∀ i, π_inv (π i) = i) (hR : ∀ i, π (π_inv i) = i) (f : Fin n → Bool) :
-    finXor (fun i => f (π i)) = finXor f := by
-  have hdbl1 : finXor (fun i : Fin n => f (π i)) =
-      finXor (fun i : Fin n => finXor (fun j : Fin n => if π i = j then f j else false)) := by
-    apply finXor_congr; intro i
-    have h := finXor_single (π i) (f (π i))
-    have heq : (fun j : Fin n => if π i = j then f j else false) =
-        (fun j : Fin n => if j = π i then f (π i) else false) := by
-      funext j
-      by_cases hj : j = π i
-      · subst hj; simp
-      · simp [hj, Ne.symm hj]
-    rw [heq, h]
-  have hdbl2 : finXor f =
-      finXor (fun j : Fin n => finXor (fun i : Fin n => if π i = j then f j else false)) := by
-    apply finXor_congr; intro j
-    have heq : (fun i : Fin n => if π i = j then f j else false) =
-        (fun i : Fin n => if i = π_inv j then f j else false) := by
-      funext i
-      by_cases hi : i = π_inv j
-      · subst hi; simp [hR j]
-      · have hne : π i ≠ j := fun h => hi (by rw [← hL i, h])
-        simp [hi, hne]
-    rw [heq, finXor_single]
-  rw [hdbl1, hdbl2, finXor_comm]
 
 theorem bitVecDot_perm {n : Nat} (π π_inv : Fin n → Fin n)
     (hL : ∀ i, π_inv (π i) = i) (hR : ∀ i, π (π_inv i) = i) (x y : Fin n → Bool) :
@@ -1371,12 +1257,12 @@ theorem robpWeightedProd_entry {R : Type} [CommRingOps R] :
 theorem robpWeightedSum_eq_prod {R : Type} [CommRingOps R] {n w : Nat}
     (Q : ROBP n w) (wt : Fin n → Bool → R) :
     cubeSum (fun y : Fin n → Bool =>
-        (phaseR (Q.eval y) : R) * finProd (fun i => wt i (y i))) =
-      finSum (fun t : Fin w => robpWeightedProd Q wt Q.start t * phaseR (Q.accept t)) := by
+        (signR (Q.eval y) : R) * finProd (fun i => wt i (y i))) =
+      finSum (fun t : Fin w => robpWeightedProd Q wt Q.start t * signR (Q.accept t)) := by
   have h1 : ∀ t : Fin w,
-      robpWeightedProd Q wt Q.start t * phaseR (Q.accept t) =
+      robpWeightedProd Q wt Q.start t * signR (Q.accept t) =
         cubeSum (fun y : Fin n → Bool =>
-          if Q.run y = t then (phaseR (Q.eval y) : R) * finProd (fun i => wt i (y i)) else 0) := by
+          if Q.run y = t then (signR (Q.eval y) : R) * finProd (fun i => wt i (y i)) else 0) := by
     intro t
     rw [robpWeightedProd_entry Q wt Q.start t, ← cubeSum_mul_right]
     congr 1; funext y
@@ -1709,11 +1595,11 @@ theorem width2_vs_permuted_robp_exact_eval {n w : Nat}
   have hrew : (fun y' : Fin n → Bool =>
       bsign (gPerm (ρ y')) * finProd (fun j : Fin n => factorWalsh (width2Rank1Factor P k j) (ρ y' j))) =
       (fun y' : Fin n → Bool =>
-      (phaseR (Q.eval y') : Int) * finProd (fun i : Fin n => factorWalsh (width2Rank1Factor P k (π i)) (y' i))) := by
+      (signR (Q.eval y') : Int) * finProd (fun i : Fin n => factorWalsh (width2Rank1Factor P k (π i)) (y' i))) := by
     funext y'
     have hQ : gPerm (ρ y') = Q.eval y' := by
       unfold gPerm; congr 1; exact hσR y'
-    have hphase : bsign (Q.eval y') = (phaseR (Q.eval y') : Int) := by cases Q.eval y' <;> rfl
+    have hphase : bsign (Q.eval y') = (signR (Q.eval y') : Int) := by cases Q.eval y' <;> rfl
     rw [hQ, hphase]
     congr 1
     rw [← finProd_bijection π π_inv hL hR (fun j => factorWalsh (width2Rank1Factor P k j) (ρ y' j))]
@@ -1721,7 +1607,7 @@ theorem width2_vs_permuted_robp_exact_eval {n w : Nat}
     dsimp [ρ]; rw [hL i]
   rw [hrew, robpWeightedSum_eq_prod (R := Int) Q (fun i b => factorWalsh (width2Rank1Factor P k (π i)) b)]
   apply finSum_congr; intro t
-  have hp : (phaseR (Q.accept t) : Int) = bsign (Q.accept t) := by cases Q.accept t <;> rfl
+  have hp : (signR (Q.accept t) : Int) = bsign (Q.accept t) := by cases Q.accept t <;> rfl
   rw [hp]
 
 /-! ### Section 4: Part 2A — Width-4 Block ROBP Architecture, Fixed Bent Matching, & Myhill–Nerode Bounds -/
@@ -1730,7 +1616,6 @@ theorem width2_vs_permuted_robp_exact_eval {n w : Nat}
 def state4 (par acc : Bool) : Fin 4 :=
   ⟨(if par then 2 else 0) + (if acc then 1 else 0), by cases par <;> cases acc <;> decide⟩
 
-def state4Par (s : Fin 4) : Bool := decide (2 ≤ s.val)
 def state4Acc (s : Fin 4) : Bool := decide (s.val % 2 = 1)
 
 theorem state4Par_state4 (p a : Bool) : state4Par (state4 p a) = p := by
@@ -2010,41 +1895,6 @@ theorem forrelation_with_permuted_bent {m : Nat}
 
 /-! #### Constructive Pigeonhole & Myhill–Nerode ROBP Width-4 Lower Bounds -/
 
-/-- Constructive finite pigeonhole (`Classical.choice`-free):
-    any injection `f : Fin r → Fin w` enforces `r ≤ w`. -/
-theorem le_of_fin_injective :
-    {r w : Nat} → (f : Fin r → Fin w) → (∀ i j, f i = f j → i = j) → r ≤ w
-  | 0, _, _, _ => Nat.zero_le _
-  | r + 1, 0, f, _ => (f ⟨0, Nat.succ_pos r⟩).elim0
-  | r + 1, w + 1, f, hinj => by
-      -- Map `i : Fin r` into `Fin w` by skipping `f (Fin.last r)`.
-      let lastVal := f (Fin.last r)
-      let g : Fin r → Fin w := fun i =>
-        let y := f i.castSucc
-        if h : y.val < lastVal.val then
-          ⟨y.val, by have := lastVal.isLt; omega⟩
-        else
-          ⟨y.val - 1, by
-            have hne : y ≠ lastVal := fun heq => Fin.castSucc_ne_last i (hinj _ _ heq)
-            have hnv : y.val ≠ lastVal.val := fun hv => hne (Fin.ext hv)
-            have hy := y.isLt
-            omega⟩
-      have hginj : ∀ i j : Fin r, g i = g j → i = j := by
-        intro i j hij
-        have hval := congrArg Fin.val hij
-        dsimp only [g] at hval
-        have hne_i : (f i.castSucc).val ≠ lastVal.val := fun hv =>
-          Fin.castSucc_ne_last i (hinj _ _ (Fin.ext hv))
-        have hne_j : (f j.castSucc).val ≠ lastVal.val := fun hv =>
-          Fin.castSucc_ne_last j (hinj _ _ (Fin.ext hv))
-        have hfeq : f i.castSucc = f j.castSucc := by
-          apply Fin.ext
-          by_cases hi : (f i.castSucc).val < lastVal.val <;>
-            by_cases hj : (f j.castSucc).val < lastVal.val <;>
-            simp [hi, hj] at hval <;> omega
-        exact Fin.castSucc_inj.mp (hinj _ _ hfeq)
-      exact Nat.succ_le_succ (le_of_fin_injective g hginj)
-
 /-- **General Myhill–Nerode ROBP Width Lower Bound (`robp_width_ge_of_distinct_residuals`)**:
     if `f : (Fin (k + m) → Bool) → Bool` has `r` prefixes `pref : Fin r → (Fin k → Bool)` with
     pairwise distinct residual functions on `Fin m → Bool`, then every ROBP `P : ROBP (k + m) w`
@@ -2056,7 +1906,7 @@ theorem robp_width_ge_of_distinct_residuals {k m w r : Nat}
       f (appendVec (pref i) s) ≠ f (appendVec (pref j) s)) :
     r ≤ w := by
   let stateOf : Fin r → Fin w := fun i => P.takePrefix.runFrom P.start (pref i)
-  apply le_of_fin_injective stateOf
+  apply fin_card_le_of_inj stateOf
   intro i j hij
   by_cases h : i = j
   · exact h
@@ -3217,16 +3067,16 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
         rw [cubeSum_mul_left]
         have hdot : cubeSum (fun s : Fin D → Bool =>
             bsign (bitVecDot s (fun e => xor (splitLeft (splitLeft z1) e) (splitRight (splitLeft z1) e)))) =
-            if (fun e => xor (splitLeft (splitLeft z1) e) (splitRight (splitLeft z1) e)) = vecZero
+            if (fun e => xor (splitLeft (splitLeft z1) e) (splitRight (splitLeft z1) e)) = zeroVec
             then (2 ^ D : Int) else 0 := phaseSum_bitVecDot _
         rw [hdot]
         by_cases hw : splitRight (splitLeft z1) = splitLeft (splitLeft z1)
-        · have hz : (fun e => xor (splitLeft (splitLeft z1) e) (splitRight (splitLeft z1) e)) = vecZero := by
-            funext e; rw [hw]; unfold vecZero zeroVec; cases splitLeft (splitLeft z1) e <;> rfl
+        · have hz : (fun e => xor (splitLeft (splitLeft z1) e) (splitRight (splitLeft z1) e)) = zeroVec := by
+            funext e; rw [hw]; unfold zeroVec; cases splitLeft (splitLeft z1) e <;> rfl
           rw [hz]; simp only [hw, ↓reduceIte]; exact Int.mul_comm _ _
-        · have hnz : (fun e => xor (splitLeft (splitLeft z1) e) (splitRight (splitLeft z1) e)) ≠ vecZero := by
+        · have hnz : (fun e => xor (splitLeft (splitLeft z1) e) (splitRight (splitLeft z1) e)) ≠ zeroVec := by
             intro h; apply hw; funext e
-            have he := congrFun h e; unfold vecZero zeroVec at he
+            have he := congrFun h e; unfold zeroVec at he
             cases h1 : splitLeft (splitLeft z1) e <;> cases h2 : splitRight (splitLeft z1) e <;> simp [h1, h2] at he ⊢
           rw [ite_eq_right_iff.mpr (fun h => absurd h hnz)]; simp only [hw, ↓reduceIte, Int.mul_zero]
       have hhs : (fun z1 : Fin ((D + D) + D) → Bool =>
@@ -3258,7 +3108,7 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
             else 0) =
           (2 ^ D : Int) *
             (if splitRight z2 = splitLeft z2 then
-               if (fun e => xor (splitLeft z2 e) (splitLeft z2 (nextSameVar (occVar ms) e))) = vecZero then
+               if (fun e => xor (splitLeft z2 e) (splitLeft z2 (nextSameVar (occVar ms) e))) = zeroVec then
                  bsign (evalLeafMono3 ms (splitLeft z2))
                else 0
              else 0) := by
@@ -3267,10 +3117,10 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
         · simp only [hw, ↓reduceIte, cubeSum_mul_left]
           have hdot : cubeSum (fun t : Fin D → Bool =>
               bsign (bitVecDot t (fun e => xor (splitLeft z2 e) (splitLeft z2 (nextSameVar (occVar ms) e))))) =
-              if (fun e => xor (splitLeft z2 e) (splitLeft z2 (nextSameVar (occVar ms) e))) = vecZero
+              if (fun e => xor (splitLeft z2 e) (splitLeft z2 (nextSameVar (occVar ms) e))) = zeroVec
               then (2 ^ D : Int) else 0 := phaseSum_bitVecDot _
           rw [hdot]
-          by_cases hinv : (fun e => xor (splitLeft z2 e) (splitLeft z2 (nextSameVar (occVar ms) e))) = vecZero
+          by_cases hinv : (fun e => xor (splitLeft z2 e) (splitLeft z2 (nextSameVar (occVar ms) e))) = zeroVec
           · simp only [hinv, ↓reduceIte]; poly_ring_r
           · simp only [hinv, ↓reduceIte, Int.mul_zero]
         · simp only [hw, ↓reduceIte, cubeSum_zero_const, Int.mul_zero]
@@ -3278,7 +3128,7 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
       rw [hht, cubeSum_mul_left]
       rw [cubeSum_appendVec (fun u w =>
             if w = u then
-              if (fun e => xor (u e) (u (nextSameVar (occVar ms) e))) = vecZero then
+              if (fun e => xor (u e) (u (nextSameVar (occVar ms) e))) = zeroVec then
                 bsign (evalLeafMono3 ms u)
               else 0
             else 0)]
@@ -3286,11 +3136,11 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
       have hw_sum : ∀ u : Fin D → Bool,
           cubeSum (fun w : Fin D → Bool =>
             if w = u then
-              if (fun e => xor (u e) (u (nextSameVar (occVar ms) e))) = vecZero then
+              if (fun e => xor (u e) (u (nextSameVar (occVar ms) e))) = zeroVec then
                 bsign (evalLeafMono3 ms u)
               else 0
             else 0) =
-          if (fun e => xor (u e) (u (nextSameVar (occVar ms) e))) = vecZero then
+          if (fun e => xor (u e) (u (nextSameVar (occVar ms) e))) = zeroVec then
             bsign (evalLeafMono3 ms u)
           else 0 := fun u => cubeSum_single u _
       have hhw := funext hw_sum
@@ -3298,7 +3148,7 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
       -- Step 3: Double-sum collapse of fiber-constant `u` onto `z : Fin v → Bool`.
       have hdouble :
           cubeSum (fun u : Fin D → Bool =>
-            if (fun e => xor (u e) (u (nextSameVar (occVar ms) e))) = vecZero then
+            if (fun e => xor (u e) (u (nextSameVar (occVar ms) e))) = zeroVec then
               bsign (evalLeafMono3 ms u)
             else 0) =
           cubeSum (fun z : Fin v → Bool => bsign (evalPoly3 ms z)) := by
@@ -3317,11 +3167,11 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
               evalLeafMono3_pullback]
         rw [h1, cubeSum_comm]
         congr 1; funext u
-        by_cases hinv : (fun e => xor (u e) (u (nextSameVar (occVar ms) e))) = vecZero
+        by_cases hinv : (fun e => xor (u e) (u (nextSameVar (occVar ms) e))) = zeroVec
         · simp only [hinv, ↓reduceIte]
           have hu_inv : ∀ e : Fin D, u e = u (nextSameVar (occVar ms) e) := by
             intro e
-            have he := congrFun hinv e; unfold vecZero zeroVec at he
+            have he := congrFun hinv e; unfold zeroVec at he
             cases h1 : u e <;> cases h2 : u (nextSameVar (occVar ms) e) <;> simp [h1, h2] at he ⊢
           -- Construct unique `z0 : Fin v → Bool` via `findMinFin` (100% constructive, zero Choice)
           let z0 : Fin v → Bool := fun i =>
@@ -3362,7 +3212,7 @@ theorem ringCopy_2forr_eq_pow2_mul_cubicSum {v : Nat} (ms : List (Mono3 v))
             have hne : u ≠ fun e => z (occVar ms e) := by
               intro h; apply hinv; funext e; rw [h]; dsimp only
               rw [varOf_nextSameVar (occVar ms) e]
-              unfold vecZero zeroVec; cases z (occVar ms e) <;> rfl
+              unfold zeroVec; cases z (occVar ms e) <;> rfl
             simp [hne]
           rw [hall0, cubeSum_zero_const]
       rw [hdouble, ← Int.mul_assoc, ← Int.pow_add]
@@ -3516,7 +3366,7 @@ private theorem evalPoly3_flatMap_finList {v n : Nat} (F : Fin n → List (Mono3
 
 theorem evalPoly3_hypergraphToMonos {v : Nat} (H : CubicHypergraph v) (z : Fin v → Bool) :
     evalPoly3 (hypergraphToMonos H) z = xor H.c0 (H.eval z) := by
-  unfold hypergraphToMonos CubicHypergraph.eval evalCubic evalLin evalQuad evalCubHomog
+  unfold hypergraphToMonos CubicHypergraph.eval evalCubic bitVecDot evalQuad evalCubHomog
   simp only [evalPoly3_append, evalPoly3_dummyOccMonos, Bool.false_xor]
   rw [evalPoly3_filterMap_finList]
   rw [evalPoly3_flatMap_finList]
@@ -3684,49 +3534,12 @@ theorem echo_circuit_reduces_to_width4_ringCopy_2forr {n : Nat} (c : CircuitCode
 /-! ### Section 6: Part 3 — FGHZ-Style Discrete Lightcone-Quantization Gap, Unit-Marginal
     Factorization, Sign Recovery, & Non-Local Width-6 Escape -/
 
-private theorem two_pow_mul_halfQ_pow (L : Nat) :
-    (CommRingOps.intCast ((2 ^ L : Nat) : Int) : DyadicQ) * npow halfQ L = 1 := by
-  induction L with
-  | zero => change (intCast 1 : DyadicQ) * 1 = 1; rw [intCast_one, one_mul]
-  | succ k ih =>
-      rw [Nat.pow_succ, Int.natCast_mul, intCast_mul]
-      have hnp : npow halfQ (k + 1) = npow halfQ k * halfQ := rfl
-      have h2h : (intCast ((2 : Nat) : Int) : DyadicQ) * halfQ = 1 := by
-        show DyadicQ.mk (Dyadic.ofInt 2) * DyadicQ.mk Dyadic.half = 1
-        rw [← DyadicQ.mk_mul, ← DyadicQ.mk_one]; exact Quotient.sound (by decide)
-      rw [hnp]
-      calc (intCast ((2 ^ k : Nat) : Int) : DyadicQ) * intCast ((2 : Nat) : Int) * (npow halfQ k * halfQ)
-          = ((intCast ((2 ^ k : Nat) : Int) : DyadicQ) * npow halfQ k) *
-              ((intCast ((2 : Nat) : Int) : DyadicQ) * halfQ) := by poly_ring_r
-        _ = 1 := by rw [ih, h2h, one_mul]
-
-private theorem halfQ_pos : (0 : DyadicQ) < halfQ := by
-  have h2h : (intCast ((2 : Nat) : Int) : DyadicQ) * halfQ = 1 := by
-    show DyadicQ.mk (Dyadic.ofInt 2) * DyadicQ.mk Dyadic.half = 1
-    rw [← DyadicQ.mk_mul, ← DyadicQ.mk_one]; exact Quotient.sound (by decide)
-  have h2pos : (0 : DyadicQ) < intCast ((2 : Nat) : Int) := natCast_pos (by decide)
-  rcases LinearOrderedCommRing.lt_trichotomy (0 : DyadicQ) halfQ with hlt | heq | hgt
-  · exact hlt
-  · exfalso; rw [← heq, mul_zero] at h2h
-    have h01 : (0 : DyadicQ) < 1 := LinearOrderedCommRing.zero_lt_one
-    rw [← h2h] at h01
-    exact LinearOrderedCommRing.lt_irrefl (0 : DyadicQ) h01
-  · exfalso
-    have hp := LinearOrderedCommRing.mul_pos h2pos ((neg_pos_iff halfQ).mpr hgt)
-    have hneg1 : (intCast ((2 : Nat) : Int) : DyadicQ) * (-halfQ) = -1 := by
-      calc (intCast ((2 : Nat) : Int) : DyadicQ) * (-halfQ)
-          = -((intCast ((2 : Nat) : Int) : DyadicQ) * halfQ) := by poly_ring_r
-        _ = -1 := by rw [h2h]
-    rw [hneg1] at hp
-    exact LinearOrderedCommRing.lt_irrefl (0 : DyadicQ)
-      (LinearOrderedCommRing.lt_trans LinearOrderedCommRing.zero_lt_one ((neg_pos_iff 1).mp hp))
-
 private theorem npow_halfQ_pos (L : Nat) : (0 : DyadicQ) < npow halfQ L := by
   induction L with
   | zero => exact LinearOrderedCommRing.zero_lt_one
   | succ k ih =>
       have hnp : npow halfQ (k + 1) = npow halfQ k * halfQ := rfl
-      rw [hnp]; exact LinearOrderedCommRing.mul_pos ih halfQ_pos
+      rw [hnp]; exact LinearOrderedCommRing.mul_pos ih DyadicQ.half_pos
 
 private theorem intCast_lt_intCast_iff_dyadic (a b : Int) :
     (CommRingOps.intCast a : DyadicQ) < CommRingOps.intCast b ↔ a < b := by
@@ -3773,7 +3586,7 @@ theorem dyadic_marginal_quantization_gap {L : Nat} {m : Int} {p : DyadicQ}
     rw [hp]
     calc (intCast ((2 ^ L : Nat) : Int) : DyadicQ) * (intCast m * npow halfQ L)
         = ((intCast ((2 ^ L : Nat) : Int) : DyadicQ) * npow halfQ L) * intCast m := by poly_ring_r
-      _ = intCast m := by rw [two_pow_mul_halfQ_pow L, one_mul]
+      _ = intCast m := by rw [(show (CommRingOps.intCast ((2 ^ L : Nat) : Int) : DyadicQ) * npow halfQ L = 1 from DyadicQ.two_pow_mul_half_pow L), one_mul]
   rw [hl, mul_one] at hmul_lt
   have hm_lt : m < ((2 ^ L : Nat) : Int) := (intCast_lt_intCast_iff_dyadic m ((2 ^ L : Nat) : Int)).mp hmul_lt
   have hdiff_dy : le (1 : DyadicQ) (intCast (((2 ^ L : Nat) : Int) - m)) := by
@@ -3783,7 +3596,7 @@ theorem dyadic_marginal_quantization_gap {L : Nat} {m : Int} {p : DyadicQ}
       have h1 := (intCast_lt_intCast_iff_dyadic 1 (((2 ^ L : Nat) : Int) - m)).mpr hlt1
       rw [intCast_one] at h1; exact Or.inl h1
   have hscaled := mul_le_mul_of_nonneg_right_ord hdiff_dy (Or.inl (npow_halfQ_pos L))
-  rw [one_mul, intCast_sub, sub_mul, two_pow_mul_halfQ_pow L, ← hp] at hscaled
+  rw [one_mul, intCast_sub, sub_mul, (show (CommRingOps.intCast ((2 ^ L : Nat) : Int) : DyadicQ) * npow halfQ L = 1 from DyadicQ.two_pow_mul_half_pow L), ← hp] at hscaled
   exact hscaled
 
 /-- **Independent-Set Product Decay Bound (`independent_marginal_product_le`)**:
@@ -3843,7 +3656,7 @@ theorem psiForrUnnorm_eq_walsh {n : Nat} (f g : (Fin n → Bool) → Bool) (z : 
   poly_ring_r
 
 theorem psiForr_at_zero {n : Nat} (f g : (Fin n → Bool) → Bool) :
-    psiForr f g vecZero = twoForrAmplitude f g := by
+    psiForr f g zeroVec = twoForrAmplitude f g := by
   unfold psiForr twoForrAmplitude psiForrUnnorm phaseSum forrelationPhase
   congr 2
   rw [cubeSum_appendVec (fun x y => bsign (xor (xor (f x) (bitVecDot x y)) (g y)))]
@@ -3878,17 +3691,17 @@ theorem psiForr_unit_norm {n : Nat} (f g : (Fin n → Bool) → Bool) :
               if y = x then (2 ^ n : Int) * (F x * F x) else 0 := by
           intro y; rw [cubeSum_mul_left]
           have hc : cubeSum (fun z : Fin n → Bool => bsign (bitVecDot (vecXor x y) z)) =
-              if vecXor x y = vecZero then (2 ^ n : Int) else 0 := by
+              if vecXor x y = zeroVec then (2 ^ n : Int) else 0 := by
             have h1 : (fun z : Fin n → Bool => bsign (bitVecDot (vecXor x y) z)) =
                 (fun z => bsign (bitVecDot z (vecXor x y))) := funext fun z => by rw [bitVecDot_comm]
             rw [h1]; exact phaseSum_bitVecDot (vecXor x y)
           rw [hc]
           by_cases hyx : y = x
           · subst hyx
-            have hz : vecXor y y = vecZero := by funext i; unfold vecXor vecZero zeroVec; cases y i <;> rfl
+            have hz : vecXor y y = zeroVec := by funext i; unfold vecXor zeroVec; cases y i <;> rfl
             simp only [hz, ↓reduceIte]; exact Int.mul_comm _ _
-          · have hnz : vecXor x y ≠ vecZero := fun h => hyx (by
-              funext i; have hi := congrFun h i; unfold vecXor vecZero zeroVec at hi
+          · have hnz : vecXor x y ≠ zeroVec := fun h => hyx (by
+              funext i; have hi := congrFun h i; unfold vecXor zeroVec at hi
               cases hx : x i <;> cases hy : y i <;> simp [hx, hy] at hi ⊢)
             rw [ite_eq_right_iff.mpr (fun h => absurd h hnz), Int.mul_zero,
                 ite_eq_right_iff.mpr (fun h => absurd h hyx)]
@@ -3919,7 +3732,7 @@ theorem psiForr_unit_norm {n : Nat} (f g : (Fin n → Bool) → Bool) :
           (intCast (psiForrUnnorm f g z) * intCast (psiForrUnnorm f g z)) := by poly_ring_r
       _ = npow halfQ (3 * n) * (intCast (psiForrUnnorm f g z) * intCast (psiForrUnnorm f g z)) := by
         rw [invSqrt2Q_npow_sq]
-  rw [hsq_dy, cubeSum_mul_left, cubeSum_intCast, hint, mul_comm, two_pow_mul_halfQ_pow (3 * n)]
+  rw [hsq_dy, cubeSum_mul_left, cubeSum_intCast, hint, mul_comm, (show (CommRingOps.intCast ((2 ^ (3 * n) : Nat) : Int) : DyadicQ) * npow halfQ (3 * n) = 1 from DyadicQ.two_pow_mul_half_pow (3 * n))]
 
 /-- Count of coordinates `i : Fin n` with `S i = false`. -/
 def countFalse : {n : Nat} → (Fin n → Bool) → Nat
@@ -4275,11 +4088,11 @@ theorem forr_marginal_eq_lightcone_restriction {n : Nat}
           have hne : i ≠ i0 := fun h => by subst h; rw [hAi0] at hi; exact Bool.noConfusion hi
           simp [hne]
         have hdot : bitVecDot (flipBit x i0) (vecXor y y') = !(bitVecDot x (vecXor y y')) := by
-          have hfx : flipBit x i0 = vecXor x (singleMask i0) := by
-            funext k; unfold flipBit vecXor singleMask
+          have hfx : flipBit x i0 = vecXor x (stdBasisBool i0) := by
+            funext k; unfold flipBit vecXor stdBasisBool
             by_cases hk : k = i0 <;> simp [hk]
-          rw [hfx, bitVecDot_xor_left, bitVecDot_comm (singleMask i0),
-              bitVecDot_comm (vecXor y y') (singleMask i0), bitVecDot_singleMask_left]
+          rw [hfx, bitVecDot_xor_left, bitVecDot_comm (stdBasisBool i0),
+              bitVecDot_comm (vecXor y y') (stdBasisBool i0), bitVecDot_stdBasis_left]
           unfold vecXor
           have hdiff : xor (y i0) (y' i0) = true := by
             cases h1 : y i0 <;> cases h2 : y' i0 <;> simp [h1, h2] at hyi0 ⊢
@@ -4584,17 +4397,10 @@ theorem forr_lightcone_marginal_quantization_gap {n : Nat}
         = (intCast ((2 ^ (3 * countFalse L) : Nat) : Int) * npow halfQ (3 * countFalse L)) *
           (intCast (cubeSumDiv L H) * npow halfQ (3 * countTrue L)) := by poly_ring_r
       _ = intCast (cubeSumDiv L H) * npow halfQ (3 * countTrue L) := by
-        rw [two_pow_mul_halfQ_pow (3 * countFalse L), one_mul]
+        rw [(show (CommRingOps.intCast ((2 ^ (3 * countFalse L) : Nat) : Int) : DyadicQ) * npow halfQ (3 * countFalse L) = 1 from DyadicQ.two_pow_mul_half_pow (3 * countFalse L)), one_mul]
   exact ⟨⟨cubeSumDiv L H, hdyad⟩, fun hlt => dyadic_marginal_quantization_gap hdyad hlt⟩
 
 /-! #### Unit-Marginal Pure-State Factorization & Exact Sign-Recovery Identity -/
-
-private theorem cubeSum_nonneg_ord {R : Type} [LinearOrderedCommRing R] :
-    {n : Nat} → {h : (Fin n → Bool) → R} → (∀ z, le 0 (h z)) → le 0 (cubeSum h)
-  | 0, _, hnn => hnn _
-  | _ + 1, _, hnn => add_nonneg
-      (cubeSum_nonneg_ord (fun z => hnn (bsnoc z false)))
-      (cubeSum_nonneg_ord (fun z => hnn (bsnoc z true)))
 
 private theorem cubeSum_nonneg_eq_zero {R : Type} [LinearOrderedCommRing R] :
     {n : Nat} → {h : (Fin n → Bool) → R} → (∀ z, le 0 (h z)) → cubeSum h = 0 →
@@ -4668,7 +4474,7 @@ theorem unit_marginals_factor_pure_state {R : Type} [LinearOrderedCommRing R] {n
     (∀ z : Fin n → Bool,
       ψ z = (if ∀ i : Fin n, S i = false → z i = false then (1 : R) else 0) *
             ψ (maskToSubset S z)) ∧
-    ψ vecZero * ψ vecZero = subsetMarginalZero ψ S := by
+    ψ zeroVec * ψ zeroVec = subsetMarginalZero ψ S := by
   have hvan := psi_vanishes_outside_imperfect_set ψ S hunit hperf
   constructor
   · intro z
@@ -4694,11 +4500,11 @@ theorem unit_marginals_factor_pure_state {R : Type} [LinearOrderedCommRing R] {n
   · unfold subsetMarginalZero
     have hsingle : (fun z : Fin n → Bool =>
         if ∀ i : Fin n, S i = true → z i = false then ψ z * ψ z else 0) =
-        (fun z => if z = vecZero then ψ vecZero * ψ vecZero else 0) := by
+        (fun z => if z = zeroVec then ψ zeroVec * ψ zeroVec else 0) := by
       funext z
-      by_cases hz0 : z = vecZero
+      by_cases hz0 : z = zeroVec
       · subst hz0
-        have hall : ∀ i : Fin n, S i = true → vecZero i = false := fun _ _ => rfl
+        have hall : ∀ i : Fin n, S i = true → zeroVec i = false := fun _ _ => rfl
         rw [ite_eq_left hall, ite_eq_left rfl]
       · rw [ite_eq_right hz0]
         by_cases hS : ∀ i : Fin n, S i = true → z i = false
@@ -4737,14 +4543,14 @@ theorem forr_sign_recovery_identity {n : Nat} (f g : (Fin n → Bool) → Bool) 
     intro u
     rw [cubeSum_mul_left]
     have hdot : cubeSum (fun z : Fin n → Bool => bsign (bitVecDot z (vecXor u x))) =
-        if vecXor u x = vecZero then (2 ^ n : Int) else 0 := phaseSum_bitVecDot (vecXor u x)
+        if vecXor u x = zeroVec then (2 ^ n : Int) else 0 := phaseSum_bitVecDot (vecXor u x)
     rw [hdot]
     by_cases hux : u = x
     · subst hux
-      have hz : vecXor u u = vecZero := by funext i; unfold vecXor vecZero zeroVec; cases u i <;> rfl
+      have hz : vecXor u u = zeroVec := by funext i; unfold vecXor zeroVec; cases u i <;> rfl
       simp only [hz, ↓reduceIte]; poly_ring_r
-    · have hnz : vecXor u x ≠ vecZero := fun h => hux (by
-        funext i; have hi := congrFun h i; unfold vecXor vecZero zeroVec at hi
+    · have hnz : vecXor u x ≠ zeroVec := fun h => hux (by
+        funext i; have hi := congrFun h i; unfold vecXor zeroVec at hi
         cases h1 : u i <;> cases h2 : x i <;> simp [h1, h2] at hi ⊢)
       rw [ite_eq_right_iff.mpr (fun h => absurd h hnz), Int.mul_zero,
           ite_eq_right_iff.mpr (fun h => absurd h hux)]
@@ -4880,7 +4686,7 @@ theorem bentXorAllOnesROBP_eval (m : Nat) (x : Fin (2 * m) → Bool) :
     `ψ_unnorm(z) = 2^{3m} δ_{z, 0} - 2^{m+1} (-1)^{z · 1^{2m}}`. -/
 theorem psiForrUnnorm_bentXorAllOnes (m : Nat) (z : Fin (2 * m) → Bool) :
     psiForrUnnorm (bentXorAllOnes m) (bentMatching m) z =
-      (if z = vecZero then (2 ^ (3 * m) : Int) else 0) -
+      (if z = zeroVec then (2 ^ (3 * m) : Int) else 0) -
       (2 ^ (m + 1) : Int) * bsign (bitVecDot z (fun _ => true)) := by
   rw [psiForrUnnorm_eq_walsh]
   have hw : ∀ x : Fin (2 * m) → Bool,
@@ -4917,14 +4723,14 @@ theorem psiForrUnnorm_bentXorAllOnes (m : Nat) (z : Fin (2 * m) → Bool) :
         _ = (2 ^ m : Int) * (bsign (bitVecDot z x) - 0) := by rw [hsq]; poly_ring_r
   simp only [hcancel, cubeSum_mul_left, cubeSum_sub, cubeSum_single]
   have hdot : cubeSum (fun x : Fin (2 * m) → Bool => bsign (bitVecDot z x)) =
-      if z = vecZero then (2 ^ (2 * m) : Int) else 0 := by
+      if z = zeroVec then (2 ^ (2 * m) : Int) else 0 := by
     have hc : (fun x : Fin (2 * m) → Bool => bsign (bitVecDot z x)) =
         (fun x => bsign (bitVecDot x z)) := funext fun x => by rw [bitVecDot_comm]
     rw [hc]; exact phaseSum_bitVecDot z
   rw [hdot, Int.mul_sub]
-  have h1 : (2 ^ m : Int) * (if z = vecZero then (2 ^ (2 * m) : Int) else 0) =
-      if z = vecZero then (2 ^ (3 * m) : Int) else 0 := by
-    by_cases hz : z = vecZero
+  have h1 : (2 ^ m : Int) * (if z = zeroVec then (2 ^ (2 * m) : Int) else 0) =
+      if z = zeroVec then (2 ^ (3 * m) : Int) else 0 := by
+    by_cases hz : z = zeroVec
     · simp only [hz, ↓reduceIte, ← Int.pow_add]; congr 1; omega
     · simp only [hz, ↓reduceIte, Int.mul_zero]
   have h2 : (2 ^ m : Int) * (2 * bsign (bitVecDot z fun _ => true)) =
@@ -4981,13 +4787,13 @@ theorem nonlocal_width6_breaks_quantization_gap (m : Nat) (hm : 1 ≤ m) :
   have hS : phaseSum (forrelationPhase (bentXorAllOnes m) (bentMatching m)) =
       (2 ^ (3 * m) : Int) - (2 ^ (m + 1) : Int) := by
     have h0 : phaseSum (forrelationPhase (bentXorAllOnes m) (bentMatching m)) =
-        psiForrUnnorm (bentXorAllOnes m) (bentMatching m) vecZero := by
+        psiForrUnnorm (bentXorAllOnes m) (bentMatching m) zeroVec := by
       unfold phaseSum forrelationPhase psiForrUnnorm
       rw [cubeSum_appendVec (fun x y => bsign (xor (xor (bentXorAllOnes m x) (bitVecDot x y)) (bentMatching m y)))]
       congr 1; funext x; congr 1; funext y
       rw [bitVecDot_zero_left]
       cases bentXorAllOnes m x <;> cases bitVecDot x y <;> cases bentMatching m y <;> rfl
-    rw [h0, psiForrUnnorm_bentXorAllOnes m vecZero, bitVecDot_zero_left]
+    rw [h0, psiForrUnnorm_bentXorAllOnes m zeroVec, bitVecDot_zero_left]
     simp [bsign]
   have hPhi : twoForrAmplitude (bentXorAllOnes m) (bentMatching m) = 1 - npow halfQ (2 * m - 1) := by
     unfold twoForrAmplitude
@@ -4996,14 +4802,14 @@ theorem nonlocal_width6_breaks_quantization_gap (m : Nat) (hm : 1 ≤ m) :
     rw [h6m, npow_add, invSqrt2Q_npow_sq, mul_sub]
     have h1 : npow halfQ (3 * m) * intCast (2 ^ (3 * m) : Int) = 1 := by
       have hnat : (2 ^ (3 * m) : Int) = ((2 ^ (3 * m) : Nat) : Int) := by norm_cast
-      rw [hnat, mul_comm, two_pow_mul_halfQ_pow (3 * m)]
+      rw [hnat, mul_comm, (show (CommRingOps.intCast ((2 ^ (3 * m) : Nat) : Int) : DyadicQ) * npow halfQ (3 * m) = 1 from DyadicQ.two_pow_mul_half_pow (3 * m))]
     have h2 : npow halfQ (3 * m) * intCast (2 ^ (m + 1) : Int) = npow halfQ (2 * m - 1) := by
       have hexp : 3 * m = (m + 1) + (2 * m - 1) := by omega
       have hnat : (2 ^ (m + 1) : Int) = ((2 ^ (m + 1) : Nat) : Int) := by norm_cast
       rw [hexp, npow_add, hnat]
       calc (npow halfQ (m + 1) * npow halfQ (2 * m - 1)) * intCast ((2 ^ (m + 1) : Nat) : Int)
           = (intCast ((2 ^ (m + 1) : Nat) : Int) * npow halfQ (m + 1)) * npow halfQ (2 * m - 1) := by poly_ring_r
-        _ = npow halfQ (2 * m - 1) := by rw [two_pow_mul_halfQ_pow (m + 1), one_mul]
+        _ = npow halfQ (2 * m - 1) := by rw [(show (CommRingOps.intCast ((2 ^ (m + 1) : Nat) : Int) : DyadicQ) * npow halfQ (m + 1) = 1 from DyadicQ.two_pow_mul_half_pow (m + 1)), one_mul]
     rw [h1, h2]
   have hmarg : ∀ i : Fin (2 * m),
       1 - marginalZero (psiForr (bentXorAllOnes m) (bentMatching m)) i = npow halfQ (2 * m - 1) := by
@@ -5056,8 +4862,8 @@ theorem nonlocal_width6_breaks_quantization_gap (m : Nat) (hm : 1 ≤ m) :
           (2 ^ (2 * m + 2) : Int) * (if z i = true then 1 else 0) := by
         intro z
         by_cases hzi : z i = true
-        · have hnz : z ≠ vecZero := fun h => by
-            have := congrFun h i; unfold vecZero zeroVec at this; rw [hzi] at this; exact Bool.noConfusion this
+        · have hnz : z ≠ zeroVec := fun h => by
+            have := congrFun h i; unfold zeroVec at this; rw [hzi] at this; exact Bool.noConfusion this
           simp only [hzi, ↓reduceIte, Int.mul_one, psiForrUnnorm_bentXorAllOnes]
           rw [ite_eq_right_iff.mpr (fun h => absurd h hnz)]
           have hsqb : bsign (bitVecDot z fun _ => true) * bsign (bitVecDot z fun _ => true) = 1 := by
@@ -5078,7 +4884,7 @@ theorem nonlocal_width6_breaks_quantization_gap (m : Nat) (hm : 1 ≤ m) :
     rw [h6, npow_add]
     calc (npow halfQ (4 * m + 1) * npow halfQ (2 * m - 1)) * intCast ((2 ^ (4 * m + 1) : Nat) : Int)
         = (intCast ((2 ^ (4 * m + 1) : Nat) : Int) * npow halfQ (4 * m + 1)) * npow halfQ (2 * m - 1) := by poly_ring_r
-      _ = npow halfQ (2 * m - 1) := by rw [two_pow_mul_halfQ_pow (4 * m + 1), one_mul]
+      _ = npow halfQ (2 * m - 1) := by rw [(show (CommRingOps.intCast ((2 ^ (4 * m + 1) : Nat) : Int) : DyadicQ) * npow halfQ (4 * m + 1) = 1 from DyadicQ.two_pow_mul_half_pow (4 * m + 1)), one_mul]
   refine ⟨hS, hPhi, hmarg, ?_⟩
   intro L hL i
   rw [hmarg i]
@@ -5088,7 +4894,7 @@ theorem nonlocal_width6_breaks_quantization_gap (m : Nat) (hm : 1 ≤ m) :
     have hsub : (1 : DyadicQ) - halfQ = halfQ := by
       show DyadicQ.mk Dyadic.one - DyadicQ.mk Dyadic.half = DyadicQ.mk Dyadic.half
       rw [← DyadicQ.mk_sub]; exact Quotient.sound (by decide)
-    rw [← sub_pos_iff, hsub]; exact halfQ_pos
+    rw [← sub_pos_iff, hsub]; exact DyadicQ.half_pos
   have hdec : ∀ (a b : Nat), a < b → npow halfQ b < npow halfQ a := by
     intro a b hab
     obtain ⟨d, hd⟩ : ∃ d, b = a + (d + 1) := ⟨b - a - 1, by omega⟩
@@ -5099,7 +4905,7 @@ theorem nonlocal_width6_breaks_quantization_gap (m : Nat) (hm : 1 ≤ m) :
       | succ k ih =>
           have hnp : npow halfQ (k + 2) = npow halfQ (k + 1) * halfQ := rfl
           rw [hnp]
-          have h1 := mul_lt_mul_of_pos_left_ord halfQ_pos ih
+          have h1 := mul_lt_mul_of_pos_left_ord DyadicQ.half_pos ih
           rw [mul_comm, mul_one] at h1
           exact LinearOrderedCommRing.lt_trans h1 hhalf_lt_one
     rw [npow_add]

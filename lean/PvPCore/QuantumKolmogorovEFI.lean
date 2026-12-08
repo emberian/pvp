@@ -29,10 +29,6 @@ abbrev StateSynthesizer (P : Type) (D : Nat) (R : Type) : Type := P → CState D
 def cProjKet {D : Nat} {R : Type} [CommRingOps R] (ψ : CState D R) : Mat D D (ComplexPair R) :=
   fun i j => ψ i * ComplexPair.conj (ψ j)
 
-/-- Complex Frobenius norm squared `‖A‖_F² = ∑_{i, j} |A_{i,j}|²`. -/
-def cFrobNormSq {m n : Nat} {R : Type} [CommRingOps R] (A : Mat m n (ComplexPair R)) : R :=
-  finSum (fun i : Fin m => finSum (fun j : Fin n => ComplexPair.normSq (A i j)))
-
 section ComplexHilbertGeometry
 
 open CommRingOps ComplexPair LinearOrderedCommRing
@@ -161,26 +157,6 @@ end RingIdentities
 
 section OrderedIdentities
 variable {R : Type} [LinearOrderedCommRing R]
-
-theorem normSq_eq_zero_iff (z : ComplexPair R) : normSq z = 0 ↔ z = 0 := by
-  refine ⟨fun hz => ?_, fun h => by rw [h]; exact normSq_zero_c⟩
-  rcases lt_trichotomy z.re 0 with hre | hre | hre
-  · have hp := add_pos_of_nonneg_of_pos (mul_self_nonneg z.im) (mul_self_pos (ne_of_lt hre))
-    rw [add_comm, show z.re * z.re + z.im * z.im = normSq z from rfl, hz] at hp
-    exact absurd hp (lt_irrefl 0)
-  · rcases lt_trichotomy z.im 0 with him | him | him
-    · have hp := add_pos_of_nonneg_of_pos (mul_self_nonneg z.re) (mul_self_pos (ne_of_lt him))
-      rw [show z.re * z.re + z.im * z.im = normSq z from rfl, hz] at hp
-      exact absurd hp (lt_irrefl 0)
-    · exact ComplexPair.ext hre him
-    · have hp := add_pos_of_nonneg_of_pos (mul_self_nonneg z.re)
-        (mul_self_pos (fun e => ne_of_lt him e.symm))
-      rw [show z.re * z.re + z.im * z.im = normSq z from rfl, hz] at hp
-      exact absurd hp (lt_irrefl 0)
-  · have hp := add_pos_of_nonneg_of_pos (mul_self_nonneg z.im)
-      (mul_self_pos (fun e => ne_of_lt hre e.symm))
-    rw [add_comm, show z.re * z.re + z.im * z.im = normSq z from rfl, hz] at hp
-    exact absurd hp (lt_irrefl 0)
 
 theorem cNormSq_eq_zero_iff {D : Nat} (u : CState D R) :
     cNormSq u = 0 ↔ ∀ i : Fin D, u i = 0 := by
@@ -444,7 +420,7 @@ section EFIRing
 variable {R : Type} [CommRingOps R]
 
 theorem matTrace_reducedSysState {dS dE : Nat} (ψ : Fin (dS * dE) → R) :
-    matTrace (reducedSysState ψ) = ketDot ψ ψ := by
+    matTrace (reducedSysState ψ) = ringVecDot ψ ψ := by
   unfold reducedSysState; rw [matTrace_partialTraceCat, matTrace_projKet]
 
 theorem reducedSysState_symm {dS dE : Nat} (ψ : Fin (dS * dE) → R) :
@@ -453,7 +429,7 @@ theorem reducedSysState_symm {dS dE : Nat} (ψ : Fin (dS * dE) → R) :
   exact finSum_congr (fun τ => mul_comm _ _)
 
 theorem reducedSysState_vecKron_unit {dS dE : Nat} (u : Fin dS → R) (τ : Fin dE → R)
-    (hτ : ketDot τ τ = 1) : reducedSysState (vecKron u τ) = projKet u := by
+    (hτ : ringVecDot τ τ = 1) : reducedSysState (vecKron u τ) = projKet u := by
   unfold reducedSysState
   rw [← matKron_projKet, partialTraceCat_matKron, matTrace_projKet, hτ]
   funext i j; exact one_mul _
@@ -461,7 +437,7 @@ theorem reducedSysState_vecKron_unit {dS dE : Nat} (u : Fin dS → R) (τ : Fin 
 /-- Local Born-rule expectation on a purification equals expectation on its `reducedSysState`. -/
 theorem purification_local_measurement_eq_marginal {dS dE : Nat}
     (M : Mat dS dS R) (ψ : Fin (dS * dE) → R) :
-    ketDot ψ (matVec (matKron M (matId dE)) ψ) = matTrace (matMul M (reducedSysState ψ)) := by
+    ringVecDot ψ (rectMatVec (matKron M (matId dE)) ψ) = matTrace (matMul M (reducedSysState ψ)) := by
   rw [← matTrace_mul_projKet, trace_matKron_id_right]; rfl
 
 theorem statePurity_eq_frobNormSq_of_symm {d : Nat} {ρ : Mat d d R} (hSymm : transpose ρ = ρ) :
@@ -470,12 +446,12 @@ theorem statePurity_eq_frobNormSq_of_symm {d : Nat} {ρ : Mat d d R} (hSymm : tr
   refine finSum_congr (fun i => finSum_congr (fun j => ?_))
   rw [show ρ j i = (transpose ρ) i j from rfl, hSymm]
 
-theorem statePurity_projKet_unit {d : Nat} {u : Fin d → R} (hu : ketDot u u = 1) :
+theorem statePurity_projKet_unit {d : Nat} {u : Fin d → R} (hu : ringVecDot u u = 1) :
     statePurity (projKet u) = 1 := by
   unfold statePurity matTrace matMul projKet outerKet
   have hrow : ∀ i : Fin d, finSum (fun j : Fin d => (u i * u j) * (u j * u i)) =
-      (u i * u i) * ketDot u u := fun i => by
-    unfold ketDot ringVecDot; rw [← finSum_mul_left]
+      (u i * u i) * ringVecDot u u := fun i => by
+    unfold ringVecDot; rw [← finSum_mul_left]
     exact finSum_congr (fun j => by poly_ring_r)
   rw [finSum_congr hrow, hu]
   rw [finSum_congr (fun i => mul_one (u i * u i))]; exact hu
@@ -489,8 +465,8 @@ end EFIRing
 structure EFIPair (Obs : Type) (dS dE : Nat) (R : Type) [LinearOrderedCommRing R] where
   ψ₀ : Fin (dS * dE) → R
   ψ₁ : Fin (dS * dE) → R
-  unit₀ : ketDot ψ₀ ψ₀ = 1
-  unit₁ : ketDot ψ₁ ψ₁ = 1
+  unit₀ : ringVecDot ψ₀ ψ₀ = 1
+  unit₁ : ringVecDot ψ₁ ψ₁ = 1
   Δ_stat : R
   ε_comp : R
   evalObs : Obs → Mat dS dS R
@@ -567,14 +543,10 @@ def rhoProd0 : Mat 2 2 DyadicQ := reducedSysState psiProd00
 def rhoBell1 : Mat 2 2 DyadicQ := reducedSysState psiBell00
 def rhoPlus0 : Mat 2 2 DyadicQ := reducedSysState psiPlus00
 
-/-- Classical computational-basis (`Z`-diagonal) observables `diag(d₀, d₁)` on `n` dimensions. -/
-def diagObsMat {n : Nat} {R : Type} [Zero R] (d : Fin n → R) : Mat n n R :=
-  fun i j => if i = j then d i else 0
-
 theorem matTrace_mul_diagObsMat {n : Nat} {R : Type} [CommRingOps R]
     (d : Fin n → R) (A : Mat n n R) :
-    matTrace (matMul (diagObsMat d) A) = finSum (fun i : Fin n => d i * A i i) := by
-  unfold matTrace matMul diagObsMat
+    matTrace (matMul (diagMat d) A) = finSum (fun i : Fin n => d i * A i i) := by
+  unfold matTrace matMul diagMat
   refine finSum_congr (fun i => ?_)
   rw [finSum_congr (g := fun l : Fin n => if i = l then d i * A i i else 0) (fun l => by
     by_cases h : i = l
@@ -584,10 +556,10 @@ theorem matTrace_mul_diagObsMat {n : Nat} {R : Type} [CommRingOps R]
 
 /-- Concrete `DyadicQ` marginals, purities (`1` vs `1/2`), and Frobenius separation (`1/2`). -/
 theorem dyadic_efi_marginals_and_purity :
-    ketDot psiProd00 psiProd00 = 1 ∧
-    ketDot psiBell00 psiBell00 = 1 ∧
-    ketDot psiPlus00 psiPlus00 = 1 ∧
-    rhoProd0 = projKet (stdKet (0 : Fin 2) : Fin 2 → DyadicQ) ∧
+    ringVecDot psiProd00 psiProd00 = 1 ∧
+    ringVecDot psiBell00 psiBell00 = 1 ∧
+    ringVecDot psiPlus00 psiPlus00 = 1 ∧
+    rhoProd0 = projKet (basisVec (0 : Fin 2) : Fin 2 → DyadicQ) ∧
     rhoBell1 = matScale (DyadicQ.mk Dyadic.half) (matId 2) ∧
     statePurity rhoProd0 = 1 ∧
     statePurity rhoBell1 = DyadicQ.mk Dyadic.half ∧
@@ -601,8 +573,8 @@ theorem dyadic_efi_marginals_and_purity :
 theorem rhoProd0_rank1_stateKt_zero :
     HasStateKtLe (fun _ : Unit => 0)
       (fun _ : Unit => fun i : Fin 2 =>
-        ComplexPair.ofReal ((stdKet (0 : Fin 2) : Fin 2 → DyadicQ) i))
-      0 (fun i : Fin 2 => ComplexPair.ofReal ((stdKet (0 : Fin 2) : Fin 2 → DyadicQ) i)) :=
+        ComplexPair.ofReal ((basisVec (0 : Fin 2) : Fin 2 → DyadicQ) i))
+      0 (fun i : Fin 2 => ComplexPair.ofReal ((basisVec (0 : Fin 2) : Fin 2 → DyadicQ) i)) :=
   ⟨(), Nat.le_refl 0, rfl⟩
 
 /-- **`bell_marginal_not_high_fidelity_any_pure_state`**:
@@ -637,14 +609,14 @@ def dyadic_plus_vs_bell_efiPair : EFIPair (Fin 2 → DyadicQ) 2 2 DyadicQ where
   unit₁ := dyadic_efi_marginals_and_purity.2.1
   Δ_stat := DyadicQ.mk Dyadic.half
   ε_comp := 0
-  evalObs := diagObsMat
+  evalObs := diagMat
   stat_separated := ⟨by decide, Or.inr dyadic_efi_marginals_and_purity.2.2.2.2.2.2.2.2.symm⟩
   comp_indist := fun d => by
-    change absLe (matTrace (matMul (diagObsMat d) rhoPlus0) -
-                  matTrace (matMul (diagObsMat d) rhoBell1)) 0
+    change absLe (matTrace (matMul (diagMat d) rhoPlus0) -
+                  matTrace (matMul (diagMat d) rhoBell1)) 0
     have hdiag : ∀ i : Fin 2, rhoPlus0 i i = rhoBell1 i i := by intro i; revert i; decide
-    have heq : matTrace (matMul (diagObsMat d) rhoPlus0) =
-               matTrace (matMul (diagObsMat d) rhoBell1) := by
+    have heq : matTrace (matMul (diagMat d) rhoPlus0) =
+               matTrace (matMul (diagMat d) rhoBell1) := by
       rw [matTrace_mul_diagObsMat, matTrace_mul_diagObsMat]
       exact finSum_congr (fun i => by rw [hdiag i])
     rw [heq, CommRingOps.sub_self]; exact absLe_refl_zero
@@ -683,23 +655,18 @@ def SolvesStateGapH {P : Type} {D : Nat} {R : Type} [LinearOrderedCommRing R]
 section PRSHelpers
 variable {R : Type} [CommRingOps R]
 
-theorem finSum_const_one_r (N : Nat) : finSum (fun _ : Fin N => (1 : R)) = natCast N := by
-  induction N with
-  | zero => rfl
-  | succ N ih => simp only [finSum]; rw [ih, natCast_succ]
-
 theorem prsAcceptCount_add_rejectCount {N : Nat} {α : Type} (dec : α → Bool) (ens : Fin N → α) :
     (prsAcceptCount dec ens : R) + prsRejectCount dec ens = natCast N := by
   unfold prsAcceptCount prsRejectCount
   rw [← finSum_add, finSum_congr (g := fun _ => (1 : R))
     (fun i => by cases dec (ens i) <;> simp [zero_add, add_zero])]
-  exact finSum_const_one_r N
+  exact finSum_one N
 
 theorem prsAcceptCount_eq_all_true {N : Nat} {α : Type} (dec : α → Bool) (ens : Fin N → α)
     (hall : ∀ i : Fin N, dec (ens i) = true) : (prsAcceptCount dec ens : R) = natCast N := by
   unfold prsAcceptCount
   rw [finSum_congr (g := fun _ => (1 : R)) (fun i => by rw [hall i]; simp)]
-  exact finSum_const_one_r N
+  exact finSum_one N
 
 end PRSHelpers
 
@@ -744,7 +711,7 @@ theorem gapH_decider_breaks_1prs {P : Type} {D K M : Nat}
   have hsum_le : le ((prsAcceptCount dec H : R) +
       finSum (fun m : Fin M => if isNo m then (1 : R) else 0)) (natCast M) := by
     unfold prsAcceptCount
-    rw [← finSum_add, ← finSum_const_one_r M, le_iff_sub_nonneg, ← finSum_sub]
+    rw [← finSum_add, ← finSum_one M, le_iff_sub_nonneg, ← finSum_sub]
     exact finSum_nonneg (fun m => (le_iff_sub_nonneg _ _).mp (hpt m))
   have hH_acc : le (prsAcceptCount dec H) (δ * natCast M) := by
     rw [le_iff_sub_nonneg, show δ * natCast M - prsAcceptCount dec H =
@@ -898,7 +865,7 @@ theorem prsMembershipScore_exact_mean_on_1design {K M D : Nat}
         one_design_c1_overlap_norm_sum E (G k), hG_unit k, mul_one]
   rw [finSum_congr hterm,
       finSum_congr (g := fun _ : Fin K => (1 : R) * natCast M) (fun _ => (one_mul (natCast M)).symm),
-      finSum_mul_right, finSum_const_one_r K]
+      finSum_mul_right, finSum_one K]
 
 /-- Direct corollary for any `ComplexProj2Design` (`MetaCAPP.lean`) via `to1Design`. -/
 theorem prsMembershipScore_exact_mean_on_2design {K M D : Nat}
@@ -919,7 +886,7 @@ theorem classical_oracle_query_state_blind {Q_cl : Type} {K M D : Nat}
   unfold prsScaledAdvantage prsAcceptCount
   cases A L with
   | true =>
-      simp only [↓reduceIte, finSum_const_one_r]
+      simp only [↓reduceIte, finSum_one]
       poly_ring_r
   | false =>
       simp only [Bool.false_eq_true, ↓reduceIte, finSum_zero, mul_zero, sub_self]
@@ -928,16 +895,6 @@ end SchismRing
 
 section SchismOrdered
 variable {R : Type} [LinearOrderedCommRing R]
-
-theorem finSum_nonneg_single_le {N : Nat} (f : Fin N → R)
-    (hnn : ∀ i : Fin N, le 0 (f i)) (i0 : Fin N) :
-    le (f i0) (finSum f) := by
-  have hpt : ∀ i : Fin N, le (if i = i0 then f i0 else 0) (f i) := fun i => by
-    by_cases h : i = i0
-    · subst h; simp only [↓reduceIte]; exact le_refl _
-    · simp only [h, ↓reduceIte]; exact hnn i
-  rw [← finSum_single i0 (f i0), le_iff_sub_nonneg, ← finSum_sub]
-  exact finSum_nonneg (fun i => (le_iff_sub_nonneg _ _).mp (hpt i))
 
 theorem prsMembershipScore_nonneg {K D : Nat} (G : Fin K → CState D R) (φ : CState D R) :
     le 0 (prsMembershipScore G φ) :=
@@ -1009,7 +966,7 @@ theorem capp_prs_continuous_scaled_gap {K M D : Nat} {ε : R}
         by poly_ring_r]
     exact add_nonneg ((le_iff_sub_nonneg _ _).mp h1) ((le_iff_sub_nonneg _ _).mp hacc)
   have hG_sum : le (natCast K * (1 - ε)) (finSum (fun k : Fin K => O.estimate (G k))) := by
-    rw [← finSum_const_one_r K, ← finSum_mul_right, le_iff_sub_nonneg, ← finSum_sub]
+    rw [← finSum_one K, ← finSum_mul_right, le_iff_sub_nonneg, ← finSum_sub]
     exact finSum_nonneg (fun k => by rw [one_mul]; exact (le_iff_sub_nonneg _ _).mp (hG_pt k))
   have hE_pt : ∀ m : Fin M, le (O.estimate (E.φ m)) (prsMembershipScore G (E.φ m) + ε) := fun m => by
     have hacc := (O.accurate_all (E.φ m)).2
@@ -1018,7 +975,7 @@ theorem capp_prs_continuous_scaled_gap {K M D : Nat} {ε : R}
     exact (le_iff_sub_nonneg _ _).mp hacc
   have hE_sum : le (finSum (fun m : Fin M => O.estimate (E.φ m)))
       (finSum (fun m : Fin M => prsMembershipScore G (E.φ m)) + natCast M * ε) := by
-    rw [← finSum_const_one_r M, ← finSum_mul_right, ← finSum_add, le_iff_sub_nonneg, ← finSum_sub]
+    rw [← finSum_one M, ← finSum_mul_right, ← finSum_add, le_iff_sub_nonneg, ← finSum_sub]
     exact finSum_nonneg (fun m => by rw [one_mul]; exact (le_iff_sub_nonneg _ _).mp (hE_pt m))
   have hDE_sum := mul_le_mul_of_nonneg_left_ord (natCast_nonneg D) hE_sum
   rw [left_distrib, prsMembershipScore_exact_mean_on_1design G hG_unit E] at hDE_sum
@@ -1257,41 +1214,6 @@ section AaronsonKuperbergOracleSynthesis
 open CommRingOps ComplexPair LinearOrderedCommRing
 
 /-! #### Constructive Finite Pigeonhole, Prefix-Free Cylinders, & Ladner Bitstring Coding -/
-
-/-- `100%` Choice-free constructive pigeonhole principle `Fin A ↪ Fin B ⟹ A ≤ B`. -/
-theorem fin_card_le_of_inj :
-    ∀ {A B : Nat} (f : Fin A → Fin B), (∀ i j : Fin A, f i = f j → i = j) → A ≤ B
-  | 0, _, _, _ => Nat.zero_le _
-  | _ + 1, 0, f, _ => (f 0).elim0
-  | A + 1, B + 1, f, hinj => by
-      let lastVal := f (Fin.last A)
-      let g : Fin A → Fin B := fun i =>
-        if h : (f i.castSucc).val = B then
-          have hne : f (Fin.last A) ≠ f i.castSucc :=
-            fun e => Fin.castSucc_ne_last i (hinj _ _ e.symm)
-          have hlt : lastVal.val < B := by
-            have := lastVal.isLt
-            have hv : lastVal.val ≠ B := fun hv => hne (Fin.ext (hv.trans h.symm))
-            omega
-          ⟨lastVal.val, hlt⟩
-        else
-          ⟨(f i.castSucc).val, by have := (f i.castSucc).isLt; omega⟩
-      have hginj : ∀ i j : Fin A, g i = g j → i = j := fun i j hij => by
-        dsimp only [g] at hij
-        by_cases hi : (f i.castSucc).val = B
-        · by_cases hj : (f j.castSucc).val = B
-          · exact Fin.castSucc_inj.mp (hinj _ _ (Fin.ext (hi.trans hj.symm)))
-          · simp only [hi, hj, ↓reduceDIte] at hij
-            have hv := congrArg (Fin.val (n := B)) hij
-            exact absurd (hinj _ _ (Fin.ext hv)).symm (Fin.castSucc_ne_last j)
-        · by_cases hj : (f j.castSucc).val = B
-          · simp only [hi, hj, ↓reduceDIte] at hij
-            have hv := congrArg (Fin.val (n := B)) hij
-            exact absurd (hinj _ _ (Fin.ext hv)) (Fin.castSucc_ne_last i)
-          · simp only [hi, hj, ↓reduceDIte] at hij
-            have hv := congrArg (Fin.val (n := B)) hij
-            exact Fin.castSucc_inj.mp (hinj _ _ (Fin.ext hv))
-      exact Nat.succ_le_succ (fin_card_le_of_inj g hginj)
 
 /-- Injectivity into `Q`-entry Boolean truth tables forces `N ≤ 2 ^ Q` (via `Syntax.basisIndex`). -/
 theorem bool_table_card_le_two_pow {N Q : Nat} (O_for : Fin N → (Fin Q → Bool))

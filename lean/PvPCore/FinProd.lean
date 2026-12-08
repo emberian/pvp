@@ -25,6 +25,10 @@ def rectMatVec {m n : Nat} (A : Mat m n R) (v : Fin n → R) : Fin m → R :=
 def ringVecDot {n : Nat} (u v : Fin n → R) : R :=
   finSum (fun i : Fin n => u i * v i)
 
+/-- Squared Euclidean norm `‖u‖^2 = ⟨u, u⟩ = ∑_i u_i^2`. -/
+def ringVecNormSq {n : Nat} (u : Fin n → R) : R :=
+  ringVecDot u u
+
 @[simp] theorem rectMatVec_zero_right {m n : Nat} (A : Mat m n R) :
     rectMatVec A (fun _ => (0 : R)) = (fun _ => (0 : R)) := by
   funext i
@@ -41,6 +45,10 @@ theorem rectMatVec_add_right {m n : Nat} (A : Mat m n R) (u v : Fin n → R) :
   unfold rectMatVec
   rw [← finSum_add]
   exact finSum_congr (fun j => left_distrib (A i j) (u j) (v j))
+
+theorem rectMatVec_vecAdd {m n : Nat} (A : Mat m n R) (u v : Fin n → R) :
+    rectMatVec A (vecAdd u v) = vecAdd (rectMatVec A u) (rectMatVec A v) :=
+  rectMatVec_add_right A u v
 
 theorem rectMatVec_add_left {m n : Nat} (A B : Mat m n R) (v : Fin n → R) :
     rectMatVec (matAdd A B) v = (fun i => rectMatVec A v i + rectMatVec B v i) := by
@@ -113,7 +121,7 @@ end LinearAlgebra
 
 /-! ### Canonical Row-Major Product Indexing (`Fin m × Fin n ≃ Fin (m * n)`) & Kronecker Product -/
 
-private theorem finProd_pos_right {m n : Nat} (idx : Fin (m * n)) : 0 < n := by
+theorem finProd_pos_right {m n : Nat} (idx : Fin (m * n)) : 0 < n := by
   rcases Nat.eq_zero_or_pos n with rfl | hpos
   · exact absurd idx.isLt (Nat.not_lt_zero _)
   · exact hpos
@@ -170,10 +178,6 @@ theorem finPairEncode_injective {m n : Nat} {p q : Fin m × Fin n}
 section Kronecker
 
 variable {R : Type} [CommRingOps R]
-
-private theorem finSum_cast_eq {a b : Nat} (h : a = b) (f : Fin b → R) :
-    finSum (fun i : Fin a => f (Fin.cast h i)) = finSum f := by
-  subst h; rfl
 
 /-- Product Fubini decomposition along `finPairEncode` for arbitrary `m, n : Nat`. -/
 theorem finSum_prod_finPairEncode {m n : Nat} (f : Fin (m * n) → R) :

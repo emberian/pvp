@@ -8,6 +8,7 @@
 -/
 
 import PvPCore.PositivMonotone
+import PvPCore.F2
 
 namespace PvPCore
 
@@ -34,19 +35,12 @@ theorem comp_assoc {i j k n : Nat} (r1 : QReg k n) (r2 : QReg j k) (r3 : QReg i 
     (r1.comp r2).comp r3 = r1.comp (r2.comp r3) := rfl
 end QReg
 
-private theorem sub_pow2_lt_of_lt {n m : Nat} (hm : m < 2 ^ (n + 1)) : m - 2 ^ n < 2 ^ n := by
-  rw [Nat.pow_succ, Nat.mul_two] at hm; omega
-private theorem add_pow2_lt_succ {n m : Nat} (hm : m < 2 ^ n) : 2 ^ n + m < 2 ^ (n + 1) := by
-  rw [Nat.pow_succ, Nat.mul_two]; omega
-private theorem lt_pow2_succ_of_lt {n m : Nat} (hm : m < 2 ^ n) : m < 2 ^ (n + 1) := by
-  rw [Nat.pow_succ, Nat.mul_two]; omega
-
 /-- Big-endian (wire `0` = MSB) binary decoding `Fin (2^n) → (Fin n → Bool)`. -/
 def basisBits : {n : Nat} → Fin (2 ^ n) → (Fin n → Bool)
   | 0, _ => fun i => i.elim0
   | n + 1, idx =>
       if h : idx.val < 2 ^ n then Fin.cases false (basisBits ⟨idx.val, h⟩)
-      else Fin.cases true (basisBits ⟨idx.val - 2 ^ n, sub_pow2_lt_of_lt idx.isLt⟩)
+      else Fin.cases true (basisBits ⟨idx.val - 2 ^ n, sub_pow2_lt idx.isLt⟩)
 
 private theorem basisBits_succ_lt {n : Nat} (idx : Fin (2 ^ (n + 1))) (hlt : idx.val < 2 ^ n) :
     basisBits idx = Fin.cases false (basisBits ⟨idx.val, hlt⟩) := by
@@ -54,7 +48,7 @@ private theorem basisBits_succ_lt {n : Nat} (idx : Fin (2 ^ (n + 1))) (hlt : idx
   split; · rfl
   rename_i hn; exact absurd hlt hn
 private theorem basisBits_succ_ge {n : Nat} (idx : Fin (2 ^ (n + 1))) (hnlt : ¬ idx.val < 2 ^ n) :
-    basisBits idx = Fin.cases true (basisBits ⟨idx.val - 2 ^ n, sub_pow2_lt_of_lt idx.isLt⟩) := by
+    basisBits idx = Fin.cases true (basisBits ⟨idx.val - 2 ^ n, sub_pow2_lt idx.isLt⟩) := by
   conv => lhs; unfold basisBits
   split
   · rename_i hl; exact absurd hl hnlt
@@ -65,10 +59,8 @@ def basisIndex : {n : Nat} → (Fin n → Bool) → Fin (2 ^ n)
   | 0, _ => ⟨0, by decide⟩
   | n + 1, x =>
       let sub := basisIndex (fun i : Fin n => x i.succ)
-      if x 0 then ⟨2 ^ n + sub.val, add_pow2_lt_succ sub.isLt⟩
-      else ⟨sub.val, lt_pow2_succ_of_lt sub.isLt⟩
-
-def zeroBasis (n : Nat) : Fin (2 ^ n) := ⟨0, Nat.two_pow_pos n⟩
+      if x 0 then ⟨2 ^ n + sub.val, add_pow2_lt sub.isLt⟩
+      else ⟨sub.val, lt_pow2_succ sub.isLt⟩
 
 theorem basisBits_basisIndex : {n : Nat} → (x : Fin n → Bool) → basisBits (basisIndex x) = x
   | 0, _ => funext (fun i => i.elim0)
@@ -82,7 +74,7 @@ theorem basisBits_basisIndex : {n : Nat} → (x : Fin n → Bool) → basisBits 
           exact congrFun (basisBits_basisIndex (fun j : Fin n => x j.succ)) i
       | true =>
           simp only [↓reduceIte]; rw [basisBits_succ_ge _ (by dsimp only; omega)]
-          have hsub : (⟨2 ^ n + sub.val - 2 ^ n, sub_pow2_lt_of_lt (add_pow2_lt_succ sub.isLt)⟩ :
+          have hsub : (⟨2 ^ n + sub.val - 2 ^ n, sub_pow2_lt (add_pow2_lt sub.isLt)⟩ :
               Fin (2 ^ n)) = sub := by ext; dsimp only; omega
           rw [hsub]; funext k; refine Fin.cases hx0.symm (fun i => ?_) k
           exact congrFun (basisBits_basisIndex (fun j : Fin n => x j.succ)) i
@@ -98,8 +90,8 @@ theorem basisIndex_basisBits : {n : Nat} → (idx : Fin (2 ^ n)) → basisIndex 
       · rw [basisBits_succ_ge idx hlt]; ext
         simp only [basisIndex, Fin.cases_zero, ↓reduceIte]
         rw [show (fun i : Fin n => (Fin.cases true (basisBits ⟨idx.val - 2 ^ n,
-            sub_pow2_lt_of_lt idx.isLt⟩) : Fin (n + 1) → Bool) i.succ) =
-            basisBits ⟨idx.val - 2 ^ n, sub_pow2_lt_of_lt idx.isLt⟩ from rfl, basisIndex_basisBits]
+            sub_pow2_lt idx.isLt⟩) : Fin (n + 1) → Bool) i.succ) =
+            basisBits ⟨idx.val - 2 ^ n, sub_pow2_lt idx.isLt⟩ from rfl, basisIndex_basisBits]
         dsimp only; omega
 
 theorem basisIndex_injective {n : Nat} {x y : Fin n → Bool} (h : basisIndex x = basisIndex y) :
@@ -112,21 +104,16 @@ theorem basisBits_injective {n : Nat} {i j : Fin (2 ^ n)} (h : basisBits i = bas
       rw [basisBits_succ_lt (zeroBasis (n + 1)) (Nat.two_pow_pos n)]
       exact funext (Fin.cases rfl (fun i => congrFun basisBits_zeroBasis i))
 
-def toggleWireBit {n : Nat} (x : Fin n → Bool) (q : Fin n) : Fin n → Bool :=
-  fun i => if i = q then !(x i) else x i
-theorem toggleWireBit_involutive {n : Nat} (x : Fin n → Bool) (q : Fin n) :
-    toggleWireBit (toggleWireBit x q) q = x := by
-  funext i; unfold toggleWireBit; by_cases h : i = q <;> simp [h]
 def toggleBasisWire {n : Nat} (q : Fin n) (idx : Fin (2 ^ n)) : Fin (2 ^ n) :=
-  basisIndex (toggleWireBit (basisBits idx) q)
+  basisIndex (flipBit (basisBits idx) q)
 @[simp] theorem basisBits_toggleBasisWire {n : Nat} (q : Fin n) (idx : Fin (2 ^ n)) :
-    basisBits (toggleBasisWire q idx) = toggleWireBit (basisBits idx) q := basisBits_basisIndex _
+    basisBits (toggleBasisWire q idx) = flipBit (basisBits idx) q := basisBits_basisIndex _
 theorem toggleBasisWire_involutive {n : Nat} (q : Fin n) (idx : Fin (2 ^ n)) :
     toggleBasisWire q (toggleBasisWire q idx) = idx := by
-  unfold toggleBasisWire; rw [basisBits_basisIndex, toggleWireBit_involutive, basisIndex_basisBits]
+  unfold toggleBasisWire; rw [basisBits_basisIndex, flipBit_flipBit, basisIndex_basisBits]
 theorem toggleBasisWire_ne {n : Nat} (q : Fin n) (idx : Fin (2 ^ n)) : toggleBasisWire q idx ≠ idx := by
   intro heq; have hbit := congrFun (congrArg basisBits heq) q
-  rw [basisBits_toggleBasisWire] at hbit; unfold toggleWireBit at hbit; simp only [↓reduceIte] at hbit
+  rw [basisBits_toggleBasisWire] at hbit; unfold flipBit at hbit; simp only [↓reduceIte] at hbit
   cases h : basisBits idx q <;> rw [h] at hbit <;> cases hbit
 
 /-! ### Section 2: Multi-Qubit `{H, X, Z, CNOT, Toffoli}` Syntax & Exact Orthogonal Semantics -/
@@ -168,21 +155,6 @@ end DyadicQ
 
 section RingMatrixHelpers
 variable {R : Type} [CommRingOps R]
-def intCastMat {m n : Nat} (M : Mat m n Int) : Mat m n R := fun i j => intCast (M i j)
-@[simp] theorem intCastMat_id {n : Nat} : intCastMat (matId n) = (matId n : Mat n n R) := by
-  funext i j; simp only [intCastMat, matId]; by_cases h : i = j <;> simp [h, intCast_one, intCast_zero]
-theorem intCastMat_scale {m n : Nat} (c : Int) (M : Mat m n Int) :
-    intCastMat (matScale c M) = matScale (intCast c) (intCastMat M : Mat m n R) :=
-  funext (fun i => funext (fun j => intCast_mul c (M i j)))
-theorem finSum_intCast {n : Nat} (f : Fin n → Int) :
-    intCast (finSum f) = finSum (fun i => (intCast (f i) : R)) := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp only [finSum]; rw [intCast_add, ih]
-theorem intCastMat_mul {m k n : Nat} (A : Mat m k Int) (B : Mat k n Int) :
-    intCastMat (matMul A B) = matMul (intCastMat A : Mat m k R) (intCastMat B) := by
-  funext i j; simp only [intCastMat, matMul, finSum_intCast]
-  exact finSum_congr (fun l => intCast_mul (A i l) (B l j))
 
 theorem finSum_pair_distinct {N : Nat} {a b : Fin N} (hab : a ≠ b) {f : Fin N → R}
     (hz : ∀ k : Fin N, k ≠ a → k ≠ b → f k = 0) : finSum f = f a + f b := by
@@ -267,24 +239,24 @@ theorem hadamardCount_le_length {n : Nat} (c : CircuitCode n) : hadamardCount c 
   | cons g gs ih => simp only [hadamardCount, List.length_cons]; cases g.isHadamard <;> simp <;> omega
 
 def cnotBits {n : Nat} (c t : Fin n) (x : Fin n → Bool) : Fin n → Bool :=
-  if x c then toggleWireBit x t else x
+  if x c then flipBit x t else x
 def toffoliBits {n : Nat} (c1 c2 t : Fin n) (x : Fin n → Bool) : Fin n → Bool :=
-  if x c1 && x c2 then toggleWireBit x t else x
+  if x c1 && x c2 then flipBit x t else x
 theorem cnotBits_involutive {n : Nat} (c t : Fin n) (hne : c ≠ t) (x : Fin n → Bool) :
     cnotBits c t (cnotBits c t x) = x := by
   unfold cnotBits; cases hxc : x c with
   | false => simp [hxc]
   | true =>
-      simp [show toggleWireBit x t c = true by unfold toggleWireBit; simp [hne, hxc],
-        toggleWireBit_involutive]
+      simp [show flipBit x t c = true by unfold flipBit; simp [hne, hxc],
+        flipBit_flipBit]
 theorem toffoliBits_involutive {n : Nat} (c1 c2 t : Fin n)
     (h1t : c1 ≠ t) (h2t : c2 ≠ t) (x : Fin n → Bool) :
     toffoliBits c1 c2 t (toffoliBits c1 c2 t x) = x := by
   unfold toffoliBits; cases hcond : (x c1 && x c2) with
   | false => simp [hcond]
   | true =>
-      simp [show (toggleWireBit x t c1 && toggleWireBit x t c2) = true by
-          unfold toggleWireBit; simp [h1t, h2t, hcond], toggleWireBit_involutive]
+      simp [show (flipBit x t c1 && flipBit x t c2) = true by
+          unfold flipBit; simp [h1t, h2t, hcond], flipBit_flipBit]
 
 def involIntMat {N : Nat} (f : Fin N → Fin N) : Mat N N Int := fun i j => if i = f j then 1 else 0
 def diagSignIntMat {N : Nat} (p : Fin N → Bool) : Mat N N Int :=
@@ -346,7 +318,7 @@ private theorem hadamardIntMat_sq {n : Nat} (q : Fin n) :
     by_cases hflip : j = toggleBasisWire q i
     · subst hflip
       have hne1 := (toggleBasisWire_ne q i).symm; have hinv := toggleBasisWire_involutive q i
-      simp only [hadamardIntMat, eq_self, hne1, hinv, ↓reduceIte, basisBits_toggleBasisWire, toggleWireBit]
+      simp only [hadamardIntMat, eq_self, hne1, hinv, ↓reduceIte, basisBits_toggleBasisWire, flipBit]
       cases basisBits i q <;> rfl
     · have h1 : i ≠ toggleBasisWire q j := fun h => hflip (by rw [h, toggleBasisWire_involutive])
       have h2 : toggleBasisWire q i ≠ j := Ne.symm hflip
@@ -448,17 +420,15 @@ theorem evalCircuitMat_orthogonal {n : Nat} (c : CircuitCode n) :
 
 def joinBits {k a : Nat} (bx : Fin k → Bool) (bα : Fin a → Bool) : Fin (k + a) → Bool :=
   fun i => if h : i.val < k then bx ⟨i.val, h⟩ else bα ⟨i.val - k, by omega⟩
-private def fstBits {k a : Nat} (b : Fin (k + a) → Bool) : Fin k → Bool := fun i => b (Fin.castAdd a i)
-private def sndBits {k a : Nat} (b : Fin (k + a) → Bool) : Fin a → Bool := fun j => b (Fin.natAdd k j)
 private theorem fstBits_joinBits {k a : Nat} (bx : Fin k → Bool) (bα : Fin a → Bool) :
-    fstBits (joinBits bx bα) = bx := by funext i; simp [fstBits, joinBits, i.isLt]
+    splitLeft (joinBits bx bα) = bx := by funext i; simp [splitLeft, joinBits, i.isLt]
 private theorem sndBits_joinBits {k a : Nat} (bx : Fin k → Bool) (bα : Fin a → Bool) :
-    sndBits (joinBits bx bα) = bα := by
-  funext j; simp only [sndBits, joinBits, Fin.val_natAdd, show ¬ (k + j.val < k) by omega, ↓reduceDIte]
+    splitRight (joinBits bx bα) = bα := by
+  funext j; simp only [splitRight, joinBits, Fin.val_natAdd, show ¬ (k + j.val < k) by omega, ↓reduceDIte]
   congr 1; ext; dsimp only; omega
 private theorem joinBits_fst_snd {k a : Nat} (b : Fin (k + a) → Bool) :
-    joinBits (fstBits b) (sndBits b) = b := by
-  funext i; simp only [joinBits, fstBits, sndBits]
+    joinBits (splitLeft b) (splitRight b) = b := by
+  funext i; simp only [joinBits, splitLeft, splitRight]
   by_cases h : i.val < k <;> simp only [h, ↓reduceDIte]
   · rfl
   · congr 1; ext; simp [Fin.natAdd]; omega
@@ -466,7 +436,7 @@ private theorem joinBits_fst_snd {k a : Nat} (b : Fin (k + a) → Bool) :
 def packCleanIdx {k a : Nat} (x : Fin (2 ^ k)) (α : Fin (2 ^ a)) : Fin (2 ^ (k + a)) :=
   basisIndex (joinBits (basisBits x) (basisBits α))
 def unpackCleanIdx {k a : Nat} (idx : Fin (2 ^ (k + a))) : Fin (2 ^ k) × Fin (2 ^ a) :=
-  (basisIndex (fstBits (basisBits idx)), basisIndex (sndBits (basisBits idx)))
+  (basisIndex (splitLeft (basisBits idx)), basisIndex (splitRight (basisBits idx)))
 theorem unpackCleanIdx_packCleanIdx {k a : Nat} (x : Fin (2 ^ k)) (α : Fin (2 ^ a)) :
     unpackCleanIdx (packCleanIdx x α) = (x, α) := by
   unfold unpackCleanIdx packCleanIdx
@@ -649,21 +619,10 @@ theorem evalCircuitMat_eq_scaled_intPathGap {n : Nat} (c : CircuitCode n) (x y :
       = ((DyadicQ.sqrt2 ^ hadamardCount c) * (DyadicQ.invSqrt2 ^ hadamardCount c)) *
           intCast (pathGapMat c x y) := by poly_ring_r
     _ = intCast (pathGapMat c x y) := by rw [DyadicQ.sqrt2_pow_mul_invSqrt2_pow, one_mul]
-private theorem dyadicQ_intCast_inj {a b : Int} (hab : (intCast a : DyadicQ) = intCast b) : a = b := by
-  have hn : ∀ m : Nat, (natCast m : DyadicQ) = DyadicQ.mk (Dyadic.ofNat m) := fun m => by
-    induction m with
-    | zero => rfl
-    | succ m ihm =>
-        rw [natCast_succ, ihm, ← DyadicQ.mk_one, ← Dyadic.ofNat_one, ← DyadicQ.mk_add, Dyadic.ofNat_add]
-  have hmk : ∀ z : Int, (intCast z : DyadicQ) = DyadicQ.mk (Dyadic.ofInt z) := fun z =>
-    match z with
-    | .ofNat m => hn m
-    | .negSucc m => by show -(natCast (m + 1) : DyadicQ) = _; rw [hn (m + 1), ← DyadicQ.mk_neg]; rfl
-  rwa [hmk a, hmk b, DyadicQ.mk_eq_mk_iff, Dyadic.equiv_ofInt_iff] at hab
 theorem pathGapMat_orthogonal {n : Nat} (c : CircuitCode n) :
     matMul (transpose (pathGapMat c)) (pathGapMat c) =
       matScale ((2 ^ hadamardCount c : Nat) : Int) (matId (2 ^ n)) := by
-  funext u v; apply dyadicQ_intCast_inj
+  funext u v; apply DyadicQ.intCast_injective
   have horth := congrFun (congrFun (evalCircuitMat_orthogonal c).1 u) v
   simp only [matMul, transpose, matScale, matId, finSum_intCast]
   calc finSum (fun x : Fin (2 ^ n) => (intCast (pathGapMat c x u * pathGapMat c x v) : DyadicQ))
@@ -683,20 +642,6 @@ theorem pathGapMat_sq_col_sum {n : Nat} (c : CircuitCode n) (y : Fin (2 ^ n)) :
     finSum (fun x : Fin (2 ^ n) => pathGapMat c x y * pathGapMat c x y) =
       ((2 ^ hadamardCount c : Nat) : Int) := by
   simpa [matMul, transpose, matScale, matId] using congrFun (congrFun (pathGapMat_orthogonal c) y) y
-private theorem int_sq_nonneg (a : Int) : 0 ≤ a * a :=
-  if ha : 0 ≤ a then Int.mul_nonneg ha ha else Int.mul_nonneg_of_nonpos_of_nonpos (by omega) (by omega)
-private theorem finSum_int_nonneg {N : Nat} {f : Fin N → Int} (h : ∀ i : Fin N, 0 ≤ f i) : 0 ≤ finSum f := by
-  induction N with
-  | zero => exact Int.le_refl 0
-  | succ N ih => simp only [finSum]; have := ih (fun i => h i.castSucc); have := h (Fin.last N); omega
-private theorem finSum_int_nonneg_elem_le {N : Nat} {f : Fin N → Int}
-    (h : ∀ i : Fin N, 0 ≤ f i) (k : Fin N) : f k ≤ finSum f := by
-  induction N with
-  | zero => exact k.elim0
-  | succ N ih =>
-      simp only [finSum]; refine Fin.lastCases ?_ ?_ k
-      · have := finSum_int_nonneg (fun i : Fin N => h i.castSucc); omega
-      · intro j; have := ih (fun i => h i.castSucc) j; have := h (Fin.last N); omega
 
 /-- Constructive Born-probability scaling & bound certificate:
     `2^{hadamardCount c} * (evalCircuitMat c x y)^2 = (pathGapMat c x y)^2 ∈ [0, 4^{c.length}]`. -/
@@ -708,12 +653,12 @@ theorem evalCircuitMat_born_scaled_int_bound {n : Nat} (c : CircuitCode n) (x y 
     pathGapMat c x y * pathGapMat c x y ≤ ((2 ^ hadamardCount c : Nat) : Int) ∧
     pathGapMat c x y * pathGapMat c x y ≤ ((4 ^ c.length : Nat) : Int) := by
   have hle1 : pathGapMat c x y * pathGapMat c x y ≤ ((2 ^ hadamardCount c : Nat) : Int) := by
-    rw [← pathGapMat_sq_col_sum c y]; exact finSum_int_nonneg_elem_le (fun _ => int_sq_nonneg _) x
+    rw [← pathGapMat_sq_col_sum c y]; exact finSum_int_elem_le _ (fun _ => int_mul_self_nonneg _) x
   have hpow : ((2 ^ hadamardCount c : Nat) : Int) ≤ ((4 ^ c.length : Nat) : Int) :=
     Int.ofNat_le.mpr <| Nat.le_trans
       (Nat.pow_le_pow_right (by omega) (hadamardCount_le_length c))
       (Nat.pow_le_pow_left (by omega) c.length)
-  refine ⟨?_, int_sq_nonneg _, hle1, by omega⟩
+  refine ⟨?_, int_mul_self_nonneg _, hle1, by omega⟩
   rw [← DyadicQ.sqrt2_pow_sq, intCast_mul, ← evalCircuitMat_eq_scaled_intPathGap]; poly_ring_r
 
 /-! ### Section 5: `Z[√2] ↪ Mat_{2M}(Z)` Ring-Homomorphism Block Embedding (`zsqrt2Block`) -/
@@ -889,18 +834,14 @@ theorem evalCircuitMat_4pow_sq_eq_zsqrt2 {n : Nat} (c : CircuitCode n) (x y : Fi
 
 section CofactorAdjugate
 variable {R : Type} [CommRingOps R]
-private theorem altSign_succ' (n : Nat) : (altSign (n + 1) : R) = -altSign n := by
-  unfold altSign; rcases Nat.mod_two_eq_zero_or_one n with h | h
-  · simp [h, show (n + 1) % 2 ≠ 0 by omega]
-  · simp [show n % 2 ≠ 0 by omega, show (n + 1) % 2 = 0 by omega, neg_neg]
 theorem altSign_add (a b : Nat) : (altSign (a + b) : R) = altSign a * altSign b := by
   induction b with
   | zero => simp [altSign, mul_one]
-  | succ b ih => rw [Nat.add_succ, altSign_succ', ih, altSign_succ']; poly_ring_r
+  | succ b ih => rw [Nat.add_succ, altSign_succ, ih, altSign_succ]; poly_ring_r
 theorem altSign_sq (a : Nat) : (altSign a : R) * altSign a = 1 := by
   induction a with
   | zero => exact one_mul 1
-  | succ a ih => rw [altSign_succ', neg_mul_neg, ih]
+  | succ a ih => rw [altSign_succ, neg_mul_neg, ih]
 theorem matDet_lowerTriangular_unit : {N : Nat} → (L : Mat N N R) →
     (∀ i : Fin N, L i i = 1) → (∀ i j : Fin N, i.val < j.val → L i j = 0) → matDet L = 1
   | 0, _, _, _ => rfl
@@ -918,66 +859,13 @@ theorem matDet_lowerTriangular_unit : {N : Nat} → (L : Mat N N R) →
 private theorem skipIdx_ne_self {n : Nat} (c : Fin (n + 1)) (i : Fin n) : skipIdx c i ≠ c := by
   unfold skipIdx; intro h; have hv := congrArg Fin.val h
   by_cases hi : i.val < c.val <;> simp only [hi, ↓reduceIte] at hv <;> omega
-private theorem skipIdx_dualIdx_eq {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
-    skipIdx (skipIdx j q) (dualIdx j q) = j := by
-  unfold skipIdx dualIdx; by_cases h : q.val < j.val <;> simp only [h, ↓reduceIte, ↓reduceDIte]
-  · simp only [show ¬ (j.val - 1 < q.val) by omega, ↓reduceIte]; ext; dsimp only; omega
-  · simp only [show j.val < q.val + 1 by omega, ↓reduceIte]
-private theorem dualIdx_invol {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
-    dualIdx (skipIdx j q) (dualIdx j q) = q := by
-  unfold skipIdx dualIdx; by_cases h : q.val < j.val <;> simp only [h, ↓reduceIte, ↓reduceDIte]
-  · simp only [show ¬ (j.val - 1 < q.val) by omega, ↓reduceDIte]
-  · simp only [show j.val < q.val + 1 by omega, ↓reduceDIte]; ext; dsimp only; omega
-private theorem dualIdx_lt_iff' {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
-    (dualIdx j q).val < (skipIdx j q).val ↔ ¬ (q.val < j.val) := by
-  have := j.isLt; have := q.isLt; unfold skipIdx dualIdx
-  by_cases h : q.val < j.val
-  · conv => lhs; simp only [h, ↓reduceIte, ↓reduceDIte]
-    change j.val - 1 < q.val ↔ ¬ (q.val < j.val); constructor <;> intro <;> omega
-  · conv => lhs; simp only [h, ↓reduceIte, ↓reduceDIte]
-    change j.val < q.val + 1 ↔ ¬ (q.val < j.val); constructor <;> intro <;> omega
-private theorem skipIdx_comm2 {m' : Nat} (j : Fin (m' + 2)) (q : Fin (m' + 1)) (b : Fin m') :
-    skipIdx j (skipIdx q b) = skipIdx (skipIdx j q) (skipIdx (dualIdx j q) b) := by
-  unfold skipIdx dualIdx
-  by_cases hqj : q.val < j.val <;> by_cases hbq : b.val < q.val <;>
-    simp only [hqj, hbq, ↓reduceIte, ↓reduceDIte]
-  · simp only [show b.val < j.val by omega, show b.val < j.val - 1 by omega, hbq, ↓reduceIte]
-  · by_cases hbj : b.val + 1 < j.val
-    · simp only [hbj, show b.val < j.val - 1 by omega, hbq, ↓reduceIte]
-    · simp only [hbj, show ¬ (b.val < j.val - 1) by omega, show ¬ (b.val + 1 < q.val) by omega, ↓reduceIte]
-  · by_cases hbj : b.val < j.val
-    · simp only [hbj, show b.val < q.val + 1 by omega, ↓reduceIte]
-    · simp only [hbj, show b.val + 1 < q.val + 1 by omega, ↓reduceIte]
-  · simp only [show ¬ (b.val + 1 < j.val) by omega, show ¬ (b.val < j.val) by omega,
-      show ¬ (b.val + 1 < q.val + 1) by omega, ↓reduceIte]
 private theorem altSign_dual_neg {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
     (altSign (skipIdx j q).val * altSign (dualIdx j q).val : R) =
       -(altSign j.val * altSign q.val) := by
   unfold skipIdx dualIdx; by_cases h : q.val < j.val <;> simp only [h, ↓reduceIte, ↓reduceDIte]
-  · conv => rhs; rw [show j.val = (j.val - 1) + 1 by omega, altSign_succ']
+  · conv => rhs; rw [show j.val = (j.val - 1) + 1 by omega, altSign_succ]
     poly_ring_r
-  · rw [altSign_succ']; poly_ring_r
-
-private theorem finSum_dual_invol {m : Nat} (G : Fin (m + 1) → Fin m → R) :
-    finSum (fun j : Fin (m + 1) => finSum (fun q : Fin m => G (skipIdx j q) (dualIdx j q))) =
-      finSum (fun k : Fin (m + 1) => finSum (fun p : Fin m => G k p)) := by
-  rcases m with _ | m'
-  · simp [finSum]
-  · have hm : 0 < m' + 1 := Nat.succ_pos m'
-    let inv := fun idx : Fin ((m' + 2) * (m' + 1)) =>
-      let pq := decodePair hm idx; encodePair (skipIdx pq.1 pq.2, dualIdx pq.1 pq.2)
-    have hinv : ∀ idx, inv (inv idx) = idx := fun idx => by
-      dsimp only [inv]
-      rw [decodePair_encodePair hm, skipIdx_dualIdx_eq, dualIdx_invol, encodePair_decodePair hm]
-    let P : Perm ((m' + 2) * (m' + 1)) := ⟨inv, inv, hinv, hinv⟩
-    have h1 := finSum_prod_equiv (fun a b => encodePair (a, b)) (decodePair hm)
-      (fun a b => decodePair_encodePair hm (a, b)) (encodePair_decodePair hm)
-      (fun idx => let pq := decodePair hm idx; G pq.1 pq.2)
-    have h2 := finSum_prod_equiv (fun a b => encodePair (a, b)) (decodePair hm)
-      (fun a b => decodePair_encodePair hm (a, b)) (encodePair_decodePair hm)
-      (fun idx => let pq := decodePair hm (P.toFun idx); G pq.1 pq.2)
-    have hp := finSum_perm P (fun idx => let pq := decodePair hm idx; G pq.1 pq.2)
-    rw [h1, h2] at hp; simpa only [P, inv, decodePair_encodePair hm] using hp
+  · rw [altSign_succ]; poly_ring_r
 
 private def swapRow01 {m : Nat} (M : Mat (m + 2) (m + 2) R) : Mat (m + 2) (m + 2) R :=
   Fin.cases (M 1) (Fin.cases (M 0) (fun r => M r.succ.succ))
@@ -994,12 +882,12 @@ private theorem erase01_comm {m : Nat} (M : Mat (m + 2) (m + 2) R)
     (j : Fin (m + 2)) (q : Fin (m + 1)) :
     eraseRowCol (eraseRowCol M 0 (skipIdx j q)) 0 (dualIdx j q) =
       eraseRowCol (eraseRowCol M 0 j) 0 q := by
-  funext a b; simp only [eraseRowCol, skipIdx_zero]; rw [← skipIdx_comm2 j q b]
+  funext a b; simp only [eraseRowCol, skipIdx_zero]; rw [← skipIdx_skipIdx_comm j q b]
 private theorem matDet_swapRow01 {m : Nat} (M : Mat (m + 2) (m + 2) R) :
     matDet (swapRow01 M) = -matDet M := by
-  rw [matDet_expand01 (swapRow01 M), matDet_expand01 M, ← finSum_neg, ← finSum_dual_invol]
+  rw [matDet_expand01 (swapRow01 M), matDet_expand01 M, ← finSum_neg, ← finSum_double_dualInv]
   apply finSum_congr; intro j; rw [← finSum_neg]; apply finSum_congr; intro q
-  rw [skipIdx_dualIdx_eq,
+  rw [skipIdx_dualIdx_left,
       show swapRow01 M 0 (skipIdx j q) = M 1 (skipIdx j q) from rfl,
       show swapRow01 M 1 j = M 0 j from rfl,
       show eraseRowCol (eraseRowCol (swapRow01 M) 0 (skipIdx j q)) 0 (dualIdx j q) =
@@ -1021,46 +909,46 @@ private theorem matDet_eq_zero_of_row0_eq_row1 {m : Nat} (M : Mat (m + 2) (m + 2
     rw [← finSum_add]; apply finSum_congr; intro j; rw [← finSum_add]; apply finSum_congr; intro q
     by_cases hlt : q.val < j.val <;> simp [hlt, add_zero, zero_add]
   change finSum (fun j => finSum (fun q => term j q)) = 0
-  rw [hsplit, ← finSum_dual_invol (fun k p => if ¬ (p.val < k.val) then term k p else 0)]
+  rw [hsplit, ← finSum_double_dualInv (fun k p => if ¬ (p.val < k.val) then term k p else 0)]
   have hneg : ∀ (j : Fin (m + 2)) (q : Fin (m + 1)),
       (if ¬ ((dualIdx j q).val < (skipIdx j q).val) then term (skipIdx j q) (dualIdx j q) else 0) =
       -(if q.val < j.val then term j q else 0) := by
     intro j q; by_cases hlt : q.val < j.val
-    · have hd : ¬ ((dualIdx j q).val < (skipIdx j q).val) := fun hc => (dualIdx_lt_iff' j q).mp hc hlt
+    · have hd : ¬ ((dualIdx j q).val < (skipIdx j q).val) := fun hc => (dualIdx_lt_iff j q).mp hc hlt
       simp only [hlt, hd, ↓reduceIte]; dsimp only [term]
-      rw [skipIdx_dualIdx_eq, erase01_comm, ← heq]
+      rw [skipIdx_dualIdx_left, erase01_comm, ← heq]
       calc altSign (skipIdx j q).val * altSign (dualIdx j q).val *
              M 0 (skipIdx j q) * M 0 j * matDet (eraseRowCol (eraseRowCol M 0 j) 0 q)
           = (altSign (skipIdx j q).val * altSign (dualIdx j q).val) *
               (M 0 j * M 0 (skipIdx j q) * matDet (eraseRowCol (eraseRowCol M 0 j) 0 q)) := by poly_ring_r
         _ = _ := by rw [altSign_dual_neg (R := R) j q]; poly_ring_r
-    · simp only [hlt, (dualIdx_lt_iff' j q).mpr hlt, not_true_eq_false, ↓reduceIte, neg_zero]
+    · simp only [hlt, (dualIdx_lt_iff j q).mpr hlt, not_true_eq_false, ↓reduceIte, neg_zero]
   rw [finSum_congr (fun j => finSum_congr (fun q => hneg j q)),
       finSum_congr (fun _ => finSum_neg _), finSum_neg, add_neg]
-private def moveRowToTop {n : Nat} (A : Mat (n + 1) (n + 1) R) (i : Fin (n + 1)) :
+def moveRowTop {n : Nat} (A : Mat (n + 1) (n + 1) R) (i : Fin (n + 1)) :
     Mat (n + 1) (n + 1) R := Fin.cases (A i) (fun r => A (skipIdx i r))
 private theorem matDet_moveRowToTop : {n : Nat} → (A : Mat (n + 1) (n + 1) R) →
-    (i : Fin (n + 1)) → matDet (moveRowToTop A i) = altSign i.val * matDet A
+    (i : Fin (n + 1)) → matDet (moveRowTop A i) = altSign i.val * matDet A
   | n, A, i => by
       refine Fin.cases ?_ (fun i' => ?_) i
-      · rw [show moveRowToTop A 0 = A from
-          funext (fun r => funext (fun _ => Fin.cases rfl (fun k => by simp [moveRowToTop, skipIdx_zero]) r))]
+      · rw [show moveRowTop A 0 = A from
+          funext (fun r => funext (fun _ => Fin.cases rfl (fun k => by simp [moveRowTop, skipIdx_zero]) r))]
         show matDet A = 1 * matDet A; exact (one_mul _).symm
       · cases n with
         | zero => exact i'.elim0
         | succ m =>
-            let C := swapRow01 (moveRowToTop A i'.succ)
-            have hswap : swapRow01 C = moveRowToTop A i'.succ :=
+            let C := swapRow01 (moveRowTop A i'.succ)
+            have hswap : swapRow01 C = moveRowTop A i'.succ :=
               funext (fun r => funext (fun _ => Fin.cases rfl (Fin.cases rfl (fun _ => rfl)) r))
             have hC : matDet C = altSign i'.val * matDet A := by
               unfold matDet; rw [← finSum_mul_left]; apply finSum_congr; intro j
               have hC0 : C 0 j = A 0 j := by
                 change A (skipIdx i'.succ 0) j = A 0 j; rw [skipIdx_succ_zero]
-              have her : eraseRowCol C 0 j = moveRowToTop (eraseRowCol A 0 j) i' := by
+              have her : eraseRowCol C 0 j = moveRowTop (eraseRowCol A 0 j) i' := by
                 funext a b; refine Fin.cases rfl (fun r => ?_) a
                 change A (skipIdx i'.succ r.succ) (skipIdx j b) = _; rw [skipIdx_succ_succ]; rfl
               rw [hC0, her, matDet_moveRowToTop (eraseRowCol A 0 j) i']; poly_ring_r
-            rw [← hswap, matDet_swapRow01, hC, Fin.val_succ, altSign_succ']; poly_ring_r
+            rw [← hswap, matDet_swapRow01, hC, Fin.val_succ, altSign_succ]; poly_ring_r
 
 theorem matDet_eq_zero_of_row_eq {n : Nat} (A : Mat (n + 1) (n + 1) R)
     {r i : Fin (n + 1)} (hne : r ≠ i) (heq : A r = A i) : matDet A = 0 := by
@@ -1074,12 +962,12 @@ theorem matDet_eq_zero_of_row_eq {n : Nat} (A : Mat (n + 1) (n + 1) R)
         unfold skipIdx r0
         by_cases hr : r.val < i.val <;> simp only [hr, ↓reduceDIte, ↓reduceIte]
         simp only [show ¬ (r.val - 1 < i.val) by omega, ↓reduceIte]; ext; dsimp only; omega
-      let B := moveRowToTop A i
+      let B := moveRowTop A i
       let D : Mat (m + 2) (m + 2) R :=
         Fin.cases (B 0) (Fin.cases (B r0.succ) (fun x : Fin m => B (skipIdx r0 x).succ))
       have hDB : matDet D = altSign r0.val * matDet B := by
         unfold matDet; rw [← finSum_mul_left]; apply finSum_congr; intro j
-        have her : eraseRowCol D 0 j = moveRowToTop (eraseRowCol B 0 j) r0 :=
+        have her : eraseRowCol D 0 j = moveRowTop (eraseRowCol B 0 j) r0 :=
           funext (fun a => funext (fun _ => Fin.cases rfl (fun _ => rfl) a))
         rw [show D 0 j = B 0 j from rfl, her, matDet_moveRowToTop (eraseRowCol B 0 j) r0]; poly_ring_r
       have hD0 : matDet D = 0 := matDet_eq_zero_of_row0_eq_row1 D
@@ -1106,13 +994,13 @@ theorem matMul_adjugate_right : {N : Nat} → (A : Mat N N R) →
   | n + 1, A => by
       funext r i
       let A' : Mat (n + 1) (n + 1) R := fun row col => if row = i then A r col else A row col
-      have htop : altSign i.val * matDet (moveRowToTop A' i) = (matMul A (adjugate A)) r i := by
+      have htop : altSign i.val * matDet (moveRowTop A' i) = (matMul A (adjugate A)) r i := by
         unfold matDet; rw [← finSum_mul_left]; simp only [matMul, adjugate, cofactor]
         apply finSum_congr; intro j
-        have her : eraseRowCol (moveRowToTop A' i) 0 j = eraseRowCol A i j := by
-          funext a b; simp only [eraseRowCol, skipIdx_zero, moveRowToTop, Fin.cases_succ, A']
+        have her : eraseRowCol (moveRowTop A' i) 0 j = eraseRowCol A i j := by
+          funext a b; simp only [eraseRowCol, skipIdx_zero, moveRowTop, Fin.cases_succ, A']
           simp only [skipIdx_ne_self i a, ↓reduceIte]
-        rw [show moveRowToTop A' i 0 j = A r j by simp [moveRowToTop, A'], her, altSign_add]; poly_ring_r
+        rw [show moveRowTop A' i 0 j = A r j by simp [moveRowTop, A'], her, altSign_add]; poly_ring_r
       rw [← htop, matDet_moveRowToTop A' i, ← mul_assoc, altSign_sq, one_mul]
       simp only [matScale, matId]
       by_cases hri : r = i
@@ -1440,19 +1328,13 @@ theorem twiceCircuitAB_snd_sq_eq_minorB {n : Nat} (c : CircuitCode n) (y : Fin (
           unfold bqlMinorMatB bqlCramerBlocks; poly_ring_r
     _ = _ := by rw [altSign_sq, one_mul]
 
-private theorem finSum_int_le_of_le {N : Nat} {f g : Fin N → Int} (h : ∀ i : Fin N, f i ≤ g i) :
-    finSum f ≤ finSum g := by
-  induction N with
-  | zero => exact Int.le_refl 0
-  | succ N ih => simp only [finSum]; have := ih (fun i => h i.castSucc); have := h (Fin.last N); omega
-
 /-- Full output-column mass: `∑_y (A_{y,0}^2 + 2 B_{y,0}^2) = 4^T` (orthogonality of `evalCircuitMat c`). -/
 theorem twiceCircuitAB_col_mass {n : Nat} (c : CircuitCode n) :
     finSum (fun y : Fin (2 ^ n) =>
       (twiceCircuitAB c).1 y (zeroBasis n) * (twiceCircuitAB c).1 y (zeroBasis n) +
         2 * ((twiceCircuitAB c).2 y (zeroBasis n) * (twiceCircuitAB c).2 y (zeroBasis n))) =
       ((4 ^ c.length : Nat) : Int) := by
-  apply dyadicQ_intCast_inj
+  apply DyadicQ.intCast_injective
   have horth := congrFun (congrFun (evalCircuitMat_orthogonal c).1 (zeroBasis n)) (zeroBasis n)
   simp only [matMul, transpose, matId, ↓reduceIte] at horth
   rw [finSum_intCast]
@@ -1487,8 +1369,8 @@ theorem bql_circuit_accept_numerator_eq_cramer_minor_sum_sq {n : Nat} (c : Circu
   have hnn : ∀ y : Fin (2 ^ n), 0 ≤
       (twiceCircuitAB c).1 y (zeroBasis n) * (twiceCircuitAB c).1 y (zeroBasis n) +
         2 * ((twiceCircuitAB c).2 y (zeroBasis n) * (twiceCircuitAB c).2 y (zeroBasis n)) := fun y => by
-    have := int_sq_nonneg ((twiceCircuitAB c).1 y (zeroBasis n))
-    have := int_sq_nonneg ((twiceCircuitAB c).2 y (zeroBasis n)); omega
+    have := int_mul_self_nonneg ((twiceCircuitAB c).1 y (zeroBasis n))
+    have := int_mul_self_nonneg ((twiceCircuitAB c).2 y (zeroBasis n)); omega
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [← finSum_mul_left, bqlAcceptNumerator, finSum_intCast]
     apply finSum_congr; intro y
@@ -1514,41 +1396,21 @@ section PromiseOrder
 open LinearOrderedCommRing
 variable {R : Type} [LinearOrderedCommRing R]
 
-private theorem syn_natCast_nonneg (m : Nat) : le (0 : R) (natCast m) := by
-  induction m with
-  | zero => exact le_refl 0
-  | succ m ih => rw [natCast_succ]; exact Or.inl (add_pos_of_nonneg_of_pos ih zero_lt_one)
-
-private theorem syn_natCast_pos {m : Nat} (hm : 0 < m) : (0 : R) < natCast m := by
-  obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
-  rw [natCast_succ]; exact add_pos_of_nonneg_of_pos (syn_natCast_nonneg k) zero_lt_one
-
-private theorem syn_le_iff_sub (a b : R) : le a b ↔ le 0 (b - a) := by
-  constructor
-  · rintro (h | h)
-    · exact Or.inl ((sub_pos_iff b a).mpr h)
-    · exact Or.inr (by rw [h, sub_self])
-  · rintro (h | h)
-    · exact Or.inl ((sub_pos_iff b a).mp h)
-    · refine Or.inr ?_
-      have := sub_add_cancel b a
-      rw [← h, zero_add] at this; exact this
-
 private theorem syn_intCast_nonneg_iff (d : Int) : le (0 : R) (intCast d) ↔ 0 ≤ d := by
   cases d with
-  | ofNat m => exact ⟨fun _ => Int.natCast_nonneg m, fun _ => syn_natCast_nonneg m⟩
+  | ofNat m => exact ⟨fun _ => Int.natCast_nonneg m, fun _ => natCast_nonneg m⟩
   | negSucc m =>
       refine ⟨fun h => ?_, fun h => absurd h (by intro h'; cases h')⟩
       exfalso
-      have hp : (0 : R) < natCast (m + 1) := syn_natCast_pos (Nat.succ_pos m)
+      have hp : (0 : R) < natCast (m + 1) := natCast_pos (Nat.succ_pos m)
       have hn : (-(natCast (m + 1)) : R) < 0 := (neg_pos_iff _).mp (by rw [neg_neg]; exact hp)
       exact lt_irrefl (0 : R) (lt_of_le_of_lt h hn)
 
 private theorem syn_intCast_le_iff (a b : Int) : le (intCast a : R) (intCast b) ↔ a ≤ b := by
-  rw [syn_le_iff_sub, ← intCast_sub, syn_intCast_nonneg_iff]; exact Int.sub_nonneg
+  rw [le_iff_sub_nonneg, ← intCast_sub, syn_intCast_nonneg_iff]; exact Int.sub_nonneg
 
 private theorem syn_le_mul_left_iff {c : R} (hc : 0 < c) (a b : R) : le (c * a) (c * b) ↔ le a b := by
-  rw [syn_le_iff_sub (c * a), syn_le_iff_sub a, show c * b - c * a = c * (b - a) by poly_ring_r]
+  rw [le_iff_sub_nonneg (c * a), le_iff_sub_nonneg a, show c * b - c * a = c * (b - a) by poly_ring_r]
   constructor
   · intro h
     rcases lt_trichotomy 0 (b - a) with hlt | heq | hgt
@@ -1574,7 +1436,7 @@ theorem bql_accept_promise_iff_numerator {n : Nat} (c : CircuitCode n) (q : Fin 
   intro P
   have hS := (bql_circuit_accept_numerator_eq_cramer_minor_sum_sq c q).1
   have hF : (0 : DyadicQ) < intCast ((4 ^ c.length : Nat) : Int) := by
-    rw [intCast_ofNat]; exact syn_natCast_pos (Nat.pow_pos (by decide))
+    rw [intCast_ofNat]; exact LinearOrderedCommRing.natCast_pos (Nat.pow_pos (by decide))
   have h3 : (intCast ((4 ^ c.length : Nat) : Int) : DyadicQ) * (intCast 3 * P) =
       intCast (3 * bqlAcceptNumerator c q) := by
     rw [intCast_mul, ← hS]; poly_ring_r

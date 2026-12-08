@@ -81,60 +81,14 @@ variable {R : Type} [CommRingOps R]
 def cmatComm {n : Nat} (A B : Mat n n (ComplexPair R)) : Mat n n (ComplexPair R) :=
   matMul (matMul (matMul A B) (cAdjoint A)) (cAdjoint B)
 
-theorem cAdjoint_cAdjoint_cp {m n : Nat} (A : Mat m n (ComplexPair R)) :
-    cAdjoint (cAdjoint A) = A :=
-  funext (fun i => funext (fun j => conj_conj (A i j)))
-
-theorem cAdjoint_matId_cp (n : Nat) :
-    cAdjoint (matId n : Mat n n (ComplexPair R)) = matId n := by
-  funext i j
-  simp only [cAdjoint, matId]
-  by_cases h : j = i
-  · subst h
-    simp only [↓reduceIte]
-    ext <;> simp <;> poly_ring_r
-  · have h' : i ≠ j := fun e => h e.symm
-    simp only [h, h', ↓reduceIte]
-    ext <;> simp <;> poly_ring_r
-
-theorem cAdjoint_matMul_cp {m k n : Nat}
-    (A : Mat m k (ComplexPair R)) (B : Mat k n (ComplexPair R)) :
-    cAdjoint (matMul A B) = matMul (cAdjoint B) (cAdjoint A) := by
-  funext i j
-  simp only [cAdjoint, matMul]
-  rw [conj_finSum]
-  exact finSum_congr (fun l => by rw [conj_mul, mul_comm])
-
-theorem cAdjoint_matScale_cp {m n : Nat} (α : ComplexPair R) (A : Mat m n (ComplexPair R)) :
-    cAdjoint (matScale α A) = matScale (conj α) (cAdjoint A) :=
-  funext (fun i => funext (fun j => conj_mul α (A j i)))
-
-theorem cAdjoint_matAdd_cp {m n : Nat} (A B : Mat m n (ComplexPair R)) :
-    cAdjoint (matAdd A B) = matAdd (cAdjoint A) (cAdjoint B) :=
-  funext (fun i => funext (fun j => conj_add (A j i) (B j i)))
-
-theorem isUnitaryMat_mul {n : Nat} {A B : Mat n n (ComplexPair R)}
-    (hA : IsUnitaryMat A) (hB : IsUnitaryMat B) : IsUnitaryMat (matMul A B) := by
-  refine ⟨?_, ?_⟩
-  · rw [cAdjoint_matMul_cp, matMul_assoc, ← matMul_assoc (cAdjoint A) A B,
-        hA.1, matMul_id_left, hB.1]
-  · rw [cAdjoint_matMul_cp, matMul_assoc, ← matMul_assoc B (cAdjoint B) (cAdjoint A),
-        hB.2, matMul_id_left, hA.2]
-
-theorem isUnitaryMat_cAdjoint {n : Nat} {A : Mat n n (ComplexPair R)}
-    (hA : IsUnitaryMat A) : IsUnitaryMat (cAdjoint A) := by
-  refine ⟨?_, ?_⟩
-  · rw [cAdjoint_cAdjoint_cp]; exact hA.2
-  · rw [cAdjoint_cAdjoint_cp]; exact hA.1
-
 theorem isUnitaryMat_scale {n : Nat} {α : ComplexPair R} {A : Mat n n (ComplexPair R)}
     (hα : α * conj α = 1) (hA : IsUnitaryMat A) : IsUnitaryMat (matScale α A) := by
   have hα' : conj α * α = 1 := by rw [mul_comm]; exact hα
   refine ⟨?_, ?_⟩
-  · rw [cAdjoint_matScale_cp, matMul_scale_left, matMul_scale_right, matScale_mul_bp,
-        hα', matScale_one_bp, hA.1]
-  · rw [cAdjoint_matScale_cp, matMul_scale_left, matMul_scale_right, matScale_mul_bp,
-        hα, matScale_one_bp, hA.2]
+  · rw [cAdjoint_matScale, matMul_scale_left, matMul_scale_right, matScale_scale,
+        hα', matScale_one, hA.1]
+  · rw [cAdjoint_matScale, matMul_scale_left, matMul_scale_right, matScale_scale,
+        hα, matScale_one, hA.2]
 
 theorem isUnitaryMat_cmatComm {n : Nat} {A B : Mat n n (ComplexPair R)}
     (hA : IsUnitaryMat A) (hB : IsUnitaryMat B) : IsUnitaryMat (cmatComm A B) :=
@@ -149,14 +103,14 @@ theorem cmatComm_scale_both {n : Nat} (α β : ComplexPair R) (A B : Mat n n (Co
     (hα : α * conj α = 1) (hβ : β * conj β = 1) :
     cmatComm (matScale α A) (matScale β B) = cmatComm A B := by
   unfold cmatComm
-  rw [cAdjoint_matScale_cp, cAdjoint_matScale_cp]
-  simp only [matMul_scale_left, matMul_scale_right, matScale_mul_bp]
+  rw [cAdjoint_matScale, cAdjoint_matScale]
+  simp only [matMul_scale_left, matMul_scale_right, matScale_scale]
   have h1 : conj β * (conj α * (β * α)) = 1 := by
     calc conj β * (conj α * (β * α))
         = (α * conj α) * (β * conj β) := by poly_ring_r
       _ = 1 * 1 := by rw [hα, hβ]
       _ = 1 := one_mul 1
-  rw [h1, matScale_one_bp]
+  rw [h1, matScale_one]
 
 /-- Norm-squared form of scalar-phase invariance: `normSq α = 1 ∧ normSq β = 1 → [αA, βB] = [A, B]`. -/
 theorem cmatComm_scale_both_normSq {n : Nat} (α β : ComplexPair R) (A B : Mat n n (ComplexPair R))
@@ -172,14 +126,8 @@ section CliffordTOracle
 
 open CommRingOps ComplexPair
 
-/-- Imaginary unit `i = ⟨0, 1⟩ ∈ Z[1/sqrt(2), i]`. -/
-def imagUnit : ComplexPair DyadicQ := ⟨0, 1⟩
-
 /-- Eighth root of unity `ω = (1 + i) / sqrt(2) ∈ Z[1/sqrt(2), i]`. -/
 def phaseT : ComplexPair DyadicQ := ⟨DyadicQ.invSqrt2, DyadicQ.invSqrt2⟩
-
-theorem imagUnit_normSq : normSq imagUnit = 1 := by
-  decide
 
 theorem phaseT_normSq : normSq phaseT = 1 := by
   decide
@@ -217,15 +165,9 @@ def cT2 : CMat 2 2 := fun i j =>
 def cX2Pow (b : Bool) : CMat 2 2 := if b then cX2 else cI2
 
 /-- Phase `i^b` (`1` for `false`, `i` for `true`). -/
-def cPhaseI (b : Bool) : ComplexPair DyadicQ := if b then imagUnit else 1
-
-/-- Phase `(-1)^b` (`1` for `false`, `-1` for `true`). -/
-def cSignPhase (b : Bool) : ComplexPair DyadicQ := if b then -1 else 1
+def cPhaseI (b : Bool) : ComplexPair DyadicQ := if b then cImag else 1
 
 theorem cPhaseI_normSq (b : Bool) : normSq (cPhaseI b) = 1 := by
-  cases b <;> decide
-
-theorem cSignPhase_normSq (b : Bool) : normSq (cSignPhase b) = 1 := by
   cases b <;> decide
 
 theorem cI2_unitary : IsUnitaryMat cI2 := isUnitaryMat_id 2
@@ -260,7 +202,7 @@ theorem cliffordT_1qubit_and_commutator (x1 x2 : Bool) :
 
 /-- Root phase-kickback commutator: `[X_2^b, Z_2] = (-1)^b • I_2`. -/
 theorem cmatComm_cX2Pow_cZ2 (b : Bool) :
-    cmatComm (cX2Pow b) cZ2 = matScale (cSignPhase b) cI2 := by
+    cmatComm (cX2Pow b) cZ2 = matScale (cSign b) cI2 := by
   cases b <;> (funext i j; revert i j; decide)
 
 /-- Arbitrary-depth De Morgan Boolean formula over `n` input variables (capturing `NC^1`). -/
@@ -357,10 +299,10 @@ theorem evalCliffordTTree_correct {n : Nat} (F : DeMorganFormula n) (x : Fin n �
   induction F with
   | const b =>
       simp only [evalCliffordTTree, evalCliffordTPhase, DeMorganFormula.eval]
-      exact (matScale_one_bp (cX2Pow b)).symm
+      exact (matScale_one (cX2Pow b)).symm
   | var i =>
       simp only [evalCliffordTTree, evalCliffordTPhase, DeMorganFormula.eval]
-      exact (matScale_one_bp (cX2Pow (x i))).symm
+      exact (matScale_one (cX2Pow (x i))).symm
   | not F ih =>
       simp only [evalCliffordTTree, evalCliffordTPhase, DeMorganFormula.eval]
       rw [ih, matMul_scale_right, cX2_mul_cX2Pow]
@@ -393,10 +335,10 @@ theorem evalCliffordTTree_unitary {n : Nat} (F : DeMorganFormula n) (x : Fin n �
     as the coherent phase flip `|ψ⟩ ↦ (-1)^{F(x)} |ψ⟩` on every unknown 1-qubit catalyst state
     using `s = 0` clean qubits and `c = 1` catalytic qubit (in `≤ 2 · 4^{depth F}` queries). -/
 theorem zero_clean_qubit_nc1_phase_oracle {n : Nat} (F : DeMorganFormula n) (x : Fin n → Bool) :
-    cmatComm (evalCliffordTTree F x) cZ2 = matScale (cSignPhase (F.eval x)) cI2 := by
+    cmatComm (evalCliffordTTree F x) cZ2 = matScale (cSign (F.eval x)) cI2 := by
   rw [evalCliffordTTree_correct]
   have h1 : normSq (1 : ComplexPair DyadicQ) = 1 := by decide
-  rw [show cZ2 = matScale (1 : ComplexPair DyadicQ) cZ2 from (matScale_one_bp cZ2).symm]
+  rw [show cZ2 = matScale (1 : ComplexPair DyadicQ) cZ2 from (matScale_one cZ2).symm]
   rw [cmatComm_scale_both_normSq _ _ _ _ (evalCliffordTPhase_unit F x) h1, cmatComm_cX2Pow_cZ2]
 
 theorem zero_clean_qubit_nc1_phase_oracle_unitary {n : Nat}
@@ -434,7 +376,6 @@ def f4Inv (a : Fin 4) : Fin 4 :=
   | _ => 2
 
 /-- Field trace `Tr_{F_4/F_2}(z) = z + z^2 ∈ F_2` (`false` on `{0, 1}`, `true` on `{t, t + 1}`). -/
-def f4Trace (z : Fin 4) : Bool := decide (2 ≤ z.val)
 
 theorem f4Add_comm (a b : Fin 4) : f4Add a b = f4Add b a := by revert a b; decide
 theorem f4Add_assoc (a b c : Fin 4) : f4Add (f4Add a b) c = f4Add a (f4Add b c) := by
@@ -455,7 +396,7 @@ theorem f4Mul_right_distrib (a b c : Fin 4) :
     f4Mul (f4Add a b) c = f4Add (f4Mul a c) (f4Mul b c) := by revert a b c; decide
 theorem f4Mul_inv (a : Fin 4) (ha : a ≠ 0) : f4Mul a (f4Inv a) = 1 := by
   revert a ha; decide
-theorem f4Trace_add (a b : Fin 4) : f4Trace (f4Add a b) = xor (f4Trace a) (f4Trace b) := by
+theorem f4Trace_add (a b : Fin 4) : state4Par (f4Add a b) = xor (state4Par a) (state4Par b) := by
   revert a b; decide
 
 /-! #### General Block-Diagonal, Controlled-Conjugation Commutator, & Qudit SWAP Algebra -/
@@ -723,11 +664,11 @@ open CommRingOps
 def f4Half : DyadicQ := DyadicQ.mk Dyadic.half
 
 /-- Additive character `χ(z) = (-1)^{Tr_{F_4/F_2}(z)} ∈ {±1} ⊂ DyadicQ`. -/
-def f4Chi (z : Fin 4) : DyadicQ := if f4Trace z then -1 else 1
+def f4Chi (z : Fin 4) : DyadicQ := if state4Par z then -1 else 1
 
 /-- Exact rational-dyadic `4 × 4` Fourier transform `(DFT_4)_{u, y} = (1/2) χ(u · y)` over `F_4`. -/
 def dft4 : Mat 4 4 DyadicQ := fun u y =>
-  if f4Trace (f4Mul u y) then -f4Half else f4Half
+  if state4Par (f4Mul u y) then -f4Half else f4Half
 
 /-- Additive shift `X_4^a |y⟩ = |y + a⟩` over `F_4`. -/
 def shiftF4 (a : Fin 4) : Mat 4 4 DyadicQ := fun y' y =>
@@ -838,7 +779,7 @@ theorem quantum_ben_or_cleve_f4_mul (a b : Fin 4) :
         funext i j; revert a b i j; decide
       rw [hcomm0, f4Mul_zero]
       have hchi0 : f4Chi 0 = 1 := by decide
-      rw [hchi0, matScale_one_bp]
+      rw [hchi0, matScale_one]
     · have hvu : vF4 u = matMul (transpose (scaleF4 u)) dft4 := by simp [vF4, hu]
       rw [hvu, transpose_matMul, transpose_transpose, dft4_symm]
       have hconj :
@@ -923,11 +864,11 @@ theorem evalArithF4_orthogonal {n : Nat} (F : ArithFormulaF4 n) (x : Fin n → F
 /-- Exact catalyst restoration for every `F_4`-arithmetic formula on arbitrary clean and catalyst states. -/
 theorem evalArithF4_restores_catalyst {n : Nat} (F : ArithFormulaF4 n) (x : Fin n → Fin 4)
     (ψ τ : Fin 4 → DyadicQ) :
-    matVec (evalArithF4 F x) (vecKron ψ τ) = vecKron (matVec (shiftF4 (F.eval x)) ψ) τ := by
+    rectMatVec (evalArithF4 F x) (vecKron ψ τ) = vecKron (rectMatVec (shiftF4 (F.eval x)) ψ) τ := by
   rw [evalArithF4_correct, matVec_matKron]
   congr 1
   funext i
-  unfold matVec rectMatVec matId
+  unfold rectMatVec matId
   rw [finSum_eq_single i (fun j hne => by simp [Ne.symm hne, zero_mul])]
   simp [one_mul]
 
@@ -972,19 +913,19 @@ theorem matNeg_matKron_left {dS dC : Nat} (A : Mat dS dS R) (B : Mat dC dC R) :
     regardless of how `U` acts on `span(|s0⟩)^⊥ ⊗ H_c`. -/
 theorem exact_catalyst_reflection_decoupling {dS dC : Nat}
     (U : Mat (dS * dC) (dS * dC) R) (s0 φ : Fin dS → R)
-    (hAct : ∀ j : Fin dC, matVec U (vecKron s0 (stdKet j)) = vecKron φ (stdKet j)) :
+    (hAct : ∀ j : Fin dC, rectMatVec U (vecKron s0 (basisVec j)) = vecKron φ (basisVec j)) :
     matMul (matMul U (matKron (projKet s0) (matId dC))) (transpose U) =
       matKron (projKet φ) (matId dC) := by
   rw [matId_eq_sum_projKet dC, matKron_matFinSum_right,
       matMul_matFinSum_right, matMul_matFinSum_left]
   have hterm : ∀ j : Fin dC,
-      matMul (matMul U (matKron (projKet s0) (projKet (stdKet j)))) (transpose U) =
-        matKron (projKet φ) (projKet (stdKet j)) := by
+      matMul (matMul U (matKron (projKet s0) (projKet (basisVec j)))) (transpose U) =
+        matKron (projKet φ) (projKet (basisVec j)) := by
     intro j
     rw [matKron_projKet, conj_projKet, hAct j, ← matKron_projKet]
   rw [show (fun j : Fin dC =>
-      matMul (matMul U (matKron (projKet s0) (projKet (stdKet j)))) (transpose U)) =
-      (fun j : Fin dC => matKron (projKet φ) (projKet (stdKet j))) from funext hterm]
+      matMul (matMul U (matKron (projKet s0) (projKet (basisVec j)))) (transpose U)) =
+      (fun j : Fin dC => matKron (projKet φ) (projKet (basisVec j))) from funext hterm]
   rw [← matKron_matFinSum_right]
 
 /-- **Exact-Catalyst Grover / QSVT Reflection Iterate Decoupling (`exact_catalyst_grover_iterate_decoupling`)**:
@@ -994,7 +935,7 @@ theorem exact_catalyst_reflection_decoupling {dS dC : Nat}
 theorem exact_catalyst_grover_iterate_decoupling {dS dC : Nat}
     (U : Mat (dS * dC) (dS * dC) R) (s0 φ : Fin dS → R) (R_acc : Mat dS dS R)
     (hU : matMul U (transpose U) = matId (dS * dC))
-    (hAct : ∀ j : Fin dC, matVec U (vecKron s0 (stdKet j)) = vecKron φ (stdKet j)) :
+    (hAct : ∀ j : Fin dC, rectMatVec U (vecKron s0 (basisVec j)) = vecKron φ (basisVec j)) :
     let R0 := matSub (matScale (natCast 2) (matKron (projKet s0) (matId dC))) (matId (dS * dC))
     let Rφ_s := matSub (matScale (natCast 2) (projKet φ)) (matId dS)
     let G := matNeg (matMul (matMul (matMul U R0) (transpose U)) (matKron R_acc (matId dC)))
@@ -1052,8 +993,8 @@ theorem matKron_cProjKetCP {dS dC : Nat} (ψ : Fin dS → ComplexPair R) (τ : F
   rw [ComplexPair.conj_mul]; poly_ring_r
 
 theorem matId_eq_sum_cProjKetCP (n : Nat) :
-    (matId n : Mat n n (ComplexPair R)) = matFinSum (fun k : Fin n => cProjKetCP (stdKet k)) := by
-  funext i j; unfold matId matFinSum cProjKetCP cOuterKetCP stdKet
+    (matId n : Mat n n (ComplexPair R)) = matFinSum (fun k : Fin n => cProjKetCP (basisVec k)) := by
+  funext i j; unfold matId matFinSum cProjKetCP cOuterKetCP basisVec
   have hconj0 : ComplexPair.conj (0 : ComplexPair R) = 0 := by
     ext <;> simp <;> poly_ring_r
   have hconj1 : ComplexPair.conj (1 : ComplexPair R) = 1 := by
@@ -1073,19 +1014,19 @@ theorem matId_eq_sum_cProjKetCP (n : Nat) :
     identically on all of `H_s ⊗ H_c`. -/
 theorem exact_catalyst_reflection_decoupling_complex {dS dC : Nat}
     (U : Mat (dS * dC) (dS * dC) (ComplexPair R)) (s0 φ : Fin dS → ComplexPair R)
-    (hAct : ∀ j : Fin dC, cMatVec U (vecKron s0 (stdKet j)) = vecKron φ (stdKet j)) :
+    (hAct : ∀ j : Fin dC, cMatVec U (vecKron s0 (basisVec j)) = vecKron φ (basisVec j)) :
     matMul (matMul U (matKron (cProjKetCP s0) (matId dC))) (cAdjoint U) =
       matKron (cProjKetCP φ) (matId dC) := by
   rw [matId_eq_sum_cProjKetCP dC, matKron_matFinSum_right,
       matMul_matFinSum_right, matMul_matFinSum_left]
   have hterm : ∀ j : Fin dC,
-      matMul (matMul U (matKron (cProjKetCP s0) (cProjKetCP (stdKet j)))) (cAdjoint U) =
-        matKron (cProjKetCP φ) (cProjKetCP (stdKet j)) := by
+      matMul (matMul U (matKron (cProjKetCP s0) (cProjKetCP (basisVec j)))) (cAdjoint U) =
+        matKron (cProjKetCP φ) (cProjKetCP (basisVec j)) := by
     intro j
     rw [matKron_cProjKetCP, cConj_cProjKetCP, hAct j, ← matKron_cProjKetCP]
   rw [show (fun j : Fin dC =>
-      matMul (matMul U (matKron (cProjKetCP s0) (cProjKetCP (stdKet j)))) (cAdjoint U)) =
-      (fun j : Fin dC => matKron (cProjKetCP φ) (cProjKetCP (stdKet j))) from funext hterm]
+      matMul (matMul U (matKron (cProjKetCP s0) (cProjKetCP (basisVec j)))) (cAdjoint U)) =
+      (fun j : Fin dC => matKron (cProjKetCP φ) (cProjKetCP (basisVec j))) from funext hterm]
   rw [← matKron_matFinSum_right]
 
 /-- **Exact Kraus Trajectory Channel Factorization (`exact_trajectory_channel_factorization`, Theorem A1)**:
@@ -1093,7 +1034,7 @@ theorem exact_catalyst_reflection_decoupling_complex {dS dC : Nat}
     then the channel `∑_α K_α (|s0⟩⟨s0| ⊗ ρ) K_α^T` equals `(∑_α |φ_α⟩⟨φ_α|) ⊗ ρ` for EVERY `ρ`. -/
 theorem exact_trajectory_channel_factorization {r dS dC : Nat}
     (K : Fin r → Mat (dS * dC) (dS * dC) R) (s0 : Fin dS → R) (φ : Fin r → Fin dS → R)
-    (hAct : ∀ (α : Fin r) (j : Fin dC), matVec (K α) (vecKron s0 (stdKet j)) = vecKron (φ α) (stdKet j))
+    (hAct : ∀ (α : Fin r) (j : Fin dC), rectMatVec (K α) (vecKron s0 (basisVec j)) = vecKron (φ α) (basisVec j))
     (ρ : Mat dC dC R) :
     matFinSum (fun α => matMul (matMul (K α) (matKron (projKet s0) ρ)) (transpose (K α))) =
       matKron (matFinSum (fun α => projKet (φ α))) ρ := by
@@ -1104,9 +1045,9 @@ theorem exact_trajectory_channel_factorization {r dS dC : Nat}
         if t = b then φ α i else 0 := by
     intro i t b
     have h := congrFun (hAct α b) (encodePair (i, t))
-    simp only [matVec, rectMatVec, vecKron_encodePair, stdKet] at h
+    simp only [rectMatVec, vecKron_encodePair, basisVec] at h
     rw [finSum_prod_encodePair] at h
-    simp only [vecKron_encodePair, stdKet] at h
+    simp only [vecKron_encodePair, basisVec] at h
     have hsum : finSum (fun a : Fin dS => finSum (fun c : Fin dC =>
         K α (encodePair (i, t)) (encodePair (a, c)) * (s0 a * (if c = b then (1 : R) else 0)))) =
         finSum (fun a : Fin dS => K α (encodePair (i, t)) (encodePair (a, b)) * s0 a) := by
@@ -1169,7 +1110,7 @@ theorem exact_prefix_scalar_gram {rA rL dS dC : Nat}
       matMul (L β) (A α) (encodePair (i, t1)) t2 = if t1 = t2 then φ β α i else 0)
     (α1 α2 : Fin rA) :
     matMul (transpose (A α1)) (A α2) =
-      matScale (finSum (fun β => ketDot (φ β α1) (φ β α2))) (matId dC) := by
+      matScale (finSum (fun β => ringVecDot (φ β α1) (φ β α2))) (matId dC) := by
   have hIns : matMul (transpose (A α1)) (A α2) =
       matFinSum (fun β => matMul (transpose (matMul (L β) (A α1))) (matMul (L β) (A α2))) := by
     calc matMul (transpose (A α1)) (A α2)
@@ -1188,8 +1129,8 @@ theorem exact_prefix_scalar_gram {rA rL dS dC : Nat}
   rw [finSum_prod_encodePair]
   have hinner : finSum (fun i : Fin dS => finSum (fun t : Fin dC =>
       matMul (L β) (A α1) (encodePair (i, t)) t1 * matMul (L β) (A α2) (encodePair (i, t)) t2)) =
-      ketDot (φ β α1) (φ β α2) * (if t1 = t2 then (1 : R) else 0) := by
-    unfold ketDot ringVecDot
+      ringVecDot (φ β α1) (φ β α2) * (if t1 = t2 then (1 : R) else 0) := by
+    unfold ringVecDot
     rw [← finSum_mul_right]
     refine finSum_congr (fun i => ?_)
     rw [finSum_congr (fun t => by rw [hComp β α1 i t t1, hComp β α2 i t t2])]
@@ -1243,19 +1184,19 @@ section ChoiRingIdentities
 variable {R : Type} [CommRingOps R]
 
 theorem ketDot_vecMat {D : Nat} (A B : Mat D D R) :
-    ketDot (vecMat A) (vecMat B) = matTrace (matMul (transpose A) B) := by
-  unfold ketDot ringVecDot vecMat
+    ringVecDot (vecMat A) (vecMat B) = matTrace (matMul (transpose A) B) := by
+  unfold ringVecDot vecMat
   rw [finSum_prod_encodePair, matTrace_transpose_mul_eq_entrySum]
   exact finSum_congr (fun i => finSum_congr (fun j => by simp))
 
 theorem matTrace_psd_sum {r M : Nat} (v : Fin r → Fin M → R) :
-    matTrace (matFinSum (fun α => projKet (v α))) = finSum (fun α => ketDot (v α) (v α)) := by
+    matTrace (matFinSum (fun α => projKet (v α))) = finSum (fun α => ringVecDot (v α) (v α)) := by
   rw [matTrace_matFinSum_bp]
   exact finSum_congr (fun α => matTrace_projKet (v α))
 
 theorem matTrace_mul_projKet_projKet {M : Nat} (u v : Fin M → R) :
-    matTrace (matMul (projKet u) (projKet v)) = ketDot u v * ketDot u v := by
-  unfold matTrace matMul projKet outerKet ketDot ringVecDot
+    matTrace (matMul (projKet u) (projKet v)) = ringVecDot u v * ringVecDot u v := by
+  unfold matTrace matMul projKet outerKet ringVecDot
   calc finSum (fun i => finSum (fun k => (u i * u k) * (v k * v i)))
       = finSum (fun i => (u i * v i) * finSum (fun k => u k * v k)) :=
         finSum_congr (fun i => by
@@ -1264,7 +1205,7 @@ theorem matTrace_mul_projKet_projKet {M : Nat} (u v : Fin M → R) :
 
 theorem matTrace_psd_sum_sq {r M : Nat} (v : Fin r → Fin M → R) :
     matTrace (matMul (matFinSum (fun α => projKet (v α))) (matFinSum (fun β => projKet (v β)))) =
-      finSum (fun α => finSum (fun β => ketDot (v α) (v β) * ketDot (v α) (v β))) := by
+      finSum (fun α => finSum (fun β => ringVecDot (v α) (v β) * ringVecDot (v α) (v β))) := by
   rw [matMul_matFinSum_left, matTrace_matFinSum_bp]
   refine finSum_congr (fun α => ?_)
   rw [matMul_matFinSum_right, matTrace_matFinSum_bp]
@@ -1300,7 +1241,7 @@ theorem matTrace_choiMat_of_cptp {r D : Nat} (K : Fin r → Mat D D R)
     matTrace (choiMat K) = natCast D := by
   unfold choiMat
   rw [matTrace_psd_sum]
-  calc finSum (fun α => ketDot (vecMat (K α)) (vecMat (K α)))
+  calc finSum (fun α => ringVecDot (vecMat (K α)) (vecMat (K α)))
       = finSum (fun α => matTrace (matMul (transpose (K α)) (K α))) :=
         finSum_congr (fun α => ketDot_vecMat (K α) (K α))
     _ = matTrace (matFinSum (fun α => matMul (transpose (K α)) (K α))) :=
@@ -1348,8 +1289,8 @@ theorem psd_gram_trace_sq_le_sq_trace {r M : Nat} (v : Fin r → Fin M → R) :
   intro J
   dsimp only [J]
   rw [matTrace_psd_sum_sq, matTrace_psd_sum]
-  rw [← finSum_outer_prod (fun α => ketDot (v α) (v α)) (fun β => ketDot (v β) (v β))]
-  exact finSum_le_bp (fun α => finSum_le_bp (fun β => finSum_cauchy_schwarz (v α) (v β)))
+  rw [← finSum_outer_prod (fun α => ringVecDot (v α) (v α)) (fun β => ringVecDot (v β) (v β))]
+  exact finSum_le_finSum (fun α => finSum_le_finSum (fun β => finSum_cauchy_schwarz (v α) (v β)))
 
 /-- **Universal CPTP Choi–Frobenius Bound (`cptp_liouville_frobenius_le_dim_sq`, Theorem A4 Lemma 1)**:
     For ANY trace-preserving Kraus family `K : Fin r → Mat D D R` (`∑_α K_α^T K_α = I_D`),
@@ -1410,7 +1351,7 @@ theorem block_lower_tri_cptp_frob_bound {T M : Nat}
   have hle : le (finSum (fun a : Fin (T + 1) => finSum (fun b : Fin (T + 1) => frobNormSq (F a b))))
       (finSum (fun a : Fin (T + 1) => finSum (fun b : Fin (T + 1) =>
         (if b.val ≤ a.val then (1 : R) else 0) * B))) := by
-    refine finSum_le_bp (fun a => finSum_le_bp (fun b => ?_))
+    refine finSum_le_finSum (fun a => finSum_le_finSum (fun b => ?_))
     by_cases hba : b.val ≤ a.val
     · simp only [hba, ↓reduceIte, one_mul]; exact hLower a b hba
     · simp only [hba, ↓reduceIte, zero_mul]
@@ -1454,20 +1395,20 @@ theorem markov_small_sv_count_bound {N : Nat}
     | true =>
         simp only [↓reduceIte]
         have h1 : le (1 : R) (δ0 * r i) := by
-          have hm := mul_le_mul_of_nonneg_right_bp (hSmall i hi) (Or.inl (hr_pos i))
+          have hm := mul_le_mul_of_nonneg_right_ord (hSmall i hi) (Or.inl (hr_pos i))
           rwa [hinv i] at hm
         have h2 := mul_le_mul_of_nonneg_left_bp (Or.inl zero_lt_one) h1
-        have h3 := mul_le_mul_of_nonneg_right_bp h1 (le_trans (Or.inl zero_lt_one) h1)
+        have h3 := mul_le_mul_of_nonneg_right_ord h1 (le_trans (Or.inl zero_lt_one) h1)
         have hsq : le (1 : R) ((δ0 * r i) * (δ0 * r i)) := by
           rw [mul_one, one_mul] at h2; rw [one_mul] at h3; exact le_trans h2 h3
         rwa [show (δ0 * r i) * (δ0 * r i) = (δ0 * δ0) * (r i * r i) by poly_ring_r] at hsq
   have hBound : le (natCast (countFinTrue isSmall)) ((δ0 * δ0) * B) := by
     rw [← finSum_countFinTrue_eq_natCast isSmall]
-    have h1 := finSum_le_bp hpt
+    have h1 := finSum_le_finSum hpt
     rw [finSum_mul_left] at h1
     exact le_trans h1 (mul_le_mul_of_nonneg_left_bp (mul_self_nonneg δ0) hSum)
   refine ⟨hBound, fun δ0_inv hδ => ?_⟩
-  have hmul := mul_le_mul_of_nonneg_right_bp hBound (mul_self_nonneg δ0_inv)
+  have hmul := mul_le_mul_of_nonneg_right_ord hBound (mul_self_nonneg δ0_inv)
   rwa [show ((δ0 * δ0) * B) * (δ0_inv * δ0_inv) = ((δ0 * δ0_inv) * (δ0 * δ0_inv)) * B by poly_ring_r,
        hδ, one_mul, one_mul] at hmul
 
@@ -1479,20 +1420,20 @@ theorem neumann_truncation_shrinkage {sTilde r : R} (hs0 : le 0 sTilde) (hs1 : l
     le (ringPow (1 - sTilde * sTilde) K) 1 ∧
     le ((ringPow (1 - sTilde * sTilde) K * r) * (ringPow (1 - sTilde * sTilde) K * r)) (r * r) := by
   have hsq_le : le (sTilde * sTilde) 1 := by
-    have h1 := mul_le_mul_of_nonneg_right_bp hs1 hs0
+    have h1 := mul_le_mul_of_nonneg_right_ord hs1 hs0
     rw [one_mul] at h1
     exact le_trans h1 hs1
-  have hbase0 : le 0 (1 - sTilde * sTilde) := le_iff_sub_nonneg_bp.mp hsq_le
+  have hbase0 : le 0 (1 - sTilde * sTilde) := (le_iff_sub_nonneg _ _).mp hsq_le
   have hbase1 : le (1 - sTilde * sTilde) 1 := by
-    rw [le_iff_sub_nonneg_bp, show (1 : R) - (1 - sTilde * sTilde) = sTilde * sTilde by poly_ring_r]
+    rw [le_iff_sub_nonneg, show (1 : R) - (1 - sTilde * sTilde) = sTilde * sTilde by poly_ring_r]
     exact mul_self_nonneg sTilde
   have hp0 := ringPow_nonneg hbase0 K
   have hp1 := ringPow_le_one hbase0 hbase1 K
   refine ⟨hp0, hp1, ?_⟩
   have hp2 : le (ringPow (1 - sTilde * sTilde) K * ringPow (1 - sTilde * sTilde) K) 1 := by
-    have hm := mul_le_mul_of_nonneg_right_bp hp1 hp0
+    have hm := mul_le_mul_of_nonneg_right_ord hp1 hp0
     rw [one_mul] at hm; exact le_trans hm hp1
-  have hm := mul_le_mul_of_nonneg_right_bp hp2 (mul_self_nonneg r)
+  have hm := mul_le_mul_of_nonneg_right_ord hp2 (mul_self_nonneg r)
   rwa [one_mul, show (ringPow (1 - sTilde * sTilde) K * ringPow (1 - sTilde * sTilde) K) * (r * r) =
       (ringPow (1 - sTilde * sTilde) K * r) * (ringPow (1 - sTilde * sTilde) K * r) by poly_ring_r] at hm
 
@@ -1516,7 +1457,7 @@ theorem neumann_small_sv_4c_cancellation {N : Nat}
   have hCS := matTrace_transpose_mul_sq_le_frob X Y
   have hXnn : le 0 (frobNormSq X) := finSum_nonneg (fun _ => finSum_nonneg (fun _ => mul_self_nonneg _))
   have hYnn : le 0 (frobNormSq Y) := finSum_nonneg (fun _ => finSum_nonneg (fun _ => mul_self_nonneg _))
-  have h4c_pos : (0 : R) < natCast (4 ^ c) := natCast_pos_bp (Nat.pow_pos (by decide))
+  have h4c_pos : (0 : R) < natCast (4 ^ c) := natCast_pos (Nat.pow_pos (by decide))
   have h4c2_pos : (0 : R) < natCast (4 ^ c) * natCast (4 ^ c) := mul_pos h4c_pos h4c_pos
   have h4sc : (natCast (4 ^ (s + c)) : R) = natCast (4 ^ s) * natCast (4 ^ c) := by
     rw [Nat.pow_add, natCast_mul]
@@ -1533,9 +1474,9 @@ theorem neumann_small_sv_4c_cancellation {N : Nat}
     have hprod : le (frobNormSq X * frobNormSq Y)
         ((δ0 * δ0 * natCast (triNum (T + 1)) * natCast (4 ^ (s + c))) *
           (natCast (T + 1) * natCast (4 ^ c))) :=
-      le_trans (mul_le_mul_of_nonneg_right_bp hX hYnn)
+      le_trans (mul_le_mul_of_nonneg_right_ord hX hYnn)
         (mul_le_mul_of_nonneg_left_bp (le_trans hXnn hX) hY)
-    have hscaled := mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp (2 ^ s)) (le_trans hCS hprod)
+    have hscaled := mul_le_mul_of_nonneg_left_bp (natCast_nonneg (2 ^ s)) (le_trans hCS hprod)
     rw [← hE, h4sc] at hscaled
     apply le_of_mul_le_mul_pos_left_bp h4c2_pos
     have hrew : natCast (2 ^ s) *
@@ -1550,9 +1491,9 @@ theorem neumann_small_sv_4c_cancellation {N : Nat}
     have hprod : le (frobNormSq X * frobNormSq Y)
         ((δ0 * δ0 * natCast (triNum (T + 1)) * natCast (4 ^ (s + c))) *
           (natCast (T + 1) * natCast (4 ^ (s + c)))) :=
-      le_trans (mul_le_mul_of_nonneg_right_bp hX hYnn)
+      le_trans (mul_le_mul_of_nonneg_right_ord hX hYnn)
         (mul_le_mul_of_nonneg_left_bp (le_trans hXnn hX) hY)
-    have hscaled := mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp (2 ^ s)) (le_trans hCS hprod)
+    have hscaled := mul_le_mul_of_nonneg_left_bp (natCast_nonneg (2 ^ s)) (le_trans hCS hprod)
     rw [← hE, h4sc] at hscaled
     apply le_of_mul_le_mul_pos_left_bp h4c2_pos
     have hrew : natCast (2 ^ s) *
@@ -1590,16 +1531,6 @@ def chebyshevT (x : R) : Nat → R
   | 1 => x
   | j + 2 => natCast 2 * x * chebyshevT x (j + 1) - chebyshevT x j
 
-private theorem matMul_neg_left_ab {m k n : Nat} (A : Mat m k R) (B : Mat k n R) :
-    matMul (matNeg A) B = matNeg (matMul A B) := by
-  funext i j; simp only [matMul, matNeg, ← finSum_neg]
-  exact finSum_congr (fun _ => neg_mul _ _)
-
-private theorem matMul_neg_right_ab {m k n : Nat} (A : Mat m k R) (B : Mat k n R) :
-    matMul A (matNeg B) = matNeg (matMul A B) := by
-  funext i j; simp only [matMul, matNeg, ← finSum_neg]
-  exact finSum_congr (fun _ => mul_neg _ _)
-
 private theorem matNeg_neg_ab {m n : Nat} (A : Mat m n R) : matNeg (matNeg A) = A :=
   funext (fun _ => funext (fun _ => neg_neg _))
 
@@ -1619,11 +1550,11 @@ theorem szegedy_walk_chebyshev_step {N : Nat} (R0 R1 : Mat N N R)
   intro W Winv
   have hWWi : matMul W Winv = matId N := by
     dsimp only [W, Winv]
-    rw [matMul_neg_left_ab, matMul_neg_right_ab, matNeg_neg_ab,
+    rw [matMul_neg_left, matMul_neg_right, matNeg_neg_ab,
         matMul_assoc, ← matMul_assoc R1 R1 R0, hR1, matMul_id_left, hR0]
   have hWiW : matMul Winv W = matId N := by
     dsimp only [W, Winv]
-    rw [matMul_neg_left_ab, matMul_neg_right_ab, matNeg_neg_ab,
+    rw [matMul_neg_left, matMul_neg_right, matNeg_neg_ab,
         matMul_assoc, ← matMul_assoc R0 R0 R1, hR0, matMul_id_left, hR1]
   have hSum : matAdd W Winv = matSub (matNeg (matMul R0 R1)) (matMul R1 R0) := by
     funext i j; simp only [W, Winv, matAdd, matSub, matNeg]; poly_ring_r
@@ -1650,7 +1581,7 @@ theorem szegedy_walk_projector_chebyshev {N : Nat} (Pi0 Pi1 : Mat N N R)
         (matSub (matScale (natCast 2) P) (matId N)) = matId N := by
     intro P hP
     rw [matMul_sub_left, matMul_sub_right, matMul_sub_right,
-        matMul_scale_left, matMul_scale_right, matScale_mul_bp, hP,
+        matMul_scale_left, matMul_scale_right, matScale_scale, hP,
         matMul_id_left, matMul_id_right, matMul_id_right]
     funext i j; simp only [matSub, matScale, natCast_two_eq_one_add_one]; poly_ring_r
   have hR0 : matMul R0 R0 = matId N := hRefl Pi0 hPi0
@@ -1677,8 +1608,8 @@ theorem szegedy_walk_projector_chebyshev {N : Nat} (Pi0 Pi1 : Mat N N R)
     funext i j; simp only [matNeg, matSub, matScale]; poly_ring_r
   have hPi0_WW : matMul Pi0 (matAdd W (matNeg (matMul R1 R0))) = matScale (natCast 2) (matMul M0 Pi0) := by
     have h1 : matMul Pi0 W = matNeg (matMul Pi0 R1) := by
-      dsimp only [W]; rw [matMul_neg_right_ab, ← matMul_assoc, hPi0R0]
-    rw [matMul_add_right, h1, matMul_neg_right_ab, ← matMul_assoc Pi0 R1 R0]
+      dsimp only [W]; rw [matMul_neg_right, ← matMul_assoc, hPi0R0]
+    rw [matMul_add_right, h1, matMul_neg_right, ← matMul_assoc Pi0 R1 R0]
     have h2 : matAdd (matNeg (matMul Pi0 R1)) (matNeg (matMul (matMul Pi0 R1) R0)) =
         matNeg (matMul (matMul Pi0 R1) (matAdd (matId N) R0)) := by
       rw [matMul_add_right, matMul_id_right]
@@ -1696,8 +1627,8 @@ theorem szegedy_walk_projector_chebyshev {N : Nat} (Pi0 Pi1 : Mat N N R)
       show matMul (matMul Pi0 (matMul (matId N) W)) Pi0 = matMul (matMul Pi0 M0) Pi0
       rw [matMul_id_left]
       have h1 : matMul Pi0 W = matNeg (matMul Pi0 R1) := by
-        dsimp only [W]; rw [matMul_neg_right_ab, ← matMul_assoc, hPi0R0]
-      rw [h1, matMul_neg_left_ab, hNegPi0R1Pi0, hCommM0]
+        dsimp only [W]; rw [matMul_neg_right, ← matMul_assoc, hPi0R0]
+      rw [h1, matMul_neg_left, hNegPi0R1Pi0, hCommM0]
       calc matMul Pi0 M0 = matMul (matMul Pi0 Pi0) M0 := by rw [hPi0]
         _ = matMul Pi0 (matMul Pi0 M0) := matMul_assoc _ _ _
         _ = matMul Pi0 (matMul M0 Pi0) := by rw [← hCommM0]
@@ -1722,10 +1653,10 @@ theorem szegedy_walk_projector_chebyshev {N : Nat} (Pi0 Pi1 : Mat N N R)
 theorem szegedy_walk_block_encoding_chebyshev {dA D : Nat} (hdA : 0 < dA)
     (U : Mat (dA * D) (dA * D) R) (Atilde : Mat D D R)
     (hUTU : matMul (transpose U) U = matId (dA * D))
-    (hBlock : matMul (matMul (matKron (projKet (stdKet (⟨0, hdA⟩ : Fin dA))) (matId D)) U)
-      (matKron (projKet (stdKet (⟨0, hdA⟩ : Fin dA))) (matId D)) =
-      matKron (projKet (stdKet (⟨0, hdA⟩ : Fin dA))) Atilde) :
-    let P0 : Mat dA dA R := projKet (stdKet (⟨0, hdA⟩ : Fin dA))
+    (hBlock : matMul (matMul (matKron (projKet (basisVec (⟨0, hdA⟩ : Fin dA))) (matId D)) U)
+      (matKron (projKet (basisVec (⟨0, hdA⟩ : Fin dA))) (matId D)) =
+      matKron (projKet (basisVec (⟨0, hdA⟩ : Fin dA))) Atilde) :
+    let P0 : Mat dA dA R := projKet (basisVec (⟨0, hdA⟩ : Fin dA))
     let Pi0 := matKron P0 (matId D)
     let Pi1 := matMul (matMul U Pi0) (transpose U)
     let R0 := matSub (matScale (natCast 2) Pi0) (matId (dA * D))
@@ -1736,7 +1667,7 @@ theorem szegedy_walk_block_encoding_chebyshev {dA D : Nat} (hdA : 0 < dA)
         matKron P0 (matChebyshevT (matSub (matId D) (matScale (natCast 2) (matMul Atilde (transpose Atilde)))) j) := by
   intro P0 Pi0 Pi1 R0 R1 W j
   have hP0_sq : matMul P0 P0 = P0 := by
-    funext i k; simp only [P0, matMul, projKet, outerKet, stdKet]
+    funext i k; simp only [P0, matMul, projKet, outerKet, basisVec]
     rw [finSum_eq_single ⟨0, hdA⟩ (fun l hl => by simp [hl, mul_zero, zero_mul])]
     simp [mul_one, one_mul]
   have hP0_symm : transpose P0 = P0 := by
@@ -2054,14 +1985,10 @@ def setRow {n : Nat} (A : Mat n n R) (r : Fin n) (v : Fin n → R) : Mat n n R :
 def swapRows {n : Nat} (A : Mat n n R) (r1 r2 : Fin n) : Mat n n R :=
   fun i => A (swapFin r1 r2 i)
 
-/-- Move row `j` of `A : Mat (n + 1) (n + 1) R` to row `0`, shifting rows `0..j-1` down by one. -/
-def moveRowTop {n : Nat} (A : Mat (n + 1) (n + 1) R) (j : Fin (n + 1)) : Mat (n + 1) (n + 1) R :=
-  Fin.cases (A j) (fun r => A (skipIdx j r))
-
 /-- Embed an `n × n` matrix `C` into an `(n + 1) × (n + 1)` matrix with row `0` = `e_k` and column `k`
     zeroed below row `0`. -/
 def embedMinor {n : Nat} (k : Fin (n + 1)) (C : Mat n n R) : Mat (n + 1) (n + 1) R :=
-  Fin.cases (stdKet k) (fun i j =>
+  Fin.cases (basisVec k) (fun i j =>
     if hj : j.val < k.val then C i ⟨j.val, by have := k.isLt; omega⟩
     else if hjk : j = k then 0
     else C i ⟨j.val - 1, by have := j.isLt; have : j.val ≠ k.val := fun e => hjk (Fin.ext e); omega⟩)
@@ -2077,11 +2004,6 @@ structure AltMultilinearRow (n : Nat) (R : Type) [CommRingOps R] where
 
 omit [CommRingOps R] in
 private theorem setRow_self {n : Nat} (A : Mat n n R) (r : Fin n) : setRow A r (A r) = A := by
-  funext i j; unfold setRow; by_cases h : i = r <;> simp [h]
-
-omit [CommRingOps R] in
-private theorem setRow_setRow {n : Nat} (A : Mat n n R) (r : Fin n) (u v : Fin n → R) :
-    setRow (setRow A r u) r v = setRow A r v := by
   funext i j; unfold setRow; by_cases h : i = r <;> simp [h]
 
 omit [CommRingOps R] in
@@ -2196,7 +2118,7 @@ private theorem AltMultilinearRow.moveRowTop_eq {n : Nat} (F : AltMultilinearRow
 
 private theorem embedMinor_eraseRowCol {n : Nat} (A : Mat (n + 1) (n + 1) R) (k : Fin (n + 1)) :
     embedMinor k (eraseRowCol A 0 k) =
-      fun i j => if i = 0 then stdKet k j else if j = k then 0 else A i j := by
+      fun i j => if i = 0 then basisVec k j else if j = k then 0 else A i j := by
   funext i j
   refine Fin.cases ?_ (fun i' => ?_) i
   · simp [embedMinor]
@@ -2215,7 +2137,7 @@ private theorem embedMinor_matId {n : Nat} (k : Fin (n + 1)) :
     embedMinor k (matId n (R := R)) = moveRowTop (matId (n + 1)) k := by
   funext i j
   refine Fin.cases ?_ (fun i' => ?_) i
-  · simp only [embedMinor, moveRowTop, Fin.cases_zero, stdKet, matId]
+  · simp only [embedMinor, moveRowTop, Fin.cases_zero, basisVec, matId]
     by_cases h : j = k
     · subst h; simp
     · simp [h, Ne.symm h]
@@ -2278,9 +2200,9 @@ private theorem embedMinor_setRow {n : Nat} (k : Fin (n + 1)) (C : Mat n n R)
 
 private theorem clear_col_below_row0 {n : Nat} (F : AltMultilinearRow (n + 1) R)
     (A : Mat (n + 1) (n + 1) R) (k : Fin (n + 1)) :
-    F.toFun (setRow A 0 (stdKet k)) = F.toFun (embedMinor k (eraseRowCol A 0 k)) := by
+    F.toFun (setRow A 0 (basisVec k)) = F.toFun (embedMinor k (eraseRowCol A 0 k)) := by
   let clearM (m : Nat) : Mat (n + 1) (n + 1) R :=
-    fun i j => if i = 0 then stdKet k j else if i.val ≤ m ∧ j = k then 0 else A i j
+    fun i j => if i = 0 then basisVec k j else if i.val ≤ m ∧ j = k then 0 else A i j
   have hstep : ∀ m : Nat, m ≤ n → F.toFun (clearM m) = F.toFun (clearM 0) := by
     intro m
     induction m with
@@ -2296,7 +2218,7 @@ private theorem clear_col_below_row0 {n : Nat} (F : AltMultilinearRow (n + 1) R)
           by_cases hir : i = r
           · subst hir
             simp only [clearM, setRow, hne.symm, ↓reduceIte, show (r : Fin (n + 1)).val ≤ m + 1 by dsimp [r]; omega,
-              show ¬ (r : Fin (n + 1)).val ≤ m by dsimp [r]; omega, false_and, true_and, stdKet]
+              show ¬ (r : Fin (n + 1)).val ≤ m by dsimp [r]; omega, false_and, true_and, basisVec]
             by_cases hjk : j = k
             · subst hjk; simp only [↓reduceIte, mul_one]; exact (add_neg _).symm
             · simp only [hjk, ↓reduceIte, mul_zero, add_zero]
@@ -2309,7 +2231,7 @@ private theorem clear_col_below_row0 {n : Nat} (F : AltMultilinearRow (n + 1) R)
               · simp [hle, show i.val ≤ m + 1 by omega]
               · simp [hle, show ¬ (i.val ≤ m + 1) by omega]
         rw [heq, F.row_add_mul_other (clearM m) hne (-(A r k)), ih (by omega)]
-  have h0 : clearM 0 = setRow A 0 (stdKet k) := by
+  have h0 : clearM 0 = setRow A 0 (basisVec k) := by
     funext i j; simp only [clearM, setRow]
     by_cases hi : i = 0
     · subst hi; simp
@@ -2333,10 +2255,10 @@ theorem altMultilinearRow_eq_det_mul_id :
       have hA : A = matId 0 := funext (fun i => Fin.elim0 i)
       rw [hA, matDet_zero, one_mul]
   | n + 1, F, A => by
-      have hrow0 : A = setRow A 0 (fun j => finSum (fun k : Fin (n + 1) => A 0 k * stdKet k j)) := by
+      have hrow0 : A = setRow A 0 (fun j => finSum (fun k : Fin (n + 1) => A 0 k * basisVec k j)) := by
         funext i j; simp only [setRow]
         by_cases hi : i = 0
-        · subst hi; simp only [↓reduceIte, stdKet]
+        · subst hi; simp only [↓reduceIte, basisVec]
           rw [finSum_eq_single j (fun k hk => by simp [Ne.symm hk, mul_zero])]
           simp [mul_one]
         · simp [hi]
@@ -2594,9 +2516,6 @@ def su2Rz (c s : R) : Mat 2 2 (ComplexPair R) := fun i j =>
   | 1, 1 => ⟨c, s⟩
   | _, _ => 0
 
-private theorem finSum2_cp (f : Fin 2 → ComplexPair R) : finSum f = f 0 + f 1 := by
-  simp only [finSum, zero_add]; rfl
-
 /-- **`SU(2)` Commutator Trace Formula (`su2_rx_rz_commutator_trace`, Theorem B4(3))**:
     Over ANY `CommRingOps R`, for unit-circle parameters `c1^2 + s1^2 = 1` and `c2^2 + s2^2 = 1`,
     `Tr([R_x(θ1), R_z(θ2)]) = 2 - 4 s1^2 s2^2` (i.e. `(1/2) Tr = 1 - 2 sin^2(θ1/2) sin^2(θ2/2)`). -/
@@ -2621,7 +2540,7 @@ theorem su2_rx_rz_commutator_trace (c1 s1 c2 s2 : R)
   have z10 : su2Rz c2 s2 1 0 = 0 := rfl
   have z11 : su2Rz c2 s2 1 1 = ⟨c2, s2⟩ := rfl
   apply ComplexPair.ext
-  · simp only [matTrace, cmatComm, matMul, cAdjoint, finSum2_cp,
+  · simp only [matTrace, cmatComm, matMul, cAdjoint, finSum2_eq,
       h00, h01, h10, h11, z00, z01, z10, z11,
       ComplexPair.add_re, ComplexPair.add_im, ComplexPair.mul_re, ComplexPair.mul_im,
       ComplexPair.conj_re, ComplexPair.conj_im, ComplexPair.ofReal_re,
@@ -2632,7 +2551,7 @@ theorem su2_rx_rz_commutator_trace (c1 s1 c2 s2 : R)
       _ = (1 + 1) * (1 - s1 * s1) * (1 - s2 * s2) + (1 + 1) * (1 - s1 * s1) * (s2 * s2) +
           (1 + 1) * (s1 * s1) * (1 - s2 * s2) - (1 + 1) * (s1 * s1) * (s2 * s2) := by rw [h1', h2']
       _ = (1 + 1) - ((1 + 1) + (1 + 1)) * (s1 * s1) * (s2 * s2) := by poly_ring_r
-  · simp only [matTrace, cmatComm, matMul, cAdjoint, finSum2_cp,
+  · simp only [matTrace, cmatComm, matMul, cAdjoint, finSum2_eq,
       h00, h01, h10, h11, z00, z01, z10, z11,
       ComplexPair.add_re, ComplexPair.add_im, ComplexPair.mul_re, ComplexPair.mul_im,
       ComplexPair.conj_re, ComplexPair.conj_im, ComplexPair.ofReal_im,
@@ -2656,12 +2575,12 @@ theorem su2_rx_rz_exact_restoration_locus {R : Type} [LinearOrderedCommRing R]
     have h4 : (natCast 4 : R) = natCast 2 * natCast 2 := by rw [← natCast_mul]
     rw [h4]; poly_ring_r
   have hs1_le : le (s1 * s1) 1 := by
-    rw [le_iff_sub_nonneg_bp, show (1 : R) - s1 * s1 = c1 * c1 by
+    rw [le_iff_sub_nonneg, show (1 : R) - s1 * s1 = c1 * c1 by
       have := congrArg (fun z => z - s1 * s1) h1
       simpa only [add_sub_cancel] using this.symm]
     exact mul_self_nonneg c1
   have hs2_le : le (s2 * s2) 1 := by
-    rw [le_iff_sub_nonneg_bp, show (1 : R) - s2 * s2 = c2 * c2 by
+    rw [le_iff_sub_nonneg, show (1 : R) - s2 * s2 = c2 * c2 by
       have := congrArg (fun z => z - s2 * s2) h2
       simpa only [add_sub_cancel] using this.symm]
     exact mul_self_nonneg c2
@@ -2670,7 +2589,7 @@ theorem su2_rx_rz_exact_restoration_locus {R : Type} [LinearOrderedCommRing R]
     have hzero : natCast 4 * (s1 * s1 * (s2 * s2)) * (1 - s1 * s1 * (s2 * s2)) = 0 := by
       have h0 : t * t - 1 = 0 := by rw [ht, sub_self]
       rw [hfac, neg_eq_zero_iff] at h0; exact h0
-    have h4ne : (natCast 4 : R) ≠ 0 := (ne_of_lt (natCast_pos_bp (by decide : 0 < 4))).symm
+    have h4ne : (natCast 4 : R) ≠ 0 := (ne_of_lt (natCast_pos (by decide : 0 < 4))).symm
     rcases mul_eq_zero hzero with hleft | hprod1
     · rcases mul_eq_zero hleft with h4z | hss
       · exact absurd h4z h4ne
@@ -2729,15 +2648,6 @@ theorem abqcl_intCast_cubeSum : ∀ {N : Nat} (f : (Fin N → Bool) → Int),
       simp only [cubeSum]
       rw [intCast_add, abqcl_intCast_cubeSum, abqcl_intCast_cubeSum]
 
-theorem abqcl_cubeSum_zero : ∀ {N : Nat}, cubeSum (fun _ : Fin N → Bool => (0 : R)) = 0
-  | 0 => rfl
-  | N + 1 => by simp only [cubeSum]; rw [abqcl_cubeSum_zero, add_zero]
-
-theorem abqcl_cubeSum_mul_right {N : Nat} (f : (Fin N → Bool) → R) (c : R) :
-    cubeSum (fun x => f x * c) = cubeSum f * c := by
-  rw [show (fun x => f x * c) = (fun x => c * f x) from funext fun x => mul_comm _ _,
-    cubeSum_mul_left, mul_comm]
-
 theorem abqcl_finSum_cubeSum_comm : ∀ {N n : Nat} (f : (Fin N → Bool) → Fin n → R),
     finSum (fun a => cubeSum (fun m => f m a)) = cubeSum (fun m => finSum (fun a => f m a))
   | 0, _, _ => rfl
@@ -2782,7 +2692,7 @@ theorem abqcl_zeroProjK_expansion (inv2 : R) (h2 : inv2 + inv2 = 1) (k : Nat)
     · simp only [h0, ↓reduceIte]; rw [abqcl_invPow_mul_two_pow inv2 h2 k]
     · simp only [h0, ↓reduceIte, intCast_zero, mul_zero]
   · simp only [hij, false_and, ↓reduceIte]
-    rw [abqcl_cubeSum_zero, mul_zero]
+    rw [cubeSum_zero_const, mul_zero]
 
 /-- **Shor–Jordan Pauli Projector Expansion (`abqcl_shor_jordan_pauli_projector_decomp`)**:
     over any `CommRingOps R` with `inv2 + inv2 = 1`, on `k` clean and `c` maximally mixed qubits,
@@ -2793,7 +2703,7 @@ theorem abqcl_shor_jordan_pauli_projector_decomp (inv2 : R) (h2 : inv2 + inv2 = 
         cubeSum (fun mask => matKron (abqcl_zMask k mask) (matId (2 ^ c) : Mat _ _ R) a b) := by
   apply mat_prod_ext; intro i τ1 j τ2
   simp only [matKron_encodePair]
-  rw [abqcl_zeroProjK_expansion inv2 h2 k i j, abqcl_cubeSum_mul_right, mul_assoc]
+  rw [abqcl_zeroProjK_expansion inv2 h2 k i j, cubeSum_mul_right, mul_assoc]
 
 /-- **`DQC_k` Trace as an Average of `DQC_1` Pauli Traces
     (`abqcl_dqck_trace_eq_average_dqc1_pauli_traces`)**: for every matrix `W` on
@@ -2813,7 +2723,7 @@ theorem abqcl_dqck_trace_eq_average_dqc1_pauli_traces (inv2 : R) (h2 : inv2 + in
           matKron (abqcl_zMask k mask) (matId (2 ^ c) : Mat _ _ R) i l * W l i))) := by
         refine finSum_congr (fun i => ?_)
         rw [← finSum_mul_left]
-        exact finSum_congr (fun l => by rw [mul_assoc, abqcl_cubeSum_mul_right])
+        exact finSum_congr (fun l => by rw [mul_assoc, cubeSum_mul_right])
     _ = abqcl_invPow inv2 k * finSum (fun i => cubeSum (fun mask => finSum (fun l =>
           matKron (abqcl_zMask k mask) (matId (2 ^ c) : Mat _ _ R) i l * W l i))) := by
         rw [← finSum_mul_left]
@@ -2825,19 +2735,11 @@ theorem abqcl_dqck_trace_eq_average_dqc1_pauli_traces (inv2 : R) (h2 : inv2 + in
 /-- Single-qubit `X`, `|0⟩⟨0|`, `|1⟩⟨1|`, and `|+⟩⟨+| = inv2 · J_2`. -/
 def abqcl_X2 : Mat 2 2 R := fun i j => if i = j then 0 else 1
 def abqcl_P0 : Mat 2 2 R := fun i j => if i.val = 0 ∧ j.val = 0 then 1 else 0
-def abqcl_P1 : Mat 2 2 R := fun i j => if i.val = 1 ∧ j.val = 1 then 1 else 0
 def abqcl_plusProj (inv2 : R) : Mat 2 2 R := fun _ _ => inv2
 
 /-- Controlled-`V`: `|0⟩⟨0| ⊗ I + |1⟩⟨1| ⊗ V`. -/
 def abqcl_ctrl {N : Nat} (V : Mat N N R) : Mat (2 * N) (2 * N) R :=
-  matAdd (matKron abqcl_P0 (matId N)) (matKron abqcl_P1 V)
-
-theorem abqcl_matTrace_add {N : Nat} (A B : Mat N N R) :
-    matTrace (matAdd A B) = matTrace A + matTrace B := by
-  unfold matTrace matAdd; exact finSum_add _ _
-
-theorem abqcl_transpose_matAdd {m n : Nat} (A B : Mat m n R) :
-    transpose (matAdd A B) = matAdd (transpose A) (transpose B) := rfl
+  matAdd (matKron abqcl_P0 (matId N)) (matKron proj1 V)
 
 /-- **One-Clean-Qubit Hadamard Test (`abqcl_dqc1_hadamard_test_trace`)**: preparing
     `|+⟩⟨+| ⊗ I_N`, applying controlled-`V`, and measuring `X ⊗ I_N` yields exactly `Tr(V)`:
@@ -2849,24 +2751,24 @@ theorem abqcl_dqc1_hadamard_test_trace (inv2 : R) (h2 : inv2 + inv2 = 1) {N : Na
       (matMul (matMul (abqcl_ctrl V) (matKron (abqcl_plusProj inv2) (matId N)))
         (transpose (abqcl_ctrl V)))) = matTrace V := by
   unfold abqcl_ctrl
-  rw [abqcl_transpose_matAdd, transpose_matKron, transpose_matKron]
-  simp only [matMul_add_left, matMul_add_right, matKron_mul, abqcl_matTrace_add, matTrace_matKron]
+  rw [transpose_matAdd, transpose_matKron, transpose_matKron]
+  simp only [matMul_add_left, matMul_add_right, matKron_mul, matTrace_add, matTrace_matKron]
   simp only [matMul_id_left, matMul_id_right, transpose_matId]
   have t00 : matTrace (matMul abqcl_X2 (matMul (matMul abqcl_P0 (abqcl_plusProj inv2))
       (transpose abqcl_P0))) = (0 : R) := by
     simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P0, abqcl_plusProj, transpose]
     poly_ring_r
   have t01 : matTrace (matMul abqcl_X2 (matMul (matMul abqcl_P0 (abqcl_plusProj inv2))
-      (transpose abqcl_P1))) = inv2 := by
-    simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P0, abqcl_P1, abqcl_plusProj, transpose]
+      (transpose proj1))) = inv2 := by
+    simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P0, proj1, abqcl_plusProj, transpose]
     poly_ring_r
-  have t10 : matTrace (matMul abqcl_X2 (matMul (matMul abqcl_P1 (abqcl_plusProj inv2))
+  have t10 : matTrace (matMul abqcl_X2 (matMul (matMul proj1 (abqcl_plusProj inv2))
       (transpose abqcl_P0))) = inv2 := by
-    simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P0, abqcl_P1, abqcl_plusProj, transpose]
+    simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P0, proj1, abqcl_plusProj, transpose]
     poly_ring_r
-  have t11 : matTrace (matMul abqcl_X2 (matMul (matMul abqcl_P1 (abqcl_plusProj inv2))
-      (transpose abqcl_P1))) = (0 : R) := by
-    simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P1, abqcl_plusProj, transpose]
+  have t11 : matTrace (matMul abqcl_X2 (matMul (matMul proj1 (abqcl_plusProj inv2))
+      (transpose proj1))) = (0 : R) := by
+    simp [matTrace, matMul, finSum, abqcl_X2, proj1, abqcl_plusProj, transpose]
     poly_ring_r
   rw [t00, t01, t10, t11]
   have htr : matTrace (transpose V) = matTrace V := rfl
@@ -2890,14 +2792,14 @@ open CommRingOps
 
 /-- `M x` and `M^T v` over `𝔽₂`. -/
 def abqcl_graphMul {m : Nat} (M : Fin m → Fin m → Bool) (x : Fin m → Bool) : Fin m → Bool :=
-  fun i => dotBool (M i) x
+  fun i => bitVecDot (M i) x
 
 def abqcl_graphMulT {m : Nat} (M : Fin m → Fin m → Bool) (v : Fin m → Bool) : Fin m → Bool :=
-  fun j => dotBool (fun i => M i j) v
+  fun j => bitVecDot (fun i => M i j) v
 
 theorem abqcl_dot_graphMul {m : Nat} (M : Fin m → Fin m → Bool) (v x : Fin m → Bool) :
-    dotBool v (abqcl_graphMul M x) = dotBool (abqcl_graphMulT M v) x :=
-  f2DotVec_matVec_transpose M v x
+    bitVecDot v (abqcl_graphMul M x) = bitVecDot (abqcl_graphMulT M v) x :=
+  bitVecDot_matVecF2_transpose M v x
 
 /-- Unnormalized Fourier amplitude `∑_x (-1)^{u · x ⊕ v · M x}` of the uniform state on `S_M`
     at frequency `(u, v)`. -/
@@ -2911,8 +2813,8 @@ theorem abqcl_graphFourier_eq {m : Nat} (M : Fin m → Fin m → Bool) (u v : Fi
   congr 1
   funext x
   have h : walshChar v (abqcl_graphMul M x) = walshChar (abqcl_graphMulT M v) x := by
-    rw [walshChar_eq_if_dotBool, walshChar_eq_if_dotBool, dotBool_comm (abqcl_graphMul M x) v,
-      abqcl_dot_graphMul, dotBool_comm]
+    rw [walshChar_eq_if_dotBool, walshChar_eq_if_dotBool, bitVecDot_comm (abqcl_graphMul M x) v,
+      abqcl_dot_graphMul, bitVecDot_comm]
   rw [h, walshChar_mul]
 
 /-- **Dual-subspace Fourier support (`abqcl_dual_subspace_fourier`)**: the Hadamard transform of
@@ -2966,7 +2868,7 @@ theorem abqcl_cubeSum_point : ∀ {m : Nat} (w : Fin m → Bool),
   | m + 1, w => by
       simp only [cubeSum, abqcl_bitEqB_bsnoc w]
       have ih := abqcl_cubeSum_point (fun i : Fin m => w i.castSucc)
-      have hzero : cubeSum (fun _ : Fin m → Bool => (0 : Int)) = 0 := abqcl_cubeSum_zero
+      have hzero : cubeSum (fun _ : Fin m → Bool => (0 : Int)) = 0 := cubeSum_zero_const
       have eT : ∀ b c : Bool, (b && (c == c)) = b := by intro b c; cases b <;> cases c <;> rfl
       have eF : ∀ b c : Bool, (b && (c == !c)) = false := by intro b c; cases b <;> cases c <;> rfl
       cases hw : w (Fin.last m)
@@ -2993,7 +2895,7 @@ theorem abqcl_fYes_count {m : Nat} (M : Fin m → Fin m → Bool) :
     · simp only [Bool.not_false, Bool.and_true, Bool.false_eq_true, ↓reduceIte]
       rw [abqcl_cubeSum_point]; rfl
     · simp only [Bool.not_true, Bool.and_false, Bool.false_eq_true, ↓reduceIte, ↓reduceIte]
-      exact abqcl_cubeSum_zero
+      exact cubeSum_zero_const
   rw [show (fun v => cubeSum (fun u => if abqcl_fYes M u v then (1 : Int) else 0)) =
       fun v => 1 - (if abqcl_bitEqB v (fun _ => false) then 1 else 0) from funext hinner,
     cubeSum_sub, cubeSum_const_one, abqcl_cubeSum_point]
@@ -3035,8 +2937,8 @@ theorem abqcl_dual_subspace_qnc0_exact {m : Nat} (M : Fin m → Fin m → Bool) 
   · unfold abqcl_qnc0AcceptNumer
     simp only [Bool.false_eq_true, ↓reduceIte, Int.mul_zero]
     rw [show (fun _ : Fin m → Bool => cubeSum (fun _ : Fin m → Bool => (0 : Int))) =
-        fun _ => (0 : Int) from funext fun _ => abqcl_cubeSum_zero]
-    exact abqcl_cubeSum_zero
+        fun _ => (0 : Int) from funext fun _ => cubeSum_zero_const]
+    exact cubeSum_zero_const
 
 theorem abqcl_cubeSum_absLe {R : Type} [LinearOrderedCommRing R] :
     ∀ {N : Nat} (g b : (Fin N → Bool) → R), (∀ x, absLe (g x) (b x)) →
@@ -3149,7 +3051,7 @@ theorem abqcl_transpose_matSub {m n : Nat} (A B : Mat m n R) :
     transpose (matSub A B) = matSub (transpose A) (transpose B) := rfl
 
 theorem abqcl_le_of_sub_eq {x y z : R} (h : y - x = z) (hz : le 0 z) : le x y := by
-  rw [le_iff_sub_nonneg_bp, h]; exact hz
+  rw [le_iff_sub_nonneg, h]; exact hz
 
 theorem abqcl_matSub_matKron_id_left {n mC nC : Nat} (B C : Mat mC nC R) :
     matSub (matKron (matId n) B) (matKron (matId n) C) = matKron (matId n) (matSub B C) := by
@@ -3211,20 +3113,6 @@ theorem abqcl_queryProd_orth {D : Nat} : ∀ (T : Nat) (U : Fin T → Mat D D R)
       isOrthogonalMat_mul (hU _) (isOrthogonalMat_mul hD
         (abqcl_queryProd_orth T _ Dor U0 (fun _ => hU _) hD h0))
 
-/-- Append `x` after `f` (a `Fin.snoc` with elementary evaluation lemmas). -/
-def abqcl_finSnoc {α : Type} {T : Nat} (f : Fin T → α) (x : α) : Fin (T + 1) → α :=
-  fun t => if h : t.val < T then f ⟨t.val, h⟩ else x
-
-theorem abqcl_finSnoc_castSucc {α : Type} {T : Nat} (f : Fin T → α) (x : α) (t : Fin T) :
-    abqcl_finSnoc f x t.castSucc = f t := by
-  show (if h : t.val < T then f ⟨t.val, h⟩ else x) = f t
-  simp only [t.isLt, ↓reduceDIte]
-
-theorem abqcl_finSnoc_last {α : Type} {T : Nat} (f : Fin T → α) (x : α) :
-    abqcl_finSnoc f x (Fin.last T) = x := by
-  show (if h : T < T then f ⟨T, h⟩ else x) = x
-  simp only [Nat.lt_irrefl, ↓reduceDIte]
-
 /-- **Telescoping hybrid**: `C(D_Y) - C(I) = ∑_t A_t (D_Y - I) B_t` with orthogonal `A_t, B_t`. -/
 theorem abqcl_queryProd_telescope {D : Nat} :
     ∀ (T : Nat) (U : Fin T → Mat D D R) (DY U0 : Mat D D R),
@@ -3242,14 +3130,14 @@ theorem abqcl_queryProd_telescope {D : Nat} :
       let V := U (Fin.last T)
       let PY := abqcl_queryProd T (fun t => U t.castSucc) DY U0
       let PN := abqcl_queryProd T (fun t => U t.castSucc) (matId D) U0
-      let A' : Fin (T + 1) → Mat D D R := abqcl_finSnoc (fun t => matMul V (A t)) V
-      let B' : Fin (T + 1) → Mat D D R := abqcl_finSnoc B PY
+      let A' : Fin (T + 1) → Mat D D R := finSnoc (fun t => matMul V (A t)) V
+      let B' : Fin (T + 1) → Mat D D R := finSnoc B PY
       refine ⟨A', B', fun t => ?_, fun t => ?_, ?_⟩
-      · simp only [A', abqcl_finSnoc]
+      · simp only [A', finSnoc]
         split
         · exact isOrthogonalMat_mul (hU _) (hA _)
         · exact hU _
-      · simp only [B', abqcl_finSnoc]
+      · simp only [B', finSnoc]
         split
         · exact hB _
         · exact abqcl_queryProd_orth T _ DY U0 (fun _ => hU _) hD h0
@@ -3259,7 +3147,7 @@ theorem abqcl_queryProd_telescope {D : Nat} :
               (matMul (matSub DY (matId D)) (B' t.castSucc))))
               (matMul (A' (Fin.last T)) (matMul (matSub DY (matId D)) (B' (Fin.last T)))) := rfl
         rw [hsplit]
-        simp only [A', B', abqcl_finSnoc_castSucc, abqcl_finSnoc_last]
+        simp only [A', B', finSnoc_castSucc, finSnoc_last]
         rw [matMul_id_left, ← matMul_sub_right]
         have hinner : matSub (matMul DY PY) PN =
             matAdd (matMul (matSub DY (matId D)) PY) (matSub PY PN) := by
@@ -3307,13 +3195,13 @@ theorem abqcl_sum_sq_le {T : Nat} (a : Fin T → R) (K : R) (h : ∀ t, le (a t 
   have hcs := finSum_cauchy_schwarz (fun _ : Fin T => (1 : R)) a
   simp only [one_mul] at hcs
   rw [finSum_one] at hcs
-  refine le_trans hcs (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp T) ?_)
-  have hle := finSum_le_bp (f := fun t => a t * a t) (g := fun _ => K) h
+  refine le_trans hcs (mul_le_mul_of_nonneg_left_bp (natCast_nonneg T) ?_)
+  have hle := finSum_le_finSum (f := fun t => a t * a t) (g := fun _ => K) h
   rwa [finSum_const] at hle
 
 theorem abqcl_add_sq_le (x y : R) :
     le ((x + y) * (x + y)) (natCast 2 * (x * x) + natCast 2 * (y * y)) := by
-  rw [le_iff_sub_nonneg_bp]
+  rw [le_iff_sub_nonneg]
   have h2 : (natCast 2 : R) = 1 + 1 := by
     show natCast (0 + 1 + 1) = (1 : R) + 1
     rw [natCast_succ, natCast_succ, natCast_zero, zero_add]
@@ -3476,8 +3364,8 @@ theorem abqcl_dual_subspace_dqck_T_query_lower_bound {k m d T : Nat}
       abqcl_dqckTraceUnnorm C O (fun _ _ => false) = finSum a + finSum b := by
     show matTrace (matMul O (matMul CY (matMul Pz (transpose CY)))) -
       matTrace (matMul O (matMul CN (matMul Pz (transpose CN)))) = _
-    rw [← matTrace_sub_bp, ← matMul_sub_right, abqcl_conj_diff, hX, matMul_add_right,
-      matTrace_add_bp, matMul_matFinSum_left, matMul_matFinSum_right, matTrace_matFinSum_bp]
+    rw [← matTrace_sub, ← matMul_sub_right, abqcl_conj_diff, hX, matMul_add_right,
+      matTrace_add, matMul_matFinSum_left, matMul_matFinSum_right, matTrace_matFinSum_bp]
     congr 1
     rw [show transpose (matFinSum (fun t => matMul (A t) (matMul Δ (B t)))) =
         matFinSum (fun t => transpose (matMul (A t) (matMul Δ (B t)))) from rfl,
@@ -3522,15 +3410,15 @@ theorem abqcl_dual_subspace_dqck_T_query_lower_bound {k m d T : Nat}
       (isOrthogonalMat_transpose (hB t))
   -- `(∑a + ∑b)^2 ≤ 2 (∑a)^2 + 2 (∑b)^2 ≤ 4 T^2 K`.
   have hbound := le_trans (abqcl_add_sq_le (finSum a) (finSum b))
-    (add_le_add_bp (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp 2) (abqcl_sum_sq_le a K ha))
-      (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp 2) (abqcl_sum_sq_le b K hb)))
+    (add_le_add_ord (mul_le_mul_of_nonneg_left_bp (natCast_nonneg 2) (abqcl_sum_sq_le a K ha))
+      (mul_le_mul_of_nonneg_left_bp (natCast_nonneg 2) (abqcl_sum_sq_le b K hb)))
   rw [← hsplit] at hbound
   have hK : K = natCast (2 ^ k) * ((natCast 4 * (natCast (2 ^ m) - 1)) * natCast d) *
       natCast ((2 ^ m * 2 ^ m) * d) := by
     show frobNormSq Δ * frobNormSq Pz = _
     rw [abqcl_frob_oracleDelta, abqcl_frob_cleanProj]
   rw [hK] at hbound
-  refine le_trans (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp _) hbound) ?_
+  refine le_trans (mul_le_mul_of_nonneg_left_bp (natCast_nonneg _) hbound) ?_
   have h16 : (natCast 16 : R) = natCast 4 * natCast 4 := by
     rw [← natCast_mul]
   have h2 : (natCast 2 : R) + natCast 2 = natCast 4 := by
@@ -3540,10 +3428,10 @@ theorem abqcl_dual_subspace_dqck_T_query_lower_bound {k m d T : Nat}
   refine abqcl_le_of_sub_eq (z := natCast 4 * natCast 4 * natCast (2 ^ k) * (natCast T * natCast T) *
       (natCast (2 ^ m) * natCast (2 ^ m) * natCast d) * (natCast (2 ^ m) * natCast d)) ?_ ?_
   · rw [h16, hN, ← h2]; poly_ring_r
-  · exact mul_nonneg (mul_nonneg (mul_nonneg (mul_nonneg (mul_nonneg (natCast_nonneg_bp 4)
-      (natCast_nonneg_bp 4)) (natCast_nonneg_bp _)) (mul_nonneg (natCast_nonneg_bp T)
-      (natCast_nonneg_bp T))) (mul_nonneg (mul_nonneg (natCast_nonneg_bp _) (natCast_nonneg_bp _))
-      (natCast_nonneg_bp d))) (mul_nonneg (natCast_nonneg_bp _) (natCast_nonneg_bp d))
+  · exact mul_nonneg (mul_nonneg (mul_nonneg (mul_nonneg (mul_nonneg (natCast_nonneg 4)
+      (natCast_nonneg 4)) (natCast_nonneg _)) (mul_nonneg (natCast_nonneg T)
+      (natCast_nonneg T))) (mul_nonneg (mul_nonneg (natCast_nonneg _) (natCast_nonneg _))
+      (natCast_nonneg d))) (mul_nonneg (natCast_nonneg _) (natCast_nonneg d))
 
 end DQCkMultiQueryLowerBound
 
@@ -3658,14 +3546,14 @@ theorem abqcl_hadamard2m_sq (inv2 : R) (h2 : inv2 + inv2 = 1) (m : Nat) :
 /-- Coset oracle permutation `|x, y, z⟩ ↦ |x, y, z ⊕ y ⊕ M x⟩`. -/
 def abqcl_cosetPerm {m : Nat} (M : Fin m → Fin m → Bool) (p : Fin ((2 ^ m * 2 ^ m) * 2 ^ m)) :
     Fin ((2 ^ m * 2 ^ m) * 2 ^ m) :=
-  encodePair ((splitIdx p).1, basisIndex (xorVec (basisBits (splitIdx p).2)
-    (xorVec (basisBits (splitIdx (splitIdx p).1).2)
+  encodePair ((splitIdx p).1, basisIndex (vecXor (basisBits (splitIdx p).2)
+    (vecXor (basisBits (splitIdx (splitIdx p).1).2)
       (abqcl_graphMul M (basisBits (splitIdx (splitIdx p).1).1)))))
 
 theorem abqcl_cosetPerm_invol {m : Nat} (M : Fin m → Fin m → Bool) (p : Fin ((2 ^ m * 2 ^ m) * 2 ^ m)) :
     abqcl_cosetPerm M (abqcl_cosetPerm M p) = p := by
   unfold abqcl_cosetPerm
-  simp only [splitIdx_encodePair, basisBits_basisIndex, xorVec_involutive, basisIndex_basisBits]
+  simp only [splitIdx_encodePair, basisBits_basisIndex, vecXor_cancel_right, basisIndex_basisBits]
   exact encodePair_splitIdx p
 
 /-- Permutation matrix of an involution is orthogonal. -/
@@ -3704,10 +3592,10 @@ theorem abqcl_cosetOracle_orth {m : Nat} (M : Fin m → Fin m → Bool) :
 /-- Output state `(H^{⊗2m} ⊗ I) U_g (H^{⊗2m} ⊗ I) |0^{2m}⟩ |0^m⟩`. -/
 def abqcl_qnc0State (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool) :
     Fin ((2 ^ m * 2 ^ m) * 2 ^ m) → R :=
-  matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
-    (matVec (abqcl_cosetOracle M)
-      (matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
-        (stdKet (encodePair (encodePair (basisIndex (fun _ : Fin m => false),
+  rectMatVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+    (rectMatVec (abqcl_cosetOracle M)
+      (rectMatVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+        (basisVec (encodePair (encodePair (basisIndex (fun _ : Fin m => false),
           basisIndex (fun _ : Fin m => false)), basisIndex (fun _ : Fin m => false))))))
 
 /-- **Output amplitude**: `ψ(u, v, z) = 2^{-2m} (-1)^{v · z} ∑_x (-1)^{u · x ⊕ v · M x}`, so the
@@ -3722,8 +3610,8 @@ theorem abqcl_qnc0State_amp (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool)
   have hb0 : basisBits i0 = fun _ => false := basisBits_basisIndex _
   -- First layer.
   have hφ1 : ∀ (b : Fin (2 ^ m * 2 ^ m)) (z' : Fin (2 ^ m)),
-      matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
-        (stdKet (encodePair (encodePair (i0, i0), i0))) (encodePair (b, z')) =
+      rectMatVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+        (basisVec (encodePair (encodePair (i0, i0), i0))) (encodePair (b, z')) =
         abqcl_invPow inv2 m * (if z' = i0 then 1 else 0) := by
     intro b z'
     rw [matVec_stdKet]
@@ -3731,32 +3619,32 @@ theorem abqcl_qnc0State_amp (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool)
       abqcl_walshChar_zero_right, matId]
     rw [show (1 : Int) * 1 = 1 from rfl, intCast_one, mul_one]
   -- Oracle layer.
-  have hφ2 : ∀ p, matVec (abqcl_cosetOracle M)
-      (matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
-        (stdKet (encodePair (encodePair (i0, i0), i0)))) p =
-      matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
-        (stdKet (encodePair (encodePair (i0, i0), i0))) (abqcl_cosetPerm M p) := by
+  have hφ2 : ∀ p, rectMatVec (abqcl_cosetOracle M)
+      (rectMatVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+        (basisVec (encodePair (encodePair (i0, i0), i0)))) p =
+      rectMatVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+        (basisVec (encodePair (encodePair (i0, i0), i0))) (abqcl_cosetPerm M p) := by
     intro p
-    simp only [matVec, rectMatVec, abqcl_cosetOracle]
+    simp only [rectMatVec, abqcl_cosetOracle]
     rw [finSum_eq_single (abqcl_cosetPerm M p) (fun q hq => by
       have hne : ¬ p = abqcl_cosetPerm M q := fun e => hq (by rw [e, abqcl_cosetPerm_invol])
       simp only [hne, ↓reduceIte, zero_mul])]
     rw [abqcl_cosetPerm_invol]; simp only [↓reduceIte, one_mul]
   -- Last layer.
-  show matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
-    (matVec (abqcl_cosetOracle M) (matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
-      (stdKet (encodePair (encodePair (i0, i0), i0))))) (encodePair (a, z)) = _
+  show rectMatVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+    (rectMatVec (abqcl_cosetOracle M) (rectMatVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+      (basisVec (encodePair (encodePair (i0, i0), i0))))) (encodePair (a, z)) = _
   have hlay : ∀ b : Fin (2 ^ m * 2 ^ m),
-      matVec (abqcl_cosetOracle M) (matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
-        (stdKet (encodePair (encodePair (i0, i0), i0)))) (encodePair (b, z)) =
-      abqcl_invPow inv2 m * (if basisIndex (xorVec (basisBits z)
-        (xorVec (basisBits (splitIdx b).2) (abqcl_graphMul M (basisBits (splitIdx b).1)))) = i0
+      rectMatVec (abqcl_cosetOracle M) (rectMatVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+        (basisVec (encodePair (encodePair (i0, i0), i0)))) (encodePair (b, z)) =
+      abqcl_invPow inv2 m * (if basisIndex (vecXor (basisBits z)
+        (vecXor (basisBits (splitIdx b).2) (abqcl_graphMul M (basisBits (splitIdx b).1)))) = i0
         then 1 else 0) := by
     intro b
     rw [hφ2]; unfold abqcl_cosetPerm; simp only [splitIdx_encodePair]; rw [hφ1]
-  generalize matVec (abqcl_cosetOracle M) (matVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
-    (stdKet (encodePair (encodePair (i0, i0), i0)))) = φ2 at hlay ⊢
-  simp only [matVec, rectMatVec]
+  generalize rectMatVec (abqcl_cosetOracle M) (rectMatVec (matKron (abqcl_hadamard2m inv2 m) (matId (2 ^ m)))
+    (basisVec (encodePair (encodePair (i0, i0), i0)))) = φ2 at hlay ⊢
+  simp only [rectMatVec]
   rw [finSum_prod_encodePair]
   simp only [matKron_encodePair, matId]
   rw [finSum_congr (fun b => finSum_eq_single z (fun z' hz' => by
@@ -3770,17 +3658,17 @@ theorem abqcl_qnc0State_amp (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool)
       finSum (fun b2 : Fin (2 ^ m) =>
         abqcl_invPow inv2 m * intCast (walshChar (basisBits (splitIdx a).1) (basisBits b1) *
           walshChar (basisBits (splitIdx a).2) (basisBits b2)) *
-        (abqcl_invPow inv2 m * (if basisIndex (xorVec (basisBits z)
-          (xorVec (basisBits b2) (abqcl_graphMul M (basisBits b1)))) = i0 then 1 else 0))) =
+        (abqcl_invPow inv2 m * (if basisIndex (vecXor (basisBits z)
+          (vecXor (basisBits b2) (abqcl_graphMul M (basisBits b1)))) = i0 then 1 else 0))) =
       abqcl_invPow inv2 m * abqcl_invPow inv2 m *
         (intCast (walshChar (basisBits (splitIdx a).2) (basisBits z)) *
           intCast (walshChar (basisBits (splitIdx a).1) (basisBits b1) *
             walshChar (basisBits (splitIdx a).2) (abqcl_graphMul M (basisBits b1)))) := by
     intro b1
-    let w := xorVec (basisBits z) (abqcl_graphMul M (basisBits b1))
+    let w := vecXor (basisBits z) (abqcl_graphMul M (basisBits b1))
     rw [finSum_eq_single (basisIndex w) (fun b2 hb2 => by
-      have hne : ¬ basisIndex (xorVec (basisBits z)
-          (xorVec (basisBits b2) (abqcl_graphMul M (basisBits b1)))) = i0 := by
+      have hne : ¬ basisIndex (vecXor (basisBits z)
+          (vecXor (basisBits b2) (abqcl_graphMul M (basisBits b1)))) = i0 := by
         intro e
         apply hb2
         have he := congrArg basisBits e
@@ -3788,7 +3676,7 @@ theorem abqcl_qnc0State_amp (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool)
         rw [← basisIndex_basisBits b2]
         congr 1; funext k
         have hk := congrFun he k
-        simp only [xorVec, vecXor, w] at hk ⊢
+        simp only [vecXor, w] at hk ⊢
         revert hk
         generalize basisBits z k = p
         generalize basisBits b2 k = q
@@ -3796,11 +3684,11 @@ theorem abqcl_qnc0State_amp (inv2 : R) {m : Nat} (M : Fin m → Fin m → Bool)
         revert p q r
         decide
       simp only [hne, ↓reduceIte, mul_zero])]
-    have hpos : basisIndex (xorVec (basisBits z)
-        (xorVec (basisBits (basisIndex w)) (abqcl_graphMul M (basisBits b1)))) = i0 := by
+    have hpos : basisIndex (vecXor (basisBits z)
+        (vecXor (basisBits (basisIndex w)) (abqcl_graphMul M (basisBits b1)))) = i0 := by
       rw [basisBits_basisIndex]
       congr 1; funext k
-      simp only [xorVec, vecXor, w]
+      simp only [vecXor, w]
       cases basisBits z k <;> cases abqcl_graphMul M (basisBits b1) k <;> rfl
     rw [hpos, basisBits_basisIndex]
     simp only [↓reduceIte, mul_one]
@@ -3978,25 +3866,25 @@ theorem abqcl_P0_mul_P0 : matMul (abqcl_P0 (R := R)) abqcl_P0 = abqcl_P0 := by
   rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
     simp [matMul, finSum, abqcl_P0] <;> poly_ring_r
 
-theorem abqcl_P1_mul_P1 : matMul (abqcl_P1 (R := R)) abqcl_P1 = abqcl_P1 := by
+theorem abqcl_P1_mul_P1 : matMul (proj1 (R := R)) proj1 = proj1 := by
   funext i j
   rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
-    simp [matMul, finSum, abqcl_P1] <;> poly_ring_r
+    simp [matMul, finSum, proj1] <;> poly_ring_r
 
-theorem abqcl_P0_mul_P1 : matMul (abqcl_P0 (R := R)) abqcl_P1 = fun _ _ => 0 := by
+theorem abqcl_P0_mul_P1 : matMul (abqcl_P0 (R := R)) proj1 = fun _ _ => 0 := by
   funext i j
   rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
-    simp [matMul, finSum, abqcl_P0, abqcl_P1] <;> poly_ring_r
+    simp [matMul, finSum, abqcl_P0, proj1] <;> poly_ring_r
 
-theorem abqcl_P1_mul_P0 : matMul (abqcl_P1 (R := R)) abqcl_P0 = fun _ _ => 0 := by
+theorem abqcl_P1_mul_P0 : matMul (proj1 (R := R)) abqcl_P0 = fun _ _ => 0 := by
   funext i j
   rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
-    simp [matMul, finSum, abqcl_P0, abqcl_P1] <;> poly_ring_r
+    simp [matMul, finSum, abqcl_P0, proj1] <;> poly_ring_r
 
-theorem abqcl_P0_add_P1 : matAdd (abqcl_P0 (R := R)) abqcl_P1 = matId 2 := by
+theorem abqcl_P0_add_P1 : matAdd (abqcl_P0 (R := R)) proj1 = matId 2 := by
   funext i j
   rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
-    simp [matAdd, abqcl_P0, abqcl_P1, matId] <;> poly_ring_r
+    simp [matAdd, abqcl_P0, proj1, matId] <;> poly_ring_r
 
 theorem abqcl_ctrl_mul {N : Nat} (W X : Mat N N R) :
     matMul (abqcl_ctrl W) (abqcl_ctrl X) = abqcl_ctrl (matMul W X) := by
@@ -4009,11 +3897,11 @@ theorem abqcl_ctrl_mul {N : Nat} (W X : Mat N N R) :
 theorem abqcl_transpose_ctrl {N : Nat} (W : Mat N N R) :
     transpose (abqcl_ctrl W) = abqcl_ctrl (transpose W) := by
   unfold abqcl_ctrl
-  rw [abqcl_transpose_matAdd, transpose_matKron, transpose_matKron, transpose_matId]
+  rw [transpose_matAdd, transpose_matKron, transpose_matKron, transpose_matId]
   have h0 : transpose (abqcl_P0 (R := R)) = abqcl_P0 := by
     funext i j
     rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;> rfl
-  have h1 : transpose (abqcl_P1 (R := R)) = abqcl_P1 := by
+  have h1 : transpose (proj1 (R := R)) = proj1 := by
     funext i j
     rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;> rfl
   rw [h0, h1]
@@ -4049,7 +3937,7 @@ def abqcl_stinespringBlock {De Ds : Nat} (V : Mat (De * Ds) (De * Ds) R) (e0 : F
 theorem abqcl_lcu_eq {N : Nat} (s : R) (V : Mat N N R) :
     abqcl_lcu s V =
       matAdd (matKron (matMul (abqcl_had2 s) (matMul abqcl_P0 (abqcl_had2 s))) (matId N))
-        (matKron (matMul (abqcl_had2 s) (matMul abqcl_P1 (abqcl_had2 s))) (matNeg V)) := by
+        (matKron (matMul (abqcl_had2 s) (matMul proj1 (abqcl_had2 s))) (matNeg V)) := by
   unfold abqcl_lcu abqcl_ctrl
   rw [matMul_add_left, matMul_add_right, matKron_mul, matKron_mul, matKron_mul, matKron_mul,
     matMul_id_left, matMul_id_left, matMul_id_right, matMul_id_left]
@@ -4063,8 +3951,8 @@ theorem abqcl_lcu_block_zero (inv2 s : R) (hs : s * s = inv2) {N : Nat} (V : Mat
   simp only [matAdd, matKron_encodePair, matNeg]
   have e0 : matMul (abqcl_had2 s) (matMul abqcl_P0 (abqcl_had2 s)) (0 : Fin 2) (0 : Fin 2) = inv2 := by
     simp [matMul, finSum, abqcl_had2, abqcl_P0]; rw [← hs]; poly_ring_r
-  have e1 : matMul (abqcl_had2 s) (matMul abqcl_P1 (abqcl_had2 s)) (0 : Fin 2) (0 : Fin 2) = inv2 := by
-    simp [matMul, finSum, abqcl_had2, abqcl_P1]; rw [← hs]; poly_ring_r
+  have e1 : matMul (abqcl_had2 s) (matMul proj1 (abqcl_had2 s)) (0 : Fin 2) (0 : Fin 2) = inv2 := by
+    simp [matMul, finSum, abqcl_had2, proj1]; rw [← hs]; poly_ring_r
   rw [e0, e1]; poly_ring_r
 
 /-- **Stinespring LCU Block Encoding (`abqcl_stinespring_lcu_block_encoding_unitary_and_exact`)**:
@@ -4191,7 +4079,7 @@ theorem abqcl_cubeSum_le_const : ∀ {k : Nat} (f : (Fin k → Bool) → R) (B :
       rw [intCast_one, one_mul]; exact h _
   | k + 1, f, B, h => by
       simp only [cubeSum]
-      have hs := add_le_add_bp (abqcl_cubeSum_le_const (fun x => f (bsnoc x false)) B (fun _ => h _))
+      have hs := add_le_add_ord (abqcl_cubeSum_le_const (fun x => f (bsnoc x false)) B (fun _ => h _))
         (abqcl_cubeSum_le_const (fun x => f (bsnoc x true)) B (fun _ => h _))
       rw [Int.pow_succ, intCast_mul, abqcl_intCast_two]
       refine le_trans hs (Or.inr ?_)
@@ -4272,7 +4160,7 @@ def AbqclWalkReducedBQCL.gap {k m d L T cWalk : Nat} (B : AbqclWalkReducedBQCL R
 
 theorem abqcl_sq_le_sq_of_le {a b : R} (ha : le 0 a) (hab : le a b) : le (a * a) (b * b) :=
   le_trans (mul_le_mul_of_nonneg_left_bp ha hab)
-    (mul_le_mul_of_nonneg_right_bp hab (le_trans ha hab))
+    (mul_le_mul_of_nonneg_right_ord hab (le_trans ha hab))
 
 /-- A `T`-query `DQC_k^O` circuit cannot reach unnormalized gap `Δ · 2^{2m} d` once
     `16 · 2^k T^2 (2^{2m} d)^2 < 2^m (Δ · 2^{2m} d)^2`, for every catalyst dimension `d`. -/
@@ -4286,17 +4174,17 @@ theorem abqcl_dqck_gap_unreachable {k m d T : Nat} (M : Fin m → Fin m → Bool
     ¬ le (Δ * natCast ((2 ^ m * 2 ^ m) * d))
       (abqcl_dqckTraceUnnorm C O (abqcl_fYes M) - abqcl_dqckTraceUnnorm C O (fun _ _ => false)) := by
   intro h
-  have hsq := abqcl_sq_le_sq_of_le (mul_nonneg hΔ (natCast_nonneg_bp _)) h
+  have hsq := abqcl_sq_le_sq_of_le (mul_nonneg hΔ (natCast_nonneg _)) h
   have hlb := abqcl_dual_subspace_dqck_T_query_lower_bound M C O hO
   exact lt_irrefl _ (lt_of_lt_of_le hcount
-    (le_trans (mul_le_mul_of_nonneg_left_bp (natCast_nonneg_bp _) hsq) hlb))
+    (le_trans (mul_le_mul_of_nonneg_left_bp (natCast_nonneg _) hsq) hlb))
 
 theorem abqcl_natCast_sq_mono {a b : Nat} (h : a ≤ b) :
     le ((natCast a : R) * natCast a) (natCast b * natCast b) := by
   obtain ⟨e, he⟩ := Nat.exists_eq_add_of_le (Nat.mul_le_mul h h)
-  rw [← natCast_mul, ← natCast_mul, he, natCast_add, le_iff_sub_nonneg_bp,
+  rw [← natCast_mul, ← natCast_mul, he, natCast_add, le_iff_sub_nonneg,
     show natCast (a * a) + natCast e - natCast (a * a) = (natCast e : R) by poly_ring_r]
-  exact natCast_nonneg_bp e
+  exact natCast_nonneg e
 
 /-- **`QNC^{0,O} ⊈ DQC_k^O ∪ walk-reduced BQCL_{EPR,ε}^O` on Dual-Subspace
     (`abqcl_dual_subspace_qnc0_separates_from_dqck_and_walk_reduced_bqcl`)**: fix `k, m, d`, a
@@ -4332,10 +4220,10 @@ theorem abqcl_dual_subspace_qnc0_separates_from_dqck_and_walk_reduced_bqcl (inv2
     have hT : T ≤ cWalk * L * T := by
       calc T = 1 * T := (Nat.one_mul T).symm
         _ ≤ cWalk * L * T := Nat.mul_le_mul_right T hcL
-    refine mul_le_mul_of_nonneg_right_bp
-      (mul_le_mul_of_nonneg_left_bp (mul_nonneg (natCast_nonneg_bp _) (natCast_nonneg_bp _))
+    refine mul_le_mul_of_nonneg_right_ord
+      (mul_le_mul_of_nonneg_left_bp (mul_nonneg (natCast_nonneg _) (natCast_nonneg _))
         (abqcl_natCast_sq_mono hT))
-      (mul_nonneg (natCast_nonneg_bp _) (natCast_nonneg_bp _))
+      (mul_nonneg (natCast_nonneg _) (natCast_nonneg _))
   · exact abqcl_dqck_gap_unreachable M B.walk B.obs B.obs_orth Δ hΔ hcount
 
 end DualSubspaceWalkReducedSeparation

@@ -36,94 +36,10 @@ namespace PvPCore
 open CommRingOps LinearOrderedCommRing
 
 -- ============================================================================
--- Section 1: Constructive Exact Rationals (robpk_Rat) and Batch Summation
+-- Section 1: Constructive Exact Rationals (ExactRat) and Batch Summation
 -- ============================================================================
 
-private theorem robpk_int_mul_self_nonneg (a : Int) : 0 ≤ a * a := by
-  by_cases ha : 0 ≤ a
-  · exact Int.mul_nonneg ha ha
-  · have h1 : 0 ≤ (-a) * (-a) := Int.mul_nonneg (by omega) (by omega)
-    have h2 : (-a) * (-a) = a * a := by poly_ring_r
-    omega
-
-private theorem robpk_natCast_int_eq (n : Nat) : (natCast n : Int) = (n : Int) := by
-  induction n with
-  | zero => rfl
-  | succ k ih =>
-      rw [natCast_succ, ih]; omega
-
-private theorem robpk_intCast_int_eq (a : Int) : (intCast a : Int) = a := by
-  cases a with
-  | ofNat n => exact robpk_natCast_int_eq n
-  | negSucc n =>
-      show -(natCast (n + 1) : Int) = Int.negSucc n
-      rw [robpk_natCast_int_eq]; omega
-
-private theorem robpk_cubeSum_finSum_comm {R : Type} [CommRingOps R] {a : Nat} :
-    {v : Nat} → (F : (Fin v → Bool) → Fin a → R) →
-    cubeSum (fun y => finSum (fun k => F y k)) = finSum (fun k => cubeSum (fun y => F y k))
-  | 0, _ => rfl
-  | _ + 1, F => by
-      simp only [cubeSum]
-      rw [robpk_cubeSum_finSum_comm (fun y k => F (bsnoc y false) k),
-          robpk_cubeSum_finSum_comm (fun y k => F (bsnoc y true) k), ← finSum_add]
-
--- Exact rational field `robpk_Rat` re-exported from `PvPCore.ExactRat`
-abbrev robpk_RatRep := ExactRatRep
-abbrev robpk_RatRep.equiv := ExactRatRep.equiv
-abbrev robpk_ratRepSetoid := exactRatRepSetoid
-abbrev robpk_Rat := ExactRat
-abbrev robpk_ratMk := exactRatMk
-abbrev robpk_ratOfInt := exactRatOfInt
-abbrev robpk_ratDiv := exactRatDiv
-abbrev robpk_ratInv := exactRatInv
-
-theorem robpk_ratMk_lt_iff (x y : robpk_RatRep) :
-    (robpk_ratMk x < robpk_ratMk y) ↔ (x.num * y.den < y.num * x.den) :=
-  exactRatMk_lt_iff x y
-
-theorem robpk_ratOfInt_eq_intCast (a : Int) : robpk_ratOfInt a = (intCast a : robpk_Rat) :=
-  exactRatOfInt_eq_intCast a
-
-theorem robpk_rat_mul_inv_cancel {q : robpk_Rat} (hq : q ≠ 0) : q * robpk_ratInv q = 1 :=
-  exactRat_mul_inv_cancel hq
-
-theorem robpk_ratDiv_mul_cancel (a b : Int) (hb : b ≠ 0) :
-    robpk_ratOfInt b * robpk_ratDiv a b hb = robpk_ratOfInt a :=
-  exactRatDiv_mul_cancel a b hb
-
-theorem robpk_ratDiv_eq_mul_inv (a b : Int) (hb : b ≠ 0) :
-    robpk_ratDiv a b hb = robpk_ratOfInt a * robpk_ratInv (robpk_ratOfInt b) :=
-  exactRatDiv_eq_mul_inv a b hb
-
-theorem robpk_ratOfInt_pos {a : Int} (ha : 0 < a) : (0 : robpk_Rat) < robpk_ratOfInt a :=
-  exactRatOfInt_pos ha
-
-theorem robpk_ratOfInt_nonneg {a : Int} (ha : 0 ≤ a) : le (0 : robpk_Rat) (robpk_ratOfInt a) :=
-  exactRatOfInt_nonneg ha
-
-theorem robpk_ratDiv_nonneg {a b : Int} (ha : 0 ≤ a) (hb : 0 < b) :
-    le (0 : robpk_Rat) (robpk_ratDiv a b (Int.ne_of_gt hb)) :=
-  exactRatDiv_nonneg ha hb
-
-theorem robpk_ratOfInt_mul (a b : Int) :
-    robpk_ratOfInt (a * b) = robpk_ratOfInt a * robpk_ratOfInt b :=
-  exactRatOfInt_mul a b
-
-theorem robpk_ratOfInt_add (a b : Int) :
-    robpk_ratOfInt (a + b) = robpk_ratOfInt a + robpk_ratOfInt b :=
-  exactRatOfInt_add a b
-
-theorem robpk_ratInv_pos {q : robpk_Rat} (hq : (0 : robpk_Rat) < q) : (0 : robpk_Rat) < robpk_ratInv q :=
-  exactRatInv_pos hq
-
 -- Polymorphic ordered-ring helpers over `cubeSum`
-
-theorem robpk_cubeSum_nonneg {R : Type} [LinearOrderedCommRing R] :
-    {n : Nat} → {F : (Fin n → Bool) → R} → (∀ x, le 0 (F x)) → le 0 (cubeSum F)
-  | 0, _, h => h _
-  | _ + 1, _, h => add_nonneg (robpk_cubeSum_nonneg (fun x => h (bsnoc x false)))
-                              (robpk_cubeSum_nonneg (fun x => h (bsnoc x true)))
 
 theorem robpk_cubeSum_mono {R : Type} [LinearOrderedCommRing R] {n : Nat}
     {F G : (Fin n → Bool) → R} (h : ∀ x, le (F x) (G x)) : le (cubeSum F) (cubeSum G) := by
@@ -132,7 +48,7 @@ theorem robpk_cubeSum_mono {R : Type} [LinearOrderedCommRing R] {n : Nat}
     rw [sub_eq_add_neg, ← cubeSum_neg, ← cubeSum_add]
     congr 1; funext x; exact (sub_eq_add_neg _ _).symm
   rw [hsub]
-  exact robpk_cubeSum_nonneg (fun x => (le_iff_sub_nonneg _ _).mp (h x))
+  exact cubeSum_nonneg_ord (fun x => (le_iff_sub_nonneg _ _).mp (h x))
 
 theorem robpk_cubeSum_const {R : Type} [CommRingOps R] :
     (n : Nat) → (c : R) → cubeSum (fun _ : Fin n → Bool => c) = intCast ((2 ^ n : Nat) : Int) * c
@@ -148,25 +64,13 @@ theorem robpk_cubeSum_const {R : Type} [CommRingOps R] :
 
 -- Constructive finite batch summation over `Fin B → (Fin n → Bool)`
 
-/-- Append an element `y` at the last position of a length-`B` tuple `ys : Fin B → α`. -/
-def robpk_vecSnoc {α : Type} {B : Nat} (ys : Fin B → α) (y : α) : Fin (B + 1) → α :=
-  fun i => if h : i.val < B then ys ⟨i.val, h⟩ else y
-
-theorem robpk_vecSnoc_castSucc {α : Type} {B : Nat} (ys : Fin B → α) (y : α) (j : Fin B) :
-    robpk_vecSnoc ys y j.castSucc = ys j := by
-  unfold robpk_vecSnoc; simp [j.isLt]
-
-theorem robpk_vecSnoc_last {α : Type} {B : Nat} (ys : Fin B → α) (y : α) :
-    robpk_vecSnoc ys y (Fin.last B) = y := by
-  unfold robpk_vecSnoc; simp
-
 /-- Constructive sum over all `2^(n * B)` batches `Fin B → (Fin n → Bool)` over any `CommRingOps R`. -/
 def robpk_batchSum {R : Type} [CommRingOps R] {n : Nat} :
     {B : Nat} → ((Fin B → (Fin n → Bool)) → R) → R
   | 0, F => F (fun k => k.elim0)
   | _ + 1, F =>
       cubeSum (fun y : Fin n → Bool =>
-        robpk_batchSum (fun ys => F (robpk_vecSnoc ys y)))
+        robpk_batchSum (fun ys => F (finSnoc ys y)))
 
 /-- Product weight `∏_{j=0}^{B-1} p(ys_j)` of a batch under a single-sample weight `p`. -/
 def robpk_batchWeight {R : Type} [CommRingOps R] {n B : Nat}
@@ -179,10 +83,10 @@ theorem robpk_batchSum_add {R : Type} [CommRingOps R] {n : Nat} :
   | 0, _, _ => rfl
   | _ + 1, F, G => by
       simp only [robpk_batchSum]
-      have h : (fun y : Fin n → Bool => robpk_batchSum (fun ys => F (robpk_vecSnoc ys y) + G (robpk_vecSnoc ys y))) =
-          (fun y => robpk_batchSum (fun ys => F (robpk_vecSnoc ys y)) +
-                    robpk_batchSum (fun ys => G (robpk_vecSnoc ys y))) :=
-        funext fun y => robpk_batchSum_add (fun ys => F (robpk_vecSnoc ys y)) (fun ys => G (robpk_vecSnoc ys y))
+      have h : (fun y : Fin n → Bool => robpk_batchSum (fun ys => F (finSnoc ys y) + G (finSnoc ys y))) =
+          (fun y => robpk_batchSum (fun ys => F (finSnoc ys y)) +
+                    robpk_batchSum (fun ys => G (finSnoc ys y))) :=
+        funext fun y => robpk_batchSum_add (fun ys => F (finSnoc ys y)) (fun ys => G (finSnoc ys y))
       rw [h, cubeSum_add]
 
 theorem robpk_batchSum_mul_left {R : Type} [CommRingOps R] {n : Nat} :
@@ -191,9 +95,9 @@ theorem robpk_batchSum_mul_left {R : Type} [CommRingOps R] {n : Nat} :
   | 0, _, _ => rfl
   | _ + 1, c, F => by
       simp only [robpk_batchSum]
-      have h : (fun y : Fin n → Bool => robpk_batchSum (fun ys => c * F (robpk_vecSnoc ys y))) =
-          (fun y => c * robpk_batchSum (fun ys => F (robpk_vecSnoc ys y))) :=
-        funext fun y => robpk_batchSum_mul_left c (fun ys => F (robpk_vecSnoc ys y))
+      have h : (fun y : Fin n → Bool => robpk_batchSum (fun ys => c * F (finSnoc ys y))) =
+          (fun y => c * robpk_batchSum (fun ys => F (finSnoc ys y))) :=
+        funext fun y => robpk_batchSum_mul_left c (fun ys => F (finSnoc ys y))
       rw [h, cubeSum_mul_left]
 
 theorem robpk_batchSum_neg {R : Type} [CommRingOps R] {n : Nat} :
@@ -202,16 +106,16 @@ theorem robpk_batchSum_neg {R : Type} [CommRingOps R] {n : Nat} :
   | 0, _ => rfl
   | _ + 1, F => by
       simp only [robpk_batchSum]
-      have h : (fun y : Fin n → Bool => robpk_batchSum (fun ys => -F (robpk_vecSnoc ys y))) =
-          (fun y => -robpk_batchSum (fun ys => F (robpk_vecSnoc ys y))) :=
-        funext fun y => robpk_batchSum_neg (fun ys => F (robpk_vecSnoc ys y))
+      have h : (fun y : Fin n → Bool => robpk_batchSum (fun ys => -F (finSnoc ys y))) =
+          (fun y => -robpk_batchSum (fun ys => F (finSnoc ys y))) :=
+        funext fun y => robpk_batchSum_neg (fun ys => F (finSnoc ys y))
       rw [h, cubeSum_neg]
 
 theorem robpk_batchSum_nonneg {R : Type} [LinearOrderedCommRing R] {n : Nat} :
     {B : Nat} → {F : (Fin B → (Fin n → Bool)) → R} →
     (∀ ys, le 0 (F ys)) → le 0 (robpk_batchSum F)
   | 0, _, h => h _
-  | _ + 1, _, h => robpk_cubeSum_nonneg (fun y => robpk_batchSum_nonneg (fun ys => h (robpk_vecSnoc ys y)))
+  | _ + 1, _, h => cubeSum_nonneg_ord (fun y => robpk_batchSum_nonneg (fun ys => h (finSnoc ys y)))
 
 theorem robpk_batchSum_mono {R : Type} [LinearOrderedCommRing R] {n B : Nat}
     {F G : (Fin B → (Fin n → Bool)) → R} (h : ∀ ys, le (F ys) (G ys)) :
@@ -231,16 +135,16 @@ theorem robpk_batchSum_weight {R : Type} [CommRingOps R] {n : Nat}
       simp only [robpk_batchSum, robpk_batchWeight]
       have hstep : ∀ y : Fin n → Bool,
           robpk_batchSum (fun ys : Fin B → (Fin n → Bool) =>
-            finProd (fun j : Fin (B + 1) => p (robpk_vecSnoc ys y j))) =
+            finProd (fun j : Fin (B + 1) => p (finSnoc ys y j))) =
           p y * robpk_batchSum (robpk_batchWeight p (B := B)) := by
         intro y
         have hrew : (fun ys : Fin B → (Fin n → Bool) =>
-            finProd (fun j : Fin (B + 1) => p (robpk_vecSnoc ys y j))) =
+            finProd (fun j : Fin (B + 1) => p (finSnoc ys y j))) =
             (fun ys => p y * robpk_batchWeight p ys) := by
           funext ys
-          simp only [finProd, robpk_vecSnoc_last, robpk_batchWeight]
-          have hpre : (fun j : Fin B => p (robpk_vecSnoc ys y j.castSucc)) = (fun j => p (ys j)) :=
-            funext fun j => by rw [robpk_vecSnoc_castSucc]
+          simp only [finProd, finSnoc_last, robpk_batchWeight]
+          have hpre : (fun j : Fin B => p (finSnoc ys y j.castSucc)) = (fun j => p (ys j)) :=
+            funext fun j => by rw [finSnoc_castSucc]
           rw [hpre, mul_comm]
         rw [hrew, robpk_batchSum_mul_left]
       simp only [hstep, robpk_batchSum_weight p B, cubeSum_mul_right]
@@ -260,7 +164,7 @@ theorem robpk_batchSum_const_one (n B : Nat) :
     robpk_batchSum (R := Int) (n := n) (B := B) (fun _ => (1 : Int)) = ((2 ^ (n * B) : Nat) : Int) := by
   have h1 : (fun _ : Fin B → (Fin n → Bool) => (1 : Int)) = robpk_batchWeight (fun _ => (1 : Int)) :=
     funext fun ys => (robpk_batchWeight_const_one (R := Int) B ys).symm
-  rw [h1, robpk_batchSum_weight, robpk_cubeSum_const n (1 : Int), mul_one, robpk_intCast_int_eq]
+  rw [h1, robpk_batchSum_weight, robpk_cubeSum_const n (1 : Int), mul_one, CommRingOps.intCast_int]
   have hpow : ∀ k : Nat, npow (((2 ^ n : Nat) : Int)) k = ((2 ^ (n * k) : Nat) : Int) := by
     intro k; induction k with
     | zero => rw [Nat.mul_zero]; rfl
@@ -287,9 +191,9 @@ theorem robpk_iid_centered_batch_sq {R : Type} [CommRingOps R] {n : Nat}
       simp only [robpk_batchSum]
       have hinner : ∀ y : Fin n → Bool,
           robpk_batchSum (fun ys : Fin B → (Fin n → Bool) =>
-            robpk_batchWeight p (robpk_vecSnoc ys y) *
-              (finSum (fun j : Fin (B + 1) => D (robpk_vecSnoc ys y j)) *
-               finSum (fun j : Fin (B + 1) => D (robpk_vecSnoc ys y j)))) =
+            robpk_batchWeight p (finSnoc ys y) *
+              (finSum (fun j : Fin (B + 1) => D (finSnoc ys y j)) *
+               finSum (fun j : Fin (B + 1) => D (finSnoc ys y j)))) =
           p y * robpk_batchSum (fun ys : Fin B → (Fin n → Bool) => robpk_batchWeight p ys *
                   (finSum (fun j : Fin B => D (ys j)) * finSum (fun j : Fin B => D (ys j)))) +
           (p y * D y) * robpk_batchSum (fun ys : Fin B → (Fin n → Bool) => robpk_batchWeight p ys *
@@ -297,24 +201,24 @@ theorem robpk_iid_centered_batch_sq {R : Type} [CommRingOps R] {n : Nat}
           (p y * (D y * D y)) * robpk_batchSum (robpk_batchWeight p (B := B)) := by
         intro y
         have hrew : (fun ys : Fin B → (Fin n → Bool) =>
-            robpk_batchWeight p (robpk_vecSnoc ys y) *
-              (finSum (fun j : Fin (B + 1) => D (robpk_vecSnoc ys y j)) *
-               finSum (fun j : Fin (B + 1) => D (robpk_vecSnoc ys y j)))) =
+            robpk_batchWeight p (finSnoc ys y) *
+              (finSum (fun j : Fin (B + 1) => D (finSnoc ys y j)) *
+               finSum (fun j : Fin (B + 1) => D (finSnoc ys y j)))) =
             (fun ys =>
               (p y * (robpk_batchWeight p ys * (finSum (fun j => D (ys j)) * finSum (fun j => D (ys j)))) +
                (p y * D y) * (robpk_batchWeight p ys * ((1 + 1) * finSum (fun j => D (ys j))))) +
               (p y * (D y * D y)) * robpk_batchWeight p ys) := by
           funext ys
-          have hw : robpk_batchWeight p (robpk_vecSnoc ys y) = p y * robpk_batchWeight p ys := by
-            unfold robpk_batchWeight; simp only [finProd, robpk_vecSnoc_last]
-            have hpre : (fun j : Fin B => p (robpk_vecSnoc ys y j.castSucc)) = (fun j => p (ys j)) :=
-              funext fun j => by rw [robpk_vecSnoc_castSucc]
+          have hw : robpk_batchWeight p (finSnoc ys y) = p y * robpk_batchWeight p ys := by
+            unfold robpk_batchWeight; simp only [finProd, finSnoc_last]
+            have hpre : (fun j : Fin B => p (finSnoc ys y j.castSucc)) = (fun j => p (ys j)) :=
+              funext fun j => by rw [finSnoc_castSucc]
             rw [hpre, mul_comm]
-          have hs : finSum (fun j : Fin (B + 1) => D (robpk_vecSnoc ys y j)) =
+          have hs : finSum (fun j : Fin (B + 1) => D (finSnoc ys y j)) =
               finSum (fun j : Fin B => D (ys j)) + D y := by
-            simp only [finSum, robpk_vecSnoc_last]
-            have hpre : (fun j : Fin B => D (robpk_vecSnoc ys y j.castSucc)) = (fun j => D (ys j)) :=
-              funext fun j => by rw [robpk_vecSnoc_castSucc]
+            simp only [finSum, finSnoc_last]
+            have hpre : (fun j : Fin B => D (finSnoc ys y j.castSucc)) = (fun j => D (ys j)) :=
+              funext fun j => by rw [finSnoc_castSucc]
             rw [hpre]
           rw [hw, hs]; poly_ring_r
         rw [hrew, robpk_batchSum_add, robpk_batchSum_add,
@@ -394,11 +298,11 @@ theorem robpk_walsh_eq_transfer_prod {n w : Nat} (P : ROBP n w) (α : Fin n → 
     boolWalshInt P.eval α =
       finSum (fun t : Fin w => robpk_walshTransferProd P α P.start t * bsign (P.accept t)) := by
   rw [robpk_walshTransferProd_eq_weightedProd]
-  have hphase : ∀ b : Bool, bsign b = (phaseR b : Int) := fun b => by cases b <;> rfl
+  have hphase : ∀ b : Bool, bsign b = (signR b : Int) := fun b => by cases b <;> rfl
   have h1 : finSum (fun t : Fin w =>
       robpWeightedProd (R := Int) P (robpk_walshWeight α) P.start t * bsign (P.accept t)) =
       finSum (fun t : Fin w =>
-      robpWeightedProd (R := Int) P (robpk_walshWeight α) P.start t * (phaseR (P.accept t) : Int)) := by
+      robpWeightedProd (R := Int) P (robpk_walshWeight α) P.start t * (signR (P.accept t) : Int)) := by
     apply finSum_congr; intro t; rw [hphase]
   rw [h1, ← robpWeightedSum_eq_prod (R := Int) P (robpk_walshWeight α)]
   unfold boolWalshInt
@@ -431,32 +335,6 @@ theorem robpk_permuted_walsh_eq_transfer_prod {n w : Nat}
     rw [hx, hdot]
   rw [hperm, robpk_walsh_eq_transfer_prod]
 
-/-- Helper: `intAbs` satisfies the triangle inequality. -/
-theorem robpk_intAbs_add_le (a b : Int) : intAbs (a + b) ≤ intAbs a + intAbs b :=
-  intAbs_add_le a b
-
-/-- Helper: `intAbs` is multiplicative. -/
-theorem robpk_intAbs_mul (a b : Int) : intAbs (a * b) = intAbs a * intAbs b :=
-  intAbs_mul a b
-
-private theorem robpk_finSum_intAbs_le :
-    {m : Nat} → (f : Fin m → Int) → intAbs (finSum f) ≤ finSum (fun i => intAbs (f i))
-  | 0, _ => Int.le_refl 0
-  | m + 1, f => by
-      simp only [finSum]
-      have htri := robpk_intAbs_add_le (finSum (fun i : Fin m => f i.castSucc)) (f (Fin.last m))
-      have hih := robpk_finSum_intAbs_le (fun i : Fin m => f i.castSucc)
-      exact Int.le_trans htri (Int.add_le_add_right hih _)
-
-private theorem robpk_finSum_le_of_pointwise :
-    {m : Nat} → {f g : Fin m → Int} → (∀ i, f i ≤ g i) → finSum f ≤ finSum g
-  | 0, _, _, _ => Int.le_refl 0
-  | m + 1, _, _, h => by
-      simp only [finSum]
-      have h1 := robpk_finSum_le_of_pointwise (fun i : Fin m => h i.castSucc)
-      have h2 := h (Fin.last m)
-      omega
-
 /-- Row-L1 bound on `robpk_walshTransferProd`: every row sums in absolute value to at most `2^n`,
     certifying that every intermediate entry fits in signed `(n + 2)`-bit arithmetic. -/
 theorem robpk_walshTransferProd_row_l1_le :
@@ -477,7 +355,7 @@ theorem robpk_walshTransferProd_row_l1_le :
               intAbs (robpk_walshLayerMat P α (Fin.last n) m t)) := by
         intro t
         simp only [robpk_walshTransferProd, matMul]
-        have htri := robpk_finSum_intAbs_le (fun m : Fin w =>
+        have htri := finSum_intAbs_le (fun m : Fin w =>
           robpk_walshTransferProd P.dropLast (fun j => α j.castSucc) s m *
           robpk_walshLayerMat P α (Fin.last n) m t)
         have hrew : (fun m : Fin w =>
@@ -486,10 +364,10 @@ theorem robpk_walshTransferProd_row_l1_le :
             (fun m : Fin w =>
               intAbs (robpk_walshTransferProd P.dropLast (fun j => α j.castSucc) s m) *
               intAbs (robpk_walshLayerMat P α (Fin.last n) m t)) :=
-          funext fun m => robpk_intAbs_mul _ _
+          funext fun m => intAbs_mul _ _
         rw [hrew] at htri
         exact htri
-      have hsum1 := robpk_finSum_le_of_pointwise hstep
+      have hsum1 := finSum_int_le_of_le hstep
       rw [finSum_comm] at hsum1
       have hrow_layer : ∀ m : Fin w,
           finSum (fun t : Fin w => intAbs (robpk_walshLayerMat P α (Fin.last n) m t)) ≤ 2 := by
@@ -500,7 +378,7 @@ theorem robpk_walshTransferProd_row_l1_le :
               (if P.step (Fin.last n) true m = t then (1 : Int) else 0) := by
           intro t
           unfold robpk_walshLayerMat robpk_walshLayerMatBit matAdd matScale ROBP.transMat
-          have htri := robpk_intAbs_add_le
+          have htri := intAbs_add_le
             (if P.step (Fin.last n) false m = t then (1 : Int) else 0)
             (bsign (α (Fin.last n)) * (if P.step (Fin.last n) true m = t then (1 : Int) else 0))
           have ha1 : intAbs (if P.step (Fin.last n) false m = t then (1 : Int) else 0) =
@@ -510,14 +388,14 @@ theorem robpk_walshTransferProd_row_l1_le :
             · rw [ite_eq_right h]; rfl
           have ha2 : intAbs (bsign (α (Fin.last n)) * (if P.step (Fin.last n) true m = t then (1 : Int) else 0)) =
               if P.step (Fin.last n) true m = t then (1 : Int) else 0 := by
-            rw [robpk_intAbs_mul]
+            rw [intAbs_mul]
             have hbs : intAbs (bsign (α (Fin.last n))) = 1 := by cases α (Fin.last n) <;> rfl
             rw [hbs, Int.one_mul]
             by_cases h : P.step (Fin.last n) true m = t
             · rw [ite_eq_left h]; rfl
             · rw [ite_eq_right h]; rfl
           rw [ha1, ha2] at htri; exact htri
-        have hs := robpk_finSum_le_of_pointwise hpt
+        have hs := finSum_int_le_of_le hpt
         rw [finSum_add] at hs
         have hs0 : finSum (fun t : Fin w => if P.step (Fin.last n) false m = t then (1 : Int) else 0) = 1 := by
           rw [finSum_eq_single (P.step (Fin.last n) false m) (fun t ht => by
@@ -537,7 +415,7 @@ theorem robpk_walshTransferProd_row_l1_le :
           2 * finSum (fun m : Fin w =>
             intAbs (robpk_walshTransferProd P.dropLast (fun j => α j.castSucc) s m)) := by
         rw [← finSum_mul_left]
-        apply robpk_finSum_le_of_pointwise; intro m
+        apply finSum_int_le_of_le; intro m
         rw [finSum_mul_left, Int.mul_comm 2]
         have hann : 0 ≤ intAbs (robpk_walshTransferProd P.dropLast (fun j => α j.castSucc) s m) :=
           intAbs_nonneg _
@@ -560,7 +438,7 @@ theorem robpk_walshTransferProd_entry_abs_le {n w : Nat}
       intro k; by_cases hk : k = t
       · subst hk; rw [ite_eq_left rfl]; exact Int.le_refl _
       · rw [ite_eq_right hk]; exact intAbs_nonneg _
-    have hs := robpk_finSum_le_of_pointwise hpt
+    have hs := finSum_int_le_of_le hpt
     rw [finSum_single] at hs
     exact hs
   omega
@@ -640,7 +518,7 @@ theorem robpk_2forr_estimator_variance_int {n : Nat} (f g : (Fin n → Bool) →
   have hconst : ∀ c : Int, cubeSum (fun _ : Fin n → Bool => c) = ((2 ^ n : Nat) : Int) * c := by
     intro c
     have hc := robpk_cubeSum_const (R := Int) n c
-    rwa [robpk_intCast_int_eq] at hc
+    rwa [CommRingOps.intCast_int] at hc
   have hmean : cubeSum D = 0 := by
     dsimp only [D]
     have hsub : (fun y : Fin n → Bool => ((2 ^ n : Nat) : Int) * robpk_2forrEstimatorInt f g y - S) =
@@ -670,7 +548,7 @@ theorem robpk_2forr_estimator_variance_int {n : Nat} (f g : (Fin n → Bool) →
   rw [hsq_eq]
   have hpow4 : ((2 ^ n : Nat) : Int) * ((2 ^ (3 * n) : Nat) : Int) = ((2 ^ (4 * n) : Nat) : Int) := by
     rw [← Int.natCast_mul, ← Nat.pow_add]; congr 1; congr 1; omega
-  have hS2 : 0 ≤ S * S := robpk_int_mul_self_nonneg S
+  have hS2 : 0 ≤ S * S := int_mul_self_nonneg S
   have h2n : (0 : Int) ≤ ((2 ^ n : Nat) : Int) := Int.natCast_nonneg _
   have hle : ((2 ^ n : Nat) : Int) * (((2 ^ (3 * n) : Nat) : Int) - S * S) ≤
       ((2 ^ n : Nat) : Int) * ((2 ^ (3 * n) : Nat) : Int) :=
@@ -880,7 +758,7 @@ theorem robpk_2forr_chebyshev_sample_bound {n B : Nat} (hB : 1 ≤ B)
       · exact Or.inr heq
     · simp only [hbad, ↓reduceIte, Int.mul_zero]
       have hnn : 0 ≤ (ε_den * ε_den) * (sumD ys * sumD ys) :=
-        Int.mul_nonneg (robpk_int_mul_self_nonneg _) (robpk_int_mul_self_nonneg _)
+        Int.mul_nonneg (int_mul_self_nonneg _) (int_mul_self_nonneg _)
       rcases Int.lt_or_eq_of_le hnn with hlt | heq
       · exact Or.inl hlt
       · exact Or.inr heq
@@ -894,7 +772,7 @@ theorem robpk_2forr_chebyshev_sample_bound {n B : Nat} (hB : 1 ≤ B)
   have hiid := robpk_iid_centered_batch_sq (R := Int) (fun _ => (1 : Int)) D hmean B
   have hcp : cubeSum (fun _ : Fin n → Bool => (1 : Int)) = ((2 ^ n : Nat) : Int) := by
     have hc := robpk_cubeSum_const (R := Int) n (1 : Int)
-    rw [robpk_intCast_int_eq, Int.mul_one] at hc; exact hc
+    rw [CommRingOps.intCast_int, Int.mul_one] at hc; exact hc
   have hnp_all : ∀ k : Nat, npow (((2 ^ n : Nat) : Int)) k = ((2 ^ (n * k) : Nat) : Int) := by
     intro k; induction k with
     | zero => rw [Nat.mul_zero]; rfl
@@ -907,7 +785,7 @@ theorem robpk_2forr_chebyshev_sample_bound {n B : Nat} (hB : 1 ≤ B)
     congr 1; funext ys; rw [robpk_batchWeight_const_one B ys, Int.one_mul]
   have hrhs_rew : cubeSum (fun y => (1 : Int) * (D y * D y)) = cubeSum (fun y => D y * D y) := by
     congr 1; funext y; exact Int.one_mul _
-  rw [hlhs_rew, hrhs_rew, hcp, hnp_all B, robpk_intCast_int_eq] at hiid
+  rw [hlhs_rew, hrhs_rew, hcp, hnp_all B, CommRingOps.intCast_int] at hiid
   -- Step 3: Multiply Markov by `2^n` and cancel `B * 2^(4n) > 0`
   have h2n_pos : (0 : Int) < ((2 ^ n : Nat) : Int) := Int.natCast_pos.mpr (Nat.two_pow_pos n)
   have hmul_markov : ((2 ^ n : Nat) : Int) * (thresh * num_bad_batches) ≤
@@ -920,7 +798,7 @@ theorem robpk_2forr_chebyshev_sample_bound {n B : Nat} (hB : 1 ≤ B)
       _ = (ε_den * ε_den) * ((B : Int) * ((2 ^ (n * B) : Nat) : Int) * cubeSum (fun y => D y * D y)) := by rw [hiid]
   have hrhs_le : (ε_den * ε_den) * ((B : Int) * ((2 ^ (n * B) : Nat) : Int) * cubeSum (fun y => D y * D y)) ≤
       (ε_den * ε_den) * ((B : Int) * ((2 ^ (n * B) : Nat) : Int) * ((2 ^ (4 * n) : Nat) : Int)) := by
-    apply Int.mul_le_mul_of_nonneg_left _ (robpk_int_mul_self_nonneg _)
+    apply Int.mul_le_mul_of_nonneg_left _ (int_mul_self_nonneg _)
     apply Int.mul_le_mul_of_nonneg_left hvar.2.2
     exact Int.mul_nonneg (Int.natCast_nonneg B) (Int.natCast_nonneg _)
   have hpow4 : ((2 ^ n : Nat) : Int) * ((2 ^ (3 * n) : Nat) : Int) = ((2 ^ (4 * n) : Nat) : Int) := by
@@ -964,9 +842,9 @@ def robpk_threeForrSum {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bool) : Int :=
 def robpk_threeForrAmplitude {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bool) : DyadicQ :=
   npow halfQ (2 * n) * intCast (robpk_threeForrSum f1 f2 f3)
 
-/-- Exact normalized `3`-Forrelation amplitude in `robpk_Rat`. -/
-def robpk_threeForrRat {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bool) : robpk_Rat :=
-  robpk_ratDiv (robpk_threeForrSum f1 f2 f3) ((2 ^ (2 * n) : Nat) : Int)
+/-- Exact normalized `3`-Forrelation amplitude in `ExactRat`. -/
+def robpk_threeForrRat {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bool) : ExactRat :=
+  exactRatDiv (robpk_threeForrSum f1 f2 f3) ((2 ^ (2 * n) : Nat) : Int)
     (Int.ne_of_gt (Int.natCast_pos.mpr (Nat.two_pow_pos (2 * n))))
 
 /-- Fourier-domain factorization of `3`-Forrelation:
@@ -1026,12 +904,12 @@ theorem robpk_kForrAmplitude_three {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bo
     intro i; rw [walshMat_eq_basisBits, basisBits_zeroBasis]
     have hd : bitVecDot (fun _ : Fin n => false) (basisBits i) = false := by
       rw [bitVecDot_comm]; exact bitVecDot_zero_right (basisBits i)
-    rw [hd, phaseR_false]
+    rw [hd, signR_false]
   have hwalsh_zero_right : ∀ i : Fin (2 ^ n), walshMat n i (zeroBasis n) = (1 : Int) := by
     intro i; rw [walshMat_eq_basisBits, basisBits_zeroBasis]
     have hd : bitVecDot (basisBits i) (fun _ : Fin n => false) = false := bitVecDot_zero_right (basisBits i)
-    rw [hd, phaseR_false]
-  have hphase_int : ∀ b : Bool, (phaseR b : Int) = bsign b := fun b => by cases b <;> rfl
+    rw [hd, signR_false]
+  have hphase_int : ∀ b : Bool, (signR b : Int) = bsign b := fun b => by cases b <;> rfl
   show matMul (matMul (matMul (walshMat n) (matMul (diagBasisIntMat f3) (walshMat n)))
                       (matMul (diagBasisIntMat f2) (walshMat n)))
               (matMul (diagBasisIntMat f1) (walshMat n)) (zeroBasis n) (zeroBasis n) = _
@@ -1237,7 +1115,7 @@ theorem robpk_doubledMargProd_entry :
         intro mid
         rw [robpk_doubledMargProd_entry P.dropLast r mid, ← cubeSum_mul_right]
       simp only [hih]
-      rw [← robpk_cubeSum_finSum_comm]
+      rw [← cubeSum_finSum_comm]
       have hsplit : ∀ y : Fin m → Bool,
           finSum (fun mid : Fin (w * w) =>
             robpMatKron (robpk_walshTransferProd P.dropLast y)
@@ -1330,7 +1208,7 @@ theorem robpk_doubled_transfer_marginal_exact {k m w : Nat}
     rw [robpMatKron_pairFin, fstFin_pairFin, sndFin_pairFin, bsign_xor]
     poly_ring_r
   simp only [hsq]
-  rw [robpk_cubeSum_finSum_comm]
+  rw [cubeSum_finSum_comm]
   apply finSum_congr; intro t
   rw [cubeSum_mul_right]
   congr 1
@@ -1343,7 +1221,7 @@ theorem robpk_doubled_transfer_marginal_exact {k m w : Nat}
           robpk_doubledFixedProd P.takePrefix y_pref (pairFin P.start P.start) mid *
             robpMatKron (robpk_walshTransferProd P.dropPrefix y_suff)
                         (robpk_walshTransferProd P.dropPrefix y_suff) mid t)) := by
-    rw [robpk_cubeSum_finSum_comm]
+    rw [cubeSum_finSum_comm]
     apply finSum_congr; intro mid
     rw [robpk_doubledMargProd_entry, cubeSum_mul_left]
   exact hcomm2.symm
@@ -1442,7 +1320,7 @@ private theorem robpk_suffixQuadMat_spec :
               robpMatKron (robpk_walshTransferProd P y) (robpk_walshTransferProd P y) (pairFin a b) t *
                 bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) := by
           intro t; rw [robpk_doubledMargProd_entry, cubeSum_mul_right]
-        rw [finSum_congr h1, ← robpk_cubeSum_finSum_comm]
+        rw [finSum_congr h1, ← cubeSum_finSum_comm]
       rw [hrhs_cube]
       have hcast_cube : ∀ (n1 n2 : Nat) (h : n1 = n2) (F : (Fin n1 → Bool) → Int),
           cubeSum F = cubeSum (fun z : Fin n2 → Bool => F (fun i => z (Fin.cast h i))) := by
@@ -1554,7 +1432,7 @@ private theorem robpk_suffixQuadMat_spec :
                 (pairFin a' b') t *
                 bsign (xor (P.accept (fstFin t)) (P.accept (sndFin t)))) := by
           intro t; rw [robpk_doubledMargProd_entry, cubeSum_mul_right]; rfl
-        rw [finSum_congr h1, ← robpk_cubeSum_finSum_comm]
+        rw [finSum_congr h1, ← cubeSum_finSum_comm]
       rw [hmatch, hmatch]
       rfl
 
@@ -1640,28 +1518,28 @@ theorem robpk_doubled_marginal_nonneg {k m w : Nat}
   have hnn : le (0 : Int) (cubeSum (fun y_suff : Fin m → Bool =>
       boolWalshInt P.eval (appendVec y_pref y_suff) *
         boolWalshInt P.eval (appendVec y_pref y_suff))) :=
-    robpk_cubeSum_nonneg (fun y_suff => mul_self_nonneg _)
+    cubeSum_nonneg_ord (fun y_suff => mul_self_nonneg _)
   rcases hnn with hlt | heq
   · exact Int.le_of_lt hlt
   · exact Int.le_of_eq heq
 
 -- 3-Forrelation exact rational importance sampling and denominator cancellation
 
-/-- Exact Fourier sampling probability `P_1(y) = W(f_1, y)^2 / 2^{2n}` in `robpk_Rat`. -/
-def robpk_3forrProb {n : Nat} (f1 : (Fin n → Bool) → Bool) (y : Fin n → Bool) : robpk_Rat :=
-  robpk_ratDiv (boolWalshInt f1 y * boolWalshInt f1 y) ((2 ^ (2 * n) : Nat) : Int)
+/-- Exact Fourier sampling probability `P_1(y) = W(f_1, y)^2 / 2^{2n}` in `ExactRat`. -/
+def robpk_3forrProb {n : Nat} (f1 : (Fin n → Bool) → Bool) (y : Fin n → Bool) : ExactRat :=
+  exactRatDiv (boolWalshInt f1 y * boolWalshInt f1 y) ((2 ^ (2 * n) : Nat) : Int)
     (Int.ne_of_gt (Int.natCast_pos.mpr (Nat.two_pow_pos (2 * n))))
 
 /-- Exact importance estimator `Z(y) = (-1)^{f_2(y)} * W(f_3, y) / W(f_1, y)` on the support
     `W(f_1, y) ≠ 0`, and `0` outside the support (zero division by zero). -/
 def robpk_3forrImportanceEst {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bool)
-    (y : Fin n → Bool) : robpk_Rat :=
+    (y : Fin n → Bool) : ExactRat :=
   if h : boolWalshInt f1 y = 0 then 0
-  else robpk_ratDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h
+  else exactRatDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h
 
 theorem robpk_3forrProb_nonneg {n : Nat} (f1 : (Fin n → Bool) → Bool) (y : Fin n → Bool) :
-    le (0 : robpk_Rat) (robpk_3forrProb f1 y) :=
-  robpk_ratDiv_nonneg (robpk_int_mul_self_nonneg _) (Int.natCast_pos.mpr (Nat.two_pow_pos (2 * n)))
+    le (0 : ExactRat) (robpk_3forrProb f1 y) :=
+  exactRatDiv_nonneg (int_mul_self_nonneg _) (Int.natCast_pos.mpr (Nat.two_pow_pos (2 * n)))
 
 -- Sequential bit-by-bit conditional marginals and the exact telescoping chain rule
 
@@ -1809,7 +1687,7 @@ theorem robpk_quadPrefixMarginal_split {n w : Nat} (P : ROBP n w) (k : Nat) (hk 
 theorem robpk_quadPrefixMarginal_nonneg {n w : Nat} (P : ROBP n w) (k : Nat) (hk : k ≤ n)
     (y_pref : Fin k → Bool) : 0 ≤ robpk_quadPrefixMarginal P k hk y_pref := by
   rw [robpk_quadPrefixMarginal_eq_cubeSum]
-  have hnn := robpk_cubeSum_nonneg (R := Int) (fun y_suff : Fin (n - k) → Bool =>
+  have hnn := cubeSum_nonneg_ord (R := Int) (fun y_suff : Fin (n - k) → Bool =>
     mul_self_nonneg (boolWalshInt P.eval (robpk_joinPrefix hk y_pref y_suff)))
   rcases hnn with hlt | heq
   · exact Int.le_of_lt hlt
@@ -1818,28 +1696,28 @@ theorem robpk_quadPrefixMarginal_nonneg {n w : Nat} (P : ROBP n w) (k : Nat) (hk
 /-- Conditional bit probability `Pr[y_k = b | y_{<k} = y_pref] = M_{k+1}(y_pref b) / M_k(y_pref)`,
     set to `0` off the support `M_k(y_pref) = 0`. -/
 def robpk_condBitProb {n w : Nat} (P : ROBP n w) (k : Nat) (hk : k + 1 ≤ n)
-    (y_pref : Fin k → Bool) (b : Bool) : robpk_Rat :=
+    (y_pref : Fin k → Bool) (b : Bool) : ExactRat :=
   if h : robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref = 0 then 0
-  else robpk_ratDiv (robpk_quadPrefixMarginal P (k + 1) hk (bsnoc y_pref b))
+  else exactRatDiv (robpk_quadPrefixMarginal P (k + 1) hk (bsnoc y_pref b))
     (robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref) h
 
 /-- Sequential sampler's `k`-th factor along `y`: `Pr[y_k | y_{<k}]`. -/
 def robpk_seqCondBitProb {n w : Nat} (P : ROBP n w) (k : Nat) (hk : k + 1 ≤ n)
-    (y : Fin n → Bool) : robpk_Rat :=
+    (y : Fin n → Bool) : ExactRat :=
   robpk_condBitProb P k hk (robpk_prefixOf y k (Nat.le_of_succ_le hk)) (y ⟨k, hk⟩)
 
-private theorem robpk_ratOfInt_ne_zero {a : Int} (ha : a ≠ 0) : robpk_ratOfInt a ≠ 0 := by
+private theorem robpk_ratOfInt_ne_zero {a : Int} (ha : a ≠ 0) : exactRatOfInt a ≠ 0 := by
   intro h0; have heq := Quotient.exact h0
   change a * 1 = 0 * 1 at heq; omega
 
-private theorem robpk_ratDiv_zero_left (b : Int) (hb : b ≠ 0) : robpk_ratDiv 0 b hb = 0 := by
-  rw [robpk_ratDiv_eq_mul_inv]
-  show (0 : robpk_Rat) * _ = 0
+private theorem robpk_ratDiv_zero_left (b : Int) (hb : b ≠ 0) : exactRatDiv 0 b hb = 0 := by
+  rw [exactRatDiv_eq_mul_inv]
+  show (0 : ExactRat) * _ = 0
   exact zero_mul _
 
-private theorem robpk_ratDiv_self (b : Int) (hb : b ≠ 0) : robpk_ratDiv b b hb = 1 := by
-  rw [robpk_ratDiv_eq_mul_inv]
-  exact robpk_rat_mul_inv_cancel (robpk_ratOfInt_ne_zero hb)
+private theorem robpk_ratDiv_self (b : Int) (hb : b ≠ 0) : exactRatDiv b b hb = 1 := by
+  rw [exactRatDiv_eq_mul_inv]
+  exact exactRat_mul_inv_cancel (robpk_ratOfInt_ne_zero hb)
 
 /-- Each conditional bit distribution is non-negative and, on the support `M_k(y_pref) > 0`,
     sums to `1` over `b ∈ {false, true}`. -/
@@ -1857,21 +1735,21 @@ theorem robpk_seqCondBitProb_sum_one {n w : Nat} (P : ROBP n w) (k : Nat) (hk : 
     · simp only [h, ↓reduceDIte]
       have hpos : 0 < robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref := by
         have := robpk_quadPrefixMarginal_nonneg P k (Nat.le_of_succ_le hk) y_pref; omega
-      exact robpk_ratDiv_nonneg (robpk_quadPrefixMarginal_nonneg P (k + 1) hk _) hpos
+      exact exactRatDiv_nonneg (robpk_quadPrefixMarginal_nonneg P (k + 1) hk _) hpos
   refine ⟨hnn false, hnn true, fun hpos => ?_⟩
   have h : robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref ≠ 0 := by omega
   unfold robpk_condBitProb
   simp only [h, ↓reduceDIte]
-  rw [robpk_ratDiv_eq_mul_inv, robpk_ratDiv_eq_mul_inv]
-  have hc := robpk_rat_mul_inv_cancel (robpk_ratOfInt_ne_zero h)
-  generalize robpk_ratInv (robpk_ratOfInt (robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref)) = X at hc ⊢
-  rw [show ∀ A B : Int, robpk_ratOfInt A * X + robpk_ratOfInt B * X = robpk_ratOfInt (A + B) * X from
-    fun A B => by rw [robpk_ratOfInt_add]; poly_ring_r,
+  rw [exactRatDiv_eq_mul_inv, exactRatDiv_eq_mul_inv]
+  have hc := exactRat_mul_inv_cancel (robpk_ratOfInt_ne_zero h)
+  generalize exactRatInv (exactRatOfInt (robpk_quadPrefixMarginal P k (Nat.le_of_succ_le hk) y_pref)) = X at hc ⊢
+  rw [show ∀ A B : Int, exactRatOfInt A * X + exactRatOfInt B * X = exactRatOfInt (A + B) * X from
+    fun A B => by rw [exactRatOfInt_add]; poly_ring_r,
     ← robpk_quadPrefixMarginal_split P k hk y_pref]
   exact hc
 
-/-- Ordered product `∏_{k < n} f(k)` in `robpk_Rat`. -/
-def robpk_ratFinProd : {n : Nat} → (Fin n → robpk_Rat) → robpk_Rat
+/-- Ordered product `∏_{k < n} f(k)` in `ExactRat`. -/
+def robpk_ratFinProd : {n : Nat} → (Fin n → ExactRat) → ExactRat
   | 0, _ => 1
   | n + 1, f => robpk_ratFinProd (fun i : Fin n => f i.castSucc) * f (Fin.last n)
 
@@ -1893,7 +1771,7 @@ theorem robpk_sequential_prefix_chain {n w : Nat} (P : ROBP n w) (y : Fin n → 
     ∀ (K : Nat) (hK : K ≤ n),
       robpk_ratFinProd (fun k : Fin K =>
           robpk_seqCondBitProb P k.val (Nat.lt_of_lt_of_le k.isLt hK) y) =
-        robpk_ratDiv (robpk_quadPrefixMarginal P K hK (robpk_prefixOf y K hK))
+        exactRatDiv (robpk_quadPrefixMarginal P K hK (robpk_prefixOf y K hK))
           ((2 ^ (2 * n) : Nat) : Int) (robpk_two_pow_ne_zero n)
   | 0, _ => by
       rw [robpk_quadPrefixMarginal_zero]
@@ -1919,25 +1797,25 @@ theorem robpk_sequential_prefix_chain {n w : Nat} (P : ROBP n w) (y : Fin n → 
           cases y ⟨K, hK⟩ <;> omega
         rw [hz, robpk_ratDiv_zero_left]
       · simp only [h, ↓reduceDIte]
-        rw [robpk_ratDiv_eq_mul_inv, robpk_ratDiv_eq_mul_inv, robpk_ratDiv_eq_mul_inv]
-        have hc := robpk_rat_mul_inv_cancel (robpk_ratOfInt_ne_zero h)
-        generalize robpk_ratOfInt (robpk_quadPrefixMarginal P K (Nat.le_of_succ_le hK)
+        rw [exactRatDiv_eq_mul_inv, exactRatDiv_eq_mul_inv, exactRatDiv_eq_mul_inv]
+        have hc := exactRat_mul_inv_cancel (robpk_ratOfInt_ne_zero h)
+        generalize exactRatOfInt (robpk_quadPrefixMarginal P K (Nat.le_of_succ_le hK)
           (robpk_prefixOf y K (Nat.le_of_succ_le hK))) = a at hc ⊢
-        calc a * robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              (robpk_ratOfInt (robpk_quadPrefixMarginal P (K + 1) hK
+        calc a * exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              (exactRatOfInt (robpk_quadPrefixMarginal P (K + 1) hK
                 (bsnoc (robpk_prefixOf y K (Nat.le_of_succ_le hK)) (y ⟨K, hK⟩))) *
-                robpk_ratInv a)
-            = robpk_ratOfInt (robpk_quadPrefixMarginal P (K + 1) hK
+                exactRatInv a)
+            = exactRatOfInt (robpk_quadPrefixMarginal P (K + 1) hK
                 (bsnoc (robpk_prefixOf y K (Nat.le_of_succ_le hK)) (y ⟨K, hK⟩))) *
-                robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-                (a * robpk_ratInv a) := by poly_ring_r
+                exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+                (a * exactRatInv a) := by poly_ring_r
           _ = _ := by rw [hc, mul_one]
 
 /-- **Exact `n`-Step Telescoping Chain-Rule Theorem (`robpk_sequential_sampler_chain_rule`)**:
     for every `P : ROBP n w` and every `y : Fin n → Bool`, the product over `k < n` of the
     sequential conditional bit probabilities `Pr[y_k | y_{<k}] = M_{k+1} / M_k` (each computed
     from `O(w^2)` quadratic-form prefix marginals) equals `P_1(y) = W(P, y)^2 / 2^{2n}` exactly in
-    `robpk_Rat`. Off the support no division by zero occurs: if some `M_k(y_{<k}) = 0` then
+    `ExactRat`. Off the support no division by zero occurs: if some `M_k(y_{<k}) = 0` then
     `M_n(y) = W(P, y)^2 = 0` by monotonicity, and both sides vanish. -/
 theorem robpk_sequential_sampler_chain_rule {n w : Nat} (P : ROBP n w) (y : Fin n → Bool) :
     robpk_ratFinProd (fun k : Fin n => robpk_seqCondBitProb P k.val k.isLt y) =
@@ -1961,43 +1839,43 @@ theorem robpk_permuted_sequential_sampler_chain_rule {n w : Nat}
   unfold robpk_3forrProb
   simp only [hW]
 
-/-- Exact normalization `∑_y P_1(y) = 1` in `robpk_Rat`. -/
+/-- Exact normalization `∑_y P_1(y) = 1` in `ExactRat`. -/
 theorem robpk_3forr_importance_prob_sum_eq_one {n : Nat} (f1 : (Fin n → Bool) → Bool) :
-    cubeSum (robpk_3forrProb f1) = (1 : robpk_Rat) := by
+    cubeSum (robpk_3forrProb f1) = (1 : ExactRat) := by
   have h2pos : (0 : Int) < ((2 ^ (2 * n) : Nat) : Int) := Int.natCast_pos.mpr (Nat.two_pow_pos (2 * n))
   have h2ne : ((2 ^ (2 * n) : Nat) : Int) ≠ 0 := Int.ne_of_gt h2pos
   have hrew : ∀ y : Fin n → Bool,
       robpk_3forrProb f1 y =
-        robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-          robpk_ratOfInt (boolWalshInt f1 y * boolWalshInt f1 y) := by
+        exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+          exactRatOfInt (boolWalshInt f1 y * boolWalshInt f1 y) := by
     intro y; unfold robpk_3forrProb
-    rw [robpk_ratDiv_eq_mul_inv _ _ h2ne, mul_comm]
+    rw [exactRatDiv_eq_mul_inv _ _ h2ne, mul_comm]
   have hsum : cubeSum (robpk_3forrProb f1) =
-      robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-        robpk_ratOfInt (cubeSum (fun y => boolWalshInt f1 y * boolWalshInt f1 y)) := by
+      exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+        exactRatOfInt (cubeSum (fun y => boolWalshInt f1 y * boolWalshInt f1 y)) := by
     have hfun : robpk_3forrProb f1 = fun y =>
-        robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-          robpk_ratOfInt (boolWalshInt f1 y * boolWalshInt f1 y) := funext hrew
+        exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+          exactRatOfInt (boolWalshInt f1 y * boolWalshInt f1 y) := funext hrew
     rw [hfun, cubeSum_mul_left]
     congr 1
     have hcast : ∀ (v : Nat) (F : (Fin v → Bool) → Int),
-        cubeSum (fun y => robpk_ratOfInt (F y)) = robpk_ratOfInt (cubeSum F) := by
+        cubeSum (fun y => exactRatOfInt (F y)) = exactRatOfInt (cubeSum F) := by
       intro v F; induction v with
       | zero => rfl
       | succ v' ih' =>
           simp only [cubeSum]
-          rw [ih' (fun y => F (bsnoc y false)), ih' (fun y => F (bsnoc y true)), robpk_ratOfInt_add]
+          rw [ih' (fun y => F (bsnoc y false)), ih' (fun y => F (bsnoc y true)), exactRatOfInt_add]
     exact hcast n (fun y => boolWalshInt f1 y * boolWalshInt f1 y)
   rw [hsum, walsh_parseval_int f1]
   have hpow : (2 ^ (2 * n) : Int) = ((2 ^ (2 * n) : Nat) : Int) := by norm_cast
   rw [hpow, mul_comm]
-  have hneQ : robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) ≠ 0 := by
+  have hneQ : exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) ≠ 0 := by
     intro h0; have heq := Quotient.exact h0; change ((2 ^ (2 * n) : Nat) : Int) * 1 = 0 * 1 at heq; omega
-  exact robpk_rat_mul_inv_cancel hneQ
+  exact exactRat_mul_inv_cancel hneQ
 
 /-- **Exact `3`-Forrelation Importance-Sampling Expectation Theorem (`robpk_3forr_importance_expectation`)**:
     for ANY Boolean functions `f1, f2, f3 : (Fin n → Bool) → Bool`:
-    1. In `robpk_Rat`, `∑_{y} P_1(y) * Z(y) = Phi_3(f1, f2, f3)` (with zero division by zero);
+    1. In `ExactRat`, `∑_{y} P_1(y) * Z(y) = Phi_3(f1, f2, f3)` (with zero division by zero);
     2. In cleared integer form, restricting the Walsh sum to the support `boolWalshInt f1 y ≠ 0`
        equals `robpk_threeForrSum f1 f2 f3`. -/
 theorem robpk_3forr_importance_expectation {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bool) :
@@ -2019,44 +1897,44 @@ theorem robpk_3forr_importance_expectation {n : Nat} (f1 f2 f3 : (Fin n → Bool
   refine ⟨?_, hsupp_int⟩
   have hpt : ∀ y : Fin n → Bool,
       robpk_3forrProb f1 y * robpk_3forrImportanceEst f1 f2 f3 y =
-        robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-          robpk_ratOfInt (boolWalshInt f1 y * bsign (f2 y) * boolWalshInt f3 y) := by
+        exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+          exactRatOfInt (boolWalshInt f1 y * bsign (f2 y) * boolWalshInt f3 y) := by
     intro y
     unfold robpk_3forrProb robpk_3forrImportanceEst
     by_cases h0 : boolWalshInt f1 y = 0
     · simp only [h0, ↓reduceDIte, mul_zero, Int.zero_mul]
-      change (0 : robpk_Rat) = robpk_ratInv _ * 0
+      change (0 : ExactRat) = exactRatInv _ * 0
       rw [mul_zero]
     · simp only [h0, ↓reduceDIte]
-      rw [robpk_ratDiv_eq_mul_inv _ _ h2ne, robpk_ratOfInt_mul]
-      calc robpk_ratOfInt (boolWalshInt f1 y) * robpk_ratOfInt (boolWalshInt f1 y) *
-             robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-             robpk_ratDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h0
-          = robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              (robpk_ratOfInt (boolWalshInt f1 y) *
-                (robpk_ratOfInt (boolWalshInt f1 y) *
-                  robpk_ratDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h0)) := by poly_ring_r
-        _ = robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              (robpk_ratOfInt (boolWalshInt f1 y) *
-                robpk_ratOfInt (bsign (f2 y) * boolWalshInt f3 y)) := by
-              rw [robpk_ratDiv_mul_cancel _ _ h0]
-        _ = robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              robpk_ratOfInt (boolWalshInt f1 y * bsign (f2 y) * boolWalshInt f3 y) := by
-              rw [← robpk_ratOfInt_mul]; congr 2; poly_ring_r
+      rw [exactRatDiv_eq_mul_inv _ _ h2ne, exactRatOfInt_mul]
+      calc exactRatOfInt (boolWalshInt f1 y) * exactRatOfInt (boolWalshInt f1 y) *
+             exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+             exactRatDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h0
+          = exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              (exactRatOfInt (boolWalshInt f1 y) *
+                (exactRatOfInt (boolWalshInt f1 y) *
+                  exactRatDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h0)) := by poly_ring_r
+        _ = exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              (exactRatOfInt (boolWalshInt f1 y) *
+                exactRatOfInt (bsign (f2 y) * boolWalshInt f3 y)) := by
+              rw [exactRatDiv_mul_cancel _ _ h0]
+        _ = exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              exactRatOfInt (boolWalshInt f1 y * bsign (f2 y) * boolWalshInt f3 y) := by
+              rw [← exactRatOfInt_mul]; congr 2; poly_ring_r
   have hfun : (fun y => robpk_3forrProb f1 y * robpk_3forrImportanceEst f1 f2 f3 y) =
-      (fun y => robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-        robpk_ratOfInt (boolWalshInt f1 y * bsign (f2 y) * boolWalshInt f3 y)) := funext hpt
+      (fun y => exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+        exactRatOfInt (boolWalshInt f1 y * bsign (f2 y) * boolWalshInt f3 y)) := funext hpt
   rw [hfun, cubeSum_mul_left]
   have hcast : ∀ (v : Nat) (F : (Fin v → Bool) → Int),
-      cubeSum (fun y => robpk_ratOfInt (F y)) = robpk_ratOfInt (cubeSum F) := by
+      cubeSum (fun y => exactRatOfInt (F y)) = exactRatOfInt (cubeSum F) := by
     intro v F; induction v with
     | zero => rfl
     | succ v' ih' =>
         simp only [cubeSum]
-        rw [ih' (fun y => F (bsnoc y false)), ih' (fun y => F (bsnoc y true)), robpk_ratOfInt_add]
+        rw [ih' (fun y => F (bsnoc y false)), ih' (fun y => F (bsnoc y true)), exactRatOfInt_add]
   rw [hcast, ← robpk_threeForrSum_eq_walsh_sum]
   unfold robpk_threeForrRat
-  rw [robpk_ratDiv_eq_mul_inv _ _ h2ne, mul_comm]
+  rw [exactRatDiv_eq_mul_inv _ _ h2ne, mul_comm]
 
 /-- **Exact `3`-Forrelation Second-Moment Cancellation Theorem (`robpk_3forr_importance_second_moment_le_one`)**:
     for ANY Boolean functions `f1, f2, f3 : (Fin n → Bool) → Bool`:
@@ -2068,65 +1946,65 @@ theorem robpk_3forr_importance_expectation {n : Nat} (f1 f2 f3 : (Fin n → Bool
        `∑_{y : W(f1, y) ≠ 0} W(f3, y)^2 ≤ 2^{2n}`. -/
 theorem robpk_3forr_importance_second_moment_le_one {n : Nat} (f1 f2 f3 : (Fin n → Bool) → Bool) :
     cubeSum (fun y => robpk_3forrProb f1 y * (robpk_3forrImportanceEst f1 f2 f3 y * robpk_3forrImportanceEst f1 f2 f3 y)) =
-      robpk_ratDiv
+      exactRatDiv
         (cubeSum (fun y => if boolWalshInt f1 y = 0 then (0 : Int) else boolWalshInt f3 y * boolWalshInt f3 y))
         ((2 ^ (2 * n) : Nat) : Int)
         (Int.ne_of_gt (Int.natCast_pos.mpr (Nat.two_pow_pos (2 * n)))) ∧
     le (cubeSum (fun y => robpk_3forrProb f1 y * (robpk_3forrImportanceEst f1 f2 f3 y * robpk_3forrImportanceEst f1 f2 f3 y)))
-       (1 : robpk_Rat) ∧
+       (1 : ExactRat) ∧
     cubeSum (fun y => if boolWalshInt f1 y = 0 then (0 : Int) else boolWalshInt f3 y * boolWalshInt f3 y) ≤
       (2 ^ (2 * n) : Int) := by
   have h2pos : (0 : Int) < ((2 ^ (2 * n) : Nat) : Int) := Int.natCast_pos.mpr (Nat.two_pow_pos (2 * n))
   have h2ne : ((2 ^ (2 * n) : Nat) : Int) ≠ 0 := Int.ne_of_gt h2pos
   have hpt : ∀ y : Fin n → Bool,
       robpk_3forrProb f1 y * (robpk_3forrImportanceEst f1 f2 f3 y * robpk_3forrImportanceEst f1 f2 f3 y) =
-        robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-          robpk_ratOfInt (if boolWalshInt f1 y = 0 then (0 : Int) else boolWalshInt f3 y * boolWalshInt f3 y) := by
+        exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+          exactRatOfInt (if boolWalshInt f1 y = 0 then (0 : Int) else boolWalshInt f3 y * boolWalshInt f3 y) := by
     intro y
     unfold robpk_3forrProb robpk_3forrImportanceEst
     by_cases h0 : boolWalshInt f1 y = 0
     · simp only [h0, ↓reduceDIte, mul_zero]
-      change (0 : robpk_Rat) = robpk_ratInv _ * 0
+      change (0 : ExactRat) = exactRatInv _ * 0
       rw [mul_zero]
     · simp only [h0, ↓reduceDIte]
-      rw [robpk_ratDiv_eq_mul_inv _ _ h2ne, robpk_ratOfInt_mul]
+      rw [exactRatDiv_eq_mul_inv _ _ h2ne, exactRatOfInt_mul]
       have hbf2 : bsign (f2 y) * bsign (f2 y) = 1 := by cases f2 y <;> rfl
-      calc robpk_ratOfInt (boolWalshInt f1 y) * robpk_ratOfInt (boolWalshInt f1 y) *
-             robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-             (robpk_ratDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h0 *
-              robpk_ratDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h0)
-          = robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              ((robpk_ratOfInt (boolWalshInt f1 y) *
-                 robpk_ratDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h0) *
-               (robpk_ratOfInt (boolWalshInt f1 y) *
-                 robpk_ratDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h0)) := by poly_ring_r
-        _ = robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              (robpk_ratOfInt (bsign (f2 y) * boolWalshInt f3 y) *
-               robpk_ratOfInt (bsign (f2 y) * boolWalshInt f3 y)) := by
-              rw [robpk_ratDiv_mul_cancel _ _ h0]
-        _ = robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              robpk_ratOfInt (boolWalshInt f3 y * boolWalshInt f3 y) := by
-              rw [← robpk_ratOfInt_mul]
+      calc exactRatOfInt (boolWalshInt f1 y) * exactRatOfInt (boolWalshInt f1 y) *
+             exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+             (exactRatDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h0 *
+              exactRatDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h0)
+          = exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              ((exactRatOfInt (boolWalshInt f1 y) *
+                 exactRatDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h0) *
+               (exactRatOfInt (boolWalshInt f1 y) *
+                 exactRatDiv (bsign (f2 y) * boolWalshInt f3 y) (boolWalshInt f1 y) h0)) := by poly_ring_r
+        _ = exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              (exactRatOfInt (bsign (f2 y) * boolWalshInt f3 y) *
+               exactRatOfInt (bsign (f2 y) * boolWalshInt f3 y)) := by
+              rw [exactRatDiv_mul_cancel _ _ h0]
+        _ = exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              exactRatOfInt (boolWalshInt f3 y * boolWalshInt f3 y) := by
+              rw [← exactRatOfInt_mul]
               congr 2
               calc (bsign (f2 y) * boolWalshInt f3 y) * (bsign (f2 y) * boolWalshInt f3 y)
                   = (bsign (f2 y) * bsign (f2 y)) * (boolWalshInt f3 y * boolWalshInt f3 y) := by poly_ring_r
                 _ = boolWalshInt f3 y * boolWalshInt f3 y := by rw [hbf2, Int.one_mul]
   have hcast : ∀ (v : Nat) (F : (Fin v → Bool) → Int),
-      cubeSum (fun y => robpk_ratOfInt (F y)) = robpk_ratOfInt (cubeSum F) := by
+      cubeSum (fun y => exactRatOfInt (F y)) = exactRatOfInt (cubeSum F) := by
     intro v F; induction v with
     | zero => rfl
     | succ v' ih' =>
         simp only [cubeSum]
-        rw [ih' (fun y => F (bsnoc y false)), ih' (fun y => F (bsnoc y true)), robpk_ratOfInt_add]
+        rw [ih' (fun y => F (bsnoc y false)), ih' (fun y => F (bsnoc y true)), exactRatOfInt_add]
   have hsum_eq :
       cubeSum (fun y => robpk_3forrProb f1 y * (robpk_3forrImportanceEst f1 f2 f3 y * robpk_3forrImportanceEst f1 f2 f3 y)) =
-        robpk_ratDiv
+        exactRatDiv
           (cubeSum (fun y => if boolWalshInt f1 y = 0 then (0 : Int) else boolWalshInt f3 y * boolWalshInt f3 y))
           ((2 ^ (2 * n) : Nat) : Int) h2ne := by
     have hfun : (fun y => robpk_3forrProb f1 y * (robpk_3forrImportanceEst f1 f2 f3 y * robpk_3forrImportanceEst f1 f2 f3 y)) =
-        (fun y => robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-          robpk_ratOfInt (if boolWalshInt f1 y = 0 then (0 : Int) else boolWalshInt f3 y * boolWalshInt f3 y)) := funext hpt
-    rw [hfun, cubeSum_mul_left, hcast, robpk_ratDiv_eq_mul_inv _ _ h2ne, mul_comm]
+        (fun y => exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+          exactRatOfInt (if boolWalshInt f1 y = 0 then (0 : Int) else boolWalshInt f3 y * boolWalshInt f3 y)) := funext hpt
+    rw [hfun, cubeSum_mul_left, hcast, exactRatDiv_eq_mul_inv _ _ h2ne, mul_comm]
   have hint_le : cubeSum (fun y => if boolWalshInt f1 y = 0 then (0 : Int) else boolWalshInt f3 y * boolWalshInt f3 y) ≤
       (2 ^ (2 * n) : Int) := by
     rw [← walsh_parseval_int f3]
@@ -2142,81 +2020,81 @@ theorem robpk_3forr_importance_second_moment_le_one {n : Nat} (f1 f2 f3 : (Fin n
     · exact Int.le_of_eq heq
   refine ⟨hsum_eq, ?_, hint_le⟩
   rw [hsum_eq]
-  have h1eq : (1 : robpk_Rat) = robpk_ratDiv ((2 ^ (2 * n) : Nat) : Int) ((2 ^ (2 * n) : Nat) : Int) h2ne := by
-    rw [robpk_ratDiv_eq_mul_inv _ _ h2ne]
-    have hneQ : robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) ≠ 0 := by
+  have h1eq : (1 : ExactRat) = exactRatDiv ((2 ^ (2 * n) : Nat) : Int) ((2 ^ (2 * n) : Nat) : Int) h2ne := by
+    rw [exactRatDiv_eq_mul_inv _ _ h2ne]
+    have hneQ : exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) ≠ 0 := by
       intro h0; have heq := Quotient.exact h0; change ((2 ^ (2 * n) : Nat) : Int) * 1 = 0 * 1 at heq; omega
-    exact (robpk_rat_mul_inv_cancel hneQ).symm
-  rw [h1eq, robpk_ratDiv_eq_mul_inv _ _ h2ne, robpk_ratDiv_eq_mul_inv _ _ h2ne]
-  have hinv_pos : (0 : robpk_Rat) < robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) :=
-    robpk_ratInv_pos (robpk_ratOfInt_pos h2pos)
-  have hnum_le : le (robpk_ratOfInt (cubeSum (fun y => if boolWalshInt f1 y = 0 then (0 : Int) else boolWalshInt f3 y * boolWalshInt f3 y)))
-                    (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) := by
+    exact (exactRat_mul_inv_cancel hneQ).symm
+  rw [h1eq, exactRatDiv_eq_mul_inv _ _ h2ne, exactRatDiv_eq_mul_inv _ _ h2ne]
+  have hinv_pos : (0 : ExactRat) < exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) :=
+    exactRatInv_pos (exactRatOfInt_pos h2pos)
+  have hnum_le : le (exactRatOfInt (cubeSum (fun y => if boolWalshInt f1 y = 0 then (0 : Int) else boolWalshInt f3 y * boolWalshInt f3 y)))
+                    (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) := by
     have hpow : (2 ^ (2 * n) : Int) = ((2 ^ (2 * n) : Nat) : Int) := by norm_cast
     rw [hpow] at hint_le
     rcases Int.lt_or_eq_of_le hint_le with hlt | heq
-    · left; unfold robpk_ratOfInt exactRatOfInt; rw [robpk_ratMk_lt_iff]; dsimp only; omega
+    · left; unfold exactRatOfInt; rw [exactRatMk_lt_iff]; dsimp only; omega
     · right; rw [heq]
-  rw [mul_comm _ (robpk_ratInv _), mul_comm _ (robpk_ratInv _)]
+  rw [mul_comm _ (exactRatInv _), mul_comm _ (exactRatInv _)]
   exact mul_le_mul_of_nonneg_left_ord (Or.inl hinv_pos) hnum_le
 
 /-- **Exact `B`-Sample Weighted Chebyshev Concentration Bound for `3`-Forrelation
     (`robpk_3forr_chebyshev_sample_bound`)**:
     for ANY Boolean functions `f1, f2, f3 : (Fin n → Bool) → Bool`, any `B ≥ 1`, and any
-    accuracy `ε : robpk_Rat`, the exact `P_1^{⊗ B}` probability of the bad event
+    accuracy `ε : ExactRat`, the exact `P_1^{⊗ B}` probability of the bad event
     `(∑_{j=1}^B Z(y_j) - B * Phi_3)^2 ≥ (B * ε)^2` satisfies
     `B * ε^2 * Pr_{P_1^{⊗ B}}[bad] ≤ 1`. -/
 theorem robpk_3forr_chebyshev_sample_bound {n B : Nat} (hB : 1 ≤ B)
-    (f1 f2 f3 : (Fin n → Bool) → Bool) (ε : robpk_Rat) :
+    (f1 f2 f3 : (Fin n → Bool) → Bool) (ε : ExactRat) :
     let μ := robpk_threeForrRat f1 f2 f3
     let bad := fun ys : Fin B → (Fin n → Bool) =>
       let diff := finSum (fun j => robpk_3forrImportanceEst f1 f2 f3 (ys j) - μ)
-      le ((intCast (B : Int) : robpk_Rat) * ε * ((intCast (B : Int) : robpk_Rat) * ε)) (diff * diff)
-    let badProb := robpk_batchSum (R := robpk_Rat) (n := n) (B := B)
+      le ((intCast (B : Int) : ExactRat) * ε * ((intCast (B : Int) : ExactRat) * ε)) (diff * diff)
+    let badProb := robpk_batchSum (R := ExactRat) (n := n) (B := B)
       (fun ys => if bad ys then robpk_batchWeight (robpk_3forrProb f1) ys else 0)
-    le ((intCast (B : Int) : robpk_Rat) * (ε * ε) * badProb) (1 : robpk_Rat) := by
+    le ((intCast (B : Int) : ExactRat) * (ε * ε) * badProb) (1 : ExactRat) := by
   intro μ bad badProb
   let p := robpk_3forrProb f1
   let Z := robpk_3forrImportanceEst f1 f2 f3
-  let D : (Fin n → Bool) → robpk_Rat := fun y => Z y - μ
-  have hp_sum : cubeSum p = (1 : robpk_Rat) := robpk_3forr_importance_prob_sum_eq_one f1
-  have hp_nn : ∀ y, le (0 : robpk_Rat) (p y) := robpk_3forrProb_nonneg f1
-  have hwt_nn_all : ∀ (k : Nat) (ys : Fin k → (Fin n → Bool)), le (0 : robpk_Rat) (robpk_batchWeight p ys) := by
+  let D : (Fin n → Bool) → ExactRat := fun y => Z y - μ
+  have hp_sum : cubeSum p = (1 : ExactRat) := robpk_3forr_importance_prob_sum_eq_one f1
+  have hp_nn : ∀ y, le (0 : ExactRat) (p y) := robpk_3forrProb_nonneg f1
+  have hwt_nn_all : ∀ (k : Nat) (ys : Fin k → (Fin n → Bool)), le (0 : ExactRat) (robpk_batchWeight p ys) := by
     intro k; induction k with
     | zero => intro _; exact Or.inl LinearOrderedCommRing.zero_lt_one
     | succ k ih =>
         intro ys; unfold robpk_batchWeight; simp only [finProd]
         exact mul_nonneg (ih (fun j => ys j.castSucc)) (hp_nn (ys (Fin.last k)))
-  have hmean : cubeSum (fun y => p y * D y) = (0 : robpk_Rat) := by
+  have hmean : cubeSum (fun y => p y * D y) = (0 : ExactRat) := by
     have hrew : (fun y => p y * D y) = (fun y => p y * Z y + (-(μ * p y))) := by
       funext y; dsimp only [D]; poly_ring_r
     rw [hrew, cubeSum_add, cubeSum_neg, cubeSum_mul_left, hp_sum,
         (robpk_3forr_importance_expectation f1 f2 f3).1]
     dsimp only [μ]; poly_ring_r
-  have hvar_le : le (cubeSum (fun y => p y * (D y * D y))) (1 : robpk_Rat) := by
+  have hvar_le : le (cubeSum (fun y => p y * (D y * D y))) (1 : ExactRat) := by
     have hexp : (fun y => p y * (D y * D y)) =
         (fun y => p y * (Z y * Z y) + (-(intCast 2 * μ)) * (p y * Z y) + (μ * μ) * p y) := by
       funext y; dsimp only [D]
-      have h2 : (intCast 2 : robpk_Rat) = 1 + 1 := by
+      have h2 : (intCast 2 : ExactRat) = 1 + 1 := by
         show natCast 2 = 1 + 1; simp only [natCast, zero_add]
       rw [h2]; poly_ring_r
     rw [hexp, cubeSum_add, cubeSum_add, cubeSum_mul_left, cubeSum_mul_left,
         hp_sum, (robpk_3forr_importance_expectation f1 f2 f3).1]
-    have h2 : (intCast 2 : robpk_Rat) = 1 + 1 := by
+    have h2 : (intCast 2 : ExactRat) = 1 + 1 := by
       show natCast 2 = 1 + 1; simp only [natCast, zero_add]
     have hsimp : cubeSum (fun y => p y * (Z y * Z y)) + (-(intCast 2 * μ)) * μ + (μ * μ) * 1 =
         cubeSum (fun y => p y * (Z y * Z y)) - μ * μ := by
       rw [h2]; poly_ring_r
     rw [hsimp]
     have h2m := (robpk_3forr_importance_second_moment_le_one f1 f2 f3).2.1
-    have hμ2 : le (0 : robpk_Rat) (μ * μ) := mul_self_nonneg μ
+    have hμ2 : le (0 : ExactRat) (μ * μ) := mul_self_nonneg μ
     rw [le_iff_sub_nonneg]
-    have hrew2 : (1 : robpk_Rat) - (cubeSum (fun y => p y * (Z y * Z y)) - μ * μ) =
-        ((1 : robpk_Rat) - cubeSum (fun y => p y * (Z y * Z y))) + μ * μ := by poly_ring_r
+    have hrew2 : (1 : ExactRat) - (cubeSum (fun y => p y * (Z y * Z y)) - μ * μ) =
+        ((1 : ExactRat) - cubeSum (fun y => p y * (Z y * Z y))) + μ * μ := by poly_ring_r
     rw [hrew2]
     exact add_nonneg ((le_iff_sub_nonneg _ _).mp h2m) hμ2
   -- Step 1: Pointwise Markov bound on `(∑_j D(ys_j))^2`
-  let thresh : robpk_Rat := (intCast (B : Int) : robpk_Rat) * ε * ((intCast (B : Int) : robpk_Rat) * ε)
+  let thresh : ExactRat := (intCast (B : Int) : ExactRat) * ε * ((intCast (B : Int) : ExactRat) * ε)
   have hpt : ∀ ys : Fin B → (Fin n → Bool),
       le (thresh * (if bad ys then robpk_batchWeight p ys else 0))
          (robpk_batchWeight p ys * (finSum (fun j => D (ys j)) * finSum (fun j => D (ys j)))) := by
@@ -2231,26 +2109,26 @@ theorem robpk_3forr_chebyshev_sample_bound {n B : Nat} (hB : 1 ≤ B)
   rw [robpk_batchSum_mul_left] at hmarkov
   -- Step 2: Apply polymorphic i.i.d. centered variance law
   have hiid := robpk_iid_centered_batch_sq p D hmean B
-  have hnp1 : ∀ k : Nat, npow (1 : robpk_Rat) k = 1 := by
+  have hnp1 : ∀ k : Nat, npow (1 : ExactRat) k = 1 := by
     intro k; induction k with
     | zero => rfl
-    | succ k ih => change npow (1 : robpk_Rat) k * 1 = 1; rw [ih, one_mul]
+    | succ k ih => change npow (1 : ExactRat) k * 1 = 1; rw [ih, one_mul]
   rw [hp_sum, one_mul, hnp1, mul_one] at hiid
   rw [hiid] at hmarkov
-  -- Step 3: Cancel `(B : robpk_Rat) > 0`
-  have hBpos : (0 : robpk_Rat) < (intCast (B : Int) : robpk_Rat) := by
-    rw [← robpk_ratOfInt_eq_intCast]; exact robpk_ratOfInt_pos (by omega)
-  have hBinv_pos : (0 : robpk_Rat) < robpk_ratInv (intCast (B : Int) : robpk_Rat) :=
-    robpk_ratInv_pos hBpos
-  have hBne : (intCast (B : Int) : robpk_Rat) ≠ 0 := (ne_of_lt hBpos).symm
-  have hcomb : le ((intCast (B : Int) : robpk_Rat) * ((intCast (B : Int) : robpk_Rat) * (ε * ε) * badProb))
-                  ((intCast (B : Int) : robpk_Rat) * (1 : robpk_Rat)) := by
-    have hL : (intCast (B : Int) : robpk_Rat) * ((intCast (B : Int) : robpk_Rat) * (ε * ε) * badProb) =
+  -- Step 3: Cancel `(B : ExactRat) > 0`
+  have hBpos : (0 : ExactRat) < (intCast (B : Int) : ExactRat) := by
+    rw [← exactRatOfInt_eq_intCast]; exact exactRatOfInt_pos (by omega)
+  have hBinv_pos : (0 : ExactRat) < exactRatInv (intCast (B : Int) : ExactRat) :=
+    exactRatInv_pos hBpos
+  have hBne : (intCast (B : Int) : ExactRat) ≠ 0 := (ne_of_lt hBpos).symm
+  have hcomb : le ((intCast (B : Int) : ExactRat) * ((intCast (B : Int) : ExactRat) * (ε * ε) * badProb))
+                  ((intCast (B : Int) : ExactRat) * (1 : ExactRat)) := by
+    have hL : (intCast (B : Int) : ExactRat) * ((intCast (B : Int) : ExactRat) * (ε * ε) * badProb) =
         thresh * badProb := by dsimp only [thresh]; poly_ring_r
     rw [hL]
     exact le_trans hmarkov (mul_le_mul_of_nonneg_left_ord (Or.inl hBpos) hvar_le)
   have hscaled := mul_le_mul_of_nonneg_left_ord (Or.inl hBinv_pos) hcomb
-  rw [mul_one, ← mul_assoc, mul_comm (robpk_ratInv _), robpk_rat_mul_inv_cancel hBne,
+  rw [mul_one, ← mul_assoc, mul_comm (exactRatInv _), exactRat_mul_inv_cancel hBne,
       one_mul] at hscaled
   exact hscaled
 
@@ -2730,9 +2608,9 @@ theorem robpk_4forr_ct_product_second_moment_exact {n : Nat} (f1 f4 : (Fin n →
     cubeSum (fun y : Fin n → Bool =>
       cubeSum (fun z : Fin n → Bool =>
         robpk_3forrProb f1 y * robpk_3forrProb f4 z *
-          (if h1 : boolWalshInt f1 y = 0 then (0 : robpk_Rat)
+          (if h1 : boolWalshInt f1 y = 0 then (0 : ExactRat)
            else if h4 : boolWalshInt f4 z = 0 then 0
-           else robpk_ratDiv ((2 ^ (3 * n) : Nat) : Int)
+           else exactRatDiv ((2 ^ (3 * n) : Nat) : Int)
                   ((boolWalshInt f1 y * boolWalshInt f1 y) * (boolWalshInt f4 z * boolWalshInt f4 z))
                   (by
                     intro h0
@@ -2743,19 +2621,19 @@ theorem robpk_4forr_ct_product_second_moment_exact {n : Nat} (f1 f4 : (Fin n →
                     rcases Int.mul_eq_zero.mp h0 with h | h
                     · exact hne1 h
                     · exact hne4 h)))) =
-      robpk_ratDiv (robpk_walshSupportSize f1 * robpk_walshSupportSize f4) ((2 ^ n : Nat) : Int)
+      exactRatDiv (robpk_walshSupportSize f1 * robpk_walshSupportSize f4) ((2 ^ n : Nat) : Int)
         (Int.ne_of_gt (Int.natCast_pos.mpr (Nat.two_pow_pos n))) := by
   have h2n_ne : ((2 ^ n : Nat) : Int) ≠ 0 := Int.ne_of_gt (Int.natCast_pos.mpr (Nat.two_pow_pos n))
   have h22n_ne : ((2 ^ (2 * n) : Nat) : Int) ≠ 0 := Int.ne_of_gt (Int.natCast_pos.mpr (Nat.two_pow_pos (2 * n)))
-  have h2nQ_ne : robpk_ratOfInt ((2 ^ n : Nat) : Int) ≠ 0 := by
+  have h2nQ_ne : exactRatOfInt ((2 ^ n : Nat) : Int) ≠ 0 := by
     intro h0; have heq := Quotient.exact h0; change ((2 ^ n : Nat) : Int) * 1 = 0 * 1 at heq; omega
-  have h22nQ_ne : robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) ≠ 0 := by
+  have h22nQ_ne : exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) ≠ 0 := by
     intro h0; have heq := Quotient.exact h0; change ((2 ^ (2 * n) : Nat) : Int) * 1 = 0 * 1 at heq; omega
   have hpt : ∀ y z : Fin n → Bool,
       robpk_3forrProb f1 y * robpk_3forrProb f4 z *
-        (if h1 : boolWalshInt f1 y = 0 then (0 : robpk_Rat)
+        (if h1 : boolWalshInt f1 y = 0 then (0 : ExactRat)
          else if h4 : boolWalshInt f4 z = 0 then 0
-         else robpk_ratDiv ((2 ^ (3 * n) : Nat) : Int)
+         else exactRatDiv ((2 ^ (3 * n) : Nat) : Int)
                 ((boolWalshInt f1 y * boolWalshInt f1 y) * (boolWalshInt f4 z * boolWalshInt f4 z))
                 (by
                   intro h0
@@ -2766,17 +2644,17 @@ theorem robpk_4forr_ct_product_second_moment_exact {n : Nat} (f1 f4 : (Fin n →
                   rcases Int.mul_eq_zero.mp h0 with h | h
                   · exact hne1 h
                   · exact hne4 h)) =
-      robpk_ratInv (robpk_ratOfInt ((2 ^ n : Nat) : Int)) *
-        (robpk_ratOfInt (if boolWalshInt f1 y = 0 then (0 : Int) else 1) *
-         robpk_ratOfInt (if boolWalshInt f4 z = 0 then (0 : Int) else 1)) := by
+      exactRatInv (exactRatOfInt ((2 ^ n : Nat) : Int)) *
+        (exactRatOfInt (if boolWalshInt f1 y = 0 then (0 : Int) else 1) *
+         exactRatOfInt (if boolWalshInt f4 z = 0 then (0 : Int) else 1)) := by
     intro y z
     by_cases h1 : boolWalshInt f1 y = 0
     · simp only [h1, ↓reduceDIte, ↓reduceIte, mul_zero]
-      change (0 : robpk_Rat) = robpk_ratInv _ * (0 * _)
+      change (0 : ExactRat) = exactRatInv _ * (0 * _)
       rw [zero_mul, mul_zero]
     · by_cases h4 : boolWalshInt f4 z = 0
       · simp only [h1, h4, ↓reduceDIte, ↓reduceIte, mul_zero]
-        change (0 : robpk_Rat) = robpk_ratInv _ * (_ * 0)
+        change (0 : ExactRat) = exactRatInv _ * (_ * 0)
         rw [mul_zero, mul_zero]
       · simp only [h1, h4, ↓reduceDIte, ↓reduceIte]
         have hd_ne : (boolWalshInt f1 y * boolWalshInt f1 y) * (boolWalshInt f4 z * boolWalshInt f4 z) ≠ 0 := by
@@ -2789,85 +2667,85 @@ theorem robpk_4forr_ct_product_second_moment_exact {n : Nat} (f1 f4 : (Fin n →
           · exact hne1 h
           · exact hne4 h
         unfold robpk_3forrProb
-        rw [robpk_ratDiv_eq_mul_inv _ _ h22n_ne, robpk_ratDiv_eq_mul_inv _ _ h22n_ne]
+        rw [exactRatDiv_eq_mul_inv _ _ h22n_ne, exactRatDiv_eq_mul_inv _ _ h22n_ne]
         have hcancel :
-            robpk_ratOfInt (boolWalshInt f1 y * boolWalshInt f1 y) *
-              robpk_ratOfInt (boolWalshInt f4 z * boolWalshInt f4 z) *
-              robpk_ratDiv ((2 ^ (3 * n) : Nat) : Int)
+            exactRatOfInt (boolWalshInt f1 y * boolWalshInt f1 y) *
+              exactRatOfInt (boolWalshInt f4 z * boolWalshInt f4 z) *
+              exactRatDiv ((2 ^ (3 * n) : Nat) : Int)
                 ((boolWalshInt f1 y * boolWalshInt f1 y) * (boolWalshInt f4 z * boolWalshInt f4 z)) hd_ne =
-            robpk_ratOfInt ((2 ^ (3 * n) : Nat) : Int) := by
-          rw [← robpk_ratOfInt_mul]
-          exact robpk_ratDiv_mul_cancel _ _ hd_ne
-        have hpow_split : robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) * robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) =
-            robpk_ratOfInt ((2 ^ (3 * n) : Nat) : Int) * robpk_ratOfInt ((2 ^ n : Nat) : Int) := by
-          rw [← robpk_ratOfInt_mul, ← robpk_ratOfInt_mul, ← Int.natCast_mul, ← Int.natCast_mul,
+            exactRatOfInt ((2 ^ (3 * n) : Nat) : Int) := by
+          rw [← exactRatOfInt_mul]
+          exact exactRatDiv_mul_cancel _ _ hd_ne
+        have hpow_split : exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) * exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) =
+            exactRatOfInt ((2 ^ (3 * n) : Nat) : Int) * exactRatOfInt ((2 ^ n : Nat) : Int) := by
+          rw [← exactRatOfInt_mul, ← exactRatOfInt_mul, ← Int.natCast_mul, ← Int.natCast_mul,
               ← Nat.pow_add, ← Nat.pow_add]
           congr 2; congr 1; omega
         have hpow_inv :
-            robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              robpk_ratOfInt ((2 ^ (3 * n) : Nat) : Int) =
-            robpk_ratInv (robpk_ratOfInt ((2 ^ n : Nat) : Int)) := by
+            exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              exactRatOfInt ((2 ^ (3 * n) : Nat) : Int) =
+            exactRatInv (exactRatOfInt ((2 ^ n : Nat) : Int)) := by
           have hmul_both :
-              robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) * robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) *
-                (robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-                 robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-                 robpk_ratOfInt ((2 ^ (3 * n) : Nat) : Int)) =
-              robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) * robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) *
-                robpk_ratInv (robpk_ratOfInt ((2 ^ n : Nat) : Int)) := by
+              exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) * exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) *
+                (exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+                 exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+                 exactRatOfInt ((2 ^ (3 * n) : Nat) : Int)) =
+              exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) * exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) *
+                exactRatInv (exactRatOfInt ((2 ^ n : Nat) : Int)) := by
             have hL :
-                robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) * robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) *
-                  (robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-                   robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-                   robpk_ratOfInt ((2 ^ (3 * n) : Nat) : Int)) =
-                (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) * robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int))) *
-                (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) * robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int))) *
-                robpk_ratOfInt ((2 ^ (3 * n) : Nat) : Int) := by poly_ring_r
-            rw [hL, robpk_rat_mul_inv_cancel h22nQ_ne, one_mul, one_mul, hpow_split,
-                mul_assoc, robpk_rat_mul_inv_cancel h2nQ_ne, mul_one]
-          have h2 := congrArg (fun x : robpk_Rat =>
-            robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              (robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) * x)) hmul_both
-          have hsimp : ∀ x : robpk_Rat,
-              robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-                (robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-                  (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) * robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) * x)) = x := by
+                exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) * exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) *
+                  (exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+                   exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+                   exactRatOfInt ((2 ^ (3 * n) : Nat) : Int)) =
+                (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) * exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int))) *
+                (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) * exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int))) *
+                exactRatOfInt ((2 ^ (3 * n) : Nat) : Int) := by poly_ring_r
+            rw [hL, exactRat_mul_inv_cancel h22nQ_ne, one_mul, one_mul, hpow_split,
+                mul_assoc, exactRat_mul_inv_cancel h2nQ_ne, mul_one]
+          have h2 := congrArg (fun x : ExactRat =>
+            exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              (exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) * x)) hmul_both
+          have hsimp : ∀ x : ExactRat,
+              exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+                (exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+                  (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) * exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) * x)) = x := by
             intro x
-            calc _ = (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) * robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int))) *
-                     (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int) * robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int))) * x := by
+            calc _ = (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) * exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int))) *
+                     (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int) * exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int))) * x := by
                        poly_ring_r
-              _ = x := by rw [robpk_rat_mul_inv_cancel h22nQ_ne, one_mul, one_mul]
+              _ = x := by rw [exactRat_mul_inv_cancel h22nQ_ne, one_mul, one_mul]
           rwa [hsimp, hsimp] at h2
-        calc robpk_ratOfInt (boolWalshInt f1 y * boolWalshInt f1 y) *
-               robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-             (robpk_ratOfInt (boolWalshInt f4 z * boolWalshInt f4 z) *
-               robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int))) *
-             robpk_ratDiv ((2 ^ (3 * n) : Nat) : Int)
+        calc exactRatOfInt (boolWalshInt f1 y * boolWalshInt f1 y) *
+               exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+             (exactRatOfInt (boolWalshInt f4 z * boolWalshInt f4 z) *
+               exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int))) *
+             exactRatDiv ((2 ^ (3 * n) : Nat) : Int)
                ((boolWalshInt f1 y * boolWalshInt f1 y) * (boolWalshInt f4 z * boolWalshInt f4 z)) hd_ne
-            = robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              (robpk_ratOfInt (boolWalshInt f1 y * boolWalshInt f1 y) *
-               robpk_ratOfInt (boolWalshInt f4 z * boolWalshInt f4 z) *
-               robpk_ratDiv ((2 ^ (3 * n) : Nat) : Int)
+            = exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              (exactRatOfInt (boolWalshInt f1 y * boolWalshInt f1 y) *
+               exactRatOfInt (boolWalshInt f4 z * boolWalshInt f4 z) *
+               exactRatDiv ((2 ^ (3 * n) : Nat) : Int)
                  ((boolWalshInt f1 y * boolWalshInt f1 y) * (boolWalshInt f4 z * boolWalshInt f4 z)) hd_ne) := by poly_ring_r
-          _ = robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              robpk_ratInv (robpk_ratOfInt ((2 ^ (2 * n) : Nat) : Int)) *
-              robpk_ratOfInt ((2 ^ (3 * n) : Nat) : Int) := by rw [hcancel]
-          _ = robpk_ratInv (robpk_ratOfInt ((2 ^ n : Nat) : Int)) := hpow_inv
-          _ = robpk_ratInv (robpk_ratOfInt ((2 ^ n : Nat) : Int)) * (1 * 1) := by rw [mul_one, mul_one]
+          _ = exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              exactRatInv (exactRatOfInt ((2 ^ (2 * n) : Nat) : Int)) *
+              exactRatOfInt ((2 ^ (3 * n) : Nat) : Int) := by rw [hcancel]
+          _ = exactRatInv (exactRatOfInt ((2 ^ n : Nat) : Int)) := hpow_inv
+          _ = exactRatInv (exactRatOfInt ((2 ^ n : Nat) : Int)) * (1 * 1) := by rw [mul_one, mul_one]
   have hcast : ∀ (v : Nat) (F : (Fin v → Bool) → Int),
-      cubeSum (fun y => robpk_ratOfInt (F y)) = robpk_ratOfInt (cubeSum F) := by
+      cubeSum (fun y => exactRatOfInt (F y)) = exactRatOfInt (cubeSum F) := by
     intro v F; induction v with
     | zero => rfl
     | succ v' ih' =>
         simp only [cubeSum]
-        rw [ih' (fun y => F (bsnoc y false)), ih' (fun y => F (bsnoc y true)), robpk_ratOfInt_add]
+        rw [ih' (fun y => F (bsnoc y false)), ih' (fun y => F (bsnoc y true)), exactRatOfInt_add]
   have hinner : ∀ y : Fin n → Bool,
       cubeSum (fun z : Fin n → Bool =>
         robpk_3forrProb f1 y * robpk_3forrProb f4 z *
-          (if h1 : boolWalshInt f1 y = 0 then (0 : robpk_Rat)
+          (if h1 : boolWalshInt f1 y = 0 then (0 : ExactRat)
            else if h4 : boolWalshInt f4 z = 0 then 0
-           else robpk_ratDiv ((2 ^ (3 * n) : Nat) : Int)
+           else exactRatDiv ((2 ^ (3 * n) : Nat) : Int)
                   ((boolWalshInt f1 y * boolWalshInt f1 y) * (boolWalshInt f4 z * boolWalshInt f4 z))
                   (by
                     intro h0
@@ -2878,15 +2756,15 @@ theorem robpk_4forr_ct_product_second_moment_exact {n : Nat} (f1 f4 : (Fin n →
                     rcases Int.mul_eq_zero.mp h0 with h | h
                     · exact hne1 h
                     · exact hne4 h))) =
-      robpk_ratInv (robpk_ratOfInt ((2 ^ n : Nat) : Int)) *
-        (robpk_ratOfInt (if boolWalshInt f1 y = 0 then (0 : Int) else 1) *
-         robpk_ratOfInt (robpk_walshSupportSize f4)) := by
+      exactRatInv (exactRatOfInt ((2 ^ n : Nat) : Int)) *
+        (exactRatOfInt (if boolWalshInt f1 y = 0 then (0 : Int) else 1) *
+         exactRatOfInt (robpk_walshSupportSize f4)) := by
     intro y
     have hfun : (fun z : Fin n → Bool =>
         robpk_3forrProb f1 y * robpk_3forrProb f4 z *
-          (if h1 : boolWalshInt f1 y = 0 then (0 : robpk_Rat)
+          (if h1 : boolWalshInt f1 y = 0 then (0 : ExactRat)
            else if h4 : boolWalshInt f4 z = 0 then 0
-           else robpk_ratDiv ((2 ^ (3 * n) : Nat) : Int)
+           else exactRatDiv ((2 ^ (3 * n) : Nat) : Int)
                   ((boolWalshInt f1 y * boolWalshInt f1 y) * (boolWalshInt f4 z * boolWalshInt f4 z))
                   (by
                     intro h0
@@ -2897,13 +2775,13 @@ theorem robpk_4forr_ct_product_second_moment_exact {n : Nat} (f1 f4 : (Fin n →
                     rcases Int.mul_eq_zero.mp h0 with h | h
                     · exact hne1 h
                     · exact hne4 h))) =
-        (fun z => (robpk_ratInv (robpk_ratOfInt ((2 ^ n : Nat) : Int)) *
-            robpk_ratOfInt (if boolWalshInt f1 y = 0 then (0 : Int) else 1)) *
-          robpk_ratOfInt (if boolWalshInt f4 z = 0 then (0 : Int) else 1)) := by
+        (fun z => (exactRatInv (exactRatOfInt ((2 ^ n : Nat) : Int)) *
+            exactRatOfInt (if boolWalshInt f1 y = 0 then (0 : Int) else 1)) *
+          exactRatOfInt (if boolWalshInt f4 z = 0 then (0 : Int) else 1)) := by
       funext z; rw [hpt y z]; poly_ring_r
     rw [hfun, cubeSum_mul_left, hcast, mul_assoc]; rfl
   simp only [hinner, cubeSum_mul_left, cubeSum_mul_right, hcast]
-  rw [robpk_ratDiv_eq_mul_inv _ _ h2n_ne, robpk_ratOfInt_mul]
+  rw [exactRatDiv_eq_mul_inv _ _ h2n_ne, exactRatOfInt_mul]
   unfold robpk_walshSupportSize
   poly_ring_r
 
@@ -2911,11 +2789,11 @@ theorem robpk_4forr_ct_product_second_moment_exact {n : Nat} (f1 f4 : (Fin n →
     bits, `|supp(W(b_m))| = 2^{2m}` and the CT-product second moment equals `2^{2m} = 2^n`. -/
 theorem robpk_4forr_bent_ct_second_moment_eq_pow2 (m : Nat) :
     robpk_walshSupportSize (bentMatchingROBP m).eval = ((2 ^ (2 * m) : Nat) : Int) ∧
-    robpk_ratDiv
+    exactRatDiv
       (robpk_walshSupportSize (bentMatchingROBP m).eval * robpk_walshSupportSize (bentMatchingROBP m).eval)
       ((2 ^ (2 * m) : Nat) : Int)
       (Int.ne_of_gt (Int.natCast_pos.mpr (Nat.two_pow_pos (2 * m)))) =
-      robpk_ratOfInt ((2 ^ (2 * m) : Nat) : Int) := by
+      exactRatOfInt ((2 ^ (2 * m) : Nat) : Int) := by
   have hsupp : robpk_walshSupportSize (bentMatchingROBP m).eval = ((2 ^ (2 * m) : Nat) : Int) := by
     unfold robpk_walshSupportSize
     have hnz : ∀ y : Fin (2 * m) → Bool, boolWalshInt (bentMatchingROBP m).eval y ≠ 0 := by
@@ -2935,85 +2813,85 @@ theorem robpk_4forr_bent_ct_second_moment_eq_pow2 (m : Nat) :
           change ((2 ^ m : Nat) : Int) * (-1) ≠ 0; omega
     have hfun : (fun y : Fin (2 * m) → Bool => if boolWalshInt (bentMatchingROBP m).eval y = 0 then (0 : Int) else 1) =
         (fun _ => (1 : Int)) := funext fun y => ite_eq_right (hnz y)
-    rw [hfun, robpk_cubeSum_const, robpk_intCast_int_eq, Int.mul_one]
+    rw [hfun, robpk_cubeSum_const, CommRingOps.intCast_int, Int.mul_one]
   refine ⟨hsupp, ?_⟩
   rw [hsupp]
   have hne : ((2 ^ (2 * m) : Nat) : Int) ≠ 0 := Int.ne_of_gt (Int.natCast_pos.mpr (Nat.two_pow_pos (2 * m)))
-  have hneQ : robpk_ratOfInt ((2 ^ (2 * m) : Nat) : Int) ≠ 0 := by
+  have hneQ : exactRatOfInt ((2 ^ (2 * m) : Nat) : Int) ≠ 0 := by
     intro h0; have heq := Quotient.exact h0; change ((2 ^ (2 * m) : Nat) : Int) * 1 = 0 * 1 at heq; omega
-  rw [robpk_ratDiv_eq_mul_inv _ _ hne, robpk_ratOfInt_mul, mul_assoc,
-      robpk_rat_mul_inv_cancel hneQ, mul_one]
+  rw [exactRatDiv_eq_mul_inv _ _ hne, exactRatOfInt_mul, mul_assoc,
+      exactRat_mul_inv_cancel hneQ, mul_one]
 
 /-- Constructive square-root-free AM-HM / Cauchy-Schwarz inequality over the Boolean hypercube:
-    for any strictly positive `a : (Fin v → Bool) → robpk_Rat`,
+    for any strictly positive `a : (Fin v → Bool) → ExactRat`,
     `(2^v)^2 ≤ (∑_x a(x)) * (∑_x a(x)^{-1})`. -/
-theorem robpk_am_hm_cubeSum {v : Nat} (a : (Fin v → Bool) → robpk_Rat)
-    (hpos : ∀ x, (0 : robpk_Rat) < a x) :
-    le (robpk_ratOfInt ((2 ^ (2 * v) : Nat) : Int))
-       (cubeSum a * cubeSum (fun x => robpk_ratInv (a x))) := by
-  have h2 : (robpk_ratOfInt 2 : robpk_Rat) = 1 + 1 := by
-    rw [robpk_ratOfInt_eq_intCast]; show natCast 2 = 1 + 1; simp only [natCast, zero_add]
+theorem robpk_am_hm_cubeSum {v : Nat} (a : (Fin v → Bool) → ExactRat)
+    (hpos : ∀ x, (0 : ExactRat) < a x) :
+    le (exactRatOfInt ((2 ^ (2 * v) : Nat) : Int))
+       (cubeSum a * cubeSum (fun x => exactRatInv (a x))) := by
+  have h2 : (exactRatOfInt 2 : ExactRat) = 1 + 1 := by
+    rw [exactRatOfInt_eq_intCast]; show natCast 2 = 1 + 1; simp only [natCast, zero_add]
   have hdouble :
-      (1 + 1 : robpk_Rat) * (cubeSum a * cubeSum (fun x => robpk_ratInv (a x)) -
-                             robpk_ratOfInt ((2 ^ (2 * v) : Nat) : Int)) =
+      (1 + 1 : ExactRat) * (cubeSum a * cubeSum (fun x => exactRatInv (a x)) -
+                             exactRatOfInt ((2 ^ (2 * v) : Nat) : Int)) =
       cubeSum (fun x : Fin v → Bool => cubeSum (fun y : Fin v → Bool =>
-        (a x - a y) * (a x - a y) * (robpk_ratInv (a x) * robpk_ratInv (a y)))) := by
+        (a x - a y) * (a x - a y) * (exactRatInv (a x) * exactRatInv (a y)))) := by
     have hpt : ∀ x y : Fin v → Bool,
-        (a x - a y) * (a x - a y) * (robpk_ratInv (a x) * robpk_ratInv (a y)) =
-          a x * robpk_ratInv (a y) + a y * robpk_ratInv (a x) - (1 + 1) := by
+        (a x - a y) * (a x - a y) * (exactRatInv (a x) * exactRatInv (a y)) =
+          a x * exactRatInv (a y) + a y * exactRatInv (a x) - (1 + 1) := by
       intro x y
       have hnx : a x ≠ 0 := (ne_of_lt (hpos x)).symm
       have hny : a y ≠ 0 := (ne_of_lt (hpos y)).symm
-      calc (a x - a y) * (a x - a y) * (robpk_ratInv (a x) * robpk_ratInv (a y))
-          = (a x * robpk_ratInv (a x)) * (a x * robpk_ratInv (a y)) +
-            (a y * robpk_ratInv (a y)) * (a y * robpk_ratInv (a x)) -
-            (1 + 1) * ((a x * robpk_ratInv (a x)) * (a y * robpk_ratInv (a y))) := by poly_ring_r
-        _ = a x * robpk_ratInv (a y) + a y * robpk_ratInv (a x) - (1 + 1) := by
-            rw [robpk_rat_mul_inv_cancel hnx, robpk_rat_mul_inv_cancel hny]; poly_ring_r
+      calc (a x - a y) * (a x - a y) * (exactRatInv (a x) * exactRatInv (a y))
+          = (a x * exactRatInv (a x)) * (a x * exactRatInv (a y)) +
+            (a y * exactRatInv (a y)) * (a y * exactRatInv (a x)) -
+            (1 + 1) * ((a x * exactRatInv (a x)) * (a y * exactRatInv (a y))) := by poly_ring_r
+        _ = a x * exactRatInv (a y) + a y * exactRatInv (a x) - (1 + 1) := by
+            rw [exactRat_mul_inv_cancel hnx, exactRat_mul_inv_cancel hny]; poly_ring_r
     have hsum1 : cubeSum (fun x : Fin v → Bool => cubeSum (fun y : Fin v → Bool =>
-        a x * robpk_ratInv (a y))) = cubeSum a * cubeSum (fun y => robpk_ratInv (a y)) := by
+        a x * exactRatInv (a y))) = cubeSum a * cubeSum (fun y => exactRatInv (a y)) := by
       simp only [cubeSum_mul_left, cubeSum_mul_right]
     have hsum2 : cubeSum (fun x : Fin v → Bool => cubeSum (fun y : Fin v → Bool =>
-        a y * robpk_ratInv (a x))) = cubeSum a * cubeSum (fun y => robpk_ratInv (a y)) := by
+        a y * exactRatInv (a x))) = cubeSum a * cubeSum (fun y => exactRatInv (a y)) := by
       rw [cubeSum_comm]
       simp only [cubeSum_mul_left, cubeSum_mul_right]
-    have hsum_const : cubeSum (fun _ : Fin v → Bool => cubeSum (fun _ : Fin v → Bool => (1 + 1 : robpk_Rat))) =
-        (1 + 1) * robpk_ratOfInt ((2 ^ (2 * v) : Nat) : Int) := by
-      rw [robpk_cubeSum_const v (1 + 1 : robpk_Rat), robpk_cubeSum_const v]
-      rw [← robpk_ratOfInt_eq_intCast, ← mul_assoc, ← robpk_ratOfInt_mul, ← Int.natCast_mul, ← Nat.pow_add]
+    have hsum_const : cubeSum (fun _ : Fin v → Bool => cubeSum (fun _ : Fin v → Bool => (1 + 1 : ExactRat))) =
+        (1 + 1) * exactRatOfInt ((2 ^ (2 * v) : Nat) : Int) := by
+      rw [robpk_cubeSum_const v (1 + 1 : ExactRat), robpk_cubeSum_const v]
+      rw [← exactRatOfInt_eq_intCast, ← mul_assoc, ← exactRatOfInt_mul, ← Int.natCast_mul, ← Nat.pow_add]
       have h2v : v + v = 2 * v := by omega
       rw [h2v, mul_comm]
     have hsplit : cubeSum (fun x : Fin v → Bool => cubeSum (fun y : Fin v → Bool =>
-        (a x - a y) * (a x - a y) * (robpk_ratInv (a x) * robpk_ratInv (a y)))) =
-        cubeSum (fun x => cubeSum (fun y => a x * robpk_ratInv (a y))) +
-        cubeSum (fun x => cubeSum (fun y => a y * robpk_ratInv (a x))) -
-        cubeSum (fun _ : Fin v → Bool => cubeSum (fun _ : Fin v → Bool => (1 + 1 : robpk_Rat))) := by
+        (a x - a y) * (a x - a y) * (exactRatInv (a x) * exactRatInv (a y)))) =
+        cubeSum (fun x => cubeSum (fun y => a x * exactRatInv (a y))) +
+        cubeSum (fun x => cubeSum (fun y => a y * exactRatInv (a x))) -
+        cubeSum (fun _ : Fin v → Bool => cubeSum (fun _ : Fin v → Bool => (1 + 1 : ExactRat))) := by
       have hrew : (fun x : Fin v → Bool => cubeSum (fun y : Fin v → Bool =>
-          (a x - a y) * (a x - a y) * (robpk_ratInv (a x) * robpk_ratInv (a y)))) =
-          (fun x => cubeSum (fun y => a x * robpk_ratInv (a y)) +
-                    cubeSum (fun y => a y * robpk_ratInv (a x)) +
-                    -(cubeSum (fun _ : Fin v → Bool => (1 + 1 : robpk_Rat)))) := by
+          (a x - a y) * (a x - a y) * (exactRatInv (a x) * exactRatInv (a y)))) =
+          (fun x => cubeSum (fun y => a x * exactRatInv (a y)) +
+                    cubeSum (fun y => a y * exactRatInv (a x)) +
+                    -(cubeSum (fun _ : Fin v → Bool => (1 + 1 : ExactRat)))) := by
         funext x
         have hrew2 : (fun y : Fin v → Bool =>
-            (a x - a y) * (a x - a y) * (robpk_ratInv (a x) * robpk_ratInv (a y))) =
-            (fun y => a x * robpk_ratInv (a y) + a y * robpk_ratInv (a x) + -(1 + 1)) := by
+            (a x - a y) * (a x - a y) * (exactRatInv (a x) * exactRatInv (a y))) =
+            (fun y => a x * exactRatInv (a y) + a y * exactRatInv (a x) + -(1 + 1)) := by
           funext y; rw [hpt x y, sub_eq_add_neg]
         rw [hrew2, cubeSum_add, cubeSum_add, cubeSum_neg]
       rw [hrew, cubeSum_add, cubeSum_add, cubeSum_neg, sub_eq_add_neg]
     rw [hsplit, hsum1, hsum2, hsum_const]; poly_ring_r
-  have hnn : le (0 : robpk_Rat)
-      ((1 + 1 : robpk_Rat) * (cubeSum a * cubeSum (fun x => robpk_ratInv (a x)) -
-                              robpk_ratOfInt ((2 ^ (2 * v) : Nat) : Int))) := by
+  have hnn : le (0 : ExactRat)
+      ((1 + 1 : ExactRat) * (cubeSum a * cubeSum (fun x => exactRatInv (a x)) -
+                              exactRatOfInt ((2 ^ (2 * v) : Nat) : Int))) := by
     rw [hdouble]
-    exact robpk_cubeSum_nonneg (fun x => robpk_cubeSum_nonneg (fun y =>
+    exact cubeSum_nonneg_ord (fun x => cubeSum_nonneg_ord (fun y =>
       mul_nonneg (mul_self_nonneg _)
-        (Or.inl (mul_pos (robpk_ratInv_pos (hpos x)) (robpk_ratInv_pos (hpos y))))))
+        (Or.inl (mul_pos (exactRatInv_pos (hpos x)) (exactRatInv_pos (hpos y))))))
   rw [le_iff_sub_nonneg]
-  have h2pos : (0 : robpk_Rat) < (1 + 1 : robpk_Rat) := add_pos LinearOrderedCommRing.zero_lt_one LinearOrderedCommRing.zero_lt_one
-  have h2inv_pos : (0 : robpk_Rat) < robpk_ratInv (1 + 1 : robpk_Rat) := robpk_ratInv_pos h2pos
-  have h2ne : (1 + 1 : robpk_Rat) ≠ 0 := (ne_of_lt h2pos).symm
+  have h2pos : (0 : ExactRat) < (1 + 1 : ExactRat) := add_pos LinearOrderedCommRing.zero_lt_one LinearOrderedCommRing.zero_lt_one
+  have h2inv_pos : (0 : ExactRat) < exactRatInv (1 + 1 : ExactRat) := exactRatInv_pos h2pos
+  have h2ne : (1 + 1 : ExactRat) ≠ 0 := (ne_of_lt h2pos).symm
   have hmul := mul_le_mul_of_nonneg_left_ord (Or.inl h2inv_pos) hnn
-  rw [mul_zero, ← mul_assoc, mul_comm (robpk_ratInv _), robpk_rat_mul_inv_cancel h2ne, one_mul] at hmul
+  rw [mul_zero, ← mul_assoc, mul_comm (exactRatInv _), exactRat_mul_inv_cancel h2ne, one_mul] at hmul
   exact hmul
 
 /-- **Universal Information-Theoretic `4`-Forrelation `(y, z)` Sign-Problem Lower Bound
@@ -3022,32 +2900,32 @@ theorem robpk_am_hm_cubeSum {v : Nat} (a : (Fin v → Bool) → robpk_Rat)
     (`∑_{y, z} Q(y, z) = 1`), the second moment `2^{-6m} ∑_{y, z} Q(y, z)^{-1}` of the unbiased
     importance estimator for `Phi_4(b_m, f2, f3, b_m)` is at least `2^{2m}`. -/
 theorem robpk_4forr_bent_l1_sign_problem (m : Nat)
-    (Q : (Fin (2 * m) → Bool) → (Fin (2 * m) → Bool) → robpk_Rat)
-    (hpos : ∀ y z, (0 : robpk_Rat) < Q y z)
-    (hsum : cubeSum (fun y => cubeSum (fun z => Q y z)) = (1 : robpk_Rat)) :
-    le (robpk_ratOfInt ((2 ^ (2 * m) : Nat) : Int))
-       (robpk_ratInv (robpk_ratOfInt ((2 ^ (6 * m) : Nat) : Int)) *
-         cubeSum (fun y => cubeSum (fun z => robpk_ratInv (Q y z)))) := by
-  let a : (Fin (2 * m + 2 * m) → Bool) → robpk_Rat := fun u => Q (splitLeft u) (splitRight u)
-  have hapos : ∀ u, (0 : robpk_Rat) < a u := fun u => hpos (splitLeft u) (splitRight u)
+    (Q : (Fin (2 * m) → Bool) → (Fin (2 * m) → Bool) → ExactRat)
+    (hpos : ∀ y z, (0 : ExactRat) < Q y z)
+    (hsum : cubeSum (fun y => cubeSum (fun z => Q y z)) = (1 : ExactRat)) :
+    le (exactRatOfInt ((2 ^ (2 * m) : Nat) : Int))
+       (exactRatInv (exactRatOfInt ((2 ^ (6 * m) : Nat) : Int)) *
+         cubeSum (fun y => cubeSum (fun z => exactRatInv (Q y z)))) := by
+  let a : (Fin (2 * m + 2 * m) → Bool) → ExactRat := fun u => Q (splitLeft u) (splitRight u)
+  have hapos : ∀ u, (0 : ExactRat) < a u := fun u => hpos (splitLeft u) (splitRight u)
   have hca : cubeSum a = 1 := by
     unfold a; rw [cubeSum_appendVec (fun y z => Q y z)]; exact hsum
-  have hci : cubeSum (fun u => robpk_ratInv (a u)) =
-      cubeSum (fun y => cubeSum (fun z => robpk_ratInv (Q y z))) := by
-    unfold a; exact cubeSum_appendVec (fun y z => robpk_ratInv (Q y z))
+  have hci : cubeSum (fun u => exactRatInv (a u)) =
+      cubeSum (fun y => cubeSum (fun z => exactRatInv (Q y z))) := by
+    unfold a; exact cubeSum_appendVec (fun y z => exactRatInv (Q y z))
   have ham := robpk_am_hm_cubeSum a hapos
   rw [hca, one_mul, hci] at ham
-  have h6pos : (0 : robpk_Rat) < robpk_ratOfInt ((2 ^ (6 * m) : Nat) : Int) :=
-    robpk_ratOfInt_pos (Int.natCast_pos.mpr (Nat.two_pow_pos (6 * m)))
-  have h6inv_pos : (0 : robpk_Rat) < robpk_ratInv (robpk_ratOfInt ((2 ^ (6 * m) : Nat) : Int)) :=
-    robpk_ratInv_pos h6pos
-  have h6ne : robpk_ratOfInt ((2 ^ (6 * m) : Nat) : Int) ≠ 0 := (ne_of_lt h6pos).symm
+  have h6pos : (0 : ExactRat) < exactRatOfInt ((2 ^ (6 * m) : Nat) : Int) :=
+    exactRatOfInt_pos (Int.natCast_pos.mpr (Nat.two_pow_pos (6 * m)))
+  have h6inv_pos : (0 : ExactRat) < exactRatInv (exactRatOfInt ((2 ^ (6 * m) : Nat) : Int)) :=
+    exactRatInv_pos h6pos
+  have h6ne : exactRatOfInt ((2 ^ (6 * m) : Nat) : Int) ≠ 0 := (ne_of_lt h6pos).symm
   have hscaled := mul_le_mul_of_nonneg_left_ord (Or.inl h6inv_pos) ham
-  have h8eq : robpk_ratOfInt ((2 ^ (2 * (2 * m + 2 * m)) : Nat) : Int) =
-      robpk_ratOfInt ((2 ^ (6 * m) : Nat) : Int) * robpk_ratOfInt ((2 ^ (2 * m) : Nat) : Int) := by
-    rw [← robpk_ratOfInt_mul, ← Int.natCast_mul, ← Nat.pow_add]
+  have h8eq : exactRatOfInt ((2 ^ (2 * (2 * m + 2 * m)) : Nat) : Int) =
+      exactRatOfInt ((2 ^ (6 * m) : Nat) : Int) * exactRatOfInt ((2 ^ (2 * m) : Nat) : Int) := by
+    rw [← exactRatOfInt_mul, ← Int.natCast_mul, ← Nat.pow_add]
     congr 2; congr 1; omega
-  rw [h8eq, ← mul_assoc, mul_comm (robpk_ratInv _), robpk_rat_mul_inv_cancel h6ne, one_mul] at hscaled
+  rw [h8eq, ← mul_assoc, mul_comm (exactRatInv _), exactRat_mul_inv_cancel h6ne, one_mul] at hscaled
   exact hscaled
 
 -- Constructive Myhill-Nerode Exponential ROBP Width Lower Bounds
@@ -3110,22 +2988,22 @@ private def robpk_pairPartner {m : Nat} (j : Fin (2 * m)) : Fin (2 * m) :=
 
 private theorem robpk_bentMatching_flip :
     (m : Nat) → (u : Fin (2 * m) → Bool) → (j : Fin (2 * m)) →
-    xor (bentMatching m (vecXor u (singleMask j))) (bentMatching m u) = u (robpk_pairPartner j)
+    xor (bentMatching m (vecXor u (stdBasisBool j))) (bentMatching m u) = u (robpk_pairPartner j)
   | 0, _, j => j.elim0
   | m + 1, u, j => by
       let u0 : Fin (2 * m) → Bool := fun t => u ⟨t.val, by omega⟩
-      let s0 : Fin (2 * m) → Bool := fun t => singleMask j ⟨t.val, by omega⟩
-      have hstep : bentMatching (m + 1) (vecXor u (singleMask j)) =
+      let s0 : Fin (2 * m) → Bool := fun t => stdBasisBool j ⟨t.val, by omega⟩
+      have hstep : bentMatching (m + 1) (vecXor u (stdBasisBool j)) =
           xor (bentMatching m (vecXor u0 s0))
-              (xor (u ⟨2 * m, by omega⟩) (singleMask j ⟨2 * m, by omega⟩) &&
-               xor (u ⟨2 * m + 1, by omega⟩) (singleMask j ⟨2 * m + 1, by omega⟩)) := rfl
+              (xor (u ⟨2 * m, by omega⟩) (stdBasisBool j ⟨2 * m, by omega⟩) &&
+               xor (u ⟨2 * m + 1, by omega⟩) (stdBasisBool j ⟨2 * m + 1, by omega⟩)) := rfl
       have hbase : bentMatching (m + 1) u =
           xor (bentMatching m u0) (u ⟨2 * m, by omega⟩ && u ⟨2 * m + 1, by omega⟩) := rfl
       rw [hstep, hbase]
       by_cases hlt : j.val < 2 * m
       · let j0 : Fin (2 * m) := ⟨j.val, hlt⟩
-        have hs0 : s0 = singleMask j0 := by
-          funext t; unfold s0 singleMask j0
+        have hs0 : s0 = stdBasisBool j0 := by
+          funext t; unfold s0 stdBasisBool j0
           by_cases ht : t.val = j.val
           · have he2 : t = ⟨j.val, hlt⟩ := Fin.ext ht
             have he1 : (⟨t.val, by omega⟩ : Fin (2 * (m + 1))) = j := Fin.ext ht
@@ -3133,12 +3011,12 @@ private theorem robpk_bentMatching_flip :
           · have he1 : (⟨t.val, by omega⟩ : Fin (2 * (m + 1))) ≠ j := fun h => ht (congrArg Fin.val h)
             have he2 : t ≠ ⟨j.val, hlt⟩ := fun h => ht (congrArg Fin.val h)
             simp only [he1, he2, decide_false]
-        have hsm0 : singleMask j ⟨2 * m, by omega⟩ = false := by
-          unfold singleMask; have hne : (⟨2 * m, by omega⟩ : Fin (2 * (m + 1))) ≠ j := fun h => by
+        have hsm0 : stdBasisBool j ⟨2 * m, by omega⟩ = false := by
+          unfold stdBasisBool; have hne : (⟨2 * m, by omega⟩ : Fin (2 * (m + 1))) ≠ j := fun h => by
             have := congrArg Fin.val h; dsimp at this; omega
           simp [hne]
-        have hsm1 : singleMask j ⟨2 * m + 1, by omega⟩ = false := by
-          unfold singleMask; have hne : (⟨2 * m + 1, by omega⟩ : Fin (2 * (m + 1))) ≠ j := fun h => by
+        have hsm1 : stdBasisBool j ⟨2 * m + 1, by omega⟩ = false := by
+          unfold stdBasisBool; have hne : (⟨2 * m + 1, by omega⟩ : Fin (2 * (m + 1))) ≠ j := fun h => by
             have := congrArg Fin.val h; dsimp at this; omega
           simp [hne]
         rw [hs0, hsm0, hsm1, Bool.xor_false, Bool.xor_false]
@@ -3146,22 +3024,22 @@ private theorem robpk_bentMatching_flip :
         rw [hcancel, robpk_bentMatching_flip m u0 j0]
         dsimp only [u0, j0, robpk_pairPartner]
         by_cases hev : j.val % 2 = 0 <;> simp [hev]
-      · have hs0 : s0 = vecZero := by
-          funext t; unfold s0 singleMask vecZero zeroVec
+      · have hs0 : s0 = zeroVec := by
+          funext t; unfold s0 stdBasisBool zeroVec
           have hne : (⟨t.val, by omega⟩ : Fin (2 * (m + 1))) ≠ j := fun h => by
             have := congrArg Fin.val h; dsimp at this; omega
           simp [hne]
-        have hxor0 : vecXor u0 vecZero = u0 := by
-          funext t; unfold vecXor vecZero zeroVec; cases u0 t <;> rfl
+        have hxor0 : vecXor u0 zeroVec = u0 := by
+          funext t; unfold vecXor zeroVec; cases u0 t <;> rfl
         rw [hs0, hxor0]
         have hcancel : ∀ a b c : Bool, xor (xor a b) (xor a c) = xor b c := by decide
         rw [hcancel]
         by_cases hj0 : j.val = 2 * m
-        · have hsm0 : singleMask j ⟨2 * m, by omega⟩ = true := by
-            unfold singleMask; have heq : (⟨2 * m, by omega⟩ : Fin (2 * (m + 1))) = j := Fin.ext hj0.symm
+        · have hsm0 : stdBasisBool j ⟨2 * m, by omega⟩ = true := by
+            unfold stdBasisBool; have heq : (⟨2 * m, by omega⟩ : Fin (2 * (m + 1))) = j := Fin.ext hj0.symm
             simp [heq]
-          have hsm1 : singleMask j ⟨2 * m + 1, by omega⟩ = false := by
-            unfold singleMask; have hne : (⟨2 * m + 1, by omega⟩ : Fin (2 * (m + 1))) ≠ j := fun h => by
+          have hsm1 : stdBasisBool j ⟨2 * m + 1, by omega⟩ = false := by
+            unfold stdBasisBool; have hne : (⟨2 * m + 1, by omega⟩ : Fin (2 * (m + 1))) ≠ j := fun h => by
               have := congrArg Fin.val h; dsimp at this; omega
             simp [hne]
           rw [hsm0, hsm1]
@@ -3171,12 +3049,12 @@ private theorem robpk_bentMatching_flip :
           rw [hp]
           cases u ⟨2 * m, by omega⟩ <;> cases u ⟨2 * m + 1, by omega⟩ <;> rfl
         · have hj1 : j.val = 2 * m + 1 := by have := j.isLt; omega
-          have hsm0 : singleMask j ⟨2 * m, by omega⟩ = false := by
-            unfold singleMask; have hne : (⟨2 * m, by omega⟩ : Fin (2 * (m + 1))) ≠ j := fun h => by
+          have hsm0 : stdBasisBool j ⟨2 * m, by omega⟩ = false := by
+            unfold stdBasisBool; have hne : (⟨2 * m, by omega⟩ : Fin (2 * (m + 1))) ≠ j := fun h => by
               have := congrArg Fin.val h; dsimp at this; omega
             simp [hne]
-          have hsm1 : singleMask j ⟨2 * m + 1, by omega⟩ = true := by
-            unfold singleMask; have heq : (⟨2 * m + 1, by omega⟩ : Fin (2 * (m + 1))) = j := Fin.ext hj1.symm
+          have hsm1 : stdBasisBool j ⟨2 * m + 1, by omega⟩ = true := by
+            unfold stdBasisBool; have heq : (⟨2 * m + 1, by omega⟩ : Fin (2 * (m + 1))) = j := Fin.ext hj1.symm
             simp [heq]
           rw [hsm0, hsm1]
           have hp : robpk_pairPartner j = ⟨2 * m, by omega⟩ := by
@@ -3201,15 +3079,15 @@ theorem robpk_aa15_block_fold_width_lb (m w : Nat)
   have hbits_ne : decodeBits i1 ≠ decodeBits i2 := fun h => hne (by
     rw [← encodeBits_decodeBits i1, ← encodeBits_decodeBits i2, h])
   obtain ⟨j, hj⟩ := robpk_exists_fin_diff hbits_ne
-  by_cases hbase : F (appendVec (decodeBits i1) vecZero) = F (appendVec (decodeBits i2) vecZero)
-  · refine ⟨singleMask (robpk_pairPartner j), fun hprobe => hj ?_⟩
+  by_cases hbase : F (appendVec (decodeBits i1) zeroVec) = F (appendVec (decodeBits i2) zeroVec)
+  · refine ⟨stdBasisBool (robpk_pairPartner j), fun hprobe => hj ?_⟩
     have hdiff : ∀ u : Fin (2 * m) → Bool,
-        xor (F (appendVec u (singleMask (robpk_pairPartner j)))) (F (appendVec u vecZero)) =
-          xor (u j) (xor (f2 (singleMask (robpk_pairPartner j))) (f2 vecZero)) := by
+        xor (F (appendVec u (stdBasisBool (robpk_pairPartner j)))) (F (appendVec u zeroVec)) =
+          xor (u j) (xor (f2 (stdBasisBool (robpk_pairPartner j))) (f2 zeroVec)) := by
       intro u
       dsimp only [F]
       rw [splitLeft_appendVec, splitRight_appendVec, splitLeft_appendVec, splitRight_appendVec]
-      have hxz : vecXor u vecZero = u := by funext t; unfold vecXor vecZero zeroVec; cases u t <;> rfl
+      have hxz : vecXor u zeroVec = u := by funext t; unfold vecXor zeroVec; cases u t <;> rfl
       rw [hxz]
       have hpp : robpk_pairPartner (robpk_pairPartner j) = j := by
         unfold robpk_pairPartner
@@ -3229,7 +3107,7 @@ theorem robpk_aa15_block_fold_width_lb (m w : Nat)
     rw [hprobe, hbase, h2] at h1
     have hxor_cancel : ∀ a b c : Bool, xor a c = xor b c → a = b := by decide
     exact hxor_cancel _ _ _ h1.symm
-  · exact ⟨vecZero, hbase⟩
+  · exact ⟨zeroVec, hbase⟩
 
 /-- **Clock-MUX Exponential ROBP Width Lower Bound (`robpk_clock_mux_width_lb`)**:
     for any `T ≤ 2^r`, reading `T` data bits before the `r`-bit clock register in
@@ -3323,11 +3201,11 @@ theorem robpk_no_prg_raw_walsh_estimator {n M : Nat} (hM : 1 ≤ M)
     by_cases hya : encodeBits y = encodeBits a
     · have hy : y = a := by rw [← decodeBits_encodeBits y, ← decodeBits_encodeBits a, hya]
       rw [hy]
-      have hz : vecXor a a = vecZero := by funext i; unfold vecXor vecZero zeroVec; cases a i <;> rfl
+      have hz : vecXor a a = zeroVec := by funext i; unfold vecXor zeroVec; cases a i <;> rfl
       rw [ite_eq_left hz, ite_eq_left rfl]; norm_cast
     · have hya' : y ≠ a := fun h => hya (congrArg encodeBits h)
-      have hne : vecXor a y ≠ vecZero := fun h => hya' (by
-        funext i; have hi := congrFun h i; unfold vecXor vecZero zeroVec at hi
+      have hne : vecXor a y ≠ zeroVec := fun h => hya' (by
+        funext i; have hi := congrFun h i; unfold vecXor zeroVec at hi
         cases ha : a i <;> cases hy : y i <;> simp [ha, hy] at hi ⊢)
       rw [ite_eq_right hne, ite_eq_right hya]
   have htrue : phaseSum (forrelationPhase f (fun _ => false)) = ((2 ^ n : Nat) : Int) := by
@@ -3358,7 +3236,7 @@ theorem robpk_no_prg_raw_walsh_estimator {n M : Nat} (hM : 1 ≤ M)
       by_cases hga : encodeBits (G s) = encodeBits a
       · rw [ite_eq_left hga]; exact Int.natCast_nonneg _
       · rw [ite_eq_right hga]; exact Int.le_refl 0
-  have hsum := robpk_finSum_le_of_pointwise hpt
+  have hsum := finSum_int_le_of_le hpt
   rw [finSum_single] at hsum
   exact hsum
 
@@ -3373,7 +3251,7 @@ theorem robpk_no_prg_raw_walsh_estimator {n M : Nat} (hM : 1 ≤ M)
 theorem robpk_bent_zero_set_small_bias_breaks (m : Nat) :
     let ind0 := fun y : Fin (2 * m) → Bool => if bentMatching m y = false then (1 : Int) else 0
     2 * cubeSum ind0 = ((2 ^ (2 * m) : Nat) : Int) + ((2 ^ m : Nat) : Int) ∧
-    (∀ α : Fin (2 * m) → Bool, α ≠ vecZero →
+    (∀ α : Fin (2 * m) → Bool, α ≠ zeroVec →
       2 * cubeSum (fun y => ind0 y * bsign (bitVecDot y α)) =
         ((2 ^ m : Nat) : Int) * bsign (bentMatching m α)) ∧
     (∀ y : Fin (2 * m) → Bool, bentMatching m y = false →
@@ -3383,18 +3261,18 @@ theorem robpk_bent_zero_set_small_bias_breaks (m : Nat) :
   have hind_id : ∀ y : Fin (2 * m) → Bool, 2 * ind0 y = 1 + bsign (bentMatching m y) := by
     intro y; dsimp only [ind0]; cases bentMatching m y <;> rfl
   have hsum_bent : cubeSum (fun y : Fin (2 * m) → Bool => bsign (bentMatching m y)) = ((2 ^ m : Nat) : Int) := by
-    have h0 := bentMatching_walsh_sum m vecZero
-    have hrew : (fun y : Fin (2 * m) → Bool => bsign (xor (bitVecDot vecZero y) (bentMatching m y))) =
+    have h0 := bentMatching_walsh_sum m zeroVec
+    have hrew : (fun y : Fin (2 * m) → Bool => bsign (xor (bitVecDot zeroVec y) (bentMatching m y))) =
         (fun y => bsign (bentMatching m y)) := by
       funext y
-      have hd : bitVecDot vecZero y = false := by rw [bitVecDot_comm]; exact bitVecDot_zero_right y
+      have hd : bitVecDot zeroVec y = false := by rw [bitVecDot_comm]; exact bitVecDot_zero_right y
       rw [hd, Bool.false_xor]
-    have hb0 : ∀ k : Nat, bentMatching k vecZero = false := by
+    have hb0 : ∀ k : Nat, bentMatching k zeroVec = false := by
       intro k; induction k with
       | zero => rfl
       | succ k ih =>
           simp only [bentMatching]
-          have hsub : (fun j : Fin (2 * k) => vecZero (v := 2 * (k + 1)) ⟨j.val, by omega⟩) = vecZero := rfl
+          have hsub : (fun j : Fin (2 * k) => zeroVec (n := 2 * (k + 1)) ⟨j.val, by omega⟩) = zeroVec := rfl
           rw [hsub, ih]; rfl
     rw [hrew, hb0 m] at h0
     change cubeSum (fun y => bsign (bentMatching m y)) = (2 ^ m : Int) * 1 at h0
@@ -3404,8 +3282,8 @@ theorem robpk_bent_zero_set_small_bias_breaks (m : Nat) :
     rw [← cubeSum_mul_left]
     have hfun : (fun y : Fin (2 * m) → Bool => 2 * ind0 y) = (fun y => (1 : Int) + bsign (bentMatching m y)) :=
       funext hind_id
-    rw [hfun, cubeSum_add, robpk_cubeSum_const, robpk_intCast_int_eq, Int.mul_one, hsum_bent]
-  have hbias : ∀ α : Fin (2 * m) → Bool, α ≠ vecZero →
+    rw [hfun, cubeSum_add, robpk_cubeSum_const, CommRingOps.intCast_int, Int.mul_one, hsum_bent]
+  have hbias : ∀ α : Fin (2 * m) → Bool, α ≠ zeroVec →
       2 * cubeSum (fun y => ind0 y * bsign (bitVecDot y α)) =
         ((2 ^ m : Nat) : Int) * bsign (bentMatching m α) := by
     intro α hα

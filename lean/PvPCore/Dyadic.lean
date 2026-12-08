@@ -362,11 +362,6 @@ instance {m n : Nat} : Trans (@MatEquiv m n) (@MatEquiv m n) (@MatEquiv m n) := 
 
 /-! ### Reusable `finSum` and Matrix Lemmas over `Nat` and `Dyadic` -/
 
-theorem finSum_nat_zero {n : Nat} : finSum (fun _ : Fin n => (0 : Nat)) = 0 := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp [finSum, ih]
-
 theorem finSum_nat_congr {n : Nat} {f g : Fin n → Nat} (h : ∀ i, f i = g i) :
     finSum f = finSum g := by
   induction n with
@@ -1179,6 +1174,54 @@ theorem toQ_injective {p q : DyadicQ} (h : toQ p = toQ q) : p = q := by
   induction p using ind
   induction q using ind
   exact (mk_eq_mk_iff_toQ _ _).mpr h
+
+/-- Exact `1/2` in `DyadicQ`. -/
+def half : DyadicQ := mk Dyadic.half
+
+theorem two_mul_half : (CommRingOps.intCast 2 : DyadicQ) * half = 1 :=
+  Quotient.sound Dyadic.two_mul_half
+
+theorem one_ne_zero : (1 : DyadicQ) ≠ 0 := by
+  intro h
+  exact absurd ((mk_eq_mk_iff _ _).mp h) (by decide)
+
+theorem intCast_injective {a b : Int}
+    (hab : (CommRingOps.intCast a : DyadicQ) = CommRingOps.intCast b) : a = b := by
+  have hn : ∀ m : Nat, (CommRingOps.natCast m : DyadicQ) = mk (Dyadic.ofNat m) := fun m => by
+    induction m with
+    | zero => rfl
+    | succ m ihm =>
+        rw [CommRingOps.natCast_succ, ihm, ← mk_one, ← Dyadic.ofNat_one,
+          ← mk_add, Dyadic.ofNat_add]
+  have hmk : ∀ z : Int, (CommRingOps.intCast z : DyadicQ) = mk (Dyadic.ofInt z) := fun z =>
+    match z with
+    | Int.ofNat m => hn m
+    | Int.negSucc m => by
+        show -(CommRingOps.natCast (m + 1) : DyadicQ) = mk (Dyadic.ofInt (Int.negSucc m))
+        rw [hn (m + 1), ← mk_neg]
+        rfl
+  rw [hmk a, hmk b, mk_eq_mk_iff, Dyadic.equiv_ofInt_iff] at hab
+  exact hab
+
+theorem two_pow_mul_half_pow (L : Nat) :
+    (CommRingOps.intCast ((2 ^ L : Nat) : Int) : DyadicQ) * npow half L = 1 := by
+  induction L with
+  | zero =>
+      change (CommRingOps.intCast 1 : DyadicQ) * 1 = 1
+      rw [CommRingOps.intCast_one, CommRingOps.one_mul]
+  | succ k ih =>
+      rw [Nat.pow_succ, Int.natCast_mul, CommRingOps.intCast_mul]
+      have hnp : npow half (k + 1) = npow half k * half := rfl
+      rw [hnp]
+      calc (CommRingOps.intCast ((2 ^ k : Nat) : Int) : DyadicQ) *
+              CommRingOps.intCast ((2 : Nat) : Int) * (npow half k * half)
+          = ((CommRingOps.intCast ((2 ^ k : Nat) : Int) : DyadicQ) * npow half k) *
+              ((CommRingOps.intCast 2 : DyadicQ) * half) := by
+                rw [CommRingOps.mul_assoc,
+                    CommRingOps.mul_left_comm _ (npow half k) half,
+                    ← CommRingOps.mul_assoc]
+                rfl
+        _ = 1 := by rw [ih, two_mul_half, CommRingOps.one_mul]
 
 end DyadicQ
 

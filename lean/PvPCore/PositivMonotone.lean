@@ -38,15 +38,6 @@ theorem finSum_succ {n : Nat} (f : Fin (n + 1) → R) :
       have hlast : (Fin.last (n + 1) : Fin (n + 2)) = (Fin.last n).succ := rfl
       rw [h0, hlast, add_assoc, finSum_congr (fun i => congrArg f (hcs i))]
 
-/-- Sum of `1` over `Fin n` equals `natCast n`. -/
-theorem finSum_one (n : Nat) : finSum (fun _ : Fin n => (1 : R)) = natCast n := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-      simp only [finSum]
-      rw [ih]
-      rfl
-
 /-- Sum of a constant `c` over `Fin n` equals `natCast n * c`. -/
 theorem finSum_const (n : Nat) (c : R) : finSum (fun _ : Fin n => c) = natCast n * c := by
   have h : (fun _ : Fin n => c) = (fun _ : Fin n => (1 : R) * c) :=
@@ -720,12 +711,11 @@ instance instLinearOrderedCommRing : LinearOrderedCommRing DyadicQ where
           exact (Dyadic.isPos_congr hab0).mpr
             (Dyadic.isPos_mul ((Dyadic.isPos_congr ha0).mp ha) ((Dyadic.isPos_congr hb0).mp hb))
 
+theorem half_pos : (0 : DyadicQ) < half := by decide
+
 end DyadicQ
 
 /-! ### Section 1: Exact Householder Master Equation for Causal `FinGoI` Wire Contraction -/
-
-/-- Matrix-vector product `(V r)_i = sum_l V_{i,l} * r_l`. -/
-abbrev matVec := @rectMatVec
 
 /-- Exact `(k + 1) × (k + 1)` Householder wire-lift of a `k × k` matrix `V` along `r : Fin k → R`:
     `(0, 0) ↦ 0`, `(0, j+1) ↦ r j`, `(i+1, 0) ↦ (V r)_i`, `(i+1, j+1) ↦ V i j - (V r)_i * r j`. -/
@@ -733,7 +723,7 @@ def householderLift {k : Nat} {R : Type} [CommRingOps R]
     (V : Mat k k R) (r : Fin k → R) : Mat (k + 1) (k + 1) R :=
   Fin.cases
     (Fin.cases 0 r)
-    (fun i => Fin.cases (matVec V r i) (fun j => V i j - matVec V r i * r j))
+    (fun i => Fin.cases (rectMatVec V r i) (fun j => V i j - rectMatVec V r i * r j))
 
 /-- Single-wire causal `FinGoI` contraction eliminating wire `0` (with internal wire `U 0 0 = 0`):
     `(contractWire0 U)_{i, j} = U_{i+1, j+1} + U_{i+1, 0} * U_{0, j+1}`. -/
@@ -751,11 +741,11 @@ def contractWire0 {k : Nat} {R : Type} [Add R] [Mul R]
 
 @[simp] theorem householderLift_succ_zero {k : Nat} {R : Type} [CommRingOps R]
     (V : Mat k k R) (r : Fin k → R) (i : Fin k) :
-    householderLift V r i.succ 0 = matVec V r i := rfl
+    householderLift V r i.succ 0 = rectMatVec V r i := rfl
 
 @[simp] theorem householderLift_succ_succ {k : Nat} {R : Type} [CommRingOps R]
     (V : Mat k k R) (r : Fin k → R) (i j : Fin k) :
-    householderLift V r i.succ j.succ = V i j - matVec V r i * r j := rfl
+    householderLift V r i.succ j.succ = V i j - rectMatVec V r i * r j := rfl
 
 /-- Exact causal wire-0 contraction recovers `V`: `contractWire0 (householderLift V r) = V`
     (holds algebraically for all `r`, and for unit `r` where `householderLift V r` is orthogonal). -/
@@ -794,8 +784,8 @@ variable {k : Nat} {R : Type} [CommRingOps R]
 /-- Helper: if `V^T V = I_k`, then `(V^T (V r))_j = r_j`. -/
 private theorem vt_matVec_eq {V : Mat k k R} (hVtV : matMul (transpose V) V = matId k)
     (r : Fin k → R) (j : Fin k) :
-    finSum (fun i : Fin k => V i j * matVec V r i) = r j := by
-  unfold matVec rectMatVec
+    finSum (fun i : Fin k => V i j * rectMatVec V r i) = r j := by
+  unfold rectMatVec
   have h1 : (fun i : Fin k => V i j * finSum (fun l : Fin k => V i l * r l)) =
       (fun i : Fin k => finSum (fun l : Fin k => (V i j * V i l) * r l)) := by
     funext i
@@ -814,17 +804,17 @@ private theorem vt_matVec_eq {V : Mat k k R} (hVtV : matMul (transpose V) V = ma
 /-- Helper: if `V^T V = I_k` and `r^T r = 1`, then `(V r)^T (V r) = 1`. -/
 private theorem matVec_norm_sq {V : Mat k k R} (hVtV : matMul (transpose V) V = matId k)
     {r : Fin k → R} (hr : finSum (fun l : Fin k => r l * r l) = 1) :
-    finSum (fun i : Fin k => matVec V r i * matVec V r i) = 1 := by
-  have h1 : (fun i : Fin k => matVec V r i * matVec V r i) =
-      (fun i : Fin k => finSum (fun l : Fin k => r l * (V i l * matVec V r i))) := by
+    finSum (fun i : Fin k => rectMatVec V r i * rectMatVec V r i) = 1 := by
+  have h1 : (fun i : Fin k => rectMatVec V r i * rectMatVec V r i) =
+      (fun i : Fin k => finSum (fun l : Fin k => r l * (V i l * rectMatVec V r i))) := by
     funext i
-    calc matVec V r i * matVec V r i
-        = finSum (fun l : Fin k => V i l * r l) * matVec V r i := rfl
-      _ = finSum (fun l : Fin k => (V i l * r l) * matVec V r i) := (finSum_mul_right _ _).symm
-      _ = finSum (fun l : Fin k => r l * (V i l * matVec V r i)) :=
+    calc rectMatVec V r i * rectMatVec V r i
+        = finSum (fun l : Fin k => V i l * r l) * rectMatVec V r i := rfl
+      _ = finSum (fun l : Fin k => (V i l * r l) * rectMatVec V r i) := (finSum_mul_right _ _).symm
+      _ = finSum (fun l : Fin k => r l * (V i l * rectMatVec V r i)) :=
           finSum_congr (fun l => by poly_ring_r)
   rw [h1, finSum_comm]
-  have h2 : (fun l : Fin k => finSum (fun i : Fin k => r l * (V i l * matVec V r i))) =
+  have h2 : (fun l : Fin k => finSum (fun i : Fin k => r l * (V i l * rectMatVec V r i))) =
       (fun l : Fin k => r l * r l) := by
     funext l
     rw [finSum_mul_left, vt_matVec_eq hVtV r l]
@@ -836,7 +826,7 @@ theorem householderLift_orthogonal_left (V : Mat k k R) (r : Fin k → R)
     (hVtV : matMul (transpose V) V = matId k)
     (hr : finSum (fun l : Fin k => r l * r l) = 1) :
     matMul (transpose (householderLift V r)) (householderLift V r) = matId (k + 1) := by
-  have hwnorm : finSum (fun m : Fin k => matVec V r m * matVec V r m) = 1 :=
+  have hwnorm : finSum (fun m : Fin k => rectMatVec V r m * rectMatVec V r m) = 1 :=
     matVec_norm_sq hVtV hr
   funext a b
   refine Fin.cases ?_ ?_ a
@@ -854,8 +844,8 @@ theorem householderLift_orthogonal_left (V : Mat k k R) (r : Fin k → R)
       rw [finSum_succ]
       simp only [householderLift_zero_zero, householderLift_zero_succ,
         householderLift_succ_zero, householderLift_succ_succ]
-      have hexp : (fun m : Fin k => matVec V r m * (V m j - matVec V r m * r j)) =
-          (fun m : Fin k => V m j * matVec V r m - (matVec V r m * matVec V r m) * r j) :=
+      have hexp : (fun m : Fin k => rectMatVec V r m * (V m j - rectMatVec V r m * r j)) =
+          (fun m : Fin k => V m j * rectMatVec V r m - (rectMatVec V r m * rectMatVec V r m) * r j) :=
         funext (fun m => by poly_ring_r)
       rw [hexp, finSum_sub, finSum_mul_right, vt_matVec_eq hVtV r j, hwnorm]
       poly_ring_r
@@ -867,8 +857,8 @@ theorem householderLift_orthogonal_left (V : Mat k k R) (r : Fin k → R)
       rw [finSum_succ]
       simp only [householderLift_zero_zero, householderLift_zero_succ,
         householderLift_succ_zero, householderLift_succ_succ]
-      have hexp : (fun m : Fin k => (V m i - matVec V r m * r i) * matVec V r m) =
-          (fun m : Fin k => V m i * matVec V r m - (matVec V r m * matVec V r m) * r i) :=
+      have hexp : (fun m : Fin k => (V m i - rectMatVec V r m * r i) * rectMatVec V r m) =
+          (fun m : Fin k => V m i * rectMatVec V r m - (rectMatVec V r m * rectMatVec V r m) * r i) :=
         funext (fun m => by poly_ring_r)
       rw [hexp, finSum_sub, finSum_mul_right, vt_matVec_eq hVtV r i, hwnorm]
       poly_ring_r
@@ -877,10 +867,10 @@ theorem householderLift_orthogonal_left (V : Mat k k R) (r : Fin k → R)
       simp only [matMul, transpose]
       rw [finSum_succ]
       simp only [householderLift_zero_succ, householderLift_succ_succ]
-      have hexp : (fun m : Fin k => (V m i - matVec V r m * r i) * (V m j - matVec V r m * r j)) =
+      have hexp : (fun m : Fin k => (V m i - rectMatVec V r m * r i) * (V m j - rectMatVec V r m * r j)) =
           (fun m : Fin k =>
-            (V m i * V m j - (V m i * matVec V r m) * r j) +
-            ((matVec V r m * matVec V r m) * (r i * r j) - (V m j * matVec V r m) * r i)) :=
+            (V m i * V m j - (V m i * rectMatVec V r m) * r j) +
+            ((rectMatVec V r m * rectMatVec V r m) * (r i * r j) - (V m j * rectMatVec V r m) * r i)) :=
         funext (fun m => by poly_ring_r)
       rw [hexp, finSum_add, finSum_sub, finSum_sub, finSum_mul_right, finSum_mul_right,
         finSum_mul_right, vt_matVec_eq hVtV r i, vt_matVec_eq hVtV r j, hwnorm]
@@ -914,11 +904,11 @@ theorem householderLift_orthogonal_right (V : Mat k k R) (r : Fin k → R)
       rw [finSum_succ]
       simp only [householderLift_zero_zero, householderLift_zero_succ,
         householderLift_succ_zero, householderLift_succ_succ]
-      have hexp : (fun l : Fin k => r l * (V j l - matVec V r j * r l)) =
-          (fun l : Fin k => V j l * r l - matVec V r j * (r l * r l)) :=
+      have hexp : (fun l : Fin k => r l * (V j l - rectMatVec V r j * r l)) =
+          (fun l : Fin k => V j l * r l - rectMatVec V r j * (r l * r l)) :=
         funext (fun l => by poly_ring_r)
       rw [hexp, finSum_sub, finSum_mul_left, hr]
-      change 0 * matVec V r j + (matVec V r j - matVec V r j * 1) = 0
+      change 0 * rectMatVec V r j + (rectMatVec V r j - rectMatVec V r j * 1) = 0
       poly_ring_r
   · intro i
     refine Fin.cases ?_ ?_ b
@@ -928,21 +918,21 @@ theorem householderLift_orthogonal_right (V : Mat k k R) (r : Fin k → R)
       rw [finSum_succ]
       simp only [householderLift_zero_zero, householderLift_zero_succ,
         householderLift_succ_zero, householderLift_succ_succ]
-      have hexp : (fun l : Fin k => (V i l - matVec V r i * r l) * r l) =
-          (fun l : Fin k => V i l * r l - matVec V r i * (r l * r l)) :=
+      have hexp : (fun l : Fin k => (V i l - rectMatVec V r i * r l) * r l) =
+          (fun l : Fin k => V i l * r l - rectMatVec V r i * (r l * r l)) :=
         funext (fun l => by poly_ring_r)
       rw [hexp, finSum_sub, finSum_mul_left, hr]
-      change matVec V r i * 0 + (matVec V r i - matVec V r i * 1) = 0
+      change rectMatVec V r i * 0 + (rectMatVec V r i - rectMatVec V r i * 1) = 0
       poly_ring_r
     · -- (i.succ, j.succ)
       intro j
       simp only [matMul, transpose]
       rw [finSum_succ]
       simp only [householderLift_succ_zero, householderLift_succ_succ]
-      have hexp : (fun l : Fin k => (V i l - matVec V r i * r l) * (V j l - matVec V r j * r l)) =
+      have hexp : (fun l : Fin k => (V i l - rectMatVec V r i * r l) * (V j l - rectMatVec V r j * r l)) =
           (fun l : Fin k =>
-            (V i l * V j l - matVec V r j * (V i l * r l)) +
-            ((matVec V r i * matVec V r j) * (r l * r l) - matVec V r i * (V j l * r l))) :=
+            (V i l * V j l - rectMatVec V r j * (V i l * r l)) +
+            ((rectMatVec V r i * rectMatVec V r j) * (r l * r l) - rectMatVec V r i * (V j l * r l))) :=
         funext (fun l => by poly_ring_r)
       rw [hexp, finSum_add, finSum_sub, finSum_sub, finSum_mul_left, finSum_mul_left,
         finSum_mul_left, hr]
@@ -952,9 +942,9 @@ theorem householderLift_orthogonal_right (V : Mat k k R) (r : Fin k → R)
       have hmatId : matId (k + 1) i.succ j.succ = (matId k i j : R) := by
         simp [matId, Fin.succ_inj]
       rw [hmatId]
-      change matVec V r i * matVec V r j +
-        ((matId k i j - matVec V r j * matVec V r i) +
-         (matVec V r i * matVec V r j * 1 - matVec V r i * matVec V r j)) = matId k i j
+      change rectMatVec V r i * rectMatVec V r j +
+        ((matId k i j - rectMatVec V r j * rectMatVec V r i) +
+         (rectMatVec V r i * rectMatVec V r j * 1 - rectMatVec V r i * rectMatVec V r j)) = matId k i j
       poly_ring_r
 
 /-! #### Householder Reflection Lift Factorization (`1 ⊕ H^T` Conjugation to Signed Swap) -/
@@ -1034,10 +1024,10 @@ theorem householder_reflection_lift_factorization {m : Nat}
   have hu_norm : finSum (fun l : Fin (m + 1) => u l * u l) = 1 := by
     change (matMul (transpose H) H) 0 0 = 1
     rw [hHtH]; rfl
-  have hVu : ∀ i : Fin (m + 1), matVec V u i = -u i := by
+  have hVu : ∀ i : Fin (m + 1), rectMatVec V u i = -u i := by
     intro i
     rw [hV]
-    unfold matVec rectMatVec householderReflection
+    unfold rectMatVec householderReflection
     have hexp : (fun l : Fin (m + 1) =>
         ((if i = l then (1 : R) else 0) - intCast 2 * u i * u l) * u l) =
         (fun l : Fin (m + 1) =>
@@ -1390,8 +1380,8 @@ theorem motifM4_swapCol0 {k : Nat} (p : Fin k) (M : Mat (k + 1) (k + 1) R) :
     (fun b => (M a b * M a b) * (M a b * M a b))
 
 private theorem matVec_tangentVec {k : Nat} (V : Mat k k R) (p q : Fin k) (c s : R) (i : Fin k) :
-    matVec V (tangentVec p q c s) i = c * V i p + s * V i q := by
-  unfold matVec rectMatVec tangentVec
+    rectMatVec V (tangentVec p q c s) i = c * V i p + s * V i q := by
+  unfold rectMatVec tangentVec
   have hexp : (fun l : Fin k => V i l * ((if l = p then c else 0) + (if l = q then s else 0))) =
       (fun l : Fin k => (if l = p then c * V i p else 0) + (if l = q then s * V i q else 0)) := by
     funext l
@@ -1662,11 +1652,11 @@ theorem motifM4_rational_kill_m3_to_2_ordered {R : Type} [LinearOrderedCommRing 
         refine Fin.cases ?_ (fun j' => Fin.cases ?_ (fun x => Fin.elim0 x) j') j <;>
         (dsimp only [S, V, Fin.cases_zero, Fin.cases_succ];
          rw [hscale1]; exact congrArg intCast (by decide))
-    have hSw0 : matVec V r 0 = (inv5 * inv5 * inv5) * intCast 117 := by
-      simp only [matVec, rectMatVec, finSum, Fin.last_zero, hlast1, hcs0, V, r, Fin.cases_zero, Fin.cases_succ]
+    have hSw0 : rectMatVec V r 0 = (inv5 * inv5 * inv5) * intCast 117 := by
+      simp only [rectMatVec, finSum, Fin.last_zero, hlast1, hcs0, V, r, Fin.cases_zero, Fin.cases_succ]
       poly_ring_r
-    have hSw1 : matVec V r (0 : Fin 1).succ = (inv5 * inv5 * inv5) * intCast 44 := by
-      simp only [matVec, rectMatVec, finSum, Fin.last_zero, hlast1, hcs0, V, r, Fin.cases_zero, Fin.cases_succ]
+    have hSw1 : rectMatVec V r (0 : Fin 1).succ = (inv5 * inv5 * inv5) * intCast 44 := by
+      simp only [rectMatVec, finSum, Fin.last_zero, hlast1, hcs0, V, r, Fin.cases_zero, Fin.cases_succ]
       poly_ring_r
     have hSU : ∀ a b : Fin 3,
         S * householderLift V r a b = intCast (uRatKill3Scaled a b) := by
@@ -1850,9 +1840,9 @@ theorem motifM4_dyadic_householder_kill_k16 :
       decide
     rw [finSum_congr hrow, finSum_const]
     decide
-  have hVu : ∀ i : Fin 16, matVec vHouseholder16 uUniform16 i = -uUniform16 i := by
+  have hVu : ∀ i : Fin 16, rectMatVec vHouseholder16 uUniform16 i = -uUniform16 i := by
     intro i
-    unfold matVec rectMatVec vHouseholder16 householderReflection
+    unfold rectMatVec vHouseholder16 householderReflection
     have hterm : ∀ l : Fin 16,
         ((if i = l then (1 : DyadicQ) else 0) - intCast 2 * uUniform16 i * uUniform16 l) *
           uUniform16 l =
@@ -2216,8 +2206,8 @@ private theorem matMk_householderLiftDyadic {k : Nat} (V : Mat k k Dyadic) (r : 
     · intro j; rfl
   · intro i
     have hw : DyadicQ.mk (finSum (fun l : Fin k => Dyadic.mul (V i l) (r l))) =
-        matVec (DyadicQ.matMk V) (fun l => DyadicQ.mk (r l)) i := by
-      unfold matVec rectMatVec
+        rectMatVec (DyadicQ.matMk V) (fun l => DyadicQ.mk (r l)) i := by
+      unfold rectMatVec
       rw [DyadicQ.finSum_mk]
       rfl
     refine Fin.cases ?_ ?_ b
@@ -2371,7 +2361,7 @@ private theorem householderLift_id2_eq_mkMat3 {R : Type} [CommRingOps R]
   refine Fin.cases ?_ (fun a1 => Fin.cases ?_ (fun a2 => Fin.cases ?_ (fun x => Fin.elim0 x) a2) a1) a <;>
     refine Fin.cases ?_ (fun b1 => Fin.cases ?_ (fun b2 => Fin.cases ?_ (fun x => Fin.elim0 x) b2) b1) b <;>
     simp only [householderLift_zero_zero, householderLift_zero_succ, householderLift_succ_zero,
-      householderLift_succ_succ, matVec, rectMatVec, matId, circleVec2, mkMat3, finSum2,
+      householderLift_succ_succ, rectMatVec, matId, circleVec2, mkMat3, finSum2,
       Fin.cases_zero, Fin.cases_succ, h01, h10, ↓reduceIte] <;>
     (try poly_ring_r)
   · calc (1 : R) - (1 * c + 0 * s) * c = 1 - c * c := by poly_ring_r
@@ -2395,7 +2385,7 @@ private theorem householderLift_hadamard2_eq_mkMat3 {R : Type} [CommRingOps R]
   refine Fin.cases ?_ (fun a1 => Fin.cases ?_ (fun a2 => Fin.cases ?_ (fun x => Fin.elim0 x) a2) a1) a <;>
     refine Fin.cases ?_ (fun b1 => Fin.cases ?_ (fun b2 => Fin.cases ?_ (fun x => Fin.elim0 x) b2) b1) b <;>
     simp only [householderLift_zero_zero, householderLift_zero_succ, householderLift_succ_zero,
-      householderLift_succ_succ, matVec, rectMatVec, symHadamard2, circleVec2, mkMat3, finSum2,
+      householderLift_succ_succ, rectMatVec, symHadamard2, circleVec2, mkMat3, finSum2,
       Fin.cases_zero, Fin.cases_succ] <;>
     (try poly_ring_r)
   · calc h - (h * c + h * s) * c = h * (1 - c * c) - h * c * s := by poly_ring_r
@@ -2411,7 +2401,6 @@ private theorem householderLift_hadamard2_eq_mkMat3 {R : Type} [CommRingOps R]
       _ = -h * (c * c) - h * c * s := by rw [h1ms2]
       _ = -h * c * (c + s) := by poly_ring_r
 
-set_option maxRecDepth 16384 in
 /-- Even on `V = H_2`, single-entry `deficitM4` FAILS along continuous `S^1` (`0 < z^2 < 1`
     with `z = 2 c s`): `4 * (deficitM4 (householderLift H_2 (c, s)) - deficitM4 H_2) = -z^2 (1 - z^2)`. -/
 theorem deficitM4_hadamard2_continuous_circle_fails {R : Type} [CommRingOps R]
@@ -2454,7 +2443,6 @@ theorem deficitM4_hadamard2_continuous_circle_fails {R : Type} [CommRingOps R]
   rw [hu0', hw0']
   poly_ring_r
 
-set_option maxRecDepth 16384 in
 /-- Exact Positivstellensatz Sum-of-Squares for `Δ_{8,(3,1)}` on `I_2` along ALL continuous
     `(c, s)` with `c^2 + s^2 = 1` (`z = 2 c s`):
     `64 * (Δ_{8,(3,1)}(U(I_2, r)) - Δ_{8,(3,1)}(I_2))`
@@ -2505,7 +2493,6 @@ theorem deficitCrown8_id2_sos {R : Type} [CommRingOps R]
   rw [hu0']
   poly_ring_r
 
-set_option maxRecDepth 16384 in
 /-- Exact Positivstellensatz Sum-of-Squares for `Δ_{8,(3,1)}` on `H_2` along ALL continuous
     `(c, s)` with `c^2 + s^2 = 1` and `2 * h^2 = 1` (`z = 2 c s`):
     `64 * (Δ_{8,(3,1)}(U(H_2, r)) - Δ_{8,(3,1)}(H_2))`
@@ -2650,11 +2637,67 @@ theorem deficitCrown8_hadamard2_sos {R : Type} [CommRingOps R]
     intCast 64 * npow u 5 * v
   change intCast 64 * (deficitCrown8 UH - deficitCrown8 H2) = _
   rw [mul_sub, hdUH, hdH2]
+  have hP1 : m00 * m00 + m01 * m10 + m02 * m20 + m10 * m01 + m20 * m02 =
+      intCast 16 * npow v 4 +
+      intCast (-32) * u * npow v 5 * w +
+      intCast 32 * npow u 2 * npow v 2 +
+      intCast (-128) * npow u 2 * npow v 4 * w +
+      intCast 320 * npow u 3 * npow v 3 * w +
+      intCast 16 * npow u 4 +
+      intCast (-128) * npow u 4 * npow v 2 * w +
+      intCast (-32) * npow u 5 * v * w := by
+    dsimp only [m00, m01, m02, m10, m20, u, v, w]
+    poly_ring_r
+  have hP2 : m11 * m11 + m22 * m22 + m12 * m21 + m21 * m12 =
+      intCast 4 * npow v 4 +
+      intCast 4 * npow v 8 +
+      intCast 48 * u * npow v 3 +
+      intCast (-32) * u * npow v 5 +
+      intCast 48 * u * npow v 7 +
+      intCast 152 * npow u 2 * npow v 2 +
+      intCast 64 * npow u 2 * npow v 4 +
+      intCast 160 * npow u 2 * npow v 6 +
+      intCast 48 * npow u 3 * v +
+      intCast (-64) * npow u 3 * npow v 3 +
+      intCast 144 * npow u 3 * npow v 5 +
+      intCast 4 * npow u 4 +
+      intCast 64 * npow u 4 * npow v 2 +
+      intCast 312 * npow u 4 * npow v 4 +
+      intCast (-32) * npow u 5 * v +
+      intCast 144 * npow u 5 * npow v 3 +
+      intCast 160 * npow u 6 * npow v 2 +
+      intCast 48 * npow u 7 * v +
+      intCast 4 * npow u 8 := by
+    let A : R := npow v 2 + npow v 4 + intCast 6 * u * v + intCast 6 * u * npow v 3 +
+      npow u 2 + intCast 2 * npow u 2 * npow v 2 + intCast 6 * npow u 3 * v + npow u 4
+    let B : R := intCast 4 * v - intCast 4 * npow v 3 + intCast 4 * u -
+      intCast 4 * u * npow v 2 - intCast 4 * npow u 2 * v - intCast 4 * npow u 3
+    let C : R := -npow v 2 + npow v 4 + npow u 2 - npow u 4
+    let D : R := intCast 2 * v + intCast 2 * npow v 3 - intCast 2 * u -
+      intCast 2 * u * npow v 2 + intCast 2 * npow u 2 * v - intCast 2 * npow u 3
+    have hm11' : m11 = A + c * s * B := by dsimp only [m11, A, B, u, v]; poly_ring_r
+    have hm22' : m22 = A - c * s * B := by dsimp only [m22, A, B, u, v]; poly_ring_r
+    have hm12' : m12 = C - c * s * D := by dsimp only [m12, C, D, u, v]; poly_ring_r
+    have hm21' : m21 = C + c * s * D := by dsimp only [m21, C, D, u, v]; poly_ring_r
+    have hsplit : m11 * m11 + m22 * m22 + m12 * m21 + m21 * m12 =
+        intCast 2 * (A * A + u * v * (B * B) + C * C - u * v * (D * D)) := by
+      rw [hm11', hm22', hm12', hm21']
+      dsimp only [u, v]
+      poly_ring_r
+    rw [hsplit]
+    dsimp only [A, B, C, D]
+    poly_ring_r
+  have hsum : m00 * m00 + m01 * m10 + m02 * m20 +
+      m10 * m01 + m11 * m11 + m12 * m21 + m20 * m02 + m21 * m12 + m22 * m22 =
+      (m00 * m00 + m01 * m10 + m02 * m20 + m10 * m01 + m20 * m02) +
+      (m11 * m11 + m22 * m22 + m12 * m21 + m21 * m12) := by poly_ring_r
+  have hz2' : z2 = intCast 4 * u * v := by dsimp only [z2, z, u, v]; poly_ring_r
   have hexp_final : (intCast 192 - intCast 4 * (m00 * m00 + m01 * m10 + m02 * m20 +
         m10 * m01 + m11 * m11 + m12 * m21 + m20 * m02 + m21 * m12 + m22 * m22)) - intCast 96 =
       z2 * (1 - z2) * ((intCast 2 * z2 - 1) * (intCast 2 * z2 - 1) + intCast 63) +
         (u + v - 1) * Qu + (intCast 2 * w - 1) * Qw := by
-    dsimp only [m00, m01, m02, m10, m20, m11, m12, m21, m22, z, z2, u, v, w, Qu, Qw]
+    rw [hsum, hP1, hP2, hz2']
+    dsimp only [Qu, Qw]
     poly_ring_r
   rw [hexp_final]
   have hu0' : u + v - 1 = 0 := hu0
@@ -2756,14 +2799,6 @@ end Dyadic
 
 /-! #### Laplace Determinant `matDet`, Submatrices `subMat`, & Rank-1 Border Identity -/
 
-/-- Order-preserving injection `Fin n → Fin (n + 1)` skipping index `c`. -/
-def skipIdx {n : Nat} (c : Fin (n + 1)) (i : Fin n) : Fin (n + 1) :=
-  if i.val < c.val then ⟨i.val, by omega⟩ else ⟨i.val + 1, by omega⟩
-
-/-- Alternating sign `(-1)^k` in any ring with `One` and `Neg`. -/
-def altSign {R : Type} [One R] [Neg R] (k : Nat) : R :=
-  if k % 2 = 0 then 1 else -1
-
 /-- Delete row `r0` and column `c0` from an `(n + 1) × (n + 1)` matrix. -/
 def eraseRowCol {n : Nat} {R : Type} (M : Mat (n + 1) (n + 1) R) (r0 c0 : Fin (n + 1)) :
     Mat n n R :=
@@ -2827,85 +2862,30 @@ theorem matDet_two (M : Mat 2 2 R) : matDet M = M 0 0 * M 1 1 - M 0 1 * M 1 0 :=
   change 1 * M 0 0 * M 1 1 + -1 * M 0 1 * M 1 0 = M 0 0 * M 1 1 - M 0 1 * M 1 0
   poly_ring_r
 
-/-- Dual second-index map pairing `(j, q)` with `(k = skipIdx j q, p = dualIdx j q)`
-    so `{j, skipIdx j q} = {k, skipIdx k p}` as unordered 2-element subsets of `Fin (m + 1)`. -/
-def dualIdx {m : Nat} (j : Fin (m + 1)) (q : Fin m) : Fin m :=
-  if h : q.val < j.val then ⟨j.val - 1, by have := j.isLt; omega⟩
-  else ⟨j.val, by have := q.isLt; omega⟩
-
-private theorem skipIdx_dualIdx_left {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
-    skipIdx (skipIdx j q) (dualIdx j q) = j := by
-  unfold skipIdx dualIdx
-  by_cases h : q.val < j.val
-  · simp only [h, ↓reduceIte, ↓reduceDIte]
-    have h2 : ¬ (j.val - 1 < q.val) := by omega
-    simp only [h2, ↓reduceIte]
-    ext; dsimp only; omega
-  · simp only [h, ↓reduceIte, ↓reduceDIte]
-    have h2 : j.val < q.val + 1 := by omega
-    simp only [h2, ↓reduceIte]
-
-private theorem dualIdx_dualIdx {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
-    dualIdx (skipIdx j q) (dualIdx j q) = q := by
-  unfold skipIdx dualIdx
-  by_cases h : q.val < j.val
-  · simp only [h, ↓reduceIte, ↓reduceDIte]
-    have h2 : ¬ (j.val - 1 < q.val) := by omega
-    simp only [h2, ↓reduceDIte]
-  · simp only [h, ↓reduceIte, ↓reduceDIte]
-    have h2 : j.val < q.val + 1 := by omega
-    simp only [h2, ↓reduceDIte]
-    ext; dsimp only; omega
-
-private theorem dualIdx_lt_iff {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
-    (dualIdx j q).val < (skipIdx j q).val ↔ ¬ (q.val < j.val) := by
-  have hj := j.isLt
-  have hq := q.isLt
-  unfold skipIdx dualIdx
-  by_cases h : q.val < j.val
-  · conv => lhs; simp only [h, ↓reduceIte, ↓reduceDIte]
-    change j.val - 1 < q.val ↔ ¬ (q.val < j.val)
-    constructor <;> intro <;> omega
-  · conv => lhs; simp only [h, ↓reduceIte, ↓reduceDIte]
-    change j.val < q.val + 1 ↔ ¬ (q.val < j.val)
-    constructor <;> intro <;> omega
-
-private theorem skipIdx_skipIdx_comm {m' : Nat} (j : Fin (m' + 2)) (q : Fin (m' + 1))
-    (b : Fin m') :
-    skipIdx j (skipIdx q b) = skipIdx (skipIdx j q) (skipIdx (dualIdx j q) b) := by
-  unfold skipIdx dualIdx
-  by_cases hqj : q.val < j.val <;> by_cases hbq : b.val < q.val
-  · simp only [hqj, hbq, ↓reduceIte, ↓reduceDIte]
-    have h1 : b.val < j.val := by omega
-    have h2 : b.val < j.val - 1 := by omega
-    simp only [h1, h2, hbq, ↓reduceIte]
-  · simp only [hqj, hbq, ↓reduceIte, ↓reduceDIte]
-    by_cases hbj : b.val + 1 < j.val
-    · have h2 : b.val < j.val - 1 := by omega
-      simp only [hbj, h2, hbq, ↓reduceIte]
-    · have h2 : ¬ (b.val < j.val - 1) := by omega
-      have h3 : ¬ (b.val + 1 < q.val) := by omega
-      simp only [hbj, h2, h3, ↓reduceIte]
-  · simp only [hqj, hbq, ↓reduceIte, ↓reduceDIte]
-    by_cases hbj : b.val < j.val
-    · have h2 : b.val < q.val + 1 := by omega
-      simp only [hbj, h2, ↓reduceIte]
-    · have h2 : b.val + 1 < q.val + 1 := by omega
-      simp only [hbj, h2, ↓reduceIte]
-  · simp only [hqj, hbq, ↓reduceIte, ↓reduceDIte]
-    have h1 : ¬ (b.val + 1 < j.val) := by omega
-    have h2 : ¬ (b.val < j.val) := by omega
-    have h3 : ¬ (b.val + 1 < q.val + 1) := by omega
-    simp only [h1, h2, h3, ↓reduceIte]
-
-private theorem altSign_succ (n : Nat) : (altSign (n + 1) : R) = -altSign n := by
-  unfold altSign
-  rcases Nat.mod_two_eq_zero_or_one n with h | h
-  · have h1 : (n + 1) % 2 ≠ 0 := by omega
-    simp only [h, h1, ↓reduceIte]
-  · have h0 : n % 2 ≠ 0 := by omega
-    have h1 : (n + 1) % 2 = 0 := by omega
-    simp only [h0, h1, ↓reduceIte, neg_neg]
+theorem matDet_three (M : Mat 3 3 R) :
+    matDet M =
+      M 0 0 * (M 1 1 * M 2 2 - M 1 2 * M 2 1) -
+      M 0 1 * (M 1 0 * M 2 2 - M 1 2 * M 2 0) +
+      M 0 2 * (M 1 0 * M 2 1 - M 1 1 * M 2 0) := by
+  conv => lhs; unfold matDet
+  rw [finSum3_eq, matDet_two, matDet_two, matDet_two]
+  have ha0 : (altSign (0 : Fin 3).val : R) = 1 := rfl
+  have ha1 : (altSign (1 : Fin 3).val : R) = -1 := rfl
+  have ha2 : (altSign (2 : Fin 3).val : R) = 1 := rfl
+  have e000 : eraseRowCol M 0 0 0 0 = M 1 1 := rfl
+  have e001 : eraseRowCol M 0 0 0 1 = M 1 2 := rfl
+  have e010 : eraseRowCol M 0 0 1 0 = M 2 1 := rfl
+  have e011 : eraseRowCol M 0 0 1 1 = M 2 2 := rfl
+  have e100 : eraseRowCol M 0 1 0 0 = M 1 0 := rfl
+  have e101 : eraseRowCol M 0 1 0 1 = M 1 2 := rfl
+  have e110 : eraseRowCol M 0 1 1 0 = M 2 0 := rfl
+  have e111 : eraseRowCol M 0 1 1 1 = M 2 2 := rfl
+  have e200 : eraseRowCol M 0 2 0 0 = M 1 0 := rfl
+  have e201 : eraseRowCol M 0 2 0 1 = M 1 1 := rfl
+  have e210 : eraseRowCol M 0 2 1 0 = M 2 0 := rfl
+  have e211 : eraseRowCol M 0 2 1 1 = M 2 1 := rfl
+  simp only [ha0, ha1, ha2, e000, e001, e010, e011, e100, e101, e110, e111, e200, e201, e210, e211]
+  poly_ring_r
 
 private theorem altSign_dual_pos {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
     (altSign ((skipIdx j q).val + 1) * altSign ((dualIdx j q).val + 1) : R) =
@@ -2927,82 +2907,6 @@ private theorem altSign_dual_anti {m : Nat} (j : Fin (m + 1)) (q : Fin m) :
   calc (altSign (skipIdx j q).val : R) * altSign ((dualIdx j q).val + 1)
       = -(-(altSign (skipIdx j q).val : R) * altSign ((dualIdx j q).val + 1)) := by poly_ring_r
     _ = -(altSign j.val * altSign (q.val + 1)) := by rw [h]
-
-/-- Reindexing a double sum over `Fin (m + 1) × Fin m` by the involution `(skipIdx j q, dualIdx j q)`. -/
-private theorem finSum_double_dualInv {m : Nat} (G : Fin (m + 1) → Fin m → R) :
-    finSum (fun j : Fin (m + 1) => finSum (fun q : Fin m => G (skipIdx j q) (dualIdx j q))) =
-      finSum (fun k : Fin (m + 1) => finSum (fun p : Fin m => G k p)) := by
-  have expand : ∀ (k : Fin (m + 1)) (p : Fin m),
-      G k p = finSum (fun j : Fin (m + 1) => finSum (fun q : Fin m =>
-        if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0)) := by
-    intro k p
-    have hcongr : ∀ j : Fin (m + 1),
-        finSum (fun q : Fin m => if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0) =
-        (if j = skipIdx k p then G k p else 0) := by
-      intro j
-      by_cases hj : j = skipIdx k p
-      · subst hj
-        simp only [eq_self, ↓reduceIte]
-        rw [finSum_congr (g := fun q : Fin m => if q = dualIdx k p then G k p else 0) (fun q => by
-          by_cases hq : q = dualIdx k p
-          · subst hq
-            simp only [skipIdx_dualIdx_left, dualIdx_dualIdx, and_self, ↓reduceIte]
-          · have hnot : ¬ (skipIdx (skipIdx k p) q = k ∧ dualIdx (skipIdx k p) q = p) := by
-              rintro ⟨hk, hp⟩
-              apply hq
-              calc q = dualIdx (skipIdx (skipIdx k p) q) (dualIdx (skipIdx k p) q) :=
-                    (dualIdx_dualIdx _ _).symm
-                _ = dualIdx k p := by rw [hk, hp]
-            simp only [hq, hnot, ↓reduceIte])]
-        exact finSum_single (dualIdx k p) (G k p)
-      · simp only [hj, ↓reduceIte]
-        refine finSum_eq_zero (fun q => ?_)
-        have hnot : ¬ (skipIdx j q = k ∧ dualIdx j q = p) := by
-          rintro ⟨hk, hp⟩
-          apply hj
-          calc j = skipIdx (skipIdx j q) (dualIdx j q) := (skipIdx_dualIdx_left j q).symm
-            _ = skipIdx k p := by rw [hk, hp]
-        simp only [hnot, ↓reduceIte]
-    rw [finSum_congr hcongr, finSum_single]
-  have hcollapse : ∀ (j : Fin (m + 1)) (q : Fin m) (k : Fin (m + 1)),
-      finSum (fun p : Fin m => if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0) =
-      (if skipIdx j q = k then G (skipIdx j q) (dualIdx j q) else 0) := by
-    intro j q k
-    by_cases hk : skipIdx j q = k
-    · subst hk
-      simp only [true_and, ↓reduceIte]
-      rw [finSum_congr (g := fun p => if dualIdx j q = p then G (skipIdx j q) (dualIdx j q) else 0)
-        (fun p => by
-          by_cases hp : dualIdx j q = p
-          · subst hp; simp
-          · simp [hp])]
-      exact finSum_single_right (dualIdx j q) _
-    · simp only [hk, false_and, ↓reduceIte]
-      exact finSum_zero
-  calc finSum (fun j : Fin (m + 1) => finSum (fun q : Fin m => G (skipIdx j q) (dualIdx j q)))
-      = finSum (fun j : Fin (m + 1) => finSum (fun q : Fin m =>
-          finSum (fun k : Fin (m + 1) => finSum (fun p : Fin m =>
-            if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0)))) := by
-        apply finSum_congr; intro j
-        apply finSum_congr; intro q
-        rw [finSum_congr (hcollapse j q), finSum_single_right]
-    _ = finSum (fun j : Fin (m + 1) => finSum (fun k : Fin (m + 1) =>
-          finSum (fun q : Fin m => finSum (fun p : Fin m =>
-            if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0)))) :=
-        finSum_congr (fun _ => finSum_comm _)
-    _ = finSum (fun k : Fin (m + 1) => finSum (fun j : Fin (m + 1) =>
-          finSum (fun q : Fin m => finSum (fun p : Fin m =>
-            if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0)))) := finSum_comm _
-    _ = finSum (fun k : Fin (m + 1) => finSum (fun j : Fin (m + 1) =>
-          finSum (fun p : Fin m => finSum (fun q : Fin m =>
-            if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0)))) :=
-        finSum_congr (fun _ => finSum_congr (fun _ => finSum_comm _))
-    _ = finSum (fun k : Fin (m + 1) => finSum (fun p : Fin m =>
-          finSum (fun j : Fin (m + 1) => finSum (fun q : Fin m =>
-            if skipIdx j q = k ∧ dualIdx j q = p then G k p else 0)))) :=
-        finSum_congr (fun _ => finSum_comm _)
-    _ = finSum (fun k : Fin (m + 1) => finSum (fun p : Fin m => G k p)) :=
-        finSum_congr (fun k => finSum_congr (fun p => (expand k p).symm))
 
 /-- Antisymmetric vanishing over any `CommRingOps R`: if `M (skipIdx j q) (dualIdx j q) = M j q`,
     then `sum_{j, q} (-1)^j (-1)^{q+1} r_j r_{skipIdx j q} M_{j,q} = 0`. -/
@@ -3328,30 +3232,6 @@ theorem minor_sde_monotone_contractWire0 {k d : Nat}
     (Nat.max_le.mpr ⟨hd rMap0 cMap0, hd1 rMapB cMapB⟩)
 
 /-! #### Faithfulness at `V_{sqrt(2)}(U) = 0`: Integral Orthogonal Rows & `B_m` Rigidity -/
-
-private theorem finSum_int_nonneg {m : Nat} {f : Fin m → Int} (hf : ∀ j, 0 ≤ f j) :
-    0 ≤ finSum f := by
-  induction m with
-  | zero => exact Int.le_refl 0
-  | succ n ih =>
-      simp only [finSum]
-      have h1 := ih (fun j => hf j.castSucc)
-      have h2 := hf (Fin.last n)
-      omega
-
-private theorem finSum_int_elem_le {m : Nat} (f : Fin m → Int) (hf : ∀ j, 0 ≤ f j) (j0 : Fin m) :
-    f j0 ≤ finSum f := by
-  induction m with
-  | zero => exact Fin.elim0 j0
-  | succ n ih =>
-      simp only [finSum]
-      refine Fin.lastCases ?_ ?_ j0
-      · have h1 := finSum_int_nonneg (fun j : Fin n => hf j.castSucc)
-        omega
-      · intro j'
-        have h1 := ih (fun j => f j.castSucc) (fun j => hf j.castSucc) j'
-        have h2 := hf (Fin.last n)
-        omega
 
 /-- Faithfulness Theorem (`integral_dyadic_ortho_row_is_signed_basis`):
     If `u : Fin m → Int × Int` represents integral `Z[sqrt(2)]` entries `a_j + b_j sqrt(2)`

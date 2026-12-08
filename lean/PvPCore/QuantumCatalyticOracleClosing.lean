@@ -43,45 +43,6 @@ section ComplexDomain
 
 variable {R : Type} [LinearOrderedCommRing R]
 
-theorem qco_normSq_nonneg (z : ComplexPair R) : le 0 (normSq z) :=
-  add_nonneg (mul_self_nonneg z.re) (mul_self_nonneg z.im)
-
-theorem qco_normSq_eq_zero_iff (z : ComplexPair R) : normSq z = 0 ↔ z = 0 := by
-  constructor
-  · intro h
-    have hre : z.re = 0 := by
-      rcases lt_trichotomy z.re 0 with hlt | heq | hgt
-      · exfalso
-        have hpos : 0 < z.re * z.re := mul_self_pos (ne_of_lt hlt)
-        have htot : 0 < normSq z := by
-          unfold normSq
-          rw [add_comm]
-          exact add_pos_of_nonneg_of_pos (mul_self_nonneg z.im) hpos
-        rw [h] at htot; exact lt_irrefl 0 htot
-      · exact heq
-      · exfalso
-        have hpos : 0 < z.re * z.re := mul_self_pos (ne_of_lt hgt).symm
-        have htot : 0 < normSq z := by
-          unfold normSq
-          rw [add_comm]
-          exact add_pos_of_nonneg_of_pos (mul_self_nonneg z.im) hpos
-        rw [h] at htot; exact lt_irrefl 0 htot
-    have him : z.im = 0 := by
-      unfold normSq at h
-      rw [hre, mul_zero, zero_add] at h
-      exact (LinearOrderedCommRing.mul_eq_zero h).elim id id
-    exact ComplexPair.ext hre him
-  · intro h
-    rw [h]; simp only [normSq, zero_re, zero_im, mul_zero, add_zero]
-
-theorem qco_cNormSq_nonneg {D : Nat} (v : Fin D → ComplexPair R) : le 0 (cNormSq v) := by
-  unfold cNormSq
-  induction D with
-  | zero => exact le_refl 0
-  | succ D ih =>
-      simp only [finSum]
-      exact add_nonneg (ih (fun i => v i.castSucc)) (qco_normSq_nonneg (v (Fin.last D)))
-
 theorem qco_cNormSq_eq_zero_iff {D : Nat} (v : Fin D → ComplexPair R) :
     cNormSq v = 0 ↔ ∀ i : Fin D, v i = 0 := by
   constructor
@@ -91,8 +52,8 @@ theorem qco_cNormSq_eq_zero_iff {D : Nat} (v : Fin D → ComplexPair R) :
     | succ D ih =>
         unfold cNormSq at h
         simp only [finSum] at h
-        have hpre_nn : le 0 (cNormSq (fun i : Fin D => v i.castSucc)) := qco_cNormSq_nonneg _
-        have hlast_nn : le 0 (normSq (v (Fin.last D))) := qco_normSq_nonneg _
+        have hpre_nn : le 0 (cNormSq (fun i : Fin D => v i.castSucc)) := cNormSq_nonneg _
+        have hlast_nn : le 0 (normSq (v (Fin.last D))) := normSq_nonneg _
         have hpre0 : cNormSq (fun i : Fin D => v i.castSucc) = 0 := by
           rcases hpre_nn with hpos | hz
           · exfalso
@@ -106,17 +67,17 @@ theorem qco_cNormSq_eq_zero_iff {D : Nat} (v : Fin D → ComplexPair R) :
           exact h
         have ih' := ih (fun i : Fin D => v i.castSucc) hpre0
         intro i
-        exact Fin.lastCases ((qco_normSq_eq_zero_iff _).mp hlast0) ih' i
+        exact Fin.lastCases ((normSq_eq_zero_iff _).mp hlast0) ih' i
   · intro h
     unfold cNormSq
-    exact finSum_eq_zero (fun i => (qco_normSq_eq_zero_iff _).mpr (h i))
+    exact finSum_eq_zero (fun i => (normSq_eq_zero_iff _).mpr (h i))
 
 theorem qco_complex_mul_eq_zero {z w : ComplexPair R} (h : z * w = 0) : z = 0 ∨ w = 0 := by
-  have hn : normSq (z * w) = 0 := (qco_normSq_eq_zero_iff _).mpr h
+  have hn : normSq (z * w) = 0 := (normSq_eq_zero_iff _).mpr h
   rw [normSq_mul] at hn
   rcases LinearOrderedCommRing.mul_eq_zero hn with hz | hw
-  · exact Or.inl ((qco_normSq_eq_zero_iff z).mp hz)
-  · exact Or.inr ((qco_normSq_eq_zero_iff w).mp hw)
+  · exact Or.inl ((normSq_eq_zero_iff z).mp hz)
+  · exact Or.inr ((normSq_eq_zero_iff w).mp hw)
 
 theorem qco_complex_mul_ne_zero {z w : ComplexPair R} (hz : z ≠ 0) (hw : w ≠ 0) : z * w ≠ 0 :=
   fun h => (qco_complex_mul_eq_zero h).elim hz hw
@@ -263,44 +224,6 @@ theorem qco_normSq_sub (z w : ComplexPair R) :
     normSq z - normSq w = ((z - w) * conj (z + w)).re := by
   simp only [normSq, mul_re, sub_re, sub_im, conj_re, conj_im, add_re, add_im]
   poly_ring_r
-
-theorem qco_cMatVec_mul {D : Nat} (A B : Mat D D (ComplexPair R)) (v : Fin D → ComplexPair R) :
-    cMatVec (matMul A B) v = cMatVec A (cMatVec B v) := by
-  funext i
-  unfold cMatVec matMul
-  calc finSum (fun k => finSum (fun l => A i l * B l k) * v k)
-      = finSum (fun k => finSum (fun l => A i l * (B l k * v k))) :=
-        finSum_congr (fun k => by rw [← finSum_mul_right]; exact finSum_congr (fun l => mul_assoc _ _ _))
-    _ = finSum (fun l => finSum (fun k => A i l * (B l k * v k))) := finSum_comm _
-    _ = finSum (fun l => A i l * finSum (fun k => B l k * v k)) :=
-        finSum_congr (fun l => finSum_mul_left _ _)
-
-theorem qco_cMatVec_id {D : Nat} (v : Fin D → ComplexPair R) :
-    cMatVec (matId D : Mat D D (ComplexPair R)) v = v := by
-  funext i
-  unfold cMatVec matId
-  rw [finSum_eq_single i (fun j hne => by simp [Ne.symm hne, zero_mul])]
-  simp [one_mul]
-
-theorem qco_cMatVec_add {D : Nat} (A : Mat D D (ComplexPair R)) (u v : Fin D → ComplexPair R) :
-    cMatVec A (fun i => u i + v i) = fun i => cMatVec A u i + cMatVec A v i := by
-  funext i; unfold cMatVec; rw [← finSum_add]
-  exact finSum_congr (fun j => left_distrib _ _ _)
-
-theorem qco_cMatVec_sub {D : Nat} (A : Mat D D (ComplexPair R)) (u v : Fin D → ComplexPair R) :
-    cMatVec A (fun i => u i - v i) = fun i => cMatVec A u i - cMatVec A v i := by
-  funext i; unfold cMatVec; rw [← finSum_sub]
-  exact finSum_congr (fun j => mul_sub _ _ _)
-
-theorem qco_cMatVec_scale {D : Nat} (A : Mat D D (ComplexPair R))
-    (α : ComplexPair R) (v : Fin D → ComplexPair R) :
-    cMatVec A (fun i => α * v i) = fun i => α * cMatVec A v i := by
-  funext i; unfold cMatVec; rw [← finSum_mul_left]
-  exact finSum_congr (fun j => mul_left_comm _ _ _)
-
-theorem qco_cMatVec_zero {D : Nat} (A : Mat D D (ComplexPair R)) :
-    cMatVec A (fun _ : Fin D => (0 : ComplexPair R)) = fun _ => 0 := by
-  funext i; unfold cMatVec; exact finSum_eq_zero (fun _ => mul_zero _)
 
 /-- Permutation matrix of an involution `p` over `ComplexPair R`. -/
 def qcoInvPermMat {D : Nat} (p : Fin D → Fin D) : Mat D D (ComplexPair R) :=
@@ -632,25 +555,6 @@ theorem qco_finSumNat_split_at {n : Nat} (p : Fin (n + 1)) (f : Fin (n + 1) → 
   intro u
   by_cases h : u = p <;> simp [h]
 
-private theorem qco_nodup_map {α β : Type} {f : α → β} (hinj : Function.Injective f) :
-    ∀ {l : List α}, l.Nodup → (l.map f).Nodup
-  | [], _ => List.Pairwise.nil
-  | a :: as, h => by
-      have hc := List.nodup_cons.mp h
-      simp only [List.map_cons, List.nodup_cons]
-      refine ⟨fun hm => ?_, qco_nodup_map hinj hc.2⟩
-      obtain ⟨x, hx, hfx⟩ := List.mem_map.mp hm
-      exact hc.1 (hinj hfx ▸ hx)
-
-private theorem qco_nodup_append {α : Type} :
-    ∀ {l1 l2 : List α}, l1.Nodup → l2.Nodup → (∀ x ∈ l1, x ∉ l2) → (l1 ++ l2).Nodup
-  | [], _, _, h2, _ => h2
-  | a :: as, l2, h1, h2, hdisj => by
-      have hc := List.nodup_cons.mp h1
-      simp only [List.cons_append, List.nodup_cons, List.mem_append]
-      exact ⟨fun hm => hm.elim hc.1 (hdisj a List.mem_cons_self),
-        qco_nodup_append hc.2 h2 (fun x hx => hdisj x (List.mem_cons_of_mem a hx))⟩
-
 private theorem qco_nodup_flatMap {α β : Type} (g : α → List β) :
     ∀ {l : List α},
       l.Nodup →
@@ -661,7 +565,7 @@ private theorem qco_nodup_flatMap {α β : Type} (g : α → List β) :
   | a :: as, hnd, hge, hdisj => by
       have hc := List.nodup_cons.mp hnd
       simp only [List.flatMap_cons]
-      apply qco_nodup_append (hge a List.mem_cons_self)
+      apply list_nodup_append (hge a List.mem_cons_self)
       · exact qco_nodup_flatMap g hc.2
           (fun b hb => hge b (List.mem_cons_of_mem a hb))
           (fun b hb c hc' hne => hdisj b (List.mem_cons_of_mem a hb) c (List.mem_cons_of_mem a hc') hne)
@@ -699,11 +603,11 @@ theorem allMatchings_nodup : ∀ (N0 M k : Nat), (allMatchings N0 M k).Nodup
             | some t2 =>
                 simp only [h1, h2, Option.map_some] at hi
                 exact congrArg some (htSuccAbove_injective s0 (Option.some.inj hi))
-      apply qco_nodup_append
-      · exact qco_nodup_map hinjNone (allMatchings_nodup N0 (M + 1) (k + 1))
+      apply list_nodup_append
+      · exact list_nodup_map hinjNone (allMatchings_nodup N0 (M + 1) (k + 1))
       · apply qco_nodup_flatMap _ (List.nodup_finRange (M + 1))
         · intro s0 _
-          exact qco_nodup_map (hinjSome s0) (allMatchings_nodup N0 M k)
+          exact list_nodup_map (hinjSome s0) (allMatchings_nodup N0 M k)
         · intro s1 _ s2 _ hne m hm1 hm2
           obtain ⟨m1, _, rfl⟩ := List.mem_map.mp hm1
           obtain ⟨m2, _, hEq⟩ := List.mem_map.mp hm2
@@ -736,17 +640,9 @@ theorem qco_numMatchings_pos_of_le {N0 M k : Nat} (hkN : k ≤ N0) (hkM : k ≤ 
     | succ _ => exact Nat.zero_lt_succ _
   exact Nat.mul_pos hC hM
 
-theorem qco_natCast_pos_of_pos {R : Type} [LinearOrderedCommRing R] :
-    ∀ {n : Nat}, 0 < n → (0 : R) < natCast n
-  | 0, h => absurd h (Nat.lt_irrefl 0)
-  | 1, _ => by rw [natCast_one]; exact zero_lt_one
-  | n + 2, _ => by
-      rw [natCast_succ]
-      exact add_pos (qco_natCast_pos_of_pos (Nat.zero_lt_succ n)) zero_lt_one
-
 theorem qco_natCast_ne_zero_of_pos {R : Type} [LinearOrderedCommRing R]
     {n : Nat} (h : 0 < n) : (natCast n : R) ≠ 0 :=
-  (ne_of_lt (qco_natCast_pos_of_pos h)).symm
+  (ne_of_lt (natCast_pos h)).symm
 
 /-- Constructive inverse matching lookup via `htFindTrueFin` (`100%` Choice-free). -/
 def matchInvFromMap {N0 M : Nat} (m : Fin N0 → Option (Fin M)) (s : Fin M) : Option (Fin N0) :=
@@ -1752,8 +1648,8 @@ theorem mixedAlgStatePolyTriple_spec {T : Nat} (A : MixedOracleQAlg N0 M D_work 
               fun j => cMatVec (oraclePiMat O1) (A.stateAt O1 t (Nat.le_of_succ_le ht)) j -
                 cMatVec (oraclePiMat O0) (A.stateAt O0 t (Nat.le_of_succ_le ht)) j := by
             funext j
-            rw [show m = O1.matchMap from rfl, evalSymPoly_symApplyPi _ O1 j, heD, qco_cMatVec_sub, hPi_eq]
-          rw [hfunD, qco_cMatVec_sub]
+            rw [show m = O1.matchMap from rfl, evalSymPoly_symApplyPi _ O1 j, heD, cMatVec_sub, hPi_eq]
+          rw [hfunD, cMatVec_sub]
           simp only [MixedOracleQAlg.stateAt, hwo, oracleMat, ↓reduceIte]
           rfl
       | false =>
@@ -1811,7 +1707,7 @@ theorem mixedAlgStatePolyTriple_spec {T : Nat} (A : MixedOracleQAlg N0 M D_work 
               show O1.matchMap = O0.matchMap from rfl, evalSymPoly_symApplyAns false _ O0 rfl j,
               show O0.matchMap = O1.matchMap from rfl, he1,
               show O1.matchMap = O0.matchMap from rfl, he0]
-          rw [hfunD, qco_cMatVec_sub]
+          rw [hfunD, cMatVec_sub]
           simp only [MixedOracleQAlg.stateAt, hwo, oracleMat, Bool.false_eq_true, ↓reduceIte]
           rfl
 
@@ -1946,22 +1842,6 @@ theorem qcoCheckNodup_eq_true_iff {α : Type} [DecidableEq α] :
   | a :: as => by
       simp only [qcoCheckNodup, Bool.and_eq_true, Bool.not_eq_true',
         qcoMemBool_eq_false_iff a as, qcoCheckNodup_eq_true_iff as, List.nodup_cons]
-
-/-- Constructive witness of a duplicate index whenever `qcoCheckNodup l = false`. -/
-private theorem qco_exists_dup_of_checkNodup_false {α : Type} [DecidableEq α] :
-    ∀ {l : List α}, qcoCheckNodup l = false →
-      ∃ (l1 l2 l3 : List α) (a : α), l = l1 ++ a :: l2 ++ a :: l3
-  | [], h => by simp [qcoCheckNodup] at h
-  | a :: as, h => by
-      simp only [qcoCheckNodup, Bool.and_eq_false_iff, Bool.not_eq_false'] at h
-      cases hmem : qcoMemBool a as with
-      | true =>
-          obtain ⟨l2, l3, rfl⟩ := List.append_of_mem ((qcoMemBool_eq_true_iff a as).mp hmem)
-          exact ⟨[], l2, l3, a, by simp⟩
-      | false =>
-          have htail : qcoCheckNodup as = false := h.resolve_left (by rw [hmem]; intro hc; cases hc)
-          obtain ⟨l1, l2, l3, b, hEq⟩ := qco_exists_dup_of_checkNodup_false htail
-          exact ⟨a :: l1, l2, l3, b, by simp [hEq]⟩
 
 /-- Constructive deduplication and contradiction pruning of any `SymMonomial N0 M R`. -/
 def pruneSymMonomial {N0 M : Nat} {R : Type} (mon : SymMonomial N0 M R) :
@@ -2147,18 +2027,6 @@ theorem pruneSymMonomial_spec {N0 M : Nat} {R : Type} [Zero R] (mon : SymMonomia
 
 /-! #### 3-Peel Exact Bipartite-Matching Bijection (`cleanMonomial_matching_count_eq`) -/
 
-private theorem qco_nodup_filter {α : Type} (p : α → Bool) :
-    ∀ {l : List α}, l.Nodup → (l.filter p).Nodup
-  | [], _ => List.Pairwise.nil
-  | a :: as, h => by
-      have hc := List.nodup_cons.mp h
-      simp only [List.filter]
-      cases p a with
-      | false => exact qco_nodup_filter p hc.2
-      | true =>
-          simp only [List.nodup_cons]
-          exact ⟨fun hm => hc.1 (List.mem_filter.mp hm).1, qco_nodup_filter p hc.2⟩
-
 /-- Lift a `List (Fin (n + 1))` avoiding `p` along `htPredAbove p : {q ≠ p} → Fin n`. -/
 def qcoCompressFinList {n : Nat} (p : Fin (n + 1)) :
     (l : List (Fin (n + 1))) → (∀ x ∈ l, x ≠ p) → List (Fin n)
@@ -2338,8 +2206,8 @@ private theorem qco_peel_G_aux :
                 (m' u).map (htSuccAbove s0)
               have hbij : L1.length = L2.length := by
                 apply htList_length_eq_of_bijection
-                  (qco_nodup_filter _ (allMatchings_nodup N0 (M' + 1) k))
-                  (qco_nodup_filter _ (allMatchings_nodup N0 M' k))
+                  (list_nodup_filter _ (allMatchings_nodup N0 (M' + 1) k))
+                  (list_nodup_filter _ (allMatchings_nodup N0 M' k))
                   fwd bwd
                 · intro m hm
                   have hmem := List.mem_filter.mp hm
@@ -2484,8 +2352,8 @@ private theorem qco_peel_F_aux :
                 fun m' u => if h : u = u0 then none else m' (htPredAbove u0 u h)
               have hbij : L1.length = L2.length := by
                 apply htList_length_eq_of_bijection
-                  (qco_nodup_filter _ (allMatchings_nodup (N0' + 1) M k))
-                  (qco_nodup_filter _ (allMatchings_nodup N0' M k))
+                  (list_nodup_filter _ (allMatchings_nodup (N0' + 1) M k))
+                  (list_nodup_filter _ (allMatchings_nodup N0' M k))
                   fwd bwd
                 · intro m hm
                   have hmem := List.mem_filter.mp hm
@@ -2648,8 +2516,8 @@ private theorem qco_peel_X_aux :
                           else (m' (htPredAbove u0 u h)).map (htSuccAbove s0)
                       have hbij : L1.length = L2.length := by
                         apply htList_length_eq_of_bijection
-                          (qco_nodup_filter _ (allMatchings_nodup (N0' + 1) (M' + 1) (k' + 1)))
-                          (qco_nodup_filter _ (allMatchings_nodup N0' M' k'))
+                          (list_nodup_filter _ (allMatchings_nodup (N0' + 1) (M' + 1) (k' + 1)))
+                          (list_nodup_filter _ (allMatchings_nodup N0' M' k'))
                           fwd bwd
                         · intro m hm
                           have hmem := List.mem_filter.mp hm
@@ -3129,40 +2997,6 @@ section KrausRigidityAlgebra
 
 variable {R : Type} [CommRingOps R]
 
-private theorem qco_conj_zero : conj (0 : ComplexPair R) = 0 := by
-  ext <;> simp <;> poly_ring_r
-
-private theorem qco_conj_one : conj (1 : ComplexPair R) = 1 := by
-  ext <;> simp <;> poly_ring_r
-
-theorem qco_cInner_add_right {D : Nat} (u v w : Fin D → ComplexPair R) :
-    cInner u (fun i => v i + w i) = cInner u v + cInner u w := by
-  unfold cInner; rw [← finSum_add]
-  exact finSum_congr (fun i => left_distrib _ _ _)
-
-theorem qco_cInner_sub_right {D : Nat} (u v w : Fin D → ComplexPair R) :
-    cInner u (fun i => v i - w i) = cInner u v - cInner u w := by
-  unfold cInner; rw [← finSum_sub]
-  exact finSum_congr (fun i => mul_sub _ _ _)
-
-theorem qco_cInner_add_left {D : Nat} (u v w : Fin D → ComplexPair R) :
-    cInner (fun i => u i + v i) w = cInner u w + cInner v w := by
-  unfold cInner; rw [← finSum_add]
-  exact finSum_congr (fun i => by rw [conj_add, right_distrib])
-
-theorem qco_cInner_sub_left {D : Nat} (u v w : Fin D → ComplexPair R) :
-    cInner (fun i => u i - v i) w = cInner u w - cInner v w := by
-  unfold cInner; rw [← finSum_sub]
-  exact finSum_congr (fun i => by rw [conj_sub, sub_mul])
-
-theorem qco_cInner_zero_right {D : Nat} (u : Fin D → ComplexPair R) :
-    cInner u (fun _ => 0) = 0 :=
-  finSum_eq_zero (fun _ => mul_zero _)
-
-theorem qco_cInner_zero_left {D : Nat} (v : Fin D → ComplexPair R) :
-    cInner (fun _ => 0) v = 0 :=
-  finSum_eq_zero (fun _ => by rw [qco_conj_zero, zero_mul])
-
 theorem qco_cInner_finSum_right {D K : Nat} (u : Fin D → ComplexPair R)
     (v : Fin K → Fin D → ComplexPair R) :
     cInner u (fun i => finSum (fun k => v k i)) = finSum (fun k => cInner u (v k)) := by
@@ -3173,21 +3007,15 @@ theorem qco_cInner_finSum_right {D K : Nat} (u : Fin D → ComplexPair R)
     _ = finSum (fun k => finSum (fun i => conj (u i) * v k i)) := finSum_comm _
 
 theorem qco_cInner_stdKet_left {D : Nat} (k : Fin D) (v : Fin D → ComplexPair R) :
-    cInner (stdKet k) v = v k := by
-  unfold cInner stdKet
-  rw [finSum_eq_single k (fun i hi => by simp [hi, qco_conj_zero, zero_mul])]
-  simp [qco_conj_one, one_mul]
+    cInner (basisVec k) v = v k := by
+  unfold cInner basisVec
+  rw [finSum_eq_single k (fun i hi => by simp [hi, conj_zero, zero_mul])]
+  simp [conj_one, one_mul]
 
 theorem qco_cInner_stdKet_right {D : Nat} (u : Fin D → ComplexPair R) (k : Fin D) :
-    cInner u (stdKet k) = conj (u k) := by
-  unfold cInner stdKet
+    cInner u (basisVec k) = conj (u k) := by
+  unfold cInner basisVec
   rw [finSum_eq_single k (fun i hi => by simp [hi, mul_zero])]
-  simp [mul_one]
-
-theorem qco_cMatVec_stdKet {D : Nat} (A : Mat D D (ComplexPair R)) (j : Fin D) :
-    cMatVec A (stdKet j) = fun i => A i j := by
-  funext i; unfold cMatVec stdKet
-  rw [finSum_eq_single j (fun l hl => by simp [hl, mul_zero])]
   simp [mul_one]
 
 theorem qco_cInner_cMatVec_unitary {D : Nat} {U : Mat D D (ComplexPair R)}
@@ -3197,7 +3025,7 @@ theorem qco_cInner_cMatVec_unitary {D : Nat} {U : Mat D D (ComplexPair R)}
     have := cQuadForm_eq_adjoint_left (cMatVec U u) U v
     unfold cQuadForm at this
     exact this
-  rw [h1, ← qco_cMatVec_mul, hU.1, qco_cMatVec_id]
+  rw [h1, ← cMatVec_matMul, hU.1, cMatVec_id]
 
 theorem qco_cInner_vecKron {dS dC : Nat}
     (u1 u2 : Fin dS → ComplexPair R) (v1 v2 : Fin dC → ComplexPair R) :
@@ -3256,8 +3084,8 @@ theorem qco_cInner_cVecMat_id {D : Nat} (A : Mat D D (ComplexPair R)) :
   simp only [splitIdx_encodePair]
   rw [finSum_eq_single i (fun j hj => by
     have hne : i ≠ j := fun h => hj h.symm
-    simp [hne, qco_conj_zero, zero_mul])]
-  simp [qco_conj_one, one_mul]
+    simp [hne, conj_zero, zero_mul])]
+  simp [conj_one, one_mul]
 
 theorem qco_ofReal_natCast :
     ∀ n : Nat, ofReal (natCast n : R) = (natCast n : ComplexPair R)
@@ -3302,33 +3130,33 @@ theorem qcl_kraus_scalar_of_pure_restoration {r D_c : Nat} (hDc : 0 < D_c)
       funext i; unfold cMatVec matScale; rw [← finSum_mul_left]
       exact finSum_congr (fun j => mul_assoc _ _ _)
     rw [qco_cInner_matFinSum_cProjKetCP, hscale, cInner_scale_right, qco_cInner_cProjKetCP,
-      huτ, show normSq (0 : ComplexPair R) = 0 from (qco_normSq_eq_zero_iff 0).mpr rfl,
+      huτ, show normSq (0 : ComplexPair R) = 0 from (normSq_eq_zero_iff 0).mpr rfl,
       ofReal_zero, mul_zero] at hq
     have hsum0 : cNormSq (fun α : Fin r => cInner u (cMatVec (K α) τ)) = 0 :=
       ofReal_injective hq
     exact (qco_cNormSq_eq_zero_iff _).mp hsum0
   have hoff : ∀ (α : Fin r) (k j : Fin D_c), k ≠ j → K α k j = 0 := by
     intro α k j hkj
-    have huτ : cInner (stdKet k : Fin D_c → ComplexPair R) (stdKet j) = 0 := by
-      rw [qco_cInner_stdKet_left]; unfold stdKet; simp [hkj]
-    have h0 := horth (stdKet k) (stdKet j) huτ α
-    rw [qco_cMatVec_stdKet, qco_cInner_stdKet_left] at h0
+    have huτ : cInner (basisVec k : Fin D_c → ComplexPair R) (basisVec j) = 0 := by
+      rw [qco_cInner_stdKet_left]; unfold basisVec; simp [hkj]
+    have h0 := horth (basisVec k) (basisVec j) huτ α
+    rw [cMatVec_stdKet, qco_cInner_stdKet_left] at h0
     exact h0
   have hdiag : ∀ (α : Fin r) (j k : Fin D_c), K α j j = K α k k := by
     intro α j k
     by_cases hjk : j = k
     · rw [hjk]
-    · let τ : Fin D_c → ComplexPair R := fun i => stdKet j i + stdKet k i
-      let u : Fin D_c → ComplexPair R := fun i => stdKet j i - stdKet k i
+    · let τ : Fin D_c → ComplexPair R := fun i => basisVec j i + basisVec k i
+      let u : Fin D_c → ComplexPair R := fun i => basisVec j i - basisVec k i
       have huτ : cInner u τ = 0 := by
-        simp only [u, τ, qco_cInner_sub_left, qco_cInner_add_right, qco_cInner_stdKet_left]
-        unfold stdKet
+        simp only [u, τ, cInner_sub_left, cInner_add_right, qco_cInner_stdKet_left]
+        unfold basisVec
         have hkj : k ≠ j := Ne.symm hjk
         simp only [↓reduceIte, hjk, hkj]
         poly_ring_r
       have h0 := horth u τ huτ α
-      simp only [u, τ, qco_cMatVec_add, qco_cMatVec_stdKet, qco_cInner_sub_left,
-        qco_cInner_add_right, qco_cInner_stdKet_left] at h0
+      simp only [u, τ, cMatVec_add, cMatVec_stdKet, cInner_sub_left,
+        cInner_add_right, qco_cInner_stdKet_left] at h0
       rw [hoff α j k hjk, hoff α k j (Ne.symm hjk)] at h0
       have hdiff : K α j j - K α k k = 0 := by
         rw [← h0]; poly_ring_r
@@ -3363,25 +3191,25 @@ theorem qcl_kraus_scalar_of_epr_restoration {r D_c : Nat} (hDc : 0 < D_c)
       fun idx => ofReal (natCast D_c) * cVecMat (K α) idx - matTrace (K α) * idV idx
     have hid_w : cInner idV w = 0 := by
       dsimp only [w]
-      rw [qco_cInner_sub_right, cInner_scale_right, cInner_scale_right, hid_norm]
+      rw [cInner_sub_right, cInner_scale_right, cInner_scale_right, hid_norm]
       dsimp only [idV]
       rw [qco_cInner_cVecMat_id]
       poly_ring_r
     have hw_id : cInner w idV = 0 := by
-      rw [← conj_cInner, hid_w]; exact qco_conj_zero
+      rw [← conj_cInner, hid_w]; exact conj_zero
     have hq := congrArg (fun M => cInner w (cMatVec M w)) hEPR
     have hscale : cMatVec (matScale (ofReal C_s) (cProjKetCP idV)) w =
         fun idx => ofReal C_s * cMatVec (cProjKetCP idV) w idx := by
       funext idx; unfold cMatVec matScale; rw [← finSum_mul_left]
       exact finSum_congr (fun l => mul_assoc _ _ _)
     rw [qco_cInner_matFinSum_cProjKetCP, hscale, cInner_scale_right, qco_cInner_cProjKetCP,
-      hw_id, show normSq (0 : ComplexPair R) = 0 from (qco_normSq_eq_zero_iff 0).mpr rfl,
+      hw_id, show normSq (0 : ComplexPair R) = 0 from (normSq_eq_zero_iff 0).mpr rfl,
       ofReal_zero, mul_zero] at hq
     have hall : ∀ β : Fin r, cInner w (cVecMat (K β)) = 0 :=
       (qco_cNormSq_eq_zero_iff _).mp (ofReal_injective hq)
     have hww : cInner w w = 0 := by
       dsimp only [w]
-      rw [qco_cInner_sub_right, cInner_scale_right, cInner_scale_right, hall α, hw_id,
+      rw [cInner_sub_right, cInner_scale_right, cInner_scale_right, hall α, hw_id,
         mul_zero, mul_zero, sub_self]
     rw [cInner_self_eq_ofReal_cNormSq] at hww
     have hw0 : ∀ idx : Fin (D_c * D_c), w idx = 0 :=
@@ -3510,12 +3338,12 @@ theorem StepwiseQCLMachine.runState_succ_eq_runOp (M : StepwiseQCLMachine D_s D_
     (t : Nat) (τ : Fin D_c → ComplexPair R) :
     M.runState (t + 1) τ = cMatVec M.runOp (M.runState t τ) := by
   simp only [StepwiseQCLMachine.runState, StepwiseQCLMachine.runOp]
-  rw [qco_cMatVec_mul, ← cleanMaskVec_eq_cMatVec]
+  rw [cMatVec_matMul, ← cleanMaskVec_eq_cMatVec]
 
 theorem StepwiseQCLMachine.runState_add_eq_matPow (M : StepwiseQCLMachine D_s D_c R)
     (t : Nat) (τ : Fin D_c → ComplexPair R) :
     ∀ k : Nat, M.runState (t + k) τ = cMatVec (matPow M.runOp k) (M.runState t τ)
-  | 0 => by simp [matPow, qco_cMatVec_id]
+  | 0 => by simp [matPow, cMatVec_id]
   | k + 1 => by
       have hcomm : ∀ m : Nat, matMul M.runOp (matPow M.runOp m) = matPow M.runOp (m + 1) := by
         intro m
@@ -3526,7 +3354,7 @@ theorem StepwiseQCLMachine.runState_add_eq_matPow (M : StepwiseQCLMachine D_s D_
               matMul (matPow M.runOp (m + 1)) M.runOp
             rw [← matMul_assoc, ih]
       have h1 : t + (k + 1) = (t + k) + 1 := by omega
-      rw [h1, M.runState_succ_eq_runOp, M.runState_add_eq_matPow t τ k, ← qco_cMatVec_mul, hcomm k]
+      rw [h1, M.runState_succ_eq_runOp, M.runState_add_eq_matPow t τ k, ← cMatVec_matMul, hcomm k]
 
 theorem StepwiseQCLMachine.runState_linear_zero (M : StepwiseQCLMachine D_s D_c R) :
     ∀ t : Nat, M.runState t (fun _ => 0) = fun _ => 0
@@ -3537,7 +3365,7 @@ theorem StepwiseQCLMachine.runState_linear_zero (M : StepwiseQCLMachine D_s D_c 
       · simp only [h, ↓reduceIte]
       · simp only [h, Bool.false_eq_true, ↓reduceIte]
   | t + 1 => by
-      rw [M.runState_succ_eq_runOp, M.runState_linear_zero t, qco_cMatVec_zero]
+      rw [M.runState_succ_eq_runOp, M.runState_linear_zero t, cMatVec_zero]
 
 theorem StepwiseQCLMachine.runState_linear_add (M : StepwiseQCLMachine D_s D_c R)
     (τ1 τ2 : Fin D_c → ComplexPair R) :
@@ -3551,7 +3379,7 @@ theorem StepwiseQCLMachine.runState_linear_add (M : StepwiseQCLMachine D_s D_c R
       · simp only [h, Bool.false_eq_true, ↓reduceIte, add_zero]
   | t + 1 => by
       rw [M.runState_succ_eq_runOp, M.runState_succ_eq_runOp, M.runState_succ_eq_runOp,
-        M.runState_linear_add τ1 τ2 t, qco_cMatVec_add]
+        M.runState_linear_add τ1 τ2 t, cMatVec_add]
 
 theorem StepwiseQCLMachine.runState_linear_scale (M : StepwiseQCLMachine D_s D_c R)
     (α : ComplexPair R) (τ : Fin D_c → ComplexPair R) :
@@ -3564,7 +3392,7 @@ theorem StepwiseQCLMachine.runState_linear_scale (M : StepwiseQCLMachine D_s D_c
       · simp only [h, Bool.false_eq_true, ↓reduceIte, mul_zero]
   | t + 1 => by
       rw [M.runState_succ_eq_runOp, M.runState_succ_eq_runOp,
-        M.runState_linear_scale α τ t, qco_cMatVec_scale]
+        M.runState_linear_scale α τ t, cMatVec_scale]
 
 theorem StepwiseQCLMachine.haltState_linear_zero (M : StepwiseQCLMachine D_s D_c R) (t : Nat) :
     M.haltState t (fun _ => 0) = fun _ => 0 := by
@@ -3575,7 +3403,7 @@ theorem StepwiseQCLMachine.haltState_linear_zero (M : StepwiseQCLMachine D_s D_c
       cases M.isHalt (splitIdx idx).1 <;> rfl
   | succ t =>
       simp only [StepwiseQCLMachine.haltState, M.runState_linear_zero t,
-        qco_cMatVec_zero, cleanMaskVec_zero]
+        cMatVec_zero, cleanMaskVec_zero]
 
 theorem StepwiseQCLMachine.haltState_linear_add (M : StepwiseQCLMachine D_s D_c R)
     (t : Nat) (τ1 τ2 : Fin D_c → ComplexPair R) :
@@ -3588,7 +3416,7 @@ theorem StepwiseQCLMachine.haltState_linear_add (M : StepwiseQCLMachine D_s D_c 
       cases M.isHalt (splitIdx idx).1 <;> simp [add_zero]
   | succ t =>
       simp only [StepwiseQCLMachine.haltState, M.runState_linear_add τ1 τ2 t,
-        qco_cMatVec_add, cleanMaskVec_add]
+        cMatVec_add, cleanMaskVec_add]
 
 theorem StepwiseQCLMachine.haltState_linear_scale (M : StepwiseQCLMachine D_s D_c R)
     (t : Nat) (α : ComplexPair R) (τ : Fin D_c → ComplexPair R) :
@@ -3602,7 +3430,7 @@ theorem StepwiseQCLMachine.haltState_linear_scale (M : StepwiseQCLMachine D_s D_
       · simp only [↓reduceIte]; poly_ring_r
   | succ t =>
       simp only [StepwiseQCLMachine.haltState, M.runState_linear_scale α τ t,
-        qco_cMatVec_scale, cleanMaskVec_scale]
+        cMatVec_scale, cleanMaskVec_scale]
 
 /-- Linearity expansion of any vector `τ = ∑_j τ_j |j⟩` through `haltState`. -/
 private theorem qco_linear_expand_fin {D : Nat} (F : (Fin D_c → ComplexPair R) → Fin D → ComplexPair R)
@@ -3610,10 +3438,10 @@ private theorem qco_linear_expand_fin {D : Nat} (F : (Fin D_c → ComplexPair R)
     (hadd : ∀ u v, F (fun j => u j + v j) = fun idx => F u idx + F v idx)
     (hscale : ∀ α u, F (fun j => α * u j) = fun idx => α * F u idx)
     (τ : Fin D_c → ComplexPair R) (idx : Fin D) :
-    F τ idx = finSum (fun j : Fin D_c => F (stdKet j) idx * τ j) := by
+    F τ idx = finSum (fun j : Fin D_c => F (basisVec j) idx * τ j) := by
   have haux : ∀ (n : Nat) (hn : n ≤ D_c) (w : Fin D_c → ComplexPair R),
       (∀ j : Fin D_c, n ≤ j.val → w j = 0) →
-      F w idx = finSum (fun j : Fin n => F (stdKet ⟨j.val, by omega⟩) idx * w ⟨j.val, by omega⟩) := by
+      F w idx = finSum (fun j : Fin n => F (basisVec ⟨j.val, by omega⟩) idx * w ⟨j.val, by omega⟩) := by
     intro n
     induction n with
     | zero =>
@@ -3624,10 +3452,10 @@ private theorem qco_linear_expand_fin {D : Nat} (F : (Fin D_c → ComplexPair R)
         intro hn w hw
         let k : Fin D_c := ⟨n, hn⟩
         let wPrev : Fin D_c → ComplexPair R := fun j => if j = k then 0 else w j
-        let wLast : Fin D_c → ComplexPair R := fun j => w k * stdKet k j
+        let wLast : Fin D_c → ComplexPair R := fun j => w k * basisVec k j
         have hw_eq : w = fun j => wPrev j + wLast j := by
           funext j
-          dsimp only [wPrev, wLast, stdKet]
+          dsimp only [wPrev, wLast, basisVec]
           by_cases hjk : j = k
           · subst hjk; simp [mul_one, zero_add]
           · simp [hjk, mul_zero, add_zero]
@@ -3641,17 +3469,17 @@ private theorem qco_linear_expand_fin {D : Nat} (F : (Fin D_c → ComplexPair R)
               omega
             simp only [hjk, ↓reduceIte]
             exact hw j hgt
-        have hlast : F wLast idx = w k * F (stdKet k) idx := congrFun (hscale (w k) (stdKet k)) idx
+        have hlast : F wLast idx = w k * F (basisVec k) idx := congrFun (hscale (w k) (basisVec k)) idx
         rw [hw_eq, congrFun (hadd wPrev wLast) idx, ih (Nat.le_of_succ_le hn) wPrev hwPrev_zero, hlast]
         simp only [finSum]
         congr 1
         · apply finSum_congr; intro j
           have hne : (⟨j.val, by omega⟩ : Fin D_c) ≠ k := fun h => by
             have := congrArg Fin.val h; dsimp only [k] at this; omega
-          simp [wPrev, wLast, stdKet, hne, mul_zero, add_zero]
+          simp [wPrev, wLast, basisVec, hne, mul_zero, add_zero]
         · have hk_eq : (⟨(Fin.last n).val, by omega⟩ : Fin D_c) = k := Fin.ext rfl
           rw [hk_eq]
-          simp only [wPrev, wLast, stdKet, ↓reduceIte, mul_one, zero_add]
+          simp only [wPrev, wLast, basisVec, ↓reduceIte, mul_one, zero_add]
           exact mul_comm _ _
   have htop := haux D_c (Nat.le_refl D_c) τ (fun j hj => absurd j.isLt (Nat.not_lt_of_ge hj))
   exact htop
@@ -3659,7 +3487,7 @@ private theorem qco_linear_expand_fin {D : Nat} (F : (Fin D_c → ComplexPair R)
 /-- Step-`t`, clean-outcome-`i` Kraus operator `K_{t, i} : H_c → H_c` extracted from `M.haltState`. -/
 def StepwiseQCLMachine.haltKraus (M : StepwiseQCLMachine D_s D_c R)
     (t : Nat) (i : Fin D_s) : Mat D_c D_c (ComplexPair R) :=
-  fun j' j => M.haltState t (stdKet j) (encodePair (i, j'))
+  fun j' j => M.haltState t (basisVec j) (encodePair (i, j'))
 
 theorem StepwiseQCLMachine.haltState_eq_haltKraus (M : StepwiseQCLMachine D_s D_c R)
     (t : Nat) (τ : Fin D_c → ComplexPair R) (i : Fin D_s) (j' : Fin D_c) :
@@ -3757,7 +3585,7 @@ private theorem qco_cMatVec_matScale_id {D : Nat} {R : Type} [CommRingOps R]
   unfold cMatVec matScale
   rw [finSum_congr (g := fun l => α * (matId D j l * τ l)) (fun l => mul_assoc _ _ _),
       finSum_mul_left]
-  exact congrArg (α * ·) (congrFun (qco_cMatVec_id τ) j)
+  exact congrArg (α * ·) (congrFun (cMatVec_id τ) j)
 
 /-- Single-EPR restoration implies exact scalar Kraus factorization AND pure-state restoration. -/
 theorem StepwiseQCLMachine.restoresPure_of_restoresEPR
@@ -3768,7 +3596,7 @@ theorem StepwiseQCLMachine.restoresPure_of_restoresEPR
     (fun ti : Fin ((T_bound + 1) * D_s) => M.haltKraus (splitIdx ti).1.val (splitIdx ti).2)
     (cNormSq M.s0) hEPR
   have htr := congrArg matTrace hEPR
-  rw [qco_matTrace_matFinSum_cProjKetCP, matTrace_scale_bp, qco_matTrace_cProjKetCP] at htr
+  rw [qco_matTrace_matFinSum_cProjKetCP, matTrace_scale, qco_matTrace_cProjKetCP] at htr
   have hid_c : cNormSq (cVecMat (matId D_c : Mat D_c D_c (ComplexPair R))) = natCast D_c := by
     apply ofReal_injective
     rw [← cInner_self_eq_ofReal_cNormSq, qco_cInner_cVecMat_id, matTrace_matId_bp, qco_ofReal_natCast]
@@ -3849,9 +3677,9 @@ theorem qcl_step_halt_prob_catalyst_independent
     unfold StepwiseQCLMachine.stepHaltProbMixed cNormSq
     rw [ofReal_finSum, ← finSum_mul_right]
     apply finSum_congr; intro i
-    rw [h1 t ht i, cAdjoint_matScale_cp, cAdjoint_matId_cp,
+    rw [h1 t ht i, cAdjoint_matScale, cAdjoint_matId,
       matMul_scale_left, matMul_scale_right, matMul_id_left, matMul_id_right,
-      matTrace_scale_bp, matTrace_scale_bp, ← mul_assoc, mul_comm (conj _), mul_conj]
+      matTrace_scale, matTrace_scale, ← mul_assoc, mul_comm (conj _), mul_conj]
   have h4 : ∀ (t : Nat), t ≤ T_bound → ∀ τ : Fin D_c → ComplexPair R,
       M.stepHaltProb t τ = cNormSq (M.cleanHaltVec hDc t) * cNormSq τ := by
     intro t ht τ
@@ -3860,7 +3688,7 @@ theorem qcl_step_halt_prob_catalyst_independent
   have h5 : ∀ τ : Fin D_c → ComplexPair R, M.runState T_bound τ = fun _ => 0 := by
     intro τ
     have htr := congrArg matTrace (hRest τ)
-    rw [qco_matTrace_matFinSum_cProjKetCP, matTrace_scale_bp, qco_matTrace_cProjKetCP,
+    rw [qco_matTrace_matFinSum_cProjKetCP, matTrace_scale, qco_matTrace_cProjKetCP,
       ← ofReal_mul] at htr
     have hsum : finSum (fun r : Fin (T_bound + 1) => cNormSq (M.haltState r.val τ)) =
         cNormSq (vecKron M.s0 τ) := by
@@ -3890,13 +3718,13 @@ theorem StepwiseQCLMachine.runState_catalyst_orth
     (M : StepwiseQCLMachine D_s D_c R) (hDc : 0 < D_c) (T_bound : Nat)
     (hRest : M.RestoresCatalystPure T_bound) :
     ∀ (t : Nat), t ≤ T_bound → ∀ j k : Fin D_c,
-      cInner (M.runState t (stdKet j)) (M.runState t (stdKet k)) =
+      cInner (M.runState t (basisVec j)) (M.runState t (basisVec k)) =
         if j = k then ofReal (M.survProb hDc t) else 0 := by
   have hT8 := qcl_step_halt_prob_catalyst_independent M hDc T_bound hRest
   have hstd_inner : ∀ j k : Fin D_c,
-      cInner (stdKet j : Fin D_c → ComplexPair R) (stdKet k) = if j = k then 1 else 0 := by
+      cInner (basisVec j : Fin D_c → ComplexPair R) (basisVec k) = if j = k then 1 else 0 := by
     intro j k
-    rw [qco_cInner_stdKet_left]; unfold stdKet
+    rw [qco_cInner_stdKet_left]; unfold basisVec
     by_cases h : j = k
     · subst h; simp
     · simp [h]
@@ -3904,11 +3732,11 @@ theorem StepwiseQCLMachine.runState_catalyst_orth
   induction t with
   | zero =>
       intro ht j k
-      have hsp := cInner_cleanMaskVec_split M.isHalt (vecKron M.s0 (stdKet j)) (vecKron M.s0 (stdKet k))
-      change cInner (vecKron M.s0 (stdKet j)) (vecKron M.s0 (stdKet k)) =
-        cInner (M.haltState 0 (stdKet j)) (M.haltState 0 (stdKet k)) +
-        cInner (M.runState 0 (stdKet j)) (M.runState 0 (stdKet k)) at hsp
-      rw [hT8.2.1 0 ht (stdKet j), hT8.2.1 0 ht (stdKet k),
+      have hsp := cInner_cleanMaskVec_split M.isHalt (vecKron M.s0 (basisVec j)) (vecKron M.s0 (basisVec k))
+      change cInner (vecKron M.s0 (basisVec j)) (vecKron M.s0 (basisVec k)) =
+        cInner (M.haltState 0 (basisVec j)) (M.haltState 0 (basisVec k)) +
+        cInner (M.runState 0 (basisVec j)) (M.runState 0 (basisVec k)) at hsp
+      rw [hT8.2.1 0 ht (basisVec j), hT8.2.1 0 ht (basisVec k),
         qco_cInner_vecKron, qco_cInner_vecKron,
         cInner_self_eq_ofReal_cNormSq, cInner_self_eq_ofReal_cNormSq, hstd_inner j k] at hsp
       have hsurv : M.survProb hDc 0 = cNormSq M.s0 - cNormSq (M.cleanHaltVec hDc 0) := by
@@ -3926,13 +3754,13 @@ theorem StepwiseQCLMachine.runState_catalyst_orth
       intro ht j k
       have hih := ih (Nat.le_of_succ_le ht) j k
       have hsp := cInner_cleanMaskVec_split M.isHalt
-        (cMatVec M.U_step (M.runState t (stdKet j)))
-        (cMatVec M.U_step (M.runState t (stdKet k)))
+        (cMatVec M.U_step (M.runState t (basisVec j)))
+        (cMatVec M.U_step (M.runState t (basisVec k)))
       rw [qco_cInner_cMatVec_unitary M.U_unitary] at hsp
-      change cInner (M.runState t (stdKet j)) (M.runState t (stdKet k)) =
-        cInner (M.haltState (t + 1) (stdKet j)) (M.haltState (t + 1) (stdKet k)) +
-        cInner (M.runState (t + 1) (stdKet j)) (M.runState (t + 1) (stdKet k)) at hsp
-      rw [hih, hT8.2.1 (t + 1) ht (stdKet j), hT8.2.1 (t + 1) ht (stdKet k),
+      change cInner (M.runState t (basisVec j)) (M.runState t (basisVec k)) =
+        cInner (M.haltState (t + 1) (basisVec j)) (M.haltState (t + 1) (basisVec k)) +
+        cInner (M.runState (t + 1) (basisVec j)) (M.runState (t + 1) (basisVec k)) at hsp
+      rw [hih, hT8.2.1 (t + 1) ht (basisVec j), hT8.2.1 (t + 1) ht (basisVec k),
         qco_cInner_vecKron, cInner_self_eq_ofReal_cNormSq, hstd_inner j k] at hsp
       have hsurv : M.survProb hDc (t + 1) = M.survProb hDc t - cNormSq (M.cleanHaltVec hDc (t + 1)) := by
         unfold StepwiseQCLMachine.survProb
@@ -4006,15 +3834,15 @@ theorem qcl_worst_case_runtime_le_clean_dim
   have hT8 := qcl_step_halt_prob_catalyst_independent M hDc T_bound hRest
   have horth := M.runState_catalyst_orth hDc T_bound hRest
   let j0 : Fin D_c := ⟨0, hDc⟩
-  -- `survProb T_bound = 0` since `runState T_bound (stdKet j0) = 0`
+  -- `survProb T_bound = 0` since `runState T_bound (basisVec j0) = 0`
   have hsurvT : M.survProb hDc T_bound = 0 := by
     have h0 := horth T_bound (Nat.le_refl T_bound) j0 j0
-    rw [hT8.2.2.2.2 (stdKet j0), qco_cInner_zero_left] at h0
+    rw [hT8.2.2.2.2 (basisVec j0), cInner_zero_left] at h0
     simp only [↓reduceIte] at h0
     exact (ofReal_injective h0).symm
-  -- Helper: once `runState t0 (stdKet j) = 0` for all `j`, `runState t τ = 0` for all `t ≥ t0` and `τ`.
+  -- Helper: once `runState t0 (basisVec j) = 0` for all `j`, `runState t τ = 0` for all `t ≥ t0` and `τ`.
   have hzero_after : ∀ t0 : Nat,
-      (∀ j : Fin D_c, M.runState t0 (stdKet j) = fun _ => 0) →
+      (∀ j : Fin D_c, M.runState t0 (basisVec j) = fun _ => 0) →
       ∀ t : Nat, t0 ≤ t → ∀ τ : Fin D_c → ComplexPair R, M.runState t τ = fun _ => 0 := by
     intro t0 hz0 t ht τ
     have hrun_t0 : M.runState t0 τ = fun _ => 0 := by
@@ -4023,12 +3851,12 @@ theorem qcl_worst_case_runtime_le_clean_dim
         (fun u v => M.runState_linear_add u v t0) (fun α u => M.runState_linear_scale α u t0) τ idx]
       exact finSum_eq_zero (fun j => by rw [hz0 j]; exact zero_mul _)
     obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le ht
-    rw [M.runState_add_eq_matPow t0 τ d, hrun_t0, qco_cMatVec_zero]
+    rw [M.runState_add_eq_matPow t0 τ d, hrun_t0, cMatVec_zero]
   -- Prove `∀ τ, M.runState D_s τ = 0` via Nilpotent-Krylov Orthogonal-Slice Linear Independence.
   have hrun_Ds : ∀ t : Nat, D_s ≤ t → ∀ τ : Fin D_c → ComplexPair R, M.runState t τ = fun _ => 0 := by
     rcases qco_first_zero_nat (M.survProb hDc) T_bound hsurvT with h0 | ⟨tPrev, htPrev, hne, hzero⟩
     · -- Already halted at step 0 (`t* = 0 ≤ D_s`)
-      have hz0 : ∀ j : Fin D_c, M.runState 0 (stdKet j) = fun _ => 0 := by
+      have hz0 : ∀ j : Fin D_c, M.runState 0 (basisVec j) = fun _ => 0 := by
         intro j
         have ho := horth 0 (Nat.zero_le T_bound) j j
         rw [h0, cInner_self_eq_ofReal_cNormSq] at ho
@@ -4039,14 +3867,14 @@ theorem qcl_worst_case_runtime_le_clean_dim
     · -- Exact halting time `tStar = tPrev + 1 ≤ T_bound`: show `tStar * D_c ≤ D_s * D_c`, hence `tStar ≤ D_s`.
       let tStar := tPrev + 1
       have htStar_le : tStar ≤ T_bound := htPrev
-      have hzStar : ∀ j : Fin D_c, M.runState tStar (stdKet j) = fun _ => 0 := by
+      have hzStar : ∀ j : Fin D_c, M.runState tStar (basisVec j) = fun _ => 0 := by
         intro j
         have ho := horth tStar htStar_le j j
         rw [hzero, cInner_self_eq_ofReal_cNormSq] at ho
         simp only [↓reduceIte] at ho
         exact funext ((qco_cNormSq_eq_zero_iff _).mp (ofReal_injective ho))
       let vecs : Fin (tStar * D_c) → Fin (D_s * D_c) → ComplexPair R :=
-        fun tj => M.runState (splitIdx tj).1.val (stdKet (splitIdx tj).2)
+        fun tj => M.runState (splitIdx tj).1.val (basisVec (splitIdx tj).2)
       have hind : ∀ c : Fin (tStar * D_c) → ComplexPair R,
           (∀ r : Fin (D_s * D_c), finSum (fun tj => c tj * vecs tj r) = 0) →
           ∀ tj : Fin (tStar * D_c), c tj = 0 := by
@@ -4067,11 +3895,11 @@ theorem qcl_worst_case_runtime_le_clean_dim
           -- Apply `matPow M.runOp kShift` to the zero linear combination `∑_{t, j} c_{t,j} runState t |j⟩ = 0`.
           have hshifted : ∀ r : Fin (D_s * D_c),
               finSum (fun t : Fin tStar => finSum (fun j : Fin D_c =>
-                c2 t j * M.runState (t.val + kShift) (stdKet j) r)) = 0 := by
+                c2 t j * M.runState (t.val + kShift) (basisVec j) r)) = 0 := by
             intro r
             have h0 : cMatVec (matPow M.runOp kShift) (fun idx => finSum (fun tj => c tj * vecs tj idx)) r = 0 := by
               rw [show (fun idx => finSum (fun tj => c tj * vecs tj idx)) = (fun _ => 0) from funext hc,
-                qco_cMatVec_zero]
+                cMatVec_zero]
             have hlin : cMatVec (matPow M.runOp kShift) (fun idx => finSum (fun tj => c tj * vecs tj idx)) r =
                 finSum (fun tj => c tj * cMatVec (matPow M.runOp kShift) (vecs tj) r) := by
               unfold cMatVec
@@ -4090,7 +3918,7 @@ theorem qcl_worst_case_runtime_le_clean_dim
             simp only [c2, vecs, splitIdx_encodePair, M.runState_add_eq_matPow]
           -- Only `t = t0` survives.
           have hslice0 : ∀ r : Fin (D_s * D_c),
-              finSum (fun j : Fin D_c => c2 t0 j * M.runState tPrev (stdKet j) r) = 0 := by
+              finSum (fun j : Fin D_c => c2 t0 j * M.runState tPrev (basisVec j) r) = 0 := by
             intro r
             have hs := hshifted r
             rw [finSum_eq_single t0 (fun t hne => by
@@ -4101,16 +3929,16 @@ theorem qcl_worst_case_runtime_le_clean_dim
                   have := t0.isLt
                   omega
                 exact finSum_eq_zero (fun j => by
-                  rw [hzero_after tStar hzStar (t.val + kShift) hge (stdKet j), mul_zero]))] at hs
+                  rw [hzero_after tStar hzStar (t.val + kShift) hge (basisVec j), mul_zero]))] at hs
             rwa [ht0_add] at hs
-          -- Take inner product with `runState tPrev (stdKet jBad)`
-          have hdot : cInner (M.runState tPrev (stdKet jBad))
-              (fun r => finSum (fun j : Fin D_c => c2 t0 j * M.runState tPrev (stdKet j) r)) = 0 := by
-            rw [show (fun r => finSum (fun j : Fin D_c => c2 t0 j * M.runState tPrev (stdKet j) r)) =
-                (fun _ => 0) from funext hslice0, qco_cInner_zero_right]
+          -- Take inner product with `runState tPrev (basisVec jBad)`
+          have hdot : cInner (M.runState tPrev (basisVec jBad))
+              (fun r => finSum (fun j : Fin D_c => c2 t0 j * M.runState tPrev (basisVec j) r)) = 0 := by
+            rw [show (fun r => finSum (fun j : Fin D_c => c2 t0 j * M.runState tPrev (basisVec j) r)) =
+                (fun _ => 0) from funext hslice0, cInner_zero_right]
           rw [qco_cInner_finSum_right] at hdot
           have hdot_eval : finSum (fun j : Fin D_c =>
-              cInner (M.runState tPrev (stdKet jBad)) (fun r => c2 t0 j * M.runState tPrev (stdKet j) r)) =
+              cInner (M.runState tPrev (basisVec jBad)) (fun r => c2 t0 j * M.runState tPrev (basisVec j) r)) =
               c2 t0 jBad * ofReal (M.survProb hDc tPrev) := by
             rw [finSum_eq_single jBad (fun j hj => by
               rw [cInner_scale_right, horth tPrev (Nat.le_of_lt htPrev) jBad j]
@@ -4132,7 +3960,7 @@ theorem qcl_worst_case_runtime_le_clean_dim
     | zero => exact absurd ht (Nat.not_lt_zero _)
     | succ t' =>
         simp only [StepwiseQCLMachine.haltState, hrun_Ds t' (by omega) τ,
-          qco_cMatVec_zero, cleanMaskVec_zero]
+          cMatVec_zero, cleanMaskVec_zero]
   -- Helper: if `haltState t τ = 0` for all `t > T1`, then `totalAccProb T2 τ = totalAccProb T1 τ` for `T1 ≤ T2`.
   have htot_eq : ∀ (T1 T2 : Nat) (τ : Fin D_c → ComplexPair R),
       T1 ≤ T2 → (∀ t, T1 < t → M.haltState t τ = fun _ => 0) →
@@ -4162,8 +3990,8 @@ theorem qcl_worst_case_runtime_le_clean_dim
       | zero => exact absurd ht (Nat.not_lt_zero _)
       | succ t' =>
           have hrun_t' : M.runState t' τ = fun _ => 0 :=
-            hzero_after T_bound (fun j => hT8.2.2.2.2 (stdKet j)) t' (by omega) τ
-          simp only [StepwiseQCLMachine.haltState, hrun_t', qco_cMatVec_zero, cleanMaskVec_zero]
+            hzero_after T_bound (fun j => hT8.2.2.2.2 (basisVec j)) t' (by omega) τ
+          simp only [StepwiseQCLMachine.haltState, hrun_t', cMatVec_zero, cleanMaskVec_zero]
     exact (htot_eq T_bound D_s τ hle' hhalt_Tb).symm
 
 /-- Alias `qcl_kac_worst_case_halting_bound` for `qcl_worst_case_runtime_le_clean_dim`. -/
@@ -4199,14 +4027,6 @@ theorem qcoVecCast_cMatVec {R : Type} [CommRingOps R] {m n : Nat} (h : m = n)
 theorem qco_cNormSq_vecCast {R : Type} [CommRingOps R] {m n : Nat} (h : m = n)
     (v : Fin m → ComplexPair R) :
     cNormSq (qcoVecCast h v) = cNormSq v := by subst h; rfl
-
-theorem qco_matCast_unitary {R : Type} [CommRingOps R] {m n : Nat} (h : m = n)
-    {A : Mat m m (ComplexPair R)} (hA : IsUnitaryMat A) :
-    IsUnitaryMat (matCast h A) := by subst h; exact hA
-
-theorem qco_matCast_cAdjoint {R : Type} [CommRingOps R] {m n : Nat} (h : m = n)
-    (A : Mat m m (ComplexPair R)) :
-    cAdjoint (matCast h A) = matCast h (cAdjoint A) := by subst h; rfl
 
 /-- Extract the `b`-th `D`-dimensional block slice of a `(B * D)`-dimensional vector. -/
 def qcoBlockSlice {R : Type} {B D : Nat} (v : Fin (B * D) → R) (b : Fin B) : Fin D → R :=
@@ -4313,8 +4133,8 @@ theorem qco_matCast_oracleMat_eq_blockDiag {N0 M D_work B : Nat}
       Fin.cast h_assoc.symm (encodePair (b, idx)) =
         encodePair (encodePair (b, (splitIdx idx).1), (splitIdx idx).2) := by
     intro b idx
-    have hD : 0 < D_work * ((N0 + M) * 4) := pos_right_of_fin_mul (encodePair (b, idx))
-    have hQ : 0 < (N0 + M) * 4 := pos_right_of_fin_mul idx
+    have hD : 0 < D_work * ((N0 + M) * 4) := finProd_pos_right (encodePair (b, idx))
+    have hQ : 0 < (N0 + M) * 4 := finProd_pos_right idx
     apply Fin.ext
     simp only [Fin.val_cast, encodePair, splitIdx, decodePair]
     have hdiv := Nat.div_add_mod idx.val ((N0 + M) * 4)
@@ -4426,16 +4246,13 @@ def OracleQCLMachine.instantiate {N0 M D_s D_c D_work q_step : Nat} {R : Type} [
     StepwiseQCLMachine D_s D_c R where
   s0 := Q.s0
   U_step := matCast Q.hdim.symm (Q.stepBlock.evalMat O)
-  U_unitary := qco_matCast_unitary Q.hdim.symm (Q.stepBlock.evalMat_unitary O)
+  U_unitary := matCast_unitary Q.hdim.symm (Q.stepBlock.evalMat_unitary O)
   isHalt := Q.isHalt
   isAcc := Q.isAcc
 
 section DeferredMeasurementCompilation
 
 variable {N0 M D_s D_c D_work q_step T : Nat} {R : Type} [CommRingOps R]
-
-/-- Block index `encodePair (c, f)` inside `Fin ((T + 1) * 2)`. -/
-private def dmBlk (c : Fin (T + 1)) (f : Fin 2) : Fin ((T + 1) * 2) := encodePair (c, f)
 
 private def dmActiveBlk (T : Nat) : Fin ((T + 1) * 2) :=
   encodePair (⟨0, Nat.zero_lt_succ T⟩, (0 : Fin 2))
@@ -4601,17 +4418,17 @@ private theorem dmFreezeMat_slices (Q : OracleQCLMachine N0 M D_s D_c D_work q_s
 /-- Initial block-factored state of the deferred-measurement compiler. -/
 private def dmInitBlk (Q : OracleQCLMachine N0 M D_s D_c D_work q_step R) (hDc : 0 < D_c) :
     (T : Nat) → Fin (((T + 1) * 2) * (D_work * ((N0 + M) * 4))) → ComplexPair R
-  | 0 => qcoEmbedBlock (dmActiveBlk 0) (qcoVecCast Q.hdim (vecKron Q.s0 (stdKet ⟨0, hDc⟩)))
+  | 0 => qcoEmbedBlock (dmActiveBlk 0) (qcoVecCast Q.hdim (vecKron Q.s0 (basisVec ⟨0, hDc⟩)))
   | T' + 1 =>
       cMatVec (dmLiftActive (T' + 1) Q.stepBlock.V_pre)
         (cMatVec (dmFreezeMat Q ⟨0, Nat.zero_lt_succ T'⟩)
-          (qcoEmbedBlock (dmActiveBlk (T' + 1)) (qcoVecCast Q.hdim (vecKron Q.s0 (stdKet ⟨0, hDc⟩)))))
+          (qcoEmbedBlock (dmActiveBlk (T' + 1)) (qcoVecCast Q.hdim (vecKron Q.s0 (basisVec ⟨0, hDc⟩)))))
 
 /-- **Exact Unitary Deferred-Measurement Compiler (`compileOracleQCLToMixedAlg`)**:
     Compiles any `OracleQCLMachine N0 M D_s D_c D_work q_step R` (`0 < D_c`, `0 < q_step`)
     with uniform step horizon `T` into an explicit `(T * q_step)`-query **unitary**
     `MixedOracleQAlg N0 M (((T + 1) * 2) * D_work) (T * q_step) R` whose Born-rule acceptance
-    probability equals `(Q.instantiate O).totalAccProb T (stdKet 0)` on every `O : OracleSlice N0 M`. -/
+    probability equals `(Q.instantiate O).totalAccProb T (basisVec 0)` on every `O : OracleSlice N0 M`. -/
 def compileOracleQCLToMixedAlg
     (Q : OracleQCLMachine N0 M D_s D_c D_work q_step R)
     (hDc : 0 < D_c) (hq : 0 < q_step) (T : Nat) :
@@ -4650,7 +4467,7 @@ theorem compileOracleQCLToMixedAlg_unitary
   intro s
   unfold compileOracleQCLToMixedAlg
   dsimp only
-  apply qco_matCast_unitary
+  apply matCast_unitary
   by_cases hj : (decodePair hq s).2.val + 1 < q_step
   · simp only [hj, ↓reduceIte]
     exact dmLiftActive_unitary T (Q.stepBlock.V_post_unitary _)
@@ -4665,12 +4482,12 @@ theorem compileOracleQCLToMixedAlg_unitary
 /-- Exact deferred-measurement soundness (`compileOracleQCLToMixedAlg_acceptProb_eq`):
     for every `O : OracleSlice N0 M` and every step horizon `T`, the compiled `(T * q_step)`-query
     unitary `MixedOracleQAlg` achieves the EXACT same acceptance probability as
-    `(Q.instantiate O).totalAccProb T (stdKet 0)`. -/
+    `(Q.instantiate O).totalAccProb T (basisVec 0)`. -/
 theorem compileOracleQCLToMixedAlg_acceptProb_eq
     (Q : OracleQCLMachine N0 M D_s D_c D_work q_step R)
     (hDc : 0 < D_c) (hq : 0 < q_step) (T : Nat) (O : OracleSlice N0 M) :
     (compileOracleQCLToMixedAlg Q hDc hq T).acceptProb O =
-      (Q.instantiate O).totalAccProb T (stdKet ⟨0, hDc⟩) := by
+      (Q.instantiate O).totalAccProb T (basisVec ⟨0, hDc⟩) := by
   let A := compileOracleQCLToMixedAlg Q hDc hq T
   let instM := Q.instantiate O
   let j0 : Fin D_c := ⟨0, hDc⟩
@@ -4754,7 +4571,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
       rw [hisAcc_eq 1 base]; simp [hc0]; rfl
   unfold MixedOracleQAlg.acceptProb MixedOracleQAlg.finalState
   change finSum (fun idx => if A.isAcc idx then normSq ((A.stateAt O (T * q_step) (Nat.le_refl _)) idx) else 0) =
-    instM.totalAccProb T (stdKet j0)
+    instM.totalAccProb T (basisVec j0)
   rw [hacc_blocks]
   cases T with
   | zero =>
@@ -4762,7 +4579,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
       simp only [StepwiseQCLMachine.totalAccProb, StepwiseQCLMachine.stepAccProb,
         StepwiseQCLMachine.haltState, finSum, zero_add]
       have hfin : qcoVecCast h_assoc (A.stateAt O (0 * q_step) (Nat.le_refl _)) =
-          qcoEmbedBlock (dmActiveBlk 0) (qcoVecCast Q.hdim (vecKron Q.s0 (stdKet j0))) := by
+          qcoEmbedBlock (dmActiveBlk 0) (qcoVecCast Q.hdim (vecKron Q.s0 (basisVec j0))) := by
         have hcast0 : ∀ (n : Nat) (hn : n ≤ 0 * q_step), n = 0 → A.stateAt O n hn = A.initState := by
           intro n hn heq; subst heq; rfl
         rw [hcast0 (0 * q_step) (Nat.le_refl _) (Nat.zero_mul q_step)]
@@ -4817,13 +4634,13 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
       have hround_inv : ∀ (r : Nat) (hr : r ≤ T' + 1),
           (∀ (hlt : r < T' + 1),
             qcoBlockSlice (Ψ (r * q_step) (Nat.mul_le_mul_right q_step hr)) (dmActiveBlk (T' + 1)) =
-              cMatVec Q.stepBlock.V_pre (qcoVecCast Q.hdim (instM.runState r (stdKet j0)))) ∧
+              cMatVec Q.stepBlock.V_pre (qcoVecCast Q.hdim (instM.runState r (basisVec j0)))) ∧
           (∀ (heq : r = T' + 1),
             qcoBlockSlice (Ψ (r * q_step) (Nat.mul_le_mul_right q_step hr)) (dmActiveBlk (T' + 1)) =
-              qcoVecCast Q.hdim (cMatVec instM.U_step (instM.runState T' (stdKet j0)))) ∧
+              qcoVecCast Q.hdim (cMatVec instM.U_step (instM.runState T' (basisVec j0)))) ∧
           (∀ (c : Fin (T' + 2)), 1 ≤ c.val → c.val ≤ r + 1 → c.val ≤ T' + 1 →
             cNormSq (qcoBlockSlice (Ψ (r * q_step) (Nat.mul_le_mul_right q_step hr))
-              (encodePair (c, (1 : Fin 2)))) = instM.stepAccProb (c.val - 1) (stdKet j0)) ∧
+              (encodePair (c, (1 : Fin 2)))) = instM.stepAccProb (c.val - 1) (basisVec j0)) ∧
           (∀ (c : Fin (T' + 2)) (f : Fin 2), r + 1 < c.val →
             qcoBlockSlice (Ψ (r * q_step) (Nat.mul_le_mul_right q_step hr))
               (encodePair (c, f)) = fun _ => 0) := by
@@ -4832,7 +4649,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
         | zero =>
             intro _
             let v0 := qcoEmbedBlock (dmActiveBlk (T' + 1))
-              (qcoVecCast Q.hdim (vecKron Q.s0 (stdKet j0)))
+              (qcoVecCast Q.hdim (vecKron Q.s0 (basisVec j0)))
             have hΨ0 : Ψ 0 (Nat.zero_le _) =
                 cMatVec (dmLiftActive (T' + 1) Q.stepBlock.V_pre)
                   (cMatVec (dmFreezeMat Q ⟨0, Nat.zero_lt_succ T'⟩) v0) := by
@@ -4848,7 +4665,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
               simp only [hne_active_of_pos c1 1 hc1_ge, ↓reduceIte]
             have hfr := dmFreezeMat_slices (T := T' + 1) Q ⟨0, Nat.zero_lt_succ T'⟩ v0 htgt0 htgt1
             have hv0_act : qcoBlockSlice v0 (dmActiveBlk (T' + 1)) =
-                qcoVecCast Q.hdim (vecKron Q.s0 (stdKet j0)) := by
+                qcoVecCast Q.hdim (vecKron Q.s0 (basisVec j0)) := by
               rw [qcoBlockSlice_embedBlock]; simp
             have hΨ0m : Ψ (0 * q_step) (Nat.mul_le_mul_right q_step (Nat.zero_le (T' + 1))) =
                 Ψ 0 (Nat.zero_le _) :=
@@ -4865,7 +4682,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
               unfold dmLiftActive
               rw [qcoBlockSlice_blockDiag_cMatVec]
               have hne := hne_active_of_pos c1 1 hc1_ge
-              simp only [hne, ↓reduceIte, qco_cMatVec_id]
+              simp only [hne, ↓reduceIte, cMatVec_id]
               rw [hfr.2.1, hv0_act, qcoVecCast_symm, qco_cNormSq_vecCast]
               rfl
             · rw [hΨ0m, hΨ0]
@@ -4874,7 +4691,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
               have hne_act := hne_active_of_pos c f (by omega)
               have hne_c1 : c ≠ c1 := fun h => by
                 have hv := congrArg Fin.val h; dsimp only [c1] at hv; omega
-              simp only [hne_act, ↓reduceIte, qco_cMatVec_id]
+              simp only [hne_act, ↓reduceIte, cMatVec_id]
               rw [hfr.2.2 c f hne_c1 hne_act]
               rw [qcoBlockSlice_embedBlock]; simp [hne_act]
         | succ r ih =>
@@ -4888,10 +4705,10 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
                   rw [Nat.add_mul, Nat.one_mul] at hmul; omega
                 (qcoBlockSlice (Ψ (r * q_step + j) hs) (dmActiveBlk (T' + 1)) =
                   cMatVec (Q.stepBlock.evalPrefix O j (Nat.le_of_lt hj))
-                    (qcoVecCast Q.hdim (instM.runState r (stdKet j0)))) ∧
+                    (qcoVecCast Q.hdim (instM.runState r (basisVec j0)))) ∧
                 (∀ (c : Fin (T' + 2)), 1 ≤ c.val → c.val ≤ r + 1 → c.val ≤ T' + 1 →
                   cNormSq (qcoBlockSlice (Ψ (r * q_step + j) hs) (encodePair (c, (1 : Fin 2)))) =
-                    instM.stepAccProb (c.val - 1) (stdKet j0)) ∧
+                    instM.stepAccProb (c.val - 1) (basisVec j0)) ∧
                 (∀ (c : Fin (T' + 2)) (f : Fin 2), r + 1 < c.val →
                   qcoBlockSlice (Ψ (r * q_step + j) hs) (encodePair (c, f)) = fun _ => 0) := by
               intro j
@@ -4918,18 +4735,18 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
                   · rw [show Ψ (r * q_step + (j' + 1)) _ = Ψ (r * q_step + j' + 1) hstep_lt from rfl, hst]
                     unfold dmLiftActive
                     rw [qcoBlockSlice_blockDiag_cMatVec, qcoBlockSlice_blockDiag_cMatVec]
-                    simp only [↓reduceIte, ihj'.1, StepOracleBlock.evalPrefix, qco_cMatVec_mul]
+                    simp only [↓reduceIte, ihj'.1, StepOracleBlock.evalPrefix, cMatVec_matMul]
                   · rw [show Ψ (r * q_step + (j' + 1)) _ = Ψ (r * q_step + j' + 1) hstep_lt from rfl, hst]
                     unfold dmLiftActive
                     rw [qcoBlockSlice_blockDiag_cMatVec, qcoBlockSlice_blockDiag_cMatVec]
                     have hne := hne_active_of_pos c 1 h1
-                    simp only [hne, ↓reduceIte, qco_cMatVec_id,
+                    simp only [hne, ↓reduceIte, cMatVec_id,
                       cNormSq_cMatVec_of_unitary (oracleMat_unitary _ O), ihj'.2.1 c h1 hle hT]
                   · rw [show Ψ (r * q_step + (j' + 1)) _ = Ψ (r * q_step + j' + 1) hstep_lt from rfl, hst]
                     unfold dmLiftActive
                     rw [qcoBlockSlice_blockDiag_cMatVec, qcoBlockSlice_blockDiag_cMatVec]
                     have hne := hne_active_of_pos c f (by omega)
-                    simp only [hne, ↓reduceIte, ihj'.2.2 c f hgt, qco_cMatVec_zero]
+                    simp only [hne, ↓reduceIte, ihj'.2.2 c f hgt, cMatVec_zero]
             -- Final sub-step `jLast = q_step - 1`
             let jLast := q_step - 1
             have hjLast_lt : jLast < q_step := by omega
@@ -4951,7 +4768,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
               (cMatVec (qcoBlockDiag (fun _ => oracleMat (Q.stepBlock.whichOracle ⟨jLast, hjLast_lt⟩) O))
                 (Ψ (r * q_step + jLast) (Nat.le_of_succ_le hstep_end)))
             have hvMid_act : qcoBlockSlice vMid (dmActiveBlk (T' + 1)) =
-                qcoVecCast Q.hdim (cMatVec instM.U_step (instM.runState r (stdKet j0))) := by
+                qcoVecCast Q.hdim (cMatVec instM.U_step (instM.runState r (basisVec j0))) := by
               dsimp only [vMid, dmLiftActive]
               rw [qcoBlockSlice_blockDiag_cMatVec, qcoBlockSlice_blockDiag_cMatVec]
               simp only [↓reduceIte, hinnerLast.1]
@@ -4965,7 +4782,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
                   intro n1 n2 h1 h2 heq; subst heq; rfl
                 rw [← hcast_pref (jLast + 1) q_step (by omega) (Nat.le_refl q_step) hjLast_eq]
                 rfl
-              rw [← qco_cMatVec_mul, ← qco_cMatVec_mul, matMul_assoc, hpref]
+              rw [← cMatVec_matMul, ← cMatVec_matMul, matMul_assoc, hpref]
               dsimp only [instM, OracleQCLMachine.instantiate]
               rw [qcoVecCast_cMatVec]
               have hmc : matCast Q.hdim (matCast Q.hdim.symm (Q.stepBlock.evalMat O)) =
@@ -4973,12 +4790,12 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
               rw [hmc]
             have hvMid_frozen : ∀ (c : Fin (T' + 2)), 1 ≤ c.val → c.val ≤ r + 1 → c.val ≤ T' + 1 →
                 cNormSq (qcoBlockSlice vMid (encodePair (c, (1 : Fin 2)))) =
-                  instM.stepAccProb (c.val - 1) (stdKet j0) := by
+                  instM.stepAccProb (c.val - 1) (basisVec j0) := by
               intro c h1 hle hT
               dsimp only [vMid, dmLiftActive]
               rw [qcoBlockSlice_blockDiag_cMatVec, qcoBlockSlice_blockDiag_cMatVec]
               have hne := hne_active_of_pos c 1 h1
-              simp only [hne, ↓reduceIte, qco_cMatVec_id,
+              simp only [hne, ↓reduceIte, cMatVec_id,
                 cNormSq_cMatVec_of_unitary (oracleMat_unitary _ O), hinnerLast.2.1 c h1 hle hT]
             have hvMid_zero : ∀ (c : Fin (T' + 2)) (f : Fin 2), r + 1 < c.val →
                 qcoBlockSlice vMid (encodePair (c, f)) = fun _ => 0 := by
@@ -4986,7 +4803,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
               dsimp only [vMid, dmLiftActive]
               rw [qcoBlockSlice_blockDiag_cMatVec, qcoBlockSlice_blockDiag_cMatVec]
               have hne := hne_active_of_pos c f (by omega)
-              simp only [hne, ↓reduceIte, hinnerLast.2.2 c f hgt, qco_cMatVec_zero]
+              simp only [hne, ↓reduceIte, hinnerLast.2.2 c f hgt, cMatVec_zero]
             have hΨ_eq : Ψ ((r + 1) * q_step) (Nat.mul_le_mul_right q_step hr1) =
                 Ψ (r * q_step + jLast + 1) hstep_end :=
               hcast_Ψ _ _ _ _ hs_eq.symm
@@ -5001,7 +4818,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
                     (Ψ (r * q_step + jLast) (Nat.le_of_succ_le hstep_end))) =
                   cMatVec (dmLiftActive (T' + 1) Q.stepBlock.V_pre)
                     (cMatVec (dmFreezeMat Q ⟨r + 1, hr_next⟩) vMid) := by
-                rw [qco_cMatVec_mul, qco_cMatVec_mul]
+                rw [cMatVec_matMul, cMatVec_matMul]
               rw [hΨ_mid]
               let cTgt : Fin (T' + 2) := ⟨r + 2, Nat.succ_lt_succ hr_next⟩
               have hcTgt_gt : r + 1 < cTgt.val := Nat.lt_succ_self (r + 1)
@@ -5016,7 +4833,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
               · unfold dmLiftActive
                 rw [qcoBlockSlice_blockDiag_cMatVec]
                 have hne_act := hne_active_of_pos c 1 h1
-                simp only [hne_act, ↓reduceIte, qco_cMatVec_id]
+                simp only [hne_act, ↓reduceIte, cMatVec_id]
                 by_cases hct : c = cTgt
                 · rw [hct, hfr.2.1, hvMid_act, qcoVecCast_symm, qco_cNormSq_vecCast]
                   rfl
@@ -5030,7 +4847,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
                 have hne_act := hne_active_of_pos c f (by omega)
                 have hne_ct : c ≠ cTgt := fun h => by
                   have hv := congrArg Fin.val h; dsimp only [cTgt] at hv; omega
-                simp only [hne_act, ↓reduceIte, qco_cMatVec_id, hfr.2.2 c f hne_ct hne_act]
+                simp only [hne_act, ↓reduceIte, cMatVec_id, hfr.2.2 c f hne_ct hne_act]
                 exact hvMid_zero c f (by omega)
             · -- Final round `r + 1 = T' + 1`: `vMid` is the final state.
               simp only [hr_next, ↓reduceDIte]
@@ -5043,11 +4860,11 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
       have hfinal := hround_inv (T' + 1) (Nat.le_refl (T' + 1))
       have hact_fin : qcoBlockSlice (qcoVecCast h_assoc (A.stateAt O ((T' + 1) * q_step) (Nat.le_refl _)))
           (dmActiveBlk (T' + 1)) =
-          qcoVecCast Q.hdim (cMatVec instM.U_step (instM.runState T' (stdKet j0))) :=
+          qcoVecCast Q.hdim (cMatVec instM.U_step (instM.runState T' (basisVec j0))) :=
         hfinal.2.1 rfl
       have hfrz_fin : ∀ (m : Fin (T' + 1)),
           cNormSq (qcoBlockSlice (qcoVecCast h_assoc (A.stateAt O ((T' + 1) * q_step) (Nat.le_refl _)))
-            (encodePair (m.succ, (1 : Fin 2)))) = instM.stepAccProb m.val (stdKet j0) := by
+            (encodePair (m.succ, (1 : Fin 2)))) = instM.stepAccProb m.val (basisVec j0) := by
         intro m
         have hm := hfinal.2.2.1 m.succ (Nat.succ_le_succ (Nat.zero_le m.val))
           (Nat.le_succ_of_le (Nat.succ_le_of_lt m.isLt)) (Nat.succ_le_of_lt m.isLt)
@@ -5074,7 +4891,7 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
           else
             cNormSq (qcoBlockSlice (qcoVecCast h_assoc
               (A.stateAt O ((T' + 1) * q_step) (Nat.le_refl _))) (encodePair (m.succ, (1 : Fin 2))))) =
-          finSum (fun m : Fin (T' + 1) => instM.stepAccProb m.val (stdKet j0)) := by
+          finSum (fun m : Fin (T' + 1) => instM.stepAccProb m.val (basisVec j0)) := by
         apply finSum_congr; intro m
         have hne : m.succ.val ≠ 0 := Nat.succ_ne_zero m.val
         simp only [hne, ↓reduceIte]
@@ -5082,10 +4899,10 @@ theorem compileOracleQCLToMixedAlg_acceptProb_eq
       rw [htail]
       simp only [↓reduceIte, hact_fin, qcoVecCast_symm]
       rw [add_comm]
-      change finSum (fun m : Fin (T' + 1) => instM.stepAccProb m.val (stdKet j0)) +
-          instM.stepAccProb (T' + 1) (stdKet j0) =
-        finSum (fun m : Fin (T' + 1) => instM.stepAccProb m.castSucc.val (stdKet j0)) +
-          instM.stepAccProb (Fin.last (T' + 1)).val (stdKet j0)
+      change finSum (fun m : Fin (T' + 1) => instM.stepAccProb m.val (basisVec j0)) +
+          instM.stepAccProb (T' + 1) (basisVec j0) =
+        finSum (fun m : Fin (T' + 1) => instM.stepAccProb m.castSucc.val (basisVec j0)) +
+          instM.stepAccProb (Fin.last (T' + 1)).val (basisVec j0)
       rfl
 
 end DeferredMeasurementCompilation
@@ -5112,23 +4929,23 @@ theorem oracle_qcl_clean_dim_lower_bound
     (hDecide : ∀ O : OracleSlice N0 M,
       ∃ T_bound : Nat,
         (Q.instantiate O).RestoresCatalystPure T_bound ∧
-        (O.a_bit = true → (Q.instantiate O).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = cNormSq Q.s0) ∧
-        (O.a_bit = false → (Q.instantiate O).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = 0)) :
+        (O.a_bit = true → (Q.instantiate O).totalAccProb T_bound (basisVec ⟨0, hDc⟩) = cNormSq Q.s0) ∧
+        (O.a_bit = false → (Q.instantiate O).totalAccProb T_bound (basisVec ⟨0, hDc⟩) = 0)) :
     M + 1 ≤ 2 * (D_s * q_step) := by
   -- First reduce every oracle's arbitrary `T_bound` to the UNIFORM horizon `D_s` via `BFM+25` Theorem 9.
   have hUnifTrue : ∀ O : OracleSlice N0 M, O.a_bit = true →
-      (Q.instantiate O).totalAccProb D_s (stdKet ⟨0, hDc⟩) = cNormSq Q.s0 := by
+      (Q.instantiate O).totalAccProb D_s (basisVec ⟨0, hDc⟩) = cNormSq Q.s0 := by
     intro O hb
     obtain ⟨T_bound, hRest, hT, _⟩ := hDecide O
     have hT9 := qcl_worst_case_runtime_le_clean_dim (Q.instantiate O) hDc T_bound hRest
-    rw [← hT9.2.2 (stdKet ⟨0, hDc⟩)]
+    rw [← hT9.2.2 (basisVec ⟨0, hDc⟩)]
     exact hT hb
   have hUnifFalse : ∀ O : OracleSlice N0 M, O.a_bit = false →
-      (Q.instantiate O).totalAccProb D_s (stdKet ⟨0, hDc⟩) = 0 := by
+      (Q.instantiate O).totalAccProb D_s (basisVec ⟨0, hDc⟩) = 0 := by
     intro O hb
     obtain ⟨T_bound, hRest, _, hF⟩ := hDecide O
     have hT9 := qcl_worst_case_runtime_le_clean_dim (Q.instantiate O) hDc T_bound hRest
-    rw [← hT9.2.2 (stdKet ⟨0, hDc⟩)]
+    rw [← hT9.2.2 (basisVec ⟨0, hDc⟩)]
     exact hF hb
   cases q_step with
   | zero =>
@@ -5165,8 +4982,8 @@ theorem oracle_qcl_clean_dim_lower_bound_epr
     (hDecide : ∀ O : OracleSlice N0 M,
       ∃ T_bound : Nat,
         (Q.instantiate O).RestoresCatalystEPR T_bound ∧
-        (O.a_bit = true → (Q.instantiate O).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = cNormSq Q.s0) ∧
-        (O.a_bit = false → (Q.instantiate O).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = 0)) :
+        (O.a_bit = true → (Q.instantiate O).totalAccProb T_bound (basisVec ⟨0, hDc⟩) = cNormSq Q.s0) ∧
+        (O.a_bit = false → (Q.instantiate O).totalAccProb T_bound (basisVec ⟨0, hDc⟩) = 0)) :
     M + 1 ≤ 2 * (D_s * q_step) :=
   oracle_qcl_clean_dim_lower_bound hMN hDc Q hC (fun O => by
     obtain ⟨T_bound, hEPR, hT, hF⟩ := hDecide O
@@ -5208,8 +5025,8 @@ theorem cl_separates_from_qcl_on_oracleSlice (n : Nat) (hn : 1 ≤ n) :
       ¬ (∀ O : OracleSlice N0 M,
         ∃ T_bound : Nat,
           (Q.instantiate O).RestoresCatalystPure T_bound ∧
-          (O.a_bit = true → (Q.instantiate O).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = cNormSq Q.s0) ∧
-          (O.a_bit = false → (Q.instantiate O).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = 0))) := by
+          (O.a_bit = true → (Q.instantiate O).totalAccProb T_bound (basisVec ⟨0, hDc⟩) = cNormSq Q.s0) ∧
+          (O.a_bit = false → (Q.instantiate O).totalAccProb T_bound (basisVec ⟨0, hDc⟩) = 0))) := by
   intro N0 M hMN
   refine ⟨fun O tau => cl_oracle_alg_correct_and_restores hMN O tau, ?_⟩
   intro R _ D_s D_c D_work q_step hDc Q hC hSmall hDecide
@@ -5353,30 +5170,6 @@ def SclPhase.isHalt : SclPhase → Bool
   | .halt _ => true
   | _ => false
 
-theorem scl_dite_pos {c : Prop} [Decidable c] {α : Type} {t : c → α} {e : ¬ c → α}
-    (h : c) : dite c t e = t h := by
-  split
-  · rfl
-  · contradiction
-
-theorem scl_ite_pos {p : Prop} [Decidable p] {α : Type} {a b : α} (h : p) :
-    (if p then a else b) = a := by
-  split
-  · rfl
-  · contradiction
-
-theorem scl_ite_neg {p : Prop} [Decidable p] {α : Type} {a b : α} (h : ¬ p) :
-    (if p then a else b) = b := by
-  split
-  · contradiction
-  · rfl
-
-theorem scl_dite_neg {c : Prop} [Decidable c] {α : Type} {t : c → α} {e : ¬ c → α}
-    (h : ¬ c) : dite c t e = e h := by
-  split
-  · contradiction
-  · rfl
-
 variable {N0 M : Nat}
 
 /-- Decoding of the catalyst `Fin (N0 + M)` as `Fin N0 ⊕ Fin M`. -/
@@ -5392,14 +5185,14 @@ theorem sclDec_enc (x : Fin N0 ⊕ Fin M) : sclDec (sclEnc x) = x := by
   | inl u => simp [sclEnc, sclDec, u.isLt]
   | inr s =>
       unfold sclEnc sclDec
-      rw [scl_dite_neg (show ¬ (N0 + s.val < N0) by omega)]
+      rw [dite_eq_right (show ¬ (N0 + s.val < N0) by omega)]
       exact congrArg Sum.inr (Fin.ext (show N0 + s.val - N0 = s.val by omega))
 
 theorem sclEnc_dec (τ : Fin (N0 + M)) : sclEnc (sclDec τ) = τ := by
   unfold sclDec
   by_cases h : τ.val < N0
-  · rw [scl_dite_pos h]; rfl
-  · rw [scl_dite_neg h]
+  · rw [dite_eq_left h]; rfl
+  · rw [dite_eq_right h]
     exact Fin.ext (show N0 + (τ.val - N0) = τ.val by omega)
 
 /-- Packed-region dimension: `(tag, answer, s, r) ∈ Fin 2 × Fin 2 × Fin M × Fin (M + 1)`. -/
@@ -5421,7 +5214,7 @@ def sclUnpack (τ : Fin (N0 + M)) : Option (Fin 2 × Fin 2 × Fin M × Fin (M + 
 theorem sclUnpack_pack (hPack : sclPackDim M ≤ N0 + M) (c a : Fin 2) (s : Fin M) (r : Fin (M + 1)) :
     sclUnpack (sclPack hPack c a s r) = some (c, a, s, r) := by
   unfold sclUnpack sclPack
-  rw [scl_dite_pos (encodePair (encodePair (encodePair (c, a), s), r)).isLt]
+  rw [dite_eq_left (encodePair (encodePair (encodePair (c, a), s), r)).isLt]
   simp only [Fin.eta, splitIdx_encodePair]
 
 theorem sclPack_of_unpack (hPack : sclPackDim M ≤ N0 + M) {τ : Fin (N0 + M)}
@@ -5429,7 +5222,7 @@ theorem sclPack_of_unpack (hPack : sclPackDim M ≤ N0 + M) {τ : Fin (N0 + M)}
     sclPack hPack c a s r = τ := by
   unfold sclUnpack at h
   by_cases hl : τ.val < sclPackDim M
-  · rw [scl_dite_pos hl] at h
+  · rw [dite_eq_left hl] at h
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨hc, ha, hs, hr⟩ := h
     subst hc ha hs hr
@@ -5437,7 +5230,7 @@ theorem sclPack_of_unpack (hPack : sclPackDim M ≤ N0 + M) {τ : Fin (N0 + M)}
     show (encodePair (encodePair (encodePair (_, _), _), _)).val = τ.val
     have heta : ∀ {α β : Type} (p : α × β), (p.1, p.2) = p := fun _ => rfl
     simp only [heta, encodePair_splitIdx]
-  · rw [scl_dite_neg hl] at h; cases h
+  · rw [dite_eq_right hl] at h; cases h
 
 def sclB2F (b : Bool) : Fin 2 := if b then 1 else 0
 def sclF2B (a : Fin 2) : Bool := decide (a.val = 1)
@@ -5461,10 +5254,10 @@ theorem sclHit_sweep (O : OracleSlice N0 M) (r : Nat) :
     sclHit ((sclSweepAsk (N0 := N0) (M := M) r).map (CLOQuery.answer O)) = sclSweepQ O r := by
   unfold sclSweepAsk sclSweepQ
   by_cases h : r < N0
-  · rw [scl_dite_pos h, scl_dite_pos h]
+  · rw [dite_eq_left h, dite_eq_left h]
     simp only [Option.map, CLOQuery.answer]
     cases O.oAns (Sum.inl ⟨r, h⟩) <;> rfl
-  · rw [scl_dite_neg h, scl_dite_neg h]; rfl
+  · rw [dite_eq_right h, dite_eq_right h]; rfl
 
 /-! ##### Successor relation -/
 
@@ -5661,11 +5454,11 @@ theorem sclSucc_pred (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
             | none =>
                 rw [hq] at h
                 by_cases hr : r.val < M
-                · rw [scl_dite_pos hr] at h; cases h
+                · rw [dite_eq_left hr] at h; cases h
                   have hr1 : r.val + 1 - 1 = r.val := by omega
                   simp [sclPred, cloOneQuery, sclPredAsk, sclPredCont, sclUnpack_pack, sclHit_sweep,
                     hr1, hq]
-                · rw [scl_dite_neg hr] at h; cases h
+                · rw [dite_eq_right hr] at h; cases h
           · simp only [ha, ↓reduceIte] at h; cases h
   | bwd =>
       simp only [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont] at h
@@ -5797,11 +5590,11 @@ theorem sclPred_succ (hPack : sclPackDim M ≤ N0 + M) (O : OracleSlice N0 M)
           | none =>
               rw [hq] at h
               by_cases hr : r.val < M
-              · rw [scl_dite_pos hr] at h; cases h
+              · rw [dite_eq_left hr] at h; cases h
                 have hr1 : r.val + 1 - 1 = r.val := by omega
                 simp [sclSucc, cloOneQuery, sclSuccAsk, sclSuccCont, sclUnpack_pack, sclHit_sweep,
                   hr1, hq]
-              · rw [scl_dite_neg hr] at h; cases h
+              · rw [dite_eq_right hr] at h; cases h
   | unc a =>
       obtain ⟨z, rfl⟩ : ∃ z, τ = sclEnc z := ⟨sclDec τ, (sclEnc_dec τ).symm⟩
       simp only [sclPred, cloOneQuery, sclPredAsk, sclPredCont, Option.map_some, CLOQuery.answer,
@@ -6062,9 +5855,9 @@ theorem sclFirstTrue_spec (f : Nat → Bool) : ∀ n : Nat,
           if sclFirstTrue f n < n then sclFirstTrue f n else if f n then n else n + 1 := rfl
       rw [hdef]
       by_cases hlt : sclFirstTrue f n < n
-      · rw [scl_ite_pos hlt]
+      · rw [ite_eq_left hlt]
         exact ⟨by omega, h2, fun _ => h3 hlt⟩
-      · rw [scl_ite_neg hlt]
+      · rw [ite_eq_right hlt]
         cases hf : f n
         · have hv : (if false = true then n else n + 1) = n + 1 := rfl
           rw [hv]
@@ -6111,7 +5904,7 @@ theorem sclFirst_le (hMN : M < N0) (O : OracleSlice N0 M) : sclFirst O ≤ M := 
   have h := sclFirstTrue_lt (fun r => (sclSweepQ O r).isSome) (M + 1) r.val r.isLt (by
     show (sclSweepQ O r.val).isSome = true
     unfold sclSweepQ
-    rw [scl_dite_pos (show r.val < N0 by omega), hr]; rfl)
+    rw [dite_eq_left (show r.val < N0 by omega), hr]; rfl)
   unfold sclFirst; omega
 
 theorem sclFirst_hit (hMN : M < N0) (O : OracleSlice N0 M) :
@@ -6126,8 +5919,8 @@ theorem sclFirst_hit (hMN : M < N0) (O : OracleSlice N0 M) :
       have hb : b = O.a_bit := by
         unfold sclSweepQ at hq
         by_cases hlt : sclFirst O < N0
-        · rw [scl_dite_pos hlt] at hq; exact scl_oAns_some_eq O _ b hq
-        · rw [scl_dite_neg hlt] at hq; cases hq
+        · rw [dite_eq_left hlt] at hq; exact scl_oAns_some_eq O _ b hq
+        · rw [dite_eq_right hlt] at hq; cases hq
       rw [hb]
 
 theorem sclFirst_miss (O : OracleSlice N0 M) (r : Nat) (hr : r < sclFirst O) :
@@ -6349,15 +6142,15 @@ theorem sclHaltTime_sum_le (hMN : M < N0) (O : OracleSlice N0 M) :
     have ht := t.isLt
     by_cases h : (sclCompress O τ).isSome = true
     · exact h
-    · have h0 : len τ = 0 := by show (if _ then 1 else 0) = 0; rw [scl_ite_neg h]
+    · have h0 : len τ = 0 := by show (if _ then 1 else 0) = 0; rw [ite_eq_right h]
       omega
   let emit : (τ : Fin (N0 + M)) → Fin (len τ) → Fin (2 * M) :=
     fun τ t => (sclCompress O τ).get (hsome τ t)
   have hlen1 : ∀ τ, len τ ≤ 1 := by
     intro τ; show (if _ then 1 else 0) ≤ 1
     by_cases h : (sclCompress O τ).isSome = true
-    · rw [scl_ite_pos h]; exact Nat.le_refl 1
-    · rw [scl_ite_neg h]; omega
+    · rw [ite_eq_left h]; exact Nat.le_refl 1
+    · rw [ite_eq_right h]; omega
   have hcnt : htFinSumNat len ≤ 2 * M := by
     apply htDisjoint_segments_sum_le len emit
     intro τ1 τ2 t1 t2 heq
@@ -6438,8 +6231,8 @@ theorem stepwise_cl_vs_qcl_same_clean_dim_separation (n : Nat) (hn : 5 ≤ n) :
       ¬ (∀ O : OracleSlice N0 M,
         ∃ T_bound : Nat,
           (Q.instantiate O).RestoresCatalystPure T_bound ∧
-          (O.a_bit = true → (Q.instantiate O).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = cNormSq Q.s0) ∧
-          (O.a_bit = false → (Q.instantiate O).totalAccProb T_bound (stdKet ⟨0, hDc⟩) = 0))) := by
+          (O.a_bit = true → (Q.instantiate O).totalAccProb T_bound (basisVec ⟨0, hDc⟩) = cNormSq Q.s0) ∧
+          (O.a_bit = false → (Q.instantiate O).totalAccProb T_bound (basisVec ⟨0, hDc⟩) = 0))) := by
   intro N0 M hPack Mc
   have hMN : M < N0 := oracleSlice_size_lt n (by omega)
   refine ⟨fun O st => ⟨Mc.stepInv_step O st, Mc.step_stepInv O st⟩, fun O τ => ?_,

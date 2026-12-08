@@ -99,7 +99,7 @@ theorem pks_two_pow_sub_one_dvd_iff {d n : Nat} (hd : 0 < d) :
       exact pks_two_pow_add_sub_one (d * (n / d)) (n % d)
     rw [hdecomp] at hdvd
     have hrem_dvd : (2 ^ d - 1) ∣ (2 ^ (n % d) - 1) := (Nat.dvd_add_right h1r).mp hdvd
-    have hlt_pow : 2 ^ (n % d) < 2 ^ d := htTwoPow_lt_of_lt hrem_lt
+    have hlt_pow : 2 ^ (n % d) < 2 ^ d := two_pow_lt_two_pow hrem_lt
     have hrem_zero : 2 ^ (n % d) - 1 = 0 := by
       rcases hrem_dvd with ⟨k, hk⟩
       cases k with
@@ -121,7 +121,7 @@ theorem pks_two_pow_sub_one_dvd_iff {d n : Nat} (hd : 0 < d) :
       by_cases hm : n % d = 0
       · exact hm
       · have hpos : 0 < n % d := Nat.pos_of_ne_zero hm
-        have hgt : 2 ^ 0 < 2 ^ (n % d) := htTwoPow_lt_of_lt hpos
+        have hgt : 2 ^ 0 < 2 ^ (n % d) := two_pow_lt_two_pow hpos
         have h1 : 2 ^ 0 = 1 := rfl
         omega
     exact Nat.dvd_of_mod_eq_zero hmod0
@@ -488,7 +488,7 @@ theorem pks_kloosterman32_pure_eq_shift :
     intro a b x
     rw [pks_bitDot5_eq_bitVecDot a x, pks_bitDot5_eq_bitVecDot b x,
         pks_bitDot5_eq_bitVecDot (pks_xor32 a b) x, pks_vec5_xor32 a b,
-        f2DotVec_xor_left]
+        bitVecDot_xor_left]
   intro α u v
   unfold pks_kloosterman32_pure pks_kloosterman32_base
   apply finSum_congr; intro x
@@ -506,8 +506,8 @@ theorem pks_kloosterman32_orth_and_weil :
         if i = j then 64 else 0) ∧
     (∀ α u v : Fin 32,
       (u ≠ pks_traceVec32 α ∨ v.val ≠ 0) →
-      w3ef_abs (pks_kloosterman32_pure α u v) ≤ 12) ∧
-    (∀ u v : Fin 32, w3ef_abs (pks_kloosterman32_semibent u v) ≤ 20) := by
+      intAbs (pks_kloosterman32_pure α u v) ≤ 12) ∧
+    (∀ u v : Fin 32, intAbs (pks_kloosterman32_semibent u v) ≤ 20) := by
   have h1b : pks_all32_2 (fun i j =>
       decide (pks_sum32 (fun k : Fin 32 => pks_k32_base8_tab i k * pks_k32_base8_tab j k) =
         if i = j then 64 else 0)) = true := by decide
@@ -515,9 +515,9 @@ theorem pks_kloosterman32_orth_and_weil :
       decide (pks_sum32 (fun k : Fin 32 => pks_k32_sb8_tab i k * pks_k32_sb8_tab j k) =
         if i = j then 64 else 0)) = true := by decide
   have hbase_weil_b : pks_all32_2 (fun u v =>
-      (decide (u.val = 0) && decide (v.val = 0)) || decide (w3ef_abs (pks_k32_base8_tab u v) ≤ 3)) = true := by
+      (decide (u.val = 0) && decide (v.val = 0)) || decide (intAbs (pks_k32_base8_tab u v) ≤ 3)) = true := by
     decide
-  have hsb_bound_b : pks_all32_2 (fun u v => decide (w3ef_abs (pks_k32_sb8_tab u v) ≤ 5)) = true := by
+  have hsb_bound_b : pks_all32_2 (fun u v => decide (intAbs (pks_k32_sb8_tab u v) ≤ 5)) = true := by
     decide
   have hnz_b : pks_all32_2 (fun a b => decide (a = b) || decide ((pks_xor32 a b).val ≠ 0)) = true := by
     decide
@@ -525,8 +525,8 @@ theorem pks_kloosterman32_orth_and_weil :
           fun i j => by rw [pks_finSum32_eq_sum32]; exact of_decide_eq_true (pks_of_all32_2 h2b i j),
           ?_, ?_⟩
   · intro α u v hne
-    rw [pks_kloosterman32_pure_eq_shift, pks_kloosterman32_base_eq_tab, w3ef_abs_mul]
-    have h4 : w3ef_abs 4 = 4 := rfl
+    rw [pks_kloosterman32_pure_eq_shift, pks_kloosterman32_base_eq_tab, intAbs_mul]
+    have h4 : intAbs 4 = 4 := rfl
     rw [h4]
     have hne' : (pks_xor32 u (pks_traceVec32 α)).val ≠ 0 ∨ v.val ≠ 0 := by
       cases hne with
@@ -548,8 +548,8 @@ theorem pks_kloosterman32_orth_and_weil :
     · have hb := of_decide_eq_true hle3
       omega
   · intro u v
-    rw [pks_kloosterman32_semibent_eq_tab, w3ef_abs_mul]
-    have h4 : w3ef_abs 4 = 4 := rfl
+    rw [pks_kloosterman32_semibent_eq_tab, intAbs_mul]
+    have h4 : intAbs 4 = 4 := rfl
     rw [h4]
     have hb := of_decide_eq_true (pks_of_all32_2 hsb_bound_b u v)
     omega
@@ -983,102 +983,10 @@ section SequentialScrambledDecay
 
 variable {R : Type}
 
-/-- Matrix-vector associativity `cMatVec (matMul A B) v = cMatVec A (cMatVec B v)`. -/
-theorem pks_cMatVec_matMul [CommRingOps R] {D : Nat}
-    (A B : Mat D D (ComplexPair R)) (v : Fin D → ComplexPair R) :
-    cMatVec (matMul A B) v = cMatVec A (cMatVec B v) := by
-  funext i
-  unfold cMatVec matMul
-  calc finSum (fun j => finSum (fun k => A i k * B k j) * v j)
-      = finSum (fun j => finSum (fun k => (A i k * B k j) * v j)) :=
-          finSum_congr (fun _ => (finSum_mul_right _ _).symm)
-    _ = finSum (fun k => finSum (fun j => A i k * (B k j * v j))) := by
-          rw [finSum_comm]
-          exact finSum_congr (fun _ => finSum_congr (fun _ => mul_assoc _ _ _))
-    _ = finSum (fun k => A i k * finSum (fun j => B k j * v j)) :=
-          finSum_congr (fun _ => finSum_mul_left _ _)
-
-theorem pks_cMatVec_id [CommRingOps R] {D : Nat} (v : Fin D → ComplexPair R) :
-    cMatVec (matId D : Mat D D (ComplexPair R)) v = v := by
-  funext i; unfold cMatVec matId
-  rw [finSum_congr (g := fun j => if i = j then v i else 0)
-    (fun j => by by_cases h : i = j <;> simp [h, one_mul, zero_mul])]
-  exact finSum_single_right i (v i)
-
 theorem pks_cMatVec_zero [CommRingOps R] {D : Nat} (v : Fin D → ComplexPair R) :
     cMatVec (matZero D D : Mat D D (ComplexPair R)) v = fun _ => 0 := by
   funext i; unfold cMatVec matZero
   exact finSum_eq_zero (fun _ => zero_mul _)
-
-theorem pks_cMatVec_add [CommRingOps R] {D : Nat}
-    (A : Mat D D (ComplexPair R)) (u v : Fin D → ComplexPair R) :
-    cMatVec A (fun i => u i + v i) = fun i => cMatVec A u i + cMatVec A v i := by
-  funext i; unfold cMatVec
-  rw [← finSum_add]
-  exact finSum_congr (fun j => left_distrib _ _ _)
-
-theorem pks_cMatVec_sub [CommRingOps R] {D : Nat}
-    (A : Mat D D (ComplexPair R)) (u v : Fin D → ComplexPair R) :
-    cMatVec A (fun i => u i - v i) = fun i => cMatVec A u i - cMatVec A v i := by
-  funext i; unfold cMatVec
-  rw [← finSum_sub]
-  exact finSum_congr (fun j => mul_sub _ _ _)
-
-theorem pks_cMatVec_add_mat [CommRingOps R] {D : Nat}
-    (A B : Mat D D (ComplexPair R)) (v : Fin D → ComplexPair R) :
-    cMatVec (matAdd A B) v = fun i => cMatVec A v i + cMatVec B v i := by
-  funext i; unfold cMatVec matAdd
-  rw [← finSum_add]
-  exact finSum_congr (fun j => right_distrib _ _ _)
-
-theorem pks_cMatVec_sub_mat [CommRingOps R] {D : Nat}
-    (A B : Mat D D (ComplexPair R)) (v : Fin D → ComplexPair R) :
-    cMatVec (matSub A B) v = fun i => cMatVec A v i - cMatVec B v i := by
-  funext i; unfold cMatVec matSub
-  rw [← finSum_sub]
-  exact finSum_congr (fun j => sub_mul _ _ _)
-
-theorem pks_cMatVec_scale [CommRingOps R] {D : Nat}
-    (A : Mat D D (ComplexPair R)) (c : ComplexPair R) (v : Fin D → ComplexPair R) :
-    cMatVec A (fun i => c * v i) = fun i => c * cMatVec A v i := by
-  funext i; unfold cMatVec
-  rw [← finSum_mul_left]
-  exact finSum_congr (fun j => by poly_ring_r)
-
-theorem pks_cAdjoint_matMul [CommRingOps R] {a b c : Nat}
-    (A : Mat a b (ComplexPair R)) (B : Mat b c (ComplexPair R)) :
-    cAdjoint (matMul A B) = matMul (cAdjoint B) (cAdjoint A) := by
-  funext i j; unfold cAdjoint matMul
-  rw [conj_finSum]
-  exact finSum_congr (fun k => by rw [conj_mul, mul_comm])
-
-theorem pks_cAdjoint_cAdjoint [CommRingOps R] {m n : Nat}
-    (A : Mat m n (ComplexPair R)) : cAdjoint (cAdjoint A) = A :=
-  funext fun i => funext fun j => conj_conj (A i j)
-
-theorem pks_isUnitaryMat_mul [CommRingOps R] {D : Nat}
-    {A B : Mat D D (ComplexPair R)} (hA : IsUnitaryMat A) (hB : IsUnitaryMat B) :
-    IsUnitaryMat (matMul A B) := by
-  unfold IsUnitaryMat
-  rw [pks_cAdjoint_matMul]
-  constructor
-  · calc matMul (matMul (cAdjoint B) (cAdjoint A)) (matMul A B)
-        = matMul (cAdjoint B) (matMul (matMul (cAdjoint A) A) B) := by
-            rw [matMul_assoc, ← matMul_assoc (cAdjoint A) A B]
-      _ = matMul (cAdjoint B) B := by rw [hA.1, matMul_id_left]
-      _ = matId D := hB.1
-  · calc matMul (matMul A B) (matMul (cAdjoint B) (cAdjoint A))
-        = matMul A (matMul (matMul B (cAdjoint B)) (cAdjoint A)) := by
-            rw [matMul_assoc, ← matMul_assoc B (cAdjoint B) (cAdjoint A)]
-      _ = matMul A (cAdjoint A) := by rw [hB.2, matMul_id_left]
-      _ = matId D := hA.2
-
-theorem pks_isUnitaryMat_adjoint [CommRingOps R] {D : Nat}
-    {U : Mat D D (ComplexPair R)} (hU : IsUnitaryMat U) :
-    IsUnitaryMat (cAdjoint U) := by
-  unfold IsUnitaryMat
-  rw [pks_cAdjoint_cAdjoint]
-  exact ⟨hU.2, hU.1⟩
 
 /-- Orthogonal diagonal projector `Π_B` onto a bad set `B : Fin D → Bool`. -/
 def pks_projMat [CommRingOps R] {D : Nat} (B : Fin D → Bool) : Mat D D (ComplexPair R) :=
@@ -1146,7 +1054,7 @@ theorem pks_isOrthoProj_conjProj [CommRingOps R] {D : Nat}
     pks_IsOrthoProj (pks_conjProj W B) := by
   unfold pks_IsOrthoProj pks_conjProj
   constructor
-  · rw [pks_cAdjoint_matMul, pks_cAdjoint_matMul, pks_cAdjoint_cAdjoint,
+  · rw [cAdjoint_matMul, cAdjoint_matMul, cAdjoint_cAdjoint,
         pks_projMat_adjoint, matMul_assoc]
   · calc matMul (matMul (cAdjoint W) (matMul (pks_projMat B) W))
                 (matMul (cAdjoint W) (matMul (pks_projMat B) W))
@@ -1184,7 +1092,7 @@ theorem pks_cNormSq_conjProj [CommRingOps R] {D : Nat}
     (B : Fin D → Bool) (v : Fin D → ComplexPair R) :
     cNormSq (cMatVec (pks_conjProj W B) v) = cNormSq (cMatVec (pks_projMat B) (cMatVec W v)) := by
   unfold pks_conjProj
-  rw [pks_cMatVec_matMul, pks_cMatVec_matMul, cNormSq_cMatVec_adjoint_of_unitary hW]
+  rw [cMatVec_matMul, cMatVec_matMul, cNormSq_cMatVec_adjoint_of_unitary hW]
 
 /-- Sequential scrambled residual operator
     `R_m = (W_{m-1}† Π_B W_{m-1}) · ... · (W_1† Π_B W_1) · (W_0† Π_B W_0)`. -/
@@ -1207,7 +1115,7 @@ theorem pks_cumUnitary_unitary [CommRingOps R] {D : Nat} :
       (∀ j, IsUnitaryMat (K j)) → IsUnitaryMat (pks_cumUnitary m K)
   | 0, _, _ => isUnitaryMat_id D
   | m + 1, K, hK =>
-      pks_isUnitaryMat_mul (hK (Fin.last m))
+      isUnitaryMat_mul (hK (Fin.last m))
         (pks_cumUnitary_unitary m (fun j => K j.castSucc) (fun j => hK j.castSucc))
 
 /-- Prefix-indexed cumulative walk scramblers `W_j = K_j · ... · K_0` for `j : Fin m`. -/
@@ -1293,7 +1201,7 @@ theorem pks_walkResidual_normSq_eq [CommRingOps R] {D : Nat}
     (hK : ∀ j, IsUnitaryMat (K j)) (psi : Fin D → ComplexPair R) :
     cNormSq (cMatVec (pks_walkResidual m K B) psi) =
       cNormSq (cMatVec (pks_seqResidual m (pks_prefixCumUnitary K) B) psi) := by
-  rw [pks_walkResidual_eq_cum_mul_seqResidual m K B hK, pks_cMatVec_matMul,
+  rw [pks_walkResidual_eq_cum_mul_seqResidual m K B hK, cMatVec_matMul,
       cNormSq_cMatVec_of_unitary (pks_cumUnitary_unitary m K hK)]
 
 /-- Product of `R`-elements over `Fin m`. -/
@@ -1345,7 +1253,7 @@ theorem pks_sequential_scrambled_bad_set_decay_prod [LinearOrderedCommRing R] {D
       let u := cMatVec (pks_seqResidual (m + 1) Wpre B) psi
       have hlast_eq : cMatVec (pks_seqResidual (m + 2) W B) psi =
           cMatVec (pks_conjProj (W (Fin.last (m + 1))) B) u :=
-        pks_cMatVec_matMul (pks_conjProj (W (Fin.last (m + 1))) B)
+        cMatVec_matMul (pks_conjProj (W (Fin.last (m + 1))) B)
           (pks_seqResidual (m + 1) Wpre B) psi
       rw [hlast_eq, pks_cNormSq_conjProj (hW (Fin.last (m + 1))) B u]
       -- Write `u = W_m† (Π_B (W_m u_prev))`, so `W_{m+1} u = (W_{m+1} W_m†) (Π_B (W_m u_prev))`.
@@ -1355,12 +1263,12 @@ theorem pks_sequential_scrambled_bad_set_decay_prod [LinearOrderedCommRing R] {D
           (cMatVec (pks_projMat B) v_mid) := by
         dsimp only [u, u_prev, v_mid, Wpre]
         simp only [pks_seqResidual, pks_conjProj]
-        rw [pks_cMatVec_matMul, pks_cMatVec_matMul, pks_cMatVec_matMul]
+        rw [cMatVec_matMul, cMatVec_matMul, cMatVec_matMul]
       have hstep_vec :
           cMatVec (W (Fin.last (m + 1))) u =
           cMatVec (matMul (W (Fin.last m).succ) (cAdjoint (W (Fin.last m).castSucc)))
             (cMatVec (pks_projMat B) v_mid) := by
-        rw [hu_decomp, ← pks_cMatVec_matMul]
+        rw [hu_decomp, ← cMatVec_matMul]
         rfl
       rw [hstep_vec]
       have h1 := hcontract (Fin.last m) v_mid
@@ -1445,28 +1353,6 @@ def pks_ancScale [CommRingOps R] {m D : Nat} (c : ComplexPair R) (u : pks_AncSta
     pks_AncState R m D :=
   fun a i => c * u a i
 
-theorem pks_cInner_add_right [CommRingOps R] {D : Nat} (u v w : Fin D → ComplexPair R) :
-    cInner u (fun i => v i + w i) = cInner u v + cInner u w := by
-  unfold cInner; rw [← finSum_add]
-  exact finSum_congr (fun i => left_distrib _ _ _)
-
-theorem pks_cInner_add_left [CommRingOps R] {D : Nat} (u v w : Fin D → ComplexPair R) :
-    cInner (fun i => u i + v i) w = cInner u w + cInner v w := by
-  unfold cInner; rw [← finSum_add]
-  exact finSum_congr (fun i => by rw [conj_add, right_distrib])
-
-theorem pks_cInner_zero_left [CommRingOps R] {D : Nat} (v : Fin D → ComplexPair R) :
-    cInner (fun _ : Fin D => (0 : ComplexPair R)) v = 0 := by
-  unfold cInner
-  exact finSum_eq_zero (fun _ => by
-    have h0 : conj (0 : ComplexPair R) = 0 := by ext <;> simp <;> poly_ring_r
-    rw [h0, zero_mul])
-
-theorem pks_cInner_zero_right [CommRingOps R] {D : Nat} (u : Fin D → ComplexPair R) :
-    cInner u (fun _ : Fin D => (0 : ComplexPair R)) = 0 := by
-  unfold cInner
-  exact finSum_eq_zero (fun _ => mul_zero _)
-
 theorem pks_cNormSq_zero [CommRingOps R] {D : Nat} :
     cNormSq (fun _ : Fin D => (0 : ComplexPair R)) = 0 := by
   unfold cNormSq
@@ -1500,7 +1386,7 @@ theorem pks_ancInner_initAnc_right [CommRingOps R] {m D : Nat}
     by_cases h : a = (0 : Fin (m + 1))
     · subst h; simp
     · have hv : a.val ≠ 0 := fun e => h (Fin.ext e)
-      simp [h, hv, pks_cInner_zero_right]
+      simp [h, hv, cInner_zero_right]
   rw [hpt, finSum_single]
 
 theorem pks_ancNormSq_scale [CommRingOps R] {m D : Nat}
@@ -1533,11 +1419,11 @@ theorem pks_roundStep_add [CommRingOps R] {m D : Nat}
   dsimp only
   by_cases h0 : a.val = 0
   · simp only [h0, ↓reduceIte]
-    rw [pks_cMatVec_add Q (u 0) (v 0), pks_cMatVec_add (matSub (matId D) Q) (u j.succ) (v j.succ)]
+    rw [cMatVec_add Q (u 0) (v 0), cMatVec_add (matSub (matId D) Q) (u j.succ) (v j.succ)]
     poly_ring_r
   · by_cases hj : a.val = j.val + 1
     · simp only [hj, Nat.succ_ne_zero, ↓reduceIte]
-      rw [pks_cMatVec_add (matSub (matId D) Q) (u 0) (v 0), pks_cMatVec_add Q (u j.succ) (v j.succ)]
+      rw [cMatVec_add (matSub (matId D) Q) (u 0) (v 0), cMatVec_add Q (u j.succ) (v j.succ)]
       poly_ring_r
     · simp only [h0, hj, ↓reduceIte]
 
@@ -1549,11 +1435,11 @@ theorem pks_roundStep_scale [CommRingOps R] {m D : Nat}
   dsimp only
   by_cases h0 : a.val = 0
   · simp only [h0, ↓reduceIte]
-    rw [pks_cMatVec_scale Q c (u 0), pks_cMatVec_scale (matSub (matId D) Q) c (u j.succ)]
+    rw [cMatVec_scale Q c (u 0), cMatVec_scale (matSub (matId D) Q) c (u j.succ)]
     poly_ring_r
   · by_cases hj : a.val = j.val + 1
     · simp only [hj, Nat.succ_ne_zero, ↓reduceIte]
-      rw [pks_cMatVec_scale (matSub (matId D) Q) c (u 0), pks_cMatVec_scale Q c (u j.succ)]
+      rw [cMatVec_scale (matSub (matId D) Q) c (u 0), cMatVec_scale Q c (u j.succ)]
       poly_ring_r
     · simp only [h0, hj, ↓reduceIte]
 
@@ -1577,24 +1463,24 @@ theorem pks_roundStep_involutive [CommRingOps R] {m D : Nat}
   · have ha0 : a = (0 : Fin (m + 1)) := Fin.ext h0
     subst ha0
     simp only [Fin.val_zero, Fin.val_succ, Nat.succ_ne_zero, ↓reduceIte]
-    rw [pks_cMatVec_add, pks_cMatVec_add,
-        ← pks_cMatVec_matMul, ← pks_cMatVec_matMul, ← pks_cMatVec_matMul, ← pks_cMatVec_matMul,
+    rw [cMatVec_add, cMatVec_add,
+        ← cMatVec_matMul, ← cMatVec_matMul, ← cMatVec_matMul, ← cMatVec_matMul,
         hQ.2, hQ_Qbar, hQbar_Q, hQbar_sq, pks_cMatVec_zero]
     dsimp only
     have hsum : cMatVec Q (st 0) i + cMatVec (matSub (matId D) Q) (st 0) i = st 0 i := by
-      rw [pks_cMatVec_sub_mat, pks_cMatVec_id]; poly_ring_r
+      rw [cMatVec_sub_mat, cMatVec_id]; poly_ring_r
     rw [add_zero, add_zero]
     exact hsum
   · by_cases hj : a.val = j.val + 1
     · have haj : a = j.succ := Fin.ext hj
       subst haj
       simp only [Fin.val_zero, Fin.val_succ, Nat.succ_ne_zero, ↓reduceIte]
-      rw [pks_cMatVec_add, pks_cMatVec_add,
-          ← pks_cMatVec_matMul, ← pks_cMatVec_matMul, ← pks_cMatVec_matMul, ← pks_cMatVec_matMul,
+      rw [cMatVec_add, cMatVec_add,
+          ← cMatVec_matMul, ← cMatVec_matMul, ← cMatVec_matMul, ← cMatVec_matMul,
           hQbar_Q, hQbar_sq, hQ_Qbar, hQ.2, pks_cMatVec_zero]
       dsimp only
       have hsum : cMatVec (matSub (matId D) Q) (st j.succ) i + cMatVec Q (st j.succ) i = st j.succ i := by
-        rw [pks_cMatVec_sub_mat, pks_cMatVec_id]; poly_ring_r
+        rw [cMatVec_sub_mat, cMatVec_id]; poly_ring_r
       rw [zero_add, zero_add]
       exact hsum
     · simp only [h0, hj, ↓reduceIte]
@@ -1657,7 +1543,7 @@ theorem pks_roundStep_selfAdjoint [CommRingOps R] {m D : Nat}
   congr 1
   unfold pks_roundStep
   simp only [Fin.val_zero, Fin.val_succ, Nat.succ_ne_zero, ↓reduceIte]
-  rw [pks_cInner_add_right, pks_cInner_add_right, pks_cInner_add_left, pks_cInner_add_left,
+  rw [cInner_add_right, cInner_add_right, cInner_add_left, cInner_add_left,
       hQ_sa (u 0) (v 0), hQbar_sa (u 0) (v j.succ), hQbar_sa (u j.succ) (v 0), hQ_sa (u j.succ) (v j.succ)]
   poly_ring_r
 
@@ -1784,7 +1670,7 @@ theorem pks_cascadeFwdPrefix_false [CommRingOps R] {m D : Nat}
       simp only [Bool.false_eq_true, ↓reduceIte]
       have hsub0 : matSub (matId D : Mat D D (ComplexPair R)) (matId D) = matZero D D := by
         funext r c; unfold matSub matZero; poly_ring_r
-      rw [hsub0, pks_cMatVec_id, pks_cMatVec_zero]
+      rw [hsub0, cMatVec_id, pks_cMatVec_zero]
       by_cases h0 : a.val = 0
       · have ha0 : a = (0 : Fin (m + 1)) := Fin.ext h0
         subst ha0; simp [add_zero]
@@ -1792,7 +1678,7 @@ theorem pks_cascadeFwdPrefix_false [CommRingOps R] {m D : Nat}
         · have haj : a = ⟨k + 1, Nat.succ_lt_succ hk⟩ := Fin.ext hj
           subst haj
           simp only [Nat.succ_ne_zero, ↓reduceIte]
-          rw [pks_cMatVec_zero, pks_cMatVec_id, zero_add]
+          rw [pks_cMatVec_zero, cMatVec_id, zero_add]
           rfl
         · simp [h0, hj]
 
@@ -1806,7 +1692,7 @@ theorem pks_cascadeFwdPrefix_true_slots [CommRingOps R] {m D : Nat}
   | 0, hk => by
       constructor
       · unfold pks_cascadeFwdPrefix pks_initAnc pks_seqResidual
-        simp [pks_cMatVec_id]
+        simp [cMatVec_id]
       · intro a ha
         unfold pks_cascadeFwdPrefix pks_initAnc
         have hne : a.val ≠ 0 := by omega
@@ -1828,7 +1714,7 @@ theorem pks_cascadeFwdPrefix_true_slots [CommRingOps R] {m D : Nat}
         funext i
         rw [add_zero]
         simp only [pks_seqResidual]
-        rw [pks_cMatVec_matMul]
+        rw [cMatVec_matMul]
         rfl
       · intro a ha
         unfold pks_cascadeFwdPrefix pks_roundStep
@@ -1938,7 +1824,7 @@ theorem pks_phase_kickback_cascade_error_norm_sq [CommRingOps R] {m D : Nat}
         rw [finSum_neg]
       rw [hneg, ← finSum_mul_left, ← finSum_add]
       apply finSum_congr; intro a
-      rw [pks_cInner_add_right, cInner_scale_right]
+      rw [cInner_add_right, cInner_scale_right]
       congr 1
       unfold cInner; rw [← finSum_neg]
       exact finSum_congr (fun i => by poly_ring_r)
@@ -2114,7 +2000,7 @@ theorem pks_parallel_inv_cancels_in_relative_transition [CommRingOps R] {D : Nat
     matMul (matMul H (matMul Da (matMul U H)))
       (cAdjoint (matMul H (matMul Db (matMul U H)))) =
     matMul H (matMul Da (matMul (cAdjoint Db) (cAdjoint H))) := by
-  rw [pks_cAdjoint_matMul, pks_cAdjoint_matMul, pks_cAdjoint_matMul]
+  rw [cAdjoint_matMul, cAdjoint_matMul, cAdjoint_matMul]
   calc matMul (matMul H (matMul Da (matMul U H)))
           (matMul (matMul (matMul (cAdjoint H) (cAdjoint U)) (cAdjoint Db)) (cAdjoint H))
       = matMul H (matMul Da (matMul U
@@ -2259,16 +2145,16 @@ theorem pks_conjProj_split_apply [CommRingOps R] {D : Nat}
       fun i => cMatVec (pks_conjProj W B) u i +
         cMatVec (matSub (matId D) (pks_conjProj W B)) v i := by
   have hWv : cMatVec (cAdjoint W) (cMatVec W v) = v := by
-    rw [← pks_cMatVec_matMul, hW.1, pks_cMatVec_id]
+    rw [← cMatVec_matMul, hW.1, cMatVec_id]
   have hfun : (fun sigma => if B sigma then cMatVec W u sigma else cMatVec W v sigma) =
       fun sigma => cMatVec (pks_projMat B) (cMatVec W u) sigma +
         (cMatVec W v sigma - cMatVec (pks_projMat B) (cMatVec W v) sigma) := by
     funext sigma
     rw [pks_cMatVec_projMat, pks_cMatVec_projMat]
     cases B sigma <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> poly_ring_r
-  rw [hfun, pks_cMatVec_add, pks_cMatVec_sub, hWv, pks_cMatVec_sub_mat, pks_cMatVec_id]
+  rw [hfun, cMatVec_add, cMatVec_sub, hWv, cMatVec_sub_mat, cMatVec_id]
   unfold pks_conjProj
-  simp only [pks_cMatVec_matMul]
+  simp only [cMatVec_matMul]
 
 /-- `pks_roundStep` written as a catalyst-scrambled, flag-controlled ancilla swap:
     `V_j(Q_eff) st = W† (a ↦ W st_{swap_{g(σ)}(a)})` with `g(σ) = f_x ∧ ¬B(σ)`. -/
@@ -2279,7 +2165,7 @@ theorem pks_roundStep_eq_scrambled_swap [CommRingOps R] {m D : Nat}
       cMatVec (cAdjoint W)
         (fun sigma => cMatVec W (st (if (f_x && !(B sigma)) then pks_ancSwap j a else a)) sigma) := by
   have hWW : ∀ v : Fin D → ComplexPair R, cMatVec (cAdjoint W) (cMatVec W v) = v := fun v => by
-    rw [← pks_cMatVec_matMul, hW.1, pks_cMatVec_id]
+    rw [← cMatVec_matMul, hW.1, cMatVec_id]
   cases f_x with
   | false =>
       simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte]
@@ -2293,11 +2179,11 @@ theorem pks_roundStep_eq_scrambled_swap [CommRingOps R] {m D : Nat}
       by_cases h0 : a.val = 0
       · have ha0 : a = (0 : Fin (m + 1)) := Fin.ext h0
         subst ha0
-        simp only [Fin.val_zero, ↓reduceIte, pks_cMatVec_id, pks_cMatVec_zero, add_zero]
+        simp only [Fin.val_zero, ↓reduceIte, cMatVec_id, pks_cMatVec_zero, add_zero]
       · by_cases hj : a.val = j.val + 1
         · have haj : a = j.succ := Fin.ext (by simp [hj])
           subst haj
-          simp only [Fin.val_succ, Nat.succ_ne_zero, ↓reduceIte, pks_cMatVec_id,
+          simp only [Fin.val_succ, Nat.succ_ne_zero, ↓reduceIte, cMatVec_id,
             pks_cMatVec_zero, zero_add]
         · simp only [h0, hj, ↓reduceIte]
   | true =>
@@ -2320,7 +2206,7 @@ theorem pks_roundStep_eq_scrambled_swap [CommRingOps R] {m D : Nat}
           simp only [Fin.val_succ, Nat.succ_ne_zero, ↓reduceIte]
           exact add_comm _ _
         · simp only [h0, hj, ↓reduceIte]
-          rw [pks_cMatVec_sub_mat, pks_cMatVec_id]
+          rw [cMatVec_sub_mat, cMatVec_id]
           poly_ring_r
 
 /-- **Gate-Level Bennett-Probe Round Realization Theorem**: under the reversible-`CL`

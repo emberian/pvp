@@ -3,11 +3,11 @@
   Semantic-assurance welds connecting `PvPCore`'s custom `Classical.choice`-free algebraic and
   quantum carriers directly to `Mathlib` on Lean v4.36.0:
 
-  1. Exact Rational Carrier Validation (`robpk_Rat ↪+*o ℚ`):
-     - `PvPCore.instCommRingRobpkRat`: genuine Mathlib `CommRing` instance on `PvPCore.robpk_Rat`.
-     - `robpkRatToRatRingHom : PvPCore.robpk_Rat →+* ℚ`: faithful ring homomorphism lifted from
-       `PvPCore.robpk_RatRep`, preserving `0, 1, +, *, -, sub` and multiplicative inversion
-       `robpk_ratInv` (`robpkRatToRat_inv`), with injectivity (`robpkRatToRat_injective`),
+  1. Exact Rational Carrier Validation (`ExactRat ↪+*o ℚ`):
+     - `PvPCore.instCommRingRobpkRat`: genuine Mathlib `CommRing` instance on `PvPCore.ExactRat`.
+     - `robpkRatToRatRingHom : PvPCore.ExactRat →+* ℚ`: faithful ring homomorphism lifted from
+       `PvPCore.ExactRatRep`, preserving `0, 1, +, *, -, sub` and multiplicative inversion
+       `exactRatInv` (`robpkRatToRat_inv`), with injectivity (`robpkRatToRat_injective`),
        surjectivity (`robpkRatToRat_surjective`), and strict / non-strict order equivalence
        (`robpkRatToRat_lt_iff`, `robpkRatToRat_le_iff`).
      - Transports `PvPCore.robpk_sequential_sampler_chain_rule` (`robpk_sequential_sampler_chain_rule_rat`)
@@ -56,9 +56,9 @@ open scoped Matrix BigOperators Finset ComplexOrder
 
 namespace PvPCore
 
-/-- Register `PvPCore.robpk_Rat` as a genuine Mathlib `CommRing`, reusing its constructive
+/-- Register `PvPCore.ExactRat` as a genuine Mathlib `CommRing`, reusing its constructive
 `CommRingOps` quotient operations. -/
-instance instCommRingRobpkRat : CommRing robpk_Rat where
+instance instCommRingRobpkRat : CommRing ExactRat where
   add_assoc := CommRingOps.add_assoc
   zero_add := CommRingOps.zero_add
   add_zero := CommRingOps.add_zero
@@ -75,16 +75,16 @@ instance instCommRingRobpkRat : CommRing robpk_Rat where
   one_mul := CommRingOps.one_mul
   mul_one := CommRingOps.mul_one
   npow := npowRec
-  natCast n := robpk_ratOfInt (n : ℤ)
+  natCast n := exactRatOfInt (n : ℤ)
   natCast_zero := rfl
   natCast_succ n := by
-    change robpk_ratOfInt ((n : ℤ) + 1) = robpk_ratOfInt (n : ℤ) + robpk_ratOfInt 1
-    exact robpk_ratOfInt_add (n : ℤ) 1
-  intCast z := robpk_ratOfInt z
+    change exactRatOfInt ((n : ℤ) + 1) = exactRatOfInt (n : ℤ) + exactRatOfInt 1
+    exact exactRatOfInt_add (n : ℤ) 1
+  intCast z := exactRatOfInt z
   intCast_ofNat _ := rfl
   intCast_negSucc n := by
-    change robpk_ratOfInt (Int.negSucc n) = -(robpk_ratOfInt ((n + 1 : ℕ) : ℤ))
-    rw [robpk_ratOfInt_eq_intCast, robpk_ratOfInt_eq_intCast]
+    change exactRatOfInt (Int.negSucc n) = -(exactRatOfInt ((n + 1 : ℕ) : ℤ))
+    rw [exactRatOfInt_eq_intCast, exactRatOfInt_eq_intCast]
     rfl
   mul_comm := CommRingOps.mul_comm
 
@@ -130,15 +130,15 @@ end PvPCore
 
 namespace PvPBridge
 
-/-! ### Part 1: Exact Rational Carrier Validation (`robpk_Rat ↪+*o ℚ`) -/
+/-! ### Part 1: Exact Rational Carrier Validation (`ExactRat ↪+*o ℚ`) -/
 
 section RationalCarrierWeld
 
-/-- Raw fraction evaluation `num / den ∈ ℚ` on `PvPCore.robpk_RatRep`. -/
-def robpkRatRepToRat (x : PvPCore.robpk_RatRep) : ℚ :=
+/-- Raw fraction evaluation `num / den ∈ ℚ` on `PvPCore.ExactRatRep`. -/
+def robpkRatRepToRat (x : PvPCore.ExactRatRep) : ℚ :=
   (x.num : ℚ) / (x.den : ℚ)
 
-theorem robpkRatRepToRat_congr {x y : PvPCore.robpk_RatRep} (h : x ≈ y) :
+theorem robpkRatRepToRat_congr {x y : PvPCore.ExactRatRep} (h : x ≈ y) :
     robpkRatRepToRat x = robpkRatRepToRat y := by
   have hx : (x.den : ℚ) ≠ 0 := Int.cast_ne_zero.mpr (Int.ne_of_gt x.denPos)
   have hy : (y.den : ℚ) ≠ 0 := Int.cast_ne_zero.mpr (Int.ne_of_gt y.denPos)
@@ -146,86 +146,86 @@ theorem robpkRatRepToRat_congr {x y : PvPCore.robpk_RatRep} (h : x ≈ y) :
   rw [div_eq_div_iff hx hy]
   exact_mod_cast h
 
-/-- Exact quotient lift `PvPCore.robpk_Rat → ℚ`. -/
-def robpkRatToRat : PvPCore.robpk_Rat → ℚ :=
+/-- Exact quotient lift `PvPCore.ExactRat → ℚ`. -/
+def robpkRatToRat : PvPCore.ExactRat → ℚ :=
   Quotient.lift robpkRatRepToRat (fun _ _ h => robpkRatRepToRat_congr h)
 
 @[simp]
-theorem robpkRatToRat_mk (x : PvPCore.robpk_RatRep) :
-    robpkRatToRat (PvPCore.robpk_ratMk x) = (x.num : ℚ) / (x.den : ℚ) := rfl
+theorem robpkRatToRat_mk (x : PvPCore.ExactRatRep) :
+    robpkRatToRat (PvPCore.exactRatMk x) = (x.num : ℚ) / (x.den : ℚ) := rfl
 
-private theorem robpk_ratMk_eq_ratDiv (x : PvPCore.robpk_RatRep) :
-    PvPCore.robpk_ratMk x = PvPCore.robpk_ratDiv x.num x.den (Int.ne_of_gt x.denPos) := by
-  unfold PvPCore.robpk_ratDiv PvPCore.exactRatDiv PvPCore.robpk_ratMk
+private theorem robpk_ratMk_eq_ratDiv (x : PvPCore.ExactRatRep) :
+    PvPCore.exactRatMk x = PvPCore.exactRatDiv x.num x.den (Int.ne_of_gt x.denPos) := by
+  unfold PvPCore.exactRatDiv PvPCore.exactRatMk
   simp [x.denPos]
 
-private theorem robpk_ratOfInt_mul_mk (x : PvPCore.robpk_RatRep) :
-    PvPCore.robpk_ratOfInt x.den * PvPCore.robpk_ratMk x = PvPCore.robpk_ratOfInt x.num := by
+private theorem robpk_ratOfInt_mul_mk (x : PvPCore.ExactRatRep) :
+    PvPCore.exactRatOfInt x.den * PvPCore.exactRatMk x = PvPCore.exactRatOfInt x.num := by
   rw [robpk_ratMk_eq_ratDiv x]
-  exact PvPCore.robpk_ratDiv_mul_cancel x.num x.den (Int.ne_of_gt x.denPos)
+  exact PvPCore.exactRatDiv_mul_cancel x.num x.den (Int.ne_of_gt x.denPos)
 
 private theorem robpk_ratOfInt_ne_zero_of_pos {d : ℤ} (hd : 0 < d) :
-    PvPCore.robpk_ratOfInt d ≠ 0 :=
-  (PvPCore.LinearOrderedCommRing.ne_of_lt (PvPCore.robpk_ratOfInt_pos hd)).symm
+    PvPCore.exactRatOfInt d ≠ 0 :=
+  (PvPCore.LinearOrderedCommRing.ne_of_lt (PvPCore.exactRatOfInt_pos hd)).symm
 
-private theorem robpk_eq_mk_of_den_mul {q : PvPCore.robpk_Rat} {n d : ℤ}
-    (hd : 0 < d) (h : PvPCore.robpk_ratOfInt d * q = PvPCore.robpk_ratOfInt n) :
-    q = PvPCore.robpk_ratMk ⟨n, d, hd⟩ := by
-  let r : PvPCore.robpk_Rat := PvPCore.robpk_ratMk ⟨n, d, hd⟩
-  have hr : PvPCore.robpk_ratOfInt d * r = PvPCore.robpk_ratOfInt n :=
+private theorem robpk_eq_mk_of_den_mul {q : PvPCore.ExactRat} {n d : ℤ}
+    (hd : 0 < d) (h : PvPCore.exactRatOfInt d * q = PvPCore.exactRatOfInt n) :
+    q = PvPCore.exactRatMk ⟨n, d, hd⟩ := by
+  let r : PvPCore.ExactRat := PvPCore.exactRatMk ⟨n, d, hd⟩
+  have hr : PvPCore.exactRatOfInt d * r = PvPCore.exactRatOfInt n :=
     robpk_ratOfInt_mul_mk ⟨n, d, hd⟩
-  have hd_ne : PvPCore.robpk_ratOfInt d ≠ 0 := robpk_ratOfInt_ne_zero_of_pos hd
-  have hinv := PvPCore.robpk_rat_mul_inv_cancel hd_ne
+  have hd_ne : PvPCore.exactRatOfInt d ≠ 0 := robpk_ratOfInt_ne_zero_of_pos hd
+  have hinv := PvPCore.exactRat_mul_inv_cancel hd_ne
   calc
     q = 1 * q := (one_mul q).symm
-    _ = (PvPCore.robpk_ratInv (PvPCore.robpk_ratOfInt d) * PvPCore.robpk_ratOfInt d) * q := by
-          rw [mul_comm (PvPCore.robpk_ratInv _), hinv]
-    _ = PvPCore.robpk_ratInv (PvPCore.robpk_ratOfInt d) * (PvPCore.robpk_ratOfInt d * q) :=
+    _ = (PvPCore.exactRatInv (PvPCore.exactRatOfInt d) * PvPCore.exactRatOfInt d) * q := by
+          rw [mul_comm (PvPCore.exactRatInv _), hinv]
+    _ = PvPCore.exactRatInv (PvPCore.exactRatOfInt d) * (PvPCore.exactRatOfInt d * q) :=
           mul_assoc _ _ _
-    _ = PvPCore.robpk_ratInv (PvPCore.robpk_ratOfInt d) * (PvPCore.robpk_ratOfInt d * r) := by
+    _ = PvPCore.exactRatInv (PvPCore.exactRatOfInt d) * (PvPCore.exactRatOfInt d * r) := by
           rw [h, hr]
-    _ = (PvPCore.robpk_ratInv (PvPCore.robpk_ratOfInt d) * PvPCore.robpk_ratOfInt d) * r :=
+    _ = (PvPCore.exactRatInv (PvPCore.exactRatOfInt d) * PvPCore.exactRatOfInt d) * r :=
           (mul_assoc _ _ _).symm
-    _ = 1 * r := by rw [mul_comm (PvPCore.robpk_ratInv _), hinv]
+    _ = 1 * r := by rw [mul_comm (PvPCore.exactRatInv _), hinv]
     _ = r := one_mul r
 
 @[simp]
 theorem robpkRatToRat_ofInt (n : ℤ) :
-    robpkRatToRat (PvPCore.robpk_ratOfInt n) = (n : ℚ) := by
+    robpkRatToRat (PvPCore.exactRatOfInt n) = (n : ℚ) := by
   change (n : ℚ) / ((1 : ℤ) : ℚ) = (n : ℚ)
   simp
 
 @[simp]
 theorem robpkRatToRat_zero : robpkRatToRat 0 = 0 := by
-  change robpkRatToRat (PvPCore.robpk_ratOfInt 0) = 0
+  change robpkRatToRat (PvPCore.exactRatOfInt 0) = 0
   simp
 
 @[simp]
 theorem robpkRatToRat_one : robpkRatToRat 1 = 1 := by
-  change robpkRatToRat (PvPCore.robpk_ratOfInt 1) = 1
+  change robpkRatToRat (PvPCore.exactRatOfInt 1) = 1
   simp
 
-theorem robpkRatToRat_add (a b : PvPCore.robpk_Rat) :
+theorem robpkRatToRat_add (a b : PvPCore.ExactRat) :
     robpkRatToRat (a + b) = robpkRatToRat a + robpkRatToRat b := by
   refine Quotient.inductionOn₂ a b fun x y => ?_
-  change robpkRatToRat (PvPCore.robpk_ratMk x + PvPCore.robpk_ratMk y) =
-    robpkRatToRat (PvPCore.robpk_ratMk x) + robpkRatToRat (PvPCore.robpk_ratMk y)
+  change robpkRatToRat (PvPCore.exactRatMk x + PvPCore.exactRatMk y) =
+    robpkRatToRat (PvPCore.exactRatMk x) + robpkRatToRat (PvPCore.exactRatMk y)
   have hx := robpk_ratOfInt_mul_mk x
   have hy := robpk_ratOfInt_mul_mk y
   have hden : 0 < x.den * y.den := Int.mul_pos x.denPos y.denPos
   have hmul :
-      PvPCore.robpk_ratOfInt (x.den * y.den) * (PvPCore.robpk_ratMk x + PvPCore.robpk_ratMk y) =
-        PvPCore.robpk_ratOfInt (x.num * y.den + y.num * x.den) := by
+      PvPCore.exactRatOfInt (x.den * y.den) * (PvPCore.exactRatMk x + PvPCore.exactRatMk y) =
+        PvPCore.exactRatOfInt (x.num * y.den + y.num * x.den) := by
     calc
-      PvPCore.robpk_ratOfInt (x.den * y.den) * (PvPCore.robpk_ratMk x + PvPCore.robpk_ratMk y)
-        = PvPCore.robpk_ratOfInt y.den * (PvPCore.robpk_ratOfInt x.den * PvPCore.robpk_ratMk x) +
-            PvPCore.robpk_ratOfInt x.den * (PvPCore.robpk_ratOfInt y.den * PvPCore.robpk_ratMk y) := by
-          rw [PvPCore.robpk_ratOfInt_mul]
+      PvPCore.exactRatOfInt (x.den * y.den) * (PvPCore.exactRatMk x + PvPCore.exactRatMk y)
+        = PvPCore.exactRatOfInt y.den * (PvPCore.exactRatOfInt x.den * PvPCore.exactRatMk x) +
+            PvPCore.exactRatOfInt x.den * (PvPCore.exactRatOfInt y.den * PvPCore.exactRatMk y) := by
+          rw [PvPCore.exactRatOfInt_mul]
           ring
-      _ = PvPCore.robpk_ratOfInt y.den * PvPCore.robpk_ratOfInt x.num +
-            PvPCore.robpk_ratOfInt x.den * PvPCore.robpk_ratOfInt y.num := by rw [hx, hy]
-      _ = PvPCore.robpk_ratOfInt (x.num * y.den + y.num * x.den) := by
-          rw [PvPCore.robpk_ratOfInt_add, PvPCore.robpk_ratOfInt_mul, PvPCore.robpk_ratOfInt_mul]
+      _ = PvPCore.exactRatOfInt y.den * PvPCore.exactRatOfInt x.num +
+            PvPCore.exactRatOfInt x.den * PvPCore.exactRatOfInt y.num := by rw [hx, hy]
+      _ = PvPCore.exactRatOfInt (x.num * y.den + y.num * x.den) := by
+          rw [PvPCore.exactRatOfInt_add, PvPCore.exactRatOfInt_mul, PvPCore.exactRatOfInt_mul]
           ring
   rw [robpk_eq_mk_of_den_mul hden hmul, robpkRatToRat_mk, robpkRatToRat_mk, robpkRatToRat_mk]
   have hxd : (x.den : ℚ) ≠ 0 := Int.cast_ne_zero.mpr (Int.ne_of_gt x.denPos)
@@ -234,31 +234,31 @@ theorem robpkRatToRat_add (a b : PvPCore.robpk_Rat) :
   push_cast
   ring
 
-theorem robpkRatToRat_mul (a b : PvPCore.robpk_Rat) :
+theorem robpkRatToRat_mul (a b : PvPCore.ExactRat) :
     robpkRatToRat (a * b) = robpkRatToRat a * robpkRatToRat b := by
   refine Quotient.inductionOn₂ a b fun x y => ?_
-  change robpkRatToRat (PvPCore.robpk_ratMk x * PvPCore.robpk_ratMk y) =
-    robpkRatToRat (PvPCore.robpk_ratMk x) * robpkRatToRat (PvPCore.robpk_ratMk y)
+  change robpkRatToRat (PvPCore.exactRatMk x * PvPCore.exactRatMk y) =
+    robpkRatToRat (PvPCore.exactRatMk x) * robpkRatToRat (PvPCore.exactRatMk y)
   have hx := robpk_ratOfInt_mul_mk x
   have hy := robpk_ratOfInt_mul_mk y
   have hden : 0 < x.den * y.den := Int.mul_pos x.denPos y.denPos
   have hmul :
-      PvPCore.robpk_ratOfInt (x.den * y.den) * (PvPCore.robpk_ratMk x * PvPCore.robpk_ratMk y) =
-        PvPCore.robpk_ratOfInt (x.num * y.num) := by
+      PvPCore.exactRatOfInt (x.den * y.den) * (PvPCore.exactRatMk x * PvPCore.exactRatMk y) =
+        PvPCore.exactRatOfInt (x.num * y.num) := by
     calc
-      PvPCore.robpk_ratOfInt (x.den * y.den) * (PvPCore.robpk_ratMk x * PvPCore.robpk_ratMk y)
-        = (PvPCore.robpk_ratOfInt x.den * PvPCore.robpk_ratMk x) *
-            (PvPCore.robpk_ratOfInt y.den * PvPCore.robpk_ratMk y) := by
-          rw [PvPCore.robpk_ratOfInt_mul]
+      PvPCore.exactRatOfInt (x.den * y.den) * (PvPCore.exactRatMk x * PvPCore.exactRatMk y)
+        = (PvPCore.exactRatOfInt x.den * PvPCore.exactRatMk x) *
+            (PvPCore.exactRatOfInt y.den * PvPCore.exactRatMk y) := by
+          rw [PvPCore.exactRatOfInt_mul]
           ring
-      _ = PvPCore.robpk_ratOfInt x.num * PvPCore.robpk_ratOfInt y.num := by rw [hx, hy]
-      _ = PvPCore.robpk_ratOfInt (x.num * y.num) := (PvPCore.robpk_ratOfInt_mul _ _).symm
+      _ = PvPCore.exactRatOfInt x.num * PvPCore.exactRatOfInt y.num := by rw [hx, hy]
+      _ = PvPCore.exactRatOfInt (x.num * y.num) := (PvPCore.exactRatOfInt_mul _ _).symm
   rw [robpk_eq_mk_of_den_mul hden hmul, robpkRatToRat_mk, robpkRatToRat_mk, robpkRatToRat_mk]
   push_cast
   exact (div_mul_div_comm (x.num : ℚ) (x.den : ℚ) (y.num : ℚ) (y.den : ℚ)).symm
 
-/-- Bundled Mathlib ring homomorphism `PvPCore.robpk_Rat →+* ℚ`. -/
-def robpkRatToRatRingHom : PvPCore.robpk_Rat →+* ℚ where
+/-- Bundled Mathlib ring homomorphism `PvPCore.ExactRat →+* ℚ`. -/
+def robpkRatToRatRingHom : PvPCore.ExactRat →+* ℚ where
   toFun := robpkRatToRat
   map_one' := robpkRatToRat_one
   map_mul' := robpkRatToRat_mul
@@ -266,18 +266,18 @@ def robpkRatToRatRingHom : PvPCore.robpk_Rat →+* ℚ where
   map_add' := robpkRatToRat_add
 
 @[simp]
-theorem robpkRatToRatRingHom_apply (q : PvPCore.robpk_Rat) :
+theorem robpkRatToRatRingHom_apply (q : PvPCore.ExactRat) :
     robpkRatToRatRingHom q = robpkRatToRat q := rfl
 
-theorem robpkRatToRat_neg (a : PvPCore.robpk_Rat) :
+theorem robpkRatToRat_neg (a : PvPCore.ExactRat) :
     robpkRatToRat (-a) = -robpkRatToRat a :=
   map_neg robpkRatToRatRingHom a
 
-theorem robpkRatToRat_sub (a b : PvPCore.robpk_Rat) :
+theorem robpkRatToRat_sub (a b : PvPCore.ExactRat) :
     robpkRatToRat (a - b) = robpkRatToRat a - robpkRatToRat b :=
   map_sub robpkRatToRatRingHom a b
 
-/-- Injectivity of `robpkRatToRatRingHom : PvPCore.robpk_Rat →+* ℚ`. -/
+/-- Injectivity of `robpkRatToRatRingHom : PvPCore.ExactRat →+* ℚ`. -/
 theorem robpkRatToRat_injective : Function.Injective robpkRatToRatRingHom := by
   intro a b h
   refine Quotient.inductionOn₂ a b (fun x y hxy => ?_) h
@@ -289,22 +289,22 @@ theorem robpkRatToRat_injective : Function.Injective robpkRatToRatRingHom := by
   have hcross : x.num * y.den = y.num * x.den := by exact_mod_cast hcross_q
   exact Quotient.sound hcross
 
-/-- Surjectivity of `robpkRatToRatRingHom : PvPCore.robpk_Rat →+* ℚ`, showing that
-`PvPCore.robpk_Rat` is canonically isomorphic as a ring to Mathlib's `ℚ`. -/
+/-- Surjectivity of `robpkRatToRatRingHom : PvPCore.ExactRat →+* ℚ`, showing that
+`PvPCore.ExactRat` is canonically isomorphic as a ring to Mathlib's `ℚ`. -/
 theorem robpkRatToRat_surjective : Function.Surjective robpkRatToRatRingHom := by
   intro q
-  refine ⟨PvPCore.robpk_ratMk ⟨q.num, (q.den : ℤ), Int.natCast_pos.mpr q.pos⟩, ?_⟩
+  refine ⟨PvPCore.exactRatMk ⟨q.num, (q.den : ℤ), Int.natCast_pos.mpr q.pos⟩, ?_⟩
   change (q.num : ℚ) / ((q.den : ℤ) : ℚ) = q
   simpa using Rat.num_div_den q
 
-/-- Compatibility of `robpkRatToRatRingHom` with `PvPCore.robpk_ratInv` (including `0⁻¹ = 0`). -/
-theorem robpkRatToRat_inv (q : PvPCore.robpk_Rat) :
-    robpkRatToRatRingHom (PvPCore.robpk_ratInv q) = (robpkRatToRatRingHom q)⁻¹ := by
+/-- Compatibility of `robpkRatToRatRingHom` with `PvPCore.exactRatInv` (including `0⁻¹ = 0`). -/
+theorem robpkRatToRat_inv (q : PvPCore.ExactRat) :
+    robpkRatToRatRingHom (PvPCore.exactRatInv q) = (robpkRatToRatRingHom q)⁻¹ := by
   by_cases hq : q = 0
   · subst hq
-    have h0 : PvPCore.robpk_ratInv 0 = 0 := by decide
+    have h0 : PvPCore.exactRatInv 0 = 0 := by decide
     rw [h0, map_zero, inv_zero]
-  · have hmul := congrArg robpkRatToRatRingHom (PvPCore.robpk_rat_mul_inv_cancel hq)
+  · have hmul := congrArg robpkRatToRatRingHom (PvPCore.exactRat_mul_inv_cancel hq)
     rw [map_mul, map_one] at hmul
     have hq_rat : robpkRatToRatRingHom q ≠ 0 := fun h0 =>
       hq (robpkRatToRat_injective (h0.trans (map_zero robpkRatToRatRingHom).symm))
@@ -312,66 +312,66 @@ theorem robpkRatToRat_inv (q : PvPCore.robpk_Rat) :
 
 @[simp]
 theorem robpkRatToRat_ratDiv (a b : ℤ) (hb : b ≠ 0) :
-    robpkRatToRatRingHom (PvPCore.robpk_ratDiv a b hb) = (a : ℚ) / (b : ℚ) := by
-  rw [PvPCore.robpk_ratDiv_eq_mul_inv, map_mul, robpkRatToRat_inv]
-  change robpkRatToRat (PvPCore.robpk_ratOfInt a) *
-      (robpkRatToRat (PvPCore.robpk_ratOfInt b))⁻¹ = (a : ℚ) / (b : ℚ)
+    robpkRatToRatRingHom (PvPCore.exactRatDiv a b hb) = (a : ℚ) / (b : ℚ) := by
+  rw [PvPCore.exactRatDiv_eq_mul_inv, map_mul, robpkRatToRat_inv]
+  change robpkRatToRat (PvPCore.exactRatOfInt a) *
+      (robpkRatToRat (PvPCore.exactRatOfInt b))⁻¹ = (a : ℚ) / (b : ℚ)
   rw [robpkRatToRat_ofInt, robpkRatToRat_ofInt, div_eq_mul_inv]
 
 private theorem robpk_ratOfInt_pos_iff (z : ℤ) :
-    (0 : PvPCore.robpk_Rat) < PvPCore.robpk_ratOfInt z ↔ 0 < z := by
+    (0 : PvPCore.ExactRat) < PvPCore.exactRatOfInt z ↔ 0 < z := by
   constructor
   · intro hz
     by_contra hle
     have hz_le : z ≤ 0 := by omega
     rcases Int.lt_or_eq_of_le hz_le with hneg | rfl
-    · have hpos_neg : (0 : PvPCore.robpk_Rat) < PvPCore.robpk_ratOfInt (-z) :=
-        PvPCore.robpk_ratOfInt_pos (by omega)
-      have hsum : PvPCore.robpk_ratOfInt z + PvPCore.robpk_ratOfInt (-z) = 0 := by
-        rw [← PvPCore.robpk_ratOfInt_add, add_neg_cancel]
+    · have hpos_neg : (0 : PvPCore.ExactRat) < PvPCore.exactRatOfInt (-z) :=
+        PvPCore.exactRatOfInt_pos (by omega)
+      have hsum : PvPCore.exactRatOfInt z + PvPCore.exactRatOfInt (-z) = 0 := by
+        rw [← PvPCore.exactRatOfInt_add, add_neg_cancel]
         rfl
       have hsum_pos := PvPCore.LinearOrderedCommRing.add_pos hz hpos_neg
       rw [hsum] at hsum_pos
       exact PvPCore.LinearOrderedCommRing.lt_irrefl 0 hsum_pos
     · exact PvPCore.LinearOrderedCommRing.lt_irrefl 0 hz
-  · exact PvPCore.robpk_ratOfInt_pos
+  · exact PvPCore.exactRatOfInt_pos
 
-/-- Exact strict-order preservation and reflection between `PvPCore.robpk_Rat` and `ℚ`. -/
-theorem robpkRatToRat_lt_iff (a b : PvPCore.robpk_Rat) :
+/-- Exact strict-order preservation and reflection between `PvPCore.ExactRat` and `ℚ`. -/
+theorem robpkRatToRat_lt_iff (a b : PvPCore.ExactRat) :
     a < b ↔ robpkRatToRatRingHom a < robpkRatToRatRingHom b := by
   refine Quotient.inductionOn₂ a b fun x y => ?_
-  change PvPCore.robpk_ratMk x < PvPCore.robpk_ratMk y ↔
+  change PvPCore.exactRatMk x < PvPCore.exactRatMk y ↔
     (x.num : ℚ) / (x.den : ℚ) < (y.num : ℚ) / (y.den : ℚ)
   have hd_pos : 0 < x.den * y.den := Int.mul_pos x.denPos y.denPos
-  have hd_rat_pos : (0 : PvPCore.robpk_Rat) < PvPCore.robpk_ratOfInt (x.den * y.den) :=
-    PvPCore.robpk_ratOfInt_pos hd_pos
-  have hL : PvPCore.robpk_ratOfInt (x.den * y.den) * PvPCore.robpk_ratMk x =
-      PvPCore.robpk_ratOfInt (x.num * y.den) := by
+  have hd_rat_pos : (0 : PvPCore.ExactRat) < PvPCore.exactRatOfInt (x.den * y.den) :=
+    PvPCore.exactRatOfInt_pos hd_pos
+  have hL : PvPCore.exactRatOfInt (x.den * y.den) * PvPCore.exactRatMk x =
+      PvPCore.exactRatOfInt (x.num * y.den) := by
     calc
-      PvPCore.robpk_ratOfInt (x.den * y.den) * PvPCore.robpk_ratMk x
-        = PvPCore.robpk_ratOfInt y.den * (PvPCore.robpk_ratOfInt x.den * PvPCore.robpk_ratMk x) := by
-          rw [PvPCore.robpk_ratOfInt_mul]
+      PvPCore.exactRatOfInt (x.den * y.den) * PvPCore.exactRatMk x
+        = PvPCore.exactRatOfInt y.den * (PvPCore.exactRatOfInt x.den * PvPCore.exactRatMk x) := by
+          rw [PvPCore.exactRatOfInt_mul]
           ring
-      _ = PvPCore.robpk_ratOfInt y.den * PvPCore.robpk_ratOfInt x.num := by
+      _ = PvPCore.exactRatOfInt y.den * PvPCore.exactRatOfInt x.num := by
           rw [robpk_ratOfInt_mul_mk]
-      _ = PvPCore.robpk_ratOfInt (x.num * y.den) := by
-          rw [← PvPCore.robpk_ratOfInt_mul]
+      _ = PvPCore.exactRatOfInt (x.num * y.den) := by
+          rw [← PvPCore.exactRatOfInt_mul]
           ring_nf
-  have hR : PvPCore.robpk_ratOfInt (x.den * y.den) * PvPCore.robpk_ratMk y =
-      PvPCore.robpk_ratOfInt (y.num * x.den) := by
+  have hR : PvPCore.exactRatOfInt (x.den * y.den) * PvPCore.exactRatMk y =
+      PvPCore.exactRatOfInt (y.num * x.den) := by
     calc
-      PvPCore.robpk_ratOfInt (x.den * y.den) * PvPCore.robpk_ratMk y
-        = PvPCore.robpk_ratOfInt x.den * (PvPCore.robpk_ratOfInt y.den * PvPCore.robpk_ratMk y) := by
-          rw [PvPCore.robpk_ratOfInt_mul]
+      PvPCore.exactRatOfInt (x.den * y.den) * PvPCore.exactRatMk y
+        = PvPCore.exactRatOfInt x.den * (PvPCore.exactRatOfInt y.den * PvPCore.exactRatMk y) := by
+          rw [PvPCore.exactRatOfInt_mul]
           ring
-      _ = PvPCore.robpk_ratOfInt x.den * PvPCore.robpk_ratOfInt y.num := by
+      _ = PvPCore.exactRatOfInt x.den * PvPCore.exactRatOfInt y.num := by
           rw [robpk_ratOfInt_mul_mk]
-      _ = PvPCore.robpk_ratOfInt (y.num * x.den) := by
-          rw [← PvPCore.robpk_ratOfInt_mul]
+      _ = PvPCore.exactRatOfInt (y.num * x.den) := by
+          rw [← PvPCore.exactRatOfInt_mul]
           ring_nf
   have hmul_iff :
-      PvPCore.robpk_ratMk x < PvPCore.robpk_ratMk y ↔
-        PvPCore.robpk_ratOfInt (x.num * y.den) < PvPCore.robpk_ratOfInt (y.num * x.den) := by
+      PvPCore.exactRatMk x < PvPCore.exactRatMk y ↔
+        PvPCore.exactRatOfInt (x.num * y.den) < PvPCore.exactRatOfInt (y.num * x.den) := by
     constructor
     · intro hlt
       rw [← hL, ← hR]
@@ -380,10 +380,10 @@ theorem robpkRatToRat_lt_iff (a b : PvPCore.robpk_Rat) :
       rw [← hL, ← hR] at hlt
       exact PvPCore.lt_of_mul_lt_mul_left_pos hd_rat_pos hlt
   have hsub_eq :
-      PvPCore.robpk_ratOfInt (y.num * x.den) - PvPCore.robpk_ratOfInt (x.num * y.den) =
-        PvPCore.robpk_ratOfInt (y.num * x.den - x.num * y.den) := by
-    change ((y.num * x.den : ℤ) : PvPCore.robpk_Rat) - ((x.num * y.den : ℤ) : PvPCore.robpk_Rat) =
-      ((y.num * x.den - x.num * y.den : ℤ) : PvPCore.robpk_Rat)
+      PvPCore.exactRatOfInt (y.num * x.den) - PvPCore.exactRatOfInt (x.num * y.den) =
+        PvPCore.exactRatOfInt (y.num * x.den - x.num * y.den) := by
+    change ((y.num * x.den : ℤ) : PvPCore.ExactRat) - ((x.num * y.den : ℤ) : PvPCore.ExactRat) =
+      ((y.num * x.den - x.num * y.den : ℤ) : PvPCore.ExactRat)
     exact (Int.cast_sub _ _).symm
   rw [hmul_iff, ← PvPCore.LinearOrderedCommRing.sub_pos_iff, hsub_eq, robpk_ratOfInt_pos_iff]
   have hxd_q : (0 : ℚ) < (x.den : ℚ) := Int.cast_pos.mpr x.denPos
@@ -397,14 +397,14 @@ theorem robpkRatToRat_lt_iff (a b : PvPCore.robpk_Rat) :
     have hlt_int : x.num * y.den < y.num * x.den := by exact_mod_cast hlt_q
     omega
 
-/-- Exact non-strict order preservation and reflection between `PvPCore.robpk_Rat` and `ℚ`. -/
-theorem robpkRatToRat_le_iff (a b : PvPCore.robpk_Rat) :
+/-- Exact non-strict order preservation and reflection between `PvPCore.ExactRat` and `ℚ`. -/
+theorem robpkRatToRat_le_iff (a b : PvPCore.ExactRat) :
     PvPCore.LinearOrderedCommRing.le a b ↔ robpkRatToRatRingHom a ≤ robpkRatToRatRingHom b := by
   unfold PvPCore.LinearOrderedCommRing.le
   rw [le_iff_lt_or_eq, robpkRatToRat_lt_iff, robpkRatToRat_injective.eq_iff]
 
 theorem robpkRatToRat_finProd :
-    ∀ {n : ℕ} (f : Fin n → PvPCore.robpk_Rat),
+    ∀ {n : ℕ} (f : Fin n → PvPCore.ExactRat),
       robpkRatToRatRingHom (PvPCore.robpk_ratFinProd f) =
         ∏ k : Fin n, robpkRatToRatRingHom (f k)
   | 0, _ => by simp [PvPCore.robpk_ratFinProd]
@@ -434,29 +434,29 @@ theorem robpk_sequential_sampler_chain_rule_rat {n w : ℕ}
 In Mathlib's `ℚ`, the `B`-sample Chebyshev bad-event probability `badProb` for three-permutation
 `4`-Forrelation importance sampling satisfies `(B : ℚ) * (ε_ℚ)^2 * badProb_ℚ ≤ 1`. -/
 theorem crk4_three_perm_4forr_chebyshev_bound_rat {n B : ℕ} (hB : 1 ≤ B)
-    (f1 f2 f3 f4 : (Fin n → Bool) → Bool) (ε : PvPCore.robpk_Rat) :
+    (f1 f2 f3 f4 : (Fin n → Bool) → Bool) (ε : PvPCore.ExactRat) :
     let μ := PvPCore.crk4_fourForrScaledRat f1 f2 f3 f4
     let bad := fun ys : Fin B → (Fin n → Bool) =>
       let diff := PvPCore.finSum (fun j => PvPCore.crk4_3permEstScaled f1 f2 f3 f4 (ys j) - μ)
       PvPCore.LinearOrderedCommRing.le
-        (PvPCore.robpk_ratOfInt ((2 ^ n : ℕ) : ℤ) *
-          ((PvPCore.CommRingOps.intCast (B : ℤ) : PvPCore.robpk_Rat) * ε *
-            ((PvPCore.CommRingOps.intCast (B : ℤ) : PvPCore.robpk_Rat) * ε)))
+        (PvPCore.exactRatOfInt ((2 ^ n : ℕ) : ℤ) *
+          ((PvPCore.CommRingOps.intCast (B : ℤ) : PvPCore.ExactRat) * ε *
+            ((PvPCore.CommRingOps.intCast (B : ℤ) : PvPCore.ExactRat) * ε)))
         (diff * diff)
-    let badProb := PvPCore.robpk_batchSum (R := PvPCore.robpk_Rat) (n := n) (B := B)
+    let badProb := PvPCore.robpk_batchSum (R := PvPCore.ExactRat) (n := n) (B := B)
       (fun ys => if bad ys then PvPCore.robpk_batchWeight (PvPCore.robpk_3forrProb f1) ys else 0)
     (B : ℚ) * (robpkRatToRatRingHom ε) ^ 2 * robpkRatToRatRingHom badProb ≤ 1 := by
   intro μ bad badProb
   have hcore := PvPCore.crk4_three_perm_4forr_chebyshev_bound hB f1 f2 f3 f4 ε
   have hrat := (robpkRatToRat_le_iff _ _).mp hcore
-  have hB_eq : (PvPCore.CommRingOps.intCast (B : ℤ) : PvPCore.robpk_Rat) =
-      PvPCore.robpk_ratOfInt (B : ℤ) := (PvPCore.robpk_ratOfInt_eq_intCast (B : ℤ)).symm
+  have hB_eq : (PvPCore.CommRingOps.intCast (B : ℤ) : PvPCore.ExactRat) =
+      PvPCore.exactRatOfInt (B : ℤ) := (PvPCore.exactRatOfInt_eq_intCast (B : ℤ)).symm
   have houter :
       robpkRatToRatRingHom
-          ((PvPCore.CommRingOps.intCast (B : ℤ) : PvPCore.robpk_Rat) * (ε * ε) * badProb) =
+          ((PvPCore.CommRingOps.intCast (B : ℤ) : PvPCore.ExactRat) * (ε * ε) * badProb) =
         (B : ℚ) * (robpkRatToRatRingHom ε) ^ 2 * robpkRatToRatRingHom badProb := by
     rw [map_mul, map_mul, map_mul, ← sq, hB_eq,
-        robpkRatToRatRingHom_apply (PvPCore.robpk_ratOfInt (B : ℤ)),
+        robpkRatToRatRingHom_apply (PvPCore.exactRatOfInt (B : ℤ)),
         robpkRatToRat_ofInt, Int.cast_natCast]
   rwa [houter, map_one] at hrat
 

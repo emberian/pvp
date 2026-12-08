@@ -17,16 +17,12 @@ namespace PvPCore
 
 /-! ### Part 1: Bipartite Indexing, Kronecker Product, Partial Trace, & Additive Charges -/
 
-theorem pos_right_of_fin_mul {dS dC : Nat} (idx : Fin (dS * dC)) : 0 < dC := by
-  rcases Nat.eq_zero_or_pos dC with rfl | hpos
-  · exact absurd idx.isLt (Nat.not_lt_zero _)
-  · exact hpos
 def splitIdx {dS dC : Nat} (idx : Fin (dS * dC)) : Fin dS × Fin dC :=
-  decodePair (pos_right_of_fin_mul idx) idx
+  decodePair (finProd_pos_right idx) idx
 @[simp] theorem splitIdx_encodePair {dS dC : Nat} (p : Fin dS × Fin dC) : splitIdx (encodePair p) = p :=
-  decodePair_encodePair (pos_right_of_fin_mul (encodePair p)) p
+  decodePair_encodePair (finProd_pos_right (encodePair p)) p
 @[simp] theorem encodePair_splitIdx {dS dC : Nat} (idx : Fin (dS * dC)) : encodePair (splitIdx idx) = idx :=
-  encodePair_decodePair (pos_right_of_fin_mul idx) idx
+  encodePair_decodePair (finProd_pos_right idx) idx
 theorem encodePair_inj {dS dC : Nat} {p q : Fin dS × Fin dC} (h : encodePair p = encodePair q) : p = q := by
   have h' := congrArg splitIdx h; rwa [splitIdx_encodePair, splitIdx_encodePair] at h'
 
@@ -76,10 +72,6 @@ def vecKron {dS dC : Nat} (ψ : Fin dS → R) (τ : Fin dC → R) : Fin (dS * dC
 @[simp] theorem vecKron_encodePair {dS dC : Nat} (ψ : Fin dS → R) (τ : Fin dC → R)
     (i : Fin dS) (t : Fin dC) : vecKron ψ τ (encodePair (i, t)) = ψ i * τ t := by simp [vecKron]
 
-def stdKet {n : Nat} (k : Fin n) : Fin n → R := fun i => if i = k then 1 else 0
-def ketAdd {n : Nat} (u v : Fin n → R) : Fin n → R := fun i => u i + v i
-def ketScale {n : Nat} (c : R) (u : Fin n → R) : Fin n → R := fun i => c * u i
-abbrev ketDot := @ringVecDot
 def outerKet {m n : Nat} (u : Fin m → R) (v : Fin n → R) : Mat m n R := fun i j => u i * v j
 def projKet {n : Nat} (ψ : Fin n → R) : Mat n n R := outerKet ψ ψ
 def matFinSum {m n k : Nat} (F : Fin k → Mat m n R) : Mat m n R := fun i j => finSum (fun l => F l i j)
@@ -99,6 +91,18 @@ theorem matKron_id (dS dC : Nat) :
     matKron (matId dS (R := R)) (matId dC (R := R)) = matId (dS * dC) :=
   rectMatKron_id dS dC
 
+theorem matKron_scale_left {mS nS mC nC : Nat} (c : R) (A : Mat mS nS R) (B : Mat mC nC R) :
+    matKron (matScale c A) B = matScale c (matKron A B) := by
+  funext r col
+  simp only [matKron, matScale]
+  exact mul_assoc _ _ _
+
+theorem matKron_scale_right {mS nS mC nC : Nat} (c : R) (A : Mat mS nS R) (B : Mat mC nC R) :
+    matKron A (matScale c B) = matScale c (matKron A B) := by
+  funext r col
+  simp only [matKron, matScale]
+  exact (mul_left_comm _ _ _).symm
+
 theorem matTrace_matKron {dS dC : Nat} (A : Mat dS dS R) (B : Mat dC dC R) :
     matTrace (matKron A B) = matTrace A * matTrace B := by
   unfold matTrace; rw [finSum_prod_encodePair]; simp only [matKron_encodePair]
@@ -114,12 +118,12 @@ theorem matKron_projKet {dS dC : Nat} (ψ : Fin dS → R) (τ : Fin dC → R) :
 
 theorem matVec_matKron {mS nS mC nC : Nat}
     (A : Mat mS nS R) (B : Mat mC nC R) (ψ : Fin nS → R) (τ : Fin nC → R) :
-    matVec (matKron A B) (vecKron ψ τ) = vecKron (matVec A ψ) (matVec B τ) :=
+    rectMatVec (matKron A B) (vecKron ψ τ) = vecKron (rectMatVec A ψ) (rectMatVec B τ) :=
   rectMatVec_kron A B ψ τ
 
 theorem ketDot_vecKron {dS dC : Nat} (u1 u2 : Fin dS → R) (v1 v2 : Fin dC → R) :
-    ketDot (vecKron u1 v1) (vecKron u2 v2) = ketDot u1 u2 * ketDot v1 v2 := by
-  unfold ketDot ringVecDot; rw [finSum_prod_encodePair]; simp only [vecKron_encodePair]
+    ringVecDot (vecKron u1 v1) (vecKron u2 v2) = ringVecDot u1 u2 * ringVecDot v1 v2 := by
+  unfold ringVecDot; rw [finSum_prod_encodePair]; simp only [vecKron_encodePair]
   calc finSum (fun i => finSum (fun τ => (u1 i * v1 τ) * (u2 i * v2 τ)))
       = finSum (fun i => (u1 i * u2 i) * finSum (fun τ => v1 τ * v2 τ)) :=
         finSum_congr (fun i => by rw [← finSum_mul_left]; exact finSum_congr (fun τ => by poly_ring_r))
@@ -147,15 +151,6 @@ theorem partialTraceSys_matKron {dS dC : Nat} (ρS : Mat dS dS R) (σC : Mat dC 
     partialTraceSys (matKron ρS σC) = matScale (matTrace ρS) σC := by
   funext τ1 τ2; unfold partialTraceSys matScale matTrace; simp only [matKron_encodePair]
   exact finSum_mul_right (fun i => ρS i i) (σC τ1 τ2)
-
-private theorem matScale_one_way {m n : Nat} (A : Mat m n R) : matScale (1 : R) A = A :=
-  funext (fun i => funext (fun j => one_mul (A i j)))
-
-private theorem matTrace_add_way {n : Nat} (A B : Mat n n R) :
-    matTrace (matAdd A B) = matTrace A + matTrace B := finSum_add (fun i => A i i) (fun i => B i i)
-
-private theorem matTrace_sub_way {n : Nat} (A B : Mat n n R) :
-    matTrace (matSub A B) = matTrace A - matTrace B := finSum_sub (fun i => A i i) (fun i => B i i)
 
 /-- Partial-trace duality on `S`: `Tr((QS ⊗ I_C) · ρ) = Tr(QS · Tr_C(ρ))`. -/
 theorem trace_matKron_id_right {dS dC : Nat}
@@ -198,7 +193,7 @@ theorem trace_additiveCharge_decomp {dS dC : Nat}
     (QS : Mat dS dS R) (QC : Mat dC dC R) (ρ : Mat (dS * dC) (dS * dC) R) :
     matTrace (matMul (additiveCharge QS QC) ρ) =
       matTrace (matMul QS (partialTraceCat ρ)) + matTrace (matMul QC (partialTraceSys ρ)) := by
-  unfold additiveCharge; rw [matMul_add_left, matTrace_add_way, trace_matKron_id_right, trace_matKron_id_left]
+  unfold additiveCharge; rw [matMul_add_left, matTrace_add, trace_matKron_id_right, trace_matKron_id_left]
 
 /-- **Unitary / Isometry Charge Conservation (`conserved_charge_trace_invariant`)**:
     If `W^T * W = I` and `W * Q_tot = Q_tot * W`, then `Tr(Q_tot · (W ρ W^T)) = Tr(Q_tot · ρ)`. -/
@@ -211,31 +206,31 @@ theorem conserved_charge_trace_invariant {N : Nat} (W Q_tot ρ : Mat N N R)
 
 /-! ### Part 2: Theorem 1 — Exact Product-State WAY Obstruction -/
 
-theorem matTrace_projKet {n : Nat} (ψ : Fin n → R) : matTrace (projKet ψ) = ketDot ψ ψ := rfl
+theorem matTrace_projKet {n : Nat} (ψ : Fin n → R) : matTrace (projKet ψ) = ringVecDot ψ ψ := rfl
 
 theorem matTrace_mul_projKet {n : Nat} (Q : Mat n n R) (ψ : Fin n → R) :
-    matTrace (matMul Q (projKet ψ)) = ketDot ψ (matVec Q ψ) := by
-  unfold matTrace matMul projKet outerKet ketDot ringVecDot matVec rectMatVec
+    matTrace (matMul Q (projKet ψ)) = ringVecDot ψ (rectMatVec Q ψ) := by
+  unfold matTrace matMul projKet outerKet ringVecDot rectMatVec
   refine finSum_congr (fun i => ?_)
   rw [← finSum_mul_left]; exact finSum_congr (fun j => by poly_ring_r)
 
 theorem conj_projKet {m n : Nat} (W : Mat m n R) (v : Fin n → R) :
-    matMul (matMul W (projKet v)) (transpose W) = projKet (matVec W v) := by
-  funext i j; unfold matMul projKet outerKet transpose matVec rectMatVec
+    matMul (matMul W (projKet v)) (transpose W) = projKet (rectMatVec W v) := by
+  funext i j; unfold matMul projKet outerKet transpose rectMatVec
   calc finSum (fun b => finSum (fun a => W i a * (v a * v b)) * W j b)
       = finSum (fun b => finSum (fun a => W i a * v a) * (W j b * v b)) :=
         finSum_congr (fun b => by rw [← finSum_mul_right, ← finSum_mul_right]; exact finSum_congr (fun a => by poly_ring_r))
     _ = finSum (fun a => W i a * v a) * finSum (fun b => W j b * v b) := finSum_mul_left _ _
 
 theorem ketDot_matVec_isometry {m n : Nat} (W : Mat m n R) (v : Fin n → R)
-    (hW : matMul (transpose W) W = matId n) : ketDot (matVec W v) (matVec W v) = ketDot v v := by
-  rw [← matTrace_projKet (matVec W v), ← conj_projKet W v, matMul_assoc W (projKet v) (transpose W),
+    (hW : matMul (transpose W) W = matId n) : ringVecDot (rectMatVec W v) (rectMatVec W v) = ringVecDot v v := by
+  rw [← matTrace_projKet (rectMatVec W v), ← conj_projKet W v, matMul_assoc W (projKet v) (transpose W),
       matTrace_mul_comm W _, matMul_assoc (projKet v) (transpose W) W, hW, matMul_id_right, matTrace_projKet]
 
 theorem ketDot_matVec_pullback {m n : Nat} (U : Mat m n R) (Q : Mat m m R) (ψ : Fin n → R) :
-    ketDot (matVec U ψ) (matVec Q (matVec U ψ)) =
-      ketDot ψ (matVec (matMul (transpose U) (matMul Q U)) ψ) := by
-  rw [← matTrace_mul_projKet Q (matVec U ψ), ← conj_projKet U ψ,
+    ringVecDot (rectMatVec U ψ) (rectMatVec Q (rectMatVec U ψ)) =
+      ringVecDot ψ (rectMatVec (matMul (transpose U) (matMul Q U)) ψ) := by
+  rw [← matTrace_mul_projKet Q (rectMatVec U ψ), ← conj_projKet U ψ,
       ← matMul_assoc Q (matMul U (projKet ψ)) (transpose U), matTrace_mul_comm _ (transpose U),
       ← matMul_assoc Q U (projKet ψ), ← matMul_assoc (transpose U) (matMul Q U) (projKet ψ), matTrace_mul_projKet]
 
@@ -247,9 +242,9 @@ theorem way_product_state_expectation_eq {dS dC : Nat}
     (ψ ψ' : Fin dS → R) (τ : Fin dC → R)
     (hW : matMul (transpose W) W = matId (dS * dC))
     (hComm : matMul W (additiveCharge QS QC) = matMul (additiveCharge QS QC) W)
-    (hτ : ketDot τ τ = 1) (hAct : matVec W (vecKron ψ τ) = vecKron ψ' τ) :
-    ketDot ψ' (matVec QS ψ') = ketDot ψ (matVec QS ψ) := by
-  have hnorm_eq : ketDot ψ' ψ' = ketDot ψ ψ := by
+    (hτ : ringVecDot τ τ = 1) (hAct : rectMatVec W (vecKron ψ τ) = vecKron ψ' τ) :
+    ringVecDot ψ' (rectMatVec QS ψ') = ringVecDot ψ (rectMatVec QS ψ) := by
+  have hnorm_eq : ringVecDot ψ' ψ' = ringVecDot ψ ψ := by
     have h1 := ketDot_matVec_isometry W (vecKron ψ τ) hW
     rwa [hAct, ketDot_vecKron, ketDot_vecKron, hτ, mul_one, mul_one] at h1
   let ρ := projKet (vecKron ψ τ)
@@ -259,30 +254,26 @@ theorem way_product_state_expectation_eq {dS dC : Nat}
     dsimp only [ρ]; rw [conj_projKet, hAct, ← matKron_projKet]
   rw [trace_additiveCharge_decomp, trace_additiveCharge_decomp, hρ'_eq, hρ_eq,
       partialTraceCat_matKron, partialTraceCat_matKron, partialTraceSys_matKron, partialTraceSys_matKron,
-      matTrace_projKet τ, hτ, matScale_one_way, matScale_one_way,
+      matTrace_projKet τ, hτ, matScale_one, matScale_one,
       matTrace_projKet ψ, matTrace_projKet ψ', hnorm_eq] at hinv
   have hcancel := add_right_cancel hinv
   rwa [matTrace_mul_projKet, matTrace_mul_projKet] at hcancel
 
-theorem matVec_stdKet {m n : Nat} (A : Mat m n R) (k : Fin n) : matVec A (stdKet k) = fun i => A i k := by
-  funext i; unfold matVec rectMatVec stdKet
+theorem matVec_stdKet {m n : Nat} (A : Mat m n R) (k : Fin n) : rectMatVec A (basisVec k) = fun i => A i k := by
+  funext i; unfold rectMatVec basisVec
   rw [finSum_eq_single k (fun j hne => by simp [hne, mul_zero])]; simp [mul_one]
 
-theorem matVec_ketAdd {m n : Nat} (A : Mat m n R) (u v : Fin n → R) :
-    matVec A (ketAdd u v) = ketAdd (matVec A u) (matVec A v) :=
-  rectMatVec_add_right A u v
-
 theorem vecKron_ketAdd_left {dS dC : Nat} (u v : Fin dS → R) (τ : Fin dC → R) :
-    vecKron (ketAdd u v) τ = ketAdd (vecKron u τ) (vecKron v τ) := by
-  apply vec_prod_ext; intro i t; simp only [vecKron_encodePair, ketAdd]; exact right_distrib _ _ _
+    vecKron (vecAdd u v) τ = vecAdd (vecKron u τ) (vecKron v τ) := by
+  apply vec_prod_ext; intro i t; simp only [vecKron_encodePair, vecAdd]; exact right_distrib _ _ _
 
 theorem ketDot_ketAdd_bilinear {n : Nat} (M : Mat n n R) (u v : Fin n → R) :
-    ketDot (ketAdd u v) (matVec M (ketAdd u v)) =
-      ketDot u (matVec M u) + ketDot u (matVec M v) + ketDot v (matVec M u) + ketDot v (matVec M v) := by
-  rw [matVec_ketAdd]; unfold ketDot ringVecDot ketAdd
-  calc finSum (fun i => (u i + v i) * (matVec M u i + matVec M v i))
-      = finSum (fun i => (u i * matVec M u i + u i * matVec M v i) +
-          (v i * matVec M u i + v i * matVec M v i)) := finSum_congr (fun _ => by poly_ring_r)
+    ringVecDot (vecAdd u v) (rectMatVec M (vecAdd u v)) =
+      ringVecDot u (rectMatVec M u) + ringVecDot u (rectMatVec M v) + ringVecDot v (rectMatVec M u) + ringVecDot v (rectMatVec M v) := by
+  rw [rectMatVec_vecAdd]; unfold ringVecDot vecAdd
+  calc finSum (fun i => (u i + v i) * (rectMatVec M u i + rectMatVec M v i))
+      = finSum (fun i => (u i * rectMatVec M u i + u i * rectMatVec M v i) +
+          (v i * rectMatVec M u i + v i * rectMatVec M v i)) := finSum_congr (fun _ => by poly_ring_r)
     _ = _ := by rw [finSum_add, finSum_add, finSum_add]; poly_ring_r
 
 end KroneckerAndPartialTrace
@@ -295,18 +286,18 @@ variable {R : Type} [LinearOrderedCommRing R]
 
 theorem symm_eq_zero_of_basis_and_pair_quad {n : Nat} (M : Mat n n R)
     (hSymm : transpose M = M)
-    (hBasis : ∀ i : Fin n, ketDot (stdKet i) (matVec M (stdKet i)) = 0)
+    (hBasis : ∀ i : Fin n, ringVecDot (basisVec i) (rectMatVec M (basisVec i)) = 0)
     (hPair : ∀ i j : Fin n,
-      ketDot (ketAdd (stdKet i) (stdKet j)) (matVec M (ketAdd (stdKet i) (stdKet j))) = 0) :
+      ringVecDot (vecAdd (basisVec i) (basisVec j)) (rectMatVec M (vecAdd (basisVec i) (basisVec j))) = 0) :
     M = matZero n n := by
   funext i j; change M i j = 0
   have hp := hPair i j
   rw [ketDot_ketAdd_bilinear, hBasis i, hBasis j] at hp
-  have hij1 : ketDot (stdKet i) (matVec M (stdKet j)) = M i j := by
-    rw [matVec_stdKet]; unfold ketDot ringVecDot stdKet
+  have hij1 : ringVecDot (basisVec i) (rectMatVec M (basisVec j)) = M i j := by
+    rw [matVec_stdKet]; unfold ringVecDot basisVec
     rw [finSum_eq_single i (fun k hne => by simp [hne, zero_mul])]; simp [one_mul]
-  have hij2 : ketDot (stdKet j) (matVec M (stdKet i)) = M i j := by
-    rw [matVec_stdKet]; unfold ketDot ringVecDot stdKet
+  have hij2 : ringVecDot (basisVec j) (rectMatVec M (basisVec i)) = M i j := by
+    rw [matVec_stdKet]; unfold ringVecDot basisVec
     rw [finSum_eq_single j (fun k hne => by simp [hne, zero_mul])]
     simp only [↓reduceIte, one_mul]; exact congrFun (congrFun hSymm i) j
   rw [hij1, hij2] at hp
@@ -322,8 +313,8 @@ theorem way_product_catalysis_pullback_eq {dS dC : Nat}
     (W : Mat (dS * dC) (dS * dC) R) (τ : Fin dC → R)
     (hSymm : transpose QS = QS) (hW : matMul (transpose W) W = matId (dS * dC))
     (hComm : matMul W (additiveCharge QS QC) = matMul (additiveCharge QS QC) W)
-    (hτ : ketDot τ τ = 1)
-    (hBasisAct : ∀ i : Fin dS, matVec W (vecKron (stdKet i) τ) = vecKron (matVec U (stdKet i)) τ) :
+    (hτ : ringVecDot τ τ = 1)
+    (hBasisAct : ∀ i : Fin dS, rectMatVec W (vecKron (basisVec i) τ) = vecKron (rectMatVec U (basisVec i)) τ) :
     matMul (transpose U) (matMul QS U) = QS := by
   let D := matSub (matMul (transpose U) (matMul QS U)) QS
   have hDSymm : transpose D = D := by
@@ -333,11 +324,11 @@ theorem way_product_catalysis_pullback_eq {dS dC : Nat}
     change (transpose (matMul (transpose U) (matMul QS U))) i j - (transpose QS) i j = _
     rw [congrFun (congrFun ht i) j, congrFun (congrFun hSymm i) j]
   have hQuadEq : ∀ ψ : Fin dS → R,
-      matVec W (vecKron ψ τ) = vecKron (matVec U ψ) τ → ketDot ψ (matVec D ψ) = 0 := by
+      rectMatVec W (vecKron ψ τ) = vecKron (rectMatVec U ψ) τ → ringVecDot ψ (rectMatVec D ψ) = 0 := by
     intro ψ hAct
-    have heq := way_product_state_expectation_eq QS QC W ψ (matVec U ψ) τ hW hComm hτ hAct
+    have heq := way_product_state_expectation_eq QS QC W ψ (rectMatVec U ψ) τ hW hComm hτ hAct
     rw [ketDot_matVec_pullback U QS ψ] at heq
-    unfold ketDot ringVecDot matVec rectMatVec; dsimp only [D, matSub]
+    unfold ringVecDot rectMatVec; dsimp only [D, matSub]
     have hsub : (fun i : Fin dS => ψ i * finSum (fun j : Fin dS =>
           (matMul (transpose U) (matMul QS U) i j - QS i j) * ψ j)) =
         (fun i : Fin dS => ψ i * finSum (fun j : Fin dS => matMul (transpose U) (matMul QS U) i j * ψ j) -
@@ -347,7 +338,7 @@ theorem way_product_catalysis_pullback_eq {dS dC : Nat}
   have hZero : D = matZero dS dS := by
     refine symm_eq_zero_of_basis_and_pair_quad D hDSymm (fun i => hQuadEq _ (hBasisAct i)) ?_
     intro i j; apply hQuadEq
-    rw [vecKron_ketAdd_left, matVec_ketAdd, hBasisAct i, hBasisAct j, ← vecKron_ketAdd_left, ← matVec_ketAdd]
+    rw [vecKron_ketAdd_left, rectMatVec_vecAdd, hBasisAct i, hBasisAct j, ← vecKron_ketAdd_left, ← rectMatVec_vecAdd]
   funext i j; exact (sub_eq_zero_iff _ _).mp (congrFun (congrFun hZero i) j)
 
 /-- **Theorem 1B — Exact Product-State WAY Commutation Law (`way_product_catalysis_commutes`)**:
@@ -359,8 +350,8 @@ theorem way_product_catalysis_commutes {dS dC : Nat}
     (hSymm : transpose QS = QS) (hU : matMul U (transpose U) = matId dS)
     (hW : matMul (transpose W) W = matId (dS * dC))
     (hComm : matMul W (additiveCharge QS QC) = matMul (additiveCharge QS QC) W)
-    (hτ : ketDot τ τ = 1)
-    (hBasisAct : ∀ i : Fin dS, matVec W (vecKron (stdKet i) τ) = vecKron (matVec U (stdKet i)) τ) :
+    (hτ : ringVecDot τ τ = 1)
+    (hBasisAct : ∀ i : Fin dS, rectMatVec W (vecKron (basisVec i) τ) = vecKron (rectMatVec U (basisVec i)) τ) :
     matMul U QS = matMul QS U := by
   have hpull := way_product_catalysis_pullback_eq QS U QC W τ hSymm hW hComm hτ hBasisAct
   calc matMul U QS = matMul U (matMul (transpose U) (matMul QS U)) := by rw [hpull]
@@ -396,14 +387,14 @@ theorem no_exact_catalytic_hadamard_any_finite_catalyst
     (W : Mat (2 * dC) (2 * dC) DyadicQ) (τ : Fin dC → DyadicQ)
     (hW : matMul (transpose W) W = matId (2 * dC))
     (hComm : matMul W (additiveCharge pauliZ2Q QC) = matMul (additiveCharge pauliZ2Q QC) W)
-    (hτ : ketDot τ τ = 1)
-    (hAct0 : matVec W (vecKron (stdKet (0 : Fin 2)) τ) =
-      vecKron (matVec hadamard2Q (stdKet (0 : Fin 2))) τ) : False := by
+    (hτ : ringVecDot τ τ = 1)
+    (hAct0 : rectMatVec W (vecKron (basisVec (0 : Fin 2)) τ) =
+      vecKron (rectMatVec hadamard2Q (basisVec (0 : Fin 2))) τ) : False := by
   have heq := way_product_state_expectation_eq pauliZ2Q QC W
-    (stdKet (0 : Fin 2)) (matVec hadamard2Q (stdKet (0 : Fin 2))) τ hW hComm hτ hAct0
-  have hL : ketDot (matVec hadamard2Q (stdKet (0 : Fin 2)))
-      (matVec pauliZ2Q (matVec hadamard2Q (stdKet (0 : Fin 2)))) = 0 := by decide
-  have hR : ketDot (stdKet (0 : Fin 2)) (matVec pauliZ2Q (stdKet (0 : Fin 2))) = 1 := by decide
+    (basisVec (0 : Fin 2)) (rectMatVec hadamard2Q (basisVec (0 : Fin 2))) τ hW hComm hτ hAct0
+  have hL : ringVecDot (rectMatVec hadamard2Q (basisVec (0 : Fin 2)))
+      (rectMatVec pauliZ2Q (rectMatVec hadamard2Q (basisVec (0 : Fin 2)))) = 0 := by decide
+  have hR : ringVecDot (basisVec (0 : Fin 2)) (rectMatVec pauliZ2Q (basisVec (0 : Fin 2))) = 1 := by decide
   rw [hL, hR] at heq; exact absurd heq (by decide)
 
 /-- Operator-level corollary (`no_exact_catalytic_hadamard_under_conserved_Z`). -/
@@ -412,9 +403,9 @@ theorem no_exact_catalytic_hadamard_under_conserved_Z
     (W : Mat (2 * dC) (2 * dC) DyadicQ) (τ : Fin dC → DyadicQ)
     (hW : matMul (transpose W) W = matId (2 * dC))
     (hComm : matMul W (additiveCharge pauliZ2Q QC) = matMul (additiveCharge pauliZ2Q QC) W)
-    (hτ : ketDot τ τ = 1)
+    (hτ : ringVecDot τ τ = 1)
     (hBasisAct : ∀ i : Fin 2,
-      matVec W (vecKron (stdKet i) τ) = vecKron (matVec hadamard2Q (stdKet i)) τ) : False :=
+      rectMatVec W (vecKron (basisVec i) τ) = vecKron (rectMatVec hadamard2Q (basisVec i)) τ) : False :=
   no_exact_catalytic_hadamard_any_finite_catalyst dC QC W τ hW hComm hτ (hBasisAct 0)
 
 /-! ### Part 3: Theorem 2 — Johan Åberg (`PRL 2014`) Entangled Marginal Catalysis Lock -/
@@ -476,7 +467,7 @@ theorem conserved_charge_marginal_balance {dS dC : Nat}
   have hinv := conserved_charge_trace_invariant W (additiveCharge QS QC) ρ hW hComm
   change matTrace (matMul (additiveCharge QS QC) ρ') = matTrace (matMul (additiveCharge QS QC) ρ) at hinv
   rw [trace_additiveCharge_decomp, trace_additiveCharge_decomp] at hinv
-  rw [matMul_sub_right, matTrace_sub_way]
+  rw [matMul_sub_right, matTrace_sub]
   calc matTrace (matMul QS (partialTraceCat ρ')) - matTrace (matMul QS (partialTraceCat ρ))
       = (matTrace (matMul QS (partialTraceCat ρ')) + matTrace (matMul QC (partialTraceSys ρ'))) -
           matTrace (matMul QS (partialTraceCat ρ)) - matTrace (matMul QC (partialTraceSys ρ')) := by poly_ring_r
@@ -501,8 +492,8 @@ theorem aberg_marginal_catalysis_locks_first_moment {dS dC : Nat}
       matTrace (matMul QS ρS) := by
   have hbal := conserved_charge_marginal_balance QS QC W (matKron ρS σC) hW hComm
   dsimp only at hbal
-  rw [partialTraceCat_matKron, hTrC, matScale_one_way,
-      partialTraceSys_matKron, hTrS, matScale_one_way, hRestore] at hbal
+  rw [partialTraceCat_matKron, hTrC, matScale_one,
+      partialTraceSys_matKron, hTrS, matScale_one, hRestore] at hbal
   have hsub0 : matSub σC σC = matZero dC dC := funext (fun _ => funext (fun _ => sub_self _))
   rw [hsub0, matMul_zero_right, show matTrace (matZero dC dC : Mat dC dC R) = 0 from finSum_zero] at hbal
   exact (sub_eq_zero_iff _ _).mp hbal
@@ -542,7 +533,7 @@ theorem gram_diag_zero_vanish {d K : Nat} (M : Mat d K R) (i : Fin d)
 theorem aberg_extremal_eigenstate_frozen {K : Nat} (M : Mat 2 K R)
     (hTr : matTrace (matMul M (transpose M)) = 1)
     (hZ : matTrace (matMul pauliZ2R (matMul M (transpose M))) = 1) :
-    matMul M (transpose M) = projKet (stdKet (0 : Fin 2)) := by
+    matMul M (transpose M) = projKet (basisVec (0 : Fin 2)) := by
   let ρ := matMul M (transpose M)
   have hSum : ρ 0 0 + ρ 1 1 = 1 := by rw [← zero_add (ρ 0 0)]; exact hTr
   have hDiff : ρ 0 0 - ρ 1 1 = 1 := by
@@ -569,7 +560,7 @@ theorem aberg_unique_max_eigenstate_frozen {dS K : Nat}
     (hMax : ∀ i : Fin dS, i ≠ i0 → qS i < qS i0)
     (hTr : matTrace (matMul M (transpose M)) = 1)
     (hExp : matTrace (matMul (diagMat qS) (matMul M (transpose M))) = qS i0) :
-    matMul M (transpose M) = projKet (stdKet i0) := by
+    matMul M (transpose M) = projKet (basisVec i0) := by
   let ρ := matMul M (transpose M)
   have hDiagNonneg : ∀ i : Fin dS, le 0 (ρ i i) :=
     fun i => finSum_nonneg (fun k => mul_self_nonneg (M i k))
@@ -598,7 +589,7 @@ theorem aberg_unique_max_eigenstate_frozen {dS K : Nat}
       rw [hGapZero] at hpos_sum; exact lt_irrefl 0 hpos_sum
   have hDiag_i0 : matMul M (transpose M) i0 i0 = 1 :=
     (finSum_eq_single i0 hOtherDiagZero).symm.trans hTr
-  funext i j; unfold projKet outerKet stdKet
+  funext i j; unfold projKet outerKet basisVec
   by_cases hi : i = i0
   · subst i; by_cases hj : j = i0
     · subst j; simp [hDiag_i0, one_mul]
@@ -609,8 +600,8 @@ theorem aberg_unique_max_eigenstate_frozen {dS K : Nat}
 
 end AbergExtremalFreezing
 
-def projKet0Q : Mat 2 2 DyadicQ := projKet (stdKet (0 : Fin 2))
-def projPlusQ : Mat 2 2 DyadicQ := projKet (matVec hadamard2Q (stdKet (0 : Fin 2)))
+def projKet0Q : Mat 2 2 DyadicQ := projKet (basisVec (0 : Fin 2))
+def projPlusQ : Mat 2 2 DyadicQ := projKet (rectMatVec hadamard2Q (basisVec (0 : Fin 2)))
 
 /-- **Theorem 2C — No Marginal Catalytic Hadamard (`aberg_no_marginal_catalytic_hadamard`)**:
     Under `[W, Z_S ⊗ I_C + I_S ⊗ QC] = 0` and exact marginal catalyst restoration `σ'_C = σ_C`
@@ -633,8 +624,8 @@ theorem aberg_no_marginal_catalytic_hadamard
     matTrace (matMul projPlusQ ρ'S) = DyadicQ.mk Dyadic.half ∧
     CommRingOps.intCast 3 * matTrace (matMul projPlusQ ρ'S) < CommRingOps.intCast 2 := by
   intro σC ρ'S
-  let AS : Mat 2 1 DyadicQ := fun i _ => stdKet (0 : Fin 2) i
-  have hKet0Gram : projKet0Q = matMul AS (transpose AS) := projKet_eq_gram (stdKet (0 : Fin 2))
+  let AS : Mat 2 1 DyadicQ := fun i _ => basisVec (0 : Fin 2) i
+  have hKet0Gram : projKet0Q = matMul AS (transpose AS) := projKet_eq_gram (basisVec (0 : Fin 2))
   have hLock := aberg_marginal_catalysis_locks_first_moment pauliZ2Q QC W projKet0Q σC
     hW hComm (by decide) hTrC hRestore
   change matTrace (matMul pauliZ2Q ρ'S) = matTrace (matMul pauliZ2Q projKet0Q) at hLock
@@ -652,37 +643,6 @@ theorem aberg_no_marginal_catalytic_hadamard
   rw [hFrozen, (by decide : matTrace (matMul projPlusQ projKet0Q) = DyadicQ.mk Dyadic.half)]; decide
 
 /-! ### Part 4: Quantitative Battery-Drain Bound, Åberg Finite-`L` Ladder, & Dual-Rail DFS -/
-
-section OrderedIneqHelpers
-
-open CommRingOps LinearOrderedCommRing
-
-variable {R : Type} [LinearOrderedCommRing R]
-
-private theorem le_iff_sub_nonneg_way {a b : R} : le a b ↔ le 0 (b - a) := by
-  constructor
-  · rintro (hlt | rfl)
-    · exact Or.inl ((sub_pos_iff b a).mpr hlt)
-    · exact Or.inr (sub_self a).symm
-  · rintro (hpos | h0)
-    · exact Or.inl ((sub_pos_iff b a).mp hpos)
-    · exact Or.inr ((sub_eq_zero_iff b a).mp h0.symm).symm
-
-private theorem add_le_add_way {a b c d : R} (h1 : le a b) (h2 : le c d) : le (a + c) (b + d) := by
-  rw [le_iff_sub_nonneg_way] at h1 h2 ⊢
-  rw [show (b + d) - (a + c) = (b - a) + (d - c) by poly_ring_r]; exact add_nonneg h1 h2
-
-private theorem mul_le_mul_of_nonneg_right_way {a b c : R} (hab : le a b) (hc : le 0 c) :
-    le (a * c) (b * c) := by
-  rw [le_iff_sub_nonneg_way] at hab ⊢; rw [← sub_mul]; exact mul_nonneg hab hc
-
-private theorem finSum_le_way {n : Nat} {f g : Fin n → R} (h : ∀ i, le (f i) (g i)) :
-    le (finSum f) (finSum g) := by
-  induction n with
-  | zero => exact le_refl 0
-  | succ n ih => exact add_le_add_way (ih (fun i => h i.castSucc)) (h (Fin.last n))
-
-end OrderedIneqHelpers
 
 section BatteryDrain
 
@@ -711,12 +671,12 @@ theorem le_absR_pair (x : R) : le x (absR x) ∧ le (-x) (absR x) := by
   · simp only [hgt, ↓reduceIte]; exact ⟨le_refl x, Or.inl (lt_trans ((neg_neg_iff x).mpr hgt) hgt)⟩
 theorem absR_add_le (x y : R) : le (absR (x + y)) (absR x + absR y) := by
   unfold absR; split
-  · exact add_le_add_way (le_absR_pair x).1 (le_absR_pair y).1
-  · rw [neg_add_distrib]; exact add_le_add_way (le_absR_pair x).2 (le_absR_pair y).2
+  · exact add_le_add_ord (le_absR_pair x).1 (le_absR_pair y).1
+  · rw [neg_add_distrib]; exact add_le_add_ord (le_absR_pair x).2 (le_absR_pair y).2
 theorem finSum_absR_le {n : Nat} (f : Fin n → R) : le (absR (finSum f)) (finSum (fun i => absR (f i))) := by
   induction n with
   | zero => change le (absR 0) 0; simp only [absR, lt_irrefl, ↓reduceIte, neg_zero]; exact le_refl 0
-  | succ n ih => exact le_trans (absR_add_le _ _) (add_le_add_way (ih (fun i => f i.castSucc)) (le_refl _))
+  | succ n ih => exact le_trans (absR_add_le _ _) (add_le_add_ord (ih (fun i => f i.castSucc)) (le_refl _))
 theorem absR_mul (x y : R) : absR (x * y) = absR x * absR y := by
   unfold absR; rcases lt_trichotomy x 0 with hx | rfl | hx
   · have hnx : ¬ (0 < x) := lt_asymm hx; have hpx : 0 < -x := (neg_pos_iff x).mpr hx
@@ -758,7 +718,7 @@ theorem way_battery_drain_bound {dS dC : Nat}
     rw [finSum_eq_single τ (fun l hne => by simp [Ne.symm hne, zero_mul])]; simp
   refine ⟨congrArg absR hbal, ?_⟩
   rw [hbal, hdiag]; refine le_trans (finSum_absR_le _) ?_; rw [← finSum_mul_left]
-  exact finSum_le_way (fun τ => by rw [absR_mul]; exact mul_le_mul_of_nonneg_right_way (hBound τ) (absR_nonneg _))
+  exact finSum_le_finSum (fun τ => by rw [absR_mul]; exact mul_le_mul_of_nonneg_right_ord (hBound τ) (absR_nonneg _))
 
 /-- Corollary (`way_battery_min_l1_drift`): expectation shift `|Δ⟨QS⟩| ≥ Δ > 0` requires `C_max * ‖σ_C - σ'_C‖_1 ≥ Δ`. -/
 theorem way_battery_min_l1_drift {dS dC : Nat}
@@ -827,35 +787,35 @@ theorem cyclicShift_conserves_charge_away_from_boundary {L : Nat}
     (τ : Fin L) (hInt : τ.val + 1 < L) :
     let W_cyc : Mat (2 * L) (2 * L) R := matKron pauliX2R (cyclicShiftMat L)
     let Q_tot := additiveCharge pauliZ2R (diagMat (abergLadderCharge (R := R) L))
-    matVec (matMul Q_tot W_cyc) (vecKron (stdKet (0 : Fin 2)) (stdKet τ)) =
-      matVec (matMul W_cyc Q_tot) (vecKron (stdKet (0 : Fin 2)) (stdKet τ)) := by
+    rectMatVec (matMul Q_tot W_cyc) (vecKron (basisVec (0 : Fin 2)) (basisVec τ)) =
+      rectMatVec (matMul W_cyc Q_tot) (vecKron (basisVec (0 : Fin 2)) (basisVec τ)) := by
   intro W_cyc Q_tot
   let τ' : Fin L := ⟨τ.val + 1, hInt⟩
-  have hShiftKet : matVec (cyclicShiftMat (R := R) L) (stdKet τ) = stdKet τ' := by
-    rw [matVec_stdKet]; funext y; unfold cyclicShiftMat stdKet
+  have hShiftKet : rectMatVec (cyclicShiftMat (R := R) L) (basisVec τ) = basisVec τ' := by
+    rw [matVec_stdKet]; funext y; unfold cyclicShiftMat basisVec
     have hEq : (cyclicRungPerm L).toFun τ = τ' := by apply Fin.ext; simp [cyclicRungPerm, hInt, τ']
     rw [hEq]; by_cases hy : y = τ'
     · subst y; simp
     · simp [hy, Ne.symm hy]
-  have hXKet0 : matVec (pauliX2R (R := R)) (stdKet (0 : Fin 2)) = stdKet (1 : Fin 2) := by
+  have hXKet0 : rectMatVec (pauliX2R (R := R)) (basisVec (0 : Fin 2)) = basisVec (1 : Fin 2) := by
     funext ⟨i, hi⟩; rw [matVec_stdKet]; rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;> rfl
-  have hKronStd : ∀ (b : Fin 2) (t : Fin L), vecKron (stdKet (R := R) b) (stdKet t) = stdKet (encodePair (b, t)) := by
-    intro b t; apply vec_prod_ext; intro i s; simp only [vecKron_encodePair, stdKet]
+  have hKronStd : ∀ (b : Fin 2) (t : Fin L), vecKron (basisVec (R := R) b) (basisVec t) = basisVec (encodePair (b, t)) := by
+    intro b t; apply vec_prod_ext; intro i s; simp only [vecKron_encodePair, basisVec]
     by_cases hi : i = b
     · subst hi; by_cases hs : s = t
       · subst hs; simp [one_mul]
       · simp [hs, show encodePair (i, s) ≠ encodePair (i, t) from fun h => hs (congrArg Prod.snd (encodePair_inj h)), mul_zero]
     · simp [hi, show encodePair (i, s) ≠ encodePair (b, t) from fun h => hi (congrArg Prod.fst (encodePair_inj h)), zero_mul]
-  have hQKet : ∀ (b : Fin 2) (t : Fin L), matVec Q_tot (vecKron (stdKet b) (stdKet t)) =
-      ketScale (intCast (2 * (chargeSector (b, t) : Int) - 1)) (vecKron (stdKet b) (stdKet t)) := by
+  have hQKet : ∀ (b : Fin 2) (t : Fin L), rectMatVec Q_tot (vecKron (basisVec b) (basisVec t)) =
+      vecScale (intCast (2 * (chargeSector (b, t) : Int) - 1)) (vecKron (basisVec b) (basisVec t)) := by
     intro b t; rw [hKronStd b t, matVec_stdKet]; apply vec_prod_ext; intro i s
-    dsimp only [Q_tot, ketScale]; rw [additiveCharge_ladder_diag]; unfold stdKet
+    dsimp only [Q_tot, vecScale]; rw [additiveCharge_ladder_diag]; unfold basisVec
     by_cases hp : (i, s) = (b, t)
     · rcases Prod.mk.inj hp with ⟨rfl, rfl⟩; simp [mul_one]
     · simp [hp, show encodePair (i, s) ≠ encodePair (b, t) from fun h => hp (encodePair_inj h), mul_zero]
-  have hMulVec : ∀ (A B : Mat (2 * L) (2 * L) R) (v : Fin (2 * L) → R), matVec (matMul A B) v = matVec A (matVec B v) :=
+  have hMulVec : ∀ (A B : Mat (2 * L) (2 * L) R) (v : Fin (2 * L) → R), rectMatVec (matMul A B) v = rectMatVec A (rectMatVec B v) :=
     fun A B v => rectMatVec_matMul A B v
-  have hVecScale : ∀ (M : Mat (2 * L) (2 * L) R) (c : R) (v : Fin (2 * L) → R), matVec M (ketScale c v) = ketScale c (matVec M v) :=
+  have hVecScale : ∀ (M : Mat (2 * L) (2 * L) R) (c : R) (v : Fin (2 * L) → R), rectMatVec M (vecScale c v) = vecScale c (rectMatVec M v) :=
     fun M c v => rectMatVec_scale_right M c v
   rw [hMulVec, hMulVec]; dsimp only [W_cyc]
   rw [matVec_matKron, hXKet0, hShiftKet, hQKet 1 τ', hQKet 0 τ, hVecScale, matVec_matKron, hXKet0, hShiftKet]; rfl
@@ -994,7 +954,7 @@ theorem aberg_ladder_general_drift {L : Nat} (hL : 2 ≤ L) (V : Mat 2 2 R)
     let p := V 1 0 * V 1 0
     let σC : Mat L L R := matScale w (matId L)
     let W : Mat (2 * L) (2 * L) R := abergLadderUnitary L V
-    let ρ' := matMul (matMul W (matKron (projKet (stdKet (0 : Fin 2))) σC)) (transpose W)
+    let ρ' := matMul (matMul W (matKron (projKet (basisVec (0 : Fin 2))) σC)) (transpose W)
     let σ'C := partialTraceSys ρ'
     (∀ τ : Fin L, σ'C τ τ =
       if τ.val = 0 then (1 - p) * w else if τ.val + 1 < L then w else (1 + p) * w) ∧
@@ -1022,20 +982,20 @@ theorem aberg_ladder_general_drift {L : Nat} (hL : 2 ≤ L) (V : Mat 2 2 R)
   have hDiag : ∀ τ : Fin L, σ'C τ τ =
       if τ.val = 0 then (1 - p) * w else if τ.val + 1 < L then w else (1 + p) * w := by
     intro τ; dsimp only [σ'C, ρ', partialTraceSys]
-    have hEntry : ∀ b : Fin 2, matMul (matMul W (matKron (projKet (stdKet (0 : Fin 2))) σC)) (transpose W)
+    have hEntry : ∀ b : Fin 2, matMul (matMul W (matKron (projKet (basisVec (0 : Fin 2))) σC)) (transpose W)
         (encodePair (b, τ)) (encodePair (b, τ)) =
         w * finSum (fun m : Fin L => W (encodePair (b, τ)) (encodePair (0, m)) * W (encodePair (b, τ)) (encodePair (0, m))) := by
       intro b; simp only [matMul, transpose]
       rw [finSum_prod_encodePair, finSum_eq_single (0 : Fin 2) (fun b2 hne => finSum_eq_zero (fun m2 => by
             rw [finSum_eq_zero (fun c1 => by
               rw [ ← encodePair_splitIdx c1, matKron_encodePair]
-              simp [projKet, outerKet, stdKet, hne, mul_zero, zero_mul]), zero_mul])),
+              simp [projKet, outerKet, basisVec, hne, mul_zero, zero_mul]), zero_mul])),
           ← finSum_mul_left]
       refine finSum_congr (fun m2 => ?_)
       rw [finSum_prod_encodePair, finSum_eq_single (0 : Fin 2) (fun b1 hne => finSum_eq_zero (fun m1 => by
-            simp [matKron_encodePair, projKet, outerKet, stdKet, hne, zero_mul, mul_zero])),
+            simp [matKron_encodePair, projKet, outerKet, basisVec, hne, zero_mul, mul_zero])),
           finSum_eq_single m2 (fun m1 hne => by simp [matKron_encodePair, σC, matScale, matId, hne, mul_zero])]
-      simp only [matKron_encodePair, projKet, outerKet, stdKet, σC, matScale, matId, ↓reduceIte]; poly_ring_r
+      simp only [matKron_encodePair, projKet, outerKet, basisVec, σC, matScale, matId, ↓reduceIte]; poly_ring_r
     rw [finSum_congr hEntry, finSum_succ, show finSum (fun i : Fin 1 =>
         w * finSum (fun m : Fin L =>
           W (encodePair (i.succ, τ)) (encodePair (0, m)) *
@@ -1104,7 +1064,7 @@ theorem aberg_ladder_general_drift {L : Nat} (hL : 2 ≤ L) (V : Mat 2 2 R)
 theorem aberg_ladder_uniform_drift_exact {L : Nat} (hL : 2 ≤ L) (w : R) (hw : le 0 w) :
     let σC : Mat L L R := matScale w (matId L)
     let W : Mat (2 * L) (2 * L) R := abergLadderUnitary L pauliX2R
-    let σ'C := partialTraceSys (matMul (matMul W (matKron (projKet (stdKet (0 : Fin 2))) σC)) (transpose W))
+    let σ'C := partialTraceSys (matMul (matMul W (matKron (projKet (basisVec (0 : Fin 2))) σC)) (transpose W))
     finSum (fun τ : Fin L => absR (σC τ τ - σ'C τ τ)) = natCast 2 * w := by
   have h := (aberg_ladder_general_drift hL (pauliX2R (R := R))
     (by show (0 : R) * 0 + 1 * 1 = 1; poly_ring_r) w hw).2
@@ -1115,18 +1075,12 @@ theorem aberg_ladder_uniform_drift_exact {L : Nat} (hL : 2 ≤ L) (w : R) (hw : 
 def abergCenteredCharge {R : Type} [CommRingOps R] (L : Nat) : Fin L → R :=
   fun τ => CommRingOps.intCast (2 * (τ.val : Int) - ((L - 1 : Nat) : Int))
 
-omit [DecidableRel (α := R) (· < ·)] in
-private theorem natCast_nonneg_way (n : Nat) : le (0 : R) (natCast n) := by
-  induction n with
-  | zero => exact le_refl 0
-  | succ n ih => exact add_nonneg ih (Or.inl zero_lt_one)
-
 private theorem absR_intCast_way (z : Int) : absR (intCast z : R) = natCast z.natAbs := by
   match z with
-  | Int.ofNat n => exact absR_of_nonneg (natCast_nonneg_way n)
+  | Int.ofNat n => exact absR_of_nonneg (natCast_nonneg n)
   | Int.negSucc n =>
       show absR (-(natCast (n + 1) : R)) = natCast (n + 1)
-      rw [absR_neg, absR_of_nonneg (natCast_nonneg_way (n + 1))]
+      rw [absR_neg, absR_of_nonneg (natCast_nonneg (n + 1))]
 
 /-- **Exact Battery-Drain Saturation (`way_battery_drain_tight_aberg_ladder`)**:
     For every `L ≥ 2`, every orthogonal `V : Mat 2 2 R`, and `C_max = L - 1` (`c = L - 1`
@@ -1136,7 +1090,7 @@ private theorem absR_intCast_way (z : Int) : absR (intCast z : R) = natCast z.na
 theorem way_battery_drain_tight_aberg_ladder {L : Nat} (hL : 2 ≤ L) (V : Mat 2 2 R)
     (hV : matMul (transpose V) V = matId 2) (w : R) (hw : le 0 w) :
     let qC := abergCenteredCharge (R := R) L; let W := abergLadderUnitary L V
-    let ρ := matKron (projKet (stdKet (0 : Fin 2))) (matScale w (matId L))
+    let ρ := matKron (projKet (basisVec (0 : Fin 2))) (matScale w (matId L))
     let ρ' := matMul (matMul W ρ) (transpose W)
     (∀ τ : Fin L, le (absR (qC τ)) (natCast (L - 1))) ∧
     absR (matTrace (matMul pauliZ2R (partialTraceCat ρ')) - matTrace (matMul pauliZ2R (partialTraceCat ρ))) =
@@ -1147,7 +1101,7 @@ theorem way_battery_drain_tight_aberg_ladder {L : Nat} (hL : 2 ≤ L) (V : Mat 2
     let m := (2 * (τ.val : Int) - ((L - 1 : Nat) : Int)).natAbs
     change le (natCast m) (natCast (L - 1))
     obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le (show m ≤ L - 1 by dsimp [m]; have := τ.isLt; omega)
-    rw [hk, natCast_add, le_iff_sub_nonneg_way, add_comm (natCast m), add_sub_cancel]; exact natCast_nonneg_way k
+    rw [hk, natCast_add, le_iff_sub_nonneg, add_comm (natCast m), add_sub_cancel]; exact natCast_nonneg k
   have hComm : matMul W (additiveCharge pauliZ2R (diagMat qC)) = matMul (additiveCharge pauliZ2R (diagMat qC)) W := by
     let c : R := intCast ((L - 1 : Nat) : Int)
     have hShift : additiveCharge pauliZ2R (diagMat qC) =
@@ -1171,7 +1125,7 @@ theorem way_battery_drain_tight_aberg_ladder {L : Nat} (hL : 2 ≤ L) (V : Mat 2
   let σC := matScale w (matId L); let σ'C := partialTraceSys ρ'; let p := V 1 0 * V 1 0
   have hSys : partialTraceSys ρ = σC := by
     dsimp only [ρ, σC]; rw [partialTraceSys_matKron]
-    rw [show matTrace (projKet (stdKet (0 : Fin 2) : Fin 2 → R)) = 1 by change (0 + 1 * 1) + 0 * 0 = 1; poly_ring_r, matScale_one_way]
+    rw [show matTrace (projKet (basisVec (0 : Fin 2) : Fin 2 → R)) = 1 by change (0 + 1 * 1) + 0 * 0 = 1; poly_ring_r, matScale_one]
   rw [hSys]
   have hTrSub : matTrace (matMul (diagMat qC) (matSub σC σ'C)) = -(natCast (L - 1) * (natCast 2 * p * w)) := by
     rw [show matTrace (matMul (diagMat qC) (matSub σC σ'C)) = finSum (fun τ => qC τ * (σC τ τ - σ'C τ τ)) from by
@@ -1203,8 +1157,8 @@ theorem way_battery_drain_tight_aberg_ladder {L : Nat} (hL : 2 ≤ L) (V : Mat 2
       ↓reduceIte, σC, matScale, matId, mul_one]
     show (-natCast (L' + 1) * (w - (1 - p) * w) + 0) + natCast (L' + 1) * (w - (1 + p) * w) =
       -(natCast (L' + 1) * (((0 + 1) + 1) * p * w)); poly_ring_r
-  rw [hTrSub, absR_neg, absR_of_nonneg (mul_nonneg (natCast_nonneg_way _)
-    (mul_nonneg (mul_nonneg (natCast_nonneg_way 2) (mul_self_nonneg _)) hw)), ← hDrift]
+  rw [hTrSub, absR_neg, absR_of_nonneg (mul_nonneg (natCast_nonneg _)
+    (mul_nonneg (mul_nonneg (natCast_nonneg 2) (mul_self_nonneg _)) hw)), ← hDrift]
 
 end AbergLadderDrift
 
@@ -1241,7 +1195,7 @@ def uDualH4 : Mat 4 4 Dyadic := fun i j =>
   | _, _ => Dyadic.zero
 
 abbrev uDualH4Q : Mat 4 4 DyadicQ := DyadicQ.matMk uDualH4
-def dualKet0L : Fin 4 → DyadicQ := stdKet (1 : Fin 4)
+def dualKet0L : Fin 4 → DyadicQ := basisVec (1 : Fin 4)
 def dualKetPlusL : Fin 4 → DyadicQ := fun k =>
   match k.val with | 1 => DyadicQ.mk Dyadic.invSqrt2 | 2 => DyadicQ.mk Dyadic.invSqrt2 | _ => 0
 def dualLogicalZ4Q : Mat 4 4 DyadicQ := fun i j =>
@@ -1258,9 +1212,9 @@ theorem dual_rail_dfs_exact_hadamard :
     matMul uDualH4Q (transpose uDualH4Q) = matId 4 ∧
     matMul uDualH4Q (additiveCharge pauliZ2Q pauliZ2Q) =
       matMul (additiveCharge pauliZ2Q pauliZ2Q) uDualH4Q ∧
-    matVec uDualH4Q dualKet0L = dualKetPlusL ∧
-    ketDot dualKet0L (matVec dualLogicalZ4Q dualKet0L) = 1 ∧
-    ketDot dualKetPlusL (matVec dualLogicalZ4Q dualKetPlusL) = 0 := by
+    rectMatVec uDualH4Q dualKet0L = dualKetPlusL ∧
+    ringVecDot dualKet0L (rectMatVec dualLogicalZ4Q dualKet0L) = 1 ∧
+    ringVecDot dualKetPlusL (rectMatVec dualLogicalZ4Q dualKetPlusL) = 0 := by
   refine ⟨?_, ?_, ?_, ?_, ?_, by decide, by decide⟩
   · funext i j; revert i j; decide
   · funext i j; revert i j; decide

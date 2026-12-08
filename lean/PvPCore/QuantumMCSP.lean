@@ -88,30 +88,6 @@ theorem boolFunEqBool_eq_true_iff {n : Nat} (f g : (Fin n → Bool) → Bool) :
   rw [← basisBits_basisIndex x]
   exact h (basisIndex x)
 
-private theorem intCast_dyadicQ_inj {a b : Int} (hab : (intCast a : DyadicQ) = intCast b) :
-    a = b := by
-  have hn : ∀ m : Nat, (natCast m : DyadicQ) = DyadicQ.mk (Dyadic.ofNat m) := fun m => by
-    induction m with
-    | zero => rfl
-    | succ m ihm =>
-        rw [natCast_succ, ihm, ← DyadicQ.mk_one, ← Dyadic.ofNat_one,
-          ← DyadicQ.mk_add, Dyadic.ofNat_add]
-  have hmk : ∀ z : Int, (intCast z : DyadicQ) = DyadicQ.mk (Dyadic.ofInt z) := fun z =>
-    match z with
-    | .ofNat m => hn m
-    | .negSucc m => by
-        show -(natCast (m + 1) : DyadicQ) = _
-        rw [hn (m + 1), ← DyadicQ.mk_neg]; rfl
-  rwa [hmk a, hmk b, DyadicQ.mk_eq_mk_iff, Dyadic.equiv_ofInt_iff] at hab
-
-private theorem one_ne_zero_dyadicQ : (1 : DyadicQ) ≠ 0 := by
-  intro h
-  have h10 : (intCast 1 : DyadicQ) = intCast 0 := by
-    rw [intCast_one, intCast_zero]
-    exact h
-  have := intCast_dyadicQ_inj h10
-  omega
-
 /-! ### Part 1: `UMCSP`, `RevMCSP`, `CleanMCSP`, `CMCSP`, & `MQCSP` Definitions & Hierarchy Laws -/
 
 /-- Classical reversible Toffoli-family gates (`{X, CNOT, Toffoli}`), excluding `H` and `Z`. -/
@@ -155,7 +131,7 @@ theorem hadamardCount_eq_zero_of_isClassical {n : Nat} {c : CircuitCode n}
 
 /-- Bit-vector action of a classical reversible gate on `(Fin n → Bool)`. -/
 def evalClassicalGateBits {n : Nat} : GateCode n → (Fin n → Bool) → (Fin n → Bool)
-  | .pauliX q, x => toggleWireBit x q
+  | .pauliX q, x => flipBit x q
   | .cnot c t _, x => cnotBits c t x
   | .toffoli c1 c2 t _ _ _, x => toffoliBits c1 c2 t x
   | .hadamard _, x => x
@@ -169,7 +145,7 @@ def evalClassicalCircuitBits {n : Nat} : CircuitCode n → (Fin n → Bool) → 
 theorem evalClassicalGateBits_involutive {n : Nat} (g : GateCode n) (x : Fin n → Bool) :
     evalClassicalGateBits g (evalClassicalGateBits g x) = x := by
   cases g with
-  | pauliX q => exact toggleWireBit_involutive x q
+  | pauliX q => exact flipBit_flipBit x q
   | cnot c t hne => exact cnotBits_involutive c t hne x
   | toffoli c1 c2 t _ h1t h2t => exact toffoliBits_involutive c1 c2 t h1t h2t x
   | hadamard _ => rfl
@@ -307,14 +283,14 @@ theorem InRevUMCSP_transpose {n s : Nat} {U : Mat (2 ^ n) (2 ^ n) DyadicQ} :
 /-- Bit-flip oracle map `(x, b) ↦ (x, b ^^ f x)` on `n` input wires + `1` target wire (`Fin.last n`). -/
 def boolFlipBits {n : Nat} (f : (Fin n → Bool) → Bool) (xb : Fin (n + 1) → Bool) :
     Fin (n + 1) → Bool :=
-  if f (fun i => xb i.castSucc) then toggleWireBit xb (Fin.last n) else xb
+  if f (fun i => xb i.castSucc) then flipBit xb (Fin.last n) else xb
 
 @[simp] theorem boolFlipBits_castSucc {n : Nat} (f : (Fin n → Bool) → Bool)
     (xb : Fin (n + 1) → Bool) (i : Fin n) :
     boolFlipBits f xb i.castSucc = xb i.castSucc := by
   unfold boolFlipBits
   split
-  · unfold toggleWireBit
+  · unfold flipBit
     simp [Fin.castSucc_ne_last i]
   · rfl
 
@@ -325,8 +301,8 @@ def boolFlipBits {n : Nat} (f : (Fin n → Bool) → Bool) (xb : Fin (n + 1) →
   cases hf : f (fun i => xb i.castSucc) <;> cases hb : xb (Fin.last n)
   · simp [hb]
   · simp [hb]
-  · simp [toggleWireBit, hb]
-  · simp [toggleWireBit, hb]
+  · simp [flipBit, hb]
+  · simp [flipBit, hb]
 
 theorem boolFlipBits_joinBits {n : Nat} (f : (Fin n → Bool) → Bool)
     (x : Fin n → Bool) (b : Bool) :
@@ -536,7 +512,7 @@ theorem ComputesBoolCatalytic.eq_cmcspEval {n a cat : Nat}
   rw [htarget]
   cases f x with
   | true => simp
-  | false => exact decide_eq_false one_ne_zero_dyadicQ.symm
+  | false => exact decide_eq_false DyadicQ.one_ne_zero.symm
 
 /-- Every clean exact quantum Boolean circuit computes `f` with Born probability `1 ≥ 2/3`. -/
 theorem ComputesBoolClean.toBornComputesBool {n a : Nat}
@@ -560,7 +536,7 @@ theorem ComputesBoolClean.toBornComputesBool {n a : Nat}
       ((2 ^ hadamardCount c : Nat) : Int) := by
     have hb := (evalCircuitMat_born_scaled_int_bound c rStar col).1
     rw [hentStar, mul_one, mul_one] at hb
-    exact (intCast_dyadicQ_inj hb).symm
+    exact (DyadicQ.intCast_injective hb).symm
   have houtStar : cleanBoolOutputBit rStar = f x := by
     unfold cleanBoolOutputBit
     dsimp only [rStar, yStar]
@@ -728,16 +704,6 @@ def allQRegs3 (n : Nat) : List (QReg 3 n) :=
             else []
           else []
         else [])))
-
-private theorem length_flatMap_le {α β : Type} (L : List α) (f : α → List β) (B : Nat)
-    (hB : ∀ x ∈ L, (f x).length ≤ B) : (L.flatMap f).length ≤ L.length * B := by
-  induction L with
-  | nil => simp
-  | cons a as ih =>
-      simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.succ_mul]
-      have ha := hB a (List.mem_cons_self ..)
-      have has := ih (fun x hx => hB x (List.mem_cons_of_mem a hx))
-      omega
 
 theorem length_allQRegs1 (n : Nat) : (allQRegs1 n).length = n := by
   simp [allQRegs1]
@@ -1093,27 +1059,17 @@ theorem mem_allBoolVecs : {m : Nat} → (v : Fin m → Bool) → v ∈ allBoolVe
           funext k
           exact Fin.cases hv0.symm (fun _ => rfl) k
 
-private theorem nodup_map_of_inj {α β : Type} {f : α → β} (hf : ∀ x y, f x = f y → x = y) :
-    ∀ {l : List α}, l.Nodup → (l.map f).Nodup
-  | [], _ => by simp
-  | a :: as, h => by
-      rw [List.nodup_cons] at h
-      simp only [List.map_cons, List.nodup_cons, List.mem_map]
-      exact ⟨fun ⟨x, hx, heq⟩ => h.1 (hf x a heq ▸ hx), nodup_map_of_inj hf h.2⟩
-
 theorem nodup_allBoolVecs : (m : Nat) → (allBoolVecs m).Nodup
   | 0 => by simp [allBoolVecs]
   | m + 1 => by
       unfold allBoolVecs
       rw [List.nodup_append]
       have ih := nodup_allBoolVecs m
-      have hinjF : ∀ v1 v2 : Fin m → Bool,
-          (Fin.cases false v1 : Fin (m + 1) → Bool) = Fin.cases false v2 → v1 = v2 :=
-        fun v1 v2 h => funext (fun i => congrFun h i.succ)
-      have hinjT : ∀ v1 v2 : Fin m → Bool,
-          (Fin.cases true v1 : Fin (m + 1) → Bool) = Fin.cases true v2 → v1 = v2 :=
-        fun v1 v2 h => funext (fun i => congrFun h i.succ)
-      refine ⟨nodup_map_of_inj hinjF ih, nodup_map_of_inj hinjT ih, ?_⟩
+      have hinjF : Function.Injective (fun v : Fin m → Bool => (Fin.cases false v : Fin (m + 1) → Bool)) :=
+        fun _ _ h => funext (fun i => congrFun h i.succ)
+      have hinjT : Function.Injective (fun v : Fin m → Bool => (Fin.cases true v : Fin (m + 1) → Bool)) :=
+        fun _ _ h => funext (fun i => congrFun h i.succ)
+      refine ⟨list_nodup_map hinjF ih, list_nodup_map hinjT ih, ?_⟩
       intro f hf g hg heq
       rw [List.mem_map] at hf hg
       obtain ⟨v1, _, rfl⟩ := hf
@@ -1138,7 +1094,7 @@ theorem mem_allBoolTables {n : Nat} (f : (Fin n → Bool) → Bool) : f ∈ allB
 
 theorem nodup_allBoolTables (n : Nat) : (allBoolTables n).Nodup := by
   unfold allBoolTables
-  refine nodup_map_of_inj (fun v1 v2 h => ?_) (nodup_allBoolVecs (2 ^ n))
+  refine list_nodup_map (fun v1 v2 h => ?_) (nodup_allBoolVecs (2 ^ n))
   funext idx
   have hx := congrFun h (basisBits idx)
   rwa [basisIndex_basisBits] at hx

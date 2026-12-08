@@ -37,9 +37,6 @@ def qDimEven (m : Nat) (D : Int) : Int :=
 def qDimOddDiv (m : Nat) (D : Int) : Int :=
   (qDimPair m D).2
 
-/-- Alias matching the full descriptive name `qDimOddDivDelta`. -/
-abbrev qDimOddDivDelta := qDimOddDiv
-
 theorem qDimEven_zero (D : Int) : qDimEven 0 D = 1 := rfl
 
 theorem qDimOddDiv_zero (D : Int) : qDimOddDiv 0 D = 1 := rfl
@@ -798,28 +795,9 @@ theorem le_or_lt (a b : R) : le a b ∨ b < a := by
 
 theorem lt_or_le (a b : R) : a < b ∨ le b a := (le_or_lt b a).symm
 
-theorem sub_nonneg_of_le {a b : R} (h : le a b) : le 0 (b - a) := by
-  rcases h with h | h
-  · exact Or.inl ((sub_pos_iff b a).mpr h)
-  · exact Or.inr (by rw [h, sub_self])
-
 theorem sub_neg_of_lt {a b : R} (h : a < b) : a - b < 0 := by
   rw [← neg_sub]
   exact (neg_neg_iff _).mpr ((sub_pos_iff b a).mpr h)
-
-theorem natCast_nonneg (n : Nat) : le 0 (natCast n : R) := by
-  induction n with
-  | zero => exact le_refl 0
-  | succ n ih => exact Or.inl (add_pos_of_nonneg_of_pos ih zero_lt_one)
-
-theorem natCast_pos {n : Nat} (h : 0 < n) : 0 < (natCast n : R) := by
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
-  exact add_pos_of_nonneg_of_pos (natCast_nonneg k) zero_lt_one
-
-theorem natCast_lt {m n : Nat} (h : m < n) : (natCast m : R) < natCast n := by
-  obtain ⟨k, rfl⟩ : ∃ k, n = m + (k + 1) := ⟨n - m - 1, by omega⟩
-  have := add_lt_add_left (natCast_pos (R := R) (Nat.succ_pos k)) (natCast m)
-  rwa [add_zero, ← natCast_add] at this
 
 theorem one_lt_natCast {n : Nat} (h : 1 < n) : (1 : R) < natCast n := by
   have := natCast_lt (R := R) h

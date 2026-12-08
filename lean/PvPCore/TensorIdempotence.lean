@@ -21,13 +21,6 @@ section OrderedRingHelpers
 
 variable {R : Type} [LinearOrderedCommRing R]
 
-private theorem locr_le_antisymm {a b : R} (h1 : le a b) (h2 : le b a) : a = b := by
-  rcases h1 with h1 | rfl
-  · rcases h2 with h2 | rfl
-    · exact absurd (lt_trans h1 h2) (lt_irrefl a)
-    · rfl
-  · rfl
-
 private theorem locr_add_le_add_left {a b : R} (h : le a b) (c : R) : le (c + a) (c + b) := by
   rcases h with h | rfl
   · exact Or.inl (add_lt_add_left h c)
@@ -38,17 +31,8 @@ private theorem locr_add_le_add_right {a b : R} (h : le a b) (c : R) : le (a + c
   · exact Or.inl (add_lt_add_right h c)
   · exact le_refl _
 
-private theorem locr_add_le_add {a b c d : R} (hab : le a b) (hcd : le c d) :
-    le (a + c) (b + d) :=
-  le_trans (locr_add_le_add_right hab c) (locr_add_le_add_left hcd b)
-
 private theorem locr_two_eq (x : R) : intCast 2 * x = x + x := by
   poly_ring_r
-
-private theorem locr_two_pos : (0 : R) < intCast 2 := by
-  have h2 : (intCast 2 : R) = 1 + 1 := by poly_ring_r
-  rw [h2]
-  exact add_pos zero_lt_one zero_lt_one
 
 private theorem locr_le_of_two_mul_le {a b : R} (h : le (intCast 2 * a) (intCast 2 * b)) :
     le a b := by
@@ -62,30 +46,6 @@ private theorem locr_le_of_two_mul_le {a b : R} (h : le (intCast 2 * a) (intCast
     · exact absurd (lt_trans hlt2 h2gt) (lt_irrefl _)
     · rw [heq2] at h2gt; exact absurd h2gt (lt_irrefl _)
 
-private theorem locr_natCast_nonneg {n : Nat} : le (0 : R) (natCast n) := by
-  induction n with
-  | zero => exact le_refl 0
-  | succ n ih => exact Or.inl (add_pos_of_nonneg_of_pos ih zero_lt_one)
-
-private theorem locr_natCast_pos {n : Nat} (h : 0 < n) : (0 : R) < natCast n := by
-  cases n with
-  | zero => exact absurd h (Nat.lt_irrefl 0)
-  | succ k => exact add_pos_of_nonneg_of_pos locr_natCast_nonneg zero_lt_one
-
-private theorem locr_finSum_nonneg {n : Nat} {f : Fin n → R}
-    (hf : ∀ i : Fin n, le 0 (f i)) : le 0 (finSum f) := by
-  induction n with
-  | zero => exact le_refl 0
-  | succ n ih =>
-      exact add_nonneg (ih (fun i : Fin n => hf i.castSucc)) (hf (Fin.last n))
-
-private theorem locr_finSum_le {n : Nat} {f g : Fin n → R}
-    (h : ∀ i : Fin n, le (f i) (g i)) : le (finSum f) (finSum g) := by
-  induction n with
-  | zero => exact le_refl 0
-  | succ n ih =>
-      exact locr_add_le_add (ih (fun i : Fin n => h i.castSucc)) (h (Fin.last n))
-
 end OrderedRingHelpers
 
 /-- Ordered commutative rings admitting an exact `1/2` (`2 * half = 1`), instantiated
@@ -93,14 +53,6 @@ end OrderedRingHelpers
 class InvTwo (R : Type) [CommRingOps R] where
   half : R
   two_mul_half : intCast 2 * half = 1
-
-/-- Exact `1/2 = (1/sqrt(2))^2` in `DyadicQ`. -/
-def DyadicQ.half : DyadicQ := DyadicQ.invSqrt2 * DyadicQ.invSqrt2
-
-theorem DyadicQ.two_mul_half : intCast 2 * DyadicQ.half = 1 := by
-  unfold DyadicQ.half
-  rw [mul_comm]
-  exact DyadicQ.invSqrt2_sq_mul_two
 
 instance : InvTwo DyadicQ where
   half := DyadicQ.half
@@ -233,7 +185,7 @@ theorem triPrice3_steiner_star_lower_bound (M : SiteMetric V R) (s u v w : V) :
     rw [M.dist_symm s v]; exact M.dist_triangle v s w
   have h3 : le (M.dist w u) (M.dist s w + M.dist s u) := by
     rw [M.dist_symm s w]; exact M.dist_triangle w s u
-  have hsum := locr_add_le_add (locr_add_le_add h1 h2) h3
+  have hsum := add_le_add_ord (add_le_add_ord h1 h2) h3
   unfold triPrice3
   rwa [show (M.dist s u + M.dist s v) + (M.dist s v + M.dist s w) + (M.dist s w + M.dist s u) =
       intCast 2 * (M.dist s u + M.dist s v + M.dist s w) by poly_ring_r] at hsum
@@ -417,7 +369,7 @@ theorem cutEdgePrice_submodular {E : Nat} (M : SiteMetric V R)
        (cutEdgePrice M edges A + cutEdgePrice M edges B) := by
   unfold cutEdgePrice
   rw [← finSum_add, ← finSum_add]
-  exact locr_finSum_le (fun e => cutWirePrice_submodular M A B (edges e).1 (edges e).2)
+  exact finSum_le_finSum (fun e => cutWirePrice_submodular M A B (edges e).1 (edges e).2)
 
 /-- **Bipartition Cut-Price Subadditivity & Contraction Monotonicity (`cutEdgePrice_subadditive`)**:
     1. Union subadditivity: `cutEdgePrice(A ∪ B) ≤ cutEdgePrice(A) + cutEdgePrice(B)`;
@@ -439,15 +391,15 @@ theorem cutEdgePrice_subadditive {W : Type} {E : Nat}
   refine ⟨?_, ?_, ?_⟩
   · have hsub := cutEdgePrice_submodular M edges A B
     have hnn : le 0 (cutEdgePrice M edges (fun x => A x && B x)) :=
-      locr_finSum_nonneg (fun e => cutWirePrice_nonneg M _ (edges e).1 (edges e).2)
+      finSum_nonneg (fun e => cutWirePrice_nonneg M _ (edges e).1 (edges e).2)
     have hle := locr_add_le_add_left hnn (cutEdgePrice M edges (fun x => A x || B x))
     rw [add_zero] at hle
     exact le_trans hle hsub
   · unfold cutEdgePrice
     rw [← finSum_add]
-    exact locr_finSum_le (fun e => cutWirePrice_xor_subadditive M A B (edges e).1 (edges e).2)
+    exact finSum_le_finSum (fun e => cutWirePrice_xor_subadditive M A B (edges e).1 (edges e).2)
   · unfold cutEdgePrice
-    apply locr_finSum_le
+    apply finSum_le_finSum
     intro e
     unfold cutWirePrice isWireCut wirePrice
     cases xor (SW (φ (edges e).1)) (SW (φ (edges e).2))
@@ -795,7 +747,7 @@ def gridManhattan (L : Nat) : SiteMetric (GridSite L) Int where
   dist_triangle u v w := by
     have h1 := (chain1DMetric L).dist_triangle u.1 v.1 w.1
     have h2 := (chain1DMetric L).dist_triangle u.2 v.2 w.2
-    have hsum := locr_add_le_add h1 h2
+    have hsum := add_le_add_ord h1 h2
     change le ((chain1DMetric L).dist u.1 w.1 + (chain1DMetric L).dist u.2 w.2)
       (((chain1DMetric L).dist u.1 v.1 + (chain1DMetric L).dist u.2 v.2) +
        ((chain1DMetric L).dist v.1 w.1 + (chain1DMetric L).dist v.2 w.2))
@@ -1256,25 +1208,6 @@ theorem matPerm_three (A : Mat 3 3 R) :
      A 0 2 * (A 1 0 * A 2 1 + A 1 1 * A 2 0)) = _
   poly_ring_r
 
-theorem matDet_three (A : Mat 3 3 R) :
-    matDet A =
-      A 0 0 * (A 1 1 * A 2 2 - A 1 2 * A 2 1) -
-      A 0 1 * (A 1 0 * A 2 2 - A 1 2 * A 2 0) +
-      A 0 2 * (A 1 0 * A 2 1 - A 1 1 * A 2 0) := by
-  conv => lhs; unfold matDet
-  rw [finSum_succ, finSum_succ, finSum_succ]
-  have hf0 : finSum (fun i : Fin 0 =>
-      altSign i.succ.succ.succ.val * A 0 i.succ.succ.succ *
-        matDet (eraseRowCol A 0 i.succ.succ.succ)) = 0 := rfl
-  rw [hf0, add_zero, matDet_two, matDet_two, matDet_two]
-  have hs1 : ((0 : Fin 2).succ : Fin 3) = 1 := rfl
-  have hs2 : ((0 : Fin 1).succ.succ : Fin 3) = 2 := rfl
-  simp only [hs1, hs2]
-  change 1 * A 0 0 * (A 1 1 * A 2 2 - A 1 2 * A 2 1) +
-    (-1 * A 0 1 * (A 1 0 * A 2 2 - A 1 2 * A 2 0) +
-     1 * A 0 2 * (A 1 0 * A 2 1 - A 1 1 * A 2 0)) = _
-  poly_ring_r
-
 theorem matPerm_lowerTriangular_unit : {N : Nat} → (L : Mat N N R) →
     (∀ i : Fin N, L i i = 1) → (∀ i j : Fin N, i.val < j.val → L i j = 0) → matPerm L = 1
   | 0, _, _, _ => rfl
@@ -1383,7 +1316,7 @@ theorem matPerm_ne_matDet_allOnes_ordered {R : Type} [LinearOrderedCommRing R] (
       matDet (allOnesMat (m + 2) : Mat (m + 2) (m + 2) R) := by
   rw [matPerm_allOnes_eq_factorial, matDet_allOnes_eq_zero]
   have hpos : (0 : R) < natCast (natFactorial (m + 2)) :=
-    locr_natCast_pos (natFactorial_pos (m + 2))
+    natCast_pos (natFactorial_pos (m + 2))
   exact (ne_of_lt hpos).symm
 
 /-- **`matPerm_ne_matDet_int_2x2`**: Over `Int` and `DyadicQ`, `matPerm J_2 = 2 ≠ 0 = matDet J_2`. -/

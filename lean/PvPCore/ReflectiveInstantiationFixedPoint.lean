@@ -91,12 +91,6 @@ open CommRingOps
 
 /-! ### Part 0: Algebraic Primitives — `Fin` Eliminators, `wwr_ZSqrt2`, `DyadicQ` Realization, & Matrix Helpers -/
 
-private theorem wwr_fin4_val_0 : (0 : Fin 4).val = 0 := rfl
-private theorem wwr_fin4_val_1 : (1 : Fin 4).val = 1 := rfl
-private theorem wwr_fin4_val_2 : (2 : Fin 4).val = 2 := rfl
-private theorem wwr_fin4_val_3 : (3 : Fin 4).val = 3 := rfl
-attribute [local simp] wwr_fin4_val_0 wwr_fin4_val_1 wwr_fin4_val_2 wwr_fin4_val_3
-
 section WWRFoundations
 
 /-- Constructive 2-way case split on `Fin 2`. -/
@@ -124,24 +118,6 @@ theorem wwr_fin4_cases {P : Fin 4 → Prop}
   | 2, _ => exact h2
   | 3, _ => exact h3
 
-theorem wwr_finSum_2 {R : Type} [CommRingOps R] (f : Fin 2 → R) :
-    finSum f = f 0 + f 1 := by
-  simp only [finSum]
-  change (0 + f 0) + f 1 = f 0 + f 1
-  rw [zero_add]
-
-theorem wwr_finSum_3 {R : Type} [CommRingOps R] (f : Fin 3 → R) :
-    finSum f = f 0 + f 1 + f 2 := by
-  simp only [finSum]
-  change ((0 + f 0) + f 1) + f 2 = f 0 + f 1 + f 2
-  rw [zero_add]
-
-theorem wwr_finSum_4 {R : Type} [CommRingOps R] (f : Fin 4 → R) :
-    finSum f = f 0 + f 1 + f 2 + f 3 := by
-  simp only [finSum]
-  change (((0 + f 0) + f 1) + f 2) + f 3 = f 0 + f 1 + f 2 + f 3
-  rw [zero_add]
-
 /-- Concrete `1/2` in `DyadicQ`. -/
 def wwr_dyadicQ_inv2 : DyadicQ := DyadicQ.mk Dyadic.half
 
@@ -166,11 +142,6 @@ theorem wwr_dyadicQ_invSqrt2_eq :
     wwr_dyadicQ_sqrt2 * wwr_dyadicQ_inv2 = wwr_dyadicQ_invSqrt2 := by
   apply (DyadicQ.mk_eq_mk_iff _ _).mpr
   decide
-
-theorem wwr_dyadicQ_one_ne_zero : (1 : DyadicQ) ≠ 0 := by
-  intro h
-  have hq := (DyadicQ.mk_eq_mk_iff _ _).mp h
-  exact absurd hq (by decide)
 
 /-- The quadratic ring extension `R[sqrt(2)]`, representing `re + sq2 * sqrt(2)`. -/
 structure wwr_ZSqrt2 (R : Type) where
@@ -238,9 +209,6 @@ theorem wwr_ZSqrt2_inv2_spec {inv2 : R} (h2 : inv2 + inv2 = 1) :
 
 end ZSqrt2Ring
 
-/-- Matrix-vector product `(A v)_i = sum_j A_{i j} v_j` over any `CommRingOps R`. -/
-abbrev wwr_matVec := @rectMatVec
-
 /-- Vector addition. -/
 def wwr_vecAdd {n : Nat} {R : Type} [Add R] (u v : Fin n → R) : Fin n → R :=
   fun i => u i + v i
@@ -265,111 +233,39 @@ section MatrixVecAlgebra
 
 variable {R : Type} [CommRingOps R]
 
-theorem wwr_matVec_assoc {a b c : Nat} (A : Mat a b R) (B : Mat b c R) (v : Fin c → R) :
-    wwr_matVec (matMul A B) v = wwr_matVec A (wwr_matVec B v) :=
-  rectMatVec_matMul A B v
-
-theorem wwr_matVec_id {n : Nat} (v : Fin n → R) :
-    wwr_matVec (matId n) v = v :=
-  rectMatVec_id v
-
 theorem wwr_matVec_zero_mat {m n : Nat} (v : Fin n → R) :
-    wwr_matVec (matZero m n) v = wwr_vecZero m :=
+    rectMatVec (matZero m n) v = wwr_vecZero m :=
   rectMatVec_zero_left v
 
 theorem wwr_matVec_add_left {m n : Nat} (A B : Mat m n R) (v : Fin n → R) :
-    wwr_matVec (matAdd A B) v = wwr_vecAdd (wwr_matVec A v) (wwr_matVec B v) :=
+    rectMatVec (matAdd A B) v = wwr_vecAdd (rectMatVec A v) (rectMatVec B v) :=
   rectMatVec_add_left A B v
 
 theorem wwr_matVec_sub_left {m n : Nat} (A B : Mat m n R) (v : Fin n → R) :
-    wwr_matVec (matSub A B) v = wwr_vecSub (wwr_matVec A v) (wwr_matVec B v) := by
+    rectMatVec (matSub A B) v = wwr_vecSub (rectMatVec A v) (rectMatVec B v) := by
   funext i
   simp only [rectMatVec, matSub, wwr_vecSub]
   rw [← finSum_sub]
   exact finSum_congr (fun j => sub_mul _ _ _)
 
 theorem wwr_matVec_scale_left {m n : Nat} (c : R) (A : Mat m n R) (v : Fin n → R) :
-    wwr_matVec (matScale c A) v = wwr_vecScale c (wwr_matVec A v) := by
+    rectMatVec (matScale c A) v = wwr_vecScale c (rectMatVec A v) := by
   funext i
   simp only [rectMatVec, matScale, wwr_vecScale]
   rw [← finSum_mul_left]
   exact finSum_congr (fun j => mul_assoc _ _ _)
 
 theorem wwr_matVec_scale_right {m n : Nat} (c : R) (A : Mat m n R) (v : Fin n → R) :
-    wwr_matVec A (wwr_vecScale c v) = wwr_vecScale c (wwr_matVec A v) :=
+    rectMatVec A (wwr_vecScale c v) = wwr_vecScale c (rectMatVec A v) :=
   rectMatVec_scale_right A c v
-
-theorem wwr_matMul_neg_left {m k n : Nat} (A : Mat m k R) (B : Mat k n R) :
-    matMul (matNeg A) B = matNeg (matMul A B) := by
-  funext i j
-  simp only [matMul, matNeg]
-  rw [← finSum_neg]
-  exact finSum_congr (fun l => neg_mul _ _)
-
-theorem wwr_matMul_neg_right {m k n : Nat} (A : Mat m k R) (B : Mat k n R) :
-    matMul A (matNeg B) = matNeg (matMul A B) := by
-  funext i j
-  simp only [matMul, matNeg]
-  rw [← finSum_neg]
-  exact finSum_congr (fun l => mul_neg _ _)
-
-theorem wwr_matScale_mul {m n : Nat} (a b : R) (A : Mat m n R) :
-    matScale a (matScale b A) = matScale (a * b) A := by
-  funext i j; exact (mul_assoc a b (A i j)).symm
-
-theorem wwr_matScale_one {m n : Nat} (A : Mat m n R) :
-    matScale (1 : R) A = A := by
-  funext i j; exact one_mul (A i j)
 
 theorem wwr_matScale_zero {m n : Nat} (c : R) :
     matScale c (matZero m n) = matZero m n := by
   funext i j; exact mul_zero c
 
-theorem wwr_matAdd_zero_right {m n : Nat} (A : Mat m n R) :
-    matAdd A (matZero m n) = A := by
-  funext i j; exact add_zero (A i j)
-
-theorem wwr_matAdd_comm {m n : Nat} (A B : Mat m n R) :
-    matAdd A B = matAdd B A := by
-  funext i j; exact add_comm (A i j) (B i j)
-
-theorem wwr_matScale_add {m n : Nat} (c : R) (A B : Mat m n R) :
-    matScale c (matAdd A B) = matAdd (matScale c A) (matScale c B) := by
-  funext i j; exact left_distrib c (A i j) (B i j)
-
-theorem wwr_matScale_sub {m n : Nat} (c : R) (A B : Mat m n R) :
-    matScale c (matSub A B) = matSub (matScale c A) (matScale c B) := by
-  funext i j; exact mul_sub c (A i j) (B i j)
-
 theorem wwr_matScale_neg {m n : Nat} (c : R) (A : Mat m n R) :
     matScale c (matNeg A) = matNeg (matScale c A) := by
   funext i j; exact mul_neg c (A i j)
-
-/-- Explicit 3x3 determinant expansion via `matDet_two`. -/
-theorem wwr_matDet_three (M : Mat 3 3 R) :
-    matDet M =
-      M 0 0 * (M 1 1 * M 2 2 - M 1 2 * M 2 1) -
-      M 0 1 * (M 1 0 * M 2 2 - M 1 2 * M 2 0) +
-      M 0 2 * (M 1 0 * M 2 1 - M 1 1 * M 2 0) := by
-  conv => lhs; unfold matDet
-  rw [wwr_finSum_3, matDet_two, matDet_two, matDet_two]
-  have ha0 : (altSign (0 : Fin 3).val : R) = 1 := rfl
-  have ha1 : (altSign (1 : Fin 3).val : R) = -1 := rfl
-  have ha2 : (altSign (2 : Fin 3).val : R) = 1 := rfl
-  have e000 : eraseRowCol M 0 0 0 0 = M 1 1 := rfl
-  have e001 : eraseRowCol M 0 0 0 1 = M 1 2 := rfl
-  have e010 : eraseRowCol M 0 0 1 0 = M 2 1 := rfl
-  have e011 : eraseRowCol M 0 0 1 1 = M 2 2 := rfl
-  have e100 : eraseRowCol M 0 1 0 0 = M 1 0 := rfl
-  have e101 : eraseRowCol M 0 1 0 1 = M 1 2 := rfl
-  have e110 : eraseRowCol M 0 1 1 0 = M 2 0 := rfl
-  have e111 : eraseRowCol M 0 1 1 1 = M 2 2 := rfl
-  have e200 : eraseRowCol M 0 2 0 0 = M 1 0 := rfl
-  have e201 : eraseRowCol M 0 2 0 1 = M 1 1 := rfl
-  have e210 : eraseRowCol M 0 2 1 0 = M 2 0 := rfl
-  have e211 : eraseRowCol M 0 2 1 1 = M 2 1 := rfl
-  simp only [ha0, ha1, ha2, e000, e001, e010, e011, e100, e101, e110, e111, e200, e201, e210, e211]
-  poly_ring_r
 
 end MatrixVecAlgebra
 
@@ -462,7 +358,7 @@ theorem wwr_R45_orth_left {inv2 s2 : R}
   revert i j
   refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-    simp [matMul, transpose, matId, wwr_R45, wwr_finSum_4] <;>
+    simp [matMul, transpose, matId, wwr_R45, finSum4_eq, show (3 : Fin 4).val = 3 from rfl] <;>
     first | poly_ring_r | (calc _ = (s2 * inv2) * (s2 * inv2) + (s2 * inv2) * (s2 * inv2) := by poly_ring_r
                                _ = 1 := hc2)
 
@@ -475,7 +371,7 @@ theorem wwr_R45_orth_right {inv2 s2 : R}
   revert i j
   refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-    simp [matMul, transpose, matId, wwr_R45, wwr_finSum_4] <;>
+    simp [matMul, transpose, matId, wwr_R45, finSum4_eq, show (3 : Fin 4).val = 3 from rfl] <;>
     first | poly_ring_r | (calc _ = (s2 * inv2) * (s2 * inv2) + (s2 * inv2) * (s2 * inv2) := by poly_ring_r
                                _ = 1 := hc2)
 
@@ -489,7 +385,7 @@ theorem wwr_R45_preserves_minkowski {inv2 s2 : R}
   revert i j
   refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-    simp [matMul, transpose, wwr_minkowskiEta, wwr_R45, wwr_finSum_4] <;>
+    simp [matMul, transpose, wwr_minkowskiEta, wwr_R45, finSum4_eq, show (3 : Fin 4).val = 3 from rfl] <;>
     first
     | poly_ring_r
     | (calc _ = -((s2 * inv2) * (s2 * inv2) + (s2 * inv2) * (s2 * inv2)) := by poly_ring_r
@@ -501,13 +397,13 @@ theorem wwr_R45_det_one {inv2 s2 : R}
     matDet (wwr_R45 inv2 s2) = 1 := by
   obtain ⟨_, hc2, _, _⟩ := wwr_halfSqrt2_identities h2 hs2
   conv => lhs; unfold matDet
-  rw [wwr_finSum_4]
+  rw [finSum4_eq]
   have h00 : wwr_R45 inv2 s2 0 0 = 1 := rfl
   have h01 : wwr_R45 inv2 s2 0 1 = 0 := rfl
   have h02 : wwr_R45 inv2 s2 0 2 = 0 := rfl
   have h03 : wwr_R45 inv2 s2 0 3 = 0 := rfl
   have ha0 : (altSign (0 : Fin 4).val : R) = 1 := rfl
-  rw [h00, h01, h02, h03, ha0, wwr_matDet_three]
+  rw [h00, h01, h02, h03, ha0, matDet_three]
   have m00 : eraseRowCol (wwr_R45 inv2 s2) 0 0 0 0 = s2 * inv2 := rfl
   have m01 : eraseRowCol (wwr_R45 inv2 s2) 0 0 0 1 = -(s2 * inv2) := rfl
   have m02 : eraseRowCol (wwr_R45 inv2 s2) 0 0 0 2 = 0 := rfl
@@ -530,7 +426,7 @@ theorem wwr_R45_sq_eq_R90 {inv2 s2 : R}
   revert i j
   refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-    simp [matMul, wwr_R45, wwr_R90, wwr_finSum_4] <;>
+    simp [matMul, wwr_R45, wwr_R90, finSum4_eq, show (3 : Fin 4).val = 3 from rfl] <;>
     first
     | poly_ring_r
     | (calc _ = (s2 * inv2) * (s2 * inv2) + (s2 * inv2) * (s2 * inv2) := by poly_ring_r
@@ -548,19 +444,20 @@ theorem wwr_R45_fixes_brickwall_null_pair (inv2 s2 E : R) :
     wwr_minkowskiDot (wwr_brickWallP' E) (wwr_brickWallP' E) = 0 ∧
     wwr_minkowskiDot (wwr_vecAdd (wwr_brickWallP E) (wwr_brickWallP' E))
                      (wwr_vecAdd (wwr_brickWallP E) (wwr_brickWallP' E)) = natCast 4 * (E * E) ∧
-    wwr_matVec (wwr_R45 inv2 s2) (wwr_brickWallP E) = wwr_brickWallP E ∧
-    wwr_matVec (wwr_R45 inv2 s2) (wwr_brickWallP' E) = wwr_brickWallP' E := by
+    rectMatVec (wwr_R45 inv2 s2) (wwr_brickWallP E) = wwr_brickWallP E ∧
+    rectMatVec (wwr_R45 inv2 s2) (wwr_brickWallP' E) = wwr_brickWallP' E := by
+  have h3 : (3 : Fin 4).val = 3 := rfl
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · simp [wwr_minkowskiDot, wwr_finSum_4, wwr_brickWallP]; poly_ring_r
-  · simp [wwr_minkowskiDot, wwr_finSum_4, wwr_brickWallP']; poly_ring_r
-  · simp [wwr_minkowskiDot, wwr_finSum_4, wwr_vecAdd, wwr_brickWallP, wwr_brickWallP']
+  · simp [wwr_minkowskiDot, finSum4_eq, wwr_brickWallP, h3]; poly_ring_r
+  · simp [wwr_minkowskiDot, finSum4_eq, wwr_brickWallP', h3]; poly_ring_r
+  · simp [wwr_minkowskiDot, finSum4_eq, wwr_vecAdd, wwr_brickWallP, wwr_brickWallP', h3]
     poly_ring_r
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [rectMatVec, wwr_finSum_4, wwr_R45, wwr_brickWallP]; poly_ring_r)
+      (simp [rectMatVec, finSum4_eq, wwr_R45, wwr_brickWallP, h3]; poly_ring_r)
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [rectMatVec, wwr_finSum_4, wwr_R45, wwr_brickWallP']; poly_ring_r)
+      (simp [rectMatVec, finSum4_eq, wwr_R45, wwr_brickWallP', h3]; poly_ring_r)
 
 /-! #### Weinberg-Witten Part A: Vector Annihilator, Spin-1 & Spin-2 Current Vanishing, & Spin-1/2 Survival -/
 
@@ -577,7 +474,8 @@ theorem wwr_R45_mat_annihilator {inv2 s2 : R}
   revert i j
   refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-    simp [matMul, matSub, matAdd, matScale, matId, matZero, wwr_R45, wwr_R90, wwr_finSum_4] <;>
+    simp [matMul, matSub, matAdd, matScale, matId, matZero, wwr_R45, wwr_R90, finSum4_eq,
+          show (3 : Fin 4).val = 3 from rfl] <;>
     first
     | poly_ring_r
     | (rw [hs2c]; poly_ring_r)
@@ -588,11 +486,11 @@ theorem wwr_R45_mat_annihilator {inv2 s2 : R}
     `(R_45 - I)(R_45^2 - sqrt(2) R_45 + I) v = 0` for every 4-vector `v : Fin 4 -> R`. -/
 theorem wwr_R45_vec_annihilator {inv2 s2 : R}
     (h2 : inv2 + inv2 = 1) (hs2 : s2 * s2 = 1 + 1) (v : Fin 4 → R) :
-    wwr_matVec (matSub (wwr_R45 inv2 s2) (matId 4))
-      (wwr_matVec (matAdd (matSub (matMul (wwr_R45 inv2 s2) (wwr_R45 inv2 s2))
+    rectMatVec (matSub (wwr_R45 inv2 s2) (matId 4))
+      (rectMatVec (matAdd (matSub (matMul (wwr_R45 inv2 s2) (wwr_R45 inv2 s2))
                                   (matScale s2 (wwr_R45 inv2 s2)))
                           (matId 4)) v) = wwr_vecZero 4 := by
-  rw [← wwr_matVec_assoc, wwr_R45_mat_annihilator h2 hs2, wwr_matVec_zero_mat]
+  rw [← rectMatVec_matMul, wwr_R45_mat_annihilator h2 hs2, wwr_matVec_zero_mat]
 
 /-- **Weinberg-Witten Part A for Helicity `h = 1` (`wwr_weinberg_witten_spin1_current_zero`)**:
     For a massless spin-1 particle in the brick-wall frame, 90-degree rotation `R_45^2` acts as
@@ -600,27 +498,27 @@ theorem wwr_R45_vec_annihilator {inv2 s2 : R}
 theorem wwr_weinberg_witten_spin1_current_zero {inv2 s2 : R}
     (h2 : inv2 + inv2 = 1) (hs2 : s2 * s2 = 1 + 1)
     (J : Fin 4 → R)
-    (hRot : wwr_matVec (matMul (wwr_R45 inv2 s2) (wwr_R45 inv2 s2)) J = wwr_vecNeg J) :
+    (hRot : rectMatVec (matMul (wwr_R45 inv2 s2) (wwr_R45 inv2 s2)) J = wwr_vecNeg J) :
     J = wwr_vecZero 4 := by
   rw [wwr_R45_sq_eq_R90 h2 hs2] at hRot
   have h0 : J 0 = -(J 0) := by
     have := congrFun hRot 0
-    simp only [rectMatVec, wwr_finSum_4, wwr_R90, wwr_vecNeg] at this
+    simp only [rectMatVec, finSum4_eq, wwr_R90, wwr_vecNeg] at this
     calc J 0 = 1 * J 0 + 0 * J 1 + 0 * J 2 + 0 * J 3 := by poly_ring_r
          _ = -(J 0) := this
   have h1 : -(J 2) = -(J 1) := by
     have := congrFun hRot 1
-    simp only [rectMatVec, wwr_finSum_4, wwr_R90, wwr_vecNeg] at this
+    simp only [rectMatVec, finSum4_eq, wwr_R90, wwr_vecNeg] at this
     calc -(J 2) = 0 * J 0 + 0 * J 1 + -1 * J 2 + 0 * J 3 := by poly_ring_r
          _ = -(J 1) := this
   have h2e : J 1 = -(J 2) := by
     have := congrFun hRot 2
-    simp only [rectMatVec, wwr_finSum_4, wwr_R90, wwr_vecNeg] at this
+    simp only [rectMatVec, finSum4_eq, wwr_R90, wwr_vecNeg] at this
     calc J 1 = 0 * J 0 + 1 * J 1 + 0 * J 2 + 0 * J 3 := by poly_ring_r
          _ = -(J 2) := this
   have h3 : J 3 = -(J 3) := by
     have := congrFun hRot 3
-    simp only [rectMatVec, wwr_finSum_4, wwr_R90, wwr_vecNeg] at this
+    simp only [rectMatVec, finSum4_eq, wwr_R90, wwr_vecNeg] at this
     calc J 3 = 0 * J 0 + 0 * J 1 + 0 * J 2 + 1 * J 3 := by poly_ring_r
          _ = -(J 3) := this
   have hcancel : ∀ x : R, x = -x → x = 0 := fun x hx => by
@@ -643,25 +541,25 @@ theorem wwr_weinberg_witten_spin1_current_zero {inv2 s2 : R}
 theorem wwr_weinberg_witten_spin2_current_zero {inv2 s2 : R}
     (h2 : inv2 + inv2 = 1) (hs2 : s2 * s2 = 1 + 1)
     (J : Fin 4 → R)
-    (hRot : wwr_matVec (wwr_R45 inv2 s2) J = wwr_vecNeg J) :
+    (hRot : rectMatVec (wwr_R45 inv2 s2) J = wwr_vecNeg J) :
     J = wwr_vecZero 4 := by
-  have hSq : wwr_matVec (matMul (wwr_R45 inv2 s2) (wwr_R45 inv2 s2)) J = J := by
-    rw [wwr_matVec_assoc, hRot]
+  have hSq : rectMatVec (matMul (wwr_R45 inv2 s2) (wwr_R45 inv2 s2)) J = J := by
+    rw [rectMatVec_matMul, hRot]
     have hNeg : wwr_vecNeg J = wwr_vecScale (-1 : R) J := by
       funext i; simp only [wwr_vecNeg, wwr_vecScale]; poly_ring_r
     rw [hNeg, wwr_matVec_scale_right, hRot]
     funext i; simp only [wwr_vecScale, wwr_vecNeg]; poly_ring_r
   have hAnn := wwr_R45_vec_annihilator h2 hs2 J
   have hInner :
-      wwr_matVec (matAdd (matSub (matMul (wwr_R45 inv2 s2) (wwr_R45 inv2 s2))
+      rectMatVec (matAdd (matSub (matMul (wwr_R45 inv2 s2) (wwr_R45 inv2 s2))
                                  (matScale s2 (wwr_R45 inv2 s2)))
                          (matId 4)) J =
       wwr_vecScale (1 + 1 + s2) J := by
-    rw [wwr_matVec_add_left, wwr_matVec_sub_left, hSq, wwr_matVec_scale_left, hRot, wwr_matVec_id]
+    rw [wwr_matVec_add_left, wwr_matVec_sub_left, hSq, wwr_matVec_scale_left, hRot, rectMatVec_id]
     funext i
     simp only [wwr_vecAdd, wwr_vecSub, wwr_vecScale, wwr_vecNeg]
     poly_ring_r
-  rw [hInner, wwr_matVec_sub_left, wwr_matVec_scale_right, hRot, wwr_matVec_id] at hAnn
+  rw [hInner, wwr_matVec_sub_left, wwr_matVec_scale_right, hRot, rectMatVec_id] at hAnn
   funext i
   have hi := congrFun hAnn i
   simp only [wwr_vecSub, wwr_vecScale, wwr_vecNeg, wwr_vecZero] at hi
@@ -701,7 +599,7 @@ def wwr_omega8 (inv2 s2 : R) : ComplexPair R :=
 theorem wwr_spin_half_current_permitted {inv2 s2 : R}
     (h1ne0 : (1 : R) ≠ 0) (E : R) :
     wwr_spinHalfCurrent (R := R) ≠ wwr_vecZero 4 ∧
-    wwr_matVec (wwr_R45 (ComplexPair.ofReal inv2) (ComplexPair.ofReal s2))
+    rectMatVec (wwr_R45 (ComplexPair.ofReal inv2) (ComplexPair.ofReal s2))
                (wwr_spinHalfCurrent (R := R)) =
       wwr_vecScale (wwr_omega8 inv2 s2) (wwr_spinHalfCurrent (R := R)) ∧
     wwr_minkowskiDot (wwr_brickWallP (ComplexPair.ofReal E)) (wwr_spinHalfCurrent (R := R)) = 0 ∧
@@ -712,11 +610,11 @@ theorem wwr_spin_half_current_permitted {inv2 s2 : R}
     exact h1ne0 h1
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [rectMatVec, wwr_finSum_4, wwr_R45, wwr_spinHalfCurrent, wwr_vecScale, wwr_omega8]
+      (simp [rectMatVec, finSum4_eq, wwr_R45, wwr_spinHalfCurrent, wwr_vecScale, wwr_omega8]
        ext <;> simp <;> poly_ring_r)
-  · simp [wwr_minkowskiDot, wwr_finSum_4, wwr_brickWallP, wwr_spinHalfCurrent]
+  · simp [wwr_minkowskiDot, finSum4_eq, wwr_brickWallP, wwr_spinHalfCurrent]
     ext <;> simp <;> poly_ring_r
-  · simp [wwr_minkowskiDot, wwr_finSum_4, wwr_brickWallP', wwr_spinHalfCurrent]
+  · simp [wwr_minkowskiDot, finSum4_eq, wwr_brickWallP', wwr_spinHalfCurrent]
     ext <;> simp <;> poly_ring_r
 
 /-! #### Weinberg-Witten Part B: Rank-2 Lorentz Action, 5th-Degree Annihilator, Spin-1 Survival vs. Spin-2 Vanishing -/
@@ -751,7 +649,7 @@ theorem wwr_L_sub (inv2 s2 : R) (A B : Mat 4 4 R) :
 theorem wwr_L_neg (inv2 s2 : R) (A : Mat 4 4 R) :
     wwr_L inv2 s2 (matNeg A) = matNeg (wwr_L inv2 s2 A) := by
   unfold wwr_L
-  rw [wwr_matMul_neg_right, wwr_matMul_neg_left]
+  rw [matMul_neg_right, matMul_neg_left]
 
 theorem wwr_L_scale (inv2 s2 c : R) (A : Mat 4 4 R) :
     wwr_L inv2 s2 (matScale c A) = matScale c (wwr_L inv2 s2 A) := by
@@ -787,29 +685,30 @@ private theorem wwr_L_op3_kills_cross_blocks {inv2 s2 : R}
   obtain ⟨_, _, hs2c, _⟩ := wwr_halfSqrt2_identities h2 hs2
   unfold wwr_isBlockDiag4 wwr_L_op3
   rw [wwr_L_sq_eq_R90 h2 hs2]
+  have h3 : (3 : Fin 4).val = 3 := rfl
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, wwr_finSum_4]
+  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, finSum4_eq, h3]
     calc _ = (1 - s2 * (s2 * inv2)) * M 0 1 + (s2 * (s2 * inv2) - 1) * M 0 2 := by poly_ring_r
          _ = 0 := by rw [hs2c]; poly_ring_r
-  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, wwr_finSum_4]
+  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, finSum4_eq, h3]
     calc _ = (1 - s2 * (s2 * inv2)) * M 0 2 + (1 - s2 * (s2 * inv2)) * M 0 1 := by poly_ring_r
          _ = 0 := by rw [hs2c]; poly_ring_r
-  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, wwr_finSum_4]
+  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, finSum4_eq, h3]
     calc _ = (1 - s2 * (s2 * inv2)) * M 1 0 + (s2 * (s2 * inv2) - 1) * M 2 0 := by poly_ring_r
          _ = 0 := by rw [hs2c]; poly_ring_r
-  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, wwr_finSum_4]
+  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, finSum4_eq, h3]
     calc _ = (1 - s2 * (s2 * inv2)) * M 1 3 + (s2 * (s2 * inv2) - 1) * M 2 3 := by poly_ring_r
          _ = 0 := by rw [hs2c]; poly_ring_r
-  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, wwr_finSum_4]
+  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, finSum4_eq, h3]
     calc _ = (1 - s2 * (s2 * inv2)) * M 2 0 + (1 - s2 * (s2 * inv2)) * M 1 0 := by poly_ring_r
          _ = 0 := by rw [hs2c]; poly_ring_r
-  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, wwr_finSum_4]
+  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, finSum4_eq, h3]
     calc _ = (1 - s2 * (s2 * inv2)) * M 2 3 + (1 - s2 * (s2 * inv2)) * M 1 3 := by poly_ring_r
          _ = 0 := by rw [hs2c]; poly_ring_r
-  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, wwr_finSum_4]
+  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, finSum4_eq, h3]
     calc _ = (1 - s2 * (s2 * inv2)) * M 3 1 + (s2 * (s2 * inv2) - 1) * M 3 2 := by poly_ring_r
          _ = 0 := by rw [hs2c]; poly_ring_r
-  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, wwr_finSum_4]
+  · simp [matAdd, matSub, matScale, wwr_L, matMul, transpose, wwr_R45, wwr_R90, finSum4_eq, h3]
     calc _ = (1 - s2 * (s2 * inv2)) * M 3 2 + (1 - s2 * (s2 * inv2)) * M 3 1 := by poly_ring_r
          _ = 0 := by rw [hs2c]; poly_ring_r
 
@@ -827,38 +726,38 @@ private theorem wwr_L_fixes_op2_of_blockDiag {inv2 s2 : R}
   let B : Mat 4 4 R := matAdd (matMul (matMul wwr_R90 A) (transpose wwr_R90)) A
   change wwr_L inv2 s2 B = B
   have hB01 : B 0 1 = 0 := by
-    simp [B, matAdd, matMul, transpose, wwr_R90, wwr_finSum_4]
+    simp [B, matAdd, matMul, transpose, wwr_R90, finSum4_eq]
     rw [h01, h02]; poly_ring_r
   have hB02 : B 0 2 = 0 := by
-    simp [B, matAdd, matMul, transpose, wwr_R90, wwr_finSum_4]
+    simp [B, matAdd, matMul, transpose, wwr_R90, finSum4_eq]
     rw [h01, h02]; poly_ring_r
   have hB10 : B 1 0 = 0 := by
-    simp [B, matAdd, matMul, transpose, wwr_R90, wwr_finSum_4]
+    simp [B, matAdd, matMul, transpose, wwr_R90, finSum4_eq]
     rw [h10, h20]; poly_ring_r
   have hB13 : B 1 3 = 0 := by
-    simp [B, matAdd, matMul, transpose, wwr_R90, wwr_finSum_4]
+    simp [B, matAdd, matMul, transpose, wwr_R90, finSum4_eq]
     rw [h13, h23]; poly_ring_r
   have hB20 : B 2 0 = 0 := by
-    simp [B, matAdd, matMul, transpose, wwr_R90, wwr_finSum_4]
+    simp [B, matAdd, matMul, transpose, wwr_R90, finSum4_eq]
     rw [h10, h20]; poly_ring_r
   have hB23 : B 2 3 = 0 := by
-    simp [B, matAdd, matMul, transpose, wwr_R90, wwr_finSum_4]
+    simp [B, matAdd, matMul, transpose, wwr_R90, finSum4_eq]
     rw [h13, h23]; poly_ring_r
   have hB31 : B 3 1 = 0 := by
-    simp [B, matAdd, matMul, transpose, wwr_R90, wwr_finSum_4]
+    simp [B, matAdd, matMul, transpose, wwr_R90, finSum4_eq]
     rw [h31, h32]; poly_ring_r
   have hB32 : B 3 2 = 0 := by
-    simp [B, matAdd, matMul, transpose, wwr_R90, wwr_finSum_4]
+    simp [B, matAdd, matMul, transpose, wwr_R90, finSum4_eq]
     rw [h31, h32]; poly_ring_r
   have hB11_eq_22 : B 1 1 = B 2 2 := by
-    simp [B, matAdd, matMul, transpose, wwr_R90, wwr_finSum_4]; poly_ring_r
+    simp [B, matAdd, matMul, transpose, wwr_R90, finSum4_eq]; poly_ring_r
   have hB12_eq_neg21 : B 1 2 = -(B 2 1) := by
-    simp [B, matAdd, matMul, transpose, wwr_R90, wwr_finSum_4]; poly_ring_r
+    simp [B, matAdd, matMul, transpose, wwr_R90, finSum4_eq]; poly_ring_r
   funext i j
   revert i j
   refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-    simp [wwr_L, matMul, transpose, wwr_R45, wwr_finSum_4]
+    simp [wwr_L, matMul, transpose, wwr_R45, finSum4_eq, show (3 : Fin 4).val = 3 from rfl]
   · poly_ring_r
   · rw [hB01, hB02]; poly_ring_r
   · rw [hB01, hB02]; poly_ring_r
@@ -935,10 +834,10 @@ theorem wwr_emergent_spin1_stress_tensor_permitted {inv2 s2 : R}
     transpose (wwr_polCross (R := R)) = wwr_polCross ∧
     wwr_minkowskiTrace (wwr_polPlus (R := R)) = 0 ∧
     wwr_minkowskiTrace (wwr_polCross (R := R)) = 0 ∧
-    wwr_matVec (matMul wwr_polPlus wwr_eta4) (wwr_brickWallP E) = wwr_vecZero 4 ∧
-    wwr_matVec (matMul wwr_polPlus wwr_eta4) (wwr_brickWallP' E) = wwr_vecZero 4 ∧
-    wwr_matVec (matMul wwr_polCross wwr_eta4) (wwr_brickWallP E) = wwr_vecZero 4 ∧
-    wwr_matVec (matMul wwr_polCross wwr_eta4) (wwr_brickWallP' E) = wwr_vecZero 4 ∧
+    rectMatVec (matMul wwr_polPlus wwr_eta4) (wwr_brickWallP E) = wwr_vecZero 4 ∧
+    rectMatVec (matMul wwr_polPlus wwr_eta4) (wwr_brickWallP' E) = wwr_vecZero 4 ∧
+    rectMatVec (matMul wwr_polCross wwr_eta4) (wwr_brickWallP E) = wwr_vecZero 4 ∧
+    rectMatVec (matMul wwr_polCross wwr_eta4) (wwr_brickWallP' E) = wwr_vecZero 4 ∧
     wwr_L inv2 s2 wwr_polPlus = wwr_polCross ∧
     wwr_L inv2 s2 wwr_polCross = matNeg wwr_polPlus ∧
     wwr_L inv2 s2 (wwr_L inv2 s2 wwr_polPlus) = matNeg wwr_polPlus ∧
@@ -948,7 +847,7 @@ theorem wwr_emergent_spin1_stress_tensor_permitted {inv2 s2 : R}
     funext i j; revert i j
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
       refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      simp [wwr_L, matMul, transpose, wwr_R45, wwr_polPlus, wwr_polCross, wwr_finSum_4] <;>
+      simp [wwr_L, matMul, transpose, wwr_R45, wwr_polPlus, wwr_polCross, finSum4_eq] <;>
       first | poly_ring_r
             | (calc _ = (s2 * inv2) * (s2 * inv2) + (s2 * inv2) * (s2 * inv2) := by poly_ring_r
                     _ = 1 := hc2)
@@ -956,7 +855,7 @@ theorem wwr_emergent_spin1_stress_tensor_permitted {inv2 s2 : R}
     funext i j; revert i j
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
       refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      simp [wwr_L, matMul, transpose, matNeg, wwr_R45, wwr_polPlus, wwr_polCross, wwr_finSum_4] <;>
+      simp [wwr_L, matMul, transpose, matNeg, wwr_R45, wwr_polPlus, wwr_polCross, finSum4_eq] <;>
       first | poly_ring_r
             | (calc _ = (s2 * inv2) * (s2 * inv2) + (s2 * inv2) * (s2 * inv2) := by poly_ring_r
                     _ = 1 := hc2
@@ -970,23 +869,23 @@ theorem wwr_emergent_spin1_stress_tensor_permitted {inv2 s2 : R}
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;> refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;> rfl
   · funext i j; revert i j
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;> refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;> rfl
-  · simp [wwr_minkowskiTrace, wwr_finSum_4, wwr_polPlus]; poly_ring_r
-  · simp [wwr_minkowskiTrace, wwr_finSum_4, wwr_polCross]; poly_ring_r
+  · simp [wwr_minkowskiTrace, finSum4_eq, wwr_polPlus]; poly_ring_r
+  · simp [wwr_minkowskiTrace, finSum4_eq, wwr_polCross]; poly_ring_r
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [rectMatVec, matMul, wwr_polPlus, wwr_minkowskiEta, wwr_brickWallP, wwr_finSum_4,
+      (simp [rectMatVec, matMul, wwr_polPlus, wwr_minkowskiEta, wwr_brickWallP, finSum4_eq,
              wwr_vecZero]; poly_ring_r)
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [rectMatVec, matMul, wwr_polPlus, wwr_minkowskiEta, wwr_brickWallP', wwr_finSum_4,
+      (simp [rectMatVec, matMul, wwr_polPlus, wwr_minkowskiEta, wwr_brickWallP', finSum4_eq,
              wwr_vecZero]; poly_ring_r)
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [rectMatVec, matMul, wwr_polCross, wwr_minkowskiEta, wwr_brickWallP, wwr_finSum_4,
+      (simp [rectMatVec, matMul, wwr_polCross, wwr_minkowskiEta, wwr_brickWallP, finSum4_eq,
              wwr_vecZero]; poly_ring_r)
   · funext i; revert i
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [rectMatVec, matMul, wwr_polCross, wwr_minkowskiEta, wwr_brickWallP', wwr_finSum_4,
+      (simp [rectMatVec, matMul, wwr_polCross, wwr_minkowskiEta, wwr_brickWallP', finSum4_eq,
              wwr_vecZero]; poly_ring_r)
   · rw [hLp, hLc]
   · rw [hLc, wwr_L_neg, hLp]
@@ -1008,7 +907,7 @@ theorem wwr_emergent_spin1_complex_eigenstate {inv2 s2 : R}
     funext i j; revert i j
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
       refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      simp [wwr_L, matMul, transpose, wwr_R45, wwr_polPlus, wwr_polCross, wwr_finSum_4] <;>
+      simp [wwr_L, matMul, transpose, wwr_R45, wwr_polPlus, wwr_polCross, finSum4_eq] <;>
       first | poly_ring_r
             | (calc _ = (ComplexPair.ofReal s2 * ComplexPair.ofReal inv2) *
                         (ComplexPair.ofReal s2 * ComplexPair.ofReal inv2) +
@@ -1020,7 +919,7 @@ theorem wwr_emergent_spin1_complex_eigenstate {inv2 s2 : R}
     funext i j; revert i j
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
       refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      simp [wwr_L, matMul, transpose, matNeg, wwr_R45, wwr_polPlus, wwr_polCross, wwr_finSum_4] <;>
+      simp [wwr_L, matMul, transpose, matNeg, wwr_R45, wwr_polPlus, wwr_polCross, finSum4_eq] <;>
       first | poly_ring_r
             | (calc _ = (ComplexPair.ofReal s2 * ComplexPair.ofReal inv2) *
                         (ComplexPair.ofReal s2 * ComplexPair.ofReal inv2) +
@@ -1109,7 +1008,7 @@ theorem wwr_weinberg_witten_spin3half_stress_tensor_zero {inv2 s2 : R}
   change wwr_L (ComplexPair.ofReal inv2) (ComplexPair.ofReal s2) M = matScale lam M at hSpin32
   have hL2 : wwr_L (ComplexPair.ofReal inv2) (ComplexPair.ofReal s2)
       (wwr_L (ComplexPair.ofReal inv2) (ComplexPair.ofReal s2) M) = matScale (lam * lam) M := by
-    rw [hSpin32, wwr_L_scale, hSpin32, wwr_matScale_mul]
+    rw [hSpin32, wwr_L_scale, hSpin32, matScale_scale]
   have hOp3 : wwr_L_op3 (ComplexPair.ofReal inv2) (ComplexPair.ofReal s2) M =
       matScale (lam * lam - ComplexPair.ofReal s2 * lam + 1) M := by
     unfold wwr_L_op3
@@ -1221,19 +1120,19 @@ theorem wwr_weinberg_witten_dyadicQ_master (E : DyadicQ) :
     (∀ M : Mat 4 4 DyadicQ,
       wwr_L wwr_dyadicQ_inv2 wwr_dyadicQ_sqrt2 M = matNeg M → M = matZero 4 4) ∧
     (∀ J : Fin 4 → DyadicQ,
-      wwr_matVec (matMul (wwr_R45 wwr_dyadicQ_inv2 wwr_dyadicQ_sqrt2)
+      rectMatVec (matMul (wwr_R45 wwr_dyadicQ_inv2 wwr_dyadicQ_sqrt2)
                          (wwr_R45 wwr_dyadicQ_inv2 wwr_dyadicQ_sqrt2)) J = wwr_vecNeg J →
       J = wwr_vecZero 4) ∧
     (wwr_spinHalfCurrent (R := DyadicQ) ≠ wwr_vecZero 4 ∧
-     wwr_matVec (wwr_R45 (ComplexPair.ofReal wwr_dyadicQ_inv2)
+     rectMatVec (wwr_R45 (ComplexPair.ofReal wwr_dyadicQ_inv2)
                          (ComplexPair.ofReal wwr_dyadicQ_sqrt2))
                 (wwr_spinHalfCurrent (R := DyadicQ)) =
        wwr_vecScale (wwr_omega8 wwr_dyadicQ_inv2 wwr_dyadicQ_sqrt2)
                     (wwr_spinHalfCurrent (R := DyadicQ))) := by
   have h1 := wwr_emergent_spin1_stress_tensor_permitted
-    wwr_dyadicQ_inv2_spec wwr_dyadicQ_sqrt2_sq wwr_dyadicQ_one_ne_zero E
+    wwr_dyadicQ_inv2_spec wwr_dyadicQ_sqrt2_sq DyadicQ.one_ne_zero E
   have hHalf := wwr_spin_half_current_permitted
-    (inv2 := wwr_dyadicQ_inv2) (s2 := wwr_dyadicQ_sqrt2) wwr_dyadicQ_one_ne_zero E
+    (inv2 := wwr_dyadicQ_inv2) (s2 := wwr_dyadicQ_sqrt2) DyadicQ.one_ne_zero E
   exact ⟨⟨h1.1, h1.2.2.2.2.2.2.2.2.2.2.2.2.1⟩,
          fun M hM => wwr_weinberg_witten_spin2_stress_tensor_zero
            wwr_dyadicQ_inv2_spec wwr_dyadicQ_sqrt2_sq M hM,
@@ -1945,7 +1844,8 @@ theorem wwr_d3_two_graviton_polarizations_exact {inv2 : R} (h2 : inv2 + inv2 = 1
     funext mu nu; revert mu nu
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
       refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [matAdd, matScale, wwr_polPlus, wwr_polCross, wwr_embedTT]; poly_ring_r)
+      (simp [matAdd, matScale, wwr_polPlus, wwr_polCross, wwr_embedTT,
+             show (3 : Fin 4).val = 3 from rfl]; poly_ring_r)
   refine ⟨?_, ?_, ?_⟩
   · intro h hSym hHarm
     obtain ⟨hTSym, hTTr, hDec, _⟩ := wwr_harmonic_gauge_quotient_decomp (m := 2) h2 hSym hHarm
@@ -1957,7 +1857,7 @@ theorem wwr_d3_two_graviton_polarizations_exact {inv2 : R} (h2 : inv2 + inv2 = 1
     funext a b; revert a b
     have h21 : h 2 1 = h 1 2 := congrFun (congrFun hTSym 0) 1
     have hTrSum : h 1 1 + h 2 2 = 0 := by
-      simpa [matTrace, wwr_finSum_2, wwr_extractTransverse] using hTTr
+      simpa [matTrace, finSum2_eq, wwr_extractTransverse] using hTTr
     have h22 : h 2 2 = -(h 1 1) := by
       rw [add_comm] at hTrSum; exact eq_neg_of_add_eq_zero hTrSum
     refine wwr_fin2_cases ?_ ?_ <;> refine wwr_fin2_cases ?_ ?_
@@ -1980,7 +1880,7 @@ theorem wwr_d3_two_graviton_polarizations_exact {inv2 : R} (h2 : inv2 + inv2 = 1
     refine wwr_embedTT_isTT inv2 ?_ ?_
     · funext a b; revert a b
       refine wwr_fin2_cases ?_ ?_ <;> refine wwr_fin2_cases ?_ ?_ <;> rfl
-    · simp only [matTrace, wwr_finSum_2]; exact add_neg cPlus
+    · simp only [matTrace, finSum2_eq]; exact add_neg cPlus
 
 /-- Uniqueness corollary for `d = 3`: the coordinates `(c_+, c_x, xi)` of every harmonic `4 x 4`
     perturbation are uniquely determined. -/
@@ -2007,7 +1907,8 @@ theorem wwr_d3_two_graviton_polarizations_complete {inv2 : R} (h2 : inv2 + inv2 
     funext mu nu; revert mu nu
     refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
       refine wwr_fin4_cases ?_ ?_ ?_ ?_ <;>
-      (simp [matAdd, matScale, wwr_polPlus, wwr_polCross, wwr_embedTT]; poly_ring_r)
+      (simp [matAdd, matScale, wwr_polPlus, wwr_polCross, wwr_embedTT,
+             show (3 : Fin 4).val = 3 from rfl]; poly_ring_r)
   rw [hEmbedEq c1 d1, hEmbedEq c2 d2] at hEq
   obtain ⟨hMat, hXi⟩ := (wwr_tt_plus_pureGauge_unique h2 _ _ xi1 xi2).mp hEq
   exact ⟨congrFun (congrFun hMat 0) 0, congrFun (congrFun hMat 0) 1, hXi⟩
@@ -2057,30 +1958,18 @@ theorem wwr_upperPairs_complete : ∀ {m : Nat} (i j : Fin m),
         refine ⟨(⟨i.val, hi⟩, j'), wwr_upperPairs_complete ⟨i.val, hi⟩ j' hlt, ?_⟩
         ext <;> rfl
 
-private theorem wwr_nodup_map {α β : Type} {f : α → β} (hf : ∀ a b, f a = f b → a = b)
-    {L : List α} (hL : L.Nodup) : (L.map f).Nodup := by
-  induction L with
-  | nil => exact List.nodup_nil
-  | cons x xs ih =>
-      rw [List.nodup_cons] at hL
-      rw [List.map_cons, List.nodup_cons]
-      refine ⟨?_, ih hL.2⟩
-      intro hmem
-      rcases List.mem_map.mp hmem with ⟨y, hy, hfy⟩
-      exact hL.1 (hf y x hfy ▸ hy)
-
 theorem wwr_upperPairs_nodup : ∀ (m : Nat), (wwr_upperPairs m).Nodup
   | 0 => List.nodup_nil
   | m + 1 => by
       unfold wwr_upperPairs
       rw [List.nodup_append]
       refine ⟨?_, ?_, ?_⟩
-      · exact wwr_nodup_map (fun a b h => by
+      · exact list_nodup_map (fun a b h => by
           have h1 := congrArg Prod.fst h
           have h2 := congrArg Prod.snd h
           exact Prod.ext (Fin.castSucc_inj.mp h1) (Fin.castSucc_inj.mp h2))
           (wwr_upperPairs_nodup m)
-      · exact wwr_nodup_map (fun a b h => by
+      · exact list_nodup_map (fun a b h => by
           exact Fin.castSucc_inj.mp (congrArg Prod.fst h))
           (List.nodup_finRange m)
       · intro x hx y hy hxy
@@ -2498,39 +2387,12 @@ def wwr_admMass {n : Nat} (masses : Fin n → R) : R :=
 def wwr_admGaussFlux (kappa M : R) : R :=
   kappa * M
 
-theorem wwr_finSum_le_finSum {n : Nat} {f g : Fin n → R}
-    (h : ∀ i, le (f i) (g i)) : le (finSum f) (finSum g) := by
-  induction n with
-  | zero => exact le_refl 0
-  | succ n ih =>
-      simp only [finSum]
-      have h1 := ih (fun i => h i.castSucc)
-      have h2 := h (Fin.last n)
-      rcases h1 with h1 | h1
-      · rcases h2 with h2 | h2
-        · exact Or.inl (lt_trans (add_lt_add_right h1 _) (add_lt_add_left h2 _))
-        · rw [h2]; exact Or.inl (add_lt_add_right h1 _)
-      · rw [h1]
-        rcases h2 with h2 | h2
-        · exact Or.inl (add_lt_add_left h2 _)
-        · rw [h2]; exact le_refl _
-
 theorem wwr_finSum_const {n : Nat} (c : R) :
     finSum (fun _ : Fin n => c) = natCast n * c := by
   induction n with
   | zero => simp [finSum, zero_mul]
   | succ n ih =>
       simp only [finSum, ih, natCast_succ, right_distrib, one_mul]
-
-theorem wwr_natCast_pos_of_pos {n : Nat} (hn : 0 < n) : (0 : R) < natCast n := by
-  cases n with
-  | zero => exact absurd hn (Nat.lt_irrefl 0)
-  | succ k =>
-      induction k with
-      | zero => rw [natCast_one]; exact zero_lt_one
-      | succ m ih =>
-          rw [natCast_succ]
-          exact add_pos (ih (Nat.succ_pos m)) zero_lt_one
 
 /-- **Unscreenable Positive-Mass ADM Monopole (`wwr_adm_positive_mass_unscreenable`)**:
     Over any `LinearOrderedCommRing R`:
@@ -2553,8 +2415,8 @@ theorem wwr_adm_positive_mass_unscreenable {n : Nat} (hn : 0 < n)
   have hLower : le (natCast n * mB) (wwr_admMass masses) := by
     unfold wwr_admMass
     rw [← wwr_finSum_const mB]
-    exact wwr_finSum_le_finSum hFloor
-  have hNM : (0 : R) < natCast n * mB := mul_pos (wwr_natCast_pos_of_pos hn) hmB
+    exact finSum_le_finSum hFloor
+  have hNM : (0 : R) < natCast n * mB := mul_pos (natCast_pos hn) hmB
   have hPos : 0 < wwr_admMass masses := lt_of_lt_of_le hNM hLower
   have hNe : wwr_admMass masses ≠ 0 := (ne_of_lt hPos).symm
   have hFluxPos : 0 < wwr_admGaussFlux kappa (wwr_admMass masses) := mul_pos hkap hPos
@@ -2631,7 +2493,7 @@ theorem wwr_quadrupole_symm_traceless {n : Nat} (mB : R) (pos : Fin n → Fin 3 
     · have h' : j ≠ i := fun e => h e.symm
       simp only [h, h', ↓reduceIte]; poly_ring_r
   · unfold matTrace wwr_quadrupole
-    rw [wwr_finSum_3, ← finSum_add, ← finSum_add]
+    rw [finSum3_eq, ← finSum_add, ← finSum_add]
     apply finSum_eq_zero
     intro p
     simp only [↓reduceIte, wwr_normSq3]
@@ -2655,28 +2517,29 @@ theorem wwr_tetrahedral_dual_rail_quadrupole_zero (mB : R) :
     wwr_octupoleXYZ mB (wwr_tetraOdd (R := R)) = -(natCast 4 * mB) ∧
     wwr_octupoleXYZ mB (wwr_tetraEven (R := R)) - wwr_octupoleXYZ mB (wwr_tetraOdd (R := R)) =
       natCast 8 * mB := by
+  have h3 : (3 : Fin 4).val = 3 := rfl
   have hMono : wwr_monopole 4 mB = natCast 4 * mB := by
-    simp only [wwr_monopole, wwr_finSum_4]; poly_ring_r
+    simp only [wwr_monopole, finSum4_eq]; poly_ring_r
   have hDipE : wwr_dipole mB (wwr_tetraEven (R := R)) = wwr_vecZero 3 := by
     funext i; revert i
     refine wwr_fin3_cases ?_ ?_ ?_ <;>
-      (simp [wwr_dipole, wwr_finSum_4, wwr_tetraEven, wwr_vecZero]; poly_ring_r)
+      (simp [wwr_dipole, finSum4_eq, wwr_tetraEven, wwr_vecZero, h3]; poly_ring_r)
   have hDipO : wwr_dipole mB (wwr_tetraOdd (R := R)) = wwr_vecZero 3 := by
     funext i; revert i
     refine wwr_fin3_cases ?_ ?_ ?_ <;>
-      (simp [wwr_dipole, wwr_finSum_4, wwr_tetraOdd, wwr_tetraEven, wwr_vecZero]; poly_ring_r)
+      (simp [wwr_dipole, finSum4_eq, wwr_tetraOdd, wwr_tetraEven, wwr_vecZero, h3]; poly_ring_r)
   have hQuadE : wwr_quadrupole mB (wwr_tetraEven (R := R)) = matZero 3 3 := by
     funext i j; revert i j
     refine wwr_fin3_cases ?_ ?_ ?_ <;> refine wwr_fin3_cases ?_ ?_ ?_ <;>
-      (simp [wwr_quadrupole, wwr_finSum_4, wwr_tetraEven, wwr_normSq3, matZero]; poly_ring_r)
+      (simp [wwr_quadrupole, finSum4_eq, wwr_tetraEven, wwr_normSq3, matZero, h3]; poly_ring_r)
   have hQuadO : wwr_quadrupole mB (wwr_tetraOdd (R := R)) = matZero 3 3 := by
     funext i j; revert i j
     refine wwr_fin3_cases ?_ ?_ ?_ <;> refine wwr_fin3_cases ?_ ?_ ?_ <;>
-      (simp [wwr_quadrupole, wwr_finSum_4, wwr_tetraOdd, wwr_tetraEven, wwr_normSq3, matZero]; poly_ring_r)
+      (simp [wwr_quadrupole, finSum4_eq, wwr_tetraOdd, wwr_tetraEven, wwr_normSq3, matZero, h3]; poly_ring_r)
   have hOctE : wwr_octupoleXYZ mB (wwr_tetraEven (R := R)) = natCast 4 * mB := by
-    simp [wwr_octupoleXYZ, wwr_finSum_4, wwr_tetraEven]; poly_ring_r
+    simp [wwr_octupoleXYZ, finSum4_eq, wwr_tetraEven, h3]; poly_ring_r
   have hOctO : wwr_octupoleXYZ mB (wwr_tetraOdd (R := R)) = -(natCast 4 * mB) := by
-    simp [wwr_octupoleXYZ, wwr_finSum_4, wwr_tetraOdd, wwr_tetraEven]; poly_ring_r
+    simp [wwr_octupoleXYZ, finSum4_eq, wwr_tetraOdd, wwr_tetraEven, h3]; poly_ring_r
   refine ⟨hMono, hDipE, hDipO, hQuadE, hQuadO, hOctE, hOctO, ?_⟩
   rw [hOctE, hOctO]; poly_ring_r
 
@@ -2687,59 +2550,6 @@ end TetrahedralQuadrupole
 section GeneralHypercubeMultipoles
 
 variable {R : Type} [CommRingOps R]
-
-/-- Structural finite sum over the `k`-dimensional Boolean hypercube `{0, 1}^k`. -/
-def wwr_cubeSum : {k : Nat} → ((Fin k → Bool) → R) → R
-  | 0, f => f Fin.elim0
-  | _ + 1, f =>
-      wwr_cubeSum (fun u => f (Fin.cases false u)) +
-      wwr_cubeSum (fun u => f (Fin.cases true u))
-
-theorem wwr_cubeSum_congr : ∀ {k : Nat} {f g : (Fin k → Bool) → R},
-    (∀ b, f b = g b) → wwr_cubeSum f = wwr_cubeSum g
-  | 0, _, _, h => h Fin.elim0
-  | k + 1, _, _, h => by
-      simp only [wwr_cubeSum]
-      rw [wwr_cubeSum_congr (k := k) (fun u => h (Fin.cases false u)),
-          wwr_cubeSum_congr (k := k) (fun u => h (Fin.cases true u))]
-
-theorem wwr_cubeSum_zero : ∀ {k : Nat}, wwr_cubeSum (fun _ : Fin k → Bool => (0 : R)) = 0
-  | 0 => rfl
-  | k + 1 => by simp only [wwr_cubeSum, wwr_cubeSum_zero (k := k), add_zero]
-
-theorem wwr_cubeSum_add : ∀ {k : Nat} (f g : (Fin k → Bool) → R),
-    wwr_cubeSum (fun b => f b + g b) = wwr_cubeSum f + wwr_cubeSum g
-  | 0, _, _ => rfl
-  | k + 1, f, g => by
-      simp only [wwr_cubeSum, wwr_cubeSum_add (k := k)]
-      poly_ring_r
-
-theorem wwr_cubeSum_neg : ∀ {k : Nat} (f : (Fin k → Bool) → R),
-    wwr_cubeSum (fun b => -(f b)) = -(wwr_cubeSum f)
-  | 0, _ => rfl
-  | k + 1, f => by
-      simp only [wwr_cubeSum, wwr_cubeSum_neg (k := k)]
-      exact (neg_add_distrib _ _).symm
-
-theorem wwr_cubeSum_sub {k : Nat} (f g : (Fin k → Bool) → R) :
-    wwr_cubeSum (fun b => f b - g b) = wwr_cubeSum f - wwr_cubeSum g := by
-  rw [wwr_cubeSum_congr (fun b => sub_eq_add_neg (f b) (g b)), wwr_cubeSum_add, wwr_cubeSum_neg,
-      sub_eq_add_neg]
-
-theorem wwr_cubeSum_mul_left : ∀ {k : Nat} (c : R) (f : (Fin k → Bool) → R),
-    wwr_cubeSum (fun b => c * f b) = c * wwr_cubeSum f
-  | 0, _, _ => rfl
-  | k + 1, c, f => by
-      simp only [wwr_cubeSum, wwr_cubeSum_mul_left (k := k)]
-      exact (left_distrib _ _ _).symm
-
-theorem wwr_cubeSum_const : ∀ {k : Nat} (c : R),
-    wwr_cubeSum (fun _ : Fin k → Bool => c) = natCast (twoPow k) * c
-  | 0, c => by simp only [wwr_cubeSum, twoPow, natCast_one, one_mul]
-  | k + 1, c => by
-      simp only [wwr_cubeSum, wwr_cubeSum_const (k := k), twoPow]
-      rw [natCast_mul, natCast_two_eq_one_add_one]
-      poly_ring_r
 
 /-- Concrete bijection `Fin (twoPow k) -> (Fin k -> Bool)` enumerating all `2^k` vertices. -/
 def wwr_bitsOfFin : (k : Nat) → Fin (twoPow k) → (Fin k → Bool)
@@ -2763,14 +2573,14 @@ private theorem wwr_finSum_mul_two {n : Nat} (g : Fin (n * 2) → R) :
   rw [wwr_finSum_cast (Nat.mul_two n) g, finSum_split]
   congr 1
 
-/-- Exact bridge: `wwr_cubeSum f = finSum (fun x : Fin (twoPow k) => f (wwr_bitsOfFin k x))`. -/
+/-- Exact bridge: `cubeSum f = finSum (fun x : Fin (twoPow k) => f (wwr_bitsOfFin k x))`. -/
 theorem wwr_cubeSum_eq_finSum : ∀ {k : Nat} (f : (Fin k → Bool) → R),
-    wwr_cubeSum f = finSum (fun x : Fin (twoPow k) => f (wwr_bitsOfFin k x))
+    cubeSum f = finSum (fun x : Fin (twoPow k) => f (wwr_bitsOfFin k x))
   | 0, f => by
-      simp only [wwr_cubeSum, finSum, zero_add]
-      rfl
+      simp only [cubeSum, finSum, zero_add]
+      congr 1
   | k + 1, f => by
-      simp only [wwr_cubeSum, wwr_cubeSum_eq_finSum (k := k)]
+      rw [cubeSum_cons, wwr_cubeSum_eq_finSum (k := k), wwr_cubeSum_eq_finSum (k := k)]
       change _ = finSum (fun x : Fin (twoPow k * 2) => f (wwr_bitsOfFin (k + 1) x))
       rw [wwr_finSum_mul_two]
       congr 1
@@ -2825,13 +2635,11 @@ theorem wwr_oddCubeVertex_parity {m : Nat} (u : Fin m → Bool) :
 
 /-- Exact bridge: `sum_{even} g - sum_{odd} g = sum_{b in {0,1}^{m+1}} (-1)^{parity(b)} g(b)`. -/
 theorem wwr_even_sub_odd_eq_paritySum {m : Nat} (g : (Fin (m + 1) → Bool) → R) :
-    wwr_cubeSum (fun u : Fin m → Bool => g (wwr_evenCubeVertex u)) -
-    wwr_cubeSum (fun u : Fin m → Bool => g (wwr_oddCubeVertex u)) =
-    wwr_cubeSum (fun b : Fin (m + 1) → Bool => wwr_paritySign b * g b) := by
-  rw [← wwr_cubeSum_sub]
-  simp only [wwr_cubeSum]
-  rw [← wwr_cubeSum_add]
-  apply wwr_cubeSum_congr
+    cubeSum (fun u : Fin m → Bool => g (wwr_evenCubeVertex u)) -
+    cubeSum (fun u : Fin m → Bool => g (wwr_oddCubeVertex u)) =
+    cubeSum (fun b : Fin (m + 1) → Bool => wwr_paritySign b * g b) := by
+  rw [← cubeSum_sub, cubeSum_cons, ← cubeSum_add]
+  apply cubeSum_congr
   intro u
   rw [wwr_paritySign_cons false u, wwr_paritySign_cons true u]
   unfold wwr_evenCubeVertex wwr_oddCubeVertex wwr_paritySign
@@ -2846,20 +2654,20 @@ def wwr_flipBit {k : Nat} (a : Fin k) (b : Fin k → Bool) : Fin k → Bool :=
     (`g (flip a b) = g b` for all `b`), its parity-signed hypercube sum vanishes identically -/
 theorem wwr_paritySum_eq_zero_of_indep : ∀ {k : Nat} (a : Fin k) (g : (Fin k → Bool) → R),
     (∀ b : Fin k → Bool, g (wwr_flipBit a b) = g b) →
-    wwr_cubeSum (fun b : Fin k → Bool => wwr_paritySign b * g b) = 0
+    cubeSum (fun b : Fin k → Bool => wwr_paritySign b * g b) = 0
   | 0, a, _, _ => Fin.elim0 a
   | k + 1, a, g, hIndep => by
       revert hIndep
       refine Fin.cases ?_ ?_ a
       · intro hIndep
-        simp only [wwr_cubeSum]
+        rw [cubeSum_cons]
         have hNegHalf :
-            wwr_cubeSum (fun u : Fin k → Bool =>
+            cubeSum (fun u : Fin k → Bool =>
               wwr_paritySign (Fin.cases true u) * g (Fin.cases true u)) =
-            -(wwr_cubeSum (fun u : Fin k → Bool =>
+            -(cubeSum (fun u : Fin k → Bool =>
               wwr_paritySign (Fin.cases false u) * g (Fin.cases false u))) := by
-          rw [← wwr_cubeSum_neg]
-          apply wwr_cubeSum_congr
+          rw [← cubeSum_neg]
+          apply cubeSum_congr
           intro u
           have hEq : Fin.cases true u = wwr_flipBit 0 (Fin.cases false u) := by
             funext i
@@ -2871,13 +2679,13 @@ theorem wwr_paritySum_eq_zero_of_indep : ∀ {k : Nat} (a : Fin k) (g : (Fin k �
           poly_ring_r
         rw [hNegHalf, add_neg]
       · intro j hIndep
-        simp only [wwr_cubeSum]
+        rw [cubeSum_cons]
         have hStep : ∀ (bit : Bool),
-            wwr_cubeSum (fun u : Fin k → Bool =>
+            cubeSum (fun u : Fin k → Bool =>
               wwr_paritySign (Fin.cases bit u) * g (Fin.cases bit u)) = 0 := by
           intro bit
-          rw [wwr_cubeSum_congr (fun u => by rw [wwr_paritySign_cons bit u, mul_assoc]),
-              wwr_cubeSum_mul_left]
+          rw [cubeSum_congr (fun u => by rw [wwr_paritySign_cons bit u, mul_assoc]),
+              cubeSum_mul_left]
           have hSub : ∀ u : Fin k → Bool,
               g (Fin.cases bit (wwr_flipBit j u)) = g (Fin.cases bit u) := by
             intro u
@@ -3012,7 +2820,7 @@ theorem wwr_evalCubeMono_flip_of_not_mem {k : Nat} {S : List (Fin k)} {a : Fin k
 
 /-- Every cube monomial of degree `< k` has zero parity-signed sum over `{0, 1}^k` -/
 theorem wwr_paritySum_cubeMono_zero {k : Nat} (S : List (Fin k)) (hLen : S.length < k) :
-    wwr_cubeSum (fun b : Fin k → Bool => wwr_paritySign b * wwr_evalCubeMono (R := R) S b) = 0 := by
+    cubeSum (fun b : Fin k → Bool => wwr_paritySign b * wwr_evalCubeMono (R := R) S b) = 0 := by
   obtain ⟨a, hNot⟩ := wwr_exists_omitted_coord S hLen
   exact wwr_paritySum_eq_zero_of_indep a (fun b => wwr_evalCubeMono S b)
     (fun b => wwr_evalCubeMono_flip_of_not_mem hNot b)
@@ -3162,12 +2970,12 @@ theorem wwr_expandMPoly_deg {k n : Nat} (c : Fin n → R) (W : Mat n k R) (P : w
 
 private theorem wwr_cubeSum_listSum {k : Nat} {α : Type}
     (L : List α) (f : α → (Fin k → Bool) → R) :
-    wwr_cubeSum (fun b => wwr_listSum (fun x => f x b) L) =
-    wwr_listSum (fun x => wwr_cubeSum (fun b => f x b)) L := by
+    cubeSum (fun b => wwr_listSum (fun x => f x b) L) =
+    wwr_listSum (fun x => cubeSum (fun b => f x b)) L := by
   induction L with
-  | nil => exact wwr_cubeSum_zero
+  | nil => exact cubeSum_zero_const
   | cons x xs ih =>
-      simp only [wwr_listSum, wwr_cubeSum_add, ih]
+      simp only [wwr_listSum, cubeSum_add, ih]
 
 /-- **General Arbitrary-Order Hypercube Parity Multipole Cancellation (`wwr_hypercube_parity_cancels_all_multipoles_lt_k`)**:
     For ANY `k = m + 1 >= 1`, ANY baryon mass `m_B : R`, ANY affine-linear embedding
@@ -3192,29 +3000,29 @@ theorem wwr_hypercube_parity_cancels_all_multipoles_lt_k
   rw [wwr_even_sub_odd_eq_paritySum
         (g := fun b => mB * P.eval (wwr_affineEmbed c W (fun a => wwr_boolToRing (b a))))]
   have hFactor :
-      wwr_cubeSum (fun b : Fin (m + 1) → Bool =>
+      cubeSum (fun b : Fin (m + 1) → Bool =>
         wwr_paritySign b * (mB * P.eval (wwr_affineEmbed c W (fun a => wwr_boolToRing (b a))))) =
-      mB * wwr_cubeSum (fun b : Fin (m + 1) → Bool =>
+      mB * cubeSum (fun b : Fin (m + 1) → Bool =>
         wwr_paritySign b * P.eval (wwr_affineEmbed c W (fun a => wwr_boolToRing (b a)))) := by
-    rw [← wwr_cubeSum_mul_left]
-    exact wwr_cubeSum_congr (fun b => mul_left_comm _ _ _)
+    rw [← cubeSum_mul_left]
+    exact cubeSum_congr (fun b => mul_left_comm _ _ _)
   rw [hFactor]
   have hZero :
-      wwr_cubeSum (fun b : Fin (m + 1) → Bool =>
+      cubeSum (fun b : Fin (m + 1) → Bool =>
         wwr_paritySign b * P.eval (wwr_affineEmbed c W (fun a => wwr_boolToRing (b a)))) = 0 := by
-    rw [wwr_cubeSum_congr (fun b => by
+    rw [cubeSum_congr (fun b => by
           rw [wwr_expandMPoly_eval c W P b, ← wwr_listSum_mul_left])]
     rw [wwr_cubeSum_listSum]
     apply wwr_listSum_zero
     intro t ht
     have hLen : t.2.length < m + 1 := Nat.lt_of_le_of_lt (wwr_expandMPoly_deg c W P t ht) hDeg
     have hPull :
-        wwr_cubeSum (fun b : Fin (m + 1) → Bool =>
+        cubeSum (fun b : Fin (m + 1) → Bool =>
           wwr_paritySign b * (t.1 * wwr_evalCubeMono t.2 b)) =
-        t.1 * wwr_cubeSum (fun b : Fin (m + 1) → Bool =>
+        t.1 * cubeSum (fun b : Fin (m + 1) → Bool =>
           wwr_paritySign b * wwr_evalCubeMono t.2 b) := by
-      rw [← wwr_cubeSum_mul_left]
-      exact wwr_cubeSum_congr (fun b => mul_left_comm _ _ _)
+      rw [← cubeSum_mul_left]
+      exact cubeSum_congr (fun b => mul_left_comm _ _ _)
     rw [hPull, wwr_paritySum_cubeMono_zero t.2 hLen, mul_zero]
   rw [hZero, mul_zero]
 
@@ -3242,14 +3050,15 @@ theorem wwr_hypercube_parity_cancels_linear_embed
     `prod_{a : Fin k} b_a` evaluates to `1` only at the all-ones vertex `(1, ..., 1)`, giving
     parity-signed sum `(-1)^k` (equal to `+1` for even `k`, `-1` for odd `k`). -/
 theorem wwr_hypercube_parity_sharp_at_deg_k : ∀ (k : Nat),
-    wwr_cubeSum (fun b : Fin k → Bool =>
+    cubeSum (fun b : Fin k → Bool =>
       wwr_paritySign b * wwr_evalCubeMono (R := R) (List.finRange k) b) =
     if k % 2 = 0 then (1 : R) else -1
-  | 0 => by simp [wwr_cubeSum, wwr_paritySign, wwr_bitParity, wwr_evalCubeMono, one_mul]
+  | 0 => by simp [cubeSum, wwr_paritySign, wwr_bitParity, wwr_evalCubeMono, one_mul]
   | k + 1 => by
-      simp only [wwr_cubeSum, List.finRange_succ, wwr_evalCubeMono, Fin.cases_zero,
+      rw [cubeSum_cons]
+      simp only [List.finRange_succ, wwr_evalCubeMono, Fin.cases_zero,
                  wwr_boolToRing, ↓reduceIte, Bool.false_eq_true, zero_mul, mul_zero, one_mul]
-      rw [wwr_cubeSum_zero, zero_add]
+      rw [cubeSum_zero_const, zero_add]
       have hEvalMap : ∀ (L : List (Fin k)) (u : Fin k → Bool),
           wwr_evalCubeMono (R := R) (L.map Fin.succ) (Fin.cases true u) =
           wwr_evalCubeMono L u := by
@@ -3261,8 +3070,8 @@ theorem wwr_hypercube_parity_sharp_at_deg_k : ∀ (k : Nat),
           wwr_paritySign (R := R) (Fin.cases true u) = -(wwr_paritySign u) := by
         intro u
         rw [wwr_paritySign_cons true u]; poly_ring_r
-      rw [wwr_cubeSum_congr (fun u => by rw [hEvalMap, hSignTrue, neg_mul]),
-          wwr_cubeSum_neg, wwr_hypercube_parity_sharp_at_deg_k k]
+      rw [cubeSum_congr (fun u => by rw [hEvalMap, hSignTrue, neg_mul]),
+          cubeSum_neg, wwr_hypercube_parity_sharp_at_deg_k k]
       rcases Nat.mod_two_eq_zero_or_one k with hk | hk
       · have hk1 : (k + 1) % 2 ≠ 0 := by omega
         simp [hk, hk1]

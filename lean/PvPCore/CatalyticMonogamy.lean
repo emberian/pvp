@@ -53,11 +53,6 @@ theorem forall_eq_zero_or_exists_ne_zero {n : Nat} (f : Fin n → R) :
         · exact Or.inr ⟨q.castSucc, hq⟩
       · exact Or.inr ⟨Fin.last n, hl⟩
 
-theorem finSum_nonneg {n : Nat} {f : Fin n → R} (h : ∀ i, le 0 (f i)) : le 0 (finSum f) := by
-  induction n with
-  | zero => exact le_refl 0
-  | succ n ih => exact add_nonneg (ih (fun i => h i.castSucc)) (h (Fin.last n))
-
 theorem finSum_pos_of_nonneg {n : Nat} {f : Fin n → R} (hnn : ∀ i, le 0 (f i))
     (k : Fin n) (hk : 0 < f k) : 0 < finSum f := by
   induction n with
@@ -80,42 +75,7 @@ theorem pos_of_add_self_pos {a : R} (h : 0 < a + a) : 0 < a := by
   · rw [ha, add_zero] at h; exact absurd h (lt_irrefl 0)
   · exact ha
 
-/-- `a + a = 0 → a = 0`. -/
-theorem eq_zero_of_add_self_eq_zero {a : R} (h : a + a = 0) : a = 0 := by
-  rcases LinearOrderedCommRing.lt_trichotomy a 0 with ha | ha | ha
-  · have hn := add_pos ((neg_pos_iff a).mpr ha) ((neg_pos_iff a).mpr ha)
-    rw [← neg_add_distrib, h, neg_zero] at hn
-    exact absurd hn (lt_irrefl 0)
-  · exact ha
-  · have hp := add_pos ha ha
-    rw [h] at hp
-    exact absurd hp (lt_irrefl 0)
-
 end OrderedSums
-
-/-- Transposition swapping indices `a` and `b` in `Fin n`. -/
-def swapFin {n : Nat} (a b : Fin n) (k : Fin n) : Fin n :=
-  if k = a then b else if k = b then a else k
-
-theorem swapFin_involutive {n : Nat} (a b k : Fin n) :
-    swapFin a b (swapFin a b k) = k := by
-  unfold swapFin
-  by_cases hka : k = a
-  · subst hka
-    by_cases hab : k = b
-    · subst hab; simp
-    · have hba : b ≠ k := fun h => hab h.symm
-      simp [hba]
-  · by_cases hkb : k = b
-    · subst hkb; simp [hka]
-    · simp [hka, hkb]
-
-theorem swapFin_right {n : Nat} (a b : Fin n) :
-    swapFin a b b = a := by
-  unfold swapFin
-  by_cases hba : b = a
-  · subst hba; simp
-  · simp [hba]
 
 open CommRingOps in
 /-- Reindexing a sum by a transposition leaves it unchanged. -/
@@ -141,17 +101,6 @@ theorem finSum_swap {R : Type} [CommRingOps R] {n : Nat} (a b : Fin n) (f : Fin 
 
 /-! ### Part 1: Gram Rank Bounds over Linearly Ordered Rings -/
 
-private def extendVec {R : Type} {n : Nat} (v : Fin n → R) (lastVal : R) : Fin (n + 1) → R :=
-  fun q => if h : q.val < n then v ⟨q.val, h⟩ else lastVal
-
-private theorem extendVec_castSucc {R : Type} {n : Nat} (v : Fin n → R) (lastVal : R) (p : Fin n) :
-    extendVec v lastVal p.castSucc = v p := by
-  simp [extendVec, p.isLt]
-
-private theorem extendVec_last {R : Type} {n : Nat} (v : Fin n → R) (lastVal : R) :
-    extendVec v lastVal (Fin.last n) = lastVal := by
-  simp [extendVec]
-
 section GramRank
 
 open CommRingOps LinearOrderedCommRing
@@ -174,15 +123,15 @@ theorem exists_nonzero_kernel_ordered_ring :
       · -- Zero last row: a kernel vector of the top-left block, padded with `0`.
         obtain ⟨y, ⟨p0, hp0⟩, hy⟩ :=
           exists_nonzero_kernel_ordered_ring r (fun i p => A i.castSucc p.castSucc)
-        refine ⟨extendVec y 0, ⟨p0.castSucc, by rw [extendVec_castSucc]; exact hp0⟩, ?_⟩
+        refine ⟨finSnoc y 0, ⟨p0.castSucc, by rw [finSnoc_castSucc]; exact hp0⟩, ?_⟩
         intro i
         refine Fin.lastCases ?_ (fun j => ?_) i
         · exact finSum_eq_zero (fun q => by
             show A (Fin.last r) q * _ = 0
             rw [hlast q, zero_mul])
-        · show finSum (fun p : Fin (r + 1) => A j.castSucc p.castSucc * extendVec y 0 p.castSucc) +
-            A j.castSucc (Fin.last (r + 1)) * extendVec y 0 (Fin.last (r + 1)) = 0
-          simp only [extendVec_castSucc, extendVec_last]
+        · show finSum (fun p : Fin (r + 1) => A j.castSucc p.castSucc * finSnoc y 0 p.castSucc) +
+            A j.castSucc (Fin.last (r + 1)) * finSnoc y 0 (Fin.last (r + 1)) = 0
+          simp only [finSnoc_castSucc, finSnoc_last]
           rw [mul_zero, add_zero]
           exact hy j
       · -- Nonzero pivot `A last q0`: swap column `q0` with the last column and eliminate.
@@ -197,13 +146,13 @@ theorem exists_nonzero_kernel_ordered_ring :
           a0 * A1 i.castSucc p.castSucc -
             A1 (Fin.last r) p.castSucc * A1 i.castSucc (Fin.last (r + 1))
         obtain ⟨y, ⟨p0, hp0⟩, hy⟩ := exists_nonzero_kernel_ordered_ring r B
-        let x1 : Fin (r + 2) → R := extendVec (fun p => a0 * y p)
+        let x1 : Fin (r + 2) → R := finSnoc (fun p => a0 * y p)
           (-finSum (fun p : Fin (r + 1) => A1 (Fin.last r) p.castSucc * y p))
         have hx1 : ∀ i : Fin (r + 1), finSum (fun q : Fin (r + 2) => A1 i q * x1 q) = 0 := by
           intro i
           show finSum (fun p : Fin (r + 1) => A1 i p.castSucc * x1 p.castSucc) +
             A1 i (Fin.last (r + 1)) * x1 (Fin.last (r + 1)) = 0
-          simp only [x1, extendVec_castSucc, extendVec_last]
+          simp only [x1, finSnoc_castSucc, finSnoc_last]
           refine Fin.lastCases ?_ (fun j => ?_) i
           · rw [finSum_congr (g := fun p : Fin (r + 1) =>
                 a0 * (A1 (Fin.last r) p.castSucc * y p)) (fun p => mul_left_comm _ _ _),
@@ -215,7 +164,7 @@ theorem exists_nonzero_kernel_ordered_ring :
         refine ⟨fun q => x1 (σ q), ⟨σ p0.castSucc, ?_⟩, fun i => ?_⟩
         · show x1 (σ (σ p0.castSucc)) ≠ 0
           rw [show σ (σ p0.castSucc) = p0.castSucc from swapFin_involutive _ _ _]
-          simp only [x1, extendVec_castSucc]
+          simp only [x1, finSnoc_castSucc]
           exact mul_ne_zero ha0 hp0
         · rw [← finSum_swap q0 (Fin.last (r + 1))]
           refine (finSum_congr (fun k => ?_)).trans (hx1 i)
@@ -635,27 +584,6 @@ theorem bckls_trajectory_nodup
     iter step t1 (s0, tau) ≠ iter step t2 (s0, tau) := fun heq =>
   hne (bckls_trajectory_injective step isHalting s0 T h_halt h_first h_restore ht1 ht2 heq).2
 
-private theorem finSum_nat_indicator_le_one :
-    ∀ {n : Nat} (p : Fin n → Prop) [DecidablePred p],
-      (∀ i j : Fin n, p i → p j → i = j) →
-      finSum (fun i : Fin n => if p i then 1 else 0) ≤ 1
-  | 0, _, _, _ => Nat.zero_le 1
-  | n + 1, p, _, huniq => by
-      simp only [finSum]
-      by_cases hlast : p (Fin.last n)
-      · have hzero : finSum (fun i : Fin n => if p i.castSucc then 1 else 0) = 0 := by
-          have hall : (fun i : Fin n => if p i.castSucc then 1 else 0) = (fun _ => 0) := by
-            funext i
-            have hnot : ¬ p i.castSucc := fun hi =>
-              Fin.castSucc_ne_last i (huniq i.castSucc (Fin.last n) hi hlast)
-            simp [hnot]
-          rw [hall]
-          exact finSum_nat_zero
-        simp [hlast, hzero]
-      · have ih := finSum_nat_indicator_le_one (fun i : Fin n => p i.castSucc)
-          (fun i j hi hj => Fin.castSucc_inj.mp (huniq i.castSucc j.castSucc hi hj))
-        simp [hlast, ih]
-
 private theorem exists_pos_of_finSum_nat_pos :
     ∀ {n : Nat} (f : Fin n → Nat), 0 < finSum f → ∃ i : Fin n, 0 < f i
   | 0, _, h => by simp [finSum] at h
@@ -710,7 +638,7 @@ theorem bckls_total_visited_states_le
             hitsAt cfg tau ≤ if 0 < hitsAt cfg tau then 1 else 0 := by
           intro tau
           have h1 : hitsAt cfg tau ≤ 1 := by
-            apply finSum_nat_indicator_le_one
+            apply finSum_indicator_le_one
             intro t1 t2 ht1 ht2
             have henc : encodePair (iter step t1.val (s0, tau)) =
                 encodePair (iter step t2.val (s0, tau)) := ht1.symm.trans ht2
@@ -726,7 +654,7 @@ theorem bckls_total_visited_states_le
             ≤ finSum (fun tau : Fin (C' + 1) => if 0 < hitsAt cfg tau then 1 else 0) :=
               finSum_nat_le htau_le
           _ ≤ 1 := by
-              apply finSum_nat_indicator_le_one
+              apply finSum_indicator_le_one
               intro tau1 tau2 hpos1 hpos2
               obtain ⟨t1, ht1_pos⟩ := exists_pos_of_finSum_nat_pos _ hpos1
               obtain ⟨t2, ht2_pos⟩ := exists_pos_of_finSum_nat_pos _ hpos2

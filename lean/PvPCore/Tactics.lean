@@ -95,63 +95,113 @@ def evalPolyR (ctx : List R) : SPoly → R
   | [] => 0
   | (m, c) :: p => intCast c * evalMono ctx m + evalPolyR ctx p
 
-def scale (c : Int) (p : SPoly) : SPoly := p.map (fun t => (t.1, c * t.2))
+/-- Choice-free Boolean zero test on `Int`. -/
+def intIsZero : Int → Bool
+  | Int.ofNat 0 => true
+  | _ => false
 
-def mulMono (m : Mono) (c : Int) (p : SPoly) : SPoly := p.map (fun t => (monoMul m t.1, c * t.2))
+theorem intIsZero_eq_true {z : Int} (h : intIsZero z = true) : z = 0 := by
+  cases z with
+  | ofNat n =>
+      cases n with
+      | zero => rfl
+      | succ _ => cases h
+  | negSucc _ => cases h
 
-def pmul : SPoly → SPoly → SPoly
-  | [], _ => []
-  | (m, c) :: p, q => mulMono m c q ++ pmul p q
+/-- Choice-free Boolean equality on `Nat`. -/
+private theorem nat_beq_iff (a b : Nat) : Nat.beq a b = true ↔ a = b :=
+  ⟨Nat.eq_of_beq_eq_true, fun h => h ▸ Nat.beq_refl a⟩
 
-def ppow (p : SPoly) : Nat → SPoly
-  | 0 => [([], 1)]
-  | k + 1 => pmul (ppow p k) p
+/-- Fast Boolean equality on exponent vectors (`Mono = List Nat`). -/
+def monoEq : Mono → Mono → Bool
+  | [], [] => true
+  | a :: m, b :: m' => Nat.beq a b && monoEq m m'
+  | _, _ => false
 
-/-- Expansion of a reflected expression. -/
-def PExpr.toPoly : PExpr → SPoly
-  | .atom i => [(monoAtom i, 1)]
-  | .natCast n => [([], (n : Int))]
-  | .intCast z => [([], z)]
-  | .ofNatLit n => [([], (n : Int))]
-  | .zero => []
-  | .one => [([], 1)]
-  | .add a b => a.toPoly ++ b.toPoly
-  | .sub a b => a.toPoly ++ scale (-1) b.toPoly
-  | .neg a => scale (-1) a.toPoly
-  | .mul a b => pmul a.toPoly b.toPoly
-  | .pow a k => ppow a.toPoly k
+theorem monoEq_iff (m1 m2 : Mono) : monoEq m1 m2 = true ↔ m1 = m2 := by
+  induction m1 generalizing m2 with
+  | nil =>
+      cases m2 with
+      | nil => exact ⟨fun _ => rfl, fun _ => rfl⟩
+      | cons _ _ => exact ⟨(fun h => nomatch h), (fun h => nomatch h)⟩
+  | cons a m ih =>
+      cases m2 with
+      | nil => exact ⟨(fun h => nomatch h), (fun h => nomatch h)⟩
+      | cons b m' =>
+          simp only [monoEq, Bool.and_eq_true, nat_beq_iff, ih m']
+          exact ⟨fun ⟨h1, h2⟩ => by rw [h1, h2], fun h => ⟨(List.cons.inj h).1, (List.cons.inj h).2⟩⟩
 
 /-- Insert a term, merging with an equal monomial. -/
 def insertTerm (t : Mono × Int) : SPoly → SPoly
-  | [] => [t]
-  | s :: p => if s.1 = t.1 then (s.1, s.2 + t.2) :: p else s :: insertTerm t p
+  | [] => if intIsZero t.2 then [] else [t]
+  | s :: p =>
+      if monoEq s.1 t.1 then
+        let c' := s.2 + t.2
+        if intIsZero c' then p else (s.1, c') :: p
+      else s :: insertTerm t p
 
-def collect : SPoly → SPoly
-  | [] => []
-  | t :: p => insertTerm t (collect p)
+/-- Tail-recursive implementation of `insertTerm` (`O(1)` kernel WHNF stack depth). -/
+def insertTermAux (t : Mono × Int) : SPoly → SPoly → SPoly
+  | acc, [] => if intIsZero t.2 then acc.reverseAux [] else acc.reverseAux [t]
+  | acc, s :: p =>
+      if monoEq s.1 t.1 then
+        let c' := s.2 + t.2
+        if intIsZero c' then acc.reverseAux p else acc.reverseAux ((s.1, c') :: p)
+      else insertTermAux t (s :: acc) p
+
+theorem insertTermAux_eq (t : Mono × Int) :
+    ∀ (p acc : SPoly), insertTermAux t acc p = acc.reverseAux (insertTerm t p)
+  | [], acc => by unfold insertTermAux insertTerm; cases intIsZero t.2 <;> rfl
+  | s :: p, acc => by
+      unfold insertTermAux insertTerm
+      cases monoEq s.1 t.1 with
+      | true => dsimp only; cases intIsZero (s.2 + t.2) <;> rfl
+      | false => exact insertTermAux_eq t p (s :: acc)
+
+/-- Tail-recursive monomial collection and zero pruning. -/
+def collectAux : SPoly → SPoly → SPoly
+  | acc, [] => acc
+  | acc, t :: p => collectAux (insertTermAux t [] acc) p
+
+def collect (p : SPoly) : SPoly := collectAux [] p
+
+/-- Tail-recursive `scale` (`O(1)` stack depth). -/
+def scaleAcc (c : Int) : SPoly → SPoly → SPoly
+  | acc, [] => acc
+  | acc, t :: p => scaleAcc c (insertTermAux (t.1, c * t.2) [] acc) p
+
+/-- Tail-recursive `mulMono` + `pmul` (`O(1)` stack depth, zero intermediate lists). -/
+def mulMonoAcc (m : Mono) (c : Int) : SPoly → SPoly → SPoly
+  | acc, [] => acc
+  | acc, t :: q => mulMonoAcc m c (insertTermAux (monoMul m t.1, c * t.2) [] acc) q
+
+def pmulAcc : SPoly → SPoly → SPoly → SPoly
+  | acc, [], _ => acc
+  | acc, (m, c) :: p, q => pmulAcc (mulMonoAcc m c acc q) p q
+
+def ppowCol (p : SPoly) : Nat → SPoly
+  | 0 => [([], 1)]
+  | k + 1 => pmulAcc [] (ppowCol p k) p
+
+/-- Eagerly collected, 100% tail-recursive expansion of a reflected expression. -/
+def PExpr.toPoly : PExpr → SPoly
+  | .atom i => [(monoAtom i, 1)]
+  | .natCast n => match n with | 0 => [] | _ => [([], (n : Int))]
+  | .intCast z => if intIsZero z then [] else [([], z)]
+  | .ofNatLit n => match n with | 0 => [] | _ => [([], (n : Int))]
+  | .zero => []
+  | .one => [([], 1)]
+  | .add a b => collectAux a.toPoly b.toPoly
+  | .sub a b => scaleAcc (-1) a.toPoly b.toPoly
+  | .neg a => scaleAcc (-1) [] a.toPoly
+  | .mul a b => pmulAcc [] a.toPoly b.toPoly
+  | .pow a k => ppowCol a.toPoly k
 
 /-- The decision procedure: `e1 - e2` collects to the zero polynomial. -/
 def check (e1 e2 : PExpr) : Bool :=
-  (collect (e1.toPoly ++ scale (-1) e2.toPoly)).all (fun t => decide (t.2 = 0))
+  (scaleAcc (-1) e1.toPoly e2.toPoly).all (fun t => decide (t.2 = 0))
 
 /-! ### Soundness -/
-
-theorem evalPolyR_append (ctx : List R) (p q : SPoly) :
-    evalPolyR ctx (p ++ q) = evalPolyR ctx p + evalPolyR ctx q := by
-  induction p with
-  | nil => show evalPolyR ctx q = 0 + _; rw [zero_add]
-  | cons t p ih =>
-      show _ + evalPolyR ctx (p ++ q) = (_ + evalPolyR ctx p) + _
-      rw [ih, add_assoc]
-
-theorem evalPolyR_scale (ctx : List R) (c : Int) (p : SPoly) :
-    evalPolyR ctx (scale c p) = intCast c * evalPolyR ctx p := by
-  induction p with
-  | nil => exact (mul_zero _).symm
-  | cons t p ih =>
-      show intCast (c * t.2) * _ + evalPolyR ctx (scale c p) = _
-      rw [ih, intCast_mul, mul_assoc, ← left_distrib]
-      rfl
 
 theorem evalMono_monoMul (ctx : List R) (m m' : Mono) :
     evalMono ctx (monoMul m m') = evalMono ctx m * evalMono ctx m' := by
@@ -163,37 +213,6 @@ theorem evalMono_monoMul (ctx : List R) (m m' : Mono) :
       | cons b m' =>
           show npow _ (a + b) * evalMono _ (monoMul m m') = (npow _ a * _) * (npow _ b * _)
           rw [npow_add, ih, mul_assoc, mul_assoc, mul_left_comm (evalMono _ m)]
-
-theorem evalPolyR_mulMono (ctx : List R) (m : Mono) (c : Int) (p : SPoly) :
-    evalPolyR ctx (mulMono m c p) = intCast c * evalMono ctx m * evalPolyR ctx p := by
-  induction p with
-  | nil => exact (mul_zero _).symm
-  | cons t p ih =>
-      show intCast (c * t.2) * evalMono ctx (monoMul m t.1) + evalPolyR ctx (mulMono m c p) = _
-      show _ = intCast c * evalMono ctx m * (intCast t.2 * evalMono ctx t.1 + evalPolyR ctx p)
-      rw [ih, intCast_mul, evalMono_monoMul, left_distrib]
-      congr 1
-      rw [mul_assoc, mul_assoc, mul_left_comm (intCast t.2) (evalMono ctx m)]
-
-theorem evalPolyR_pmul (ctx : List R) (p q : SPoly) :
-    evalPolyR ctx (pmul p q) = evalPolyR ctx p * evalPolyR ctx q := by
-  induction p with
-  | nil => exact (zero_mul _).symm
-  | cons t p ih =>
-      show evalPolyR ctx (mulMono t.1 t.2 q ++ pmul p q) = _
-      rw [evalPolyR_append, evalPolyR_mulMono, ih, ← right_distrib]
-      rfl
-
-theorem evalPolyR_ppow (ctx : List R) (p : SPoly) (k : Nat) :
-    evalPolyR ctx (ppow p k) = npow (evalPolyR ctx p) k := by
-  induction k with
-  | zero =>
-      show intCast 1 * 1 + 0 = (1 : R)
-      rw [add_zero, mul_one, intCast_one]
-  | succ k ih =>
-      show evalPolyR ctx (pmul (ppow p k) p) = _
-      rw [evalPolyR_pmul, ih]
-      rfl
 
 theorem evalMono_monoAtom (ctx : List R) (i : Nat) : evalMono ctx (monoAtom i) = ctx.getD i 0 := by
   induction i generalizing ctx with
@@ -210,66 +229,161 @@ theorem evalMono_monoAtom (ctx : List R) (i : Nat) : evalMono ctx (monoAtom i) =
       rw [one_mul]
       cases ctx <;> rfl
 
+theorem evalPolyR_insertTerm (ctx : List R) (t : Mono × Int) (p : SPoly) :
+    evalPolyR ctx (insertTerm t p) = evalPolyR ctx (t :: p) := by
+  induction p with
+  | nil =>
+      unfold insertTerm
+      cases hc : intIsZero t.2 with
+      | true =>
+          have hz : t.2 = 0 := intIsZero_eq_true hc
+          show (0 : R) = intCast t.2 * evalMono ctx t.1 + 0
+          rw [hz, intCast_zero, zero_mul, add_zero]
+      | false => rfl
+  | cons s p ih =>
+      unfold insertTerm
+      cases hm : monoEq s.1 t.1 with
+      | true =>
+          have hmeq : s.1 = t.1 := (monoEq_iff s.1 t.1).mp hm
+          dsimp only
+          cases hc : intIsZero (s.2 + t.2) with
+          | true =>
+              have hcz : s.2 + t.2 = 0 := intIsZero_eq_true hc
+              show evalPolyR ctx p =
+                intCast t.2 * evalMono ctx t.1 + (intCast s.2 * evalMono ctx s.1 + evalPolyR ctx p)
+              rw [← hmeq, ← add_assoc, add_comm (intCast t.2 * _), ← right_distrib, ← intCast_add,
+                  hcz, intCast_zero, zero_mul, zero_add]
+          | false =>
+              show intCast (s.2 + t.2) * evalMono ctx s.1 + evalPolyR ctx p =
+                intCast t.2 * evalMono ctx t.1 + (intCast s.2 * evalMono ctx s.1 + evalPolyR ctx p)
+              rw [hmeq, intCast_add, right_distrib, add_comm (intCast s.2 * _), add_assoc]
+      | false =>
+          dsimp only
+          show intCast s.2 * evalMono ctx s.1 + evalPolyR ctx (insertTerm t p) =
+            intCast t.2 * evalMono ctx t.1 + (intCast s.2 * evalMono ctx s.1 + evalPolyR ctx p)
+          rw [ih]
+          exact add_left_comm _ _ _
+
+theorem evalPolyR_insertTermAux_nil (ctx : List R) (t : Mono × Int) (acc : SPoly) :
+    evalPolyR ctx (insertTermAux t [] acc) = intCast t.2 * evalMono ctx t.1 + evalPolyR ctx acc := by
+  rw [insertTermAux_eq, List.reverseAux, evalPolyR_insertTerm]; rfl
+
+theorem evalPolyR_collectAux (ctx : List R) (acc p : SPoly) :
+    evalPolyR ctx (collectAux acc p) = evalPolyR ctx acc + evalPolyR ctx p := by
+  induction p generalizing acc with
+  | nil => exact (add_zero _).symm
+  | cons t p ih =>
+      unfold collectAux
+      rw [ih, evalPolyR_insertTermAux_nil]
+      show (intCast t.2 * evalMono ctx t.1 + evalPolyR ctx acc) + evalPolyR ctx p =
+        evalPolyR ctx acc + (intCast t.2 * evalMono ctx t.1 + evalPolyR ctx p)
+      rw [add_comm (intCast t.2 * _), add_assoc]
+
+theorem evalPolyR_scaleAcc (ctx : List R) (c : Int) (acc p : SPoly) :
+    evalPolyR ctx (scaleAcc c acc p) = evalPolyR ctx acc + intCast c * evalPolyR ctx p := by
+  induction p generalizing acc with
+  | nil => show evalPolyR ctx acc = evalPolyR ctx acc + intCast c * 0; rw [mul_zero, add_zero]
+  | cons t p ih =>
+      unfold scaleAcc
+      rw [ih, evalPolyR_insertTermAux_nil]
+      show (intCast (c * t.2) * evalMono ctx t.1 + evalPolyR ctx acc) + intCast c * evalPolyR ctx p =
+        evalPolyR ctx acc + intCast c * (intCast t.2 * evalMono ctx t.1 + evalPolyR ctx p)
+      rw [intCast_mul, mul_assoc, left_distrib, add_comm (intCast c * (_ * _)), add_assoc]
+
+theorem evalPolyR_mulMonoAcc (ctx : List R) (m : Mono) (c : Int) (acc q : SPoly) :
+    evalPolyR ctx (mulMonoAcc m c acc q) =
+      evalPolyR ctx acc + intCast c * evalMono ctx m * evalPolyR ctx q := by
+  induction q generalizing acc with
+  | nil => show evalPolyR ctx acc = evalPolyR ctx acc + _ * 0; rw [mul_zero, add_zero]
+  | cons t q ih =>
+      unfold mulMonoAcc
+      rw [ih, evalPolyR_insertTermAux_nil]
+      show (intCast (c * t.2) * evalMono ctx (monoMul m t.1) + evalPolyR ctx acc) + _ =
+        evalPolyR ctx acc + intCast c * evalMono ctx m * (intCast t.2 * evalMono ctx t.1 + evalPolyR ctx q)
+      rw [intCast_mul, evalMono_monoMul, left_distrib]
+      have hterm : (intCast c * intCast t.2) * (evalMono ctx m * evalMono ctx t.1) =
+          (intCast c * evalMono ctx m) * (intCast t.2 * evalMono ctx t.1) := by
+        rw [mul_assoc, mul_assoc, mul_left_comm (intCast t.2) (evalMono ctx m)]
+      rw [hterm, add_comm ((intCast c * evalMono ctx m) * _), add_assoc]
+
+theorem evalPolyR_pmulAcc (ctx : List R) (acc p q : SPoly) :
+    evalPolyR ctx (pmulAcc acc p q) = evalPolyR ctx acc + evalPolyR ctx p * evalPolyR ctx q := by
+  induction p generalizing acc with
+  | nil => show evalPolyR ctx acc = evalPolyR ctx acc + 0 * _; rw [zero_mul, add_zero]
+  | cons t p ih =>
+      rcases t with ⟨m, c⟩
+      unfold pmulAcc
+      rw [ih, evalPolyR_mulMonoAcc]
+      show (evalPolyR ctx acc + intCast c * evalMono ctx m * evalPolyR ctx q) +
+          evalPolyR ctx p * evalPolyR ctx q =
+        evalPolyR ctx acc + (intCast c * evalMono ctx m + evalPolyR ctx p) * evalPolyR ctx q
+      rw [right_distrib, add_assoc]
+
+theorem evalPolyR_ppowCol (ctx : List R) (p : SPoly) (k : Nat) :
+    evalPolyR ctx (ppowCol p k) = npow (evalPolyR ctx p) k := by
+  induction k with
+  | zero =>
+      show intCast 1 * 1 + 0 = (1 : R)
+      rw [add_zero, mul_one, intCast_one]
+  | succ k ih =>
+      unfold ppowCol
+      rw [evalPolyR_pmulAcc]
+      dsimp only [evalPolyR]
+      rw [zero_add, ih]
+      rfl
+
 theorem toPoly_sound (ctx : List R) (e : PExpr) : evalPolyR ctx e.toPoly = e.denote ctx := by
   induction e with
   | atom i =>
       show intCast 1 * evalMono ctx (monoAtom i) + 0 = _
       rw [add_zero, intCast_one, one_mul, evalMono_monoAtom]; rfl
   | natCast n =>
-      show intCast (n : Int) * 1 + 0 = _
-      rw [add_zero, mul_one]; rfl
+      unfold PExpr.toPoly
+      cases n with
+      | zero => rfl
+      | succ k =>
+          show intCast ((k + 1 : Nat) : Int) * 1 + 0 = _
+          rw [add_zero, mul_one]; rfl
   | intCast z =>
-      show intCast z * 1 + 0 = _
-      rw [add_zero, mul_one]; rfl
+      unfold PExpr.toPoly
+      cases hz : intIsZero z with
+      | true =>
+          have h0 : z = 0 := intIsZero_eq_true hz
+          subst h0; exact intCast_zero.symm
+      | false =>
+          show intCast z * 1 + 0 = _
+          rw [add_zero, mul_one]; rfl
   | ofNatLit n =>
-      show intCast (n : Int) * 1 + 0 = _
-      rw [add_zero, mul_one]; rfl
+      unfold PExpr.toPoly
+      cases n with
+      | zero => exact intCast_zero.symm
+      | succ k =>
+          show intCast ((k + 1 : Nat) : Int) * 1 + 0 = _
+          rw [add_zero, mul_one]; rfl
   | zero => rfl
   | one =>
       show intCast 1 * 1 + 0 = (1 : R)
       rw [add_zero, mul_one, intCast_one]
   | add a b iha ihb =>
-      show evalPolyR ctx (a.toPoly ++ b.toPoly) = _
-      rw [evalPolyR_append, iha, ihb]; rfl
+      unfold PExpr.toPoly
+      rw [evalPolyR_collectAux, iha, ihb]; rfl
   | sub a b iha ihb =>
-      show evalPolyR ctx (a.toPoly ++ scale (-1) b.toPoly) = _
-      rw [evalPolyR_append, evalPolyR_scale, iha, ihb, intCast_neg, intCast_one,
+      unfold PExpr.toPoly
+      rw [evalPolyR_scaleAcc, iha, ihb, intCast_neg, intCast_one,
         ← neg_eq_neg_one_mul, ← sub_eq_add_neg]; rfl
   | neg a iha =>
-      show evalPolyR ctx (scale (-1) a.toPoly) = _
-      rw [evalPolyR_scale, iha, intCast_neg, intCast_one, ← neg_eq_neg_one_mul]; rfl
+      unfold PExpr.toPoly
+      rw [evalPolyR_scaleAcc]
+      dsimp only [evalPolyR]
+      rw [zero_add, iha, intCast_neg, intCast_one, ← neg_eq_neg_one_mul]; rfl
   | mul a b iha ihb =>
-      show evalPolyR ctx (pmul a.toPoly b.toPoly) = _
-      rw [evalPolyR_pmul, iha, ihb]; rfl
+      unfold PExpr.toPoly
+      rw [evalPolyR_pmulAcc]
+      dsimp only [evalPolyR]
+      rw [zero_add, iha, ihb]; rfl
   | pow a k iha =>
-      show evalPolyR ctx (ppow a.toPoly k) = _
-      rw [evalPolyR_ppow, iha]; rfl
-
-theorem evalPolyR_insertTerm (ctx : List R) (t : Mono × Int) (p : SPoly) :
-    evalPolyR ctx (insertTerm t p) = evalPolyR ctx (t :: p) := by
-  induction p with
-  | nil => rfl
-  | cons s p ih =>
-      unfold insertTerm
-      split
-      · rename_i hm
-        show intCast (s.2 + t.2) * evalMono ctx s.1 + evalPolyR ctx p =
-          intCast t.2 * evalMono ctx t.1 + (intCast s.2 * evalMono ctx s.1 + evalPolyR ctx p)
-        rw [hm, intCast_add, right_distrib, add_comm (intCast s.2 * _), add_assoc]
-      · show intCast s.2 * evalMono ctx s.1 + evalPolyR ctx (insertTerm t p) =
-          intCast t.2 * evalMono ctx t.1 + (intCast s.2 * evalMono ctx s.1 + evalPolyR ctx p)
-        rw [ih]
-        exact add_left_comm _ _ _
-
-theorem evalPolyR_collect (ctx : List R) (p : SPoly) :
-    evalPolyR ctx (collect p) = evalPolyR ctx p := by
-  induction p with
-  | nil => rfl
-  | cons t p ih =>
-      show evalPolyR ctx (insertTerm t (collect p)) = _
-      rw [evalPolyR_insertTerm]
-      show _ + evalPolyR ctx (collect p) = _
-      rw [ih]; rfl
+      unfold PExpr.toPoly
+      rw [evalPolyR_ppowCol, iha]; rfl
 
 theorem evalPolyR_eq_zero_of_all (ctx : List R) (p : SPoly)
     (h : p.all (fun t => decide (t.2 = 0)) = true) : evalPolyR ctx p = 0 := by
@@ -288,7 +402,7 @@ theorem evalPolyR_eq_zero_of_all (ctx : List R) (p : SPoly)
 theorem PExpr.eq_of_check (ctx : List R) (e1 e2 : PExpr) (h : check e1 e2 = true) :
     e1.denote ctx = e2.denote ctx := by
   have h0 := evalPolyR_eq_zero_of_all ctx _ h
-  rw [evalPolyR_collect, evalPolyR_append, evalPolyR_scale, toPoly_sound, toPoly_sound,
+  rw [evalPolyR_scaleAcc, toPoly_sound, toPoly_sound,
     intCast_neg, intCast_one, ← neg_eq_neg_one_mul, ← sub_eq_add_neg, sub_eq_zero_iff] at h0
   exact h0
 

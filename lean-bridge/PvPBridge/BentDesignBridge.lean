@@ -58,10 +58,10 @@ open BooleanFunction Finset
 section BentHyperplaneLaw
 
 /-- Boolean directional derivative `D_z f (x) = (f x != f (x ⊕ z))` on `Fin m → Bool`, using
-`PvPCore.xorVec` (`x ⊕ z`). -/
+`PvPCore.vecXor` (`x ⊕ z`). -/
 def boolDirDeriv {m : ℕ} (z : Fin m → Bool) (f : (Fin m → Bool) → Bool)
     (x : Fin m → Bool) : Bool :=
-  bne (f x) (f (PvPCore.xorVec x z))
+  bne (f x) (f (PvPCore.vecXor x z))
 
 private theorem boolEquivZMod2_bne (a b : Bool) :
     boolEquivZMod2 (bne a b) = boolEquivZMod2 a + boolEquivZMod2 b := by
@@ -71,41 +71,39 @@ private theorem boolEquivZMod2_and (a b : Bool) :
     boolEquivZMod2 (a && b) = boolEquivZMod2 a * boolEquivZMod2 b := by
   cases a <;> cases b <;> decide
 
-/-- `PvPCore.boolParity` translates under `boolEquivZMod2` to the coordinate sum in `ZMod 2`. -/
+/-- `PvPCore.finXor` translates under `boolEquivZMod2` to the coordinate sum in `ZMod 2`. -/
 theorem boolEquivZMod2_boolParity :
     ∀ {m : ℕ} (g : Fin m → Bool),
-      boolEquivZMod2 (PvPCore.boolParity g) = ∑ i : Fin m, boolEquivZMod2 (g i)
+      boolEquivZMod2 (PvPCore.finXor g) = ∑ i : Fin m, boolEquivZMod2 (g i)
   | 0, _ => rfl
   | m + 1, g => by
-    unfold PvPCore.boolParity PvPCore.finXor
+    unfold PvPCore.finXor
     rw [Fin.sum_univ_castSucc, ← boolEquivZMod2_boolParity (fun j : Fin m => g j.castSucc)]
-    unfold PvPCore.boolParity
     generalize PvPCore.finXor (fun j : Fin m => g j.castSucc) = a
     cases a <;> cases g (Fin.last m) <;> decide
 
-/-- Exact bridge between `PvPCore.dotBool z ω` and `dotProduct` over `ZMod 2` via
+/-- Exact bridge between `PvPCore.bitVecDot z ω` and `dotProduct` over `ZMod 2` via
 `BooleanFunction.boolFunEquivZMod2`. -/
 theorem boolEquivZMod2_dotBool {m : ℕ} (z ω : Fin m → Bool) :
-    boolEquivZMod2 (PvPCore.dotBool z ω) =
+    boolEquivZMod2 (PvPCore.bitVecDot z ω) =
       dotProduct (boolFunEquivZMod2 (Fin m) z) (boolFunEquivZMod2 (Fin m) ω) := by
-  unfold PvPCore.dotBool PvPCore.bitVecDot
-  change boolEquivZMod2 (PvPCore.boolParity (fun i => z i && ω i)) = _
+  unfold PvPCore.bitVecDot
   rw [boolEquivZMod2_boolParity, dotProduct]
   refine Finset.sum_congr rfl fun i _ => ?_
   rw [boolFunEquivZMod2_apply, boolFunEquivZMod2_apply, boolEquivZMod2_and]
 
 theorem dotBool_eq_true_iff_dotProduct_eq_one {m : ℕ} (z ω : Fin m → Bool) :
-    PvPCore.dotBool z ω = true ↔
+    PvPCore.bitVecDot z ω = true ↔
       dotProduct (boolFunEquivZMod2 (Fin m) z) (boolFunEquivZMod2 (Fin m) ω) = 1 := by
   rw [← boolEquivZMod2_dotBool]
-  cases PvPCore.dotBool z ω <;> decide
+  cases PvPCore.bitVecDot z ω <;> decide
 
-/-- `PvPCore.xorVec` corresponds under `boolFunEquivZMod2` to vector addition in `Fin m → ZMod 2`. -/
+/-- `PvPCore.vecXor` corresponds under `boolFunEquivZMod2` to vector addition in `Fin m → ZMod 2`. -/
 theorem boolFunEquivZMod2_xorVec {m : ℕ} (x z : Fin m → Bool) :
-    boolFunEquivZMod2 (Fin m) (PvPCore.xorVec x z) =
+    boolFunEquivZMod2 (Fin m) (PvPCore.vecXor x z) =
       boolFunEquivZMod2 (Fin m) x + boolFunEquivZMod2 (Fin m) z := by
   ext i
-  simp only [boolFunEquivZMod2_apply, PvPCore.xorVec, PvPCore.vecXor, Pi.add_apply]
+  simp only [boolFunEquivZMod2_apply, PvPCore.vecXor, Pi.add_apply]
   cases x i <;> cases z i <;> decide
 
 /-- `boolDirDeriv z f` corresponds under `boolFunEquivZMod2` to `BooleanFunction.firstDeriv`. -/
@@ -117,7 +115,7 @@ theorem boolDirDeriv_toZMod2_eq_firstDeriv {m : ℕ} (z : Fin m → Bool)
         (fun u => boolEquivZMod2 (f ((boolFunEquivZMod2 (Fin m)).symm u))) := by
   ext u
   have hxor :
-      PvPCore.xorVec ((boolFunEquivZMod2 (Fin m)).symm u) z =
+      PvPCore.vecXor ((boolFunEquivZMod2 (Fin m)).symm u) z =
         (boolFunEquivZMod2 (Fin m)).symm (u + boolFunEquivZMod2 (Fin m) z) := by
     apply (boolFunEquivZMod2 (Fin m)).injective
     rw [boolFunEquivZMod2_xorVec, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
@@ -242,11 +240,11 @@ theorem isBentZMod2_iff_forall_ne_zero_walshHadamardInt_firstDeriv_zero {m : ℕ
 
 /-- **Universal Odd-Parity Hyperplane Vanishing on `PaperLib.BooleanFunction`**:
 For any dimension `m : ℕ`, any `f : (Fin m → Bool) → Bool` (bent or not), and any `z, ω` with
-`PvPCore.dotBool z ω = true` (`z · ω = 1 mod 2`),
+`PvPCore.bitVecDot z ω = true` (`z · ω = 1 mod 2`),
 `BooleanFunction.walshHadamardTransform (boolDirDeriv z f) ω = 0`. -/
 theorem walshHadamardTransform_boolDirDeriv_eq_zero_of_dotBool {m : ℕ}
     (f : (Fin m → Bool) → Bool) {z ω : Fin m → Bool}
-    (hzω : PvPCore.dotBool z ω = true) :
+    (hzω : PvPCore.bitVecDot z ω = true) :
     walshHadamardTransform (boolDirDeriv z f) ω = 0 := by
   have hdot : dotProduct (boolFunEquivZMod2 (Fin m) z) (boolFunEquivZMod2 (Fin m) ω) = 1 :=
     (dotBool_eq_true_iff_dotProduct_eq_one z ω).mp hzω
@@ -301,11 +299,11 @@ theorem isBentFunction_iff_forall_ne_zero_walshHadamardTransform_boolDirDeriv_ze
 /-- **Combined Universal Bent Directional-Derivative Hyperplane Vanishing Theorem**:
 For any `m : ℕ`, any bent function `f : (Fin m → Bool) → Bool` (`IsBentFunction f`), and any
 nonzero shift `z ≠ 0`, `walshHadamardTransform (boolDirDeriv z f) ω = 0` whenever EITHER
-`PvPCore.dotBool z ω = true` (`z · ω = 1`) OR `ω = 0`. -/
+`PvPCore.bitVecDot z ω = true` (`z · ω = 1`) OR `ω = 0`. -/
 theorem bent_boolDirDeriv_walsh_vanishes_hyperplane_and_zero {m : ℕ}
     {f : (Fin m → Bool) → Bool} (hf : IsBentFunction f)
     {z ω : Fin m → Bool} (hz : z ≠ (fun _ => false))
-    (hω : PvPCore.dotBool z ω = true ∨ ω = (fun _ => false)) :
+    (hω : PvPCore.bitVecDot z ω = true ∨ ω = (fun _ => false)) :
     walshHadamardTransform (boolDirDeriv z f) ω = 0 := by
   rcases hω with hodd | rfl
   · exact walshHadamardTransform_boolDirDeriv_eq_zero_of_dotBool f hodd

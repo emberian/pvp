@@ -11,13 +11,6 @@ import PvPCore.GoldenTL
 
 namespace PvPCore
 
-/-- `0 ≤ a * a` over `Int`. -/
-theorem int_mul_self_nonneg (a : Int) : 0 ≤ a * a := by
-  rcases Int.le_total 0 a with h | h
-  · exact Int.mul_nonneg h h
-  · have := Int.mul_nonneg (Int.neg_nonneg_of_nonpos h) (Int.neg_nonneg_of_nonpos h)
-    rwa [Int.neg_mul_neg] at this
-
 /-- Exact element `a + b * phi` in the golden integer ring `Z[phi]`,
     where `phi = (1 + sqrt(5))/2` satisfies `phi^2 = phi + 1`. -/
 structure ZPhi where
