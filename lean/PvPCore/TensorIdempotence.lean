@@ -868,7 +868,7 @@ theorem grid2D_balanced_cut_lower_bound {K : Nat} (hK : 1 ≤ K) :
 theorem matchgate_1D_vs_grid_2D_crossing_synthesis {R : Type} [LinearOrderedCommRing R]
     {K : Nat} (hK : 1 ≤ K) :
     IsMatchgate (fSWAP (R := R)) ∧
-    (¬ IsMatchgate (bosonicSWAP (R := R)) ∧ ¬ IsMatchgate (czGate4 (R := R))) ∧
+    (¬ IsMatchgate (swap4Mat (R := R)) ∧ ¬ IsMatchgate (cz4Mat (R := R))) ∧
     lineCutCount (prefixCut1D (N := (2 * K) * (2 * K)) (2 * K * K - 1)) = 1 ∧
     (∀ S : GridSite (2 * K) → Bool, gridCard S = 2 * K * K → K ≤ gridCutCount S) :=
   ⟨(fswap_is_matchgate (R := R)).2.2,

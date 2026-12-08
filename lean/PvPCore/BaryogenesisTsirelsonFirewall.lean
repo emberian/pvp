@@ -1593,13 +1593,13 @@ open CommRingOps
 
 /-- `-45°`-rotated Bob observable `K = (Z - X)/sqrt(2)` over `DyadicQ`. -/
 def btf_bobK2 : Mat 2 2 DyadicQ :=
-  matScale DyadicQ.invSqrt2 (matSub pauliZ2Q (pauliX2R (R := DyadicQ)))
+  matScale DyadicQ.invSqrt2 (matSub pauliZ2Q (pauliXMat (R := DyadicQ)))
 
 /-- Explicit `4 × 4` two-qubit Tsirelson observables `A_0 = Z ⊗ I`, `A_1 = X ⊗ I`,
     `B_0 = I ⊗ (Z+X)/√2`, `B_1 = I ⊗ (Z-X)/√2` over `DyadicQ`, built directly from
-    `WAYCatalytic.{pauliZ2Q, pauliX2R, hadamard2Q}`. -/
+    `WAYCatalytic.{pauliZ2Q, pauliXMat, hadamard2Q}`. -/
 def btf_bellA0 : Mat 4 4 DyadicQ := rectMatKron pauliZ2Q (matId 2)
-def btf_bellA1 : Mat 4 4 DyadicQ := rectMatKron (pauliX2R (R := DyadicQ)) (matId 2)
+def btf_bellA1 : Mat 4 4 DyadicQ := rectMatKron (pauliXMat (R := DyadicQ)) (matId 2)
 def btf_bellB0 : Mat 4 4 DyadicQ := rectMatKron (matId 2) hadamard2Q
 def btf_bellB1 : Mat 4 4 DyadicQ := rectMatKron (matId 2) btf_bobK2
 

@@ -135,25 +135,6 @@ theorem phaseT_normSq : normSq phaseT = 1 := by
 /-- Single-qubit identity `I_2 ∈ U(2, Z[1/sqrt(2), i])`. -/
 def cI2 : CMat 2 2 := matId 2
 
-/-- Single-qubit Pauli `X_2 ∈ U(2, Z[1/sqrt(2), i])`. -/
-def cX2 : CMat 2 2 := fun i j =>
-  if i.val + j.val = 1 then 1 else 0
-
-/-- Single-qubit Pauli `Z_2 ∈ U(2, Z[1/sqrt(2), i])`. -/
-def cZ2 : CMat 2 2 := fun i j =>
-  match i.val, j.val with
-  | 0, 0 => 1
-  | 1, 1 => -1
-  | _, _ => 0
-
-/-- Single-qubit Hadamard `H_2 = (1/sqrt(2)) [[1, 1], [1, -1]] ∈ U(2, Z[1/sqrt(2), i])`. -/
-def cH2 : CMat 2 2 := fun i j =>
-  match i.val, j.val with
-  | 0, 0 => ofReal DyadicQ.invSqrt2
-  | 0, 1 => ofReal DyadicQ.invSqrt2
-  | 1, 0 => ofReal DyadicQ.invSqrt2
-  | _, _ => ofReal (-DyadicQ.invSqrt2)
-
 /-- Single-qubit `T` gate `T_2 = diag(1, (1 + i)/sqrt(2)) ∈ U(2, Z[1/sqrt(2), i])`. -/
 def cT2 : CMat 2 2 := fun i j =>
   match i.val, j.val with
@@ -162,7 +143,7 @@ def cT2 : CMat 2 2 := fun i j =>
   | _, _ => 0
 
 /-- Controlled Pauli `X^b` (`I_2` for `false`, `X_2` for `true`). -/
-def cX2Pow (b : Bool) : CMat 2 2 := if b then cX2 else cI2
+def cX2Pow (b : Bool) : CMat 2 2 := if b then pauliXMat else cI2
 
 /-- Phase `i^b` (`1` for `false`, `i` for `true`). -/
 def cPhaseI (b : Bool) : ComplexPair DyadicQ := if b then cImag else 1
@@ -172,13 +153,13 @@ theorem cPhaseI_normSq (b : Bool) : normSq (cPhaseI b) = 1 := by
 
 theorem cI2_unitary : IsUnitaryMat cI2 := isUnitaryMat_id 2
 
-theorem cX2_unitary : IsUnitaryMat cX2 := by
+theorem cX2_unitary : IsUnitaryMat (pauliXMat : CMat 2 2) := by
   constructor <;> (funext i j; revert i j; decide)
 
-theorem cZ2_unitary : IsUnitaryMat cZ2 := by
+theorem cZ2_unitary : IsUnitaryMat (pauliZMat : CMat 2 2) := by
   constructor <;> (funext i j; revert i j; decide)
 
-theorem cH2_unitary : IsUnitaryMat cH2 := by
+theorem cH2_unitary : IsUnitaryMat (symHadamard2Mat (ComplexPair.ofReal DyadicQ.invSqrt2)) := by
   constructor <;> (funext i j; revert i j; decide)
 
 theorem cT2_unitary : IsUnitaryMat cT2 := by
@@ -189,20 +170,20 @@ theorem cX2Pow_unitary (b : Bool) : IsUnitaryMat (cX2Pow b) := by
   · exact cI2_unitary
   · exact cX2_unitary
 
-theorem cX2_mul_cX2Pow (b : Bool) : matMul cX2 (cX2Pow b) = cX2Pow (!b) := by
+theorem cX2_mul_cX2Pow (b : Bool) : matMul pauliXMat (cX2Pow b) = cX2Pow (!b) := by
   cases b <;> (funext i j; revert i j; decide)
 
 /-- **1-Qubit Clifford+T `AND` Commutator (`cliffordT_1qubit_and_commutator`)**:
     For all `x1, x2 : Bool`,
     `H_2 [X_2^{x1}, T_2 X_2^{x2} T_2†] H_2 = i^{x1 && x2} • X_2^{x1 && x2}`. -/
 theorem cliffordT_1qubit_and_commutator (x1 x2 : Bool) :
-    matMul (matMul cH2 (cmatComm (cX2Pow x1) (matMul (matMul cT2 (cX2Pow x2)) (cAdjoint cT2)))) cH2 =
+    matMul (matMul (symHadamard2Mat (ComplexPair.ofReal DyadicQ.invSqrt2)) (cmatComm (cX2Pow x1) (matMul (matMul cT2 (cX2Pow x2)) (cAdjoint cT2)))) (symHadamard2Mat (ComplexPair.ofReal DyadicQ.invSqrt2)) =
       matScale (cPhaseI (x1 && x2)) (cX2Pow (x1 && x2)) := by
   cases x1 <;> cases x2 <;> (funext i j; revert i j; decide)
 
 /-- Root phase-kickback commutator: `[X_2^b, Z_2] = (-1)^b • I_2`. -/
 theorem cmatComm_cX2Pow_cZ2 (b : Bool) :
-    cmatComm (cX2Pow b) cZ2 = matScale (cSign b) cI2 := by
+    cmatComm (cX2Pow b) pauliZMat = matScale (cSign b) cI2 := by
   cases b <;> (funext i j; revert i j; decide)
 
 /-- Arbitrary-depth De Morgan Boolean formula over `n` input variables (capturing `NC^1`). -/
@@ -264,15 +245,15 @@ theorem DeMorganFormula.queryCount_le_four_pow_depth {n : Nat} (F : DeMorganForm
 def evalCliffordTTree {n : Nat} : DeMorganFormula n → (Fin n → Bool) → CMat 2 2
   | .const b, _ => cX2Pow b
   | .var i, x => cX2Pow (x i)
-  | .not F, x => matMul cX2 (evalCliffordTTree F x)
+  | .not F, x => matMul pauliXMat (evalCliffordTTree F x)
   | .and F1 F2, x =>
       let A := evalCliffordTTree F1 x
       let B := matMul (matMul cT2 (evalCliffordTTree F2 x)) (cAdjoint cT2)
-      matMul (matMul cH2 (cmatComm A B)) cH2
+      matMul (matMul (symHadamard2Mat (ComplexPair.ofReal DyadicQ.invSqrt2)) (cmatComm A B)) (symHadamard2Mat (ComplexPair.ofReal DyadicQ.invSqrt2))
   | .or F1 F2, x =>
-      let A := matMul cX2 (evalCliffordTTree F1 x)
-      let B := matMul (matMul cT2 (matMul cX2 (evalCliffordTTree F2 x))) (cAdjoint cT2)
-      matMul cX2 (matMul (matMul cH2 (cmatComm A B)) cH2)
+      let A := matMul pauliXMat (evalCliffordTTree F1 x)
+      let B := matMul (matMul cT2 (matMul pauliXMat (evalCliffordTTree F2 x))) (cAdjoint cT2)
+      matMul pauliXMat (matMul (matMul (symHadamard2Mat (ComplexPair.ofReal DyadicQ.invSqrt2)) (cmatComm A B)) (symHadamard2Mat (ComplexPair.ofReal DyadicQ.invSqrt2)))
 
 /-- Exact computable global scalar phase `γ(F, x) ∈ {1, i}` produced by `evalCliffordTTree F x`. -/
 def evalCliffordTPhase {n : Nat} : DeMorganFormula n → (Fin n → Bool) → ComplexPair DyadicQ
@@ -335,15 +316,15 @@ theorem evalCliffordTTree_unitary {n : Nat} (F : DeMorganFormula n) (x : Fin n �
     as the coherent phase flip `|ψ⟩ ↦ (-1)^{F(x)} |ψ⟩` on every unknown 1-qubit catalyst state
     using `s = 0` clean qubits and `c = 1` catalytic qubit (in `≤ 2 · 4^{depth F}` queries). -/
 theorem zero_clean_qubit_nc1_phase_oracle {n : Nat} (F : DeMorganFormula n) (x : Fin n → Bool) :
-    cmatComm (evalCliffordTTree F x) cZ2 = matScale (cSign (F.eval x)) cI2 := by
+    cmatComm (evalCliffordTTree F x) pauliZMat = matScale (cSign (F.eval x)) cI2 := by
   rw [evalCliffordTTree_correct]
   have h1 : normSq (1 : ComplexPair DyadicQ) = 1 := by decide
-  rw [show cZ2 = matScale (1 : ComplexPair DyadicQ) cZ2 from (matScale_one cZ2).symm]
+  rw [show pauliZMat = matScale (1 : ComplexPair DyadicQ) pauliZMat from (matScale_one pauliZMat).symm]
   rw [cmatComm_scale_both_normSq _ _ _ _ (evalCliffordTPhase_unit F x) h1, cmatComm_cX2Pow_cZ2]
 
 theorem zero_clean_qubit_nc1_phase_oracle_unitary {n : Nat}
     (F : DeMorganFormula n) (x : Fin n → Bool) :
-    IsUnitaryMat (cmatComm (evalCliffordTTree F x) cZ2) :=
+    IsUnitaryMat (cmatComm (evalCliffordTTree F x) pauliZMat) :=
   isUnitaryMat_cmatComm (evalCliffordTTree_unitary F x) cZ2_unitary
 
 end CliffordTOracle
@@ -2675,14 +2656,12 @@ theorem abqcl_dqck_trace_eq_average_dqc1_pauli_traces (inv2 : R) (h2 : inv2 + in
 
 /-! #### One-Clean-Qubit Hadamard Test -/
 
-/-- Single-qubit `X`, `|0⟩⟨0|`, `|1⟩⟨1|`, and `|+⟩⟨+| = inv2 · J_2`. -/
-def abqcl_X2 : Mat 2 2 R := fun i j => if i = j then 0 else 1
-def abqcl_P0 : Mat 2 2 R := fun i j => if i.val = 0 ∧ j.val = 0 then 1 else 0
+/-- Unnormalized plus-state projector `|+⟩⟨+| = inv2 · J_2`. -/
 def abqcl_plusProj (inv2 : R) : Mat 2 2 R := fun _ _ => inv2
 
 /-- Controlled-`V`: `|0⟩⟨0| ⊗ I + |1⟩⟨1| ⊗ V`. -/
 def abqcl_ctrl {N : Nat} (V : Mat N N R) : Mat (2 * N) (2 * N) R :=
-  matAdd (rectMatKron abqcl_P0 (matId N)) (rectMatKron proj1 V)
+  matAdd (rectMatKron proj0Mat (matId N)) (rectMatKron proj1Mat V)
 
 /-- **One-Clean-Qubit Hadamard Test (`abqcl_dqc1_hadamard_test_trace`)**: preparing
     `|+⟩⟨+| ⊗ I_N`, applying controlled-`V`, and measuring `X ⊗ I_N` yields exactly `Tr(V)`:
@@ -2690,28 +2669,28 @@ def abqcl_ctrl {N : Nat} (V : Mat N N R) : Mat (2 * N) (2 * N) R :=
     `inv2 + inv2 = 1` (real circuits; the unitary version reads off `Re Tr V`). -/
 theorem abqcl_dqc1_hadamard_test_trace (inv2 : R) (h2 : inv2 + inv2 = 1) {N : Nat}
     (V : Mat N N R) :
-    matTrace (matMul (rectMatKron abqcl_X2 (matId N))
+    matTrace (matMul (rectMatKron pauliXMat (matId N))
       (matMul (matMul (abqcl_ctrl V) (rectMatKron (abqcl_plusProj inv2) (matId N)))
         (transpose (abqcl_ctrl V)))) = matTrace V := by
   unfold abqcl_ctrl
   rw [transpose_matAdd, rectMatKron_transpose, rectMatKron_transpose]
   simp only [matMul_add_left, matMul_add_right, rectMatKron_mul, matTrace_add, matTrace_rectMatKron]
   simp only [matMul_id_left, matMul_id_right, transpose_matId]
-  have t00 : matTrace (matMul abqcl_X2 (matMul (matMul abqcl_P0 (abqcl_plusProj inv2))
-      (transpose abqcl_P0))) = (0 : R) := by
-    simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P0, abqcl_plusProj, transpose]
+  have t00 : matTrace (matMul pauliXMat (matMul (matMul proj0Mat (abqcl_plusProj inv2))
+      (transpose proj0Mat))) = (0 : R) := by
+    simp [matTrace, matMul, finSum, pauliXMat, proj0Mat, abqcl_plusProj, transpose]
     poly_ring_r
-  have t01 : matTrace (matMul abqcl_X2 (matMul (matMul abqcl_P0 (abqcl_plusProj inv2))
-      (transpose proj1))) = inv2 := by
-    simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P0, proj1, abqcl_plusProj, transpose]
+  have t01 : matTrace (matMul pauliXMat (matMul (matMul proj0Mat (abqcl_plusProj inv2))
+      (transpose proj1Mat))) = inv2 := by
+    simp [matTrace, matMul, finSum, pauliXMat, proj0Mat, proj1Mat, abqcl_plusProj, transpose]
     poly_ring_r
-  have t10 : matTrace (matMul abqcl_X2 (matMul (matMul proj1 (abqcl_plusProj inv2))
-      (transpose abqcl_P0))) = inv2 := by
-    simp [matTrace, matMul, finSum, abqcl_X2, abqcl_P0, proj1, abqcl_plusProj, transpose]
+  have t10 : matTrace (matMul pauliXMat (matMul (matMul proj1Mat (abqcl_plusProj inv2))
+      (transpose proj0Mat))) = inv2 := by
+    simp [matTrace, matMul, finSum, pauliXMat, proj0Mat, proj1Mat, abqcl_plusProj, transpose]
     poly_ring_r
-  have t11 : matTrace (matMul abqcl_X2 (matMul (matMul proj1 (abqcl_plusProj inv2))
-      (transpose proj1))) = (0 : R) := by
-    simp [matTrace, matMul, finSum, abqcl_X2, proj1, abqcl_plusProj, transpose]
+  have t11 : matTrace (matMul pauliXMat (matMul (matMul proj1Mat (abqcl_plusProj inv2))
+      (transpose proj1Mat))) = (0 : R) := by
+    simp [matTrace, matMul, finSum, pauliXMat, proj1Mat, abqcl_plusProj, transpose]
     poly_ring_r
   rw [t00, t01, t10, t11]
   have htr : matTrace (transpose V) = matTrace V := rfl
@@ -3768,87 +3747,32 @@ theorem abqcl_fin2_cases (i : Fin 2) : i = 0 ∨ i = 1 := by
   | 0 => exact Or.inl rfl
   | 1 => exact Or.inr rfl
 
-/-- Real Hadamard `H = s · [[1, 1], [1, -1]]`, where `s` plays the role of `1/√2`. -/
-def abqcl_had2 (s : R) : Mat 2 2 R := fun i j => if i.val = 1 ∧ j.val = 1 then -s else s
-
-theorem abqcl_had2_symm (s : R) : transpose (abqcl_had2 s) = abqcl_had2 s := by
-  funext i j
-  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;> rfl
-
-theorem abqcl_had2_sq (inv2 s : R) (h2 : inv2 + inv2 = 1) (hs : s * s = inv2) :
-    matMul (abqcl_had2 s) (abqcl_had2 s) = matId 2 := by
-  funext i j
-  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
-    simp [matMul, finSum, abqcl_had2, matId]
-  all_goals first | (rw [← h2, ← hs]; poly_ring_r) | poly_ring_r
-
 theorem abqcl_had2_orth (inv2 s : R) (h2 : inv2 + inv2 = 1) (hs : s * s = inv2) :
-    IsOrthogonalMat (abqcl_had2 s) := by
-  refine ⟨?_, ?_⟩ <;> rw [abqcl_had2_symm, abqcl_had2_sq inv2 s h2 hs]
+    IsOrthogonalMat (symHadamard2Mat s) := by
+  exact symHadamard2Mat_orthogonal s (by rw [hs, h2])
 
 theorem abqcl_matKron_add_left {a b c d : Nat} (A B : Mat a b R) (C : Mat c d R) :
     matAdd (rectMatKron A C) (rectMatKron B C) = rectMatKron (matAdd A B) C := by
   apply mat_prod_ext; intro i τ1 j τ2
   simp only [matAdd, rectMatKron_encode]; exact (right_distrib _ _ _).symm
 
-theorem abqcl_matKron_zero_left {a b c d : Nat} (C : Mat c d R) :
-    rectMatKron (fun _ _ => (0 : R) : Mat a b R) C = fun _ _ => 0 := by
-  funext i j; simp only [rectMatKron]; exact zero_mul _
-
-theorem abqcl_matAdd_zero_right {a b : Nat} (A : Mat a b R) : matAdd A (fun _ _ => 0) = A := by
-  funext i j; exact add_zero _
-
-theorem abqcl_matAdd_zero_left {a b : Nat} (A : Mat a b R) : matAdd (fun _ _ => 0) A = A := by
-  funext i j; exact zero_add _
-
-theorem abqcl_P0_mul_P0 : matMul (abqcl_P0 (R := R)) abqcl_P0 = abqcl_P0 := by
-  funext i j
-  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
-    simp [matMul, finSum, abqcl_P0] <;> poly_ring_r
-
-theorem abqcl_P1_mul_P1 : matMul (proj1 (R := R)) proj1 = proj1 := by
-  funext i j
-  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
-    simp [matMul, finSum, proj1] <;> poly_ring_r
-
-theorem abqcl_P0_mul_P1 : matMul (abqcl_P0 (R := R)) proj1 = fun _ _ => 0 := by
-  funext i j
-  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
-    simp [matMul, finSum, abqcl_P0, proj1] <;> poly_ring_r
-
-theorem abqcl_P1_mul_P0 : matMul (proj1 (R := R)) abqcl_P0 = fun _ _ => 0 := by
-  funext i j
-  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
-    simp [matMul, finSum, abqcl_P0, proj1] <;> poly_ring_r
-
-theorem abqcl_P0_add_P1 : matAdd (abqcl_P0 (R := R)) proj1 = matId 2 := by
-  funext i j
-  rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;>
-    simp [matAdd, abqcl_P0, proj1, matId] <;> poly_ring_r
-
 theorem abqcl_ctrl_mul {N : Nat} (W X : Mat N N R) :
     matMul (abqcl_ctrl W) (abqcl_ctrl X) = abqcl_ctrl (matMul W X) := by
   unfold abqcl_ctrl
   rw [matMul_add_left, matMul_add_right, matMul_add_right, rectMatKron_mul, rectMatKron_mul, rectMatKron_mul,
-    rectMatKron_mul, abqcl_P0_mul_P0, abqcl_P0_mul_P1, abqcl_P1_mul_P0, abqcl_P1_mul_P1,
-    abqcl_matKron_zero_left, abqcl_matKron_zero_left, abqcl_matAdd_zero_right,
-    abqcl_matAdd_zero_left, matMul_id_left]
+    rectMatKron_mul, proj0Mat_mul_self, proj0Mat_mul_proj1Mat, proj1Mat_mul_proj0Mat, proj1Mat_mul_self]
+  rw [rectMatKron_zero_left, rectMatKron_zero_left, matAdd_zero_right,
+    matAdd_zero_left, matMul_id_left]
 
 theorem abqcl_transpose_ctrl {N : Nat} (W : Mat N N R) :
     transpose (abqcl_ctrl W) = abqcl_ctrl (transpose W) := by
   unfold abqcl_ctrl
-  rw [transpose_matAdd, rectMatKron_transpose, rectMatKron_transpose, transpose_matId]
-  have h0 : transpose (abqcl_P0 (R := R)) = abqcl_P0 := by
-    funext i j
-    rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;> rfl
-  have h1 : transpose (proj1 (R := R)) = proj1 := by
-    funext i j
-    rcases abqcl_fin2_cases i with rfl | rfl <;> rcases abqcl_fin2_cases j with rfl | rfl <;> rfl
-  rw [h0, h1]
+  rw [transpose_matAdd, rectMatKron_transpose, rectMatKron_transpose, transpose_matId,
+    proj0Mat_transpose, proj1Mat_transpose]
 
 theorem abqcl_ctrl_id (N : Nat) : abqcl_ctrl (matId N : Mat N N R) = matId (2 * N) := by
   unfold abqcl_ctrl
-  rw [abqcl_matKron_add_left, abqcl_P0_add_P1, rectMatKron_id]
+  rw [abqcl_matKron_add_left, proj0Mat_add_proj1Mat, rectMatKron_id]
 
 theorem abqcl_ctrl_orth {N : Nat} {W : Mat N N R} (hW : IsOrthogonalMat W) :
     IsOrthogonalMat (abqcl_ctrl W) := by
@@ -3866,8 +3790,8 @@ theorem abqcl_matNeg_orth {N : Nat} {V : Mat N N R} (hV : IsOrthogonalMat V) :
 
 /-- One-ancilla LCU unitary `U_LCU = (H ⊗ I) (|0⟩⟨0| ⊗ I + |1⟩⟨1| ⊗ (-V)) (H ⊗ I)`. -/
 def abqcl_lcu {N : Nat} (s : R) (V : Mat N N R) : Mat (2 * N) (2 * N) R :=
-  matMul (rectMatKron (abqcl_had2 s) (matId N))
-    (matMul (abqcl_ctrl (matNeg V)) (rectMatKron (abqcl_had2 s) (matId N)))
+  matMul (rectMatKron (symHadamard2Mat s) (matId N))
+    (matMul (abqcl_ctrl (matNeg V)) (rectMatKron (symHadamard2Mat s) (matId N)))
 
 /-- Environment-`|e0⟩` block `S = (⟨e0| ⊗ I) V (|e0⟩ ⊗ I)` of a Stinespring dilation. -/
 def abqcl_stinespringBlock {De Ds : Nat} (V : Mat (De * Ds) (De * Ds) R) (e0 : Fin De) :
@@ -3876,8 +3800,8 @@ def abqcl_stinespringBlock {De Ds : Nat} (V : Mat (De * Ds) (De * Ds) R) (e0 : F
 
 theorem abqcl_lcu_eq {N : Nat} (s : R) (V : Mat N N R) :
     abqcl_lcu s V =
-      matAdd (rectMatKron (matMul (abqcl_had2 s) (matMul abqcl_P0 (abqcl_had2 s))) (matId N))
-        (rectMatKron (matMul (abqcl_had2 s) (matMul proj1 (abqcl_had2 s))) (matNeg V)) := by
+      matAdd (rectMatKron (matMul (symHadamard2Mat s) (matMul proj0Mat (symHadamard2Mat s))) (matId N))
+        (rectMatKron (matMul (symHadamard2Mat s) (matMul proj1Mat (symHadamard2Mat s))) (matNeg V)) := by
   unfold abqcl_lcu abqcl_ctrl
   rw [matMul_add_left, matMul_add_right, rectMatKron_mul, rectMatKron_mul, rectMatKron_mul, rectMatKron_mul,
     matMul_id_left, matMul_id_left, matMul_id_right, matMul_id_left]
@@ -3889,10 +3813,10 @@ theorem abqcl_lcu_block_zero (inv2 s : R) (hs : s * s = inv2) {N : Nat} (V : Mat
       inv2 * (matId N x y - V x y) := by
   rw [abqcl_lcu_eq]
   simp only [matAdd, rectMatKron_encode, matNeg]
-  have e0 : matMul (abqcl_had2 s) (matMul abqcl_P0 (abqcl_had2 s)) (0 : Fin 2) (0 : Fin 2) = inv2 := by
-    simp [matMul, finSum, abqcl_had2, abqcl_P0]; rw [← hs]; poly_ring_r
-  have e1 : matMul (abqcl_had2 s) (matMul proj1 (abqcl_had2 s)) (0 : Fin 2) (0 : Fin 2) = inv2 := by
-    simp [matMul, finSum, abqcl_had2, proj1]; rw [← hs]; poly_ring_r
+  have e0 : matMul (symHadamard2Mat s) (matMul proj0Mat (symHadamard2Mat s)) (0 : Fin 2) (0 : Fin 2) = inv2 := by
+    simp [matMul, finSum, symHadamard2Mat_eq_match, proj0Mat]; rw [← hs]; poly_ring_r
+  have e1 : matMul (symHadamard2Mat s) (matMul proj1Mat (symHadamard2Mat s)) (0 : Fin 2) (0 : Fin 2) = inv2 := by
+    simp [matMul, finSum, symHadamard2Mat_eq_match, proj1Mat]; rw [← hs]; poly_ring_r
   rw [e0, e1]; poly_ring_r
 
 /-- **Stinespring LCU Block Encoding (`abqcl_stinespring_lcu_block_encoding_unitary_and_exact`)**:
@@ -3930,7 +3854,7 @@ variable {R : Type} [LinearOrderedCommRing R]
     `HTest(W, mask) = Tr((X ⊗ I) · C_V (|+⟩⟨+| ⊗ I) C_V^T)`. -/
 def abqcl_htest (inv2 : R) {k c : Nat} (W : Mat (2 ^ k * 2 ^ c) (2 ^ k * 2 ^ c) R)
     (mask : Fin k → Bool) : R :=
-  matTrace (matMul (rectMatKron abqcl_X2 (matId (2 ^ k * 2 ^ c)))
+  matTrace (matMul (rectMatKron pauliXMat (matId (2 ^ k * 2 ^ c)))
     (matMul (matMul (abqcl_ctrl (matMul (rectMatKron (abqcl_zMask k mask) (matId (2 ^ c))) W))
         (rectMatKron (abqcl_plusProj inv2) (matId (2 ^ k * 2 ^ c))))
       (transpose (abqcl_ctrl (matMul (rectMatKron (abqcl_zMask k mask) (matId (2 ^ c))) W)))))

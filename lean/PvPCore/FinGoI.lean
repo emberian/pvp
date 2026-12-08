@@ -115,11 +115,11 @@ def interfU11 : Mat 4 4 Dyadic := fun i j =>
 
 /-- External -> Stage 0 (`0..1`) via `H`. -/
 def interfU12 : Mat 4 2 Dyadic := fun i j =>
-  if h : i.val < 2 then hadamard2 ⟨i.val, h⟩ j else Dyadic.zero
+  if h : i.val < 2 then (symHadamard2Mat Dyadic.invSqrt2) ⟨i.val, h⟩ j else Dyadic.zero
 
 /-- Stage 1 (`2..3`) -> External via `H`. -/
 def interfU21 : Mat 2 4 Dyadic := fun i j =>
-  if h : 2 ≤ j.val then hadamard2 i ⟨j.val - 2, by omega⟩ else Dyadic.zero
+  if h : 2 ≤ j.val then (symHadamard2Mat Dyadic.invSqrt2) i ⟨j.val - 2, by omega⟩ else Dyadic.zero
 
 /-- No direct external-to-external bypass. -/
 def interfU22 : Mat 2 2 Dyadic := matZero 2 2
@@ -573,7 +573,7 @@ theorem execGoI_subPerm_dyadic_sde_zero {d e : Nat}
 /-- Explicit `4 × 4` orthogonal Hadamard-interferometer conduct `U_Q = [[0, H], [H, 0]]`
     (1-query port signature: `d_int = 2`, `d_ext = 2`). -/
 def uDeutschQ : Mat (2 + 2) (2 + 2) Dyadic :=
-  blockMat (matZero 2 2) hadamard2 hadamard2 (matZero 2 2)
+  blockMat (matZero 2 2) (symHadamard2Mat Dyadic.invSqrt2) (symHadamard2Mat Dyadic.invSqrt2) (matZero 2 2)
 
 theorem uDeutschQ_orthogonal :
     MatEquiv (matMul (transpose uDeutschQ) uDeutschQ) (matId 4) := by
@@ -588,7 +588,7 @@ theorem uDeutschQ_on_I2 :
 /-- 1-query execution of `U_Q` on `A_- = Z` produces `X` (`|0> |-> |1>`). -/
 theorem uDeutschQ_on_Z :
     MatEquiv (execGoI (block11 uDeutschQ) (block12 uDeutschQ)
-                      (block21 uDeutschQ) (block22 uDeutschQ) pauliZ2 1) pauliX2 := by
+                      (block21 uDeutschQ) (block22 uDeutschQ) pauliZMat 1) pauliXMat := by
   decide
 
 /-- Certified Born probability separation on input `|0>`:
@@ -597,7 +597,7 @@ theorem uDeutschQ_separates_I2_vs_Z_1q :
     let exPlus := execGoI (block11 uDeutschQ) (block12 uDeutschQ)
                           (block21 uDeutschQ) (block22 uDeutschQ) (matId 2) 1
     let exMinus := execGoI (block11 uDeutschQ) (block12 uDeutschQ)
-                           (block21 uDeutschQ) (block22 uDeutschQ) pauliZ2 1
+                           (block21 uDeutschQ) (block22 uDeutschQ) pauliZMat 1
     (exPlus 0 0 * exPlus 0 0 ≈ Dyadic.one) ∧
     (exPlus 1 0 * exPlus 1 0 ≈ Dyadic.zero) ∧
     (exMinus 0 0 * exMinus 0 0 ≈ Dyadic.zero) ∧

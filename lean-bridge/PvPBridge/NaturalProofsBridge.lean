@@ -118,7 +118,7 @@ theorem phaseEmbed_ipr4Sum_and_deficitM4 {n : ℕ} (f : BooleanFunction n) :
     PvPCore.ipr4Sum (phaseEmbed f) = (2 ^ n : ℤ) ∧
     PvPCore.deficitM4 (phaseEmbed f) = 0 := by
   have hipr : PvPCore.ipr4Sum (phaseEmbed f) = (2 ^ n : ℤ) := by
-    unfold PvPCore.ipr4Sum
+    unfold PvPCore.ipr4Sum PvPCore.motifM4
     rw [pvp_finSum_eq_univ_sum]
     have hrow : ∀ i : Fin (2 ^ n),
         PvPCore.finSum (fun j : Fin (2 ^ n) =>

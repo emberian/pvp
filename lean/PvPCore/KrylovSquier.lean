@@ -829,8 +829,8 @@ end Generic
 
 /-! #### Instances: orthogonal `Z[1/sqrt 2]` circuits (Hadamard) and a Fibonacci braid gate -/
 
-/-- Circuits of orthogonal `Dyadic` gates (`Uᵀ U ≈ U Uᵀ ≈ I`), such as `hadamard2`, `cnot4`,
-    `toffoli8`, read in `DyadicQ = Z[1/sqrt 2]`: the Krylov vectors of the history-conjugated
+/-- Circuits of orthogonal `Dyadic` gates (`Uᵀ U ≈ U Uᵀ ≈ I`), such as `(symHadamard2Mat Dyadic.invSqrt2)`, `cnot4Mat`,
+    `toffoli8Mat`, read in `DyadicQ = Z[1/sqrt 2]`: the Krylov vectors of the history-conjugated
     clock-data matrix are `W u` with `u` in the two-projector clock span. -/
 theorem fk_orthogonal_dyadic_circuit_krylov_invariant (T : Nat) {N : Nat} (hN : 0 < N)
     (U : Fin T → Mat N N Dyadic)
@@ -850,10 +850,10 @@ theorem fk_orthogonal_dyadic_circuit_krylov_invariant (T : Nat) {N : Nat} (hN : 
   · rw [← DyadicQ.matMk_matMul, ← DyadicQ.matMk_matId, DyadicQ.matMk_eq_iff]
     exact hOrthL g
 
-theorem proj1_sq {R : Type} [CommRingOps R] : matMul (proj1 : Mat 2 2 R) proj1 = matScale 1 proj1 := by
+theorem proj1_sq {R : Type} [CommRingOps R] : matMul (proj1Mat : Mat 2 2 R) proj1Mat = matScale 1 proj1Mat := by
   rw [matScale_one]
   funext i j
-  simp only [matMul, finSum, proj1]
+  simp only [matMul, finSum, proj1Mat]
   match i, j with
   | ⟨0, _⟩, ⟨0, _⟩ => simp [mul_zero, zero_add]
   | ⟨0, _⟩, ⟨1, _⟩ => simp [mul_zero, zero_mul, zero_add]
@@ -867,17 +867,17 @@ theorem proj1_sq {R : Type} [CommRingOps R] : matMul (proj1 : Mat 2 2 R) proj1 =
 theorem fk_hadamard_circuit_krylov_invariant (T : Nat)
     (M_clock : Mat (T + 1) (T + 1) DyadicQ) (β_in γ : DyadicQ) (k : Nat) :
     ∃ u : Fin ((T + 1) * 2) → DyadicQ,
-      InFlatTwoProjClockSpan T Nat.zero_lt_two proj1 u ∧
+      InFlatTwoProjClockSpan T Nat.zero_lt_two proj1Mat u ∧
       rectMatVec (matPow (matMul (matMul
-          (historyOp T Nat.zero_lt_two (fun _ => DyadicQ.matMk hadamard2))
-          (fkClockMat T Nat.zero_lt_two M_clock β_in γ proj1))
-          (historyOpInv T Nat.zero_lt_two (fun _ => DyadicQ.matMk (transpose hadamard2)))) k)
+          (historyOp T Nat.zero_lt_two (fun _ => DyadicQ.matMk (symHadamard2Mat Dyadic.invSqrt2)))
+          (fkClockMat T Nat.zero_lt_two M_clock β_in γ proj1Mat))
+          (historyOpInv T Nat.zero_lt_two (fun _ => DyadicQ.matMk (transpose (symHadamard2Mat Dyadic.invSqrt2))))) k)
         (flatE0 T Nat.zero_lt_two) =
-      rectMatVec (historyOp T Nat.zero_lt_two (fun _ => DyadicQ.matMk hadamard2)) u :=
-  fk_orthogonal_dyadic_circuit_krylov_invariant T Nat.zero_lt_two (fun _ => hadamard2)
+      rectMatVec (historyOp T Nat.zero_lt_two (fun _ => DyadicQ.matMk (symHadamard2Mat Dyadic.invSqrt2))) u :=
+  fk_orthogonal_dyadic_circuit_krylov_invariant T Nat.zero_lt_two (fun _ => (symHadamard2Mat Dyadic.invSqrt2))
     (fun _ => hadamard2_orthogonal)
     (fun _ => by rw [hadamard2_symm]; exact hadamard2_sq)
-    M_clock β_in γ 1 proj1 proj1_sq k
+    M_clock β_in γ 1 proj1Mat proj1_sq k
 
 /-- Temperley-Lieb generator `e = u wᵀ` over `Z[zeta_10]` with `u = (1, 0)`, `w = (phi, 1)`,
     so `e^2 = phi e`. -/
@@ -916,15 +916,15 @@ theorem fibBraidInv_mul : matMul fibBraidInv fibBraid = matId 2 := by
 theorem fk_fibonacci_braid_krylov_invariant (T : Nat)
     (M_clock : Mat (T + 1) (T + 1) Zeta10) (β_in γ : Zeta10) (k : Nat) :
     ∃ u : Fin ((T + 1) * 2) → Zeta10,
-      InFlatTwoProjClockSpan T Nat.zero_lt_two proj1 u ∧
+      InFlatTwoProjClockSpan T Nat.zero_lt_two proj1Mat u ∧
       rectMatVec (matPow (matMul (matMul
           (historyOp T Nat.zero_lt_two (fun _ => fibBraid))
-          (fkClockMat T Nat.zero_lt_two M_clock β_in γ proj1))
+          (fkClockMat T Nat.zero_lt_two M_clock β_in γ proj1Mat))
           (historyOpInv T Nat.zero_lt_two (fun _ => fibBraidInv))) k)
         (flatE0 T Nat.zero_lt_two) =
       rectMatVec (historyOp T Nat.zero_lt_two (fun _ => fibBraid)) u :=
   fk_circuit_krylov_invariant T Nat.zero_lt_two _ _ (fun _ => fibBraid_mul_inv)
-    (fun _ => fibBraidInv_mul) M_clock β_in γ 1 proj1 proj1_sq k
+    (fun _ => fibBraidInv_mul) M_clock β_in γ 1 proj1Mat proj1_sq k
 
 /-! ### Part 4: Cellular `F_2`-Chain Complexes -/
 

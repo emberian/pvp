@@ -333,12 +333,12 @@ def evalCircuitMat {n : Nat} : CircuitCode n → Mat (2 ^ n) (2 ^ n) DyadicQ
 def IsOrthogonalMat {N : Nat} {R : Type} [Zero R] [One R] [Add R] [Mul R] (M : Mat N N R) : Prop :=
   matMul (transpose M) M = matId N ∧ matMul M (transpose M) = matId N
 theorem evalGateMat_matches_concrete_gates :
-    evalGateMat (.hadamard (0 : Fin 1)) = DyadicQ.matMk hadamard2 ∧
-    evalGateMat (.pauliX (0 : Fin 1)) = DyadicQ.matMk pauliX2 ∧
-    evalGateMat (.pauliZ (0 : Fin 1)) = DyadicQ.matMk pauliZ2 ∧
-    evalGateMat (.cnot (0 : Fin 2) 1 (by decide)) = DyadicQ.matMk cnot4 ∧
+    evalGateMat (.hadamard (0 : Fin 1)) = DyadicQ.matMk (symHadamard2Mat Dyadic.invSqrt2) ∧
+    evalGateMat (.pauliX (0 : Fin 1)) = DyadicQ.matMk pauliXMat ∧
+    evalGateMat (.pauliZ (0 : Fin 1)) = DyadicQ.matMk pauliZMat ∧
+    evalGateMat (.cnot (0 : Fin 2) 1 (by decide)) = DyadicQ.matMk cnot4Mat ∧
     evalGateMat (.toffoli (0 : Fin 3) 1 2 (by decide) (by decide) (by decide)) =
-      DyadicQ.matMk toffoli8 := by
+      DyadicQ.matMk toffoli8Mat := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> (funext i j; revert i j; decide)
 theorem evalGateMat_symm {n : Nat} (g : GateCode n) : transpose (evalGateMat g) = evalGateMat g := by
   funext i j; simp only [transpose, evalGateMat, matScale, intCastMat]

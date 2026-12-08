@@ -559,8 +559,7 @@ theorem relaxed_net_two_step_lInf_bound {D : Nat} {U V1 V2 W : Mat D D R} {ε : 
 
 /-- Fourth-moment entrywise inverse participation / Rényi-2 stabilizer magic proxy
     `ipr4Sum U = ∑_{i, j} (U i j)^4` (agreeing definitionally with `motifM4` in `PositivMonotone`). -/
-def ipr4Sum {D : Nat} {S : Type} [CommRingOps S] (U : Mat D D S) : S :=
-  finSum (fun i : Fin D => finSum (fun j : Fin D => (U i j * U i j) * (U i j * U i j)))
+abbrev ipr4Sum {D : Nat} {S : Type} [CommRingOps S] (U : Mat D D S) : S := motifM4 U
 
 theorem ipr4Sum_eq_motifM4 {D : Nat} {S : Type} [CommRingOps S] (U : Mat D D S) :
     ipr4Sum U = motifM4 U := rfl
@@ -616,7 +615,7 @@ theorem ipr4Sum_lipschitz_on_bounded {D : Nat} {U V : Mat D D R} {ε : R}
     exact finSum_absLe _ (natCast 4 * ε) h4ε
       (fun j => pow4_diff_lipschitz_bound (hU i j) (hV i j) (hclose i j))
   have hipr : absLe (ipr4Sum U - ipr4Sum V) (natCast 4 * (natCast D * natCast D) * ε) := by
-    unfold ipr4Sum
+    unfold ipr4Sum motifM4
     rw [← finSum_sub]
     have htotal := finSum_absLe _ (natCast D * (natCast 4 * ε)) hD4ε hrow
     rwa [show natCast D * (natCast D * (natCast 4 * ε)) =
@@ -1368,8 +1367,8 @@ private theorem dyadic_nonneg_of_nonneg_ab {a b : Int} (ha : 0 ≤ a) (hb : 0 �
       have hsub : DyadicQ.mk ⟨a, b, k⟩ - 0 = DyadicQ.mk ⟨a, b, k⟩ := sub_zero _
       change DyadicQ.isPos (DyadicQ.mk ⟨a, b, k⟩ - 0)
       rw [hsub]
-      change 0 < Dyadic.sgnSq a + 2 * Dyadic.sgnSq b
-      unfold Dyadic.sgnSq
+      change 0 < sgnSq a + 2 * sgnSq b
+      unfold sgnSq
       simp only [ha, hb, ↓reduceIte]
       have hb_pos : 0 < b := by omega
       have hb2 : 0 < b * b := Int.mul_pos hb_pos hb_pos
@@ -1379,8 +1378,8 @@ private theorem dyadic_nonneg_of_nonneg_ab {a b : Int} (ha : 0 ≤ a) (hb : 0 �
     have hsub : DyadicQ.mk ⟨a, b, k⟩ - 0 = DyadicQ.mk ⟨a, b, k⟩ := sub_zero _
     change DyadicQ.isPos (DyadicQ.mk ⟨a, b, k⟩ - 0)
     rw [hsub]
-    change 0 < Dyadic.sgnSq a + 2 * Dyadic.sgnSq b
-    unfold Dyadic.sgnSq
+    change 0 < sgnSq a + 2 * sgnSq b
+    unfold sgnSq
     simp only [ha, hb, ↓reduceIte]
     have ha_pos : 0 < a := by omega
     have ha2 : 0 < a * a := Int.mul_pos ha_pos ha_pos
@@ -1536,8 +1535,8 @@ theorem intFloorSqrt2_spec (v : Int) :
             DyadicQ.mk ⟨-(s : Int), (u : Int), 0⟩ := sub_zero _
         change DyadicQ.isPos (DyadicQ.mk ⟨-(s : Int), (u : Int), 0⟩ - 0)
         rw [hsub0]
-        change 0 < Dyadic.sgnSq (-(s : Int)) + 2 * Dyadic.sgnSq (u : Int)
-        unfold Dyadic.sgnSq
+        change 0 < sgnSq (-(s : Int)) + 2 * sgnSq (u : Int)
+        unfold sgnSq
         by_cases hsz : s = 0
         · have hu_ne : u ≠ 0 := fun hu0 => heq (by rw [hsz, hu0]; rfl)
           have hup : 0 < (u : Int) := by omega
@@ -1551,8 +1550,8 @@ theorem intFloorSqrt2_spec (v : Int) :
           DyadicQ.mk ⟨((s + 1 : Nat) : Int), -(u : Int), 0⟩ := sub_zero _
       change DyadicQ.isPos (DyadicQ.mk ⟨((s + 1 : Nat) : Int), -(u : Int), 0⟩ - 0)
       rw [hsub0]
-      change 0 < Dyadic.sgnSq ((s + 1 : Nat) : Int) + 2 * Dyadic.sgnSq (-(u : Int))
-      unfold Dyadic.sgnSq
+      change 0 < sgnSq ((s + 1 : Nat) : Int) + 2 * sgnSq (-(u : Int))
+      unfold sgnSq
       simp only [Int.natCast_nonneg, ↓reduceIte]
       by_cases huz : u = 0
       · subst huz
@@ -1689,7 +1688,7 @@ theorem roundDyadic_floor_bracket (τ : Nat) (q : DyadicQ) :
     have hsub : DyadicQ.mk ⟨1, 0, rk + τ⟩ - 0 = DyadicQ.mk ⟨1, 0, rk + τ⟩ := sub_zero _
     change DyadicQ.isPos (DyadicQ.mk ⟨1, 0, rk + τ⟩ - 0)
     rw [hsub]
-    change (0 : Int) < Dyadic.sgnSq 1 + 2 * Dyadic.sgnSq 0
+    change (0 : Int) < sgnSq 1 + 2 * sgnSq 0
     decide
   have hdiff_eq : q - roundDyadic τ q =
       DyadicQ.mk ⟨1, 0, rk + τ⟩ *
@@ -1778,8 +1777,8 @@ theorem roundDyadicInt_bounds_of_absLe_one (τ : Nat) {q : DyadicQ} (hq : absLe 
     · have hsub : DyadicQ.mk ⟨a, 0, τ⟩ - 0 = DyadicQ.mk ⟨a, 0, τ⟩ := sub_zero _
       change DyadicQ.isPos (DyadicQ.mk ⟨a, 0, τ⟩ - 0) at hpos
       rw [hsub] at hpos
-      change 0 < Dyadic.sgnSq a + 2 * Dyadic.sgnSq 0 at hpos
-      unfold Dyadic.sgnSq at hpos
+      change 0 < sgnSq a + 2 * sgnSq 0 at hpos
+      unfold sgnSq at hpos
       by_cases ha0 : 0 ≤ a
       · exact ha0
       · simp only [ha0, Int.le_refl, ↓reduceIte] at hpos
@@ -2169,8 +2168,8 @@ private theorem nonneg_num_of_dyadic_nonneg (a : Int) (k : Nat)
   · have hsub : DyadicQ.mk ⟨a, 0, k⟩ - 0 = DyadicQ.mk ⟨a, 0, k⟩ := sub_zero _
     change DyadicQ.isPos (DyadicQ.mk ⟨a, 0, k⟩ - 0) at hpos
     rw [hsub] at hpos
-    change 0 < Dyadic.sgnSq a + 2 * Dyadic.sgnSq 0 at hpos
-    unfold Dyadic.sgnSq at hpos
+    change 0 < sgnSq a + 2 * sgnSq 0 at hpos
+    unfold sgnSq at hpos
     by_cases ha0 : 0 ≤ a
     · exact ha0
     · simp only [ha0, Int.le_refl, ↓reduceIte] at hpos

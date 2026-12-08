@@ -488,7 +488,7 @@ private theorem dyadic_isPos_implies_real_pos {x : PvPCore.Dyadic}
   unfold dyadicRepToReal
   have hden : (0 : ℝ) < (2 : ℝ) ^ x.k := by positivity
   refine div_pos ?_ hden
-  unfold PvPCore.Dyadic.isPos PvPCore.Dyadic.sgnSq at hx
+  unfold PvPCore.Dyadic.isPos PvPCore.quadPos PvPCore.sgnSq at hx
   have hsqrt_pos : (0 : ℝ) < Real.sqrt 2 := Real.sqrt_pos.mpr (by norm_num)
   have hsqrt_sq : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
   by_cases ha : 0 ≤ x.a <;> by_cases hb : 0 ≤ x.b <;> simp only [ha, hb, ↓reduceIte] at hx

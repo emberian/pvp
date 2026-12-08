@@ -960,10 +960,6 @@ theorem signR_ne {R : Type} [CommRingOps R] {a b : Bool} (h : a ≠ b) :
 def intCastMat {R : Type} [CommRingOps R] {m n : Nat} (M : Mat m n Int) : Mat m n R :=
   fun i j => CommRingOps.intCast (M i j)
 
-/-- One-qubit projector `|1⟩⟨1|` over `R`. -/
-def proj1 {R : Type} [CommRingOps R] : Mat 2 2 R :=
-  fun i j => if i.val = 1 ∧ j.val = 1 then 1 else 0
-
 
 /-! ### Polymorphic Finite Sums -/
 
@@ -1922,6 +1918,9 @@ theorem matAdd_comm {m n : Nat} (A B : Mat m n R) : matAdd A B = matAdd B A :=
 
 theorem matAdd_zero_right {m n : Nat} (A : Mat m n R) : matAdd A (matZero m n) = A :=
   funext (fun i => funext (fun j => add_zero (A i j)))
+
+theorem matAdd_zero_left {m n : Nat} (A : Mat m n R) : matAdd (matZero m n) A = A :=
+  funext (fun i => funext (fun j => zero_add (A i j)))
 
 theorem transpose_matAdd {m n : Nat} (A B : Mat m n R) :
     transpose (matAdd A B) = matAdd (transpose A) (transpose B) := rfl

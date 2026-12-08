@@ -2209,12 +2209,6 @@ private def wbG4 : Mat 4 4 DyadicQ :=
       signR (xor (decide (p.val / 2 = 1)) (decide (q.val / 2 = 1)) &&
              xor (decide (p.val % 2 = 1)) (decide (q.val % 2 = 1)))
 
-private def wbCZ4 : Mat 4 4 DyadicQ :=
-  fun p q => if p = q then signR (decide (p.val = 3)) else 0
-
-private def wbSWAP4 : Mat 4 4 DyadicQ :=
-  fun p q => if q.val = (p.val % 2) * 2 + p.val / 2 then 1 else 0
-
 private def wbH4a : Mat 4 4 DyadicQ :=
   fun p q =>
     if p.val % 2 = q.val % 2 then
@@ -2246,10 +2240,10 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
     dsimp only [G, embed2QubitMat, wbG4]
     rw [hadamardCubeQ_cz_hadamardCubeQ hab i j,
         wirePairIdx_bit0, wirePairIdx_bit0, wirePairIdx_bit1, wirePairIdx_bit1]
-  have hCZ : diagBasisQ cz = embed2QubitMat a b wbCZ4 := by
+  have hCZ : diagBasisQ cz = embed2QubitMat a b cz4Mat := by
     funext i j
     rw [diagBasisQ_eq_diagPhaseQ, diagPhaseQ]
-    dsimp only [diagPhaseMat, embed2QubitMat, wbCZ4, cz]
+    dsimp only [diagPhaseMat, embed2QubitMat, cz4Mat, cz]
     by_cases hagree : ∀ q : Fin m, q ≠ a → q ≠ b → basisBits i q = basisBits j q
     · rw [ite_eq_left hagree]
       by_cases hij : i = j
@@ -2261,9 +2255,11 @@ theorem kForrMat_cz_triple {m : Nat} {a b : Fin m} (hab : a ≠ b) :
         simp only [hij, hwp, ↓reduceIte]
     · have hij : i ≠ j := fun h => hagree (fun q _ _ => by rw [h])
       rw [ite_eq_right hagree, ite_eq_right hij]
-  have hSWAP : swapBasisMat a b = embed2QubitMat a b wbSWAP4 := by
+  have hSWAP : swapBasisMat a b = embed2QubitMat a b swap4Mat := by
     funext i j
-    unfold swapBasisMat intCastMat involIntMat embed2QubitMat wbSWAP4
+    unfold swapBasisMat intCastMat involIntMat embed2QubitMat
+    rw [swap4Mat_eq_flip]
+    dsimp only
     by_cases hagree : ∀ q : Fin m, q ≠ a → q ≠ b → basisBits i q = basisBits j q
     · rw [ite_eq_left hagree]
       have hcond : (i = swapBasisIdx a b j) ↔

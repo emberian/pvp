@@ -40,7 +40,7 @@
      - `one_sandwich_walsh_path_sum` / `one_sandwich_path_sum` (`(H^{⊗n} D_f H^{⊗n})_{0,0}`) and
        `two_sandwich_walsh_cubic_forrelation` / `two_sandwich_cubic_forrelation`
        (`(H^{⊗n} D_g H^{⊗n} D_f H^{⊗n})_{0,0}` = Cubic Forrelation) proved for all `n : Nat`
-       over any `CommRingOps R` and normalized `DyadicQ`, plus explicit 1-qubit `hadamard2`
+       over any `CommRingOps R` and normalized `DyadicQ`, plus explicit 1-qubit `(symHadamard2Mat Dyadic.invSqrt2)`
        specializations and `{X, CNOT, Toffoli} ↔ {H, Z, CZ, CCZ}` gate-rewrite theorems
        (`hadamard2_pauliZ2_hadamard2`, `ih4_cz4_ih4_eq_cnot4`, `iih8_ccz8_iih8_eq_toffoli8`) and
        the `O(t)` symbolic `DiagCubicGate` hypergraph compiler `evalDiagCircuitMat_eq_compileDiagCircuit`.
@@ -1322,9 +1322,9 @@ def hadamardCubeQ (n : Nat) : Mat (2 ^ n) (2 ^ n) DyadicQ :=
 def diagPhaseQ {n : Nat} (f : (Fin n → Bool) → Bool) : Mat (2 ^ n) (2 ^ n) DyadicQ :=
   diagPhaseMat f
 
-/-- Sanity bridge: on `n = 1` qubit, `hadamardCubeQ 1` coincides entrywise with `hadamard2`
+/-- Sanity bridge: on `n = 1` qubit, `hadamardCubeQ 1` coincides entrywise with `(symHadamard2Mat Dyadic.invSqrt2)`
     from `PvPCore/Dyadic.lean`. -/
-theorem hadamardCubeQ_one_eq_hadamard2 : hadamardCubeQ 1 = DyadicQ.matMk hadamard2 := by
+theorem hadamardCubeQ_one_eq_hadamard2 : hadamardCubeQ 1 = DyadicQ.matMk (symHadamard2Mat Dyadic.invSqrt2) := by
   funext i j
   revert i j; decide
 
@@ -1338,10 +1338,10 @@ theorem one_sandwich_path_sum {n : Nat} (f : (Fin n → Bool) → Bool) :
   dsimp [matScale]
   rw [one_sandwich_walsh_path_sum, ← mul_assoc, DyadicQ.invSqrt2_npow_sq]
 
-/-- Explicit 1-qubit (`n = 1`) specialization using `hadamard2`:
+/-- Explicit 1-qubit (`n = 1`) specialization using `(symHadamard2Mat Dyadic.invSqrt2)`:
     `(H · D_f · H)_{0, 0} = (1/2) ∑_{x ∈ F_2^1} (-1)^{f(x)}`. -/
 theorem one_sandwich_path_sum_1q (f : (Fin 1 → Bool) → Bool) :
-    matMul (matMul (DyadicQ.matMk hadamard2) (diagPhaseQ f)) (DyadicQ.matMk hadamard2)
+    matMul (matMul (DyadicQ.matMk (symHadamard2Mat Dyadic.invSqrt2)) (diagPhaseQ f)) (DyadicQ.matMk (symHadamard2Mat Dyadic.invSqrt2))
         (zeroBasis 1) (zeroBasis 1) =
       DyadicQ.half * CommRingOps.intCast (phaseSum f) := by
   rw [← hadamardCubeQ_one_eq_hadamard2, one_sandwich_path_sum]
@@ -1361,11 +1361,11 @@ theorem two_sandwich_cubic_forrelation {n : Nat} (f g : (Fin n → Bool) → Boo
   rw [h3, npow_add, npow_add]
   poly_ring_r
 
-/-- Explicit 1-qubit (`n = 1`) specialization using `hadamard2`:
+/-- Explicit 1-qubit (`n = 1`) specialization using `(symHadamard2Mat Dyadic.invSqrt2)`:
     `(H · D_g · H · D_f · H)_{0, 0} = (1 / 2√2) ∑_{x, y ∈ F_2^1} (-1)^{f(x) ⊕ x·y ⊕ g(y)}`. -/
 theorem two_sandwich_cubic_forrelation_1q (f g : (Fin 1 → Bool) → Bool) :
-    matMul (matMul (matMul (matMul (DyadicQ.matMk hadamard2) (diagPhaseQ g))
-        (DyadicQ.matMk hadamard2)) (diagPhaseQ f)) (DyadicQ.matMk hadamard2)
+    matMul (matMul (matMul (matMul (DyadicQ.matMk (symHadamard2Mat Dyadic.invSqrt2)) (diagPhaseQ g))
+        (DyadicQ.matMk (symHadamard2Mat Dyadic.invSqrt2))) (diagPhaseQ f)) (DyadicQ.matMk (symHadamard2Mat Dyadic.invSqrt2))
         (zeroBasis 1) (zeroBasis 1) =
       invTwoSqrt2Q * CommRingOps.intCast (phaseSum (forrelationPhase f g)) := by
   rw [← hadamardCubeQ_one_eq_hadamard2, two_sandwich_cubic_forrelation]
@@ -1679,35 +1679,30 @@ theorem goldBent10_walsh_sq_eq_1024 (y : Fin 10 → Bool) :
 
 /-! #### Symbolic `{Z, CZ, CCZ}` Hypergraph Compiler & `{X, CNOT, Toffoli}` Hadamard Rewrites -/
 
-/-- `4 × 4` `CZ` gate, `8 × 8` `CCZ` gate, and target-wire Hadamard embeddings `I_2 ⊗ H`, `I_4 ⊗ H`
-    over `Dyadic`, matching the qubit conventions of `cnot4` and `toffoli8` in `PvPCore/Dyadic.lean`. -/
-def cz4 : Mat 4 4 Dyadic := fun i j =>
-  if i = j then (if i.val = 3 then Dyadic.ofInt (-1) else Dyadic.one) else Dyadic.zero
-
 def ccz8 : Mat 8 8 Dyadic := fun i j =>
   if i = j then (if i.val = 7 then Dyadic.ofInt (-1) else Dyadic.one) else Dyadic.zero
 
 def ih4 : Mat 4 4 Dyadic := fun i j =>
   if i.val / 2 = j.val / 2 then
-    hadamard2 ⟨i.val % 2, Nat.mod_lt _ (by decide)⟩ ⟨j.val % 2, Nat.mod_lt _ (by decide)⟩
+    (symHadamard2Mat Dyadic.invSqrt2) ⟨i.val % 2, Nat.mod_lt _ (by decide)⟩ ⟨j.val % 2, Nat.mod_lt _ (by decide)⟩
   else Dyadic.zero
 
 def iih8 : Mat 8 8 Dyadic := fun i j =>
   if i.val / 2 = j.val / 2 then
-    hadamard2 ⟨i.val % 2, Nat.mod_lt _ (by decide)⟩ ⟨j.val % 2, Nat.mod_lt _ (by decide)⟩
+    (symHadamard2Mat Dyadic.invSqrt2) ⟨i.val % 2, Nat.mod_lt _ (by decide)⟩ ⟨j.val % 2, Nat.mod_lt _ (by decide)⟩
   else Dyadic.zero
 
 /-- Exact gate-compilation identity `H · Z · H ≈ X`. -/
 theorem hadamard2_pauliZ2_hadamard2 :
-    MatEquiv (matMul (matMul hadamard2 pauliZ2) hadamard2) pauliX2 := by decide
+    MatEquiv (matMul (matMul (symHadamard2Mat Dyadic.invSqrt2) pauliZMat) (symHadamard2Mat Dyadic.invSqrt2)) pauliXMat := by decide
 
 /-- Exact gate-compilation identity `(I ⊗ H) · CZ · (I ⊗ H) ≈ CNOT`. -/
 theorem ih4_cz4_ih4_eq_cnot4 :
-    MatEquiv (matMul (matMul ih4 cz4) ih4) cnot4 := by decide
+    MatEquiv (matMul (matMul ih4 cz4Mat) ih4) cnot4Mat := by decide
 
 /-- Exact gate-compilation identity `(I ⊗ I ⊗ H) · CCZ · (I ⊗ I ⊗ H) ≈ Toffoli`. -/
 theorem iih8_ccz8_iih8_eq_toffoli8 :
-    MatEquiv (matMul (matMul iih8 ccz8) iih8) toffoli8 := by decide
+    MatEquiv (matMul (matMul iih8 ccz8) iih8) toffoli8Mat := by decide
 
 /-- Primitive diagonal `{Z, CZ, CCZ}` gate syntax on `n` wires. -/
 inductive DiagCubicGate (n : Nat) where

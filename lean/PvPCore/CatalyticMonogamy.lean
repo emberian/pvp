@@ -1011,18 +1011,9 @@ def chGate01 : Mat 4 4 Dyadic := fun i j =>
   | 3, 3 => Dyadic.neg Dyadic.invSqrt2
   | _, _ => Dyadic.zero
 
-/-- `4 × 4` two-qubit SWAP gate exchanging wire 0 and wire 1. -/
-def swap4 : Mat 4 4 Dyadic := fun i j =>
-  let target : Nat :=
-    match j.val with
-    | 1 => 2
-    | 2 => 1
-    | k => k
-  if i.val = target then Dyadic.one else Dyadic.zero
-
 /-- Conjugated controlled-Hadamard `W = (H ⊗ I_2) · CH(0 → 1) · (H ⊗ I_2) = |+><+| ⊗ I + |-><-| ⊗ H`. -/
 def wGateCH : Mat 4 4 Dyadic :=
-  let h0 := kron2 hadamard2 (matId 2)
+  let h0 := kron2 (symHadamard2Mat Dyadic.invSqrt2) (matId 2)
   matMul (matMul h0 chGate01) h0
 
 /-- Orthogonal matrix commutator `[A, B] = A · B · A^T · B^T` on `Mat 4 4 Dyadic`. -/
@@ -1038,14 +1029,14 @@ def chCommutatorS1C1 (U1 U2 : Mat 2 2 Dyadic) : Mat 4 4 Dyadic :=
 
 /-- Boolean-controlled Pauli `X` gate `X^b` (`I_2` for `false`, `X` for `true`). -/
 def pauliXBool (b : Bool) : Mat 2 2 Dyadic :=
-  if b then pauliX2 else matId 2
+  if b then pauliXMat else matId 2
 
 theorem chGate01_orthogonal :
     MatEquiv (matMul (transpose chGate01) chGate01) (matId 4) := by
   decide
 
 theorem swap4_orthogonal :
-    matMul (transpose swap4) swap4 = matId 4 := by
+    matMul (transpose (swap4Mat : Mat 4 4 Dyadic)) swap4Mat = matId 4 := by
   funext i j
   revert i j
   decide
@@ -1087,9 +1078,9 @@ inductive RealPauli where
 
 def RealPauli.toMat : RealPauli → Mat 2 2 Dyadic
   | .I => matId 2
-  | .X => pauliX2
-  | .Z => pauliZ2
-  | .XZ => matMul pauliX2 pauliZ2
+  | .X => pauliXMat
+  | .Z => pauliZMat
+  | .XZ => matMul pauliXMat pauliZMat
 
 /-- `chCommutatorS1C1 p1 p2` is scalar-catalytic for each of the 16 pairs `(p1, p2)` of
     single-qubit real Paulis `{I, X, Z, XZ}` (the Pauli group is 2-step nilpotent). -/
@@ -1099,8 +1090,8 @@ theorem ch_commutator_s1_c1_restores_all_real_paulis (p1 p2 : RealPauli) :
 
 /-- `chCommutatorS1C1` is not scalar-catalytic once one argument is the Hadamard `H`. -/
 theorem ch_commutator_s1_c1_shatters_on_hadamard :
-    ¬ IsScalarCatalytic4 (chCommutatorS1C1 hadamard2 pauliX2) ∧
-    ¬ IsScalarCatalytic4 (chCommutatorS1C1 pauliX2 hadamard2) := by
+    ¬ IsScalarCatalytic4 (chCommutatorS1C1 (symHadamard2Mat Dyadic.invSqrt2) pauliXMat) ∧
+    ¬ IsScalarCatalytic4 (chCommutatorS1C1 pauliXMat (symHadamard2Mat Dyadic.invSqrt2)) := by
   decide
 
 /-! ### Part 3C: AND and OR Trees of Every Height at `s = 1, c = 1` -/
@@ -1113,7 +1104,7 @@ theorem matComm4_congr {A1 A2 B1 B2 : Mat 4 4 Dyadic}
     (transpose_dyadic_congr hB)
 
 private theorem swap4_conj_kron2_pauliXBool (b : Bool) :
-    MatEquiv (matMul (matMul swap4 (kron2 (pauliXBool b) (matId 2))) swap4)
+    MatEquiv (matMul (matMul swap4Mat (kron2 (pauliXBool b) (matId 2))) swap4Mat)
              (kron2 (matId 2) (pauliXBool b)) := by
   cases b <;> decide
 
@@ -1179,8 +1170,8 @@ theorem treeOr_eq_not_treeAnd_not :
 def chTree : (h : Nat) → (Fin (2 ^ h) → Mat 4 4 Dyadic) → Mat 4 4 Dyadic
   | 0, g => g ⟨0, Nat.zero_lt_one⟩
   | h + 1, g =>
-      let A := matMul (matMul swap4 (chTree h (leftHalf g))) swap4
-      let B := matMul (matMul wGateCH (matMul (matMul swap4 (chTree h (rightHalf g))) swap4))
+      let A := matMul (matMul swap4Mat (chTree h (leftHalf g))) swap4Mat
+      let B := matMul (matMul wGateCH (matMul (matMul swap4Mat (chTree h (rightHalf g))) swap4Mat))
         (transpose wGateCH)
       matComm4 A B
 
@@ -1194,20 +1185,20 @@ theorem chTree_correct :
   | h + 1, g, b, hg => by
       have ihL := chTree_correct h (leftHalf g) (leftHalf b) (fun i => hg _)
       have ihR := chTree_correct h (rightHalf g) (rightHalf b) (fun i => hg _)
-      have hA : MatEquiv (matMul (matMul swap4 (chTree h (leftHalf g))) swap4)
+      have hA : MatEquiv (matMul (matMul swap4Mat (chTree h (leftHalf g))) swap4Mat)
           (kron2 (matId 2) (pauliXBool (treeAnd h (leftHalf b)))) :=
         MatEquiv.trans
-          (matMul_dyadic_congr (matMul_dyadic_congr (MatEquiv.refl swap4) ihL)
-            (MatEquiv.refl swap4))
+          (matMul_dyadic_congr (matMul_dyadic_congr (MatEquiv.refl swap4Mat) ihL)
+            (MatEquiv.refl swap4Mat))
           (swap4_conj_kron2_pauliXBool _)
-      have hRswap : MatEquiv (matMul (matMul swap4 (chTree h (rightHalf g))) swap4)
+      have hRswap : MatEquiv (matMul (matMul swap4Mat (chTree h (rightHalf g))) swap4Mat)
           (kron2 (matId 2) (pauliXBool (treeAnd h (rightHalf b)))) :=
         MatEquiv.trans
-          (matMul_dyadic_congr (matMul_dyadic_congr (MatEquiv.refl swap4) ihR)
-            (MatEquiv.refl swap4))
+          (matMul_dyadic_congr (matMul_dyadic_congr (MatEquiv.refl swap4Mat) ihR)
+            (MatEquiv.refl swap4Mat))
           (swap4_conj_kron2_pauliXBool _)
       have hB : MatEquiv
-          (matMul (matMul wGateCH (matMul (matMul swap4 (chTree h (rightHalf g))) swap4))
+          (matMul (matMul wGateCH (matMul (matMul swap4Mat (chTree h (rightHalf g))) swap4Mat))
             (transpose wGateCH))
           (matMul (matMul wGateCH (kron2 (matId 2) (pauliXBool (treeAnd h (rightHalf b)))))
             (transpose wGateCH)) :=
@@ -1230,7 +1221,7 @@ theorem chAndTree_correct (h : Nat) (leaves : Fin (2 ^ h) → Bool) :
   chTree_correct h _ leaves (fun _ => MatEquiv.refl _)
 
 /-- `X ⊗ I_2` on two qubits. -/
-def pauliX0 : Mat 4 4 Dyadic := kron2 pauliX2 (matId 2)
+def pauliX0 : Mat 4 4 Dyadic := kron2 pauliXMat (matId 2)
 
 private theorem pauliX0_mul_kron2_pauliXBool (b : Bool) :
     MatEquiv (matMul pauliX0 (kron2 (pauliXBool b) (matId 2))) (kron2 (pauliXBool (!b)) (matId 2)) := by

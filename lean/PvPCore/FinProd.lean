@@ -264,6 +264,12 @@ def rectMatKron {mA nA mB nB : Nat} (A : Mat mA nA R) (B : Mat mB nB R) :
     Mat (mA * mB) (nA * nB) R :=
   fun row col => A (finPairSplit row).1 (finPairSplit col).1 * B (finPairSplit row).2 (finPairSplit col).2
 
+theorem rectMatKron_zero_left {mA nA mB nB : Nat} (B : Mat mB nB R) :
+    rectMatKron (matZero mA nA) B = matZero (mA * mB) (nA * nB) := by
+  funext row col
+  simp only [rectMatKron, matZero]
+  exact zero_mul _
+
 /-- Canonical vector tensor product `u ⊗ v`. -/
 def rectVecKron {m n : Nat} (u : Fin m → R) (v : Fin n → R) : Fin (m * n) → R :=
   fun idx => u (finPairSplit idx).1 * v (finPairSplit idx).2

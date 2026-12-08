@@ -9,8 +9,10 @@ import PvPCore.Algebra
 import PvPCore.Tactics
 import PvPCore.F2
 import PvPCore.FinProd
+import PvPCore.Gates
 import PvPCore.ComplexPair
 import PvPCore.ExactRat
+import PvPCore.QuadraticOrder
 import PvPCore.Dyadic
 import PvPCore.ZPhi
 import PvPCore.GoldenTL
@@ -54,6 +56,54 @@ import PvPCore.KasamiFrobeniusJets
 import PvPCore.CrossedROBPk4Cliff
 import PvPCore.SymmetricMassGeneration
 import PvPCore.GoldenVectorAssurance
+
+-- Constructive quadratic real-embedding orders
+#print axioms PvPCore.sgnSq_of_nonneg
+#print axioms PvPCore.sgnSq_of_neg
+#print axioms PvPCore.sgnSq_neg
+#print axioms PvPCore.sgnSq_mul_pos
+#print axioms PvPCore.sgnSq_lt_sgnSq_iff
+#print axioms PvPCore.quadPos_pos_iff
+#print axioms PvPCore.quadPos_add
+#print axioms PvPCore.quadPos_scale_pos
+#print axioms PvPCore.quadPos_mul
+#print axioms PvPCore.quadPos_trichotomy
+
+-- Shared polymorphic quantum gates
+#print axioms PvPCore.symHadamard2Mat_eq_match
+#print axioms PvPCore.ctrlZeroZ4Mat_eq_if
+#print axioms PvPCore.swap4Mat_eq_flip
+#print axioms PvPCore.pauliXMat_transpose
+#print axioms PvPCore.pauliZMat_transpose
+#print axioms PvPCore.proj0Mat_transpose
+#print axioms PvPCore.proj1Mat_transpose
+#print axioms PvPCore.symHadamard2Mat_transpose
+#print axioms PvPCore.pauliXMat_mul_self
+#print axioms PvPCore.pauliZMat_mul_self
+#print axioms PvPCore.proj0Mat_mul_self
+#print axioms PvPCore.proj1Mat_mul_self
+#print axioms PvPCore.proj0Mat_mul_proj1Mat
+#print axioms PvPCore.proj1Mat_mul_proj0Mat
+#print axioms PvPCore.proj0Mat_add_proj1Mat
+#print axioms PvPCore.symHadamard2Mat_mul_self
+#print axioms PvPCore.pauliXMat_orthogonal
+#print axioms PvPCore.pauliZMat_orthogonal
+#print axioms PvPCore.symHadamard2Mat_orthogonal
+#print axioms PvPCore.swap4Mat_transpose
+#print axioms PvPCore.cz4Mat_transpose
+#print axioms PvPCore.ctrlZeroZ4Mat_transpose
+#print axioms PvPCore.cnot4Mat_transpose
+#print axioms PvPCore.toffoli8Mat_transpose
+#print axioms PvPCore.swap4Mat_mul_self
+#print axioms PvPCore.cz4Mat_mul_self
+#print axioms PvPCore.ctrlZeroZ4Mat_mul_self
+#print axioms PvPCore.cnot4Mat_mul_self
+#print axioms PvPCore.toffoli8Mat_mul_self
+#print axioms PvPCore.swap4Mat_orthogonal
+#print axioms PvPCore.cz4Mat_orthogonal
+#print axioms PvPCore.ctrlZeroZ4Mat_orthogonal
+#print axioms PvPCore.cnot4Mat_orthogonal
+#print axioms PvPCore.toffoli8Mat_orthogonal
 
 -- Pillar 1: Dyadic ring Z[1/sqrt(2)] and orthogonal gates
 #print axioms PvPCore.Dyadic.add_comm
@@ -230,6 +280,8 @@ import PvPCore.GoldenVectorAssurance
 
 -- Consolidation: shared algebra, reflective normalizer, canonical forms
 #print axioms PvPCore.matMul_assoc
+#print axioms PvPCore.matAdd_zero_left
+#print axioms PvPCore.rectMatKron_zero_left
 #print axioms PvPCore.transpose_matPow
 #print axioms PvPCore.Poly.PExpr.eq_of_check
 #print axioms PvPCore.DyadicQ.instCommRingOps
@@ -284,8 +336,15 @@ import PvPCore.GoldenVectorAssurance
 -- Pillar 10: Householder GoI contraction, Archimedean kills, Diophantine octagon, & minor sde monotone
 #print axioms PvPCore.finSum_succ
 #print axioms PvPCore.finSum_perm
+#print axioms PvPCore.int_sq_mod8_cases
+#print axioms PvPCore.int_sq_eq_two_mul_sq_zero
 #print axioms PvPCore.int_sq_eq_two_sq
+#print axioms PvPCore.Dyadic.isPos_congr
+#print axioms PvPCore.Dyadic.isPos_add
+#print axioms PvPCore.Dyadic.isPos_mul
+#print axioms PvPCore.Dyadic.isPos_trichotomy
 #print axioms PvPCore.DyadicQ.instLinearOrderedCommRing
+#print axioms PvPCore.DyadicQ.half_pos
 #print axioms PvPCore.contractWire0_householderLift
 #print axioms PvPCore.contractWire0_eq_execGoI_1wire
 #print axioms PvPCore.householderLift_orthogonal_left
@@ -841,6 +900,28 @@ import PvPCore.GoldenVectorAssurance
 #print axioms PvPCore.localDepol_pauliStrMat
 #print axioms PvPCore.localDepol_selfAdjoint
 #print axioms PvPCore.pauliCoeff_localDepol
+#print axioms PvPCore.ofRealMat
+#print axioms PvPCore.ofRealMat_matId
+#print axioms PvPCore.ofRealMat_matAdd
+#print axioms PvPCore.ofRealMat_matNeg
+#print axioms PvPCore.ofRealMat_matSub
+#print axioms PvPCore.ofRealMat_matScale
+#print axioms PvPCore.ofRealMat_matMul
+#print axioms PvPCore.ofRealMat_transpose
+#print axioms PvPCore.cAdjoint_ofRealMat
+#print axioms PvPCore.ofRealMat_rectMatKron
+#print axioms PvPCore.ofRealMat_matTrace
+#print axioms PvPCore.cFrobNormSq_ofRealMat
+#print axioms PvPCore.ofRealMat_matCast
+#print axioms PvPCore.ofRealMat_projKet_basisVec
+#print axioms PvPCore.isUnitaryMat_ofRealMat
+#print axioms PvPCore.ofRealMat_matBlock2
+#print axioms PvPCore.ofRealMat_matOfBlocks2
+#print axioms PvPCore.ofRealMat_localDepol
+#print axioms PvPCore.ofRealMat_noisyCircuitState
+#print axioms PvPCore.bpCFrobNormSq_conj_unitary
+#print axioms PvPCore.matTrace_bpCNoisyCircuitState
+#print axioms PvPCore.bpCNoisyCircuitState_traceless_frob_bound
 #print axioms PvPCore.pauli_parseval_frobNormSq
 #print axioms PvPCore.frobNormSq_localDepol_pauli_sum
 #print axioms PvPCore.local_depol_pauli_frobenius_contraction

@@ -2,10 +2,13 @@
   PvPCore/Dyadic.lean
   Exact Giles-Selinger dyadic ring Z[1/sqrt(2)]: representations, the quotient ring `DyadicQ`,
   the canonical form `reduce` (equality in `DyadicQ` is decided by `toQ`), smallest denominator
-  exponents `sde`, and orthogonality of Hadamard, CNOT, and Toffoli gates.
+  exponents `sde`, the constructive real-embedding order, and orthogonality of Hadamard, CNOT,
+  and Toffoli gates.
 -/
 
 import PvPCore.Tactics
+import PvPCore.QuadraticOrder
+import PvPCore.Gates
 
 namespace PvPCore
 
@@ -529,93 +532,56 @@ theorem finSum_dyadic_single {n : Nat} (k : Fin n) (v : Dyadic) :
         rw [hcongr]
         exact Dyadic.equiv_trans (Dyadic.add_congr (ih j) (Dyadic.equiv_refl _)) (Dyadic.add_zero v)
 
-/-! ### Standard Orthogonal Quantum and Reversible Gates over `Dyadic` -/
-
-/-- `2 × 2` Hadamard gate `H = (1/sqrt(2)) [[1, 1], [1, -1]]`. -/
-def hadamard2 : Mat 2 2 Dyadic := fun i j =>
-  match i.val, j.val with
-  | 0, 0 => Dyadic.invSqrt2
-  | 0, 1 => Dyadic.invSqrt2
-  | 1, 0 => Dyadic.invSqrt2
-  | _, _ => Dyadic.neg Dyadic.invSqrt2
-
-/-- `2 × 2` Pauli `X` gate. -/
-def pauliX2 : Mat 2 2 Dyadic := fun i j =>
-  if i.val + j.val = 1 then Dyadic.one else Dyadic.zero
-
-/-- `2 × 2` Pauli `Z` gate. -/
-def pauliZ2 : Mat 2 2 Dyadic := fun i j =>
-  match i.val, j.val with
-  | 0, 0 => Dyadic.one
-  | 1, 1 => Dyadic.ofInt (-1)
-  | _, _ => Dyadic.zero
-
-/-- `4 × 4` CNOT gate (MSB control, LSB target). -/
-def cnot4 : Mat 4 4 Dyadic := fun i j =>
-  let target : Nat :=
-    match j.val with
-    | 2 => 3
-    | 3 => 2
-    | k => k
-  if i.val = target then Dyadic.one else Dyadic.zero
-
-/-- `8 × 8` Toffoli (CCNOT) gate (swaps computational basis states `|6>` and `|7>`). -/
-def toffoli8 : Mat 8 8 Dyadic := fun i j =>
-  let target : Nat :=
-    match j.val with
-    | 6 => 7
-    | 7 => 6
-    | k => k
-  if i.val = target then Dyadic.one else Dyadic.zero
+/-! ### Standard Orthogonal Quantum and Reversible Gate Laws over `Dyadic` -/
 
 -- Machine-checked orthogonality and algebraic closure theorems
 
-theorem hadamard2_symm : transpose hadamard2 = hadamard2 := by
+theorem hadamard2_symm : transpose (symHadamard2Mat Dyadic.invSqrt2) = (symHadamard2Mat Dyadic.invSqrt2) := by
   funext i j
   revert i j
   decide
 
 theorem hadamard2_orthogonal :
-    MatEquiv (matMul (transpose hadamard2) hadamard2) (matId 2) := by
+    MatEquiv (matMul (transpose (symHadamard2Mat Dyadic.invSqrt2)) (symHadamard2Mat Dyadic.invSqrt2)) (matId 2) := by
   decide
 
 theorem hadamard2_sq :
-    MatEquiv (matMul hadamard2 hadamard2) (matId 2) := by
+    MatEquiv (matMul (symHadamard2Mat Dyadic.invSqrt2) (symHadamard2Mat Dyadic.invSqrt2)) (matId 2) := by
   decide
 
 theorem pauliX2_orthogonal :
-    matMul (transpose pauliX2) pauliX2 = matId 2 := by
+    matMul (transpose (pauliXMat : Mat 2 2 Dyadic)) pauliXMat = matId 2 := by
   funext i j
   revert i j
   decide
 
 theorem pauliZ2_orthogonal :
-    matMul (transpose pauliZ2) pauliZ2 = matId 2 := by
+    matMul (transpose (pauliZMat : Mat 2 2 Dyadic)) pauliZMat = matId 2 := by
   funext i j
   revert i j
   decide
 
 theorem cnot4_orthogonal :
-    matMul (transpose cnot4) cnot4 = matId 4 := by
+    matMul (transpose (cnot4Mat : Mat 4 4 Dyadic)) cnot4Mat = matId 4 := by
   funext i j
   revert i j
   decide
 
 theorem toffoli8_orthogonal :
-    matMul (transpose toffoli8) toffoli8 = matId 8 := by
+    matMul (transpose (toffoli8Mat : Mat 8 8 Dyadic)) toffoli8Mat = matId 8 := by
   funext i j
   revert i j
   decide
 
 theorem toffoli8_involutive :
-    matMul toffoli8 toffoli8 = matId 8 := by
+    matMul (toffoli8Mat : Mat 8 8 Dyadic) toffoli8Mat = matId 8 := by
   funext i j
   revert i j
   decide
 
 /-- Mixed-parity closure: `(I_2 + H)(I_2 - H) ≈ 0` evaluates directly in `Dyadic` with zero parity crash. -/
 theorem mixed_parity_sum_closed :
-    MatEquiv (matMul (matAdd (matId 2) hadamard2) (matSub (matId 2) hadamard2)) (matZero 2 2) := by
+    MatEquiv (matMul (matAdd (matId 2) (symHadamard2Mat Dyadic.invSqrt2)) (matSub (matId 2) (symHadamard2Mat Dyadic.invSqrt2))) (matZero 2 2) := by
   decide
 
 /-! ### The Quotient Ring `DyadicQ = Z[1/sqrt(2)]` -/
@@ -1144,6 +1110,209 @@ theorem two_pow_mul_half_pow (L : Nat) :
                     ← CommRingOps.mul_assoc]
                 rfl
         _ = 1 := by rw [ih, two_mul_half, CommRingOps.one_mul]
+
+end DyadicQ
+
+/-! ### Irrationality of `sqrt(2)` and the Real-Embedding Order -/
+
+/-- Mod-8 square residue classification for integers. -/
+theorem int_sq_mod8_cases (u : Int) :
+    (u % 2 = 0 ∧ (u * u) % 4 = 0 ∧ ((u * u) % 8 = 0 ∨ (u * u) % 8 = 4)) ∨
+    (u % 2 = 1 ∧ (u * u) % 8 = 1) := by
+  have h2 : u % 2 = (u % 8) % 2 := (Int.emod_emod_of_dvd u (by decide : (2 : Int) ∣ 8)).symm
+  have h4 : (u * u) % 4 = (((u % 8) * (u % 8)) % 8) % 4 := by
+    rw [← Int.mul_emod u u 8]
+    exact (Int.emod_emod_of_dvd (u * u) (by decide : (4 : Int) ∣ 8)).symm
+  have h8 : (u * u) % 8 = ((u % 8) * (u % 8)) % 8 := Int.mul_emod u u 8
+  have h0 : 0 ≤ u % 8 := Int.emod_nonneg u (by decide)
+  have hlt : u % 8 < 8 := Int.emod_lt_of_pos u (by decide)
+  rw [h2, h4, h8]
+  generalize u % 8 = r at h0 hlt
+  rcases (show r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 ∨ r = 6 ∨ r = 7 by omega) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+
+/-- Irrationality of `sqrt(2)`: `u^2 = 2 v^2` in `Int` has only the trivial solution `(0, 0)`. -/
+theorem int_sq_eq_two_mul_sq_zero : ∀ (n : Nat) (u v : Int),
+    u.natAbs ≤ n → u * u = 2 * (v * v) → u = 0 ∧ v = 0
+  | 0, u, v, hu, h => by
+      have hu0 : u = 0 := Int.natAbs_eq_zero.mp (Nat.le_zero.mp hu)
+      subst hu0
+      have hv2 : v * v = 0 := by omega
+      exact ⟨rfl, (Int.mul_eq_zero.mp hv2).elim id id⟩
+  | n + 1, u, v, hu, h => by
+      rcases Decidable.em (u = 0) with rfl | hune
+      · have hv2 : v * v = 0 := by omega
+        exact ⟨rfl, (Int.mul_eq_zero.mp hv2).elim id id⟩
+      · have huev : u % 2 = 0 := by
+          rcases int_sq_mod8_cases u with ⟨hev, _, _⟩ | ⟨_, hodd⟩
+          · exact hev
+          · have : (u * u) % 2 = 0 := by rw [h, Int.mul_emod_right]
+            have h2 : (u * u) % 2 = ((u * u) % 8) % 2 :=
+              (Int.emod_emod_of_dvd (u * u) (by decide : (2 : Int) ∣ 8)).symm
+            omega
+        have hu2 : u = 2 * (u / 2) := (Int.mul_ediv_cancel' (Int.dvd_of_emod_eq_zero huev)).symm
+        let u' := u / 2
+        have hv_eq : v * v = 2 * (u' * u') := by
+          have h4 : 4 * (u' * u') = 2 * (v * v) := by
+            calc 4 * (u' * u') = (2 * u') * (2 * u') := by poly_ring_r
+              _ = u * u := by rw [← hu2]
+              _ = 2 * (v * v) := h
+          omega
+        have hvev : v % 2 = 0 := by
+          rcases int_sq_mod8_cases v with ⟨hev, _, _⟩ | ⟨_, hodd⟩
+          · exact hev
+          · have : (v * v) % 2 = 0 := by rw [hv_eq, Int.mul_emod_right]
+            have h2 : (v * v) % 2 = ((v * v) % 8) % 2 :=
+              (Int.emod_emod_of_dvd (v * v) (by decide : (2 : Int) ∣ 8)).symm
+            omega
+        have hv2 : v = 2 * (v / 2) := (Int.mul_ediv_cancel' (Int.dvd_of_emod_eq_zero hvev)).symm
+        let v' := v / 2
+        have hu'_eq : u' * u' = 2 * (v' * v') := by
+          have h4 : 4 * (v' * v') = 2 * (u' * u') := by
+            calc 4 * (v' * v') = (2 * v') * (2 * v') := by poly_ring_r
+              _ = v * v := by rw [← hv2]
+              _ = 2 * (u' * u') := hv_eq
+          omega
+        have hlt : u'.natAbs ≤ n := by
+          have : u.natAbs = 2 * u'.natAbs := by
+            rw [hu2, Int.natAbs_mul]; rfl
+          have hpos : 0 < u.natAbs := Int.natAbs_pos.mpr hune
+          omega
+        obtain ⟨hu'0, hv'0⟩ := int_sq_eq_two_mul_sq_zero n u' v' hlt hu'_eq
+        exact ⟨by omega, by omega⟩
+
+theorem int_sq_eq_two_sq {u v : Int} (h : u * u = 2 * (v * v)) : u = 0 ∧ v = 0 :=
+  int_sq_eq_two_mul_sq_zero u.natAbs u v (Nat.le_refl _) h
+
+
+namespace Dyadic
+
+/-- Exact real positivity predicate `(a + b * sqrt(2)) / 2^k > 0`. -/
+def isPos (x : Dyadic) : Prop :=
+  quadPos 2 x.a x.b
+
+instance (x : Dyadic) : Decidable (isPos x) := by
+  unfold isPos; infer_instance
+
+theorem isPos_congr {x y : Dyadic} (h : x ≈ y) : isPos x ↔ isPos y := by
+  unfold isPos
+  have hp1 : 0 < pow2Int y.k := pow2Int_pos y.k
+  have hp2 : 0 < pow2Int x.k := pow2Int_pos x.k
+  have ha : pow2Int y.k * x.a = pow2Int x.k * y.a := by
+    rw [Int.mul_comm, h.1, Int.mul_comm]
+  have hb : pow2Int y.k * x.b = pow2Int x.k * y.b := by
+    rw [Int.mul_comm, h.2, Int.mul_comm]
+  calc
+    quadPos 2 x.a x.b ↔ quadPos 2 (pow2Int y.k * x.a) (pow2Int y.k * x.b) :=
+      (quadPos_scale_pos (d := 2) (by decide) hp1).symm
+    _ ↔ quadPos 2 (pow2Int x.k * y.a) (pow2Int x.k * y.b) := by rw [ha, hb]
+    _ ↔ quadPos 2 y.a y.b := quadPos_scale_pos (d := 2) (by decide) hp2
+
+theorem isPos_add {x y : Dyadic} (hx : isPos x) (hy : isPos y) : isPos (add x y) := by
+  rw [isPos_congr (add_spec x y)]
+  unfold isPos
+  dsimp only
+  have hp1 : 0 < pow2Int y.k := pow2Int_pos y.k
+  have hp2 : 0 < pow2Int x.k := pow2Int_pos x.k
+  have hx' : quadPos 2 (x.a * pow2Int y.k) (x.b * pow2Int y.k) := by
+    rw [Int.mul_comm x.a, Int.mul_comm x.b]
+    exact (quadPos_scale_pos (d := 2) (by decide) hp1).mpr hx
+  have hy' : quadPos 2 (y.a * pow2Int x.k) (y.b * pow2Int x.k) := by
+    rw [Int.mul_comm y.a, Int.mul_comm y.b]
+    exact (quadPos_scale_pos (d := 2) (by decide) hp2).mpr hy
+  exact quadPos_add (by decide) hx' hy'
+
+theorem isPos_mul {x y : Dyadic} (hx : isPos x) (hy : isPos y) : isPos (mul x y) :=
+  quadPos_mul (by decide) hx hy
+
+theorem isPos_trichotomy (x : Dyadic) : isPos x ∨ (x ≈ zero) ∨ isPos (neg x) := by
+  rcases quadPos_trichotomy (d := 2) (u := x.a) (v := x.b) (by decide)
+    (fun _ _ h => int_sq_eq_two_sq h) with hp | hzero | hn
+  · exact Or.inl hp
+  · right; left
+    have hab : x.a = 0 ∧ x.b = 0 := hzero
+    constructor <;> simp [zero, hab.1, hab.2]
+  · exact Or.inr (Or.inr hn)
+
+end Dyadic
+
+namespace DyadicQ
+
+/-- Real positivity lifted to `DyadicQ`. -/
+def isPos : DyadicQ → Prop :=
+  Quotient.lift Dyadic.isPos (fun _ _ h => propext (Dyadic.isPos_congr h))
+
+instance (p : DyadicQ) : Decidable (isPos p) :=
+  Quotient.recOnSubsingleton p (fun x => inferInstanceAs (Decidable (Dyadic.isPos x)))
+
+instance : LT DyadicQ := ⟨fun p q => isPos (q - p)⟩
+
+instance (p q : DyadicQ) : Decidable (p < q) :=
+  inferInstanceAs (Decidable (isPos (q - p)))
+
+/-- `DyadicQ = Z[1/sqrt(2)]` with its exact real-embedding order is a `LinearOrderedCommRing`. -/
+instance instLinearOrderedCommRing : LinearOrderedCommRing DyadicQ where
+  zero_lt_one := by decide
+  lt_irrefl p := by
+    induction p using ind with
+    | h x =>
+        change ¬ Dyadic.isPos (Dyadic.add x (Dyadic.neg x))
+        rw [Dyadic.isPos_congr (Dyadic.add_neg x)]
+        decide
+  lt_trans {a b c} hab hbc := by
+    induction a using ind with
+    | h xa =>
+      induction b using ind with
+      | h xb =>
+        induction c using ind with
+        | h xc =>
+            change Dyadic.isPos (Dyadic.sub xb xa) at hab
+            change Dyadic.isPos (Dyadic.sub xc xb) at hbc
+            change Dyadic.isPos (Dyadic.sub xc xa)
+            have hsum := Dyadic.isPos_add hab hbc
+            have heq : Dyadic.add (Dyadic.sub xb xa) (Dyadic.sub xc xb) ≈ Dyadic.sub xc xa := by
+              dyadic_ring
+            exact (Dyadic.isPos_congr heq).mp hsum
+  lt_trichotomy a b := by
+    induction a using ind with
+    | h xa =>
+      induction b using ind with
+      | h xb =>
+          rcases Dyadic.isPos_trichotomy (Dyadic.sub xb xa) with hp | h0 | hn
+          · exact Or.inl hp
+          · right; left
+            exact (mk_eq_mk_iff _ _).mpr (Dyadic.equiv_symm (Dyadic.sub_of_equiv_zero h0))
+          · right; right
+            change Dyadic.isPos (Dyadic.sub xa xb)
+            have heq : Dyadic.neg (Dyadic.sub xb xa) ≈ Dyadic.sub xa xb := by dyadic_ring
+            exact (Dyadic.isPos_congr heq).mp hn
+  add_lt_add_left {a b} hab c := by
+    induction a using ind with
+    | h xa =>
+      induction b using ind with
+      | h xb =>
+        induction c using ind with
+        | h xc =>
+            change Dyadic.isPos (Dyadic.sub xb xa) at hab
+            change Dyadic.isPos (Dyadic.sub (Dyadic.add xc xb) (Dyadic.add xc xa))
+            have heq : Dyadic.sub (Dyadic.add xc xb) (Dyadic.add xc xa) ≈ Dyadic.sub xb xa := by
+              dyadic_ring
+            exact (Dyadic.isPos_congr heq).mpr hab
+  mul_pos {a b} ha hb := by
+    induction a using ind with
+    | h xa =>
+      induction b using ind with
+      | h xb =>
+          change Dyadic.isPos (Dyadic.sub xa Dyadic.zero) at ha
+          change Dyadic.isPos (Dyadic.sub xb Dyadic.zero) at hb
+          change Dyadic.isPos (Dyadic.sub (Dyadic.mul xa xb) Dyadic.zero)
+          have ha0 : Dyadic.sub xa Dyadic.zero ≈ xa := by dyadic_ring
+          have hb0 : Dyadic.sub xb Dyadic.zero ≈ xb := by dyadic_ring
+          have hab0 : Dyadic.sub (Dyadic.mul xa xb) Dyadic.zero ≈ Dyadic.mul xa xb := by dyadic_ring
+          exact (Dyadic.isPos_congr hab0).mpr
+            (Dyadic.isPos_mul ((Dyadic.isPos_congr ha0).mp ha) ((Dyadic.isPos_congr hb0).mp hb))
+
+theorem half_pos : (0 : DyadicQ) < half := by decide
 
 end DyadicQ
 

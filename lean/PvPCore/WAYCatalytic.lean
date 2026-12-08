@@ -269,15 +269,9 @@ end WAYPolarization
 
 /-! #### Concrete `DyadicQ` Corollaries: Hadamard Under Conserved `Z` -/
 
-def pauliZ2R {R : Type} [CommRingOps R] : Mat 2 2 R :=
-  fun i j => match i.val, j.val with | 0, 0 => 1 | 1, 1 => -1 | _, _ => 0
-def pauliX2R {R : Type} [CommRingOps R] : Mat 2 2 R := fun i j => if i.val + j.val = 1 then 1 else 0
-abbrev pauliZ2Q : Mat 2 2 DyadicQ := DyadicQ.matMk pauliZ2
-abbrev hadamard2Q : Mat 2 2 DyadicQ := DyadicQ.matMk hadamard2
-theorem pauliZ2Q_eq_pauliZ2R : pauliZ2Q = (pauliZ2R : Mat 2 2 DyadicQ) := by funext i j; revert i j; decide
-theorem pauliZ2R_symm {R : Type} [CommRingOps R] : transpose (pauliZ2R : Mat 2 2 R) = pauliZ2R := by
-  funext ⟨i, hi⟩ ⟨j, hj⟩
-  rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;> rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;> rfl
+abbrev pauliZ2Q : Mat 2 2 DyadicQ := DyadicQ.matMk pauliZMat
+abbrev hadamard2Q : Mat 2 2 DyadicQ := DyadicQ.matMk (symHadamard2Mat Dyadic.invSqrt2)
+theorem pauliZ2Q_eq_pauliZMat : pauliZ2Q = (pauliZMat : Mat 2 2 DyadicQ) := by funext i j; revert i j; decide
 theorem hadamard2Q_symm : transpose hadamard2Q = hadamard2Q := by rw [← DyadicQ.matMk_transpose, hadamard2_symm]
 theorem hadamard2Q_mul_self : matMul hadamard2Q hadamard2Q = matId 2 := by
   rw [← DyadicQ.matMk_matMul, ← DyadicQ.matMk_matId, DyadicQ.matMk_eq_iff]; exact hadamard2_sq
@@ -439,12 +433,12 @@ theorem gram_diag_zero_vanish {d K : Nat} (M : Mat d K R) (i : Fin d)
     forcing `ρ'_{0,1} = ρ'_{1,0} = 0` and **`ρ'_S = |0⟩⟨0|` identically**. -/
 theorem aberg_extremal_eigenstate_frozen {K : Nat} (M : Mat 2 K R)
     (hTr : matTrace (matMul M (transpose M)) = 1)
-    (hZ : matTrace (matMul pauliZ2R (matMul M (transpose M))) = 1) :
+    (hZ : matTrace (matMul pauliZMat (matMul M (transpose M))) = 1) :
     matMul M (transpose M) = projKet (basisVec (0 : Fin 2)) := by
   let ρ := matMul M (transpose M)
   have hSum : ρ 0 0 + ρ 1 1 = 1 := by rw [← zero_add (ρ 0 0)]; exact hTr
   have hDiff : ρ 0 0 - ρ 1 1 = 1 := by
-    have hexp : matTrace (matMul pauliZ2R ρ) = ρ 0 0 - ρ 1 1 := by
+    have hexp : matTrace (matMul pauliZMat ρ) = ρ 0 0 - ρ 1 1 := by
       change (0 + ((0 + 1 * ρ 0 0) + 0 * ρ 1 0)) + ((0 + 0 * ρ 0 1) + (-1) * ρ 1 1) = _; poly_ring_r
     rwa [hexp] at hZ
   have hρ11 : ρ 1 1 = 0 := eq_zero_of_add_self_eq_zero (by
@@ -536,7 +530,7 @@ theorem aberg_no_marginal_catalytic_hadamard
   have hLock := aberg_marginal_catalysis_locks_first_moment pauliZ2Q QC W projKet0Q σC
     hW hComm (by decide) hTrC hRestore
   change matTrace (matMul pauliZ2Q ρ'S) = matTrace (matMul pauliZ2Q projKet0Q) at hLock
-  rw [(by decide : matTrace (matMul pauliZ2Q projKet0Q) = 1), pauliZ2Q_eq_pauliZ2R] at hLock
+  rw [(by decide : matTrace (matMul pauliZ2Q projKet0Q) = 1), pauliZ2Q_eq_pauliZMat] at hLock
   let M := partialTraceFactor (matMul W (rectMatKron AS B))
   have hPsd : ρ'S = matMul M (transpose M) := by
     dsimp only [ρ'S, σC, M]; rw [hKet0Gram]; exact (partialTraceCat_conj_kron_gram W AS B).1
@@ -663,16 +657,16 @@ theorem cyclicShiftMat_orthogonal (L : Nat) :
 def abergLadderCharge (L : Nat) : Fin L → R := fun τ => intCast (2 * (τ.val : Int))
 
 private theorem additiveCharge_ladder_diag {L : Nat} (p q : Fin 2 × Fin L) :
-    additiveCharge pauliZ2R (diagMat (abergLadderCharge (R := R) L)) (finPairEncode p) (finPairEncode q) =
+    additiveCharge pauliZMat (diagMat (abergLadderCharge (R := R) L)) (finPairEncode p) (finPairEncode q) =
     if p = q then intCast (2 * (chargeSector p : Int) - 1) else 0 := by
   rcases p with ⟨⟨bi, hbi⟩, ⟨ti, hti⟩⟩; rcases q with ⟨⟨bj, hbj⟩, ⟨tj, htj⟩⟩
   simp only [additiveCharge, matAdd, rectMatKron_encode, matId, diagMat, abergLadderCharge, chargeSector]
   by_cases hb : bi = bj
   · subst hb; by_cases ht : ti = tj
     · subst ht; rcases (show bi = 0 ∨ bi = 1 by omega) with rfl | rfl
-      · simp only [↓reduceIte, pauliZ2R]
+      · simp only [↓reduceIte, pauliZMat]
         rw [show (2 * ((ti + 1 : Nat) : Int) - 1) = 1 + 2 * (ti : Int) by omega, intCast_add]; poly_ring_r
-      · simp only [show (1 : Nat) ≠ 0 by decide, ↓reduceIte, pauliZ2R]
+      · simp only [show (1 : Nat) ≠ 0 by decide, ↓reduceIte, pauliZMat]
         rw [show (2 * (ti : Int) - 1) = -1 + 2 * (ti : Int) by omega, intCast_add]; poly_ring_r
     · have hneF : (⟨ti, hti⟩ : Fin L) ≠ ⟨tj, htj⟩ := fun h => ht (congrArg Fin.val h)
       have hneP : ((⟨bi, hbi⟩, ⟨ti, hti⟩) : Fin 2 × Fin L) ≠ (⟨bi, hbj⟩, ⟨tj, htj⟩) :=
@@ -684,16 +678,16 @@ private theorem additiveCharge_ladder_diag {L : Nat} (p q : Fin 2 × Fin L) :
     rcases (show bi = 0 ∨ bi = 1 by omega) with rfl | rfl <;>
       rcases (show bj = 0 ∨ bj = 1 by omega) with rfl | rfl
     · exact absurd rfl hb
-    · simp only [hneB, hneP, ↓reduceIte, pauliZ2R, zero_mul, add_zero]
-    · simp only [hneB, hneP, ↓reduceIte, pauliZ2R, zero_mul, add_zero]
+    · simp only [hneB, hneP, ↓reduceIte, pauliZMat, zero_mul, add_zero]
+    · simp only [hneB, hneP, ↓reduceIte, pauliZMat, zero_mul, add_zero]
     · exact absurd rfl hb
 
-/-- Coupled qubit-flip + cyclic-shift unitary `pauliX2R ⊗ cyclicShiftMat L` conserves total
+/-- Coupled qubit-flip + cyclic-shift unitary `pauliXMat ⊗ cyclicShiftMat L` conserves total
     charge `Z_S ⊗ I_L + I_2 ⊗ diag(2τ)` **identically on every interior rung `0 ≤ τ < L - 1`**. -/
 theorem cyclicShift_conserves_charge_away_from_boundary {L : Nat}
     (τ : Fin L) (hInt : τ.val + 1 < L) :
-    let W_cyc : Mat (2 * L) (2 * L) R := rectMatKron pauliX2R (cyclicShiftMat L)
-    let Q_tot := additiveCharge pauliZ2R (diagMat (abergLadderCharge (R := R) L))
+    let W_cyc : Mat (2 * L) (2 * L) R := rectMatKron pauliXMat (cyclicShiftMat L)
+    let Q_tot := additiveCharge pauliZMat (diagMat (abergLadderCharge (R := R) L))
     rectMatVec (matMul Q_tot W_cyc) (rectVecKron (basisVec (0 : Fin 2)) (basisVec τ)) =
       rectMatVec (matMul W_cyc Q_tot) (rectVecKron (basisVec (0 : Fin 2)) (basisVec τ)) := by
   intro W_cyc Q_tot
@@ -704,7 +698,7 @@ theorem cyclicShift_conserves_charge_away_from_boundary {L : Nat}
     rw [hEq]; by_cases hy : y = τ'
     · subst y; simp
     · simp [hy, Ne.symm hy]
-  have hXKet0 : rectMatVec (pauliX2R (R := R)) (basisVec (0 : Fin 2)) = basisVec (1 : Fin 2) := by
+  have hXKet0 : rectMatVec (pauliXMat (R := R)) (basisVec (0 : Fin 2)) = basisVec (1 : Fin 2) := by
     funext ⟨i, hi⟩; rw [matVec_stdKet]; rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;> rfl
   have hKronStd : ∀ (b : Fin 2) (t : Fin L), rectVecKron (basisVec (R := R) b) (basisVec t) = basisVec (finPairEncode (b, t)) := by
     intro b t; apply vec_prod_ext; intro i s; simp only [rectVecKron_encode, basisVec]
@@ -737,7 +731,7 @@ def abergLadderUnitary (L : Nat) (V : Mat 2 2 R) : Mat (2 * L) (2 * L) R :=
     For every `L : Nat` and every `V : Mat 2 2 R`, `[abergLadderUnitary L V, Q_tot] = 0`. -/
 theorem abergLadderUnitary_commutes_charge (L : Nat) (V : Mat 2 2 R) :
     let W := abergLadderUnitary L V
-    let Q := additiveCharge pauliZ2R (diagMat (abergLadderCharge (R := R) L))
+    let Q := additiveCharge pauliZMat (diagMat (abergLadderCharge (R := R) L))
     matMul W Q = matMul Q W := by
   intro W Q; apply mat_prod_ext; intro bi ti bj tj
   simp only [matMul]; rw [finSum_prod_finPairEncode, finSum_prod_finPairEncode]
@@ -854,7 +848,7 @@ variable {R : Type} [LinearOrderedCommRing R] [DecidableRel (α := R) (· < ·)]
     `V 0 0 ^ 2 + V 1 0 ^ 2 = 1` (let `p := V 1 0 ^ 2 ≥ 0`), evolving `|0⟩⟨0| ⊗ (w I_L)` under
     `W = abergLadderUnitary L V` leaves all interior rungs `0 < τ < L - 1` invariant (`σ'_C(τ,τ) = w`),
     shifts boundaries to `(1 - p)w` and `(1 + p)w`, and produces exact `ℓ_1` trace-norm drift `2 * p * w`.
-    - For `V = pauliX2R` (`p = 1`, `w = 1/L`): exact **`2/L` trace-norm (`1/L` TVD) drift**.
+    - For `V = pauliXMat` (`p = 1`, `w = 1/L`): exact **`2/L` trace-norm (`1/L` TVD) drift**.
     - For `V = hadamard2Q` (`p = 1/2`, `w = 1/L`): exact **`1/L` trace-norm drift**. -/
 theorem aberg_ladder_general_drift {L : Nat} (hL : 2 ≤ L) (V : Mat 2 2 R)
     (hColUnit : V 0 0 * V 0 0 + V 1 0 * V 1 0 = 1) (w : R) (hw : le 0 w) :
@@ -967,13 +961,13 @@ theorem aberg_ladder_general_drift {L : Nat} (hL : 2 ≤ L) (V : Mat 2 2 R)
     rw [show w - (1 + p) * w = -(p * w) by poly_ring_r, absR_neg, hpw_abs]
   rw [hTerm0, hTermMid, hTermLast]; show (p * w + 0) + p * w = ((0 + 1) + 1) * p * w; poly_ring_r
 
-/-- Specialization to ladder flip `V = pauliX2R` (`p = 1`): exact **`2/L` trace-norm (`1/L` TVD) drift**. -/
+/-- Specialization to ladder flip `V = pauliXMat` (`p = 1`): exact **`2/L` trace-norm (`1/L` TVD) drift**. -/
 theorem aberg_ladder_uniform_drift_exact {L : Nat} (hL : 2 ≤ L) (w : R) (hw : le 0 w) :
     let σC : Mat L L R := matScale w (matId L)
-    let W : Mat (2 * L) (2 * L) R := abergLadderUnitary L pauliX2R
+    let W : Mat (2 * L) (2 * L) R := abergLadderUnitary L pauliXMat
     let σ'C := partialTraceSys (matMul (matMul W (rectMatKron (projKet (basisVec (0 : Fin 2))) σC)) (transpose W))
     finSum (fun τ : Fin L => absR (σC τ τ - σ'C τ τ)) = natCast 2 * w := by
-  have h := (aberg_ladder_general_drift hL (pauliX2R (R := R))
+  have h := (aberg_ladder_general_drift hL (pauliXMat (R := R))
     (by show (0 : R) * 0 + 1 * 1 = 1; poly_ring_r) w hw).2
   dsimp only at h ⊢
   rw [h]; show natCast 2 * ((1 : R) * 1) * w = natCast 2 * w; poly_ring_r
@@ -1000,7 +994,7 @@ theorem way_battery_drain_tight_aberg_ladder {L : Nat} (hL : 2 ≤ L) (V : Mat 2
     let ρ := rectMatKron (projKet (basisVec (0 : Fin 2))) (matScale w (matId L))
     let ρ' := matMul (matMul W ρ) (transpose W)
     (∀ τ : Fin L, le (absR (qC τ)) (natCast (L - 1))) ∧
-    absR (matTrace (matMul pauliZ2R (partialTraceCat ρ')) - matTrace (matMul pauliZ2R (partialTraceCat ρ))) =
+    absR (matTrace (matMul pauliZMat (partialTraceCat ρ')) - matTrace (matMul pauliZMat (partialTraceCat ρ))) =
       natCast (L - 1) * finSum (fun τ : Fin L => absR (partialTraceSys ρ τ τ - partialTraceSys ρ' τ τ)) := by
   intro qC W ρ ρ'
   have hBound : ∀ τ : Fin L, le (absR (qC τ)) (natCast (L - 1)) := fun τ => by
@@ -1009,10 +1003,10 @@ theorem way_battery_drain_tight_aberg_ladder {L : Nat} (hL : 2 ≤ L) (V : Mat 2
     change le (natCast m) (natCast (L - 1))
     obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le (show m ≤ L - 1 by dsimp [m]; have := τ.isLt; omega)
     rw [hk, natCast_add, le_iff_sub_nonneg, add_comm (natCast m), add_sub_cancel]; exact natCast_nonneg k
-  have hComm : matMul W (additiveCharge pauliZ2R (diagMat qC)) = matMul (additiveCharge pauliZ2R (diagMat qC)) W := by
+  have hComm : matMul W (additiveCharge pauliZMat (diagMat qC)) = matMul (additiveCharge pauliZMat (diagMat qC)) W := by
     let c : R := intCast ((L - 1 : Nat) : Int)
-    have hShift : additiveCharge pauliZ2R (diagMat qC) =
-        matSub (additiveCharge pauliZ2R (diagMat (abergLadderCharge (R := R) L))) (matScale c (matId (2 * L))) := by
+    have hShift : additiveCharge pauliZMat (diagMat qC) =
+        matSub (additiveCharge pauliZMat (diagMat (abergLadderCharge (R := R) L))) (matScale c (matId (2 * L))) := by
       apply mat_prod_ext; intro bi ti bj tj
       simp only [additiveCharge, matSub, matAdd, rectMatKron_encode, diagMat, qC, abergCenteredCharge,
         abergLadderCharge, matScale, matId, intCast_sub, intCast_ofNat, c]
@@ -1026,7 +1020,7 @@ theorem way_battery_drain_tight_aberg_ladder {L : Nat} (hL : 2 ≤ L) (V : Mat 2
   have hColUnit : V 0 0 * V 0 0 + V 1 0 * V 1 0 = 1 := by
     have h00 := congrFun (congrFun hV 0) 0; change (0 + V 0 0 * V 0 0) + V 1 0 * V 1 0 = 1 at h00; rwa [zero_add] at h00
   obtain ⟨hDiag, hDrift⟩ := aberg_ladder_general_drift hL V hColUnit w hw
-  have hEq := (way_battery_drain_bound pauliZ2R qC (natCast (L - 1)) W ρ
+  have hEq := (way_battery_drain_bound pauliZMat qC (natCast (L - 1)) W ρ
     (abergLadderUnitary_orthogonal L V hV) hComm hBound).1
   refine ⟨hBound, hEq.trans ?_⟩
   let σC := matScale w (matId L); let σ'C := partialTraceSys ρ'; let p := V 1 0 * V 1 0
@@ -1090,7 +1084,7 @@ theorem aberg_hadamard_ladder_drift_exact {L : Nat} (hL : 2 ≤ L) (w : DyadicQ)
 /-! #### Theorem 4 — Dual-Rail Degenerate Escape Hatch (`dual_rail_dfs_exact_hadamard`) -/
 
 /-- `4 × 4` dual-rail beam-splitter / logical Hadamard `uDualH4` over `Dyadic`:
-    acts as `hadamard2` on `span{|01⟩, |10⟩}` (indices `1, 2`) and as `I` on `|00⟩, |11⟩`. -/
+    acts as `(symHadamard2Mat Dyadic.invSqrt2)` on `span{|01⟩, |10⟩}` (indices `1, 2`) and as `I` on `|00⟩, |11⟩`. -/
 def uDualH4 : Mat 4 4 Dyadic := fun i j =>
   match i.val, j.val with
   | 0, 0 => Dyadic.one

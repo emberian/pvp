@@ -95,13 +95,6 @@ theorem chebyshev_T3_at_zero (β : R) :
   unfold chebyshev_T3_amp_coeff chebyshev_T3_orth_coeff
   refine ⟨by poly_ring_r, by poly_ring_r⟩
 
-/-- Reflection `R₀ = 2|0⟩⟨0| - I₂ = diag(1, -1)` on the 2D subspace `span{|0^m⟩, |⊥⟩}`. -/
-def r0SubMat : Mat 2 2 R :=
-  fun i j => match i.val, j.val with
-    | 0, 0 => 1
-    | 1, 1 => -1
-    | _, _ => 0
-
 /-- 2D subspace action `W = [[α, -β], [β, α]]` mapping `|0^m⟩ ↦ α|0^m⟩ + β|⊥⟩`. -/
 def wSubMat (α β : R) : Mat 2 2 R :=
   fun i j => match i.val, j.val with
@@ -114,7 +107,7 @@ def wSubMat (α β : R) : Mat 2 2 R :=
 /-- Three-round oblivious amplitude-amplification matrix `Q = -W R₀ Wᵀ R₀ W` on `span{|0^m⟩, |⊥⟩}`. -/
 def chebyshevT3Mat (α β : R) : Mat 2 2 R :=
   matNeg (matMul (wSubMat α β)
-    (matMul r0SubMat (matMul (transpose (wSubMat α β)) (matMul r0SubMat (wSubMat α β)))))
+    (matMul pauliZMat (matMul (transpose (wSubMat α β)) (matMul pauliZMat (wSubMat α β)))))
 
 /-- Exact column-0 decomposition of `Q = -W R₀ Wᵀ R₀ W`: whenever `α² + β² = 1`,
     `Q |0^m⟩ = ((3 - 4α²)α) |0^m⟩ + ((1 - 4α²)β) |⊥⟩`. -/
@@ -123,7 +116,7 @@ theorem chebyshevT3Mat_col0_decomp {α β : R} (hunit : α * α + β * β = 1) :
       chebyshevT3Mat α β 1 0 = chebyshev_T3_orth_coeff α β := by
   have hβ : β * β = 1 - α * α := by rw [← hunit]; poly_ring_r
   unfold chebyshevT3Mat chebyshev_T3_amp_coeff chebyshev_T3_orth_coeff
-  simp only [matNeg, matMul, transpose, finSum2_eq, wSubMat, r0SubMat, Fin.val_zero, Fin.val_one]
+  simp only [matNeg, matMul, transpose, finSum2_eq, wSubMat, pauliZMat, Fin.val_zero, Fin.val_one]
   refine ⟨?_, ?_⟩
   · calc -(α * (1 * (α * (1 * α + 0 * β) + β * (0 * α + -1 * β)) +
           0 * (-β * (1 * α + 0 * β) + α * (0 * α + -1 * β))) +
@@ -139,13 +132,6 @@ theorem chebyshevT3Mat_col0_decomp {α β : R} (hunit : α * α + β * β = 1) :
         = β * (β * β - intCast 3 * (α * α)) := by poly_ring_r
       _ = β * ((1 - α * α) - intCast 3 * (α * α)) := by rw [hβ]
       _ = (1 - intCast 4 * (α * α)) * β := by poly_ring_r
-
-theorem r0SubMat_orthogonal : matMul (transpose (r0SubMat (R := R))) r0SubMat = matId 2 := by
-  funext i j
-  rcases (show i = 0 ∨ i = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
-    rcases (show j = 0 ∨ j = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
-    (simp only [matMul, transpose, matId, finSum2_eq, r0SubMat, Fin.val_zero, Fin.val_one,
-      show (0 : Fin 2) ≠ 1 by decide, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte]; poly_ring_r)
 
 theorem wSubMat_orthogonal {α β : R} (hunit : α * α + β * β = 1) :
     matMul (transpose (wSubMat α β)) (wSubMat α β) = matId 2 := by
@@ -187,20 +173,20 @@ theorem chebyshevT3Mat_orthogonal {α β : R} (hunit : α * α + β * β = 1) :
   simp only [transpose_matMul, transpose_transpose]
   have h1 := wSubMat_orthogonal hunit
   have h2 := wSubMat_transpose_orthogonal hunit
-  have hr := r0SubMat_orthogonal (R := R)
+  have hr := pauliZMat_transpose_mul (R := R)
   calc matScale (-1) (matScale (-1)
         (matMul
-          (matMul (matMul (matMul (matMul (transpose (wSubMat α β)) (transpose r0SubMat))
-            (wSubMat α β)) (transpose r0SubMat)) (transpose (wSubMat α β)))
-          (matMul (wSubMat α β) (matMul r0SubMat (matMul (transpose (wSubMat α β))
-            (matMul r0SubMat (wSubMat α β)))))))
+          (matMul (matMul (matMul (matMul (transpose (wSubMat α β)) (transpose pauliZMat))
+            (wSubMat α β)) (transpose pauliZMat)) (transpose (wSubMat α β)))
+          (matMul (wSubMat α β) (matMul pauliZMat (matMul (transpose (wSubMat α β))
+            (matMul pauliZMat (wSubMat α β)))))))
       = matScale (-1) (matScale (-1) (matId 2)) := by
           congr 2
           rw [matMul_assoc, matMul_assoc, matMul_assoc, matMul_assoc]
           rw [← matMul_assoc (transpose (wSubMat α β)) (wSubMat α β), h1, matMul_id_left]
-          rw [← matMul_assoc (transpose r0SubMat) r0SubMat, hr, matMul_id_left]
+          rw [← matMul_assoc (transpose pauliZMat) pauliZMat, hr, matMul_id_left]
           rw [← matMul_assoc (wSubMat α β) (transpose (wSubMat α β)), h2, matMul_id_left]
-          rw [← matMul_assoc (transpose r0SubMat) r0SubMat, hr, matMul_id_left]
+          rw [← matMul_assoc (transpose pauliZMat) pauliZMat, hr, matMul_id_left]
           exact h1
     _ = matId 2 := by
           funext i j; simp only [matScale, matId]; poly_ring_r
@@ -215,18 +201,9 @@ def kronId2Left (U : Mat 2 2 R) : Mat 4 4 R :=
     | 3, 2 => U 1 0 | 3, 3 => U 1 1
     | _, _ => 0
 
-/-- Ancilla-zero controlled-`Z` gate `C_{|0⟩}(Z) = diag(1, 1, -1, 1)`: flips phase on `|1, 0⟩`. -/
-def ctrlZeroZ4 : Mat 4 4 R :=
-  fun i j => match i.val, j.val with
-    | 0, 0 => 1
-    | 1, 1 => 1
-    | 2, 2 => -1
-    | 3, 3 => 1
-    | _, _ => 0
-
 /-- Clean-ancilla conjugated unitary `(I₂ ⊗ Uᵀ) C_{|0⟩}(Z) (I₂ ⊗ U)`. -/
 def cleanConjZ4 (U : Mat 2 2 R) : Mat 4 4 R :=
-  matMul (kronId2Left (transpose U)) (matMul ctrlZeroZ4 (kronId2Left U))
+  matMul (kronId2Left (transpose U)) (matMul ctrlZeroZ4Mat (kronId2Left U))
 
 private theorem kronId2Left_eq_rectMatKron (U : Mat 2 2 R) :
     kronId2Left U = rectMatKron (matId 2) U := by
@@ -241,17 +218,17 @@ private theorem kronId2Left_eq_rectMatKron (U : Mat 2 2 R) :
      poly_ring_r)
 
 private theorem ctrlZeroZ4_eq_block :
-    (ctrlZeroZ4 : Mat 4 4 R) =
+    (ctrlZeroZ4Mat : Mat 4 4 R) =
       matAdd (rectMatKron (diagMat (fun i : Fin 2 => if i.val = 0 then (1 : R) else 0)) (matId 2))
              (rectMatKron (diagMat (fun i : Fin 2 => if i.val = 1 then (1 : R) else 0))
-               (matNeg r0SubMat)) := by
+               (matNeg pauliZMat)) := by
   refine mat_prod_ext (mA := 2) (nA := 2) (mB := 2) (nB := 2) (fun i r j s => ?_)
-  simp only [matAdd, rectMatKron, finPairSplit_encode, diagMat, matId, matNeg, r0SubMat]
+  simp only [matAdd, rectMatKron, finPairSplit_encode, diagMat, matId, matNeg, pauliZMat]
   rcases (show i = 0 ∨ i = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
     rcases (show r = 0 ∨ r = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
     rcases (show j = 0 ∨ j = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
     rcases (show s = 0 ∨ s = 1 by simp only [Fin.ext_iff]; omega) with rfl | rfl <;>
-    (simp only [ctrlZeroZ4, finPairEncode, Fin.val_zero, Fin.val_one,
+    (simp only [ctrlZeroZ4Mat, finPairEncode, Fin.val_zero, Fin.val_one,
       show (0 : Fin 2) ≠ 1 by decide, show (1 : Fin 2) ≠ 0 by decide,
       show (0 : Nat) ≠ 1 by decide, show (1 : Nat) ≠ 0 by decide, ↓reduceIte];
      poly_ring_r)
@@ -261,7 +238,7 @@ private theorem cleanConjZ4_eq_block (U : Mat 2 2 R) :
       matAdd (rectMatKron (diagMat (fun i : Fin 2 => if i.val = 0 then (1 : R) else 0))
                 (matMul (transpose U) U))
              (rectMatKron (diagMat (fun i : Fin 2 => if i.val = 1 then (1 : R) else 0))
-                (matMul (transpose U) (matMul (matNeg r0SubMat) U))) := by
+                (matMul (transpose U) (matMul (matNeg pauliZMat) U))) := by
   unfold cleanConjZ4
   rw [kronId2Left_eq_rectMatKron, kronId2Left_eq_rectMatKron, ctrlZeroZ4_eq_block,
     matMul_add_left, matMul_add_right,
@@ -270,7 +247,7 @@ private theorem cleanConjZ4_eq_block (U : Mat 2 2 R) :
 
 private theorem cleanConjZ4_col0_col2 (U : Mat 2 2 R) :
     let A := matMul (transpose U) U
-    let B := matMul (transpose U) (matMul (matNeg r0SubMat) U)
+    let B := matMul (transpose U) (matMul (matNeg pauliZMat) U)
     cleanConjZ4 U 0 0 = A 0 0 ∧ cleanConjZ4 U 1 0 = A 1 0 ∧
       cleanConjZ4 U 2 0 = 0 ∧ cleanConjZ4 U 3 0 = 0 ∧
       cleanConjZ4 U 0 2 = 0 ∧ cleanConjZ4 U 1 2 = 0 ∧
@@ -279,7 +256,7 @@ private theorem cleanConjZ4_col0_col2 (U : Mat 2 2 R) :
       cleanConjZ4 U (finPairEncode (i, r)) (finPairEncode (j, s)) =
         (if i = j then if i.val = 0 then (1 : R) else 0 else 0) * matMul (transpose U) U r s +
         (if i = j then if i.val = 1 then (1 : R) else 0 else 0) *
-          matMul (transpose U) (matMul (matNeg r0SubMat) U) r s := by
+          matMul (transpose U) (matMul (matNeg pauliZMat) U) r s := by
     intro i r j s
     rw [cleanConjZ4_eq_block]
     simp only [matAdd, rectMatKron, finPairSplit_encode, diagMat]
@@ -315,11 +292,11 @@ theorem cleanConjZ4_exact_phase_cancel {U : Mat 2 2 R}
     rw [show U 0 0 * U 0 0 + 0 * 0 = U 0 0 * U 0 0 by poly_ring_r]; exact hsq
   · rw [c10]; simp only [matMul, transpose, finSum2_eq, horth]
     rw [show U 0 1 * U 0 0 + U 1 1 * 0 = U 0 0 * U 0 1 + 0 * U 1 1 by poly_ring_r]; exact hunit01
-  · rw [c22]; simp only [matMul, transpose, finSum2_eq, matNeg, r0SubMat, horth,
+  · rw [c22]; simp only [matMul, transpose, finSum2_eq, matNeg, pauliZMat, horth,
       Fin.val_zero, Fin.val_one]
     rw [show U 0 0 * (-1 * U 0 0 + -0 * 0) + 0 * (-0 * U 0 0 + -(-1) * 0) =
       -(U 0 0 * U 0 0) by poly_ring_r, hsq]
-  · rw [c32]; simp only [matMul, transpose, finSum2_eq, matNeg, r0SubMat, horth,
+  · rw [c32]; simp only [matMul, transpose, finSum2_eq, matNeg, pauliZMat, horth,
       Fin.val_zero, Fin.val_one]
     rw [show U 0 1 * (-1 * U 0 0 + -0 * 0) + U 1 1 * (-0 * U 0 0 + -(-1) * 0) =
       -(U 0 0 * U 0 1 + 0 * U 1 1) by poly_ring_r, hunit01]; poly_ring_r
@@ -336,11 +313,11 @@ theorem cleanConjZ4_exact_orth_identity {U : Mat 2 2 R}
       cleanConjZ4 U 2 2 = 1 ∧ cleanConjZ4 U 3 2 = 0 := by
   obtain ⟨c00, c10, c20, c30, c02, c12, c22, c32⟩ := cleanConjZ4_col0_col2 U
   refine ⟨c00.trans hunit00, c10.trans hunit10, c20, c30, c02, c12, ?_, ?_⟩
-  · rw [c22]; simp only [matMul, transpose, finSum2_eq, matNeg, r0SubMat, hz,
+  · rw [c22]; simp only [matMul, transpose, finSum2_eq, matNeg, pauliZMat, hz,
       Fin.val_zero, Fin.val_one] at hunit00 ⊢
     rw [show 0 * (-1 * 0 + -0 * U 1 0) + U 1 0 * (-0 * 0 + -(-1) * U 1 0) =
       0 * 0 + U 1 0 * U 1 0 by poly_ring_r]; exact hunit00
-  · rw [c32]; simp only [matMul, transpose, finSum2_eq, matNeg, r0SubMat, hz,
+  · rw [c32]; simp only [matMul, transpose, finSum2_eq, matNeg, pauliZMat, hz,
       Fin.val_zero, Fin.val_one] at hunit10 ⊢
     rw [show U 0 1 * (-1 * 0 + -0 * U 1 0) + U 1 1 * (-0 * 0 + -(-1) * U 1 0) =
       U 0 1 * 0 + U 1 1 * U 1 0 by poly_ring_r]; exact hunit10
@@ -556,7 +533,7 @@ theorem exact_catalytic_requires_every_basis_state {M : Nat} {p : Fin M → R}
     For any `d > 0` and any degree-1 symmetric matrix polynomial
     `M (x : Fin N → Bool) : Mat (2 * d) (2 * d) R := matAdd C0 (matScale (finSum (fun i => signR (x i))) C1)`,
     if `x_bal` is balanced (`∑_i signR (x_bal i) = 0`) and `M x_bal` reproduces the complementary
-    `±1` block diagonal of `Z ⊗ I_d` (`rectMatKron r0SubMat (matId d)`), then `M` cannot
+    `±1` block diagonal of `Z ⊗ I_d` (`rectMatKron pauliZMat (matId d)`), then `M` cannot
     simultaneously equal scalar multiples `s_pos • I` on the all-`false` input and `s_neg • I`
     on the all-`true` input (since `M (all-false) + M (all-true) = 2 C0` forces `+2 = s_pos + s_neg = -2`). -/
 theorem no_degree1_sym_matrix_dj {N d : Nat} (hd : 0 < d)
@@ -565,7 +542,7 @@ theorem no_degree1_sym_matrix_dj {N d : Nat} (hd : 0 < d)
     (hbal_mat :
       let M : (Fin N → Bool) → Mat (2 * d) (2 * d) R :=
         fun x => matAdd C0 (matScale (finSum (fun i => signR (x i))) C1)
-      M x_bal = rectMatKron (r0SubMat (R := R)) (matId d))
+      M x_bal = rectMatKron (pauliZMat (R := R)) (matId d))
     (hfalse_mat :
       let M : (Fin N → Bool) → Mat (2 * d) (2 * d) R :=
         fun x => matAdd C0 (matScale (finSum (fun i => signR (x i))) C1)
@@ -577,7 +554,7 @@ theorem no_degree1_sym_matrix_dj {N d : Nat} (hd : 0 < d)
   let k0 : Fin d := ⟨0, hd⟩
   let topIdx : Fin (2 * d) := finPairEncode ((0 : Fin 2), k0)
   let botIdx : Fin (2 * d) := finPairEncode ((1 : Fin 2), k0)
-  have hC0 : C0 = rectMatKron (r0SubMat (R := R)) (matId d) := by
+  have hC0 : C0 = rectMatKron (pauliZMat (R := R)) (matId d) := by
     funext i j
     have h := congrFun (congrFun hbal_mat i) j
     dsimp only [matAdd, matScale] at h
@@ -602,12 +579,12 @@ theorem no_degree1_sym_matrix_dj {N d : Nat} (hd : 0 < d)
     rw [hC0]
     unfold rectMatKron topIdx
     rw [finPairSplit_encode]
-    simp [r0SubMat, matId, mul_one]
+    simp [pauliZMat, matId, mul_one]
   have hC0_bot : C0 botIdx botIdx = -1 := by
     rw [hC0]
     unfold rectMatKron botIdx
     rw [finPairSplit_encode]
-    simp [r0SubMat, matId, mul_one]
+    simp [pauliZMat, matId, mul_one]
   have hsum_top : (1 : R) + 1 = s_pos + s_neg := by
     rw [← hC0_top]; exact hsum_entry topIdx
   have hsum_bot : (-1 : R) + -1 = s_pos + s_neg := by

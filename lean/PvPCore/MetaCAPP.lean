@@ -955,9 +955,9 @@ section EchoCounterexample
 
 open CommRingOps LinearOrderedCommRing
 
-def hh4 : Mat 4 4 DyadicQ := rectMatKron (DyadicQ.matMk hadamard2) (DyadicQ.matMk hadamard2)
-def z0Id4 : Mat 4 4 DyadicQ := rectMatKron (DyadicQ.matMk pauliZ2) (matId 2)
-def x0Id4 : Mat 4 4 DyadicQ := rectMatKron (DyadicQ.matMk pauliX2) (matId 2)
+def hh4 : Mat 4 4 DyadicQ := rectMatKron (DyadicQ.matMk (symHadamard2Mat Dyadic.invSqrt2)) (DyadicQ.matMk (symHadamard2Mat Dyadic.invSqrt2))
+def z0Id4 : Mat 4 4 DyadicQ := rectMatKron (DyadicQ.matMk pauliZMat) (matId 2)
+def x0Id4 : Mat 4 4 DyadicQ := rectMatKron (DyadicQ.matMk pauliXMat) (matId 2)
 
 def echoYesMat : Mat 4 4 DyadicQ := matMul hh4 hh4
 def echoNoLayer2Mat : Mat 4 4 DyadicQ := matMul hh4 z0Id4

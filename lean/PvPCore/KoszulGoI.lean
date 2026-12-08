@@ -1032,10 +1032,6 @@ theorem majoranaBraid_isMatchgate (a b : Fin 4) (hab : a ≠ b) : IsMatchgate (m
        (dsimp only [koszulTensor, signR, pauliXGauss, pauliYGauss, matId]; reduce_fin_ites <;> ext_ring))
 
 def fSWAP {R : Type} [Zero R] [One R] [Neg R] : Mat 4 4 R := koszulSwap singleModeParity singleModeParity
-def bosonicSWAP {R : Type} [Zero R] [One R] [Neg R] : Mat 4 4 R :=
-  koszulSwap (fun _ : Fin 2 => false) (fun _ : Fin 2 => false)
-def czGate4 {R : Type} [Zero R] [One R] [Neg R] : Mat 4 4 R :=
-  fun i j => if i = j then (if i.val = 3 then -1 else 1) else 0
 
 section CrossingObstruction
 variable {R : Type} [CommRingOps R]
@@ -1051,43 +1047,43 @@ theorem fswap_is_matchgate :
 
 /-- `CZ = SWAP * fSWAP = fSWAP * SWAP`: `CZ` is the Koszul sign defect between `SWAP` and `fSWAP`. -/
 theorem bosonic_swap_mul_fswap_eq_cz :
-    matMul (bosonicSWAP (R := R)) fSWAP = czGate4 ∧ matMul fSWAP (bosonicSWAP (R := R)) = czGate4 := by
+    matMul (swap4Mat (R := R)) fSWAP = cz4Mat ∧ matMul fSWAP (swap4Mat (R := R)) = cz4Mat := by
   constructor <;>
     (funext i j; fin4_cases i <;> fin4_cases j <;>
       (simp only [matMul, finSum4_eq];
-       dsimp only [bosonicSWAP, fSWAP, czGate4, koszulSwap, signedMapMat, signR];
+       dsimp only [swap4Mat, fSWAP, cz4Mat, koszulSwap, signedMapMat, signR];
        reduce_fin_ites <;> poly_ring_r))
 
 /-- Ring-universal Wick/Pfaffian defect of bosonic `SWAP` (`+2`) and `CZ` (`-2`). -/
 theorem bosonic_swap_and_cz_pfaffian_defect :
-    IsEvenMat fockParity2 (bosonicSWAP (R := R)) ∧
-      matDet (evenSectorBlock (bosonicSWAP (R := R))) = 1 ∧ matDet (oddSectorBlock (bosonicSWAP (R := R))) = -1 ∧
-      wickPfaffianDefect (bosonicSWAP (R := R)) = intCast 2 ∧
-      IsEvenMat fockParity2 (czGate4 (R := R)) ∧
-      matDet (evenSectorBlock (czGate4 (R := R))) = -1 ∧ matDet (oddSectorBlock (czGate4 (R := R))) = 1 ∧
-      wickPfaffianDefect (czGate4 (R := R)) = intCast (-2) := by
-  have heS : IsEvenMat fockParity2 (bosonicSWAP (R := R)) := fun i j hne => by
+    IsEvenMat fockParity2 (swap4Mat (R := R)) ∧
+      matDet (evenSectorBlock (swap4Mat (R := R))) = 1 ∧ matDet (oddSectorBlock (swap4Mat (R := R))) = -1 ∧
+      wickPfaffianDefect (swap4Mat (R := R)) = intCast 2 ∧
+      IsEvenMat fockParity2 (cz4Mat (R := R)) ∧
+      matDet (evenSectorBlock (cz4Mat (R := R))) = -1 ∧ matDet (oddSectorBlock (cz4Mat (R := R))) = 1 ∧
+      wickPfaffianDefect (cz4Mat (R := R)) = intCast (-2) := by
+  have heS : IsEvenMat fockParity2 (swap4Mat (R := R)) := fun i j hne => by
     fin4_cases i <;> fin4_cases j <;>
-      (dsimp only [bosonicSWAP, koszulSwap, signedMapMat]; reduce_fin_ites <;> exact absurd hne (by decide))
-  have heC : IsEvenMat fockParity2 (czGate4 (R := R)) := fun i j hne => by
+      (dsimp only [swap4Mat, koszulSwap, signedMapMat]; reduce_fin_ites <;> exact absurd hne (by decide))
+  have heC : IsEvenMat fockParity2 (cz4Mat (R := R)) := fun i j hne => by
     fin4_cases i <;> fin4_cases j <;>
-      (dsimp only [czGate4]; reduce_fin_ites <;> exact absurd hne (by decide))
-  have hdSe : matDet (evenSectorBlock (bosonicSWAP (R := R))) = 1 := by
+      (dsimp only [cz4Mat]; reduce_fin_ites <;> exact absurd hne (by decide))
+  have hdSe : matDet (evenSectorBlock (swap4Mat (R := R))) = 1 := by
     rw [matDet_two]; show (1 : R) * 1 - 0 * 0 = 1; poly_ring_r
-  have hdSo : matDet (oddSectorBlock (bosonicSWAP (R := R))) = -1 := by
+  have hdSo : matDet (oddSectorBlock (swap4Mat (R := R))) = -1 := by
     rw [matDet_two]; show (0 : R) * 0 - 1 * 1 = -1; poly_ring_r
-  have hdCe : matDet (evenSectorBlock (czGate4 (R := R))) = -1 := by
+  have hdCe : matDet (evenSectorBlock (cz4Mat (R := R))) = -1 := by
     rw [matDet_two]; show (1 : R) * (-1) - 0 * 0 = -1; poly_ring_r
-  have hdCo : matDet (oddSectorBlock (czGate4 (R := R))) = 1 := by
+  have hdCo : matDet (oddSectorBlock (cz4Mat (R := R))) = 1 := by
     rw [matDet_two]; show (1 : R) * 1 - 0 * 0 = 1; poly_ring_r
   exact ⟨heS, hdSe, hdSo, by rw [wickPfaffianDefect_eq_det_sub, hdSe, hdSo]; poly_ring_r,
          heC, hdCe, hdCo, by rw [wickPfaffianDefect_eq_det_sub, hdCe, hdCo]; poly_ring_r⟩
 end CrossingObstruction
 
 /-- **`bosonic_swap_breaks_matchgate`**: Over any `LinearOrderedCommRing R` (`Int`, `DyadicQ`, `ZPhi`),
-    neither ungraded `bosonicSWAP` nor `czGate4` is a free-fermion matchgate. -/
+    neither ungraded `swap4Mat` nor `cz4Mat` is a free-fermion matchgate. -/
 theorem bosonic_swap_breaks_matchgate {R : Type} [LinearOrderedCommRing R] :
-    ¬ IsMatchgate (bosonicSWAP (R := R)) ∧ ¬ IsMatchgate (czGate4 (R := R)) := by
+    ¬ IsMatchgate (swap4Mat (R := R)) ∧ ¬ IsMatchgate (cz4Mat (R := R)) := by
   obtain ⟨_, _, _, hwS, _, _, _, hwC⟩ := bosonic_swap_and_cz_pfaffian_defect (R := R)
   have h1 : (0 : R) < 1 := LinearOrderedCommRing.zero_lt_one
   have h2 : (0 : R) < intCast 2 := by
@@ -1108,7 +1104,7 @@ theorem bosonic_swap_breaks_matchgate {R : Type} [LinearOrderedCommRing R] :
 theorem fswap_linear_vs_bosonic_swap_cubic_majorana :
     matMul (matMul (fSWAP (R := ComplexPair Int)) (majorana4 0)) fSWAP = majorana4 2 ∧
       matMul (matMul (fSWAP (R := ComplexPair Int)) (majorana4 1)) fSWAP = majorana4 3 ∧
-      matMul (matMul (bosonicSWAP (R := ComplexPair Int)) (majorana4 0)) bosonicSWAP =
+      matMul (matMul (swap4Mat (R := ComplexPair Int)) (majorana4 0)) swap4Mat =
         matScale (-cImag) (matMul (matMul (majorana4 0) (majorana4 1)) (majorana4 2)) := by
   refine ⟨?_, ?_, ?_⟩ <;> (funext i j; revert i j; decide)
 

@@ -8,6 +8,7 @@
 -/
 
 import PvPCore.GoldenTL
+import PvPCore.QuadraticOrder
 
 namespace PvPCore
 
@@ -267,16 +268,12 @@ theorem galois_hyperbolic_floor_zeta10 (tr : ZPhi) (hne : tr ≠ ⟨2, 0⟩) :
 
 /-! ### Exact Real Order on `Z[phi]`
 
-`2 * (a + b*phi) = (2a + b) + b * sqrt(5)`, and `u + v * sqrt(5) > 0` iff
-`u * |u| + 5 * v * |v| > 0`, since `t |-> t * |t|` is strictly increasing. -/
-
-/-- Signed square `sgnSq n = n * |n|`. -/
-def sgnSq (n : Int) : Int :=
-  if 0 ≤ n then n * n else -(n * n)
+`2 * (a + b*phi) = (2a + b) + b * sqrt(5)`, and positivity is the generic quadratic
+signed-square test with `d = 5`. -/
 
 /-- Exact real-embedding positivity `a + b * phi > 0`, decidable over `Int`. -/
 def isPos (x : ZPhi) : Prop :=
-  0 < sgnSq (2 * x.a + x.b) + 5 * sgnSq x.b
+  quadPos 5 (2 * x.a + x.b) x.b
 
 instance (x : ZPhi) : Decidable (isPos x) := by
   unfold isPos; infer_instance
@@ -291,468 +288,46 @@ instance : LT ZPhi := ⟨lt⟩
 
 instance (x y : ZPhi) : Decidable (x < y) := inferInstanceAs (Decidable (lt x y))
 
-private theorem int_le_or_lt (a b : Int) : a ≤ b ∨ b < a := by omega
-
-private theorem sgnSq_neg (n : Int) : sgnSq (-n) = -sgnSq n := by
-  unfold sgnSq
-  have hsq : -n * -n = n * n := by poly_ring_r
-  rcases Int.lt_trichotomy n 0 with h | h | h
-  · simp only [show 0 ≤ -n by omega, show ¬ 0 ≤ n by omega, ↓reduceIte, hsq, Int.neg_neg]
-  · subst h; rfl
-  · simp only [show ¬ 0 ≤ -n by omega, show 0 ≤ n by omega, ↓reduceIte, hsq]
-
-private theorem sgnSq_of_nonneg {n : Int} (h : 0 ≤ n) : sgnSq n = n * n := by
-  simp [sgnSq, h]
-
-private theorem sgnSq_of_neg {n : Int} (h : ¬ 0 ≤ n) : sgnSq n = -(n * n) := by
-  simp [sgnSq, h]
-
-private theorem sgnSq_pos_iff (u v : Int) :
-    0 < sgnSq u + 5 * sgnSq v ↔
-      (0 ≤ u ∧ 0 ≤ v ∧ (0 < u ∨ 0 < v)) ∨
-      (0 < u ∧ v < 0 ∧ 5 * (v * v) < u * u) ∨
-      (u < 0 ∧ 0 < v ∧ u * u < 5 * (v * v)) := by
-  have h1 := int_mul_self_nonneg u
-  have h2 := int_mul_self_nonneg v
-  by_cases hu : 0 ≤ u <;> by_cases hv : 0 ≤ v
-  · rw [sgnSq_of_nonneg hu, sgnSq_of_nonneg hv]
-    constructor
-    · intro h
-      refine Or.inl ⟨hu, hv, ?_⟩
-      rcases Int.lt_or_le 0 u with hu' | hu'
-      · exact Or.inl hu'
-      · have hu0 : u = 0 := by omega
-        subst hu0
-        rcases Int.lt_or_le 0 v with hv' | hv'
-        · exact Or.inr hv'
-        · have hv0 : v = 0 := by omega
-          subst hv0; omega
-    · rintro (⟨_, _, hu' | hv'⟩ | ⟨_, h, _⟩ | ⟨h, _, _⟩)
-      · have := Int.mul_pos hu' hu'; omega
-      · have := Int.mul_pos hv' hv'; omega
-      · omega
-      · omega
-  · rw [sgnSq_of_nonneg hu, sgnSq_of_neg hv]
-    constructor
-    · intro h
-      have hu' : 0 < u := by
-        rcases Int.lt_or_le 0 u with hp | hp
-        · exact hp
-        · have hu0 : u = 0 := by omega
-          subst hu0
-          have : 0 < v * v := Int.mul_pos_of_neg_of_neg (by omega) (by omega)
-          omega
-      exact Or.inr (Or.inl ⟨hu', by omega, by omega⟩)
-    · rintro (⟨_, h, _⟩ | ⟨_, _, h⟩ | ⟨h, _, _⟩) <;> omega
-  · rw [sgnSq_of_neg hu, sgnSq_of_nonneg hv]
-    constructor
-    · intro h
-      have hv' : 0 < v := by
-        rcases Int.lt_or_le 0 v with hp | hp
-        · exact hp
-        · have hv0 : v = 0 := by omega
-          subst hv0
-          have : 0 < u * u := Int.mul_pos_of_neg_of_neg (by omega) (by omega)
-          omega
-      exact Or.inr (Or.inr ⟨by omega, hv', by omega⟩)
-    · rintro (⟨h, _, _⟩ | ⟨h, _, _⟩ | ⟨_, _, h⟩) <;> omega
-  · rw [sgnSq_of_neg hu, sgnSq_of_neg hv]
-    have h1 : 0 < u * u := Int.mul_pos_of_neg_of_neg (by omega) (by omega)
-    have h2 : 0 < v * v := Int.mul_pos_of_neg_of_neg (by omega) (by omega)
-    constructor
-    · intro h; omega
-    · rintro (⟨h, _, _⟩ | ⟨h, _, _⟩ | ⟨_, h, _⟩) <;> omega
-
-private theorem sq_lt_of_pos {a b : Int} (ha : 0 < a) (hb : 0 < b) (h : a * a < b * b) :
-    a < b := by
-  refine Int.not_le.mp fun hle => ?_
-  have : b * b ≤ a * a := Int.mul_le_mul hle hle (by omega) (by omega)
-  omega
-
-private theorem sq_lt_sq_of_pos {a b : Int} (ha : 0 < a) (h : a < b) : a * a < b * b :=
-  Int.lt_trans (Int.mul_lt_mul_of_pos_left h ha) (Int.mul_lt_mul_of_pos_right h (by omega))
-
-private theorem lt_of_mul_lt_mul_left_pos {c a b : Int} (hc : 0 < c) (h : c * a < c * b) :
-    a < b := by
-  refine Int.not_le.mp fun hle => ?_
-  have : c * b ≤ c * a := Int.mul_le_mul_of_nonneg_left hle (by omega)
-  omega
-
-private theorem sqrt5Pos_add_mixed {u1 v1 u2 v2 : Int}
-    (hu1 : 0 < u1) (hv1 : v1 < 0) (hsq1 : 5 * (v1 * v1) < u1 * u1)
-    (hu2 : u2 < 0) (hv2 : 0 < v2) (hsq2 : u2 * u2 < 5 * (v2 * v2)) :
-    0 < sgnSq (u1 + u2) + 5 * sgnSq (v1 + v2) := by
-  rw [sgnSq_pos_iff]
-  have hAD_gt_BC : (-u2) * (-v1) < u1 * v2 := by
-    have hm1 : (-u2) * (-u2) * (5 * ((-v1) * (-v1))) < 5 * (v2 * v2) * (5 * ((-v1) * (-v1))) :=
-      Int.mul_lt_mul_of_pos_right (by rwa [Int.neg_mul_neg])
-        (by have := Int.mul_pos (by omega : 0 < -v1) (by omega : 0 < -v1); omega)
-    have hm2 : 5 * (v2 * v2) * (5 * ((-v1) * (-v1))) < 5 * (v2 * v2) * (u1 * u1) :=
-      Int.mul_lt_mul_of_pos_left (by rwa [Int.neg_mul_neg]) (by have := Int.mul_pos hv2 hv2; omega)
-    have hsq : ((-u2) * (-v1)) * ((-u2) * (-v1)) < (u1 * v2) * (u1 * v2) := by
-      have e1 : (-u2) * (-u2) * (5 * ((-v1) * (-v1))) =
-          5 * (((-u2) * (-v1)) * ((-u2) * (-v1))) := by poly_ring_r
-      have e2 : 5 * (v2 * v2) * (u1 * u1) = 5 * ((u1 * v2) * (u1 * v2)) := by poly_ring_r
-      omega
-    exact sq_lt_of_pos (Int.mul_pos (by omega) (by omega)) (Int.mul_pos hu1 hv2) hsq
-  rcases int_le_or_lt 0 (u1 + u2) with hus | hus
-  · rcases int_le_or_lt 0 (v1 + v2) with hvs | hvs
-    · left
-      refine ⟨hus, hvs, ?_⟩
-      rcases Int.lt_or_le 0 (u1 + u2) with h | h
-      · exact Or.inl h
-      · rcases Int.lt_or_le 0 (v1 + v2) with h' | h'
-        · exact Or.inr h'
-        · have hequ : u2 = -u1 := by omega
-          have heqv : v2 = -v1 := by omega
-          subst hequ heqv
-          rw [Int.neg_mul_neg, Int.neg_mul_neg] at hsq2
-          omega
-    · right; left
-      have hupos : 0 < u1 + u2 := by
-        rcases Int.lt_or_le 0 (u1 + u2) with hp | hp
-        · exact hp
-        · have hequ : u1 = -u2 := by omega
-          rw [hequ] at hAD_gt_BC
-          have hvlt : -v1 < v2 := lt_of_mul_lt_mul_left_pos (by omega : 0 < -u2) hAD_gt_BC
-          omega
-      refine ⟨hupos, hvs, ?_⟩
-      have hlin : u1 * (-(v1 + v2)) < (-v1) * (u1 + u2) := by
-        have e1 : u1 * (-(v1 + v2)) = (-u2) * (-v1) - u1 * v2 + (-v1) * (u1 + u2) := by
-          poly_ring_r
-        omega
-      have hsq_lin := sq_lt_sq_of_pos (Int.mul_pos hu1 (by omega)) hlin
-      have hstep : 5 * ((-v1) * (-v1)) * ((v1 + v2) * (v1 + v2)) <
-          (u1 * u1) * ((v1 + v2) * (v1 + v2)) :=
-        Int.mul_lt_mul_of_pos_right (by rwa [Int.neg_mul_neg])
-          (Int.mul_pos_of_neg_of_neg (by omega) (by omega))
-      have htot : ((-v1) * (-v1)) * (5 * ((v1 + v2) * (v1 + v2))) <
-          ((-v1) * (-v1)) * ((u1 + u2) * (u1 + u2)) := by
-        have e1 : ((-v1) * (-v1)) * (5 * ((v1 + v2) * (v1 + v2))) =
-            5 * ((-v1) * (-v1)) * ((v1 + v2) * (v1 + v2)) := by poly_ring_r
-        have e2 : (u1 * u1) * ((v1 + v2) * (v1 + v2)) =
-            (u1 * (-(v1 + v2))) * (u1 * (-(v1 + v2))) := by poly_ring_r
-        have e3 : ((-v1) * (-v1)) * ((u1 + u2) * (u1 + u2)) =
-            ((-v1) * (u1 + u2)) * ((-v1) * (u1 + u2)) := by poly_ring_r
-        omega
-      exact lt_of_mul_lt_mul_left_pos (Int.mul_pos (by omega) (by omega)) htot
-  · rcases Int.lt_or_le 0 (v1 + v2) with hvs | hvs
-    · right; right
-      refine ⟨hus, hvs, ?_⟩
-      have hlin : v2 * (-(u1 + u2)) < (-u2) * (v1 + v2) := by
-        have e1 : v2 * (-(u1 + u2)) = (-u2) * (-v1) - u1 * v2 + (-u2) * (v1 + v2) := by
-          poly_ring_r
-        omega
-      have hsq_lin := sq_lt_sq_of_pos (Int.mul_pos hv2 (by omega)) hlin
-      have hstep : ((-u2) * (-u2)) * ((v1 + v2) * (v1 + v2)) <
-          (5 * (v2 * v2)) * ((v1 + v2) * (v1 + v2)) :=
-        Int.mul_lt_mul_of_pos_right (by rwa [Int.neg_mul_neg]) (Int.mul_pos hvs hvs)
-      have htot : (v2 * v2) * ((u1 + u2) * (u1 + u2)) <
-          (v2 * v2) * (5 * ((v1 + v2) * (v1 + v2))) := by
-        have e1 : (v2 * v2) * ((u1 + u2) * (u1 + u2)) =
-            (v2 * (-(u1 + u2))) * (v2 * (-(u1 + u2))) := by poly_ring_r
-        have e2 : ((-u2) * (-u2)) * ((v1 + v2) * (v1 + v2)) =
-            ((-u2) * (v1 + v2)) * ((-u2) * (v1 + v2)) := by poly_ring_r
-        have e3 : (v2 * v2) * (5 * ((v1 + v2) * (v1 + v2))) =
-            (5 * (v2 * v2)) * ((v1 + v2) * (v1 + v2)) := by poly_ring_r
-        omega
-      exact lt_of_mul_lt_mul_left_pos (Int.mul_pos hv2 hv2) htot
-    · exfalso
-      have hBC : u1 * v2 ≤ (-u2) * (-v1) :=
-        Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
-      omega
-
-private theorem sqrt5Pos_add {u1 v1 u2 v2 : Int}
-    (h1 : 0 < sgnSq u1 + 5 * sgnSq v1) (h2 : 0 < sgnSq u2 + 5 * sgnSq v2) :
-    0 < sgnSq (u1 + u2) + 5 * sgnSq (v1 + v2) := by
-  have negsq : ∀ t : Int, (-t) * (-t) = t * t := fun t => by poly_ring_r
-  have h1' := (sgnSq_pos_iff u1 v1).mp h1
-  have h2' := (sgnSq_pos_iff u2 v2).mp h2
-  rcases h1' with ⟨hu1, hv1, hor1⟩ | ⟨hu1, hv1, hsq1⟩ | ⟨hu1, hv1, hsq1⟩
-  · rw [sgnSq_pos_iff]
-    rcases h2' with ⟨hu2, hv2, _⟩ | ⟨hu2, hv2, hsq2⟩ | ⟨hu2, hv2, hsq2⟩
-    · left; exact ⟨by omega, by omega, by omega⟩
-    · rcases int_le_or_lt 0 (v1 + v2) with hvs | hvs
-      · left; exact ⟨by omega, hvs, Or.inl (by omega)⟩
-      · right; left
-        refine ⟨by omega, by omega, ?_⟩
-        have hA : u2 * u2 ≤ (u1 + u2) * (u1 + u2) :=
-          Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
-        have hB : (-(v1 + v2)) * (-(v1 + v2)) ≤ (-v2) * (-v2) :=
-          Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
-        rw [negsq, negsq] at hB
-        omega
-    · rcases int_le_or_lt 0 (u1 + u2) with hus | hus
-      · left; exact ⟨hus, by omega, Or.inr (by omega)⟩
-      · right; right
-        refine ⟨by omega, by omega, ?_⟩
-        have hA : (-(u1 + u2)) * (-(u1 + u2)) ≤ (-u2) * (-u2) :=
-          Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
-        have hB : v2 * v2 ≤ (v1 + v2) * (v1 + v2) :=
-          Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
-        rw [negsq, negsq] at hA
-        omega
-  · rcases h2' with ⟨hu2, hv2, _⟩ | ⟨hu2, hv2, hsq2⟩ | ⟨hu2, hv2, hsq2⟩
-    · rw [sgnSq_pos_iff]
-      rcases int_le_or_lt 0 (v1 + v2) with hvs | hvs
-      · left; exact ⟨by omega, hvs, Or.inl (by omega)⟩
-      · right; left
-        refine ⟨by omega, by omega, ?_⟩
-        have hA : u1 * u1 ≤ (u1 + u2) * (u1 + u2) :=
-          Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
-        have hB : (-(v1 + v2)) * (-(v1 + v2)) ≤ (-v1) * (-v1) :=
-          Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
-        rw [negsq, negsq] at hB
-        omega
-    · rw [sgnSq_pos_iff]; right; left
-      refine ⟨by omega, by omega, ?_⟩
-      have hprod_sq : (5 * ((-v1) * (-v2))) * (5 * ((-v1) * (-v2))) < (u1 * u2) * (u1 * u2) := by
-        have hpos2 : 0 < 5 * (v2 * v2) := by
-          have : 0 < v2 * v2 := Int.mul_pos_of_neg_of_neg hv2 hv2; omega
-        have hm1 : 5 * (v1 * v1) * (5 * (v2 * v2)) < u1 * u1 * (5 * (v2 * v2)) :=
-          Int.mul_lt_mul_of_pos_right hsq1 hpos2
-        have hm2 : u1 * u1 * (5 * (v2 * v2)) < u1 * u1 * (u2 * u2) :=
-          Int.mul_lt_mul_of_pos_left hsq2 (Int.mul_pos hu1 hu1)
-        have e1 : (5 * ((-v1) * (-v2))) * (5 * ((-v1) * (-v2))) =
-            5 * (v1 * v1) * (5 * (v2 * v2)) := by poly_ring_r
-        have e2 : (u1 * u2) * (u1 * u2) = u1 * u1 * (u2 * u2) := by poly_ring_r
-        omega
-      have hcross : 5 * ((-v1) * (-v2)) < u1 * u2 :=
-        sq_lt_of_pos (by have := Int.mul_pos (by omega : 0 < -v1) (by omega : 0 < -v2); omega)
-          (Int.mul_pos hu1 hu2) hprod_sq
-      have e1 : (u1 + u2) * (u1 + u2) - 5 * ((v1 + v2) * (v1 + v2)) =
-          (u1 * u1 - 5 * (v1 * v1)) + (u2 * u2 - 5 * (v2 * v2)) +
-            2 * (u1 * u2 - 5 * ((-v1) * (-v2))) := by poly_ring_r
-      omega
-    · exact sqrt5Pos_add_mixed hu1 hv1 hsq1 hu2 hv2 hsq2
-  · rcases h2' with ⟨hu2, hv2, _⟩ | ⟨hu2, hv2, hsq2⟩ | ⟨hu2, hv2, hsq2⟩
-    · rw [sgnSq_pos_iff]
-      rcases int_le_or_lt 0 (u1 + u2) with hus | hus
-      · left; exact ⟨hus, by omega, Or.inr (by omega)⟩
-      · right; right
-        refine ⟨by omega, by omega, ?_⟩
-        have hA : (-(u1 + u2)) * (-(u1 + u2)) ≤ (-u1) * (-u1) :=
-          Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
-        have hB : v1 * v1 ≤ (v1 + v2) * (v1 + v2) :=
-          Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
-        rw [negsq, negsq] at hA
-        omega
-    · rw [Int.add_comm u1 u2, Int.add_comm v1 v2]
-      exact sqrt5Pos_add_mixed hu2 hv2 hsq2 hu1 hv1 hsq1
-    · rw [sgnSq_pos_iff]; right; right
-      refine ⟨by omega, by omega, ?_⟩
-      have hprod_sq : ((-u1) * (-u2)) * ((-u1) * (-u2)) < (5 * (v1 * v2)) * (5 * (v1 * v2)) := by
-        have hpos1 : 0 < u1 * u1 := Int.mul_pos_of_neg_of_neg hu1 hu1
-        have hpos2 : 0 < 5 * (v2 * v2) := by have := Int.mul_pos hv2 hv2; omega
-        have hm1 : u1 * u1 * (u2 * u2) < u1 * u1 * (5 * (v2 * v2)) :=
-          Int.mul_lt_mul_of_pos_left hsq2 hpos1
-        have hm2 : u1 * u1 * (5 * (v2 * v2)) < (5 * (v1 * v1)) * (5 * (v2 * v2)) :=
-          Int.mul_lt_mul_of_pos_right hsq1 hpos2
-        have e1 : ((-u1) * (-u2)) * ((-u1) * (-u2)) = u1 * u1 * (u2 * u2) := by poly_ring_r
-        have e2 : (5 * (v1 * v2)) * (5 * (v1 * v2)) = (5 * (v1 * v1)) * (5 * (v2 * v2)) := by
-          poly_ring_r
-        omega
-      have hcross : (-u1) * (-u2) < 5 * (v1 * v2) :=
-        sq_lt_of_pos (Int.mul_pos (by omega) (by omega))
-          (by have := Int.mul_pos hv1 hv2; omega) hprod_sq
-      have e1 : 5 * ((v1 + v2) * (v1 + v2)) - (u1 + u2) * (u1 + u2) =
-          (5 * (v1 * v1) - u1 * u1) + (5 * (v2 * v2) - u2 * u2) +
-            2 * (5 * (v1 * v2) - (-u1) * (-u2)) := by poly_ring_r
-      omega
-
-private theorem sqrt5Pos_scale {c u v : Int} (hc : 0 < c) (h : 0 < sgnSq u + 5 * sgnSq v) :
-    0 < sgnSq (c * u) + 5 * sgnSq (c * v) := by
-  have h1 := (sgnSq_pos_iff u v).mp h
-  rw [sgnSq_pos_iff]
-  have e : ∀ t : Int, (c * t) * (c * t) = (c * c) * (t * t) := fun t => by poly_ring_r
-  have hc2 : 0 < c * c := Int.mul_pos hc hc
-  rcases h1 with ⟨hu, hv, hor⟩ | ⟨hu, hv, hsq⟩ | ⟨hu, hv, hsq⟩
-  · left
-    refine ⟨Int.mul_nonneg (by omega) hu, Int.mul_nonneg (by omega) hv, ?_⟩
-    rcases hor with hu' | hv'
-    · exact Or.inl (Int.mul_pos hc hu')
-    · exact Or.inr (Int.mul_pos hc hv')
-  · right; left
-    refine ⟨Int.mul_pos hc hu, Int.mul_neg_of_pos_of_neg hc hv, ?_⟩
-    have hm := Int.mul_lt_mul_of_pos_left hsq hc2
-    have e5 : c * c * (5 * (v * v)) = 5 * ((c * c) * (v * v)) := by poly_ring_r
-    rw [e, e]; omega
-  · right; right
-    refine ⟨Int.mul_neg_of_pos_of_neg hc hu, Int.mul_pos hc hv, ?_⟩
-    have hm := Int.mul_lt_mul_of_pos_left hsq hc2
-    have e5 : c * c * (5 * (v * v)) = 5 * ((c * c) * (v * v)) := by poly_ring_r
-    rw [e, e]; omega
-
-private theorem sqrt5Pos_mul_sqrt5 {u v : Int} (h : 0 < sgnSq u + 5 * sgnSq v) :
-    0 < sgnSq (5 * v) + 5 * sgnSq u := by
-  have h1 := (sgnSq_pos_iff u v).mp h
-  rw [sgnSq_pos_iff]
-  have e : (5 * v) * (5 * v) = 5 * (5 * (v * v)) := by poly_ring_r
-  rcases h1 with ⟨hu, hv, hor⟩ | ⟨hu, hv, hsq⟩ | ⟨hu, hv, hsq⟩
-  · left; exact ⟨by omega, hu, by omega⟩
-  · right; right; exact ⟨by omega, hu, by omega⟩
-  · right; left; exact ⟨by omega, hu, by omega⟩
-
-private theorem sqrt5Pos_mul_nonneg_left {u1 v1 u2 v2 : Int}
-    (hu1 : 0 ≤ u1) (hv1 : 0 ≤ v1) (hor1 : 0 < u1 ∨ 0 < v1)
-    (h2 : 0 < sgnSq u2 + 5 * sgnSq v2) :
-    0 < sgnSq (u1 * u2 + 5 * v1 * v2) + 5 * sgnSq (u1 * v2 + u2 * v1) := by
-  rcases Int.lt_or_le 0 u1 with hu1p | hu1p
-  · rcases Int.lt_or_le 0 v1 with hv1p | hv1p
-    · have hsum := sqrt5Pos_add (sqrt5Pos_scale hu1p h2)
-        (sqrt5Pos_scale hv1p (sqrt5Pos_mul_sqrt5 h2))
-      have heq1 : u1 * u2 + v1 * (5 * v2) = u1 * u2 + 5 * v1 * v2 := by poly_ring_r
-      have heq2 : u1 * v2 + v1 * u2 = u1 * v2 + u2 * v1 := by poly_ring_r
-      rwa [heq1, heq2] at hsum
-    · have hv10 : v1 = 0 := by omega
-      subst hv10
-      have heq1 : u1 * u2 + 5 * 0 * v2 = u1 * u2 := by poly_ring_r
-      have heq2 : u1 * v2 + u2 * 0 = u1 * v2 := by poly_ring_r
-      rw [heq1, heq2]
-      exact sqrt5Pos_scale hu1p h2
-  · have hu10 : u1 = 0 := by omega
-    have hv1p : 0 < v1 := by omega
-    subst hu10
-    have hB := sqrt5Pos_scale hv1p (sqrt5Pos_mul_sqrt5 h2)
-    have heq1 : v1 * (5 * v2) = 0 * u2 + 5 * v1 * v2 := by poly_ring_r
-    have heq2 : v1 * u2 = 0 * v2 + u2 * v1 := by poly_ring_r
-    rwa [heq1, heq2] at hB
-
-private theorem sqrt5Pos_mul {u1 v1 u2 v2 : Int}
-    (h1 : 0 < sgnSq u1 + 5 * sgnSq v1) (h2 : 0 < sgnSq u2 + 5 * sgnSq v2) :
-    0 < sgnSq (u1 * u2 + 5 * v1 * v2) + 5 * sgnSq (u1 * v2 + u2 * v1) := by
-  have h1' := (sgnSq_pos_iff u1 v1).mp h1
-  have h2' := (sgnSq_pos_iff u2 v2).mp h2
-  have hnorm : (u1 * u2 + 5 * v1 * v2) * (u1 * u2 + 5 * v1 * v2) -
-      5 * ((u1 * v2 + u2 * v1) * (u1 * v2 + u2 * v1)) =
-      (u1 * u1 - 5 * (v1 * v1)) * (u2 * u2 - 5 * (v2 * v2)) := by poly_ring_r
-  have hcomm1 : u1 * u2 + 5 * v1 * v2 = u2 * u1 + 5 * v2 * v1 := by poly_ring_r
-  have hcomm2 : u1 * v2 + u2 * v1 = u2 * v1 + u1 * v2 := by poly_ring_r
-  rcases h1' with ⟨hu1, hv1, hor1⟩ | ⟨hu1, hv1, hsq1⟩ | ⟨hu1, hv1, hsq1⟩
-  · exact sqrt5Pos_mul_nonneg_left hu1 hv1 hor1 h2
-  · rcases h2' with ⟨hu2, hv2, hor2⟩ | ⟨hu2, hv2, hsq2⟩ | ⟨hu2, hv2, hsq2⟩
-    · rw [hcomm1, hcomm2]
-      exact sqrt5Pos_mul_nonneg_left hu2 hv2 hor2 h1
-    · rw [sgnSq_pos_iff]; right; left
-      have hA : 0 < u1 * u2 := Int.mul_pos hu1 hu2
-      have hB : 0 < v1 * v2 := Int.mul_pos_of_neg_of_neg hv1 hv2
-      have hC : u1 * v2 < 0 := Int.mul_neg_of_pos_of_neg hu1 hv2
-      have hD : u2 * v1 < 0 := Int.mul_neg_of_pos_of_neg hu2 hv1
-      have e : 5 * v1 * v2 = 5 * (v1 * v2) := by poly_ring_r
-      have hpos_norm : 0 < (u1 * u1 - 5 * (v1 * v1)) * (u2 * u2 - 5 * (v2 * v2)) :=
-        Int.mul_pos (by omega) (by omega)
-      exact ⟨by omega, by omega, by omega⟩
-    · rw [sgnSq_pos_iff]; right; right
-      have hA : u1 * u2 < 0 := Int.mul_neg_of_pos_of_neg hu1 hu2
-      have hB : v1 * v2 < 0 := Int.mul_neg_of_neg_of_pos hv1 hv2
-      have hC : 0 < u1 * v2 := Int.mul_pos hu1 hv2
-      have hD : 0 < u2 * v1 := Int.mul_pos_of_neg_of_neg hu2 hv1
-      have e : 5 * v1 * v2 = 5 * (v1 * v2) := by poly_ring_r
-      have hneg_norm : (u1 * u1 - 5 * (v1 * v1)) * (u2 * u2 - 5 * (v2 * v2)) < 0 :=
-        Int.mul_neg_of_pos_of_neg (by omega) (by omega)
-      exact ⟨by omega, by omega, by omega⟩
-  · rcases h2' with ⟨hu2, hv2, hor2⟩ | ⟨hu2, hv2, hsq2⟩ | ⟨hu2, hv2, hsq2⟩
-    · rw [hcomm1, hcomm2]
-      exact sqrt5Pos_mul_nonneg_left hu2 hv2 hor2 h1
-    · rw [sgnSq_pos_iff]; right; right
-      have hA : u1 * u2 < 0 := Int.mul_neg_of_neg_of_pos hu1 hu2
-      have hB : v1 * v2 < 0 := Int.mul_neg_of_pos_of_neg hv1 hv2
-      have hC : 0 < u1 * v2 := Int.mul_pos_of_neg_of_neg hu1 hv2
-      have hD : 0 < u2 * v1 := Int.mul_pos hu2 hv1
-      have e : 5 * v1 * v2 = 5 * (v1 * v2) := by poly_ring_r
-      have hneg_norm : (u1 * u1 - 5 * (v1 * v1)) * (u2 * u2 - 5 * (v2 * v2)) < 0 :=
-        Int.mul_neg_of_neg_of_pos (by omega) (by omega)
-      exact ⟨by omega, by omega, by omega⟩
-    · rw [sgnSq_pos_iff]; right; left
-      have hA : 0 < u1 * u2 := Int.mul_pos_of_neg_of_neg hu1 hu2
-      have hB : 0 < v1 * v2 := Int.mul_pos hv1 hv2
-      have hC : u1 * v2 < 0 := Int.mul_neg_of_neg_of_pos hu1 hv2
-      have hD : u2 * v1 < 0 := Int.mul_neg_of_neg_of_pos hu2 hv1
-      have e : 5 * v1 * v2 = 5 * (v1 * v2) := by poly_ring_r
-      have hpos_norm : 0 < (u1 * u1 - 5 * (v1 * v1)) * (u2 * u2 - 5 * (v2 * v2)) :=
-        Int.mul_pos_of_neg_of_neg (by omega) (by omega)
-      exact ⟨by omega, by omega, by omega⟩
-
 theorem isPos_add {x y : ZPhi} (hx : isPos x) (hy : isPos y) : isPos (add x y) := by
   unfold isPos add at *
-  have hu : 2 * (x.a + y.a) + (x.b + y.b) = (2 * x.a + x.b) + (2 * y.a + y.b) := by poly_ring_r
+  have hu : 2 * (x.a + y.a) + (x.b + y.b) = (2 * x.a + x.b) + (2 * y.a + y.b) := by
+    poly_ring_r
   rw [hu]
-  exact sqrt5Pos_add hx hy
+  exact quadPos_add (by decide) hx hy
 
 theorem isPos_mul {x y : ZPhi} (hx : isPos x) (hy : isPos y) : isPos (mul x y) := by
-  unfold isPos mul at *
+  unfold isPos quadPos mul at *
   dsimp only
-  have h2 := sqrt5Pos_mul hx hy
+  have h2 := quadPos_mul (d := 5) (by decide) hx hy
+  unfold quadPos at h2
   have hu : (2 * x.a + x.b) * (2 * y.a + y.b) + 5 * x.b * y.b =
-      2 * (2 * (x.a * y.a + x.b * y.b) + (x.a * y.b + x.b * y.a + x.b * y.b)) := by poly_ring_r
-  have hv : (2 * x.a + x.b) * y.b + (2 * y.a + y.b) * x.b =
+      2 * (2 * (x.a * y.a + x.b * y.b) + (x.a * y.b + x.b * y.a + x.b * y.b)) := by
+    poly_ring_r
+  have hv : (2 * x.a + x.b) * y.b + x.b * (2 * y.a + y.b) =
       2 * (x.a * y.b + x.b * y.a + x.b * y.b) := by poly_ring_r
-  have hs : ∀ n : Int, sgnSq (2 * n) = 4 * sgnSq n := by
-    intro n; unfold sgnSq
-    have e : 2 * n * (2 * n) = 4 * (n * n) := by poly_ring_r
-    rcases int_le_or_lt 0 n with hn | hn
-    · simp only [hn, show 0 ≤ 2 * n by omega, ↓reduceIte, e]
-    · simp only [show ¬ 0 ≤ n by omega, show ¬ 0 ≤ 2 * n by omega, ↓reduceIte, e]; omega
+  have hs : ∀ n : Int, sgnSq (2 * n) = 4 * sgnSq n := fun n =>
+    sgnSq_mul_pos (by decide) n
   rw [hu, hv, hs, hs] at h2
   omega
 
 /-- Exact trichotomy under the real embedding; the zero case uses irrationality of `sqrt(5)`. -/
 theorem isPos_trichotomy (x : ZPhi) : isPos x ∨ x = zero ∨ isPos (neg x) := by
-  unfold isPos neg
-  have hneg : sgnSq (2 * -x.a + -x.b) + 5 * sgnSq (-x.b) =
-      -(sgnSq (2 * x.a + x.b) + 5 * sgnSq x.b) := by
-    rw [show 2 * -x.a + -x.b = -(2 * x.a + x.b) by poly_ring_r, sgnSq_neg, sgnSq_neg]
-    poly_ring_r
-  rw [hneg]
-  rcases Int.lt_trichotomy 0 (sgnSq (2 * x.a + x.b) + 5 * sgnSq x.b) with hp | h0 | hn
+  rcases quadPos_trichotomy (d := 5) (u := 2 * x.a + x.b) (v := x.b)
+    (by decide) int_sq_eq_five_mul_sq with hp | hzero | hn
   · exact Or.inl hp
   · right; left
-    have huv : 2 * x.a + x.b = 0 ∧ x.b = 0 := by
-      generalize 2 * x.a + x.b = u at h0
-      generalize x.b = v at h0
-      unfold sgnSq at h0
-      have h1 := int_mul_self_nonneg u
-      have h2 := int_mul_self_nonneg v
-      by_cases hu : 0 ≤ u <;> by_cases hv : 0 ≤ v <;> simp only [hu, hv, ↓reduceIte] at h0
-      · have h5 : 0 ≤ 5 * (v * v) := Int.mul_nonneg (by decide) h2
-        have hu_le : u * u ≤ 0 := by
-          have hle := Int.add_le_add_left h5 (u * u)
-          rwa [Int.add_zero, ← h0] at hle
-        have hu2 : u * u = 0 := Int.le_antisymm hu_le h1
-        rw [hu2, Int.zero_add] at h0
-        have hv2 : v * v = 0 :=
-          (Int.mul_eq_zero.mp h0.symm).elim (fun h5z => absurd h5z (by decide)) id
-        exact ⟨(Int.mul_eq_zero.mp hu2).elim id id, (Int.mul_eq_zero.mp hv2).elim id id⟩
-      · have heq : u * u = 5 * (v * v) := by
-          have hsub : u * u - 5 * (v * v) = 0 := by
-            have hid : u * u - 5 * (v * v) = u * u + 5 * -(v * v) := by poly_ring_r
-            rw [hid, ← h0]
-          exact Int.sub_eq_zero.mp hsub
-        exact int_sq_eq_five_mul_sq u v heq
-      · have heq : u * u = 5 * (v * v) := by
-          have hsub : 5 * (v * v) - u * u = 0 := by
-            have hid : 5 * (v * v) - u * u = -(u * u) + 5 * (v * v) := by poly_ring_r
-            rw [hid, ← h0]
-          exact (Int.sub_eq_zero.mp hsub).symm
-        exact int_sq_eq_five_mul_sq u v heq
-      · have hpos1 : 0 < u * u := Int.mul_pos_of_neg_of_neg (Int.not_le.mp hu) (Int.not_le.mp hu)
-        have hpos2 : 0 < v * v := Int.mul_pos_of_neg_of_neg (Int.not_le.mp hv) (Int.not_le.mp hv)
-        have hsum_pos : 0 < u * u + 5 * (v * v) :=
-          Int.add_pos hpos1 (Int.mul_pos (by decide) hpos2)
-        have hsum_zero : u * u + 5 * (v * v) = 0 := by
-          have hid : u * u + 5 * (v * v) = -(-(u * u) + 5 * -(v * v)) := by poly_ring_r
-          rw [hid, ← h0]; rfl
-        rw [hsum_zero] at hsum_pos
-        exact absurd hsum_pos (Int.lt_irrefl 0)
     cases x with | mk a b =>
-    rcases huv with ⟨h2a, rfl⟩
+    rcases hzero with ⟨h2a, rfl⟩
     rw [Int.add_zero] at h2a
     have ha : a = 0 := (Int.mul_eq_zero.mp h2a).elim (fun h2 => absurd h2 (by decide)) id
     subst ha
     rfl
-  · refine Or.inr (Or.inr ?_)
-    have hpos := Int.add_lt_add_left hn (-(sgnSq (2 * x.a + x.b) + 5 * sgnSq x.b))
-    rwa [Int.add_left_neg, Int.add_zero] at hpos
+  · right; right
+    show isPos (neg x)
+    unfold isPos neg
+    dsimp only
+    rw [show 2 * -x.a + -x.b = -(2 * x.a + x.b) by poly_ring_r]
+    exact hn
 
 /-- `Z[phi]` with its real-embedding order is a `LinearOrderedCommRing`. -/
 instance : LinearOrderedCommRing ZPhi where

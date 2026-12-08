@@ -304,7 +304,7 @@ def pauliYTilde2R : Mat 2 2 R :=
 
 /-- Complete real-orthogonal single-qubit Pauli basis `{I, X, iY, Z}` indexed by `Fin 4`. -/
 def pauli1 (a : Fin 4) : Mat 2 2 R :=
-  match a.val with | 0 => matId 2 | 1 => pauliX2R | 2 => pauliYTilde2R | _ => pauliZ2R
+  match a.val with | 0 => matId 2 | 1 => pauliXMat | 2 => pauliYTilde2R | _ => pauliZMat
 
 /-- Exact single-qubit depolarizing channel `E_η(σ) = (1 - η) σ + (η / 2) Tr(σ) I_2`. -/
 def depol1 (inv2 η : R) (A : Mat 2 2 R) : Mat 2 2 R :=
@@ -314,9 +314,9 @@ def depol1 (inv2 η : R) (A : Mat 2 2 R) : Mat 2 2 R :=
 theorem depol1_eq_kraus_sum (inv2 η : R) (h2 : inv2 + inv2 = 1) (A : Mat 2 2 R) :
     matScale (natCast 4) (depol1 inv2 η A) =
       matAdd (matScale (natCast 4 - natCast 3 * η) A)
-        (matScale η (matAdd (matAdd (matMul (matMul pauliX2R A) (transpose pauliX2R))
+        (matScale η (matAdd (matAdd (matMul (matMul pauliXMat A) (transpose pauliXMat))
                                     (matMul (matMul pauliYTilde2R A) (transpose pauliYTilde2R)))
-                            (matMul (matMul pauliZ2R A) (transpose pauliZ2R)))) := by
+                            (matMul (matMul pauliZMat A) (transpose pauliZMat)))) := by
   have h4i : (natCast 4 : R) * inv2 = natCast 2 := by
     have h4 : (natCast 4 : R) = natCast 2 * natCast 2 := by rw [← natCast_mul]
     rw [h4, mul_assoc, natCast_two_mul_inv2 h2, mul_one]
@@ -324,7 +324,7 @@ theorem depol1_eq_kraus_sum (inv2 η : R) (h2 : inv2 + inv2 = 1) (A : Mat 2 2 R)
   rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
     rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;>
     simp only [depol1, matAdd, matScale, matMul, transpose, matTrace, matId,
-      pauliX2R, pauliYTilde2R, pauliZ2R, finSum2_eq]
+      pauliXMat, pauliYTilde2R, pauliZMat, finSum2_eq]
   · change natCast 4 * ((1 - η) * A 0 0 + η * inv2 * (A 0 0 + A 1 1) * 1) =
       (natCast 4 - natCast 3 * η) * A 0 0 +
       η * (((((0 * A 0 0 + 1 * A 1 0) * 0 + (0 * A 0 1 + 1 * A 1 1) * 1) +
@@ -372,7 +372,7 @@ theorem pauli1_orthogonality (a b : Fin 4) :
       show (0 : Nat) ≠ 3 by decide, show (1 : Nat) ≠ 0 by decide, show (1 : Nat) ≠ 2 by decide,
       show (1 : Nat) ≠ 3 by decide, show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide,
       show (2 : Nat) ≠ 3 by decide, show (3 : Nat) ≠ 0 by decide, show (3 : Nat) ≠ 1 by decide,
-      show (3 : Nat) ≠ 2 by decide, ↓reduceIte, pauli1, matId, pauliX2R, pauliYTilde2R, pauliZ2R] <;>
+      show (3 : Nat) ≠ 2 by decide, ↓reduceIte, pauli1, matId, pauliXMat, pauliYTilde2R, pauliZMat] <;>
     (try rw [natCast_two_eq_one_add_one]; try change ((1 * 1 + 0 * 0) + (0 * 0 + 1 * 1) = _);
      try change ((1 * 0 + 0 * 1) + (0 * 1 + 1 * 0) = _);
      try change ((1 * 0 + 0 * 1) + (0 * (-1) + 1 * 0) = _);
@@ -417,7 +417,7 @@ theorem depol1_pauli1 (inv2 η : R) (h2 : inv2 + inv2 = 1) (a : Fin 4) :
     simp only [hne, ↓reduceIte]; funext ⟨i, hi⟩ ⟨j, hj⟩
     rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
       rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;>
-      (simp only [depol1, matAdd, matScale, matTrace, finSum2_eq, pauli1, pauliX2R, matId];
+      (simp only [depol1, matAdd, matScale, matTrace, finSum2_eq, pauli1, pauliXMat, matId];
        change (1 - η) * _ + η * inv2 * (0 + 0) * _ = (1 - η) * _; poly_ring_r)
   · have hne : (⟨2, ha⟩ : Fin 4) ≠ 0 := Fin.ne_of_val_ne (show (2 : Nat) ≠ 0 by decide)
     simp only [hne, ↓reduceIte]; funext ⟨i, hi⟩ ⟨j, hj⟩
@@ -429,7 +429,7 @@ theorem depol1_pauli1 (inv2 η : R) (h2 : inv2 + inv2 = 1) (a : Fin 4) :
     simp only [hne, ↓reduceIte]; funext ⟨i, hi⟩ ⟨j, hj⟩
     rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
       rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;>
-      (simp only [depol1, matAdd, matScale, matTrace, finSum2_eq, pauli1, pauliZ2R, matId];
+      (simp only [depol1, matAdd, matScale, matTrace, finSum2_eq, pauli1, pauliZMat, matId];
        change (1 - η) * _ + η * inv2 * (1 + (-1)) * _ = (1 - η) * _; poly_ring_r)
 
 /-- `m`-qubit Pauli string matrix `P_p ∈ {I, X, iY, Z}^{⊗ m}` indexed by `p : Fin (fourPow m)`. -/
@@ -670,142 +670,6 @@ theorem pauliCoeff_localDepol (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : Nat)
       matScale (npow (1 - η) (pauliStrWeight m p)) (transpose (pauliStrMat m p)) := rfl
   rw [hTscale, matMul_scale_left, matTrace_scale]; poly_ring_r
 
-/-- Exact `m`-qubit Pauli Parseval Identity: `‖A‖_F^2 = 2^m ∑_{P ∈ {I,X,iY,Z}^m} α_P(A)^2`. -/
-theorem pauli_parseval_frobNormSq (inv2 : R) (h2 : inv2 + inv2 = 1) :
-    ∀ (m : Nat) (A : Mat (twoPow m) (twoPow m) R),
-      frobNormSq A = natCast (twoPow m) *
-        finSum (fun p : Fin (fourPow m) => pauliCoeff inv2 m A p * pauliCoeff inv2 m A p)
-  | 0, A => by
-    have hcoeff : pauliCoeff inv2 0 A 0 = A 0 0 := by
-      unfold pauliCoeff; rw [npow_zero, one_mul, pauliStrMat_zero, transpose_matId, matMul_id_left]
-      change 0 + A 0 0 = A 0 0; rw [zero_add]
-    have hsum : finSum (fun p : Fin (fourPow 0) => pauliCoeff inv2 0 A p * pauliCoeff inv2 0 A p) =
-        A 0 0 * A 0 0 := by
-      change 0 + pauliCoeff inv2 0 A 0 * pauliCoeff inv2 0 A 0 = A 0 0 * A 0 0
-      rw [zero_add, hcoeff]
-    have hfrob : frobNormSq A = A 0 0 * A 0 0 := by
-      change 0 + (0 + A 0 0 * A 0 0) = A 0 0 * A 0 0; simp only [zero_add]
-    rw [hsum, hfrob, show (natCast (twoPow 0) : R) = 1 from natCast_one, one_mul]
-  | m + 1, A => by
-    let A00 := matBlock2 A 0 0; let A01 := matBlock2 A 0 1
-    let A10 := matBlock2 A 1 0; let A11 := matBlock2 A 1 1
-    let BI := matScale inv2 (matAdd A00 A11); let BX := matScale inv2 (matAdd A01 A10)
-    let BY := matScale inv2 (matSub A01 A10); let BZ := matScale inv2 (matSub A00 A11)
-    have hInnerBlock : ∀ (P : Mat (twoPow m) (twoPow m) R) (a : Fin 4),
-        matTrace (matMul (transpose (rectMatKron P (pauli1 a))) A) =
-          match a.val with
-          | 0 => matTrace (matMul (transpose P) (matAdd A00 A11))
-          | 1 => matTrace (matMul (transpose P) (matAdd A01 A10))
-          | 2 => matTrace (matMul (transpose P) (matSub A01 A10))
-          | _ => matTrace (matMul (transpose P) (matSub A00 A11)) := by
-      intro P a
-      rw [matTrace_transpose_mul_eq_entrySum, finSum_prod_finPairEncode,
-          finSum_congr (fun i => finSum_congr (fun u => finSum_prod_finPairEncode _)),
-          finSum_comm (f := fun i u => _)]
-      have hSwap : ∀ u : Fin 2,
-          finSum (fun i : Fin (twoPow m) => finSum (fun j : Fin (twoPow m) =>
-            finSum (fun v : Fin 2 =>
-              rectMatKron P (pauli1 a) (finPairEncode (i, u)) (finPairEncode (j, v)) *
-                A (finPairEncode (i, u)) (finPairEncode (j, v))))) =
-          finSum (fun v : Fin 2 => pauli1 a u v * matTrace (matMul (transpose P) (matBlock2 A u v))) := by
-        intro u; rw [finSum_congr (fun i => finSum_comm _), finSum_comm]
-        refine finSum_congr (fun v => ?_)
-        rw [matTrace_transpose_mul_eq_entrySum, ← finSum_mul_left]
-        refine finSum_congr (fun i => ?_); rw [← finSum_mul_left]
-        exact finSum_congr (fun j => by simp only [rectMatKron_encode, matBlock2]; poly_ring_r)
-      rw [finSum_congr hSwap, finSum2_eq, finSum2_eq, finSum2_eq]
-      rcases a with ⟨av, ha⟩
-      rcases (show av = 0 ∨ av = 1 ∨ av = 2 ∨ av = 3 by omega) with rfl | rfl | rfl | rfl
-      · simp only [pauli1, matId, matMul_add_right, matTrace_add]
-        change (1 * _ + 0 * _) + (0 * _ + 1 * _) = _; poly_ring_r
-      · simp only [pauli1, pauliX2R, matMul_add_right, matTrace_add]
-        change (0 * _ + 1 * _) + (1 * _ + 0 * _) = _; poly_ring_r
-      · simp only [pauli1, pauliYTilde2R, matMul_sub_right, matTrace_sub]
-        change (0 * _ + 1 * _) + ((-1) * _ + 0 * _) = _; poly_ring_r
-      · simp only [pauli1, pauliZ2R, matMul_sub_right, matTrace_sub]
-        change (1 * _ + 0 * _) + (0 * _ + (-1) * _) = _; poly_ring_r
-    have hCoeffBlock : ∀ (p' : Fin (fourPow m)) (a : Fin 4),
-        pauliCoeff inv2 (m + 1) A (finPairEncode (p', a)) =
-          match a.val with
-          | 0 => pauliCoeff inv2 m BI p' | 1 => pauliCoeff inv2 m BX p'
-          | 2 => pauliCoeff inv2 m BY p' | _ => pauliCoeff inv2 m BZ p' := by
-      intro p' a
-      change npow inv2 (m + 1) * matTrace (matMul (transpose (rectMatKron (pauliStrMat m (finPairSplit (finPairEncode (p', a))).1)
-          (pauli1 (finPairSplit (finPairEncode (p', a))).2))) A) = _
-      rw [finPairSplit_encode, hInnerBlock, npow_succ]
-      rcases a with ⟨av, ha⟩
-      rcases (show av = 0 ∨ av = 1 ∨ av = 2 ∨ av = 3 by omega) with rfl | rfl | rfl | rfl <;>
-        (simp only []; unfold pauliCoeff; dsimp only [BI, BX, BY, BZ];
-         rw [matMul_scale_right, matTrace_scale, mul_assoc])
-    have hSumSplit :
-        finSum (fun p : Fin (fourPow (m + 1)) => pauliCoeff inv2 (m + 1) A p * pauliCoeff inv2 (m + 1) A p) =
-          finSum (fun p' : Fin (fourPow m) => pauliCoeff inv2 m BI p' * pauliCoeff inv2 m BI p') +
-          finSum (fun p' : Fin (fourPow m) => pauliCoeff inv2 m BX p' * pauliCoeff inv2 m BX p') +
-          finSum (fun p' : Fin (fourPow m) => pauliCoeff inv2 m BY p' * pauliCoeff inv2 m BY p') +
-          finSum (fun p' : Fin (fourPow m) => pauliCoeff inv2 m BZ p' * pauliCoeff inv2 m BZ p') := by
-      rw [finSum_prod_finPairEncode,
-          finSum_congr (fun p' => finSum_congr (fun a => by rw [hCoeffBlock p' a])),
-          finSum_congr (fun p' => finSum4_eq _), finSum_add, finSum_add, finSum_add]
-      rfl
-    have hFrobSplit :
-        frobNormSq A = natCast 2 * (frobNormSq BI + frobNormSq BX + frobNormSq BY + frobNormSq BZ) := by
-      have hFrobA : frobNormSq A =
-          frobNormSq A00 + frobNormSq A01 + frobNormSq A10 + frobNormSq A11 := by
-        conv => lhs; unfold frobNormSq
-        rw [finSum_prod_finPairEncode, finSum_congr (fun i => finSum_congr (fun u => finSum_prod_finPairEncode _)),
-            finSum_comm (f := fun i u => _)]
-        have hSw : ∀ u : Fin 2,
-            finSum (fun i : Fin (twoPow m) => finSum (fun j : Fin (twoPow m) =>
-              finSum (fun v : Fin 2 => A (finPairEncode (i, u)) (finPairEncode (j, v)) * A (finPairEncode (i, u)) (finPairEncode (j, v))))) =
-            finSum (fun v : Fin 2 => frobNormSq (matBlock2 A u v)) := by
-          intro u; rw [finSum_congr (fun i => finSum_comm _), finSum_comm]; rfl
-        rw [finSum_congr hSw, finSum2_eq, finSum2_eq, finSum2_eq]
-        change (frobNormSq A00 + frobNormSq A01) + (frobNormSq A10 + frobNormSq A11) = _
-        poly_ring_r
-      rw [hFrobA]; unfold frobNormSq
-      rw [← finSum_add, ← finSum_add, ← finSum_add, ← finSum_add, ← finSum_add, ← finSum_add,
-          ← finSum_mul_left]
-      refine finSum_congr (fun i => ?_)
-      rw [← finSum_add, ← finSum_add, ← finSum_add, ← finSum_add, ← finSum_add, ← finSum_add,
-          ← finSum_mul_left]
-      refine finSum_congr (fun j => ?_)
-      dsimp only [BI, BX, BY, BZ, matScale, matAdd, matSub]
-      have h4i : (natCast 4 : R) * (inv2 * inv2) = 1 := natCast_four_mul_inv2_sq h2
-      let hS := A00 i j * A00 i j + A01 i j * A01 i j + A10 i j * A10 i j + A11 i j * A11 i j
-      have hLHS_id :
-          ((A00 i j * A00 i j + A01 i j * A01 i j) + A10 i j * A10 i j) + A11 i j * A11 i j =
-            (natCast 4 * (inv2 * inv2)) * hS := by rw [h4i, one_mul]
-      rw [hLHS_id]
-      have h4split : (natCast 4 : R) = natCast 2 * natCast 2 := by rw [← natCast_mul]
-      rw [h4split]
-      have h2rhs : (natCast 2 : R) * hS =
-          (A00 i j + A11 i j) * (A00 i j + A11 i j) + (A01 i j + A10 i j) * (A01 i j + A10 i j) +
-          (A01 i j - A10 i j) * (A01 i j - A10 i j) + (A00 i j - A11 i j) * (A00 i j - A11 i j) := by
-        dsimp only [hS]; rw [natCast_two_eq_one_add_one]; poly_ring_r
-      calc (natCast 2 * natCast 2) * (inv2 * inv2) * hS
-          = natCast 2 * (inv2 * inv2) * (natCast 2 * hS) := by poly_ring_r
-        _ = natCast 2 * (inv2 * inv2) *
-            ((A00 i j + A11 i j) * (A00 i j + A11 i j) + (A01 i j + A10 i j) * (A01 i j + A10 i j) +
-             (A01 i j - A10 i j) * (A01 i j - A10 i j) + (A00 i j - A11 i j) * (A00 i j - A11 i j)) := by rw [h2rhs]
-        _ = _ := by poly_ring_r
-    rw [hSumSplit, hFrobSplit, twoPow, natCast_mul,
-        pauli_parseval_frobNormSq inv2 h2 m BI, pauli_parseval_frobNormSq inv2 h2 m BX,
-        pauli_parseval_frobNormSq inv2 h2 m BY, pauli_parseval_frobNormSq inv2 h2 m BZ]
-    poly_ring_r
-
-/-- Exact Pauli-weight Frobenius formula for `localDepol`:
-    `‖E_η^{⊗ m}(A)‖_F^2 = 2^m ∑_P (1 - η)^{2 w(P)} α_P(A)^2`. -/
-theorem frobNormSq_localDepol_pauli_sum (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : Nat)
-    (A : Mat (twoPow m) (twoPow m) R) :
-    frobNormSq (localDepol inv2 η m A) =
-      natCast (twoPow m) * finSum (fun p : Fin (fourPow m) =>
-        npow (1 - η) (2 * pauliStrWeight m p) * (pauliCoeff inv2 m A p * pauliCoeff inv2 m A p)) := by
-  rw [pauli_parseval_frobNormSq inv2 h2 m (localDepol inv2 η m A)]
-  congr 1; refine finSum_congr (fun p => ?_)
-  rw [pauliCoeff_localDepol inv2 η h2 m A p,
-      show 2 * pauliStrWeight m p = pauliStrWeight m p + pauliStrWeight m p by omega, npow_add]
-  poly_ring_r
-
 end LocalDepolarizingPauli
 
 section LocalDepolContractionAndNoisyBQCL
@@ -813,30 +677,6 @@ section LocalDepolContractionAndNoisyBQCL
 open CommRingOps LinearOrderedCommRing
 
 variable {R : Type} [LinearOrderedCommRing R]
-
-/-- **Theorem 1.1 — Local 1-Qubit Depolarizing Pauli Frobenius Contraction
-    (`local_depol_pauli_frobenius_contraction`)**:
-    Over any `LinearOrderedCommRing R` with `2 * inv2 = 1`, for any traceless `2^m × 2^m`
-    matrix `A` (`Tr(A) = 0`) and depolarizing rate `0 ≤ 1 - η ≤ 1`, every non-identity Pauli
-    component `P ≠ I^{⊗ m}` has Hamming weight `w(P) ≥ 1`, hence `(1 - η)^{2 w(P)} ≤ (1 - η)^2`,
-    yielding `‖E_η^{⊗ m}(A)‖_F^2 ≤ (1 - η)^2 ‖A‖_F^2`. -/
-theorem local_depol_pauli_frobenius_contraction (inv2 η : R) (h2 : inv2 + inv2 = 1)
-    (h1m0 : le 0 (1 - η)) (h1m1 : le (1 - η) 1) (m : Nat) (A : Mat (twoPow m) (twoPow m) R)
-    (hTr : matTrace A = 0) :
-    le (frobNormSq (localDepol inv2 η m A)) (((1 - η) * (1 - η)) * frobNormSq A) := by
-  rw [frobNormSq_localDepol_pauli_sum inv2 η h2 m A, pauli_parseval_frobNormSq inv2 h2 m A]
-  rw [mul_left_comm ((1 - η) * (1 - η)) (natCast (twoPow m)), ← finSum_mul_left ((1 - η) * (1 - η))]
-  refine mul_le_mul_of_nonneg_left (natCast_nonneg (R := R) (twoPow m)) (finSum_le_finSum (fun p => ?_))
-  by_cases hp : p = 0
-  · subst hp
-    have hc0 : pauliCoeff inv2 m A 0 = 0 := by rw [pauliCoeff_zero, hTr, mul_zero]
-    rw [hc0, mul_zero, mul_zero, mul_zero]; exact le_refl 0
-  · have hw : 2 ≤ 2 * pauliStrWeight m p := by
-      have h1 := pauliStrWeight_pos_of_ne_zero m p hp; omega
-    have hpow : le (npow (1 - η) (2 * pauliStrWeight m p)) ((1 - η) * (1 - η)) := by
-      rw [← show npow (1 - η) 2 = (1 - η) * (1 - η) by rw [npow_succ, npow_one]]
-      exact npow_antitone h1m0 h1m1 hw
-    exact mul_le_mul_of_nonneg_right hpow (mul_self_nonneg (pauliCoeff inv2 m A p))
 
 /-- `T`-round closed-box noisy quantum circuit state: arbitrary joint orthogonal gates `U_t`
     interleaved with local 1-qubit depolarizing noise `E_η^{⊗ m}`. -/
@@ -846,399 +686,6 @@ def noisyCircuitState (inv2 η : R) (m : Nat) (U : Nat → Mat (twoPow m) (twoPo
   | t + 1 =>
     let prev := noisyCircuitState inv2 η m U ρ0 t
     localDepol inv2 η m (matMul (matMul (U t) prev) (transpose (U t)))
-
-theorem noisyCircuitState_add (inv2 η : R) (m : Nat) (U : Nat → Mat (twoPow m) (twoPow m) R)
-    (A B : Mat (twoPow m) (twoPow m) R) :
-    ∀ T : Nat, noisyCircuitState inv2 η m U (matAdd A B) T =
-      matAdd (noisyCircuitState inv2 η m U A T) (noisyCircuitState inv2 η m U B T)
-  | 0 => rfl
-  | t + 1 => by
-    simp only [noisyCircuitState, noisyCircuitState_add inv2 η m U A B t,
-      matMul_add_right, matMul_add_left, localDepol_add]
-
-theorem noisyCircuitState_scale (inv2 η : R) (m : Nat) (U : Nat → Mat (twoPow m) (twoPow m) R)
-    (c : R) (A : Mat (twoPow m) (twoPow m) R) :
-    ∀ T : Nat, noisyCircuitState inv2 η m U (matScale c A) T =
-      matScale c (noisyCircuitState inv2 η m U A T)
-  | 0 => rfl
-  | t + 1 => by
-    simp only [noisyCircuitState, noisyCircuitState_scale inv2 η m U c A t,
-      matMul_scale_right, matMul_scale_left, localDepol_scale]
-
-theorem noisyCircuitState_sub (inv2 η : R) (m : Nat) (U : Nat → Mat (twoPow m) (twoPow m) R)
-    (A B : Mat (twoPow m) (twoPow m) R) (T : Nat) :
-    noisyCircuitState inv2 η m U (matSub A B) T =
-      matSub (noisyCircuitState inv2 η m U A T) (noisyCircuitState inv2 η m U B T) := by
-  have hsub : ∀ (X Y : Mat (twoPow m) (twoPow m) R), matSub X Y = matAdd X (matScale (-1) Y) := by
-    intro X Y; funext i j; simp only [matSub, matAdd, matScale]; poly_ring_r
-  rw [hsub A B, noisyCircuitState_add, noisyCircuitState_scale, ← hsub]
-
-theorem noisyCircuitState_matFinSum (inv2 η : R) (m : Nat) (U : Nat → Mat (twoPow m) (twoPow m) R)
-    (T : Nat) :
-    ∀ {k : Nat} (F : Fin k → Mat (twoPow m) (twoPow m) R),
-      noisyCircuitState inv2 η m U (matFinSum F) T =
-        matFinSum (fun l => noisyCircuitState inv2 η m U (F l) T)
-  | 0, F => by
-    have hz : matFinSum F = matScale (0 : R) (matZero (twoPow m) (twoPow m)) := by
-      funext i j; simp [matFinSum, finSum, matScale, matZero, zero_mul]
-    rw [hz, noisyCircuitState_scale]; funext i j; simp [matScale, matFinSum, finSum, zero_mul]
-  | k + 1, F => by
-    have hsplit : matFinSum F = matAdd (matFinSum (fun l : Fin k => F l.castSucc)) (F (Fin.last k)) := rfl
-    rw [hsplit, noisyCircuitState_add, noisyCircuitState_matFinSum inv2 η m U T (fun l : Fin k => F l.castSucc)]; rfl
-
-theorem matTrace_noisyCircuitState (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : Nat)
-    (U : Nat → Mat (twoPow m) (twoPow m) R)
-    (hU : ∀ t, matMul (transpose (U t)) (U t) = matId (twoPow m))
-    (ρ0 : Mat (twoPow m) (twoPow m) R) :
-    ∀ T : Nat, matTrace (noisyCircuitState inv2 η m U ρ0 T) = matTrace ρ0
-  | 0 => rfl
-  | t + 1 => by
-    simp only [noisyCircuitState]
-    rw [matTrace_localDepol inv2 η h2 m, matTrace_mul_comm, ← matMul_assoc, hU t, matMul_id_left,
-        matTrace_noisyCircuitState inv2 η h2 m U hU ρ0 t]
-
-theorem noisyCircuitState_maxMixed (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : Nat)
-    (U : Nat → Mat (twoPow m) (twoPow m) R)
-    (hUUT : ∀ t, matMul (U t) (transpose (U t)) = matId (twoPow m)) :
-    ∀ T : Nat,
-      noisyCircuitState inv2 η m U (matScale (npow inv2 m) (matId (twoPow m))) T =
-        matScale (npow inv2 m) (matId (twoPow m))
-  | 0 => rfl
-  | t + 1 => by
-    simp only [noisyCircuitState]
-    rw [noisyCircuitState_maxMixed inv2 η h2 m U hUUT t,
-        matMul_scale_right, matMul_id_right, matMul_scale_left, hUUT t,
-        localDepol_scale, localDepol_matId inv2 η h2 m]
-
-/-- `T`-round Frobenius contraction of any traceless deviation `Δ_0`: `‖Δ_T‖_F^2 ≤ (1 - η)^{2T} ‖Δ_0‖_F^2`. -/
-theorem noisyCircuitState_traceless_frob_bound (inv2 η : R) (h2 : inv2 + inv2 = 1)
-    (h1m0 : le 0 (1 - η)) (h1m1 : le (1 - η) 1) (m : Nat)
-    (U : Nat → Mat (twoPow m) (twoPow m) R)
-    (hUTU : ∀ t, matMul (transpose (U t)) (U t) = matId (twoPow m))
-    (Δ0 : Mat (twoPow m) (twoPow m) R) (hTr0 : matTrace Δ0 = 0) :
-    ∀ T : Nat,
-      le (frobNormSq (noisyCircuitState inv2 η m U Δ0 T))
-         (npow (1 - η) (2 * T) * frobNormSq Δ0)
-  | 0 => by simp only [noisyCircuitState, Nat.mul_zero, npow_zero, one_mul]; exact le_refl _
-  | t + 1 => by
-    simp only [noisyCircuitState]
-    let Δt := noisyCircuitState inv2 η m U Δ0 t
-    have hTrConj : matTrace (matMul (matMul (U t) Δt) (transpose (U t))) = 0 := by
-      rw [matTrace_mul_comm, ← matMul_assoc, hUTU t, matMul_id_left,
-          matTrace_noisyCircuitState inv2 η h2 m U hUTU Δ0 t, hTr0]
-    have hStep := local_depol_pauli_frobenius_contraction inv2 η h2 h1m0 h1m1 m
-      (matMul (matMul (U t) Δt) (transpose (U t))) hTrConj
-    rw [frobNormSq_conj_orthogonal (U t) Δt (hUTU t)] at hStep
-    have ih := noisyCircuitState_traceless_frob_bound inv2 η h2 h1m0 h1m1 m U hUTU Δ0 hTr0 t
-    have hMul := mul_le_mul_of_nonneg_left (mul_self_nonneg (1 - η)) ih
-    have hPowEq : ((1 - η) * (1 - η)) * (npow (1 - η) (2 * t) * frobNormSq Δ0) =
-        npow (1 - η) (2 * (t + 1)) * frobNormSq Δ0 := by
-      rw [show 2 * (t + 1) = 2 * t + 2 by omega, npow_add, npow_succ, npow_one]; poly_ring_r
-    rw [hPowEq] at hMul; exact le_trans hStep hMul
-
-/-- **Theorem 1.2 — Exact Catalytic-Dimension `D_C`-Cancellation Under Local 1-Qubit Depolarizing Noise
-    (`closed_box_noisy_bqcl_dc_cancellation`)**:
-    On `m = s + c` qubits (`D_S = 2^s` work qubits, `D_C = 2^c` catalytic qubits), starting from
-    `ρ_0 = ρ_S ⊗ (I_{2^c} / 2^c)` with `Tr(ρ_S) = 1` and `‖ρ_S‖_F^2 ≤ 1`, after `T` rounds of
-    arbitrary joint orthogonal gates `U_t` interleaved with `E_η^{⊗ (s+c)}` (`0 ≤ 1 - η ≤ 1`),
-    and any balanced symmetric projector `P_acc`:
-      `4 * (Pr_acc(T) - 1/2)^2 ≤ (2^s - 1) * (1 - η)^{2T}`
-    — **`D_C = 2^c` cancels identically.** -/
-theorem closed_box_noisy_bqcl_dc_cancellation (inv2 η : R) (h2 : inv2 + inv2 = 1)
-    (h1m0 : le 0 (1 - η)) (h1m1 : le (1 - η) 1) (s c T : Nat)
-    (U : Nat → Mat (twoPow (s + c)) (twoPow (s + c)) R)
-    (hUTU : ∀ t, matMul (transpose (U t)) (U t) = matId (twoPow (s + c)))
-    (hUUT : ∀ t, matMul (U t) (transpose (U t)) = matId (twoPow (s + c)))
-    (ρS : Mat (twoPow s) (twoPow s) R) (hTrS : matTrace ρS = 1) (hPurS : le (frobNormSq ρS) 1)
-    (P_acc : Mat (twoPow (s + c)) (twoPow (s + c)) R)
-    (hPSymm : transpose P_acc = P_acc)
-    (hPIdem : matMul P_acc P_acc = P_acc)
-    (hPBal : matTrace P_acc = natCast (twoPow (s + c)) * inv2) :
-    let ρ0 : Mat (twoPow (s + c)) (twoPow (s + c)) R :=
-      matCast (twoPow_add s c).symm (rectMatKron ρS (matScale (npow inv2 c) (matId (twoPow c))))
-    let ρT := noisyCircuitState inv2 η (s + c) U ρ0 T
-    let prAcc := matTrace (matMul P_acc ρT)
-    le (natCast 4 * ((prAcc - inv2) * (prAcc - inv2)))
-       ((natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) := by
-  intro ρ0 ρT prAcc
-  rw [← twoPow_eq s]
-  let D := twoPow (s + c)
-  let ρmm : Mat D D R := matScale (npow inv2 (s + c)) (matId D)
-  let Δ0 : Mat D D R := matSub ρ0 ρmm
-  let ΔT : Mat D D R := noisyCircuitState inv2 η (s + c) U Δ0 T
-  let M : Mat D D R := matSub P_acc (matScale inv2 (matId D))
-  have h2D : (natCast D : R) * npow inv2 (s + c) = 1 := twoPow_mul_inv2Pow h2 (s + c)
-  have h2C : (natCast (twoPow c) : R) * npow inv2 c = 1 := twoPow_mul_inv2Pow h2 c
-  have hTrρ0 : matTrace ρ0 = 1 := by
-    dsimp only [ρ0]; rw [matTrace_matCast, matTrace_rectMatKron, hTrS, one_mul, matTrace_scale,
-      matTrace_matId, mul_comm, h2C]
-  have hTrρmm : matTrace ρmm = 1 := by
-    dsimp only [ρmm]; rw [matTrace_scale, matTrace_matId, mul_comm, h2D]
-  have hTrΔ0 : matTrace Δ0 = 0 := by dsimp only [Δ0]; rw [matTrace_sub, hTrρ0, hTrρmm, sub_self]
-  have hΔT_eq : ΔT = matSub ρT ρmm := by
-    dsimp only [ΔT, Δ0, ρT]
-    rw [noisyCircuitState_sub, noisyCircuitState_maxMixed inv2 η h2 (s + c) U hUUT T]
-  have hTrΔT : matTrace ΔT = 0 := by
-    rw [matTrace_noisyCircuitState inv2 η h2 (s + c) U hUTU Δ0 T, hTrΔ0]
-  have hBiasEq : matTrace (matMul M ΔT) = prAcc - inv2 := by
-    dsimp only [M]
-    rw [matMul_sub_left, matTrace_sub, matMul_scale_left, matMul_id_left,
-        matTrace_scale, hTrΔT, mul_zero, sub_zero, hΔT_eq, matMul_sub_right, matTrace_sub]
-    dsimp only [ρmm, prAcc]; rw [matMul_scale_right, matMul_id_right, matTrace_scale, hPBal]
-    rw [show npow inv2 (s + c) * (natCast D * inv2) =
-        (natCast D * npow inv2 (s + c)) * inv2 by poly_ring_r, h2D, one_mul]
-  have hMSymm : transpose M = M := by
-    funext i j; dsimp only [M, transpose, matSub, matScale]
-    have hPij : P_acc j i = P_acc i j := congrFun (congrFun hPSymm i) j
-    have hId : (matId D (R := R)) j i = matId D i j :=
-      congrFun (congrFun (transpose_matId (n := D) (R := R)) i) j
-    rw [hPij, hId]
-  have hFrobM : frobNormSq M = (inv2 * inv2) * natCast D := by
-    have hFrobP : frobNormSq P_acc = natCast D * inv2 := by
-      rw [frobNormSq_eq_trace_transpose_mul, hPSymm, hPIdem, hPBal]
-    dsimp only [M]; rw [frobNormSq_sub_scalar_id, hFrobP, hPBal, natCast_two_mul_inv2 h2]
-    poly_ring_r
-  have hFrobρ0 : le (frobNormSq ρ0) (npow inv2 c) := by
-    dsimp only [ρ0]
-    rw [frobNormSq_matCast, frobNormSq_matKron, frobNormSq_matScale, frobNormSq_matId,
-        show npow inv2 c * npow inv2 c * natCast (twoPow c) =
-          (natCast (twoPow c) * npow inv2 c) * npow inv2 c by poly_ring_r, h2C, one_mul]
-    have hmul := mul_le_mul_of_nonneg_right hPurS (npow_nonneg (Or.inl (inv2_pos h2)) c)
-    rwa [one_mul] at hmul
-  have hFrobΔ0 : le (frobNormSq Δ0) ((natCast (twoPow s) - 1) * npow inv2 (s + c)) := by
-    dsimp only [Δ0, ρmm]; rw [frobNormSq_sub_scalar_id, hTrρ0]
-    have hSq : npow inv2 (s + c) * npow inv2 (s + c) * natCast D = npow inv2 (s + c) := by
-      rw [show npow inv2 (s + c) * npow inv2 (s + c) * natCast D =
-          (natCast D * npow inv2 (s + c)) * npow inv2 (s + c) by poly_ring_r, h2D, one_mul]
-    rw [hSq, natCast_two_eq_one_add_one,
-        show frobNormSq ρ0 - (1 + 1) * npow inv2 (s + c) * 1 + npow inv2 (s + c) =
-          frobNormSq ρ0 - npow inv2 (s + c) by poly_ring_r,
-        npow_add, sub_mul, one_mul,
-        show (natCast (twoPow s) : R) * (npow inv2 s * npow inv2 c) =
-          ((natCast (twoPow s) : R) * npow inv2 s) * npow inv2 c by poly_ring_r,
-        twoPow_mul_inv2Pow h2 s, one_mul, le_iff_sub_nonneg,
-        show (npow inv2 c - npow inv2 s * npow inv2 c) -
-            (frobNormSq ρ0 - npow inv2 s * npow inv2 c) =
-          npow inv2 c - frobNormSq ρ0 by poly_ring_r]
-    exact (le_iff_sub_nonneg _ _).mp hFrobρ0
-  have hCS := matTrace_mul_sq_le_frob_of_symm M ΔT hMSymm
-  rw [hBiasEq, hFrobM] at hCS
-  have hFrobΔT := le_trans (noisyCircuitState_traceless_frob_bound inv2 η h2 h1m0 h1m1 (s + c) U hUTU Δ0 hTrΔ0 T)
-    (mul_le_mul_of_nonneg_left (npow_nonneg h1m0 (2 * T)) hFrobΔ0)
-  have hMul4 := mul_le_mul_of_nonneg_left (natCast_nonneg 4)
-    (le_trans hCS (mul_le_mul_of_nonneg_left (mul_nonneg (mul_self_nonneg inv2) (natCast_nonneg D)) hFrobΔT))
-  have hCancelAll :
-      natCast 4 * ((inv2 * inv2) * natCast D *
-        (npow (1 - η) (2 * T) * ((natCast (twoPow s) - 1) * npow inv2 (s + c)))) =
-      (natCast (twoPow s) - 1) * npow (1 - η) (2 * T) := by
-    calc natCast 4 * ((inv2 * inv2) * natCast D *
-            (npow (1 - η) (2 * T) * ((natCast (twoPow s) - 1) * npow inv2 (s + c))))
-        = (natCast 4 * (inv2 * inv2)) * (natCast D * npow inv2 (s + c)) *
-          ((natCast (twoPow s) - 1) * npow (1 - η) (2 * T)) := by poly_ring_r
-      _ = (natCast (twoPow s) - 1) * npow (1 - η) (2 * T) := by
-          rw [natCast_four_mul_inv2_sq h2, h2D, one_mul, one_mul]
-  rwa [hCancelAll] at hMul4
-
-/-- Concrete balanced measurement projector: measuring the output qubit in `|0⟩` (`I_{2^k} ⊗ |0⟩⟨0|`). -/
-def qubit0AcceptProj (k : Nat) : Mat (twoPow (k + 1)) (twoPow (k + 1)) R :=
-  rectMatKron (matId (twoPow k)) (projKet (basisVec (0 : Fin 2)))
-
-theorem qubit0AcceptProj_balanced (inv2 : R) (h2 : inv2 + inv2 = 1) (k : Nat) :
-    transpose (qubit0AcceptProj (R := R) k) = qubit0AcceptProj k ∧
-    matMul (qubit0AcceptProj (R := R) k) (qubit0AcceptProj k) = qubit0AcceptProj k ∧
-    matTrace (qubit0AcceptProj (R := R) k) = natCast (twoPow (k + 1)) * inv2 := by
-  have hP0Symm : transpose (projKet (basisVec (0 : Fin 2) : Fin 2 → R)) = projKet (basisVec (0 : Fin 2)) := by
-    funext i j; simp [transpose, projKet, outerKet, mul_comm]
-  have hP0Idem : matMul (projKet (basisVec (0 : Fin 2) : Fin 2 → R)) (projKet (basisVec (0 : Fin 2))) =
-      projKet (basisVec (0 : Fin 2)) := by
-    funext ⟨i, hi⟩ ⟨j, hj⟩
-    simp only [matMul, projKet, outerKet, basisVec, finSum2_eq]
-    rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
-      rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl
-    · change (1 * 1) * (1 * 1) + (1 * 0) * (0 * 1) = 1 * 1; poly_ring_r
-    · change (1 * 1) * (1 * 0) + (1 * 0) * (0 * 0) = 1 * 0; poly_ring_r
-    · change (0 * 1) * (1 * 1) + (0 * 0) * (0 * 1) = 0 * 1; poly_ring_r
-    · change (0 * 1) * (1 * 0) + (0 * 0) * (0 * 0) = 0 * 0; poly_ring_r
-  have hP0Tr : matTrace (projKet (basisVec (0 : Fin 2) : Fin 2 → R)) = 1 := by
-    change (0 + 1 * 1) + 0 * 0 = 1; poly_ring_r
-  refine ⟨?_, ?_, ?_⟩
-  · unfold qubit0AcceptProj; rw [rectMatKron_transpose, transpose_matId, hP0Symm]
-  · unfold qubit0AcceptProj; rw [rectMatKron_mul, matMul_id_left, hP0Idem]
-  · unfold qubit0AcceptProj
-    rw [matTrace_rectMatKron, matTrace_matId, hP0Tr, mul_one, twoPow, natCast_mul,
-        mul_assoc, natCast_two_mul_inv2 h2, mul_one]
-
-/-- **Theorem 1.3 — Pure-to-Mixed Convexity Pullback (`universal_pure_catalyst_implies_maximally_mixed`)**:
-    Any noisy quantum catalytic circuit achieving acceptance probability `≥ p_lo` (resp. `≤ p_hi`)
-    on every pure basis catalyst `|τ⟩⟨τ|` (`τ : Fin (2^c)`) achieves the exact same bound on
-    the uniform maximally mixed catalyst `I_{2^c} / 2^c`. -/
-theorem universal_pure_catalyst_implies_maximally_mixed (inv2 η : R) (h2 : inv2 + inv2 = 1)
-    (s c T : Nat) (U : Nat → Mat (twoPow (s + c)) (twoPow (s + c)) R)
-    (ρS : Mat (twoPow s) (twoPow s) R) (P_acc : Mat (twoPow (s + c)) (twoPow (s + c)) R) :
-    let hDim : twoPow s * twoPow c = twoPow (s + c) := (twoPow_add s c).symm
-    let prPure : Fin (twoPow c) → R := fun τ =>
-      matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-        (matCast hDim (rectMatKron ρS (projKet (basisVec τ)))) T))
-    let prMix : R :=
-      matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-        (matCast hDim (rectMatKron ρS (matScale (npow inv2 c) (matId (twoPow c))))) T))
-    prMix = npow inv2 c * finSum prPure ∧
-    (∀ p_lo : R, (∀ τ : Fin (twoPow c), le p_lo (prPure τ)) → le p_lo prMix) ∧
-    (∀ p_hi : R, (∀ τ : Fin (twoPow c), le (prPure τ) p_hi) → le prMix p_hi) := by
-  intro hDim prPure prMix
-  have hAvg : prMix = npow inv2 c * finSum prPure := by
-    dsimp only [prMix, prPure]
-    rw [matId_eq_sum_projKet (twoPow c), rectMatKron_scale_right, matKron_matFinSum_right,
-        matCast_matScale, matCast_matFinSum, noisyCircuitState_scale, noisyCircuitState_matFinSum,
-        matMul_scale_right, matMul_matFinSum_right, matTrace_scale, matTrace_matFinSum]
-  have h2C : (natCast (twoPow c) : R) * npow inv2 c = 1 := twoPow_mul_inv2Pow h2 c
-  have hInvPos : le 0 (npow inv2 c) := npow_nonneg (Or.inl (inv2_pos h2)) c
-  refine ⟨hAvg, fun p_lo hlo => ?_, fun p_hi hhi => ?_⟩
-  · rw [hAvg]
-    have hsum : le (natCast (twoPow c) * p_lo) (finSum prPure) := by
-      rw [← finSum_const (twoPow c) p_lo]; exact finSum_le_finSum hlo
-    have hmul := mul_le_mul_of_nonneg_left hInvPos hsum
-    rwa [show npow inv2 c * (natCast (twoPow c) * p_lo) =
-        (natCast (twoPow c) * npow inv2 c) * p_lo by poly_ring_r, h2C, one_mul] at hmul
-  · rw [hAvg]
-    have hsum : le (finSum prPure) (natCast (twoPow c) * p_hi) := by
-      rw [← finSum_const (twoPow c) p_hi]; exact finSum_le_finSum hhi
-    have hmul := mul_le_mul_of_nonneg_left hInvPos hsum
-    rwa [show npow inv2 c * (natCast (twoPow c) * p_hi) =
-        (natCast (twoPow c) * npow inv2 c) * p_hi by poly_ring_r, h2C, one_mul] at hmul
-
-/-- **Theorem 1.4 — Unconditional Closed-Box Noisy `BQCL` Depth Collapse
-    (`closed_box_noisy_bqcl_depth_collapse`)**:
-    Any closed-box noisy quantum catalytic circuit achieving `Pr_acc ≥ 2/3` (`3 * Pr_acc ≥ 2`)
-    OR `Pr_acc ≤ 1/3` (`3 * Pr_acc ≤ 1`) on every pure basis catalyst `|τ⟩⟨τ|` satisfies:
-      1. `1 ≤ 9 * (2^s - 1) * (1 - η)^{2T}` (independent of `c`).
-      2. For every half-life block `B : Nat` with `1 ≤ 2 B η`, **`T < B * (s + 4)`** (`T = O((s + 1)/η)`). -/
-theorem closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + inv2 = 1)
-    (hη0 : le 0 η) (hη1 : le η 1) (s c T : Nat)
-    (U : Nat → Mat (twoPow (s + c)) (twoPow (s + c)) R)
-    (hUTU : ∀ t, matMul (transpose (U t)) (U t) = matId (twoPow (s + c)))
-    (hUUT : ∀ t, matMul (U t) (transpose (U t)) = matId (twoPow (s + c)))
-    (ρS : Mat (twoPow s) (twoPow s) R) (hTrS : matTrace ρS = 1) (hPurS : le (frobNormSq ρS) 1)
-    (P_acc : Mat (twoPow (s + c)) (twoPow (s + c)) R)
-    (hPSymm : transpose P_acc = P_acc) (hPIdem : matMul P_acc P_acc = P_acc)
-    (hPBal : matTrace P_acc = natCast (twoPow (s + c)) * inv2)
-    (hBoundedErr :
-      (∀ τ : Fin (twoPow c), le (natCast 2) (natCast 3 *
-        matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-          (matCast (twoPow_add s c).symm (rectMatKron ρS (projKet (basisVec τ)))) T)))) ∨
-      (∀ τ : Fin (twoPow c), le (natCast 3 *
-        matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-          (matCast (twoPow_add s c).symm (rectMatKron ρS (projKet (basisVec τ)))) T))) 1)) :
-    le 1 (natCast 9 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) ∧
-    (∀ B : Nat, le 1 (natCast B * (natCast 2 * η)) → T < B * (s + 4)) := by
-  have h1m0 : le 0 (1 - η) := (le_iff_sub_nonneg _ _).mp hη1
-  have h1m1 : le (1 - η) 1 := by
-    rw [le_iff_sub_nonneg, show 1 - (1 - η) = η by poly_ring_r]; exact hη0
-  let hDim : twoPow s * twoPow c = twoPow (s + c) := (twoPow_add s c).symm
-  let prMix : R := matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-    (matCast hDim (rectMatKron ρS (matScale (npow inv2 c) (matId (twoPow c))))) T))
-  have h2i : natCast 2 * inv2 = 1 := natCast_two_mul_inv2 h2
-  have hPull := universal_pure_catalyst_implies_maximally_mixed inv2 η h2 s c T U ρS P_acc
-  have hGapSq : le 1 (natCast 9 * (natCast 4 * ((prMix - inv2) * (prMix - inv2)))) := by
-    have hKey : natCast 9 * (natCast 4 * ((prMix - inv2) * (prMix - inv2))) =
-        (natCast 2 * (natCast 3 * prMix) - natCast 3) * (natCast 2 * (natCast 3 * prMix) - natCast 3) := by
-      have h6 : (natCast 2 : R) * (natCast 3 * inv2) = natCast 3 := by
-        rw [show (natCast 2 : R) * (natCast 3 * inv2) = (natCast 2 * inv2) * natCast 3 by poly_ring_r, h2i, one_mul]
-      have h36 : (natCast 9 : R) * natCast 4 = (natCast 2 * natCast 3) * (natCast 2 * natCast 3) := by
-        rw [← natCast_mul, ← natCast_mul, ← natCast_mul]
-      calc natCast 9 * (natCast 4 * ((prMix - inv2) * (prMix - inv2)))
-          = (natCast 9 * natCast 4) * ((prMix - inv2) * (prMix - inv2)) := by poly_ring_r
-        _ = (natCast 2 * (natCast 3 * prMix) - natCast 2 * (natCast 3 * inv2)) *
-            (natCast 2 * (natCast 3 * prMix) - natCast 2 * (natCast 3 * inv2)) := by rw [h36]; poly_ring_r
-        _ = _ := by rw [h6]
-    rw [hKey]
-    have hSqGe1 : ∀ x : R, le 1 x → le 1 (x * x) := fun x hx => by
-      have h := le_trans (mul_le_mul_of_nonneg_left (Or.inl zero_lt_one) hx)
-        (mul_le_mul_of_nonneg_right hx (le_trans (Or.inl zero_lt_one) hx))
-      rwa [one_mul] at h
-    rcases hBoundedErr with hYes | hNo
-    · have hMixYes : le (natCast 2) (natCast 3 * prMix) := by
-        dsimp only [prMix]; rw [hPull.1]
-        have hsum : le (natCast (twoPow c) * natCast 2) (natCast 3 * finSum (fun τ : Fin (twoPow c) =>
-            matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-              (matCast hDim (rectMatKron ρS (projKet (basisVec τ)))) T)))) := by
-          rw [← finSum_const (twoPow c) (natCast 2), ← finSum_mul_left]; exact finSum_le_finSum hYes
-        have hmul := mul_le_mul_of_nonneg_left (npow_nonneg (Or.inl (inv2_pos h2)) c) hsum
-        rw [show npow inv2 c * (natCast (twoPow c) * natCast 2) =
-            (natCast (twoPow c) * npow inv2 c) * natCast 2 by poly_ring_r,
-            twoPow_mul_inv2Pow h2 c, one_mul, mul_left_comm] at hmul
-        exact hmul
-      apply hSqGe1
-      have h4 := mul_le_mul_of_nonneg_left (natCast_nonneg 2) hMixYes
-      rw [← natCast_mul, le_iff_sub_nonneg] at h4
-      rw [le_iff_sub_nonneg, show (natCast 2 * (natCast 3 * prMix) - natCast 3) - 1 =
-          natCast 2 * (natCast 3 * prMix) - natCast 4 by
-            change _ - (((0 + 1) + 1) + 1) - 1 = _ - ((((0 + 1) + 1) + 1) + 1); poly_ring_r]
-      exact h4
-    · have hMixNo : le (natCast 3 * prMix) 1 := by
-        dsimp only [prMix]; rw [hPull.1]
-        have hsum : le (natCast 3 * finSum (fun τ : Fin (twoPow c) =>
-            matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
-              (matCast hDim (rectMatKron ρS (projKet (basisVec τ)))) T)))) (natCast (twoPow c) * 1) := by
-          rw [← finSum_const (twoPow c) 1, ← finSum_mul_left]; exact finSum_le_finSum hNo
-        have hmul := mul_le_mul_of_nonneg_left (npow_nonneg (Or.inl (inv2_pos h2)) c) hsum
-        rw [show npow inv2 c * (natCast (twoPow c) * 1) =
-            (natCast (twoPow c) * npow inv2 c) * 1 by poly_ring_r,
-            twoPow_mul_inv2Pow h2 c, one_mul, mul_left_comm] at hmul
-        exact hmul
-      rw [show (natCast 2 * (natCast 3 * prMix) - natCast 3) * (natCast 2 * (natCast 3 * prMix) - natCast 3) =
-          (natCast 3 - natCast 2 * (natCast 3 * prMix)) * (natCast 3 - natCast 2 * (natCast 3 * prMix)) by poly_ring_r]
-      apply hSqGe1
-      have h2le := mul_le_mul_of_nonneg_left (natCast_nonneg 2) hMixNo
-      rw [mul_one, le_iff_sub_nonneg] at h2le
-      rw [le_iff_sub_nonneg, show (natCast 3 - natCast 2 * (natCast 3 * prMix)) - 1 =
-          natCast 2 - natCast 2 * (natCast 3 * prMix) by
-            change (((0 + 1) + 1) + 1) - _ - 1 = ((0 + 1) + 1) - _; poly_ring_r]
-      exact h2le
-  have hGeom : le 1 (natCast 9 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) := by
-    have hMul9 := mul_le_mul_of_nonneg_left (natCast_nonneg (R := R) 9)
-      (closed_box_noisy_bqcl_dc_cancellation inv2 η h2 h1m0 h1m1 s c T U hUTU hUUT
-        ρS hTrS hPurS P_acc hPSymm hPIdem hPBal)
-    rw [← mul_assoc (natCast 9 : R) (natCast (2 ^ s) - 1)] at hMul9
-    exact le_trans hGapSq hMul9
-  refine ⟨hGeom, fun B hB => ?_⟩
-  rcases Nat.lt_or_ge T (B * (s + 4)) with hlt | hge
-  · exact hlt
-  · exfalso
-    have hHalf : le (natCast 2 * npow (1 - η) (2 * B)) 1 := by
-      have h2le : le (natCast 2) (1 + natCast (2 * B) * η) := by
-        rw [natCast_two_eq_one_add_one, natCast_mul,
-            show natCast 2 * natCast B * η = natCast B * (natCast 2 * η) by poly_ring_r]
-        exact add_le_add_ord (le_refl 1) hB
-      have hStep := mul_le_mul_of_nonneg_left (npow_nonneg h1m0 (2 * B)) h2le
-      rw [mul_comm (npow (1 - η) (2 * B)) (natCast 2)] at hStep
-      exact le_trans hStep (bernoulli_decay_bound hη1 (2 * B))
-    have hPowK : le (natCast (2 ^ (s + 4)) * npow (1 - η) (2 * (B * (s + 4)))) 1 := by
-      have h := npow_le_one (mul_nonneg (natCast_nonneg 2) (npow_nonneg h1m0 (2 * B))) hHalf (s + 4)
-      rwa [npow_mul_distrib, ← natCast_pow_eq_npow, ← npow_mul, Nat.mul_assoc] at h
-    have hPowT : le (natCast (2 ^ (s + 4)) * npow (1 - η) (2 * T)) 1 :=
-      le_trans (mul_le_mul_of_nonneg_left (natCast_nonneg _)
-        (npow_antitone h1m0 h1m1 (Nat.mul_le_mul_left 2 hge))) hPowK
-    have h9lt16 : (natCast 9 * (natCast (2 ^ s) - 1) : R) < natCast (2 ^ (s + 4)) := by
-      have hltNat : 9 * (2 ^ s) < 2 ^ (s + 4) := by
-        rw [Nat.pow_add]; have hpos : 0 < 2 ^ s := Nat.pow_pos (by decide); omega
-      have hltR : (natCast (9 * 2 ^ s) : R) < natCast (2 ^ (s + 4)) := natCast_lt hltNat
-      rw [natCast_mul] at hltR
-      have hSubLt : (natCast 9 * (natCast (2 ^ s) - 1) : R) < natCast 9 * natCast (2 ^ s) := by
-        rw [← sub_pos_iff, show (natCast 9 * natCast (2 ^ s) - natCast 9 * (natCast (2 ^ s) - 1) : R) =
-            natCast 9 by poly_ring_r]; exact natCast_pos (by decide)
-      exact lt_trans hSubLt hltR
-    have hSnn : le 0 (natCast 9 * (natCast (2 ^ s) - 1) : R) := by
-      have h1le : le (1 : R) (natCast (2 ^ s)) := by
-        rw [← natCast_one]; exact natCast_le (Nat.pow_pos (by decide))
-      exact mul_nonneg (natCast_nonneg 9) ((le_iff_sub_nonneg _ _).mp h1le)
-    have hFinal : le (natCast (2 ^ (s + 4)) : R) (natCast 9 * (natCast (2 ^ s) - 1)) := by
-      have hMul := mul_le_mul_of_nonneg_left (natCast_nonneg (2 ^ (s + 4))) hGeom
-      rw [mul_one, show natCast (2 ^ (s + 4)) * (natCast 9 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) =
-          (natCast 9 * (natCast (2 ^ s) - 1)) * (natCast (2 ^ (s + 4)) * npow (1 - η) (2 * T)) by poly_ring_r] at hMul
-      have hStep := mul_le_mul_of_nonneg_left hSnn hPowT
-      rw [mul_one] at hStep; exact le_trans hMul hStep
-    exact lt_irrefl _ (lt_of_lt_of_le h9lt16 hFinal)
 
 /-! #### Part 1B: Open-Box Thermodynamic Pumping Geometric Series & 3+1D Boundary-Cooling Area Law -/
 
@@ -1351,9 +798,9 @@ def bpCPauliY2 {R : Type} [CommRingOps R] : Mat 2 2 (ComplexPair R) :=
 def cPauli1 {R : Type} [CommRingOps R] (a : Fin 4) : Mat 2 2 (ComplexPair R) :=
   match a.val with
   | 0 => matId 2
-  | 1 => pauliX2R
+  | 1 => pauliXMat
   | 2 => bpCPauliY2
-  | _ => pauliZ2R
+  | _ => pauliZMat
 
 /-- `m`-qubit Hermitian complex Pauli string `P_p ∈ {I, X, Y, Z}^{⊗ m}` indexed by `p : Fin (fourPow m)`. -/
 def cPauliStrMat {R : Type} [CommRingOps R] :
@@ -1408,9 +855,8 @@ theorem bp_re_matTrace_cAdjoint_mul {m n : Nat}
   rw [re_finSum]
   exact finSum_congr (fun j => by simp only [mul_re, conj_re, conj_im]; poly_ring_r)
 
-/-- Complex unitary conjugation preserves the Frobenius norm squared: `‖U A U†‖_F^2 = ‖A‖_F^2`. -/
-theorem bpCFrobNormSq_conj_unitary {n : Nat}
-    (U A : Mat n n (ComplexPair R)) (hU : IsUnitaryMat U) :
+private theorem bpCFrobNormSq_conj_of_left_unitary {n : Nat}
+    (U A : Mat n n (ComplexPair R)) (hU : matMul (cAdjoint U) U = matId n) :
     cFrobNormSq (matMul (matMul U A) (cAdjoint U)) = cFrobNormSq A := by
   apply ofReal_injective
   rw [← bp_matTrace_cAdjoint_mul_self, ← bp_matTrace_cAdjoint_mul_self]
@@ -1421,7 +867,7 @@ theorem bpCFrobNormSq_conj_unitary {n : Nat}
       = matTrace (matMul U (matMul (cAdjoint A) (matMul (matMul (cAdjoint U) U) (matMul A (cAdjoint U))))) := by
         simp only [matMul_assoc]
     _ = matTrace (matMul U (matMul (cAdjoint A) (matMul A (cAdjoint U)))) := by
-        rw [hU.1, matMul_id_left]
+        rw [hU, matMul_id_left]
     _ = matTrace (matMul (matMul U (matMul (cAdjoint A) A)) (cAdjoint U)) := by
         simp only [matMul_assoc]
     _ = matTrace (matMul (cAdjoint U) (matMul U (matMul (cAdjoint A) A))) :=
@@ -1429,7 +875,13 @@ theorem bpCFrobNormSq_conj_unitary {n : Nat}
     _ = matTrace (matMul (matMul (cAdjoint U) U) (matMul (cAdjoint A) A)) := by
         rw [matMul_assoc]
     _ = matTrace (matMul (cAdjoint A) A) := by
-        rw [hU.1, matMul_id_left]
+        rw [hU, matMul_id_left]
+
+/-- Complex unitary conjugation preserves the Frobenius norm squared: `‖U A U†‖_F^2 = ‖A‖_F^2`. -/
+theorem bpCFrobNormSq_conj_unitary {n : Nat}
+    (U A : Mat n n (ComplexPair R)) (hU : IsUnitaryMat U) :
+    cFrobNormSq (matMul (matMul U A) (cAdjoint U)) = cFrobNormSq A :=
+  bpCFrobNormSq_conj_of_left_unitary U A hU.1
 
 theorem bpCFrobNormSq_matCast {m n : Nat} (h : m = n) (A : Mat m m (ComplexPair R)) :
     cFrobNormSq (matCast h A) = cFrobNormSq A := by subst h; rfl
@@ -1482,7 +934,7 @@ theorem cPauli1_hermitian (a : Fin 4) :
     (funext ⟨i, hi⟩ ⟨j, hj⟩;
      rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
      rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;>
-     (ext <;> simp [cAdjoint, cPauli1, matId, pauliX2R, bpCPauliY2, pauliZ2R] <;> poly_ring_r))
+     (ext <;> simp [cAdjoint, cPauli1, matId, pauliXMat, bpCPauliY2, pauliZMat] <;> poly_ring_r))
 
 theorem cPauliStrMat_zero (m : Nat) :
     cPauliStrMat (R := R) m 0 = matId (twoPow m) := by
@@ -1513,7 +965,7 @@ theorem cPauli1_orthogonality (a b : Fin 4) :
       show (1 : Nat) ≠ 3 by decide, show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide,
       show (2 : Nat) ≠ 3 by decide, show (3 : Nat) ≠ 0 by decide, show (3 : Nat) ≠ 1 by decide,
       show (3 : Nat) ≠ 2 by decide, show (0 : Fin 2) ≠ 1 by decide, show (1 : Fin 2) ≠ 0 by decide,
-      ↓reduceIte, cPauli1, matId, pauliX2R, bpCPauliY2, pauliZ2R,
+      ↓reduceIte, cPauli1, matId, pauliXMat, bpCPauliY2, pauliZMat,
       Fin.val_zero, Fin.val_one] <;>
     ((try rw [natCast_two_eq_one_add_one]); (ext <;> simp <;> poly_ring_r))
 
@@ -1699,7 +1151,7 @@ private theorem depol1_cPauli1 (inv2 η : R) (h2 : inv2 + inv2 = 1) (a : Fin 4) 
     simp only [hne, ↓reduceIte, ← h1mc]; funext ⟨i, hi⟩ ⟨j, hj⟩
     rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
       rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;>
-      (simp only [depol1, matAdd, matScale, matTrace, finSum2_eq, cPauli1, pauliX2R, matId];
+      (simp only [depol1, matAdd, matScale, matTrace, finSum2_eq, cPauli1, pauliXMat, matId];
        change (1 - ofReal η) * _ + ofReal η * ofReal inv2 * (0 + 0) * _ = (1 - ofReal η) * _;
        poly_ring_r)
   · have hne : (⟨2, ha⟩ : Fin 4) ≠ 0 := Fin.ne_of_val_ne (show (2 : Nat) ≠ 0 by decide)
@@ -1713,7 +1165,7 @@ private theorem depol1_cPauli1 (inv2 η : R) (h2 : inv2 + inv2 = 1) (a : Fin 4) 
     simp only [hne, ↓reduceIte, ← h1mc]; funext ⟨i, hi⟩ ⟨j, hj⟩
     rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
       rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;>
-      (simp only [depol1, matAdd, matScale, matTrace, finSum2_eq, cPauli1, pauliZ2R, matId];
+      (simp only [depol1, matAdd, matScale, matTrace, finSum2_eq, cPauli1, pauliZMat, matId];
        change (1 - ofReal η) * _ + ofReal η * ofReal inv2 * (1 + (-1)) * _ = (1 - ofReal η) * _;
        poly_ring_r)
 
@@ -1774,7 +1226,7 @@ private theorem transpose_cPauliStrMat :
         (funext ⟨i, hi⟩ ⟨j, hj⟩;
          rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
          rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;>
-         (ext <;> simp [transpose, bpCPauli1Sign, matScale, cPauli1, matId, pauliX2R, bpCPauliY2, pauliZ2R] <;>
+         (ext <;> simp [transpose, bpCPauli1Sign, matScale, cPauli1, matId, pauliXMat, bpCPauliY2, pauliZMat] <;>
           poly_ring_r))
     rw [rectMatKron_transpose, transpose_cPauliStrMat m (finPairSplit p).1, h1,
         rectMatKron_scale_left, rectMatKron_scale_right, matScale_scale]
@@ -1851,9 +1303,9 @@ theorem bpCNoisyCircuitState_matFinSum (inv2 η : R) (m : Nat)
     rw [hsplit, bpCNoisyCircuitState_add,
         bpCNoisyCircuitState_matFinSum inv2 η m U T (fun l : Fin k => F l.castSucc)]; rfl
 
-theorem matTrace_bpCNoisyCircuitState (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : Nat)
+private theorem matTrace_bpCNoisyCircuitState_of_left_unitary (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : Nat)
     (U : Nat → Mat (twoPow m) (twoPow m) (ComplexPair R))
-    (hU : ∀ t, IsUnitaryMat (U t))
+    (hU : ∀ t, matMul (cAdjoint (U t)) (U t) = matId (twoPow m))
     (ρ0 : Mat (twoPow m) (twoPow m) (ComplexPair R)) :
     ∀ T : Nat, matTrace (bpCNoisyCircuitState inv2 η m U ρ0 T) = matTrace ρ0
   | 0 => rfl
@@ -1862,8 +1314,15 @@ theorem matTrace_bpCNoisyCircuitState (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : 
       rw [← ofReal_add, h2, ofReal_one]
     simp only [bpCNoisyCircuitState]
     rw [matTrace_localDepol (ofReal inv2) (ofReal η) h2c m,
-        matTrace_mul_comm, ← matMul_assoc, (hU t).1, matMul_id_left,
-        matTrace_bpCNoisyCircuitState inv2 η h2 m U hU ρ0 t]
+        matTrace_mul_comm, ← matMul_assoc, hU t, matMul_id_left,
+        matTrace_bpCNoisyCircuitState_of_left_unitary inv2 η h2 m U hU ρ0 t]
+
+theorem matTrace_bpCNoisyCircuitState (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : Nat)
+    (U : Nat → Mat (twoPow m) (twoPow m) (ComplexPair R))
+    (hU : ∀ t, IsUnitaryMat (U t))
+    (ρ0 : Mat (twoPow m) (twoPow m) (ComplexPair R)) :
+    ∀ T : Nat, matTrace (bpCNoisyCircuitState inv2 η m U ρ0 T) = matTrace ρ0 :=
+  matTrace_bpCNoisyCircuitState_of_left_unitary inv2 η h2 m U (fun t => (hU t).1) ρ0
 
 theorem bpCNoisyCircuitState_maxMixed (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : Nat)
     (U : Nat → Mat (twoPow m) (twoPow m) (ComplexPair R))
@@ -1959,10 +1418,10 @@ theorem bp_complex_localDepol_frobenius_contraction (inv2 η : R) (h2 : inv2 + i
 
 /-- `T`-round complex-unitary Frobenius contraction on any traceless deviation `Δ_0`:
     `‖Δ_T‖_F^2 ≤ (1 - η)^{2T} ‖Δ_0‖_F^2`. -/
-theorem bpCNoisyCircuitState_traceless_frob_bound (inv2 η : R) (h2 : inv2 + inv2 = 1)
+private theorem bpCNoisyCircuitState_traceless_frob_bound_of_left_unitary (inv2 η : R) (h2 : inv2 + inv2 = 1)
     (h1m0 : le 0 (1 - η)) (h1m1 : le (1 - η) 1) (m : Nat)
     (U : Nat → Mat (twoPow m) (twoPow m) (ComplexPair R))
-    (hU : ∀ t, IsUnitaryMat (U t))
+    (hU : ∀ t, matMul (cAdjoint (U t)) (U t) = matId (twoPow m))
     (Δ0 : Mat (twoPow m) (twoPow m) (ComplexPair R)) (hTr0 : matTrace Δ0 = 0) :
     ∀ T : Nat,
       le (cFrobNormSq (bpCNoisyCircuitState inv2 η m U Δ0 T))
@@ -1972,17 +1431,28 @@ theorem bpCNoisyCircuitState_traceless_frob_bound (inv2 η : R) (h2 : inv2 + inv
     simp only [bpCNoisyCircuitState]
     let Δt := bpCNoisyCircuitState inv2 η m U Δ0 t
     have hTrConj : matTrace (matMul (matMul (U t) Δt) (cAdjoint (U t))) = 0 := by
-      rw [matTrace_mul_comm, ← matMul_assoc, (hU t).1, matMul_id_left,
-          matTrace_bpCNoisyCircuitState inv2 η h2 m U hU Δ0 t, hTr0]
+      rw [matTrace_mul_comm, ← matMul_assoc, hU t, matMul_id_left,
+          matTrace_bpCNoisyCircuitState_of_left_unitary inv2 η h2 m U hU Δ0 t, hTr0]
     have hStep := bp_complex_localDepol_frobenius_contraction inv2 η h2 h1m0 h1m1 m
       (matMul (matMul (U t) Δt) (cAdjoint (U t))) hTrConj
-    rw [bpCFrobNormSq_conj_unitary (U t) Δt (hU t)] at hStep
-    have ih := bpCNoisyCircuitState_traceless_frob_bound inv2 η h2 h1m0 h1m1 m U hU Δ0 hTr0 t
+    rw [bpCFrobNormSq_conj_of_left_unitary (U t) Δt (hU t)] at hStep
+    have ih := bpCNoisyCircuitState_traceless_frob_bound_of_left_unitary inv2 η h2 h1m0 h1m1 m U hU Δ0 hTr0 t
     have hMul := mul_le_mul_of_nonneg_left (mul_self_nonneg (1 - η)) ih
     have hPowEq : ((1 - η) * (1 - η)) * (npow (1 - η) (2 * t) * cFrobNormSq Δ0) =
         npow (1 - η) (2 * (t + 1)) * cFrobNormSq Δ0 := by
       rw [show 2 * (t + 1) = 2 * t + 2 by omega, npow_add, npow_succ, npow_one]; poly_ring_r
     rw [hPowEq] at hMul; exact le_trans hStep hMul
+
+theorem bpCNoisyCircuitState_traceless_frob_bound (inv2 η : R) (h2 : inv2 + inv2 = 1)
+    (h1m0 : le 0 (1 - η)) (h1m1 : le (1 - η) 1) (m : Nat)
+    (U : Nat → Mat (twoPow m) (twoPow m) (ComplexPair R))
+    (hU : ∀ t, IsUnitaryMat (U t))
+    (Δ0 : Mat (twoPow m) (twoPow m) (ComplexPair R)) (hTr0 : matTrace Δ0 = 0) :
+    ∀ T : Nat,
+      le (cFrobNormSq (bpCNoisyCircuitState inv2 η m U Δ0 T))
+         (npow (1 - η) (2 * T) * cFrobNormSq Δ0) :=
+  bpCNoisyCircuitState_traceless_frob_bound_of_left_unitary inv2 η h2 h1m0 h1m1 m U
+    (fun t => (hU t).1) Δ0 hTr0
 
 /-- **Universal Arbitrary-Trace Complex `D_C`-Cancellation
     (`complex_unbalanced_noisy_bqcl_dc_cancellation`)**:
@@ -2498,6 +1968,440 @@ theorem complex_unbalanced_noisy_bqcl_distinguishability_collapse
 
 end ComplexNoisyBQCLCollapse
 
+/-! #### Part 1D: Real-Orthogonal Noisy `BQCL` via Complex-Unitary Noisy `BQCL` -/
+
+section RealPauliParseval
+
+open CommRingOps ComplexPair
+
+variable {R : Type} [CommRingOps R]
+
+/-- Entrywise real embedding of a matrix into `ComplexPair R`. -/
+def ofRealMat {m n : Nat} (A : Mat m n R) : Mat m n (ComplexPair R) :=
+  fun i j => ofReal (A i j)
+
+theorem ofRealMat_matId (n : Nat) :
+    ofRealMat (matId n : Mat n n R) = matId n := by
+  funext i j
+  by_cases h : i = j
+  · subst j; simp only [ofRealMat, matId, ↓reduceIte, ofReal_one]
+  · simp only [ofRealMat, matId, h, ↓reduceIte, ofReal_zero]
+
+theorem ofRealMat_matAdd {m n : Nat} (A B : Mat m n R) :
+    ofRealMat (matAdd A B) = matAdd (ofRealMat A) (ofRealMat B) := by
+  funext i j; exact ofReal_add _ _
+
+theorem ofRealMat_matNeg {m n : Nat} (A : Mat m n R) :
+    ofRealMat (matNeg A) = matNeg (ofRealMat A) := by
+  funext i j
+  ext <;> simp [ofRealMat, matNeg, ofReal] <;> poly_ring_r
+
+theorem ofRealMat_matSub {m n : Nat} (A B : Mat m n R) :
+    ofRealMat (matSub A B) = matSub (ofRealMat A) (ofRealMat B) := by
+  funext i j; exact ofReal_sub _ _
+
+theorem ofRealMat_matScale {m n : Nat} (c : R) (A : Mat m n R) :
+    ofRealMat (matScale c A) = matScale (ofReal c) (ofRealMat A) := by
+  funext i j; exact ofReal_mul _ _
+
+theorem ofRealMat_matMul {m k n : Nat} (A : Mat m k R) (B : Mat k n R) :
+    ofRealMat (matMul A B) = matMul (ofRealMat A) (ofRealMat B) := by
+  funext i j
+  unfold ofRealMat matMul
+  rw [ofReal_finSum]
+  exact finSum_congr (fun l => ofReal_mul _ _)
+
+theorem ofRealMat_transpose {m n : Nat} (A : Mat m n R) :
+    ofRealMat (transpose A) = transpose (ofRealMat A) := rfl
+
+theorem cAdjoint_ofRealMat {m n : Nat} (A : Mat m n R) :
+    cAdjoint (ofRealMat A) = ofRealMat (transpose A) := by
+  funext i j; exact conj_ofReal _
+
+theorem ofRealMat_rectMatKron {mA nA mB nB : Nat} (A : Mat mA nA R) (B : Mat mB nB R) :
+    ofRealMat (rectMatKron A B) = rectMatKron (ofRealMat A) (ofRealMat B) := by
+  funext i j; exact ofReal_mul _ _
+
+theorem ofRealMat_matTrace {n : Nat} (A : Mat n n R) :
+    ofReal (matTrace A) = matTrace (ofRealMat A) := by
+  unfold ofRealMat matTrace; exact ofReal_finSum _
+
+theorem cFrobNormSq_ofRealMat {m n : Nat} (A : Mat m n R) :
+    cFrobNormSq (ofRealMat A) = frobNormSq A := by
+  unfold cFrobNormSq frobNormSq
+  exact finSum_congr (fun i => finSum_congr (fun j => normSq_ofReal _))
+
+theorem ofRealMat_matCast {m n : Nat} (h : m = n) (A : Mat m m R) :
+    ofRealMat (matCast h A) = matCast h (ofRealMat A) := by subst h; rfl
+
+theorem ofRealMat_projKet_basisVec {n : Nat} (τ : Fin n) :
+    ofRealMat (projKet (basisVec τ : Fin n → R)) = projKet (basisVec τ) := by
+  funext i j
+  by_cases hi : i = τ <;> by_cases hj : j = τ <;>
+    simp only [ofRealMat, projKet, outerKet, basisVec, hi, hj, ↓reduceIte,
+      ofReal_one, ofReal_zero, mul_one, mul_zero]
+
+theorem isUnitaryMat_ofRealMat {n : Nat} (W : Mat n n R)
+    (hWTW : matMul (transpose W) W = matId n)
+    (hWWT : matMul W (transpose W) = matId n) : IsUnitaryMat (ofRealMat W) := by
+  constructor
+  · rw [cAdjoint_ofRealMat, ← ofRealMat_matMul, hWTW, ofRealMat_matId]
+  · rw [cAdjoint_ofRealMat, ← ofRealMat_matMul, hWWT, ofRealMat_matId]
+
+theorem ofRealMat_matBlock2 {d : Nat} (A : Mat (d * 2) (d * 2) R) (a b : Fin 2) :
+    ofRealMat (matBlock2 A a b) = matBlock2 (ofRealMat A) a b := rfl
+
+theorem ofRealMat_matOfBlocks2 {d : Nat} (B : Fin 2 → Fin 2 → Mat d d R) :
+    ofRealMat (matOfBlocks2 B) = matOfBlocks2 (fun a b => ofRealMat (B a b)) := rfl
+
+private theorem ofReal_one_sub (x : R) : ofReal (1 - x) = (1 : ComplexPair R) - ofReal x := by
+  rw [← ofReal_one, ← ofReal_sub]
+
+theorem ofRealMat_localDepol (inv2 η : R) :
+    ∀ (m : Nat) (A : Mat (twoPow m) (twoPow m) R),
+      ofRealMat (localDepol inv2 η m A) =
+        localDepol (ofReal inv2) (ofReal η) m (ofRealMat A)
+  | 0, _ => rfl
+  | m + 1, A => by
+    unfold localDepol
+    rw [ofRealMat_matOfBlocks2]
+    congr 1
+    funext a b
+    by_cases hab : a = b
+    · subst b
+      simp only [↓reduceIte, ofRealMat_matAdd, ofRealMat_matScale, ofRealMat_matBlock2,
+        ofRealMat_localDepol, ofReal_one_sub, ofReal_mul]
+    · simp only [hab, ↓reduceIte, ofRealMat_matScale, ofRealMat_matBlock2,
+        ofRealMat_localDepol, ofReal_one_sub]
+
+private def bpRealPauliPhase : (m : Nat) → Fin (fourPow m) → ComplexPair R
+  | 0, _ => 1
+  | m + 1, p => bpRealPauliPhase m (finPairSplit p).1 *
+      (if (finPairSplit p).2.val = 2 then cImag else 1)
+
+private theorem ofRealMat_pauli1 (a : Fin 4) :
+    ofRealMat (pauli1 (R := R) a) =
+      matScale (if a.val = 2 then cImag else 1) (cPauli1 a) := by
+  rcases a with ⟨av, ha⟩
+  rcases (show av = 0 ∨ av = 1 ∨ av = 2 ∨ av = 3 by omega) with rfl | rfl | rfl | rfl <;>
+    (funext ⟨i, hi⟩ ⟨j, hj⟩;
+     rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
+     rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;>
+     (ext <;> simp [ofRealMat, pauli1, pauliYTilde2R, cPauli1, bpCPauliY2,
+       pauliXMat, pauliZMat, matId, matScale, cImag] <;> poly_ring_r))
+
+private theorem ofRealMat_pauliStrMat :
+    ∀ (m : Nat) (p : Fin (fourPow m)),
+      ofRealMat (pauliStrMat (R := R) m p) =
+        matScale (bpRealPauliPhase m p) (cPauliStrMat m p)
+  | 0, _ => by
+    change ofRealMat (matId 1) = matScale 1 (matId 1)
+    rw [ofRealMat_matId, matScale_one]
+  | m + 1, p => by
+    unfold pauliStrMat cPauliStrMat bpRealPauliPhase
+    rw [ofRealMat_rectMatKron, ofRealMat_pauliStrMat m (finPairSplit p).1,
+      ofRealMat_pauli1, rectMatKron_scale_left, rectMatKron_scale_right, matScale_scale]
+
+private theorem bpRealPauliPhase_normSq :
+    ∀ (m : Nat) (p : Fin (fourPow m)), normSq (bpRealPauliPhase (R := R) m p) = 1
+  | 0, _ => by
+    simp only [bpRealPauliPhase, normSq, one_re, one_im]
+    poly_ring_r
+  | m + 1, p => by
+    unfold bpRealPauliPhase
+    rw [normSq_mul, bpRealPauliPhase_normSq m (finPairSplit p).1]
+    by_cases h : (finPairSplit p).2.val = 2
+    · simp only [h, ↓reduceIte, normSq_cImag, one_mul]
+    · simp only [h, ↓reduceIte, normSq, one_re, one_im]
+      rw [one_mul]
+      poly_ring_r
+
+private theorem bpCPauliStrSign_normSq :
+    ∀ (m : Nat) (p : Fin (fourPow m)), normSq (bpCPauliStrSign (R := R) m p) = 1
+  | 0, _ => by
+    simp only [bpCPauliStrSign, normSq, one_re, one_im]
+    poly_ring_r
+  | m + 1, p => by
+    unfold bpCPauliStrSign
+    rw [normSq_mul, bpCPauliStrSign_normSq m (finPairSplit p).1]
+    have hs : normSq (bpCPauli1Sign (R := R) (finPairSplit p).2) = 1 := by
+      unfold bpCPauli1Sign
+      by_cases h : (finPairSplit p).2.val = 2
+      · simp only [h, ↓reduceIte, normSq, neg_re, neg_im, one_re, one_im]
+        poly_ring_r
+      · simp only [h, ↓reduceIte, normSq, one_re, one_im]
+        poly_ring_r
+    rw [hs, one_mul]
+
+private theorem ofRealMat_transpose_pauliStrMat (m : Nat) (p : Fin (fourPow m)) :
+    ofRealMat (transpose (pauliStrMat (R := R) m p)) =
+      matScale (bpRealPauliPhase m p * bpCPauliStrSign m p) (cPauliStrMat m p) := by
+  rw [ofRealMat_transpose, ofRealMat_pauliStrMat]
+  change transpose (matScale (bpRealPauliPhase m p) (cPauliStrMat m p)) = _
+  rw [show transpose (matScale (bpRealPauliPhase m p) (cPauliStrMat m p)) =
+      matScale (bpRealPauliPhase m p) (transpose (cPauliStrMat m p)) from rfl,
+    transpose_cPauliStrMat, matScale_scale]
+
+private theorem normSq_matTrace_cPauliStrMat_ofRealMat (m : Nat)
+    (A : Mat (twoPow m) (twoPow m) R) (p : Fin (fourPow m)) :
+    normSq (matTrace (matMul (cPauliStrMat m p) (ofRealMat A))) =
+      matTrace (matMul (transpose (pauliStrMat m p)) A) *
+        matTrace (matMul (transpose (pauliStrMat m p)) A) := by
+  have htr : ofReal (matTrace (matMul (transpose (pauliStrMat (R := R) m p)) A)) =
+      (bpRealPauliPhase m p * bpCPauliStrSign m p) *
+        matTrace (matMul (cPauliStrMat m p) (ofRealMat A)) := by
+    rw [ofRealMat_matTrace, ofRealMat_matMul, ofRealMat_transpose_pauliStrMat,
+      matMul_scale_left, matTrace_scale]
+  have h := congrArg normSq htr
+  simp only [normSq_ofReal, normSq_mul, bpRealPauliPhase_normSq,
+    bpCPauliStrSign_normSq, one_mul] at h
+  exact h.symm
+
+/-- Exact `m`-qubit Pauli Parseval Identity: `‖A‖_F^2 = 2^m ∑_{P ∈ {I,X,iY,Z}^m} α_P(A)^2`. -/
+theorem pauli_parseval_frobNormSq (inv2 : R) (h2 : inv2 + inv2 = 1) :
+    ∀ (m : Nat) (A : Mat (twoPow m) (twoPow m) R),
+      frobNormSq A = natCast (twoPow m) *
+        finSum (fun p : Fin (fourPow m) => pauliCoeff inv2 m A p * pauliCoeff inv2 m A p) := by
+  intro m A
+  have hD : (natCast (twoPow m) : R) * npow inv2 m = 1 := twoPow_mul_inv2Pow h2 m
+  have hC := bp_complex_pauli_parseval (R := R) m (ofRealMat A)
+  rw [cFrobNormSq_ofRealMat] at hC
+  have hTerm : ∀ p : Fin (fourPow m),
+      npow inv2 m * (npow inv2 m *
+        normSq (matTrace (matMul (cPauliStrMat m p) (ofRealMat A)))) =
+        pauliCoeff inv2 m A p * pauliCoeff inv2 m A p := by
+    intro p
+    rw [normSq_matTrace_cPauliStrMat_ofRealMat]
+    unfold pauliCoeff
+    poly_ring_r
+  calc
+    frobNormSq A = ((natCast (twoPow m) : R) * npow inv2 m) *
+        ((natCast (twoPow m) : R) * npow inv2 m) * frobNormSq A := by
+      simp only [hD, one_mul]
+    _ = (natCast (twoPow m) : R) * (npow inv2 m * (npow inv2 m *
+        ((natCast (twoPow m) : R) * frobNormSq A))) := by poly_ring_r
+    _ = (natCast (twoPow m) : R) * (npow inv2 m * (npow inv2 m *
+        finSum (fun p : Fin (fourPow m) =>
+          normSq (matTrace (matMul (cPauliStrMat m p) (ofRealMat A)))))) := by rw [hC]
+    _ = (natCast (twoPow m) : R) * finSum (fun p : Fin (fourPow m) =>
+        npow inv2 m * (npow inv2 m *
+          normSq (matTrace (matMul (cPauliStrMat m p) (ofRealMat A))))) := by
+      congr 1
+      rw [← finSum_mul_left, ← finSum_mul_left]
+    _ = (natCast (twoPow m) : R) * finSum (fun p : Fin (fourPow m) =>
+        pauliCoeff inv2 m A p * pauliCoeff inv2 m A p) := by
+      congr 1
+      exact finSum_congr hTerm
+
+/-- Exact Pauli-weight Frobenius formula for `localDepol`:
+    `‖E_η^{⊗ m}(A)‖_F^2 = 2^m ∑_P (1 - η)^{2 w(P)} α_P(A)^2`. -/
+theorem frobNormSq_localDepol_pauli_sum (inv2 η : R) (h2 : inv2 + inv2 = 1) (m : Nat)
+    (A : Mat (twoPow m) (twoPow m) R) :
+    frobNormSq (localDepol inv2 η m A) =
+      natCast (twoPow m) * finSum (fun p : Fin (fourPow m) =>
+        npow (1 - η) (2 * pauliStrWeight m p) * (pauliCoeff inv2 m A p * pauliCoeff inv2 m A p)) := by
+  rw [pauli_parseval_frobNormSq inv2 h2 m (localDepol inv2 η m A)]
+  congr 1; refine finSum_congr (fun p => ?_)
+  rw [pauliCoeff_localDepol inv2 η h2 m A p,
+      show 2 * pauliStrWeight m p = pauliStrWeight m p + pauliStrWeight m p by omega, npow_add]
+  poly_ring_r
+
+end RealPauliParseval
+
+section RealNoisyBQCLCollapse
+
+open CommRingOps LinearOrderedCommRing ComplexPair
+
+variable {R : Type} [LinearOrderedCommRing R]
+
+theorem ofRealMat_noisyCircuitState (inv2 η : R) (m : Nat)
+    (U : Nat → Mat (twoPow m) (twoPow m) R) (ρ0 : Mat (twoPow m) (twoPow m) R) :
+    ∀ T : Nat, ofRealMat (noisyCircuitState inv2 η m U ρ0 T) =
+      bpCNoisyCircuitState inv2 η m (fun t => ofRealMat (U t)) (ofRealMat ρ0) T
+  | 0 => rfl
+  | t + 1 => by
+    simp only [noisyCircuitState, bpCNoisyCircuitState, ofRealMat_matMul,
+      ofRealMat_localDepol, ← cAdjoint_ofRealMat, ofRealMat_noisyCircuitState]
+
+/-- **Theorem 1.1 — Local 1-Qubit Depolarizing Pauli Frobenius Contraction
+    (`local_depol_pauli_frobenius_contraction`)**:
+    Over any `LinearOrderedCommRing R` with `2 * inv2 = 1`, for any traceless `2^m × 2^m`
+    matrix `A` (`Tr(A) = 0`) and depolarizing rate `0 ≤ 1 - η ≤ 1`, every non-identity Pauli
+    component `P ≠ I^{⊗ m}` has Hamming weight `w(P) ≥ 1`, hence `(1 - η)^{2 w(P)} ≤ (1 - η)^2`,
+    yielding `‖E_η^{⊗ m}(A)‖_F^2 ≤ (1 - η)^2 ‖A‖_F^2`. -/
+theorem local_depol_pauli_frobenius_contraction (inv2 η : R) (h2 : inv2 + inv2 = 1)
+    (h1m0 : le 0 (1 - η)) (h1m1 : le (1 - η) 1) (m : Nat) (A : Mat (twoPow m) (twoPow m) R)
+    (hTr : matTrace A = 0) :
+    le (frobNormSq (localDepol inv2 η m A)) (((1 - η) * (1 - η)) * frobNormSq A) := by
+  have hTrC : matTrace (ofRealMat A) = 0 := by
+    rw [← ofRealMat_matTrace, hTr, ofReal_zero]
+  have h := bp_complex_localDepol_frobenius_contraction inv2 η h2 h1m0 h1m1 m (ofRealMat A) hTrC
+  rwa [← ofRealMat_localDepol, cFrobNormSq_ofRealMat, cFrobNormSq_ofRealMat] at h
+
+/-- `T`-round Frobenius contraction of any traceless deviation `Δ_0`: `‖Δ_T‖_F^2 ≤ (1 - η)^{2T} ‖Δ_0‖_F^2`. -/
+theorem noisyCircuitState_traceless_frob_bound (inv2 η : R) (h2 : inv2 + inv2 = 1)
+    (h1m0 : le 0 (1 - η)) (h1m1 : le (1 - η) 1) (m : Nat)
+    (U : Nat → Mat (twoPow m) (twoPow m) R)
+    (hUTU : ∀ t, matMul (transpose (U t)) (U t) = matId (twoPow m))
+    (Δ0 : Mat (twoPow m) (twoPow m) R) (hTr0 : matTrace Δ0 = 0) :
+    ∀ T : Nat,
+      le (frobNormSq (noisyCircuitState inv2 η m U Δ0 T))
+         (npow (1 - η) (2 * T) * frobNormSq Δ0) := by
+  have hUC : ∀ t, matMul (cAdjoint (ofRealMat (U t))) (ofRealMat (U t)) = matId (twoPow m) := by
+    intro t
+    rw [cAdjoint_ofRealMat, ← ofRealMat_matMul, hUTU t, ofRealMat_matId]
+  have hTrC : matTrace (ofRealMat Δ0) = 0 := by
+    rw [← ofRealMat_matTrace, hTr0, ofReal_zero]
+  intro T
+  have h := bpCNoisyCircuitState_traceless_frob_bound_of_left_unitary inv2 η h2 h1m0 h1m1 m
+    (fun t => ofRealMat (U t)) hUC (ofRealMat Δ0) hTrC T
+  rwa [← ofRealMat_noisyCircuitState, cFrobNormSq_ofRealMat, cFrobNormSq_ofRealMat] at h
+
+/-- **Theorem 1.2 — Exact Catalytic-Dimension `D_C`-Cancellation Under Local 1-Qubit Depolarizing Noise
+    (`closed_box_noisy_bqcl_dc_cancellation`)**:
+    On `m = s + c` qubits (`D_S = 2^s` work qubits, `D_C = 2^c` catalytic qubits), starting from
+    `ρ_0 = ρ_S ⊗ (I_{2^c} / 2^c)` with `Tr(ρ_S) = 1` and `‖ρ_S‖_F^2 ≤ 1`, after `T` rounds of
+    arbitrary joint orthogonal gates `U_t` interleaved with `E_η^{⊗ (s+c)}` (`0 ≤ 1 - η ≤ 1`),
+    and any balanced symmetric projector `P_acc`:
+      `4 * (Pr_acc(T) - 1/2)^2 ≤ (2^s - 1) * (1 - η)^{2T}`
+    — **`D_C = 2^c` cancels identically.** -/
+theorem closed_box_noisy_bqcl_dc_cancellation (inv2 η : R) (h2 : inv2 + inv2 = 1)
+    (h1m0 : le 0 (1 - η)) (h1m1 : le (1 - η) 1) (s c T : Nat)
+    (U : Nat → Mat (twoPow (s + c)) (twoPow (s + c)) R)
+    (hUTU : ∀ t, matMul (transpose (U t)) (U t) = matId (twoPow (s + c)))
+    (hUUT : ∀ t, matMul (U t) (transpose (U t)) = matId (twoPow (s + c)))
+    (ρS : Mat (twoPow s) (twoPow s) R) (hTrS : matTrace ρS = 1) (hPurS : le (frobNormSq ρS) 1)
+    (P_acc : Mat (twoPow (s + c)) (twoPow (s + c)) R)
+    (hPSymm : transpose P_acc = P_acc)
+    (hPIdem : matMul P_acc P_acc = P_acc)
+    (hPBal : matTrace P_acc = natCast (twoPow (s + c)) * inv2) :
+    let ρ0 : Mat (twoPow (s + c)) (twoPow (s + c)) R :=
+      matCast (twoPow_add s c).symm (rectMatKron ρS (matScale (npow inv2 c) (matId (twoPow c))))
+    let ρT := noisyCircuitState inv2 η (s + c) U ρ0 T
+    let prAcc := matTrace (matMul P_acc ρT)
+    le (natCast 4 * ((prAcc - inv2) * (prAcc - inv2)))
+       ((natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) := by
+  have hUC : ∀ t, IsUnitaryMat (ofRealMat (U t)) := fun t =>
+    isUnitaryMat_ofRealMat (U t) (hUTU t) (hUUT t)
+  have hTrSC : matTrace (ofRealMat ρS) = 1 := by
+    rw [← ofRealMat_matTrace, hTrS, ofReal_one]
+  have hPurSC : le (cFrobNormSq (ofRealMat ρS)) 1 := by
+    rwa [cFrobNormSq_ofRealMat]
+  have hPHerm : cAdjoint (ofRealMat P_acc) = ofRealMat P_acc := by
+    rw [cAdjoint_ofRealMat, hPSymm]
+  have hPIdemC : matMul (ofRealMat P_acc) (ofRealMat P_acc) = ofRealMat P_acc := by
+    rw [← ofRealMat_matMul, hPIdem]
+  have hPBalC : (matTrace (ofRealMat P_acc)).re = natCast (twoPow (s + c)) * inv2 := by
+    rw [← ofRealMat_matTrace, ofReal_re]
+    exact hPBal
+  have h := complex_closed_box_noisy_bqcl_dc_cancellation inv2 η h2 h1m0 h1m1 s c T
+    (fun t => ofRealMat (U t)) hUC (ofRealMat ρS) hTrSC hPurSC
+    (ofRealMat P_acc) hPHerm hPIdemC hPBalC
+  dsimp only at h ⊢
+  simpa only [← ofRealMat_matScale, ← ofRealMat_matId, ← ofRealMat_rectMatKron,
+    ← ofRealMat_matCast, ← ofRealMat_noisyCircuitState, ← ofRealMat_matMul,
+    ← ofRealMat_matTrace, ComplexPair.ofReal_re] using h
+
+/-- Concrete balanced measurement projector: measuring the output qubit in `|0⟩` (`I_{2^k} ⊗ |0⟩⟨0|`). -/
+def qubit0AcceptProj (k : Nat) : Mat (twoPow (k + 1)) (twoPow (k + 1)) R :=
+  rectMatKron (matId (twoPow k)) (projKet (basisVec (0 : Fin 2)))
+
+theorem qubit0AcceptProj_balanced (inv2 : R) (h2 : inv2 + inv2 = 1) (k : Nat) :
+    transpose (qubit0AcceptProj (R := R) k) = qubit0AcceptProj k ∧
+    matMul (qubit0AcceptProj (R := R) k) (qubit0AcceptProj k) = qubit0AcceptProj k ∧
+    matTrace (qubit0AcceptProj (R := R) k) = natCast (twoPow (k + 1)) * inv2 := by
+  have hP0Symm : transpose (projKet (basisVec (0 : Fin 2) : Fin 2 → R)) = projKet (basisVec (0 : Fin 2)) := by
+    funext i j; simp [transpose, projKet, outerKet, mul_comm]
+  have hP0Idem : matMul (projKet (basisVec (0 : Fin 2) : Fin 2 → R)) (projKet (basisVec (0 : Fin 2))) =
+      projKet (basisVec (0 : Fin 2)) := by
+    funext ⟨i, hi⟩ ⟨j, hj⟩
+    simp only [matMul, projKet, outerKet, basisVec, finSum2_eq]
+    rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
+      rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl
+    · change (1 * 1) * (1 * 1) + (1 * 0) * (0 * 1) = 1 * 1; poly_ring_r
+    · change (1 * 1) * (1 * 0) + (1 * 0) * (0 * 0) = 1 * 0; poly_ring_r
+    · change (0 * 1) * (1 * 1) + (0 * 0) * (0 * 1) = 0 * 1; poly_ring_r
+    · change (0 * 1) * (1 * 0) + (0 * 0) * (0 * 0) = 0 * 0; poly_ring_r
+  have hP0Tr : matTrace (projKet (basisVec (0 : Fin 2) : Fin 2 → R)) = 1 := by
+    change (0 + 1 * 1) + 0 * 0 = 1; poly_ring_r
+  refine ⟨?_, ?_, ?_⟩
+  · unfold qubit0AcceptProj; rw [rectMatKron_transpose, transpose_matId, hP0Symm]
+  · unfold qubit0AcceptProj; rw [rectMatKron_mul, matMul_id_left, hP0Idem]
+  · unfold qubit0AcceptProj
+    rw [matTrace_rectMatKron, matTrace_matId, hP0Tr, mul_one, twoPow, natCast_mul,
+        mul_assoc, natCast_two_mul_inv2 h2, mul_one]
+
+/-- **Theorem 1.3 — Pure-to-Mixed Convexity Pullback (`universal_pure_catalyst_implies_maximally_mixed`)**:
+    Any noisy quantum catalytic circuit achieving acceptance probability `≥ p_lo` (resp. `≤ p_hi`)
+    on every pure basis catalyst `|τ⟩⟨τ|` (`τ : Fin (2^c)`) achieves the exact same bound on
+    the uniform maximally mixed catalyst `I_{2^c} / 2^c`. -/
+theorem universal_pure_catalyst_implies_maximally_mixed (inv2 η : R) (h2 : inv2 + inv2 = 1)
+    (s c T : Nat) (U : Nat → Mat (twoPow (s + c)) (twoPow (s + c)) R)
+    (ρS : Mat (twoPow s) (twoPow s) R) (P_acc : Mat (twoPow (s + c)) (twoPow (s + c)) R) :
+    let hDim : twoPow s * twoPow c = twoPow (s + c) := (twoPow_add s c).symm
+    let prPure : Fin (twoPow c) → R := fun τ =>
+      matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
+        (matCast hDim (rectMatKron ρS (projKet (basisVec τ)))) T))
+    let prMix : R :=
+      matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
+        (matCast hDim (rectMatKron ρS (matScale (npow inv2 c) (matId (twoPow c))))) T))
+    prMix = npow inv2 c * finSum prPure ∧
+    (∀ p_lo : R, (∀ τ : Fin (twoPow c), le p_lo (prPure τ)) → le p_lo prMix) ∧
+    (∀ p_hi : R, (∀ τ : Fin (twoPow c), le (prPure τ) p_hi) → le prMix p_hi) := by
+  have h := complex_universal_pure_catalyst_implies_maximally_mixed inv2 η h2 s c T
+    (fun t => ofRealMat (U t)) (ofRealMat ρS) (ofRealMat P_acc)
+  dsimp only at h ⊢
+  simpa only [← ofRealMat_matScale, ← ofRealMat_matId, ← ofRealMat_rectMatKron,
+    ← ofRealMat_matCast, ← ofRealMat_projKet_basisVec, ← ofRealMat_noisyCircuitState,
+    ← ofRealMat_matMul, ← ofRealMat_matTrace, ComplexPair.ofReal_re] using h
+
+/-- **Theorem 1.4 — Unconditional Closed-Box Noisy `BQCL` Depth Collapse
+    (`closed_box_noisy_bqcl_depth_collapse`)**:
+    Any closed-box noisy quantum catalytic circuit achieving `Pr_acc ≥ 2/3` (`3 * Pr_acc ≥ 2`)
+    OR `Pr_acc ≤ 1/3` (`3 * Pr_acc ≤ 1`) on every pure basis catalyst `|τ⟩⟨τ|` satisfies:
+      1. `1 ≤ 9 * (2^s - 1) * (1 - η)^{2T}` (independent of `c`).
+      2. For every half-life block `B : Nat` with `1 ≤ 2 B η`, **`T < B * (s + 4)`** (`T = O((s + 1)/η)`). -/
+theorem closed_box_noisy_bqcl_depth_collapse (inv2 η : R) (h2 : inv2 + inv2 = 1)
+    (hη0 : le 0 η) (hη1 : le η 1) (s c T : Nat)
+    (U : Nat → Mat (twoPow (s + c)) (twoPow (s + c)) R)
+    (hUTU : ∀ t, matMul (transpose (U t)) (U t) = matId (twoPow (s + c)))
+    (hUUT : ∀ t, matMul (U t) (transpose (U t)) = matId (twoPow (s + c)))
+    (ρS : Mat (twoPow s) (twoPow s) R) (hTrS : matTrace ρS = 1) (hPurS : le (frobNormSq ρS) 1)
+    (P_acc : Mat (twoPow (s + c)) (twoPow (s + c)) R)
+    (hPSymm : transpose P_acc = P_acc) (hPIdem : matMul P_acc P_acc = P_acc)
+    (hPBal : matTrace P_acc = natCast (twoPow (s + c)) * inv2)
+    (hBoundedErr :
+      (∀ τ : Fin (twoPow c), le (natCast 2) (natCast 3 *
+        matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
+          (matCast (twoPow_add s c).symm (rectMatKron ρS (projKet (basisVec τ)))) T)))) ∨
+      (∀ τ : Fin (twoPow c), le (natCast 3 *
+        matTrace (matMul P_acc (noisyCircuitState inv2 η (s + c) U
+          (matCast (twoPow_add s c).symm (rectMatKron ρS (projKet (basisVec τ)))) T))) 1)) :
+    le 1 (natCast 9 * (natCast (2 ^ s) - 1) * npow (1 - η) (2 * T)) ∧
+    (∀ B : Nat, le 1 (natCast B * (natCast 2 * η)) → T < B * (s + 4)) := by
+  have hUC : ∀ t, IsUnitaryMat (ofRealMat (U t)) := fun t =>
+    isUnitaryMat_ofRealMat (U t) (hUTU t) (hUUT t)
+  have hTrSC : matTrace (ofRealMat ρS) = 1 := by
+    rw [← ofRealMat_matTrace, hTrS, ofReal_one]
+  have hPurSC : le (cFrobNormSq (ofRealMat ρS)) 1 := by
+    rwa [cFrobNormSq_ofRealMat]
+  have hPHerm : cAdjoint (ofRealMat P_acc) = ofRealMat P_acc := by
+    rw [cAdjoint_ofRealMat, hPSymm]
+  have hPIdemC : matMul (ofRealMat P_acc) (ofRealMat P_acc) = ofRealMat P_acc := by
+    rw [← ofRealMat_matMul, hPIdem]
+  have hPBalC : (matTrace (ofRealMat P_acc)).re = natCast (twoPow (s + c)) * inv2 := by
+    rw [← ofRealMat_matTrace, ofReal_re]
+    exact hPBal
+  have h := complex_closed_box_noisy_bqcl_depth_collapse inv2 η h2 hη0 hη1 s c T
+    (fun t => ofRealMat (U t)) hUC (ofRealMat ρS) hTrSC hPurSC
+    (ofRealMat P_acc) hPHerm hPIdemC hPBalC (by
+      simpa only [← ofRealMat_matScale, ← ofRealMat_matId, ← ofRealMat_rectMatKron,
+        ← ofRealMat_matCast, ← ofRealMat_projKet_basisVec, ← ofRealMat_noisyCircuitState,
+        ← ofRealMat_matMul, ← ofRealMat_matTrace, ComplexPair.ofReal_re] using hBoundedErr)
+  exact h
+
+end RealNoisyBQCLCollapse
+
 /-! ### Part 2: The 3-Rung Global vs. Local Gauss-Law Catalytic Rigidity Hierarchy -/
 
 section Rung1AndRung2GlobalSymmetries
@@ -2506,25 +2410,10 @@ open CommRingOps
 
 variable {R : Type} [CommRingOps R]
 
-private theorem pauliX2R_symm_bp : transpose (pauliX2R (R := R)) = pauliX2R := by
-  funext ⟨i, hi⟩ ⟨j, hj⟩
-  rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
-    rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;> rfl
-
-private theorem pauliX2R_sq_bp : matMul (pauliX2R (R := R)) pauliX2R = matId 2 := by
-  funext ⟨i, hi⟩ ⟨j, hj⟩
-  simp only [matMul, pauliX2R, matId, finSum2_eq]
-  rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
-    rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl
-  · change 0 * 0 + 1 * 1 = 1; poly_ring_r
-  · change 0 * 1 + 1 * 0 = 0; poly_ring_r
-  · change 1 * 0 + 0 * 1 = 0; poly_ring_r
-  · change 1 * 1 + 0 * 0 = 1; poly_ring_r
-
 private theorem pauliXZ_anticomm_bp :
-    matMul (pauliX2R (R := R)) pauliZ2R = matNeg (matMul pauliZ2R pauliX2R) := by
+    matMul (pauliXMat (R := R)) pauliZMat = matNeg (matMul pauliZMat pauliXMat) := by
   funext ⟨i, hi⟩ ⟨j, hj⟩
-  simp only [matMul, matNeg, pauliX2R, pauliZ2R, finSum2_eq]
+  simp only [matMul, matNeg, pauliXMat, pauliZMat, finSum2_eq]
   rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
     rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl
   · change 0 * 1 + 1 * 0 = -(1 * 0 + 0 * 1); poly_ring_r
@@ -2538,8 +2427,8 @@ private theorem pauliXZ_anticomm_bp :
     (`W (|0⟩⟨0| ⊗ σ_C) W^T = |1⟩⟨1| ⊗ σ_C`), flipping `⟨Z_R⟩` from `+1` to `-1` with zero error
     and zero entanglement. -/
 theorem rung1_global_z2_product_catalysis_flips_parity (inv2 : R) (h2 : inv2 + inv2 = 1) :
-    let W : Mat (2 * 2) (2 * 2) R := rectMatKron pauliX2R pauliX2R
-    let Ztot : Mat (2 * 2) (2 * 2) R := rectMatKron pauliZ2R pauliZ2R
+    let W : Mat (2 * 2) (2 * 2) R := rectMatKron pauliXMat pauliXMat
+    let Ztot : Mat (2 * 2) (2 * 2) R := rectMatKron pauliZMat pauliZMat
     let ρR0 : Mat 2 2 R := projKet (basisVec (0 : Fin 2))
     let ρR1 : Mat 2 2 R := projKet (basisVec (1 : Fin 2))
     let σC : Mat 2 2 R := matScale inv2 (matId 2)
@@ -2548,27 +2437,27 @@ theorem rung1_global_z2_product_catalysis_flips_parity (inv2 : R) (h2 : inv2 + i
     matMul W Ztot = matMul Ztot W ∧
     matTrace ρR0 = 1 ∧ matTrace σC = 1 ∧
     matMul (matMul W (rectMatKron ρR0 σC)) (transpose W) = rectMatKron ρR1 σC ∧
-    matTrace (matMul pauliZ2R ρR0) = 1 ∧
-    matTrace (matMul pauliZ2R ρR1) = -1 := by
+    matTrace (matMul pauliZMat ρR0) = 1 ∧
+    matTrace (matMul pauliZMat ρR1) = -1 := by
   intro W Ztot ρR0 ρR1 σC
-  have hWT : transpose W = W := by dsimp only [W]; rw [rectMatKron_transpose, pauliX2R_symm_bp]
+  have hWT : transpose W = W := by dsimp only [W]; rw [rectMatKron_transpose, pauliXMat_transpose]
   have hWsq : matMul W W = matId (2 * 2) := by
-    dsimp only [W]; rw [rectMatKron_mul, pauliX2R_sq_bp, rectMatKron_id]
+    dsimp only [W]; rw [rectMatKron_mul, pauliXMat_mul_self, rectMatKron_id]
   have hComm : matMul W Ztot = matMul Ztot W := by
     dsimp only [W, Ztot]; rw [rectMatKron_mul, rectMatKron_mul, pauliXZ_anticomm_bp]
     apply mat_prod_ext; intro i a j b; simp only [rectMatKron_encode, matNeg]; poly_ring_r
-  have hXρ0 : matMul (matMul (pauliX2R (R := R)) ρR0) pauliX2R = ρR1 := by
+  have hXρ0 : matMul (matMul (pauliXMat (R := R)) ρR0) pauliXMat = ρR1 := by
     funext ⟨i, hi⟩ ⟨j, hj⟩
-    simp only [matMul, pauliX2R, ρR0, ρR1, projKet, outerKet, basisVec, finSum2_eq]
+    simp only [matMul, pauliXMat, ρR0, ρR1, projKet, outerKet, basisVec, finSum2_eq]
     rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;>
       rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl
     · change (0 * (1 * 1) + 1 * (0 * 1)) * 0 + (0 * (1 * 0) + 1 * (0 * 0)) * 1 = 0 * 0; poly_ring_r
     · change (0 * (1 * 1) + 1 * (0 * 1)) * 1 + (0 * (1 * 0) + 1 * (0 * 0)) * 0 = 0 * 1; poly_ring_r
     · change (1 * (1 * 1) + 0 * (0 * 1)) * 0 + (1 * (1 * 0) + 0 * (0 * 0)) * 1 = 1 * 0; poly_ring_r
     · change (1 * (1 * 1) + 0 * (0 * 1)) * 1 + (1 * (1 * 0) + 0 * (0 * 0)) * 0 = 1 * 1; poly_ring_r
-  have hXσC : matMul (matMul (pauliX2R (R := R)) σC) pauliX2R = σC := by
+  have hXσC : matMul (matMul (pauliXMat (R := R)) σC) pauliXMat = σC := by
     dsimp only [σC]
-    rw [matMul_scale_right, matMul_id_right, matMul_scale_left, pauliX2R_sq_bp]
+    rw [matMul_scale_right, matMul_id_right, matMul_scale_left, pauliXMat_mul_self]
   refine ⟨by rw [hWT]; exact hWsq, by rw [hWT]; exact hWsq, hComm, ?_, ?_, ?_, ?_, ?_⟩
   · change (0 + 1 * 1) + 0 * 0 = 1; poly_ring_r
   · dsimp only [σC]; rw [matTrace_scale, matTrace_matId, mul_comm, natCast_two_mul_inv2 h2]
@@ -3470,12 +3359,12 @@ theorem wilson_line_disturbs_boundary_flux :
     first-moment locked, second-moment unlocked) with `inv2 = DyadicQ.mk Dyadic.half`. -/
 theorem rung1_and_rung2_dyadicQ_witnesses :
     (let inv2 := DyadicQ.mk Dyadic.half
-     let W : Mat (2 * 2) (2 * 2) DyadicQ := rectMatKron pauliX2R pauliX2R
+     let W : Mat (2 * 2) (2 * 2) DyadicQ := rectMatKron pauliXMat pauliXMat
      let ρR0 : Mat 2 2 DyadicQ := projKet (basisVec (0 : Fin 2))
      let ρR1 : Mat 2 2 DyadicQ := projKet (basisVec (1 : Fin 2))
      let σC : Mat 2 2 DyadicQ := matScale inv2 (matId 2)
      matMul (matMul W (rectMatKron ρR0 σC)) (transpose W) = rectMatKron ρR1 σC ∧
-     matTrace (matMul pauliZ2R ρR0) = 1 ∧ matTrace (matMul pauliZ2R ρR1) = -1) ∧
+     matTrace (matMul pauliZMat ρR0) = 1 ∧ matTrace (matMul pauliZMat ρR1) = -1) ∧
     (let inv2 := DyadicQ.mk Dyadic.half
      let QR : Mat 3 3 DyadicQ := diagMat rung2QR
      let W : Mat (3 * 2) (3 * 2) DyadicQ := rung2W
